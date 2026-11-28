@@ -220,6 +220,21 @@ async function settleConfirmed(
 ): Promise<void> {
   if (attempt.ownerType === PAYMENT_PROVIDER_OWNER_TYPES.PLATFORM_PURCHASE) {
     await deps.purchases.markPaidOnceForProvider({ id: attempt.ownerId, provider: PROVIDER, externalId })
+    const { emitPurchaseConfirmedNotification } = await import(
+      "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+    )
+    await emitPurchaseConfirmedNotification({
+      saleOrigin: "platform_purchase",
+      saleId: attempt.ownerId,
+      paymentId: externalId,
+      buyerName: "Cliente Corretor Studio",
+      buyerEmail: "",
+      planName: "Add-on / Compra na plataforma",
+      amountCents: verified.amountInCents,
+      paymentMethod: "PIX",
+      provider: "ABACATE_PAY",
+      confirmedAt: (deps.now ?? (() => new Date()))(),
+    })
     return
   }
   const settled = await deps.settlement.settleConfirmed({
