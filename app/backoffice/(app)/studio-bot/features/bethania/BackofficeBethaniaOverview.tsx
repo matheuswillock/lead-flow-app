@@ -22,7 +22,7 @@ const STUDIO_BOT_LINKS = [
 ] as const
 
 export function BackofficeBethaniaOverview() {
-  const { overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, isVerifying, error, generatedSenderSecret, senderVerification, setSelectedEventType, setLogsPage, togglePause, setSenderUrl, generateSenderSecret, verifySenderHealth } = useBackofficeBethania()
+  const { overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, isVerifying, error, generatedSenderSecret, setSelectedEventType, setLogsPage, togglePause, setSenderUrl, generateSenderSecret, verifySenderHealth } = useBackofficeBethania()
   const [webhookUrl, setWebhookUrl] = useState("")
   const [copiedSecret, setCopiedSecret] = useState(false)
   useEffect(() => setWebhookUrl(overview?.sender.webhookUrl ?? ""), [overview?.sender.webhookUrl])
@@ -106,19 +106,6 @@ export function BackofficeBethaniaOverview() {
                 {isVerifying ? "Verificando..." : "Verificar conexão"}
               </Button>
             </div>
-            {senderVerification ? (
-              <p
-                role={senderVerification.ok ? "status" : "alert"}
-                className={`flex items-center gap-1.5 text-xs font-medium ${senderVerification.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
-              >
-                {senderVerification.ok ? (
-                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <XCircle className="size-4 shrink-0" aria-hidden="true" />
-                )}
-                <span>{senderVerification.message}</span>
-              </p>
-            ) : null}
           </form>
 
           <Separator />

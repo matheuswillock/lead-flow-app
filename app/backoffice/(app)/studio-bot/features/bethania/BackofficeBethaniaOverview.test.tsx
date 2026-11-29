@@ -124,9 +124,7 @@ describe("BackofficeBethaniaOverview", () => {
     render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
 
     fireEvent.click(await screen.findByRole("button", { name: "Verificar conexão" }))
-    const verificationStatus = await screen.findByRole("status")
-    expect(verificationStatus.textContent).toContain('HTTPS válido e /healthz respondeu {"status":"ok"}.')
-    expect(verificationStatus.querySelector("svg")).not.toBeNull()
-    expect(service.calls).toContainEqual({ verifySender: true })
+    await waitFor(() => expect(service.calls).toContainEqual({ verifySender: true }))
+    expect(screen.getByText("Conector saudável")).toBeDefined()
   })
 })
