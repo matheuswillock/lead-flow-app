@@ -1840,6 +1840,15 @@ completed completed
 fixed fixed
         }
     
+
+
+        backoffice_event_notifier_delivery_status {
+            pending pending
+processing processing
+sent sent
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -5383,6 +5392,39 @@ fixed fixed
     DateTime purgedAt "❓"
     }
   
+
+  "backoffice_event_notifier_configs" {
+    String id "🗝️"
+    String event_key 
+    Boolean is_enabled 
+    String webhook_url "❓"
+    String signing_secret_cipher "❓"
+    String signing_secret_preview "❓"
+    String body_template 
+    String updated_by_backoffice_user_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "backoffice_event_notifier_deliveries" {
+    String id "🗝️"
+    String event_key 
+    String idempotency_key 
+    String sale_origin 
+    BackofficeEventNotifierDeliveryStatus status 
+    String target_url 
+    Json payload 
+    Int attempt_count 
+    Int last_status_code "❓"
+    String last_response_body "❓"
+    String last_error "❓"
+    DateTime next_attempt_at "❓"
+    DateTime sent_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -6029,4 +6071,5 @@ fixed fixed
     "corretor_studio_lead_document_request_items" }o--|| corretor_studio_lead_document_requests : "request"
     "corretor_studio_lead_document_request_items" }o--|o corretor_studio_lead_attachments : "attachment"
     "backoffice_coupons" |o--|| "BackofficeCouponDiscountType" : "enum:discountType"
+    "backoffice_event_notifier_deliveries" |o--|| "BackofficeEventNotifierDeliveryStatus" : "enum:status"
 ```
