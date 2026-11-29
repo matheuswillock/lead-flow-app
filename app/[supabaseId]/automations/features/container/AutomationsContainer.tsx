@@ -5,6 +5,8 @@ import { CalendarX, Clock, Zap } from "lucide-react";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 import { useAutomationsContext } from "../context/AutomationsContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import type { AutomationRule } from "../context/AutomationsTypes";
 import { AutomationRuleDialog } from "../components/AutomationRuleDialog";
 import { AutomationRunsSheet } from "../components/AutomationRunsSheet";
@@ -91,6 +93,7 @@ export function AutomationsContainer() {
   const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
   const [runsRule, setRunsRule] = useState<AutomationRule | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AutomationRule | null>(null);
+  const isReadOnlyAccess = useIsReadOnlyAccess();
 
   const canAccess = hasAccess(FEATURE_SLUGS.CRM_AUTOMATIONS);
   const sortedRules = useMemo(
@@ -115,15 +118,17 @@ export function AutomationsContainer() {
             Configure gatilhos e ações automáticas para seus leads.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setEditingRule(null);
-            setDialogOpen(true);
-          }}
-          disabled={mutationLock}
-        >
-          Nova automação
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            onClick={() => {
+              setEditingRule(null);
+              setDialogOpen(true);
+            }}
+            disabled={mutationLock}
+          >
+            Nova automação
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       {isLoading && (
@@ -149,14 +154,16 @@ export function AutomationsContainer() {
               Crie sua primeira regra para automatizar ações nos leads.
             </p>
           </div>
-          <Button
-            onClick={() => {
-              setEditingRule(null);
-              setDialogOpen(true);
-            }}
-          >
-            Nova automação
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              onClick={() => {
+                setEditingRule(null);
+                setDialogOpen(true);
+              }}
+            >
+              Nova automação
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       )}
 
@@ -170,6 +177,7 @@ export function AutomationsContainer() {
               summary={summarizeTrigger(rule)}
               actionLabel={ACTION_LABELS[rule.actionType]}
               disabled={mutationLock}
+              readOnly={isReadOnlyAccess}
               onEdit={() => {
                 setEditingRule(rule);
                 setDialogOpen(true);

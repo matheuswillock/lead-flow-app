@@ -25,6 +25,7 @@ import {
   DEFAULT_PIPELINE_TABLE_COLUMN_VISIBILITY,
 } from "../context/PipelineContext";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 const PIPELINE_TABLE_COLUMN_OPTIONS = [
@@ -187,12 +188,12 @@ export function PipelineContainer({
         </div>
         <div className="flex items-center gap-2">
           {viewModeToggle}
-          {isReadOnlyAccess ? null : (
+          <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
             <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
               <Plus className="mr-2 size-4" />
               Adicionar novo lead
             </Button>
-          )}
+          </ReadOnlyActionGuard>
           <Sheet>
             <TooltipProvider delayDuration={0}>
               <Tooltip>
@@ -267,7 +268,7 @@ export function PipelineContainer({
               </div>
             </SheetContent>
           </Sheet>
-          {isReadOnlyAccess ? null : <LeadImportButton onImportComplete={refreshLeads} />}
+          <LeadImportButton onImportComplete={refreshLeads} />
         </div>
       </div>
 

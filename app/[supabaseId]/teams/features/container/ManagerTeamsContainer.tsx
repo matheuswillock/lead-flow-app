@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Clock, RefreshCw } from "lucide-react";
 import { DataTable } from "@/app/[supabaseId]/components/data-table/DataTable";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import type { TeamSummary } from "@/app/context/TeamContext";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import type { ManagerTeamTableRow } from "../types";
@@ -120,15 +121,17 @@ export function ManagerTeamsContainer({
             </TooltipTrigger>
             <TooltipContent>Atualizar</TooltipContent>
           </Tooltip>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onOpenCreateTeam}
-            disabled={!canManageTeams}
-            className="max-lg:h-11!"
-          >
-            Criar time
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onOpenCreateTeam}
+              disabled={!canManageTeams}
+              className="max-lg:h-11!"
+            >
+              Criar time
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       </div>
       {pendingCount > 0 ? (

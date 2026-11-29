@@ -23,6 +23,7 @@ import type { ManagerUserTableRow } from "../types";
 import { createColumns, MANAGER_USERS_HIDDEN_COLUMNS } from "./ManagerUsersColumns";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { notifyManagerUsersError } from "../utils/managerUsersErrors";
 import { isManagerLikeRole } from "@/lib/roles";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -308,14 +309,16 @@ export function ManagerUsersContainer({
             </div>
 
             {canCreateUser && (
-              <Button 
-                  onClick={openCreateModal} 
-                  className="gap-2 text-base cursor-pointer font-medium" 
-                  variant="outline"
-              >
-                  <UserRoundPlusIcon />
-                  Adicionar Usuário
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button 
+                    onClick={openCreateModal} 
+                    className="gap-2 text-base cursor-pointer font-medium" 
+                    variant="outline"
+                >
+                    <UserRoundPlusIcon />
+                    Adicionar Usuário
+                </Button>
+              </ReadOnlyActionGuard>
             )}
         </div>
 

@@ -6,6 +6,7 @@ import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { LeadImportDialog } from "./lead-import/LeadImportDialog";
+import { ReadOnlyActionGuard } from "./ReadOnlyActionGuard";
 
 interface LeadImportButtonProps {
   onImportComplete?: () => Promise<void> | void;
@@ -19,10 +20,12 @@ export default function LeadImportButton({ onImportComplete }: LeadImportButtonP
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} className="cursor-pointer max-lg:h-11">
-        <Upload className="mr-2 size-4" />
-        Importar leads
-      </Button>
+      <ReadOnlyActionGuard>
+        <Button variant="outline" onClick={() => setOpen(true)} className="cursor-pointer max-lg:h-11">
+          <Upload className="mr-2 size-4" />
+          Importar leads
+        </Button>
+      </ReadOnlyActionGuard>
       <LeadImportDialog
         open={open}
         onOpenChange={setOpen}
