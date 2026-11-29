@@ -224,4 +224,17 @@ describe("BackofficeEventNotifierUseCase", () => {
     expect(retried.isValid).toBe(true)
     expect(deliver).toHaveBeenCalledTimes(2)
   })
+
+  it("não reporta sucesso no retry quando a entrega já está em processamento", async () => {
+    const repo = createRepoMock(makeConfig({ isEnabled: true }))
+    repo.findDeliveryById = mock(async () => makeDelivery({ status: "processing" }))
+    repo.claimDeliveryForProcessing = mock(async () => false)
+    const deliver = mock()
+    const service = new BackofficeEventNotifierService({ deliver })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    const output = await useCase.retryDelivery("del-1")
+    expect(output.isValid).toBe(false)
+    expect(deliver).not.toHaveBeenCalled()
+  })
 })

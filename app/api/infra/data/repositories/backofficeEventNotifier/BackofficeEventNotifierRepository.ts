@@ -7,6 +7,8 @@ import type {
   UpsertBackofficeEventNotifierConfigInput,
 } from "./IBackofficeEventNotifierRepository"
 
+const PROCESSING_LEASE_MS = 5 * 60_000
+
 export class BackofficeEventNotifierRepository implements IBackofficeEventNotifierRepository {
   async findConfigByEventKey(eventKey: string) {
     return prisma.backofficeEventNotifierConfig.findUnique({
@@ -81,10 +83,14 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
   }
 
   async claimDeliveryForProcessing(id: string): Promise<boolean> {
+    const staleBefore = new Date(Date.now() - PROCESSING_LEASE_MS)
     const result = await prisma.backofficeEventNotifierDelivery.updateMany({
       where: {
         id,
-        status: { in: ["pending", "failed"] },
+        OR: [
+          { status: { in: ["pending", "failed"] } },
+          { status: "processing", updatedAt: { lte: staleBefore } },
+        ],
       },
       data: {
         status: "processing",
@@ -118,6 +124,7 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
 
   async listPendingDeliveries(limit: number) {
     const now = new Date()
+    const staleBefore = new Date(now.getTime() - PROCESSING_LEASE_MS)
     return prisma.backofficeEventNotifierDelivery.findMany({
       where: {
         OR: [
@@ -125,6 +132,10 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
           {
             status: "failed",
             nextAttemptAt: { lte: now },
+          },
+          {
+            status: "processing",
+            updatedAt: { lte: staleBefore },
           },
         ],
       },

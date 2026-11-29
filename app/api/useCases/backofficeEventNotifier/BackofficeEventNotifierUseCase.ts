@@ -358,7 +358,11 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
   ): Promise<{ ok: boolean; statusCode: number | null; error: string | null }> {
     const claimed = await this.repository.claimDeliveryForProcessing(deliveryId)
     if (!claimed) {
-      return { ok: true, statusCode: null, error: null }
+      return {
+        ok: false,
+        statusCode: null,
+        error: "Entrega já está em processamento; aguarde alguns instantes",
+      }
     }
 
     const attemptCount = currentAttempts + 1

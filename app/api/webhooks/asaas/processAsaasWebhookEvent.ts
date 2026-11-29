@@ -17,6 +17,8 @@ export type AsaasWebhookBody = {
   payment?: {
     id?: string;
     status?: string;
+    billingType?: string;
+    value?: number;
     externalReference?: string;
     checkoutSession?: string;
     subscription?: string;
@@ -289,8 +291,9 @@ export async function processAsaasWebhookEvent(
             buyerName: "Cliente Corretor Studio",
             buyerEmail: "",
             planName: "Ação pendente / Upgrade",
-            amountCents: null,
-            paymentMethod: "ASAAS",
+            amountCents:
+              body.payment.value != null ? Math.round(Number(body.payment.value) * 100) : null,
+            paymentMethod: body.payment.billingType ?? "PIX",
             provider: "ASAAS",
             confirmedAt: new Date(),
           });
@@ -450,6 +453,10 @@ export async function processAsaasWebhookEvent(
           const { emitPurchaseConfirmedNotification } = await import(
             "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
           );
+          const changeOrderAmount =
+            (applyResult.result as { targetAmount?: unknown; amount?: unknown } | null)?.targetAmount ??
+            (applyResult.result as { amount?: unknown } | null)?.amount ??
+            body.payment.value;
           await emitPurchaseConfirmedNotification({
             saleOrigin: "subscription_change_order",
             saleId: externalReference ?? paymentId,
@@ -457,8 +464,11 @@ export async function processAsaasWebhookEvent(
             buyerName: "Cliente Corretor Studio",
             buyerEmail: "",
             planName: "Alteração de assinatura",
-            amountCents: null,
-            paymentMethod: "ASAAS",
+            amountCents:
+              changeOrderAmount != null && Number.isFinite(Number(changeOrderAmount))
+                ? Math.round(Number(changeOrderAmount) * 100)
+                : null,
+            paymentMethod: body.payment.billingType ?? "PIX",
             provider: "ASAAS",
             confirmedAt: new Date(),
           });

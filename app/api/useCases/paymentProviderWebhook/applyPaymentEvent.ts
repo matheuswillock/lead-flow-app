@@ -101,7 +101,7 @@ export function createApplyPaymentEvent(deps: ApplyPaymentEventDependencies) {
       routeVersion: deps.context.routeVersion,
     })
 
-    if (verified) await settleConfirmed(deps, attempt, externalId, verified)
+    if (verified) await settleConfirmed(deps, attempt, externalId, verified, event.method ?? null)
     if (nextStatus === "DISPUTED") reportDispute(deps, event, attempt, externalId)
   }
 }
@@ -217,6 +217,7 @@ async function settleConfirmed(
   attempt: StoredPaymentProviderAttemptRecord,
   externalId: string,
   verified: VerifiedPayment,
+  method: string | null = null,
 ): Promise<void> {
   if (attempt.ownerType === PAYMENT_PROVIDER_OWNER_TYPES.PLATFORM_PURCHASE) {
     await deps.purchases.markPaidOnceForProvider({ id: attempt.ownerId, provider: PROVIDER, externalId })
@@ -231,7 +232,7 @@ async function settleConfirmed(
       buyerEmail: "",
       planName: "Add-on / Compra na plataforma",
       amountCents: verified.amountInCents,
-      paymentMethod: "PIX",
+      paymentMethod: method === "CARD" ? "CREDIT_CARD" : (method ?? "PIX"),
       provider: "ABACATE_PAY",
       confirmedAt: (deps.now ?? (() => new Date()))(),
     })
