@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import { addOnCheckoutUseCase } from "@/app/api/useCases/addOnCheckout/AddOnCheckoutUseCase";
+import { requireAddOnCheckoutAccess } from "../../requireAddOnCheckoutAccess";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ pendingActionId: string }> }
 ) {
   await connection();
 
   try {
     const { pendingActionId } = await params;
+
+    const denied = await requireAddOnCheckoutAccess(request, pendingActionId);
+    if (denied) return denied;
 
     const result = await addOnCheckoutUseCase.checkPaymentStatus(pendingActionId);
 

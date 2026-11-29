@@ -117,6 +117,15 @@ export type PendingActionOwnershipLookup = {
   providerAttemptId?: string | null;
 };
 
+/** Quem pode agir sobre o checkout da ação: dono, patrocinador da conta e gerentes dela. */
+export type PendingActionCheckoutAccessContext = {
+  masterId: string;
+  sponsorMasterId: string | null;
+  /** null quando a sessão não aponta para um perfil ativo. */
+  actorProfileId: string | null;
+  isAccountManager: boolean;
+};
+
 export interface IPendingActionRepository {
   findById(id: string): Promise<(PendingAction & { master: any }) | null>;
   findByIdSimple(id: string): Promise<PendingAction | null>;
@@ -156,6 +165,10 @@ export interface IPendingActionRepository {
   // migrar — E4) — usado pelo preflight de confirm-payment para achar a
   // action ANTES de decidir qual conta consultar no Asaas (C33).
   findByPaymentIdAndMasterId(paymentId: string, masterId: string): Promise<PendingActionOwnershipLookup | null>;
+  findCheckoutAccessContext(
+    pendingActionId: string,
+    supabaseId: string
+  ): Promise<PendingActionCheckoutAccessContext | null>;
   markFailed(params: MarkPendingActionFailedParams): Promise<void>;
   findProfileContact(profileId: string): Promise<PendingActionProfileContact | null>;
   linkProfileSupabaseIdentity(profileId: string, supabaseId: string): Promise<void>;

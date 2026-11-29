@@ -3,6 +3,7 @@ import { addOnCheckoutUseCase } from "@/app/api/useCases/addOnCheckout/AddOnChec
 import { failedOutputStatus } from "@/lib/payment-methods/route-guard";
 import { Output } from "@/lib/output";
 import { hasTermsAcceptance, TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/legal/terms-acceptance";
+import { requireAddOnCheckoutAccess } from "../../requireAddOnCheckoutAccess";
 
 export async function POST(
   request: NextRequest,
@@ -10,6 +11,10 @@ export async function POST(
 ) {
   try {
     const { pendingActionId } = await params;
+
+    const denied = await requireAddOnCheckoutAccess(request, pendingActionId);
+    if (denied) return denied;
+
     const body = await request.json();
 
     if (!hasTermsAcceptance(body.termsAccepted)) {
