@@ -74,6 +74,7 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "asaas-webhook-retry": 60,
   "subscription-overdue-transition": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "backoffice-email-import": 60,
+  "backoffice-event-notifier": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "cleanup-orphan-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "database-backup": 300,
   "dispatch-email-campaigns": 60,

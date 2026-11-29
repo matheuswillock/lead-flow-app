@@ -23267,6 +23267,84 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Backoffice — Notificador de Eventos",
+      "description": "Configuração, teste e reenvio do webhook de compras confirmadas do Corretor Studio (exclusivo do backoffice).",
+      "item": [
+        {
+          "name": "Obter configuração e histórico do notificador",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Salvar configuração do notificador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isEnabled\": true,\n  \"webhookUrl\": \"https://hooks.exemplo.com/compra-confirmada\",\n  \"bodyTemplate\": \"{\\n  \\\"event\\\": \\\"{{event}}\\\",\\n  \\\"saleOrigin\\\": \\\"{{saleOrigin}}\\\",\\n  \\\"message\\\": \\\"Compra confirmada: {{buyerName}}\\\"\\n}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Enviar webhook de teste",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier", "test"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reenviar entrega falha do notificador",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier/deliveries/{{eventNotifierDeliveryId}}/retry",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "backoffice",
+                "event-notifier",
+                "deliveries",
+                "{{eventNotifierDeliveryId}}",
+                "retry"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }
