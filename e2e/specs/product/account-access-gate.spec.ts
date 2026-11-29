@@ -198,7 +198,10 @@ test.describe.serial("gate de acesso da conta", () => {
 
       await page.goto(`/${readOnlyAccount.supabaseId}/crm`, { waitUntil: "domcontentloaded" })
       await expect(page.getByText(leadName).first()).toBeVisible({ timeout: 90_000 })
-      await expect(page.getByRole("button", { name: "Adicionar novo lead" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "Adicionar novo lead" })).toBeDisabled()
+      await expect(page.getByRole("button", { name: "Importar leads" })).toBeDisabled()
+      await page.getByTestId("read-only-action-guard").first().focus()
+      await expect(page.getByRole("tooltip")).toContainText("Conta em modo somente leitura")
       await expect(page.locator('[draggable="true"]').filter({ hasText: leadName })).toHaveCount(0)
 
       // Aviso compacto: no desktop o texto fica à mostra; no celular (375px) ficam só o título e o
@@ -247,8 +250,8 @@ test.describe.serial("gate de acesso da conta", () => {
 
       await page.goto(`/${readOnlyAccount.supabaseId}/carteira`, { waitUntil: "domcontentloaded" })
       await expect(page.getByRole("tab", { name: /Renovações/ })).toBeVisible({ timeout: 90_000 })
-      await expect(page.getByRole("button", { name: "Adicionar cliente" })).toHaveCount(0)
-      await expect(page.getByRole("button", { name: "Importar clientes" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "Adicionar cliente" })).toBeDisabled()
+      await expect(page.getByRole("button", { name: "Importar clientes" })).toBeDisabled()
 
       // Renovações em kanban: as colunas vazias não convidam a soltar cartões.
       // Espera a lista carregar (página hidratada) antes de clicar, senão o clique se perde.

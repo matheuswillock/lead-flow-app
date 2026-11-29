@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 import { Archive, BarChart3, Copy, Ellipsis, FileText, Plus, Settings } from "lucide-react"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
@@ -114,6 +116,7 @@ export function PublicFormsContainer() {
   const [rejectTarget, setRejectTarget] = useState<PublicFormListItem | null>(null)
   const [rejectComment, setRejectComment] = useState("")
   const [members, setMembers] = useState<Member[]>([])
+  const isReadOnlyAccess = useIsReadOnlyAccess()
 
   useEffect(() => {
     if (!forms.ids) return
@@ -148,22 +151,41 @@ export function PublicFormsContainer() {
         </div>
         {forms.capabilities.canEdit ? (
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setSettingsOpen(true)}>
-              <Settings data-icon="inline-start" />
-              Configurações
-            </Button>
-            <Button asChild>
-              <Link href={`/${params.supabaseId}/forms/new`}>
-                <Plus data-icon="inline-start" />
-                Criar formulário
-              </Link>
-            </Button>
-            {canManageLandingPages ? (
-              <Button asChild variant="outline">
-                <Link href={`/${params.supabaseId}/landing-pages/new`}>
-                  Criar landing de cotação
+            <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+              <Button variant="outline" onClick={() => setSettingsOpen(true)}>
+                <Settings data-icon="inline-start" />
+                Configurações
+              </Button>
+            </ReadOnlyActionGuard>
+            {isReadOnlyAccess ? (
+              <ReadOnlyActionGuard isReadOnly>
+                <Button type="button">
+                  <Plus data-icon="inline-start" />
+                  Criar formulário
+                </Button>
+              </ReadOnlyActionGuard>
+            ) : (
+              <Button asChild>
+                <Link href={`/${params.supabaseId}/forms/new`}>
+                  <Plus data-icon="inline-start" />
+                  Criar formulário
                 </Link>
               </Button>
+            )}
+            {canManageLandingPages ? (
+              isReadOnlyAccess ? (
+                <ReadOnlyActionGuard isReadOnly>
+                  <Button type="button" variant="outline">
+                    Criar landing de cotação
+                  </Button>
+                </ReadOnlyActionGuard>
+              ) : (
+                <Button asChild variant="outline">
+                  <Link href={`/${params.supabaseId}/landing-pages/new`}>
+                    Criar landing de cotação
+                  </Link>
+                </Button>
+              )
             ) : null}
           </div>
         ) : null}

@@ -5,6 +5,7 @@ import { CalendarX, Clock, Zap } from "lucide-react";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 import { useAutomationsContext } from "../context/AutomationsContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import type { AutomationRule } from "../context/AutomationsTypes";
 import { AutomationRuleDialog } from "../components/AutomationRuleDialog";
 import { AutomationRunsSheet } from "../components/AutomationRunsSheet";
@@ -115,15 +116,17 @@ export function AutomationsContainer() {
             Configure gatilhos e ações automáticas para seus leads.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setEditingRule(null);
-            setDialogOpen(true);
-          }}
-          disabled={mutationLock}
-        >
-          Nova automação
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            onClick={() => {
+              setEditingRule(null);
+              setDialogOpen(true);
+            }}
+            disabled={mutationLock}
+          >
+            Nova automação
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       {isLoading && (
@@ -149,14 +152,16 @@ export function AutomationsContainer() {
               Crie sua primeira regra para automatizar ações nos leads.
             </p>
           </div>
-          <Button
-            onClick={() => {
-              setEditingRule(null);
-              setDialogOpen(true);
-            }}
-          >
-            Nova automação
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              onClick={() => {
+                setEditingRule(null);
+                setDialogOpen(true);
+              }}
+            >
+              Nova automação
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       )}
 

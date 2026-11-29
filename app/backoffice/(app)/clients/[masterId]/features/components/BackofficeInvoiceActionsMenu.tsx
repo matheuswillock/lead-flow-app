@@ -29,7 +29,7 @@ export function BackofficeInvoiceActionsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn("size-8", triggerClassName)}>
+        <Button variant="ghost" size="sm" className={cn("size-8 max-lg:size-11", triggerClassName)}>
           <MoreHorizontal />
           <span className="sr-only">Ações da fatura</span>
         </Button>

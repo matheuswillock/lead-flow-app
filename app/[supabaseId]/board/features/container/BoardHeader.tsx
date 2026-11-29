@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import useBoardContext from "../context/BoardHook";
 import type { LeadCardField } from "../context/BoardContext";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
@@ -266,15 +267,13 @@ export default function BoardHeader({
         </div>
         <div className="flex items-center gap-2">
           {viewModeToggle}
-          {isReadOnlyAccess ? null : (
-            <>
-              <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
-                <Plus className="mr-2 size-4" />
-                Adicionar novo lead
-              </Button>
-              <LeadImportButton onImportComplete={refreshLeads} />
-            </>
-          )}
+          <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+            <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
+              <Plus className="mr-2 size-4" />
+              Adicionar novo lead
+            </Button>
+          </ReadOnlyActionGuard>
+          <LeadImportButton onImportComplete={refreshLeads} />
           <Sheet>
             <TooltipProvider delayDuration={0}>
               <Tooltip>
