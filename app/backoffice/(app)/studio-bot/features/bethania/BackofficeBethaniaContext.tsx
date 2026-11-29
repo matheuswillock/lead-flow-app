@@ -3,7 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { BackofficeBethaniaService } from "./BackofficeBethaniaService"
-import type { BackofficeBethaniaServiceContract, BethaniaEvent, BethaniaLog, BethaniaOverview, BethaniaPauseInput } from "./BackofficeBethaniaTypes"
+import type {
+  BackofficeBethaniaServiceContract,
+  BethaniaEvent,
+  BethaniaLog,
+  BethaniaOverview,
+  BethaniaPauseInput,
+  BethaniaSenderVerificationResult,
+} from "./BackofficeBethaniaTypes"
 
 type BethaniaState = {
   overview: BethaniaOverview | null
@@ -15,11 +22,16 @@ type BethaniaState = {
   logsTotal: number
   isLoading: boolean
   isSaving: boolean
+  isVerifying: boolean
   error: string | null
+  generatedSenderSecret: string | null
+  senderVerification: BethaniaSenderVerificationResult | null
   setSelectedEventType(eventType: string): void
   setLogsPage(page: number): void
   togglePause(input: BethaniaPauseInput): Promise<void>
   setSenderUrl(webhookUrl: string): Promise<void>
+  generateSenderSecret(): Promise<void>
+  verifySenderHealth(): Promise<void>
 }
 
 const BethaniaContext = createContext<BethaniaState | null>(null)
@@ -36,7 +48,10 @@ export function BackofficeBethaniaProvider({ children, service = DEFAULT_SERVICE
   const [logsTotal, setLogsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [isVerifying, setIsVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [generatedSenderSecret, setGeneratedSenderSecret] = useState<string | null>(null)
+  const [senderVerification, setSenderVerification] = useState<BethaniaSenderVerificationResult | null>(null)
 
   useEffect(() => {
     let active = true
@@ -107,12 +122,58 @@ export function BackofficeBethaniaProvider({ children, service = DEFAULT_SERVICE
     }
   }, [service])
 
+  const generateSenderSecret = useCallback(async () => {
+    setIsSaving(true)
+    try {
+      const secret = await service.generateSenderSecret()
+      setGeneratedSenderSecret(secret)
+      setOverview((current) => current ? {
+        ...current,
+        sender: { ...current.sender, hasSigningSecret: true },
+      } : current)
+      toast.success("Chave HMAC gerada")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível gerar a chave HMAC.")
+      throw error
+    } finally {
+      setIsSaving(false)
+    }
+  }, [service])
+
+  const verifySenderHealth = useCallback(async () => {
+    setIsVerifying(true)
+    try {
+      const result = await service.verifySenderHealth()
+      setSenderVerification(result)
+      setOverview((current) => current ? {
+        ...current,
+        sender: {
+          ...current.sender,
+          health: result.health,
+          configured: result.health !== "unconfigured",
+          webhookUrl: result.webhookUrl ?? current.sender.webhookUrl,
+        },
+      } : current)
+      if (result.ok) {
+        toast.success(result.message)
+      } else {
+        toast.error(result.message)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível verificar a conexão do conector.")
+    } finally {
+      setIsVerifying(false)
+    }
+  }, [service])
+
   const value: BethaniaState = {
-    overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, error,
+    overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, isVerifying, error, generatedSenderSecret, senderVerification,
     setSelectedEventType: selectEventType,
     setLogsPage,
     togglePause,
     setSenderUrl,
+    generateSenderSecret,
+    verifySenderHealth,
   }
   return <BethaniaContext.Provider value={value}>{children}</BethaniaContext.Provider>
 }
