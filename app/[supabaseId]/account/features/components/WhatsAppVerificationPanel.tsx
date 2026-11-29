@@ -112,6 +112,13 @@ export function WhatsAppVerificationPanel({
             setChallengeId(null)
             setCode("")
           }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return
+            event.preventDefault()
+            if (phone.trim() && !isRequesting && !isVerifying && !isCurrentPhoneVerified) {
+              void requestCode()
+            }
+          }}
           aria-describedby="whatsapp-phone-hint"
           className="h-11 min-h-11 w-full sm:flex-1"
           disabled={isRequesting || isVerifying}
@@ -141,6 +148,13 @@ export function WhatsAppVerificationPanel({
               className="h-11 min-h-11 w-full"
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return
+                event.preventDefault()
+                if (code.length === 6 && !isVerifying) {
+                  void verifyCode()
+                }
+              }}
               disabled={isVerifying}
             />
           </div>

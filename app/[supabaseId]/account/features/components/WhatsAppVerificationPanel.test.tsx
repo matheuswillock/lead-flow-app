@@ -56,4 +56,33 @@ describe("WhatsAppVerificationPanel", () => {
     expect(status.textContent).toContain("WhatsApp não verificado")
     expect(status.querySelector("svg")).not.toBeNull()
   })
+
+  it("prevents Enter in phone and OTP inputs from submitting an enclosing profile form", async () => {
+    const onFormSubmit = mock((e: React.FormEvent) => e.preventDefault())
+    const onVerified = mock(() => {})
+    const fetchMock = mock(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith("/request-code")) {
+        return Response.json({ success: true, challengeId: "challenge-enter" }, { status: 202 })
+      }
+      return Response.json({ success: true })
+    })
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    render(
+      <form onSubmit={onFormSubmit}>
+        <WhatsAppVerificationPanel supabaseId="profile-1" whatsappPhone={null} verifiedAt={null} onVerified={onVerified} />
+      </form>,
+    )
+
+    const phoneInput = screen.getByLabelText("Número de WhatsApp")
+    fireEvent.change(phoneInput, { target: { value: "+5511999999999" } })
+    fireEvent.keyDown(phoneInput, { key: "Enter", code: "Enter" })
+    const otpInput = await screen.findByLabelText("Código de verificação")
+    fireEvent.change(otpInput, { target: { value: "123456" } })
+    fireEvent.keyDown(otpInput, { key: "Enter", code: "Enter" })
+
+    await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1))
+    expect(onFormSubmit).not.toHaveBeenCalled()
+  })
 })
