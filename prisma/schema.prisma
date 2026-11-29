@@ -84,6 +84,14 @@ enum MeetingHeald {
   no
 }
 
+enum BethaniaOutboxStatus {
+  pending
+  sending
+  sent
+  failed
+  suppressed
+}
+
 enum TeamMeetingSlotReservationSource {
   internal
   public_form
@@ -1157,6 +1165,8 @@ model Profile {
   supabaseId               String?             @unique @db.Uuid
   fullName                 String?             @db.Text
   phone                    String?             @db.Text
+  whatsappPhone            String?             @db.Text
+  whatsappPhoneVerifiedAt  DateTime?           @db.Timestamptz(6)
   cpfCnpj                  String?             @db.Text
   postalCode               String?             @db.Text
   address                  String?             @db.Text
@@ -1307,6 +1317,12 @@ model Profile {
   backofficeBotAiProposals             BackofficeBotAiProposal[]
   backofficeBotAiConfigurationsUpdated BackofficeBotAiConfiguration[]        @relation("BackofficeBotAiConfigurationUpdatedBy")
   backofficeBotHostOpsJobs             BackofficeBotHostOpsJob[]
+  bethaniaVerificationChallenges       BethaniaVerificationChallenge[]
+  bethaniaOutbox                       BethaniaOutbox[]
+  bethaniaDeliveryLogs                 BethaniaDeliveryLog[]
+  bethaniaGlobalControlsUpdated        BethaniaGlobalControl[]               @relation("BethaniaGlobalControlUpdater")
+  bethaniaSenderConfigsUpdated         BethaniaSenderConfig[]                @relation("BethaniaSenderConfigUpdater")
+  bethaniaEventControlsUpdated         BethaniaEventControl[]                @relation("BethaniaEventControlUpdater")
   backofficeBansReceived               BackofficeBannedUser[]                @relation("BackofficeBannedUserTarget")
   backofficeBansIssued                 BackofficeBannedUser[]                @relation("BackofficeBannedUserIssuer")
   backofficeBansLifted                 BackofficeBannedUser[]                @relation("BackofficeBannedUserLifter")
@@ -3730,6 +3746,97 @@ model MeetingFollowUpDigestLog {
   @@index([recipientProfileId, teamId, digestDate])
   @@index([sentAt(sort: Desc)])
   @@map("meeting_follow_up_digest_logs")
+}
+
+model BethaniaVerificationChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  profileId  String    @db.Uuid
+  phone      String    @db.Text
+  codeHash   String    @db.Text
+  expiresAt  DateTime  @db.Timestamptz(6)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt(sort: Desc)])
+  @@index([phone, createdAt(sort: Desc)])
+  @@map("bethania_verification_challenges")
+}
+
+model BethaniaSenderConfig {
+  id                 String   @id @default("singleton") @db.Text
+  webhookUrl         String   @db.Text
+  updatedByProfileId String?  @db.Uuid
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  updatedBy Profile? @relation("BethaniaSenderConfigUpdater", fields: [updatedByProfileId], references: [id], onDelete: SetNull)
+
+  @@map("bethania_sender_configs")
+}
+
+model BethaniaGlobalControl {
+  id                 String   @id @default("global") @db.Text
+  paused             Boolean  @default(false)
+  updatedByProfileId String?  @db.Uuid
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  updatedBy Profile? @relation("BethaniaGlobalControlUpdater", fields: [updatedByProfileId], references: [id], onDelete: SetNull)
+
+  @@map("bethania_global_controls")
+}
+
+model BethaniaEventControl {
+  eventType          String   @id @db.Text
+  paused             Boolean  @default(false)
+  updatedByProfileId String?  @db.Uuid
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  updatedBy Profile? @relation("BethaniaEventControlUpdater", fields: [updatedByProfileId], references: [id], onDelete: SetNull)
+
+  @@map("bethania_event_controls")
+}
+
+model BethaniaOutbox {
+  id             String               @id @default(uuid()) @db.Uuid
+  idempotencyKey String               @unique @db.Text
+  eventType      String               @db.Text
+  profileId      String               @db.Uuid
+  phone          String?              @db.Text
+  message        String?              @db.Text
+  status         BethaniaOutboxStatus @default(pending)
+  attempts       Int                  @default(0)
+  nextAttemptAt  DateTime             @default(now()) @db.Timestamptz(6)
+  lockedAt       DateTime?            @db.Timestamptz(6)
+  lastErrorCode  String?              @db.Text
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+  deliveredAt    DateTime?            @db.Timestamptz(6)
+
+  profile Profile               @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  logs    BethaniaDeliveryLog[]
+
+  @@index([status, nextAttemptAt])
+  @@index([profileId, eventType, createdAt(sort: Desc)])
+  @@map("bethania_outbox")
+}
+
+model BethaniaDeliveryLog {
+  id                 String               @id @default(uuid()) @db.Uuid
+  outboxId           String?              @db.Uuid
+  recipientProfileId String?              @db.Uuid
+  eventType          String               @db.Text
+  status             BethaniaOutboxStatus
+  errorCode          String?              @db.Text
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+
+  outbox    BethaniaOutbox? @relation(fields: [outboxId], references: [id], onDelete: SetNull)
+  recipient Profile?        @relation(fields: [recipientProfileId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([recipientProfileId, createdAt(sort: Desc)])
+  @@map("bethania_delivery_logs")
 }
 
 model ProfileWebPushSubscription {
@@ -8012,4 +8119,53 @@ model TeamDeletionExportJob {
   @@index([status, createdAt])
   @@index([requesterProfileId])
   @@map("corretor_studio_team_deletion_export_jobs")
+}
+
+// -----------------------------
+// BACKOFFICE EVENT NOTIFIER (exclusivo do backoffice — vendas do Corretor Studio)
+// -----------------------------
+enum BackofficeEventNotifierDeliveryStatus {
+  pending
+  processing
+  sent
+  failed
+
+  @@map("backoffice_event_notifier_delivery_status")
+}
+
+model BackofficeEventNotifierConfig {
+  id                        String   @id @default(uuid()) @db.Uuid
+  eventKey                  String   @unique @map("event_key") @db.Text
+  isEnabled                 Boolean  @default(false) @map("is_enabled")
+  webhookUrl                String?  @map("webhook_url") @db.Text
+  signingSecretCipher       String?  @map("signing_secret_cipher") @db.Text
+  signingSecretPreview      String?  @map("signing_secret_preview") @db.Text
+  bodyTemplate              String   @map("body_template") @db.Text
+  updatedByBackofficeUserId String?  @map("updated_by_backoffice_user_id") @db.Uuid
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("backoffice_event_notifier_configs")
+}
+
+model BackofficeEventNotifierDelivery {
+  id               String                                @id @default(uuid()) @db.Uuid
+  eventKey         String                                @map("event_key") @db.Text
+  idempotencyKey   String                                @unique @map("idempotency_key") @db.Text
+  saleOrigin       String                                @map("sale_origin") @db.Text
+  status           BackofficeEventNotifierDeliveryStatus @default(pending)
+  targetUrl        String                                @map("target_url") @db.Text
+  payload          Json
+  attemptCount     Int                                   @default(0) @map("attempt_count")
+  lastStatusCode   Int?                                  @map("last_status_code")
+  lastResponseBody String?                               @map("last_response_body") @db.Text
+  lastError        String?                               @map("last_error") @db.Text
+  nextAttemptAt    DateTime?                             @map("next_attempt_at") @db.Timestamptz(6)
+  sentAt           DateTime?                             @map("sent_at") @db.Timestamptz(6)
+  createdAt        DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt], map: "backoffice_event_notifier_deliveries_status_next_idx")
+  @@index([eventKey, createdAt(sort: Desc)], map: "backoffice_event_notifier_deliveries_event_created_idx")
+  @@map("backoffice_event_notifier_deliveries")
 }

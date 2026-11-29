@@ -2,24 +2,24 @@ import { describe, expect, test } from "bun:test"
 import { getDelinquencyReminderCopy } from "./delinquency-reminder-copy"
 
 describe("getDelinquencyReminderCopy", () => {
-  test("degrau de somente leitura (dias 6 a 15) não diz que o acesso está pausado", () => {
+  test("degrau de somente leitura (dias 6 a 15) informa somente leitura nos recursos contratados sem prometer corte total", () => {
     const copy = getDelinquencyReminderCopy("crm_only")
 
     expect(copy.subject).toBe("Corretor Studio — Sua conta está em modo somente leitura")
     expect(copy.headline).toBe("Sua conta está em modo somente leitura")
-    expect(copy.bodyText).toContain("só pode visualizar o CRM e a Carteira")
+    expect(copy.bodyText).toContain("recursos já contratados")
     expect(copy.bodyText).toContain("Regularize o pagamento")
-    expect(copy.bodyText).toContain("o acesso é pausado por completo")
+    expect(copy.bodyText).not.toContain("CRM e a Carteira")
     expect(`${copy.subject} ${copy.headline}`).not.toContain("pausado")
   })
 
-  test("degrau de corte (dia 16 em diante) avisa que o acesso está pausado e manda pagar", () => {
+  test("degrau após 15 dias mantém somente leitura nos recursos contratados (pausa só se suspensa/cancelada)", () => {
     const copy = getDelinquencyReminderCopy("cut_off")
 
-    expect(copy.subject).toBe("Corretor Studio — Acesso pausado por falta de pagamento")
-    expect(copy.headline).toBe("Seu acesso está pausado")
-    expect(copy.bodyText).toContain("acesso à plataforma está pausado")
-    expect(copy.bodyText).toContain("Regularize o pagamento para reativar")
+    expect(copy.subject).toBe("Corretor Studio — Lembrete de regularização da sua assinatura")
+    expect(copy.headline).toBe("Sua conta segue em modo somente leitura")
+    expect(copy.bodyText).toContain("recursos já contratados")
+    expect(copy.bodyText).toContain("Regularize o pagamento")
   })
 
   test("aviso do início da carência diz que o acesso segue completo, até quando, e o que a renovação mostra", () => {

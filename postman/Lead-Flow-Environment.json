@@ -427,6 +427,13 @@
       "value": "health_plan_simulator",
       "type": "default",
       "enabled": true
+    },
+    {
+      "key": "eventNotifierDeliveryId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "UUID da entrega em backoffice_event_notifier_deliveries para reenvio manual"
     }
   ],
   "_postman_variable_scope": "environment"
