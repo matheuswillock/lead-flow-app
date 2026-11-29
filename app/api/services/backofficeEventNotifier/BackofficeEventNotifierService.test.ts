@@ -1,0 +1,61 @@
+import { describe, expect, it } from "bun:test"
+import { BackofficeEventNotifierService } from "./BackofficeEventNotifierService"
+
+describe("BackofficeEventNotifierService", () => {
+  const service = new BackofficeEventNotifierService({
+    deliver: async () => ({
+      ok: true,
+      statusCode: 200,
+      responseBody: { received: true },
+      errorMessage: null,
+    }),
+  })
+
+  it("renderiza template padrão com saleOrigin e saleOriginLabel", () => {
+    const template = service.getDefaultBodyTemplate()
+    const rendered = service.renderBodyTemplate(template, {
+      saleOrigin: "self_checkout",
+      saleId: "sub_123",
+      paymentId: "pay_456",
+      buyerName: 'João "Corretor"\nSilva',
+      buyerEmail: "joao@exemplo.com",
+      buyerPhone: "11999990000",
+      planName: "Corretor Studio Pro",
+      amountCents: 29700,
+      paymentMethod: "PIX",
+      provider: "ASAAS",
+      confirmedAt: new Date("2026-11-27T18:00:00.000Z"),
+    })
+
+    expect(rendered.ok).toBe(true)
+    if (!rendered.ok) return
+
+    const payload = rendered.payload as {
+      event: string
+      saleOrigin: string
+      saleOriginLabel: string
+      message: string
+      data: {
+        buyerName: string
+        amountFormatted: string
+      }
+    }
+
+    expect(payload.event).toBe("purchase.confirmed")
+    expect(payload.saleOrigin).toBe("self_checkout")
+    expect(payload.saleOriginLabel).toBe("Self-checkout")
+    expect(payload.data.buyerName).toBe('João "Corretor"\nSilva')
+    expect(payload.data.amountFormatted).toContain("297,00")
+  })
+
+  it("rejeita template que não gera objeto JSON válido", () => {
+    const empty = service.renderBodyTemplate("   ", service.getSamplePayloadInput())
+    expect(empty.ok).toBe(false)
+
+    const invalid = service.renderBodyTemplate("{ invalid json", service.getSamplePayloadInput())
+    expect(invalid.ok).toBe(false)
+
+    const arrayRoot = service.renderBodyTemplate("[1, 2, 3]", service.getSamplePayloadInput())
+    expect(arrayRoot.ok).toBe(false)
+  })
+})
