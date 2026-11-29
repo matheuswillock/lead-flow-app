@@ -53,6 +53,8 @@ export function ReadOnlyActionGuard({
         <TooltipTrigger asChild>
           <span
             tabIndex={0}
+            // `aria-label` só é anunciado em elemento com papel; sem o grupo o foco chegava mudo ao leitor de tela.
+            role="group"
             data-testid="read-only-action-guard"
             aria-label={reason}
             className={cn("inline-flex cursor-not-allowed items-center", className)}

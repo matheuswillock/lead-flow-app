@@ -101,6 +101,7 @@ export function PublicCheckoutFlow({
   successVariant = "newContract",
   successDescription,
   successHref = "/",
+  showSignOut = false,
   provider,
   canRegeneratePix = false,
   abacatePublicKey,
@@ -127,6 +128,8 @@ export function PublicCheckoutFlow({
   successDescription?: string
   /** Para onde a confirmação do add-on leva após alguns segundos (padrão: página inicial pública). */
   successHref?: string
+  /** Checkout logado (add-on): mostra "Sair" no cabeçalho. */
+  showSignOut?: boolean
   attemptStorageKey: string
   attemptDurationMs?: number
   details: PublicCheckoutDetails | null
@@ -396,7 +399,7 @@ export function PublicCheckoutFlow({
 
   if (isPaid && details) {
     return (
-      <PublicCheckoutShell variant="light" provider={provider} issuedLabel={details.issuedLabel} issuedValue={details.issuedValue}>
+      <PublicCheckoutShell variant="light" showSignOut={showSignOut} provider={provider} issuedLabel={details.issuedLabel} issuedValue={details.issuedValue}>
         <ForceLightDocument />
         {successVariant === "addon" ? (
           <CheckoutSuccess
@@ -424,7 +427,7 @@ export function PublicCheckoutFlow({
   }
 
   return (
-    <PublicCheckoutShell variant="light" provider={provider} issuedLabel={details?.issuedLabel} issuedValue={details?.issuedValue}>
+    <PublicCheckoutShell variant="light" showSignOut={showSignOut} provider={provider} issuedLabel={details?.issuedLabel} issuedValue={details?.issuedValue}>
       <ForceLightDocument />
 
       {isLoading ? <SelfCheckoutSkeleton /> : null}
