@@ -58,6 +58,16 @@ no no
     
 
 
+        BethaniaOutboxStatus {
+            pending pending
+sending sending
+sent sent
+failed failed
+suppressed suppressed
+        }
+    
+
+
         TeamMeetingSlotReservationSource {
             internal internal
 public_form public_form
@@ -1840,6 +1850,15 @@ completed completed
 fixed fixed
         }
     
+
+
+        backoffice_event_notifier_delivery_status {
+            pending pending
+processing processing
+sent sent
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -1847,6 +1866,8 @@ fixed fixed
     String supabaseId "❓"
     String fullName "❓"
     String phone "❓"
+    String whatsappPhone "❓"
+    DateTime whatsappPhoneVerifiedAt "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
     String address "❓"
@@ -3193,6 +3214,63 @@ fixed fixed
     DateTime sentAt 
     Int leadCount 
     String channel 
+    DateTime createdAt 
+    }
+  
+
+  "bethania_verification_challenges" {
+    String id "🗝️"
+    String phone 
+    String codeHash 
+    DateTime expiresAt 
+    Int attempts 
+    DateTime consumedAt "❓"
+    DateTime createdAt 
+    }
+  
+
+  "bethania_sender_configs" {
+    String id "🗝️"
+    String webhookUrl 
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_global_controls" {
+    String id "🗝️"
+    Boolean paused 
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_event_controls" {
+    String eventType "🗝️"
+    Boolean paused 
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_outbox" {
+    String id "🗝️"
+    String idempotencyKey 
+    String eventType 
+    String phone "❓"
+    String message "❓"
+    BethaniaOutboxStatus status 
+    Int attempts 
+    DateTime nextAttemptAt 
+    DateTime lockedAt "❓"
+    String lastErrorCode "❓"
+    DateTime createdAt 
+    DateTime deliveredAt "❓"
+    }
+  
+
+  "bethania_delivery_logs" {
+    String id "🗝️"
+    String eventType 
+    BethaniaOutboxStatus status 
+    String errorCode "❓"
     DateTime createdAt 
     }
   
@@ -5383,6 +5461,39 @@ fixed fixed
     DateTime purgedAt "❓"
     }
   
+
+  "backoffice_event_notifier_configs" {
+    String id "🗝️"
+    String event_key 
+    Boolean is_enabled 
+    String webhook_url "❓"
+    String signing_secret_cipher "❓"
+    String signing_secret_preview "❓"
+    String body_template 
+    String updated_by_backoffice_user_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "backoffice_event_notifier_deliveries" {
+    String id "🗝️"
+    String event_key 
+    String idempotency_key 
+    String sale_origin 
+    BackofficeEventNotifierDeliveryStatus status 
+    String target_url 
+    Json payload 
+    Int attempt_count 
+    Int last_status_code "❓"
+    String last_response_body "❓"
+    String last_error "❓"
+    DateTime next_attempt_at "❓"
+    DateTime sent_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -5624,6 +5735,15 @@ fixed fixed
     "corretor_studio_notifications" }o--|| corretor_studio_teams : "team"
     "meeting_follow_up_digest_logs" }o--|| corretor_studio_profiles : "recipient"
     "meeting_follow_up_digest_logs" }o--|| corretor_studio_teams : "team"
+    "bethania_verification_challenges" }o--|| corretor_studio_profiles : "profile"
+    "bethania_sender_configs" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_global_controls" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_event_controls" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_outbox" |o--|| "BethaniaOutboxStatus" : "enum:status"
+    "bethania_outbox" }o--|| corretor_studio_profiles : "profile"
+    "bethania_delivery_logs" |o--|| "BethaniaOutboxStatus" : "enum:status"
+    "bethania_delivery_logs" }o--|o bethania_outbox : "outbox"
+    "bethania_delivery_logs" }o--|o corretor_studio_profiles : "recipient"
     "corretor_studio_profile_web_push_subscriptions" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_profile_web_push_consents" |o--|| "WebPushConsentStatus" : "enum:status"
     "corretor_studio_profile_web_push_consents" |o--|| corretor_studio_profiles : "profile"
@@ -6029,4 +6149,5 @@ fixed fixed
     "corretor_studio_lead_document_request_items" }o--|| corretor_studio_lead_document_requests : "request"
     "corretor_studio_lead_document_request_items" }o--|o corretor_studio_lead_attachments : "attachment"
     "backoffice_coupons" |o--|| "BackofficeCouponDiscountType" : "enum:discountType"
+    "backoffice_event_notifier_deliveries" |o--|| "BackofficeEventNotifierDeliveryStatus" : "enum:status"
 ```
