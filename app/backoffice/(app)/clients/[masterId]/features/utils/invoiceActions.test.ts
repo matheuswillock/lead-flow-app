@@ -61,8 +61,45 @@ describe("canMarkInvoicePaidExternally — baixa externa (Fase D)", () => {
     ).toBe(true)
   })
 
-  it("não mostra para fatura avulsa/assinatura sem pendingActionId", () => {
+  it("mostra para fatura Asaas ligada a parcela de adesão, compra ou ordem de alteração", () => {
+    for (const externalPaymentOrigin of [
+      "adhesion_installment",
+      "platform_purchase",
+      "change_order",
+    ] as const) {
+      expect(
+        canMarkInvoicePaidExternally(
+          invoice({ source: "asaas", pendingActionId: null, externalPaymentOrigin })
+        )
+      ).toBe(true)
+    }
+  })
+
+  it("não mostra para cobrança sem registro local (ex.: renovação recorrente da assinatura)", () => {
     expect(canMarkInvoicePaidExternally(invoice({ source: "asaas", pendingActionId: null }))).toBe(false)
+    expect(
+      canMarkInvoicePaidExternally(
+        invoice({ source: "asaas", pendingActionId: null, externalPaymentOrigin: null })
+      )
+    ).toBe(false)
+  })
+
+  it("não mostra para fatura já regularizada por baixa externa (external_payment)", () => {
+    expect(
+      canMarkInvoicePaidExternally(
+        invoice({ source: "external_payment", externalPaymentOrigin: "platform_purchase" })
+      )
+    ).toBe(false)
+    expect(canCancelInvoice(invoice({ source: "external_payment", statusGroup: "upcoming" }))).toBe(false)
+  })
+
+  it("não mostra para fatura de origem local já paga, dispensada, cancelada ou removida", () => {
+    const origin = { externalPaymentOrigin: "platform_purchase" } as const
+    expect(canMarkInvoicePaidExternally(invoice({ source: "asaas", statusGroup: "paid", ...origin }))).toBe(false)
+    expect(canMarkInvoicePaidExternally(invoice({ source: "asaas", status: "CANCELED", ...origin }))).toBe(false)
+    expect(
+      canMarkInvoicePaidExternally({ ...invoice({ source: "asaas", ...origin }), deleted: true })
+    ).toBe(false)
   })
 
   it("não mostra para fatura paga, WAIVED, CANCELED, FAILED, removida ou adesão externa", () => {

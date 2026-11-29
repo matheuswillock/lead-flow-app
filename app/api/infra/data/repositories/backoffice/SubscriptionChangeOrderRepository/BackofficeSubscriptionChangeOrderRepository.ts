@@ -1,14 +1,16 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { AsaasAccount, Prisma } from "@prisma/client"
 import { toBillingCycle } from "@/lib/billing/resolvePrice"
-import type {
-  AttachSubscriptionChangeOrderPaymentData,
-  BackofficeSubscriptionChangeOrderRecord,
-  ChangeOrderMasterContext,
-  ChangeOrderTargetProduct,
-  CreateBackofficeSubscriptionChangeOrderData,
-  IBackofficeSubscriptionChangeOrderRepository,
-  LogSubscriptionChangeOrderEventData,
+import {
+  CHANGE_ORDER_PAID_EXTERNALLY_EVENT,
+  type AttachSubscriptionChangeOrderPaymentData,
+  type BackofficeSubscriptionChangeOrderRecord,
+  type ChangeOrderMasterContext,
+  type ChangeOrderTargetProduct,
+  type CreateBackofficeSubscriptionChangeOrderData,
+  type ExternallyPaidChangeOrderEvent,
+  type IBackofficeSubscriptionChangeOrderRepository,
+  type LogSubscriptionChangeOrderEventData,
 } from "./IBackofficeSubscriptionChangeOrderRepository"
 
 const CHANGE_ORDER_SELECT = {
@@ -413,6 +415,38 @@ export class BackofficeSubscriptionChangeOrderRepository implements IBackofficeS
    * o TIPO `SubscriptionLifecycleEvent` do Prisma, preservando a semântica
    * tipada do G4 sem acoplar ao módulo produto.
    */
+  async listExternallyPaidByMaster(masterProfileId: string): Promise<ExternallyPaidChangeOrderEvent[]> {
+    const events = await prisma.backofficeSubscriptionChangeOrderEvent.findMany({
+      where: {
+        changeType: CHANGE_ORDER_PAID_EXTERNALLY_EVENT,
+        changeOrder: { masterProfileId, status: "applied" },
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        changeOrderId: true,
+        payload: true,
+        createdAt: true,
+        changeOrder: {
+          select: { chargeAmount: true, asaasPaymentId: true, targetProduct: { select: { name: true } } },
+        },
+      },
+    })
+
+    const latestPerOrder = new Map<string, ExternallyPaidChangeOrderEvent>()
+    for (const event of events) {
+      if (latestPerOrder.has(event.changeOrderId)) continue
+      latestPerOrder.set(event.changeOrderId, {
+        changeOrderId: event.changeOrderId,
+        targetProductName: event.changeOrder.targetProduct.name,
+        chargeAmount: Number(event.changeOrder.chargeAmount.toString()),
+        paymentId: event.changeOrder.asaasPaymentId,
+        payload: event.payload,
+        createdAt: event.createdAt,
+      })
+    }
+    return [...latestPerOrder.values()]
+  }
+
   async logEvent(data: LogSubscriptionChangeOrderEventData): Promise<void> {
     try {
       await prisma.backofficeSubscriptionChangeOrderEvent.create({

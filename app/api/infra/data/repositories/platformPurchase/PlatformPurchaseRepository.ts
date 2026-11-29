@@ -44,6 +44,13 @@ export class PlatformPurchaseRepository implements IPlatformPurchaseRepository {
     return prisma.platformPurchase.findFirst({ where: { asaasPaymentId, asaasAccount: account } })
   }
 
+  async listPaidByProfileId(profileId: string): Promise<PlatformPurchase[]> {
+    return prisma.platformPurchase.findMany({
+      where: { profileId, status: "paid" },
+      orderBy: { createdAt: "desc" },
+    })
+  }
+
   async update(id: string, data: UpdatePlatformPurchaseInput): Promise<PlatformPurchase> {
     const patch: Prisma.PlatformPurchaseUpdateInput = {
       ...(data.status !== undefined && { status: data.status }),

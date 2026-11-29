@@ -159,6 +159,10 @@ describeIntegration("BackofficeSubscriptionChangeOrderUseCase.generatePayment â€
     }
 
     async logEvent(): Promise<void> {}
+
+    async listExternallyPaidByMaster() {
+      return []
+    }
   }
 
   const noopEmailService = { sendSubscriptionChangeOrderPaymentEmail: async () => undefined }

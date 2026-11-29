@@ -5,6 +5,7 @@ import type { BackofficeClientInvoice } from "../context/BackofficeClientDetails
 export function canCancelInvoice(invoice: BackofficeClientInvoice): boolean {
   return (
     invoice.source !== "adhesion_external" &&
+    invoice.source !== "external_payment" &&
     invoice.statusGroup !== "paid" &&
     invoice.status !== "WAIVED" &&
     (invoice.statusGroup === "upcoming" ||
@@ -13,20 +14,28 @@ export function canCancelInvoice(invoice: BackofficeClientInvoice): boolean {
   )
 }
 
-/** Baixa externa disponível apenas para faturas pendentes ligadas a uma ação pendente. */
+/**
+ * Baixa externa disponível para toda fatura pendente que tenha um registro local onde gravá-la
+ * (ação pendente, parcela de adesão, compra ou ordem de alteração). Faturas já regularizadas
+ * (`adhesion_external`/`external_payment`) e cobranças sem registro (`externalPaymentOrigin` nulo,
+ * ex.: renovação recorrente) não mostram a ação.
+ */
 export function canMarkInvoicePaidExternally(
   invoice: Pick<
     BackofficeClientInvoice,
-    "source" | "statusGroup" | "status" | "pendingActionId"
+    "source" | "statusGroup" | "status" | "pendingActionId" | "externalPaymentOrigin"
   > & { deleted?: boolean }
 ): boolean {
   return (
     invoice.source !== "adhesion_external" &&
+    invoice.source !== "external_payment" &&
     !invoice.deleted &&
     invoice.statusGroup !== "paid" &&
     invoice.status !== "WAIVED" &&
     invoice.status !== "CANCELED" &&
     invoice.status !== "FAILED" &&
-    (invoice.source === "pending_action" || Boolean(invoice.pendingActionId))
+    (invoice.source === "pending_action" ||
+      Boolean(invoice.pendingActionId) ||
+      Boolean(invoice.externalPaymentOrigin))
   )
 }

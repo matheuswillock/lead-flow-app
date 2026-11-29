@@ -76,6 +76,12 @@ class FakePlatformPurchaseRepository implements IPlatformPurchaseRepository {
     )
   }
 
+  async listPaidByProfileId(profileId: string) {
+    return [...this.items.values()].filter(
+      (item) => item.profileId === profileId && item.status === "paid"
+    )
+  }
+
   async update(id: string, data: UpdatePlatformPurchaseInput) {
     const current = this.items.get(id)
     if (!current) throw new Error("not found")
@@ -281,5 +287,80 @@ describe("PlatformCheckoutUseCase.getCheckoutDetailsForOwner", () => {
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual(["Checkout não encontrado"])
+  })
+})
+
+describe("PlatformCheckoutUseCase.applyExternalPayment (baixa externa do backoffice)", () => {
+  const externalPayment = {
+    reference: "PIX-0001",
+    proofUrl: "https://cdn.example.com/comprovante.pdf",
+    operatorId: "op-1",
+    paidAt: "2026-11-27T16:00:00.000Z",
+  }
+
+  async function seedPurchase(status?: PlatformPurchase["status"]) {
+    const repo = new FakePlatformPurchaseRepository()
+    const useCase = new PlatformCheckoutUseCase(repo)
+    const created = await useCase.createCheckout({
+      productSlug: "feature-x",
+      purchaseType: "feature_addon",
+      profileId: "profile-1",
+      billingType: "PIX",
+      amount: 80,
+      metadata: { teamName: "Time A" },
+    })
+    const checkoutId = (created.result as { checkoutId: string }).checkoutId
+    if (status) repo.items.set(checkoutId, { ...repo.items.get(checkoutId)!, status })
+    return { repo, useCase, checkoutId }
+  }
+
+  it("marca a compra como paga e grava metadata.externalPayment sem perder o metadata existente", async () => {
+    const { repo, useCase, checkoutId } = await seedPurchase()
+
+    const output = await useCase.applyExternalPayment({
+      purchaseId: checkoutId,
+      asaasPaymentId: "pay_1",
+      account: "primary",
+      externalPayment,
+    })
+
+    expect(output.isValid).toBe(true)
+    const saved = repo.items.get(checkoutId)!
+    expect(saved.status).toBe("paid")
+    expect(saved.metadata).toEqual({ teamName: "Time A", externalPayment })
+  })
+
+  it("recusa compra já paga e não reaplica (idempotente)", async () => {
+    const { repo, useCase, checkoutId } = await seedPurchase()
+    const input = { purchaseId: checkoutId, asaasPaymentId: "pay_1", account: "primary" as const, externalPayment }
+
+    await useCase.applyExternalPayment(input)
+    const second = await useCase.applyExternalPayment(input)
+
+    expect(second.isValid).toBe(false)
+    expect(second.errorMessages[0]).toContain("já foi paga")
+    expect(repo.markPaidCalls).toBe(1)
+  })
+
+  it("recusa compra cancelada ou inexistente sem gravar a baixa", async () => {
+    const { repo, useCase, checkoutId } = await seedPurchase("canceled")
+
+    const canceled = await useCase.applyExternalPayment({
+      purchaseId: checkoutId,
+      asaasPaymentId: "pay_1",
+      account: "primary",
+      externalPayment,
+    })
+    const missing = await useCase.applyExternalPayment({
+      purchaseId: "nao-existe",
+      asaasPaymentId: "pay_1",
+      account: "primary",
+      externalPayment,
+    })
+
+    expect(canceled.isValid).toBe(false)
+    expect(canceled.errorMessages[0]).toContain("Apenas faturas pendentes")
+    expect(missing.isValid).toBe(false)
+    expect(repo.items.get(checkoutId)?.metadata).toEqual({ teamName: "Time A" })
   })
 })

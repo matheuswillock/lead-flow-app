@@ -114,7 +114,11 @@ const INVOICE_STATUS_BADGES: Record<
 
 function getInvoiceStatusLabel(invoice: BackofficeClientInvoice): string {
   if (invoice.status === "WAIVED") return "Dispensada"
-  if (invoice.source === "adhesion_external" || invoice.status === "EXTERNAL") {
+  if (
+    invoice.source === "adhesion_external" ||
+    invoice.source === "external_payment" ||
+    invoice.status === "EXTERNAL"
+  ) {
     return "Pago externamente"
   }
   if (invoice.status === "PENDING" && invoice.source === "pending_action") {
