@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import { AlertCircle, GripVertical, Settings, Upload, UserPlus } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -150,18 +151,18 @@ export function CarteiraContainer() {
 
           <TabsContent value="clientes" className="m-0">
             <div className="flex items-center gap-2">
-              {isReadOnlyAccess ? null : (
-                <>
-                  <Button type="button" onClick={() => setIsAddOpen(true)}>
-                    <UserPlus data-icon="inline-start" />
-                    Adicionar cliente
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => setIsImportOpen(true)}>
-                    <Upload data-icon="inline-start" />
-                    Importar clientes
-                  </Button>
-                </>
-              )}
+              <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                <Button type="button" onClick={() => setIsAddOpen(true)}>
+                  <UserPlus data-icon="inline-start" />
+                  Adicionar cliente
+                </Button>
+              </ReadOnlyActionGuard>
+              <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                <Button type="button" variant="outline" onClick={() => setIsImportOpen(true)}>
+                  <Upload data-icon="inline-start" />
+                  Importar clientes
+                </Button>
+              </ReadOnlyActionGuard>
               <Sheet>
                 <TooltipProvider delayDuration={0}>
                   <Tooltip>

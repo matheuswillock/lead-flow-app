@@ -55,7 +55,10 @@ export function SubscriptionContainer() {
   } = useSubscriptionContext();
 
   const { hasAccess, isBeta, showsBetaLabel, userRole } = useFeatureAccess();
-  const { isTeamMaster, activeRole, accountAccessDecision } = useTeamContext();
+  const { isTeamMaster, activeTeam, activeRole, accountAccessDecision, isLoading: isTeamLoading } = useTeamContext();
+  const isAccountMaster = isTeamMaster || userRole.isMaster;
+  const canAccessSubscription =
+    isAccountMaster || activeTeam?.canManageAccountTeams === true;
   const isReadOnly = accountAccessDecision?.state === 'read_only';
   const isPermanentSubscription = subscription?.hasPermanentSubscription === true;
   const hasTemporaryAccess =
@@ -112,8 +115,29 @@ export function SubscriptionContainer() {
     }
   };
 
-  if (isLoading && !subscription) {
+  if ((isLoading && !subscription) || isTeamLoading) {
     return <SubscriptionSkeleton />;
+  }
+
+  if (!canAccessSubscription) {
+    return (
+      <div className="flex flex-col gap-6">
+        <SubscriptionHeader />
+        <Card className="mx-auto max-w-2xl">
+          <CardHeader>
+            <CardTitle>Acesso restrito</CardTitle>
+            <CardDescription>
+              Apenas o responsável pela conta (master) ou um gerente com delegação de times pode acessar a assinatura.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => router.push(`/${supabaseId}/dashboard`)}>
+              Voltar ao painel
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (error) {
@@ -353,20 +377,22 @@ export function SubscriptionContainer() {
               <>
                 <SubscriptionPeriodCard subscription={subscription} isSyncing={isSyncing} onSync={handleSync} />
                 <SubscriptionBillingBreakdownCard subscription={subscription} />
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Settings2 className="size-5 text-primary" />
-                      Créditos
-                    </CardTitle>
-                    <CardDescription>Adicione ou remova capacidade disponível.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button className="w-full max-lg:h-11" onClick={() => setCreditsOpen(true)}>
-                      Atualizar créditos
-                    </Button>
-                  </CardContent>
-                </Card>
+                {isAccountMaster && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Settings2 className="size-5 text-primary" />
+                        Créditos
+                      </CardTitle>
+                      <CardDescription>Adicione ou remova capacidade disponível.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Button className="w-full max-lg:h-11" onClick={() => setCreditsOpen(true)}>
+                        Atualizar créditos
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
               </>
             )}
 

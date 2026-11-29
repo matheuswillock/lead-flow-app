@@ -7,6 +7,7 @@ import { ptBR } from 'date-fns/locale';
 import { ExternalLink, File, FileText, Image, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -743,11 +744,13 @@ export function CarteiraDetailModal({
             </>
           ) : (
             <>
-              {detail?.contract && !isReadOnlyAccess && (
-                <Button variant="outline" onClick={startEditing}>
-                  <Pencil className="mr-1.5 size-3.5" />
-                  Editar
-                </Button>
+              {detail?.contract && (
+                <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                  <Button variant="outline" onClick={startEditing}>
+                    <Pencil className="mr-1.5 size-3.5" />
+                    Editar
+                  </Button>
+                </ReadOnlyActionGuard>
               )}
               <Button variant="outline" onClick={handleClose}>
                 Fechar
