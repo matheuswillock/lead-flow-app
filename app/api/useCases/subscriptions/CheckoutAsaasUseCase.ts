@@ -997,6 +997,23 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
 
       console.info('✅ [processOperatorCheckoutPaid] PendingOperator removido da fila');
 
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      );
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "operator_checkout",
+        saleId: pendingOperator.id,
+        paymentId,
+        buyerName: manager.fullName || manager.email,
+        buyerEmail: manager.email,
+        buyerPhone: null,
+        planName: `Novo operador (${pendingOperator.name})`,
+        amountCents: payment.value != null ? Math.round(Number(payment.value) * 100) : null,
+        paymentMethod: payment.billingType ?? "ASAAS",
+        provider: "ASAAS",
+        confirmedAt: new Date(),
+      });
+
       // 8. Enviar e-mail de convite para operador
       try {
         const emailService = getEmailService();
@@ -1163,6 +1180,8 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
         });
       }
 
+      const wasAlreadyActive = profile.subscriptionStatus === "active" && !intent;
+
       // Atualizar status da assinatura para ativa
       await this.profileRepository.activateSubscription(profile.id);
 
@@ -1171,6 +1190,23 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
       invalidateAccountAccessStatusCache({ accountMasterId: profile.id });
 
       console.info('✅ [processCheckoutPaid] Assinatura ativada para:', profile.email);
+
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      );
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: wasAlreadyActive ? "subscription_renewal" : "self_checkout",
+        saleId: subscriptionId || profile.id,
+        paymentId: payment.id || checkoutId,
+        buyerName: profile.fullName || profile.email,
+        buyerEmail: profile.email,
+        buyerPhone: profile.phone ?? null,
+        planName: wasAlreadyActive ? "Renovação Corretor Studio" : "Assinatura Corretor Studio",
+        amountCents: payment.value != null ? Math.round(Number(payment.value) * 100) : null,
+        paymentMethod: payment.billingType ?? "ASAAS",
+        provider: "ASAAS",
+        confirmedAt: new Date(),
+      });
 
       // Enviar e-mail de boas-vindas
       try {
