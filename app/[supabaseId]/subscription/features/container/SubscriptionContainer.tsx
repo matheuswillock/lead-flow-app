@@ -56,8 +56,9 @@ export function SubscriptionContainer() {
 
   const { hasAccess, isBeta, showsBetaLabel, userRole } = useFeatureAccess();
   const { isTeamMaster, activeTeam, activeRole, accountAccessDecision, isLoading: isTeamLoading } = useTeamContext();
+  const isAccountMaster = isTeamMaster || userRole.isMaster;
   const canAccessSubscription =
-    isTeamMaster || userRole.isMaster || activeTeam?.canManageAccountTeams === true;
+    isAccountMaster || activeTeam?.canManageAccountTeams === true;
   const isReadOnly = accountAccessDecision?.state === 'read_only';
   const isPermanentSubscription = subscription?.hasPermanentSubscription === true;
   const hasTemporaryAccess =
@@ -376,20 +377,22 @@ export function SubscriptionContainer() {
               <>
                 <SubscriptionPeriodCard subscription={subscription} isSyncing={isSyncing} onSync={handleSync} />
                 <SubscriptionBillingBreakdownCard subscription={subscription} />
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Settings2 className="size-5 text-primary" />
-                      Créditos
-                    </CardTitle>
-                    <CardDescription>Adicione ou remova capacidade disponível.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button className="w-full max-lg:h-11" onClick={() => setCreditsOpen(true)}>
-                      Atualizar créditos
-                    </Button>
-                  </CardContent>
-                </Card>
+                {isAccountMaster && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Settings2 className="size-5 text-primary" />
+                        Créditos
+                      </CardTitle>
+                      <CardDescription>Adicione ou remova capacidade disponível.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Button className="w-full max-lg:h-11" onClick={() => setCreditsOpen(true)}>
+                        Atualizar créditos
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
               </>
             )}
 
