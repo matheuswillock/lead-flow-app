@@ -6,6 +6,7 @@ import { History, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import type { AutomationRule } from "../context/AutomationsTypes";
 
 /** Texto da mensagem enviada (WhatsApp ou e-mail); `null` quando a ação não manda mensagem. */
@@ -26,6 +27,7 @@ export function AutomationRuleCard({
   summary,
   actionLabel,
   disabled,
+  readOnly = false,
   onEdit,
   onToggle,
   onShowRuns,
@@ -36,11 +38,13 @@ export function AutomationRuleCard({
   summary: string
   actionLabel: string
   disabled: boolean
+  readOnly?: boolean
   onEdit: () => void
   onToggle: (enabled: boolean) => void
   onShowRuns: () => void
   onDelete: () => void
 }) {
+  const writeDisabled = disabled || readOnly;
   const stop = (action: () => void) => (event: React.MouseEvent) => {
     event.stopPropagation();
     action();
@@ -53,10 +57,10 @@ export function AutomationRuleCard({
       tabIndex={0}
       aria-label={`Editar automação ${rule.name}`}
       onClick={() => {
-        if (!disabled) onEdit();
+        if (!writeDisabled) onEdit();
       }}
       onKeyDown={(event) => {
-        if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget && !disabled) {
+        if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget && !writeDisabled) {
           event.preventDefault();
           onEdit();
         }
@@ -71,13 +75,16 @@ export function AutomationRuleCard({
           </div>
           <p className="text-sm text-muted-foreground">{summary}</p>
         </div>
-        <Switch
-          checked={rule.isEnabled}
-          disabled={disabled}
-          aria-label={rule.isEnabled ? `Desligar ${rule.name}` : `Ligar ${rule.name}`}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={onToggle}
-        />
+        <div onClick={(event) => event.stopPropagation()}>
+          <ReadOnlyActionGuard isReadOnly={readOnly}>
+            <Switch
+              checked={rule.isEnabled}
+              disabled={writeDisabled}
+              aria-label={rule.isEnabled ? `Desligar ${rule.name}` : `Ligar ${rule.name}`}
+              onCheckedChange={onToggle}
+            />
+          </ReadOnlyActionGuard>
+        </div>
       </div>
       {messagePreview ? (
         <p className="line-clamp-2 rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -87,24 +94,28 @@ export function AutomationRuleCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge variant="secondary">{actionLabel}</Badge>
         <div className="flex flex-wrap items-center justify-end gap-1">
-          <Button size="sm" variant="outline" className="max-lg:min-h-11" disabled={disabled} onClick={stop(onEdit)}>
-            <Pencil data-icon="inline-start" aria-hidden />
-            {messagePreview !== null ? "Editar mensagem" : "Editar"}
-          </Button>
+          <ReadOnlyActionGuard isReadOnly={readOnly}>
+            <Button size="sm" variant="outline" className="max-lg:min-h-11" disabled={writeDisabled} onClick={stop(onEdit)}>
+              <Pencil data-icon="inline-start" aria-hidden />
+              {messagePreview !== null ? "Editar mensagem" : "Editar"}
+            </Button>
+          </ReadOnlyActionGuard>
           <Button size="sm" variant="ghost" className="max-lg:min-h-11" disabled={disabled} onClick={stop(onShowRuns)}>
             <History data-icon="inline-start" aria-hidden />
             Execuções
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
-            disabled={disabled}
-            onClick={stop(onDelete)}
-          >
-            <Trash2 data-icon="inline-start" aria-hidden />
-            Excluir
-          </Button>
+          <ReadOnlyActionGuard isReadOnly={readOnly}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
+              disabled={writeDisabled}
+              onClick={stop(onDelete)}
+            >
+              <Trash2 data-icon="inline-start" aria-hidden />
+              Excluir
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       </div>
     </div>

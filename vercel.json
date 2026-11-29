@@ -242,6 +242,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/v1/notifications/cron/backoffice-event-notifier",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/v1/whatsapp/cron/process-outbox",
       "schedule": "*/5 * * * *"
     },

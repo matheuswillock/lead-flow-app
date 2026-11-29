@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import {
   ACCESS_EMAIL_KIND_LABEL,
   describeAccessEmailStatus,
@@ -159,23 +160,29 @@ function ActiveUserFooter({ user, actions, onClose, onResend, isResending }: {
   return (
     <SheetFooter className="flex-col gap-2 sm:flex-col">
       {actions.canDelete ? (
-        <Button type="button" className="w-full max-lg:min-h-11" onClick={onResend} disabled={isResending}>
-          {isResending ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
-          Reenviar e-mail de acesso
-        </Button>
+        <ReadOnlyActionGuard className="w-full">
+          <Button type="button" className="w-full max-lg:min-h-11" onClick={onResend} disabled={isResending}>
+            {isResending ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
+            Reenviar e-mail de acesso
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
       <div className="grid grid-cols-2 gap-2">
         {user.canEdit ? (
-          <Button type="button" variant="outline" className="max-lg:min-h-11" onClick={() => { onClose(); actions.onEdit(user); }}>
-            <Pencil data-icon="inline-start" />
-            Editar
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button type="button" variant="outline" className="w-full max-lg:min-h-11" onClick={() => { onClose(); actions.onEdit(user); }}>
+              <Pencil data-icon="inline-start" />
+              Editar
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
         {actions.canDelete ? (
-          <Button type="button" variant="outline" className="text-destructive hover:text-destructive max-lg:min-h-11" onClick={() => { onClose(); actions.onDelete(user); }}>
-            <Trash2 data-icon="inline-start" />
-            Remover
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button type="button" variant="outline" className="w-full text-destructive hover:text-destructive max-lg:min-h-11" onClick={() => { onClose(); actions.onDelete(user); }}>
+              <Trash2 data-icon="inline-start" />
+              Remover
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
       </div>
     </SheetFooter>
@@ -201,16 +208,20 @@ function PendingUserBody({ user, actions, onClose }: {
           </Button>
         ) : null}
         {actions.canManagePendingPayments && payment?.pendingActionId ? (
-          <Button type="button" variant="outline" className="max-lg:min-h-11" onClick={() => { onClose(); actions.onEditPendingPayment(user); }}>
-            <CreditCard data-icon="inline-start" />
-            Trocar forma de pagamento
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button type="button" variant="outline" className="w-full max-lg:min-h-11" onClick={() => { onClose(); actions.onEditPendingPayment(user); }}>
+              <CreditCard data-icon="inline-start" />
+              Trocar forma de pagamento
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
         {actions.canDelete ? (
-          <Button type="button" variant="outline" className="text-destructive hover:text-destructive max-lg:min-h-11" onClick={() => { onClose(); actions.onDeletePending(user); }}>
-            <Trash2 data-icon="inline-start" />
-            Cancelar este usuário
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button type="button" variant="outline" className="w-full text-destructive hover:text-destructive max-lg:min-h-11" onClick={() => { onClose(); actions.onDeletePending(user); }}>
+              <Trash2 data-icon="inline-start" />
+              Cancelar este usuário
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
       </div>
     </div>

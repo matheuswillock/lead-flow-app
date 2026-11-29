@@ -22,9 +22,12 @@ import { ContactListSegmentPicker } from "../components/contact-import/ContactLi
 import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 
 export function ContatosContainer() {
   const { readOnly, hideRadarSegments } = useStudioEmailRuntime()
+  const isAccountReadOnly = useIsReadOnlyAccess()
   const {
     selectedListId,
     lists,
@@ -49,7 +52,9 @@ export function ContatosContainer() {
         </div>
         <ContactListCreateModal
           trigger={
-            <Button size="sm" className="min-h-11" disabled={readOnly}>+ Nova Lista</Button>
+            <ReadOnlyActionGuard isReadOnly={readOnly || isAccountReadOnly}>
+              <Button size="sm" className="min-h-11" disabled={readOnly}>+ Nova Lista</Button>
+            </ReadOnlyActionGuard>
           }
         />
       </div>
@@ -114,10 +119,18 @@ export function ContatosContainer() {
                       <div className="flex items-center gap-2">
                         <ContactAddModal
                           trigger={
-                            <Button size="sm" variant="outline">+ Adicionar contato</Button>
+                            <ReadOnlyActionGuard isReadOnly={isAccountReadOnly}>
+                              <Button size="sm" variant="outline">+ Adicionar contato</Button>
+                            </ReadOnlyActionGuard>
                           }
                         />
-                        <ContactImportButton />
+                        {isAccountReadOnly ? (
+                          <ReadOnlyActionGuard isReadOnly>
+                            <Button size="sm" variant="outline">Importar contatos</Button>
+                          </ReadOnlyActionGuard>
+                        ) : (
+                          <ContactImportButton />
+                        )}
                       </div>
                     ) : selectedList?.isBlocklist ? (
                       <p className="text-sm text-muted-foreground">

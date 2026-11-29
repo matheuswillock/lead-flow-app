@@ -2141,6 +2141,22 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       // webhook/cron tentar de novo (a linha do pagamento só conclui depois do efeito).
       await this.ensureAccountForPaidAdhesion(withPayer)
       await this.pixPayments.markCompleted(payment.id)
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "adhesion",
+        saleId: withPayer.id,
+        paymentId: input.providerPaymentId,
+        buyerName: withPayer.fullName ?? withPayer.email ?? "Cliente",
+        buyerEmail: withPayer.email ?? "",
+        buyerPhone: withPayer.phone ?? null,
+        planName: `Adesão ${withPayer.plan ?? ""}`.trim(),
+        amountCents: input.amountInCents ?? payment.amountCents,
+        paymentMethod: withPayer.billingType ?? "PIX",
+        provider: "ABACATE_PAY",
+        confirmedAt: input.paidAt,
+      })
     } catch (error) {
       await this.sendPaymentProcessingEmail(adhesion, payment)
       throw error
@@ -2329,6 +2345,25 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         })
         throw accountError
       }
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "adhesion",
+        saleId: updated.id,
+        paymentId: payment.id,
+        buyerName: updated.fullName ?? updated.email ?? "Cliente",
+        buyerEmail: updated.email ?? "",
+        buyerPhone: updated.phone ?? null,
+        planName: `Adesão ${updated.plan ?? ""}`.trim(),
+        amountCents:
+          payment.value != null
+            ? Math.round(payment.value * 100)
+            : Math.round(Number(updated.totalAmount) * 100),
+        paymentMethod: payment.billingType ?? "ASAAS",
+        provider: "ASAAS",
+        confirmedAt: paidAt,
+      })
       return { processed: true, adhesionId: adhesion.id }
     }
 
@@ -2432,6 +2467,25 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
           )
           throw accountError
         }
+        const { emitPurchaseConfirmedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+        )
+        await emitPurchaseConfirmedNotification({
+          saleOrigin: "adhesion",
+          saleId: paidAdhesion.id,
+          paymentId: payment.id ?? paidAdhesion.id,
+          buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
+          buyerEmail: paidAdhesion.email ?? "",
+          buyerPhone: paidAdhesion.phone ?? null,
+          planName: `Adesão ${paidAdhesion.plan ?? ""}`.trim(),
+          amountCents:
+            payment.value != null
+              ? Math.round(payment.value * 100)
+              : Math.round(Number(paidAdhesion.totalAmount) * 100),
+          paymentMethod: payment.billingType ?? "ASAAS",
+          provider: "ASAAS",
+          confirmedAt: paidAt,
+        })
       }
       return { processed: true, adhesionId: updated.id }
     }
