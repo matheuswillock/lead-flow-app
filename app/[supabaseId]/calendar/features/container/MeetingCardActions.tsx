@@ -3,6 +3,7 @@
 import { BadgeCheck, CalendarClock, CircleCheckBig, Loader2, UserX, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type ToggleAction = { saving: boolean; onClick: () => void }
 
@@ -36,55 +37,65 @@ export function MeetingCardActions({
   return (
     <>
       {confirmPresence ? (
-        <Button
-          size="sm"
-          variant="outline"
-          data-no-card-open="true"
-          className="max-lg:min-h-11"
-          disabled={confirmPresence.saving}
-          onClick={stop(confirmPresence.onClick)}
-        >
-          {confirmPresence.saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <BadgeCheck className="size-4" aria-hidden />}
-          {confirmPresence.saving ? "Confirmando..." : "Confirmar reunião"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            size="sm"
+            variant="outline"
+            data-no-card-open="true"
+            className="max-lg:min-h-11"
+            disabled={confirmPresence.saving}
+            onClick={stop(confirmPresence.onClick)}
+          >
+            {confirmPresence.saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <BadgeCheck className="size-4" aria-hidden />}
+            {confirmPresence.saving ? "Confirmando..." : "Confirmar reunião"}
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
       {meetingHeld ? (
-        <Button
-          size="sm"
-          variant={meetingHeld.held ? "default" : "outline"}
-          data-no-card-open="true"
-          aria-pressed={meetingHeld.held}
-          className="max-lg:min-h-11"
-          disabled={meetingHeld.saving}
-          onClick={stop(meetingHeld.onClick)}
-        >
-          {meetingHeld.saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CircleCheckBig className="size-4" aria-hidden />}
-          {meetingHeld.saving ? "Salvando..." : "Reunião realizada"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            size="sm"
+            variant={meetingHeld.held ? "default" : "outline"}
+            data-no-card-open="true"
+            aria-pressed={meetingHeld.held}
+            className="max-lg:min-h-11"
+            disabled={meetingHeld.saving}
+            onClick={stop(meetingHeld.onClick)}
+          >
+            {meetingHeld.saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CircleCheckBig className="size-4" aria-hidden />}
+            {meetingHeld.saving ? "Salvando..." : "Reunião realizada"}
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
       {onReschedule ? (
-        <Button size="sm" variant="outline" data-no-card-open="true" className="max-lg:min-h-11" onClick={stop(onReschedule)}>
-          <CalendarClock className="size-4" aria-hidden />
-          Reagendar
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button size="sm" variant="outline" data-no-card-open="true" className="max-lg:min-h-11" onClick={stop(onReschedule)}>
+            <CalendarClock className="size-4" aria-hidden />
+            Reagendar
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
       {isOverdue && onNoShow ? (
-        <Button size="sm" variant="outline" data-no-card-open="true" className="max-lg:min-h-11" onClick={stop(onNoShow)}>
-          <UserX className="size-4" aria-hidden />
-          Não compareceu
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button size="sm" variant="outline" data-no-card-open="true" className="max-lg:min-h-11" onClick={stop(onNoShow)}>
+            <UserX className="size-4" aria-hidden />
+            Não compareceu
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
       {onCancel ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          data-no-card-open="true"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
-          onClick={stop(onCancel)}
-        >
-          <XCircle className="size-4" aria-hidden />
-          Cancelar
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            size="sm"
+            variant="ghost"
+            data-no-card-open="true"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
+            onClick={stop(onCancel)}
+          >
+            <XCircle className="size-4" aria-hidden />
+            Cancelar
+          </Button>
+        </ReadOnlyActionGuard>
       ) : null}
     </>
   )

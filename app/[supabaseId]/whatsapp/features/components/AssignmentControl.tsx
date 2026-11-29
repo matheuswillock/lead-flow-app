@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useWhatsAppInboxContext } from '../context/WhatsAppInboxContext'
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess'
 import type { WhatsAppConversation } from '../context/WhatsAppInboxTypes'
 
 interface AssignmentControlProps {
@@ -22,6 +23,7 @@ export function AssignmentControl({ selectedConversation }: AssignmentControlPro
     currentProfileId,
   } = useWhatsAppInboxContext()
 
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const assignedToMe = selectedConversation.assignedProfileId === currentProfileId
   const assignedMember = teamMembers.find((m) => m.id === selectedConversation.assignedProfileId)
 
@@ -30,6 +32,16 @@ export function AssignmentControl({ selectedConversation }: AssignmentControlPro
       ? 'Você'
       : (assignedMember?.name ?? 'Atribuída')
     : 'Sem responsável'
+
+  // Somente leitura: mostra quem responde, sem permitir assumir nem reatribuir
+  if (isReadOnlyAccess) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <User className="size-3.5" />
+        {assignedLabel}
+      </span>
+    )
+  }
 
   // Operador sem responsável atribuído ou conversa em modo bot: assumir conversa
   if (

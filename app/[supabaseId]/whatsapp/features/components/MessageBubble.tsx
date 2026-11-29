@@ -44,6 +44,7 @@ import {
 import { getChatKind } from "../utils/whatsappDisplay"
 import { shouldShowOutboundOperatorName } from "../utils/shouldShowOutboundOperatorName"
 import { ForwardMessageDialog } from "./ForwardMessageDialog"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
@@ -123,6 +124,7 @@ function MessageBubbleInner({ message, previousMessage = null }: MessageBubblePr
     supabaseId,
   } = useWhatsAppInboxContext()
 
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const [caps, setCaps] = useState<WhatsAppMessageActionCapabilities>(DEFAULT_CAPS)
   const [isPinned, setIsPinned] = useState(Boolean(message.isPinned))
   const [isFavorite, setIsFavorite] = useState(Boolean(message.isFavorite))
@@ -174,6 +176,7 @@ function MessageBubbleInner({ message, previousMessage = null }: MessageBubblePr
         isPinned,
         isFavorite,
         caps,
+        readOnly: isReadOnlyAccess,
       }),
     [
       caps,
@@ -183,6 +186,7 @@ function MessageBubbleInner({ message, previousMessage = null }: MessageBubblePr
       isHiddenForMe,
       isOutbound,
       isPinned,
+      isReadOnlyAccess,
     ]
   )
 
@@ -390,7 +394,7 @@ function MessageBubbleInner({ message, previousMessage = null }: MessageBubblePr
           operatorDisplayName={operatorName}
           showSenderName={showSenderName}
           showOperatorName={showOperatorName}
-          onResend={resendMessage}
+          onResend={isReadOnlyAccess ? undefined : resendMessage}
           renderAudio={(src, variant) => <WhatsAppAudioPlayer src={src} variant={variant} />}
         />
         <div

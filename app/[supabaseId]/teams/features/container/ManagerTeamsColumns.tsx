@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatIntimezone } from "@/lib/dates";
 import type { ManagerTeamTableRow } from "../types";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 /** Começa oculta (continua no filtro de data e em "Colunas"), para a tabela não rolar para o lado. */
 export const MANAGER_TEAMS_HIDDEN_COLUMNS = ["createdAt"];
@@ -43,21 +44,25 @@ function TeamRowActions({
           </Button>
         ) : null}
         {canManageTeams && team.pendingPayment?.id ? (
-          <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => onEditPendingPayment(team)}>
-            <CreditCard data-icon="inline-start" aria-hidden />
-            Trocar pagamento
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => onEditPendingPayment(team)}>
+              <CreditCard data-icon="inline-start" aria-hidden />
+              Trocar pagamento
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
-          disabled={isCanceling}
-          onClick={() => onCancelPendingTeam(team)}
-        >
-          {isCanceling ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <XCircle data-icon="inline-start" aria-hidden />}
-          {isCanceling ? "Cancelando..." : "Cancelar"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
+            disabled={isCanceling}
+            onClick={() => onCancelPendingTeam(team)}
+          >
+            {isCanceling ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <XCircle data-icon="inline-start" aria-hidden />}
+            {isCanceling ? "Cancelando..." : "Cancelar"}
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
     );
   }
@@ -250,16 +255,18 @@ export function createColumns({
 
         return (
           <div className="flex justify-center">
-            <Switch
-              checked={team.isDefault}
-              disabled={toggleDisabled}
-              onCheckedChange={(checked) => {
-                if (checked && !team.isDefault) {
-                  onSetDefaultTeam(team.id);
-                }
-              }}
-              aria-label={`Definir ${team.name} como time padrão`}
-            />
+            <ReadOnlyActionGuard>
+              <Switch
+                checked={team.isDefault}
+                disabled={toggleDisabled}
+                onCheckedChange={(checked) => {
+                  if (checked && !team.isDefault) {
+                    onSetDefaultTeam(team.id);
+                  }
+                }}
+                aria-label={`Definir ${team.name} como time padrão`}
+              />
+            </ReadOnlyActionGuard>
           </div>
         );
       },

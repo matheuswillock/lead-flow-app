@@ -9,6 +9,7 @@ import { Pencil } from 'lucide-react'
 import type { WhatsAppAutoResponseRule } from '../context/WhatsAppAutoResponsesTypes'
 import { useWhatsAppAutoResponsesContext } from '../context/WhatsAppAutoResponsesContext'
 import { RuleFormDialog } from './RuleFormDialog'
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard'
 
 const RULE_LABELS: Record<WhatsAppAutoResponseRule['type'], string> = {
   WELCOME: 'Boas-vindas',
@@ -43,14 +44,16 @@ export function RuleCard({ rule }: RuleCardProps) {
             </div>
             <CardDescription>{RULE_DESCRIPTIONS[rule.type]}</CardDescription>
           </div>
-          <Switch
-            checked={rule.isActive}
-            disabled={isSaving}
-            onCheckedChange={(checked) => {
-              toggleRule(rule.id, checked).catch(() => undefined)
-            }}
-            aria-label={`Ativar regra ${RULE_LABELS[rule.type]}`}
-          />
+          <ReadOnlyActionGuard>
+            <Switch
+              checked={rule.isActive}
+              disabled={isSaving}
+              onCheckedChange={(checked) => {
+                toggleRule(rule.id, checked).catch(() => undefined)
+              }}
+              aria-label={`Ativar regra ${RULE_LABELS[rule.type]}`}
+            />
+          </ReadOnlyActionGuard>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-wrap">
@@ -65,16 +68,17 @@ export function RuleCard({ rule }: RuleCardProps) {
               ))}
             </div>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => setDialogOpen(true)}
-          >
-            <Pencil data-icon="inline-start" />
-            Editar
-          </Button>
+          <ReadOnlyActionGuard className="self-start">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Pencil data-icon="inline-start" />
+              Editar
+            </Button>
+          </ReadOnlyActionGuard>
         </CardContent>
       </Card>
 

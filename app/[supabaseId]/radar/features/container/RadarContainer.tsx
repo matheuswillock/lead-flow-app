@@ -40,6 +40,7 @@ import { RadarSegmentProfilesSheet } from "../components/RadarSegmentProfilesShe
 import { RadarImportButton } from "../components/radar-import/RadarImportButton"
 import { GenerateSegmentDialog } from "../components/GenerateSegmentDialog"
 import { SegmentTreeView } from "../components/SegmentTreeView"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 export function RadarContainer() {
   const { hasAccess } = useFeatureAccess()
@@ -337,17 +338,19 @@ export function RadarContainer() {
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-sm font-medium text-muted-foreground">Meus segmentos</p>
-                <Button
-                  size="sm"
-                  disabled={mutationLock}
-                  onClick={() => {
-                    setEditingSegment(null)
-                    setBuilderOpen(true)
-                  }}
-                >
-                  <Plus data-icon="inline-start" />
-                  Novo segmento
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    size="sm"
+                    disabled={mutationLock}
+                    onClick={() => {
+                      setEditingSegment(null)
+                      setBuilderOpen(true)
+                    }}
+                  >
+                    <Plus data-icon="inline-start" />
+                    Novo segmento
+                  </Button>
+                </ReadOnlyActionGuard>
               </div>
 
               {!isLoading && customSegments.length === 0 ? (
