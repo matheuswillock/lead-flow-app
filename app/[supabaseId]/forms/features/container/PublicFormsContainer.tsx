@@ -193,7 +193,7 @@ export function PublicFormsContainer() {
 
       <FormRankingPanel items={forms.ranking} loading={forms.rankingLoading} />
 
-      {forms.capabilities.canEdit ? (
+      {forms.capabilities.canEdit && !isReadOnlyAccess ? (
         <section className="flex flex-col gap-3 rounded-xl border p-4">
           <div>
             <h2 className="text-sm font-semibold">Templates</h2>
@@ -311,12 +311,21 @@ export function PublicFormsContainer() {
           </EmptyHeader>
           {!hasFilters && forms.capabilities.canEdit ? (
             <EmptyContent>
-              <Button asChild>
-                <Link href={`/${params.supabaseId}/forms/new`}>
-                  <Plus data-icon="inline-start" />
-                  Criar primeiro formulário
-                </Link>
-              </Button>
+              {isReadOnlyAccess ? (
+                <ReadOnlyActionGuard isReadOnly>
+                  <Button type="button">
+                    <Plus data-icon="inline-start" />
+                    Criar primeiro formulário
+                  </Button>
+                </ReadOnlyActionGuard>
+              ) : (
+                <Button asChild>
+                  <Link href={`/${params.supabaseId}/forms/new`}>
+                    <Plus data-icon="inline-start" />
+                    Criar primeiro formulário
+                  </Link>
+                </Button>
+              )}
             </EmptyContent>
           ) : null}
         </Empty>
@@ -382,7 +391,7 @@ export function PublicFormsContainer() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        {forms.capabilities.canEdit ? (
+                        {forms.capabilities.canEdit && !isReadOnlyAccess ? (
                           <DropdownMenuItem asChild>
                             <Link href={`/${params.supabaseId}/forms/${item.id}`}>Editar</Link>
                           </DropdownMenuItem>
@@ -419,13 +428,13 @@ export function PublicFormsContainer() {
                         <DropdownMenuItem onClick={() => setAnalyticsId(item.id)}>
                           <BarChart3 /> Métricas
                         </DropdownMenuItem>
-                        {forms.capabilities.canEdit ? (
+                        {forms.capabilities.canEdit && !isReadOnlyAccess ? (
                           <DropdownMenuItem onClick={() => void forms.action(item.id, "duplicate")}>
                             Duplicar
                           </DropdownMenuItem>
                         ) : null}
                         <DropdownMenuSeparator />
-                        {forms.capabilities.canApprove && item.approvalStatus === "pending_approval" ? (
+                        {!isReadOnlyAccess && forms.capabilities.canApprove && item.approvalStatus === "pending_approval" ? (
                           <>
                             <DropdownMenuItem onClick={() => void forms.action(item.id, "approve")}>
                               Aprovar
@@ -435,14 +444,14 @@ export function PublicFormsContainer() {
                             </DropdownMenuItem>
                           </>
                         ) : null}
-                        {canRequestPublicFormApproval({ canEdit: forms.capabilities.canEdit, approvalRequired: forms.approvalRequired, status: item.status }) ? (
+                        {!isReadOnlyAccess && canRequestPublicFormApproval({ canEdit: forms.capabilities.canEdit, approvalRequired: forms.approvalRequired, status: item.status }) ? (
                           <DropdownMenuItem
                             onClick={() => void forms.action(item.id, "submit-approval")}
                           >
                             Solicitar aprovação
                           </DropdownMenuItem>
                         ) : null}
-                        {(forms.capabilities.canEdit || forms.capabilities.canApprove) && item.status !== "archived" ? (
+                        {!isReadOnlyAccess && (forms.capabilities.canEdit || forms.capabilities.canApprove) && item.status !== "archived" ? (
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -466,12 +475,12 @@ export function PublicFormsContainer() {
                               ) : null}
                             </Tooltip>
                           </TooltipProvider>
-                        ) : forms.capabilities.canEdit ? (
+                        ) : !isReadOnlyAccess && forms.capabilities.canEdit ? (
                           <DropdownMenuItem onClick={() => void forms.action(item.id, "restore")}>
                             Restaurar para rascunho
                           </DropdownMenuItem>
                         ) : null}
-                        {forms.capabilities.canEdit && item.status !== "archived" ? (
+                        {!isReadOnlyAccess && forms.capabilities.canEdit && item.status !== "archived" ? (
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
                             onClick={() => setArchiveTarget(item)}
