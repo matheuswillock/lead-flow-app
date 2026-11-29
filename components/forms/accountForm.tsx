@@ -21,6 +21,7 @@ interface AccountFormProps {
   showPasswordField?: boolean;
   hasExtraChanges?: boolean;
   extraContent?: React.ReactNode;
+  whatsappVerificationSlot?: React.ReactNode;
 }
 
 export function AccountForm({
@@ -34,6 +35,7 @@ export function AccountForm({
   showPasswordField = false,
   hasExtraChanges = false,
   extraContent,
+  whatsappVerificationSlot,
 }: AccountFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -138,6 +140,8 @@ export function AccountForm({
               </FormItem>
             )}
           />
+
+          {whatsappVerificationSlot}
         </div>
 
         <FormField

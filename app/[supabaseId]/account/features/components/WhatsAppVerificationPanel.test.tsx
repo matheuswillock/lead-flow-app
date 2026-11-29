@@ -44,7 +44,16 @@ describe("WhatsAppVerificationPanel", () => {
 
   it("shows verified state for the WhatsApp number instead of the general phone", () => {
     render(<WhatsAppVerificationPanel supabaseId="profile-1" whatsappPhone="+5511999999999" verifiedAt="2026-11-23T12:00:00.000Z" onVerified={() => {}} />)
-    expect(screen.getByText("WhatsApp verificado")).toBeTruthy()
+    const status = screen.getByRole("status")
+    expect(status.textContent).toContain("WhatsApp verificado")
+    expect(status.querySelector("svg")).not.toBeNull()
     expect(screen.getByLabelText("Número de WhatsApp").getAttribute("value")).toBe("+5511999999999")
+  })
+
+  it("shows unverified state with an icon when WhatsApp is not verified", () => {
+    render(<WhatsAppVerificationPanel supabaseId="profile-1" whatsappPhone={null} verifiedAt={null} onVerified={() => {}} />)
+    const status = screen.getByRole("status")
+    expect(status.textContent).toContain("WhatsApp não verificado")
+    expect(status.querySelector("svg")).not.toBeNull()
   })
 })

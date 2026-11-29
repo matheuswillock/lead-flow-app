@@ -202,7 +202,7 @@ test.describe("verificação de WhatsApp na conta", () => {
     await expect(page.getByRole("main")).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("heading", { name: "Verifique seu WhatsApp" })).toHaveCount(0)
     await page.goto(accountPath(user.supabaseId))
-    await expect(page.getByRole("heading", { name: "WhatsApp para notificações" })).toBeVisible()
+    await expect(page.getByText("WhatsApp para notificações")).toBeVisible()
     await expect(
       page.getByRole("status").filter({ hasText: /^WhatsApp verificado$/ }),
     ).toBeVisible()
@@ -226,8 +226,8 @@ test.describe("verificação de WhatsApp na conta", () => {
     await expect(page).toHaveURL(
       new RegExp(`${userAccountPath.replaceAll("/", "\\/")}\\?returnTo=`),
     )
-    await expect(page.getByText("Minha conta", { exact: true })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "WhatsApp para notificações" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible()
+    await expect(page.getByText("WhatsApp para notificações")).toBeVisible()
 
     const phoneInput = page.getByRole("textbox", { name: "Número de WhatsApp" })
     await phoneInput.fill(phone)
@@ -252,7 +252,7 @@ test.describe("verificação de WhatsApp na conta", () => {
     await mockAccountApi(page, user, { requestError: true })
 
     await page.goto(accountPath(user.supabaseId))
-    await expect(page.getByRole("heading", { name: "WhatsApp para notificações" })).toBeVisible({
+    await expect(page.getByText("WhatsApp para notificações")).toBeVisible({
       timeout: 30_000,
     })
     const phoneInput = page.getByRole("textbox", { name: "Número de WhatsApp" })

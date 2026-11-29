@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { CheckCircle2, XCircle } from "lucide-react"
 import { API_CLIENT_BASE } from "@/lib/route-map"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,6 +28,7 @@ export function WhatsAppVerificationPanel({
   const [isVerifying, setIsVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isCurrentPhoneVerified = Boolean(verifiedAt && phone === whatsappPhone)
+  const isVerifiedStatus = Boolean(verifiedAt)
 
   async function requestCode() {
     setIsRequesting(true)
@@ -75,23 +78,34 @@ export function WhatsAppVerificationPanel({
   }
 
   return (
-    <section aria-labelledby="whatsapp-verification-title" className="space-y-4 rounded-lg border border-border/60 p-4 sm:p-5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="whatsapp-verification-title" className="text-base font-medium">WhatsApp para notificações</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Este número é independente do telefone geral do seu perfil.</p>
-        </div>
-        <span className="text-sm font-medium" role="status">
-          {verifiedAt ? "WhatsApp verificado" : "WhatsApp não verificado"}
-        </span>
+        <Label htmlFor="whatsapp-phone">WhatsApp para notificações</Label>
+        <Badge
+          variant="outline"
+          role="status"
+          className={
+            isVerifiedStatus
+              ? "gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+              : "gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+          }
+        >
+          {isVerifiedStatus ? (
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+          ) : (
+            <XCircle className="size-3.5" aria-hidden="true" />
+          )}
+          <span>{isVerifiedStatus ? "WhatsApp verificado" : "WhatsApp não verificado"}</span>
+        </Badge>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="whatsapp-phone">Número de WhatsApp</Label>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id="whatsapp-phone"
+          aria-label="Número de WhatsApp"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
+          placeholder="+5511999999999"
           value={phone}
           onChange={(event) => {
             setPhone(event.target.value)
@@ -99,24 +113,48 @@ export function WhatsAppVerificationPanel({
             setCode("")
           }}
           aria-describedby="whatsapp-phone-hint"
-          className="h-11"
+          className="h-11 min-h-11 w-full sm:flex-1"
           disabled={isRequesting || isVerifying}
         />
-        <p id="whatsapp-phone-hint" className="text-xs text-muted-foreground">Informe o número com código do país, por exemplo +5511999999999.</p>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 min-h-11 shrink-0"
+          onClick={() => void requestCode()}
+          disabled={!phone.trim() || isRequesting || isVerifying || isCurrentPhoneVerified}
+        >
+          {isRequesting ? "Enviando código..." : "Enviar código"}
+        </Button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => void requestCode()} disabled={!phone.trim() || isRequesting || isVerifying || isCurrentPhoneVerified}>{isRequesting ? "Enviando código..." : "Enviar código"}</Button>
-      </div>
+      <p id="whatsapp-phone-hint" className="text-xs text-muted-foreground">
+        Informe o número com código do país (ex.: +5511999999999) para receber notificações da agenda.
+      </p>
       {challengeId && (
-        <div className="space-y-3 border-t border-border/60 pt-4">
-          <div className="space-y-2">
+        <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-2">
             <Label htmlFor="whatsapp-code">Código de verificação</Label>
-            <Input id="whatsapp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={isVerifying} />
+            <Input
+              id="whatsapp-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              className="h-11 min-h-11 w-full"
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              disabled={isVerifying}
+            />
           </div>
-          <Button type="button" onClick={() => void verifyCode()} disabled={code.length !== 6 || isVerifying}>{isVerifying ? "Confirmando..." : "Confirmar código"}</Button>
+          <Button
+            type="button"
+            className="h-11 min-h-11 shrink-0"
+            onClick={() => void verifyCode()}
+            disabled={code.length !== 6 || isVerifying}
+          >
+            {isVerifying ? "Confirmando..." : "Confirmar código"}
+          </Button>
         </div>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>
+    </div>
   )
 }
