@@ -172,3 +172,47 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Decisão:** o painel (`FeatureBlockedPanel`) mostra o botão "Regularizar assinatura" só quando o usuário é o master e a conta tem cobrança pendente (carência ativa ou `read_only`). A regra é `canOfferPaymentFromBlockedFeature` (`app/[supabaseId]/components/accountAccessRecovery.ts`). Sem cobrança pendente, ou para quem não é master, o painel segue só com o texto.
 - **Briefing:** [design/regularizar-assinatura-painel-bloqueado.md](design/regularizar-assinatura-painel-bloqueado.md), aprovado pelo dono em 2026-11-25.
 - **Status:** decidido e implementado em 2026-11-25 (`039ba5d15`).
+
+## D19. Baixa externa para toda fatura, com schema novo
+
+- **Decisão (2026-11-29):** toda fatura do backoffice precisa poder receber regularização externa. O dono autorizou criar schema novo para a cobrança avulsa e para a renovação recorrente.
+- **O que foi criado:** coluna `BackofficePayment.externalPayment Json?` (cobrança avulsa de cliente do backoffice) e o model `InvoiceExternalPayment`, único por `(asaasPaymentId, asaasAccount)`, para renovação recorrente e cobrança Asaas sem vínculo local. Uma migration, `20261130005300_baixa-externa-cobranca-avulsa-e-renovacao.sql`, idempotente, com RLS só para `service_role`. **Não aplicada em nenhum banco.**
+- **Regra de renovação aplicada (a confirmar pelo dono):** reaproveita `resolveRenewedPeriod`, a mesma da regularização paga (vencimento anterior mais um ciclo, com o ciclo de `ProfileSubscription.subscriptionCycle`; ciclo desconhecido segue a regra legada de 30 dias a partir da baixa). A assinatura fica `active` e o vencimento avança em `Profile` e `ProfileSubscription`. Travas acrescentadas: não mexe em assinatura `canceled` e não avança quando o vencimento da fatura é anterior ao vencimento atual (ciclo já coberto). `subscriptionEndDate` não muda.
+- **Atomicidade:** registro, renovação e cancelamento da cobrança no Asaas rodam numa transação; se o cancelamento falhar, tudo é desfeito.
+- **Fora da baixa:** compras por provedor, `BillingGracePayment` e `BackofficeAdhesionPayment` não aparecem na aba Faturas; listá-los é pré-requisito para a baixa.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração; migration pendente de aplicação pela pipeline.
+
+## D20. A baixa externa emite a notificação de venda
+
+- **Decisão (2026-11-29):** quando a baixa externa efetiva uma compra, ela emite a mesma notificação que o webhook (`emitPurchaseConfirmedNotification`), com `provider` e `paymentMethod` `EXTERNAL`.
+- **Origens:** ação pendente, compra de plataforma, ordem de alteração, adesão (só quando a última parcela fecha a adesão), renovação (`subscription_renewal`) e cobrança avulsa. Nova origem `standalone_charge` ("Cobrança avulsa") para a cobrança avulsa do backoffice e para a cobrança Asaas sem assinatura.
+- **Duplicidade:** a chave de idempotência do notificador é `saleOrigin + paymentId`, e cada baixa só efetiva uma vez. Só emite quando a baixa deu certo.
+- **Limite:** a notificação da cobrança avulsa sai com `buyerEmail` vazio, porque a baixa não carrega o e-mail do cliente; o webhook de `BACKOFFICE_PAYMENT` hoje não notifica.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração.
+
+## D21. Simulador de planos em somente leitura é só consulta
+
+- **Decisão (2026-11-29):** em somente leitura o simulador permite apenas consultar os cálculos já feitos. Não cria cotação, não gera novo cálculo, não edita, duplica, exclui nem envia.
+- **Como:** em leitura, `PlanSimulatorHook` não chama `/simulate` nem faz autosave (PATCH); a tela mostra `SavedQuoteSummary` com o resumo salvo e uma frase de explicação. O servidor continua recusando `/simulate` em leitura (não se usa `allowReadOnlyWrites` para ele).
+- **Limite:** `PlanQuote` guarda as entradas (`state`) e um `resumo` (`min`, `nops`, `vidas`), mas **não as linhas do resultado** (operadoras, planos, preços). Em leitura aparecem as entradas salvas, a quantidade de planos na proposta e o menor valor. Para mostrar nomes de planos e operadoras seria preciso persistir um snapshot das linhas junto com a cotação (mudança de schema e de backend), o que não foi decidido.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração.
+
+## D22. Entradas de escrita por URL direta ficam fechadas em somente leitura
+
+- **Decisão (2026-11-29):** em leitura, abrir por URL uma tela de criar ou editar redireciona para a lista correspondente, mantendo o banner de somente leitura.
+- **Como:** a função pura `getReadOnlyWriteEntryRedirectHref` (`app/[supabaseId]/components/accountAccessReadOnly.ts`) devolve a lista ou `null`; o `AccountAccessGate` renderiza `ReadOnlyRedirect` em vez de montar o editor, então não há flash. O redirecionamento é no cliente, no ponto central.
+- **Fecham:** `/forms/new`, `/forms/[formId]`, `/landing-pages/new` (também com `?edit=`), `/email/templates/new` e `/email/templates/[id]`, `/integrations/webhooks/inbound/new` e `outbound/new`.
+- **Ficam abertas:** `/forms/[formId]?preview=1` (só renderiza o formulário), `/landing-pages` e `/landing-pages/analytics` (consulta) e o detalhe de webhook `[id]` (Configuração, Logs e Guia). Não existe modo de visualização do template de e-mail; ele fecha inteiro.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração. Não verificado no navegador.
+
+## D23. API do checkout de add-on exige sessão e posse
+
+- **Decisão (2026-11-29):** a exigência de login do D16 vale também para a API. `GET /api/v1/addon-checkout/[id]`, `.../status`, `PATCH .../billing-type` e `POST .../pay` respondem 401 sem sessão, 404 para id inválido ou ação inexistente e 403 para usuário sem relação com a conta.
+- **Quem passa:** o master dono da ação (`PendingAction.masterId`), o patrocinador da conta (`master.sponsorMasterId`) e qualquer perfil ativo com `TeamMember` de papel `manager` ou `backoffice` em time não deletado do master. Qualquer gerente do master pode ver e pagar, não só o delegado; isso evita quebrar o link encaminhado. Restringir ao criador exigiria `payload.requestedByProfileId`, que nem sempre existe.
+- **Fora desta decisão:** `/api/v1/platform-checkout` e `/api/v1/payment-provider-payment/[purchaseId]` já exigiam sessão e confirmavam o dono da compra.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração. Consulta de acesso testada só com mocks.
+
+## Pontos abertos sem decisão do dono
+
+- **Redirecionamento automático sem cancelar (WCAG 2.2.1).** A tela de confirmação leva ao app em 5 segundos e só tem "Ir agora". O critério 2.2.1 do WCAG pede que limites de tempo possam ser desligados ou ajustados; quem lê devagar ou usa leitor de tela pode ser levado antes de terminar. O dono retirou o "Cancelar" de propósito (D17) e, em 2026-11-29, disse não conhecer o critério. Segue como decidido; revisitar se a acessibilidade for requisito.
+- **Aviso in-app e destinatário da Fase F.** Ver a seção da Fase F em [07-plano-das-fases.md](07-plano-das-fases.md).

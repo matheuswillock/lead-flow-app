@@ -2,6 +2,40 @@
 
 Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md) · [03-backend.md](03-backend.md) · [05-decisoes.md](05-decisoes.md)
 
+## Estado da entrega (2026-11-29)
+
+Este arquivo é append-only: os blocos de 2026-11-26 e 2026-11-17 abaixo ficam como histórico e foram superados por este. Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
+
+| Item | Situação |
+|---|---|
+| Fases A a C | **Entregues** e mergeadas na `develop` (PRs #1381, #1408, #1413, #1414, #1431 e #1432). |
+| Fase D | **Entregue** para faturas de ação pendente: PR #1442, 2026-11-29T15:58Z. Todas as origens: na branch de integração (D19). |
+| Fase E | **Entregue**: PR #1443, 2026-11-29T17:13Z. |
+| Fase F | **Parcial**: PR #1445, 2026-11-29T17:42Z, só os textos. Aberto: destinatário, teste de duas execuções, e-mail para contas fora de leitura, aviso in-app. |
+| Fase G | **Entregue**: PR #1446, 2026-11-29T18:33Z. Cobertura ampliada na branch de integração. |
+| Documentação | PR #1436 mergeado em 2026-11-27T12:20Z; esta atualização reconcilia D a G. |
+| Produção | Releases para a `main`: v0.361.0 (2026-11-26T18:49Z) e v0.365.0 (2026-11-29T19:01Z). O conteúdo de cada release não foi conferido por commit. |
+| Branch de integração | `feature/assinaturas-fechamento-pendencias`, a partir de `origin/develop`, com 8 branches mescladas sem conflito: API do add-on com sessão, baixa externa por origem, guard do modo leitura, telas pendentes do checkout, entradas por URL, simulador em consulta e baixa externa com schema. Estado do push: ver o registro de 2026-11-29. |
+| Migration `20261130005300` | Criada, **não aplicada**; só a pipeline aplica depois do merge, com autorização do dono. |
+| Sandbox AbacatePay e Asaas | Não verificado. |
+
+### Auditoria (2026-11-29)
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| PRs de D a G mergeados | `gh api repos/.../commits/<sha>/pulls` | D #1442, E #1443, F #1445, G #1446, todos em 2026-11-29 |
+| Escopo da D na `develop` | leitura de `markInvoicePaidExternally.ts` | recusa fatura sem ação pendente ("Baixa externa disponível apenas para faturas de ações pendentes") |
+| Testes de D, E, F e G | `bun test` nos arquivos de cada fase | D 17 pass; E 3 pass; F 63 pass; G 2 pass; 0 falhas |
+| Migrations de D a G | `git log origin/develop -- supabase/migrations prisma/schema.prisma` desde a Fase C | nenhuma é destas fases (só `backoffice-event-notifier` e Bethânia) |
+| Revisão do Codex em D, E e G | `gh api repos/.../pulls/<n>/comments` | achados P1 e P2 respondidos e corrigidos (`624c27dbb`, `f5d329aad`, `e24a0158c`); F sem comentários |
+| PR #1431 | `gh api repos/.../pulls/1431/comments` | 1 comentário P1 do Codex (gate de design do painel) **sem resposta**; o Codex revisou só o commit `039ba5d` |
+| Rota antiga fora de testes | `git grep -n "billing-grace-payment" origin/develop` | só o redirect legado, o endpoint da API e a chave de idempotência |
+| Typecheck da integração | `bun run typecheck` | 1ª execução EXIT=2 com 3 erros em `.next/types/validator.ts` (artefato gerado, apontava para páginas removidas); depois de apagar `.next/types`, EXIT=0 |
+| Suíte oficial na integração | `bun run test` | 7224 + 141 testes, 0 falhas, EXIT=0 (antes das três últimas branches) |
+| Relatórios dos agentes com `tsc` EXIT=2 e 116 erros | causa atribuída ao Prisma Client compartilhado defasado | confirmado: com `prisma generate` e `.next/types` limpo, 0 erros |
+| Pipeline da `develop` | `gh run list --branch develop` | 4 execuções reprovadas em 2026-11-29 no Migration Dry Run por `20261123170951_add-bethania-whatsapp-agenda.sql` (outra feature); verde às 18:33 com `Apply Pending Migrations` |
+
+
 ## Estado da entrega (2026-11-26)
 
 Este arquivo é append-only. Os blocos de 2026-11-17 abaixo ficam como histórico e foram superados por este. Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
@@ -135,6 +169,14 @@ Cada linha cita o comando usado e o resultado observado.
 - 2026-11-26: PR #1431 mergeado às 15:06Z. PR #1432 (Fase C) mergeado às 18:23Z, depois de merge da `develop` que moveu a renovação para `/pagamento/[supabaseId]`.
 - 2026-11-26: a pedido do dono, o botão "Cancelar" do redirecionamento foi retirado da confirmação final (D17). O contador e "Ir agora" ficam. Validação: testes de `components/checkout` (19), lint e tela simulada no navegador sem o botão.
 - 2026-11-26: documentação recriada. Este conjunto passa a ter o plano completo das fases A a G ([07-plano-das-fases.md](07-plano-das-fases.md)), as decisões D15 a D18, os nós B14, F12 e F13, os briefings das duas telas novas e os estados reconciliados com a `develop`. Auditoria dos estados na seção "Auditoria (2026-11-26)".
+
+- 2026-11-27: PR #1436 (documentação) mergeado às 12:20Z, com o meu commit `a1d2d0258`. O aviso de falha do push que chegou depois era obsoleto.
+- 2026-11-29: Fases D, E, F e G mergeadas na `develop` (#1442 às 15:58Z, #1443 às 17:13Z, #1445 às 17:42Z, #1446 às 18:33Z). As datas dos commits eram 27 a 29/11, mas os merges foram todos em 29/11. Nenhum commit tocou esta pasta de documentação: D a G entraram sem nota, briefing nem gate.
+- 2026-11-29: auditoria pedida pelo dono ("deixamos passar algo?"). Achados: documentação defasada; comentário P1 do Codex no #1431 sem resposta e commits do #1431 posteriores ao `039ba5d` nunca revisados; API do add-on sem sessão; Fase F incompleta; baixa externa da D limitada a ação pendente; guard do modo leitura em 16 arquivos apenas.
+- 2026-11-29: cinco agentes, um por ponto, cada um numa worktree e numa branch a partir da `develop`, sem push. Resultados: API do add-on com sessão e posse (`e6fcd8f52`); baixa externa por origem, com guard do webhook de adesão e controle negativo (`8c365ec8a`); guard em 56 arquivos (`22f9532c5`); "Sair" no add-on, confirmação do add-on e revisão `impeccable` (`3bf4ebd01`); pesquisa da Fase F, sem código. Os agentes não rodaram o typecheck limpo (116 erros por Prisma Client defasado); verifiquei por conta própria na integração.
+- 2026-11-29: decisões do dono (D19 a D22): criar o schema da baixa externa (cobrança avulsa e renovação), emitir a notificação de venda, simulador só para consulta em leitura, e fechar as entradas por URL direta. O dono não conhecia o critério 2.2.1 do WCAG; registrado como ponto aberto.
+- 2026-11-29: segunda rodada de três agentes, a partir da branch de integração: baixa externa com schema e notificação (`ce6187b02`), simulador em consulta (`cc0626b00`), entradas por URL (`8b232757c`). Nenhum conflito de merge nas oito branches. Um agente afirmou que `integrations/` não tinha guard; está errado na integração (7 arquivos usam o guard) e foi descartado. A base desse agente era anterior à ponta da integração.
+- 2026-11-29: registro desta atualização de documentação. Estados de D a G, decisões D19 a D23, nós B15, B16, F14 e F15, briefing `design/checkout-addon-sair.md` (vindo da branch das telas) e README reconciliados.
 
 ## Pendências que bloqueiam o push
 

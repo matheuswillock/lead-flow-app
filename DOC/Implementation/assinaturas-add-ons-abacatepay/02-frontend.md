@@ -43,12 +43,13 @@ Regra de origem: toda tela afetada passa primeiro pelo briefing `impeccable shap
 
 ## F3. Indicador de modo leitura no shell (Fase G)
 
-**Estado:** parcial. `ReadOnlyAccessBanner` (`app/[supabaseId]/components/ReadOnlyAccessBanner.tsx`, usado em `LayoutContent.tsx`) já aparece no shell quando a decisão de acesso é `read_only`. Ele lê `accountAccessDecision`, não o campo `mode` que `IFeatureAccessService` retorna (ver [03-backend.md](03-backend.md), nó B1). Faltam os botões de escrita desabilitados com explicação.
+**Estado:** entregue na `develop` (Fase G, PR #1446, 2026-11-29T18:33Z). `ReadOnlyAccessBanner` (`app/[supabaseId]/components/ReadOnlyAccessBanner.tsx`, usado em `LayoutContent.tsx`) aparece no shell quando a decisão de acesso é `read_only`. Ele lê `accountAccessDecision`, não o campo `mode` que `IFeatureAccessService` retorna (ver [03-backend.md](03-backend.md), nó B1). Os botões de escrita desabilitados com explicação (`ReadOnlyActionGuard`) estão em 16 arquivos na `develop`; a cobertura de todas as telas está no nó F14.
 
-- [ ] F3.G1: indicador exibido quando `mode === "read_only"`, com explicação da restrição.
-  - EVIDENCE: pendente.
+- [x] F3.G1: indicador exibido em modo leitura, com explicação da restrição.
+  - CHECK: `bun test "app/[supabaseId]/components/ReadOnlyActionGuard.test.tsx"` e `ReadOnlyAccessBanner.test.tsx`
+  - EVIDENCE: `ReadOnlyActionGuard` 2 passam (2026-11-29); E2E `account-access-gate.spec.ts` ajustado no PR #1446 (botão desabilitado e tooltip) e verde no run da `develop` de 18:33Z. Não lê o campo `mode`.
 - [ ] F3.G2: briefing `impeccable shape`, validação no navegador e revisão `impeccable`.
-  - EVIDENCE: pendente.
+  - EVIDENCE: pendente. Não há briefing da Fase G em `design/`; a revisão `impeccable` do guard foi só de leitura de código (ver F15).
 
 ## F10. Renovação: aviso de perda do ilimitado (Fase C)
 
@@ -131,29 +132,31 @@ Regra de origem: toda tela afetada passa primeiro pelo briefing `impeccable shap
 
 ## F4. Página de assinatura restrita a master e delegados (Fase E)
 
-**Estado:** não verificado. Precisa ler `app/[supabaseId]/subscription/features/container/SubscriptionContainer.tsx` e a rota de `subscription-management`.
+**Estado:** entregue na `develop` (Fase E, PR #1443, 2026-11-29T17:13Z, `26348d264` e `f5d329aad`). `SubscriptionContainer.tsx` mostra "Acesso restrito" com "Voltar ao painel" a quem não é master nem delegado, e `components/nav-user.tsx` só mostra "Assinatura" no menu para master e delegado; o card "Atualizar créditos" aparece só para o master.
 
-- [ ] F4.G1: página oculta para quem não é master nem tem `canManageAccountTeams`, no cliente e na API.
-  - EVIDENCE: pendente.
+- [x] F4.G1: página oculta para quem não é master nem tem `canManageAccountTeams`, no cliente e na API.
+  - CHECK: `bun test app/api/v1/subscription-management`
+  - EVIDENCE: API 3 passam, 0 falham (2026-11-29). A interface (menu e "Acesso restrito") não foi vista renderizada.
 - [ ] F4.G2: briefing `impeccable shape`, validação no navegador e revisão `impeccable`.
-  - EVIDENCE: pendente.
+  - EVIDENCE: pendente. Não há briefing em `design/`.
 
 ## F5. Dialog "Marcar como paga externamente" (Fase D)
 
-**Estado:** não iniciado. Exclusivo do backoffice. Reaproveita o item de menu "Confirmar recebimento em dinheiro" como ponto de entrada.
+**Estado:** entregue na `develop` (Fase D, PR #1442, 2026-11-29T15:58Z). Exclusivo do backoffice. `BackofficeExternalPaymentDialog.tsx`, ação "Marcar como paga externamente" no menu da aba Faturas (`BackofficeInvoiceActionsMenu.tsx`) e no detalhe da fatura. O item morto "Confirmar recebimento em dinheiro" saiu do código (`git grep` na `develop`, 2026-11-29: sem resultado). Na branch de integração o diálogo também atende a cobrança avulsa em `/backoffice/payments` (B15) e ganhou Enter, erros inline e alvos de 44 px (F15).
 
-- [ ] F5.G1: dialog pede referência e comprovante, e chama a rota nova da Fase D.
-  - EVIDENCE: pendente.
+- [x] F5.G1: dialog pede referência e comprovante, e chama a rota da Fase D.
+  - CHECK: `bun test --isolate --preload ./test/setup-happy-dom.ts "app/backoffice/(app)/clients/[masterId]/features/components/BackofficeExternalPaymentDialog.test.tsx"` (na integração)
+  - EVIDENCE: 3 testes de DOM passam na integração. Na `develop`, a regra de exibição (`canMarkInvoicePaidExternally`) tem teste em `invoiceActions.test.ts` (parte dos 17 do B10.G1).
 - [ ] F5.G2: briefing `impeccable shape`, validação no navegador e revisão `impeccable`.
-  - EVIDENCE: pendente.
+  - EVIDENCE: pendente. Não há briefing em `design/`; a revisão do agente foi de leitura de código e o diálogo nunca foi visto renderizado.
 
 ## F6. Padronização visual das ações de fatura (Fase G)
 
-**Estado:** não iniciado. Usa `design-system-guard`.
+**Estado:** parcial. O PR #1446 trocou o gatilho do menu `BackofficeInvoiceActionsMenu.tsx` para `size-8 max-lg:size-11` (alvo de 44 px no celular). Usa `design-system-guard`.
 
 - [ ] F6.G1: botões de Cancelar e Marcar paga externamente seguem o design system.
   - CHECK: `bun run design:check`
-  - EVIDENCE: pendente.
+  - EVIDENCE: `design:check` verifica só os tokens (EXIT=0 nos relatórios dos agentes, não reexecutado por mim); a padronização visual das duas ações não foi inspecionada renderizada.
 
 ## F7. Tokenização do cartão no checkout de add-on (decisão D1)
 
@@ -244,5 +247,39 @@ Regra de origem: toda tela afetada passa primeiro pelo briefing `impeccable shap
   - EVIDENCE: Não verificado por mim. No run 45840803886 (commit `572020153`) restaram 2 falhas: o alvo de toque do "Sair" (corrigido) e `templates-flow.spec.ts` (landing pages, instabilidade fora desta feature). O resultado depois de `38595f69a` não foi lido; o PR foi mergeado em seguida.
 - [ ] F13.G5: confirmação do add-on com pagamento confirmado de verdade.
   - EVIDENCE: pendente. Precisa de uma cobrança de add-on real no banco local ou no sandbox.
-- [ ] F13.G6: cabeçalho com "Sair" no add-on e revisão `impeccable` completa.
-  - EVIDENCE: pendente. O add-on manteve o cabeçalho do `PublicCheckoutShell` (D16).
+- [ ] F13.G6: cabeçalho com "Sair" no add-on e revisão `impeccable` das telas.
+  - EVIDENCE: implementado só na branch de integração (ver F15). Na `develop` o add-on manteve o cabeçalho do `PublicCheckoutShell` sem "Sair". Fecha depois do merge.
+- [x] F13.G4 (atualização de 2026-11-29): E2E de regularização e de add-on depois da última correção.
+  - EVIDENCE: o run `45843674868`, no commit `38595f69a`, terminou em sucesso, incluindo o E2E (`gh run list --branch feature/assinaturas-fase-b-addons-abacatepay`). A nota de 2026-11-26 dizia "Não verificado".
+
+## F14. Guard do modo leitura em todas as telas, simulador em consulta e entradas por URL fechadas (Fase G, D21 e D22)
+
+**Estado:** implementado na branch de integração (commits `22f9532c5`, `cc0626b00` e `8b232757c`), não enviada em 2026-11-29. Na `develop`, o guard cobre 16 arquivos (PR #1446).
+
+**Arquivos principais:** `app/[supabaseId]/components/ReadOnlyActionGuard.tsx` e `ReadOnlyFieldset`; `accountAccessReadOnly.ts` (`getReadOnlyWriteEntryRedirectHref`); `AccountAccessGate.tsx` e `ReadOnlyRedirect.tsx`; `app/[supabaseId]/pme-simulador/features/context/PlanSimulatorHook.ts` e `components/SavedQuoteSummary.tsx`; `lib/email/use-studio-email-runtime.ts`.
+
+- [x] F14.G1: as telas acessíveis em leitura têm as ações de escrita protegidas, omitidas ou dentro de `ReadOnlyFieldset`/`inert`.
+  - CHECK: `bun run test` e os testes de DOM (`test:ui`)
+  - EVIDENCE: suíte oficial na integração com 7224 + 141 testes, 0 falhas, EXIT=0 (antes das três últimas branches); testes novos de agenda, cartão de tarefa, Radar, ações da mensagem do WhatsApp e do runtime de e-mail passam. Não renderizado no navegador.
+- [x] F14.G2: o simulador, em leitura, não chama `/simulate`, PATCH nem cria, duplica, exclui ou envia.
+  - CHECK: `bun test --isolate --preload ./test/setup-happy-dom.ts "app/[supabaseId]/pme-simulador/features/context/PlanSimulatorHook.readOnly.test.tsx"`
+  - EVIDENCE: 32 passam no conjunto do simulador; controle negativo feito (sem `readOnly ||` a simulação roda). Limite: sem as linhas do resultado persistidas, só o resumo salvo aparece (D21).
+- [x] F14.G3: entrada por URL de criar ou editar redireciona para a lista em leitura e não muda em conta ativa ou em carência.
+  - EVIDENCE: 52 testes de `accountAccessReadOnly.test.ts` e `AccountAccessGate.test.tsx`; controle negativo (com o redirecionamento desligado o teste falha). Spec E2E nova para `/email/templates/new` sem execução.
+- [ ] F14.G4: verificação renderizada em desktop e celular, `impeccable` e `design:check` da cobertura ampliada.
+  - EVIDENCE: pendente. Pede conferência o layout dos wrappers do guard em `ConversationList`, nas ações do simulador e no `StudioTrackingCard`.
+
+## F15. "Sair" no checkout de add-on e diálogo de baixa externa (revisão `impeccable`)
+
+**Estado:** implementado na branch de integração (commit `3bf4ebd01`), não enviada em 2026-11-29.
+
+**Briefing:** [design/checkout-addon-sair.md](design/checkout-addon-sair.md). **Arquivos:** `PublicCheckoutShell.tsx` (prop opcional `showSignOut`), `CheckoutAutoRedirect.tsx` (contador `aria-hidden` com aviso `sr-only`), `ReadOnlyActionGuard.tsx` (`role="group"`), `BackofficeExternalPaymentDialog.tsx` (formulário com Enter, erros inline, alvos de 44 px).
+
+- [x] F15.G1: "Sair" no add-on sem cabeçalho duplicado, legível e com 44 px abaixo de `lg`.
+  - EVIDENCE: visto no navegador em 375 e 1440 px; clique leva a `/sign-in`. Contraste estimado em cerca de 4,8:1, não medido.
+- [x] F15.G2: confirmação do add-on vista com o pagamento simulado.
+  - EVIDENCE: contador 5 a 1 s e redirecionamento ao dashboard, sem "Cancelar". Pagamento simulado por troca de `window.fetch`.
+- [ ] F15.G3: painel "Acesso não liberado", `/pagamento/[supabaseId]`, diálogo de baixa externa e tooltip do guard renderizados.
+  - EVIDENCE: pendente. O Postgres local não tinha dados utilizáveis na verificação.
+- [ ] F15.G4: decisões de produto das recomendações do `impeccable`.
+  - EVIDENCE: pendente: ícone de cartão e frase de motivo no botão "Regularizar", unificar os dois cabeçalhos, texto "O acesso chega por e-mail" que não cabe no add-on, "Close" em inglês no `dialog.tsx` compartilhado.
