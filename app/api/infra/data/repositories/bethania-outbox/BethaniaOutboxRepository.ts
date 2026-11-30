@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { normalizePhoneToE164 } from "@/lib/whatsapp/normalize-phone";
 import type { BethaniaOutboxRepository, BethaniaOutboxItem } from "@/app/api/useCases/bethania-outbox/BethaniaOutboxPorts";
 import type { BethaniaTransportEvent } from "@/lib/bethania/signed-sender-client";
 import { enqueueBethaniaOutboxInTransaction } from "./EnqueueBethaniaOutboxTransaction";
@@ -33,12 +34,15 @@ export class PrismaBethaniaOutboxRepository implements BethaniaOutboxRepository 
       let suppressed = 0;
       for (const item of pending) {
         const [profile, global, event] = await Promise.all([
-          tx.profile.findUnique({ where: { id: item.profileId }, select: { whatsappPhone: true, whatsappPhoneVerifiedAt: true } }),
+          tx.profile.findUnique({ where: { id: item.profileId }, select: { phone: true, whatsappPhoneVerifiedAt: true } }),
           tx.bethaniaGlobalControl.findUnique({ where: { id: "global" }, select: { paused: true } }),
           tx.bethaniaEventControl.findUnique({ where: { eventType: item.eventType }, select: { paused: true } }),
         ]);
+        const recipientPhone = typeof profile?.phone === "string"
+          ? normalizePhoneToE164(profile.phone)
+          : null;
         const eligible = canDispatchBethaniaOutboxItem({
-          phone: profile?.whatsappPhone,
+          phone: profile?.phone,
           verifiedAt: profile?.whatsappPhoneVerifiedAt,
           outboxPhone: item.phone,
           globalPaused: global?.paused,
@@ -46,7 +50,7 @@ export class PrismaBethaniaOutboxRepository implements BethaniaOutboxRepository 
           eventType: item.eventType,
           message: item.message,
         });
-        if (!eligible) {
+        if (!eligible || !recipientPhone) {
           const changed = await tx.bethaniaOutbox.updateMany({ where: { id: item.id, status: "pending" }, data: { status: "suppressed", phone: null, message: null, lastErrorCode: "eligibility_blocked" } });
           if (changed.count) {
             await tx.bethaniaDeliveryLog.create({ data: { outboxId: item.id, recipientProfileId: item.profileId, eventType: item.eventType, status: "suppressed", errorCode: "eligibility_blocked" } });
@@ -55,7 +59,7 @@ export class PrismaBethaniaOutboxRepository implements BethaniaOutboxRepository 
           continue;
         }
         const claimed = await tx.bethaniaOutbox.updateMany({ where: { id: item.id, status: "pending" }, data: { status: "sending", lockedAt: new Date(), attempts: { increment: 1 } } });
-        if (claimed.count) items.push({ id: item.id, eventType: item.eventType as BethaniaTransportEvent["eventType"], phone: item.phone!, message: item.message! });
+        if (claimed.count) items.push({ id: item.id, eventType: item.eventType as BethaniaTransportEvent["eventType"], phone: recipientPhone, message: item.message! });
       }
       return { items, suppressed };
     });
