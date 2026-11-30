@@ -25,6 +25,7 @@ import {
 } from "@/lib/email/email-template-assets"
 import { isApiRequestError } from "@/lib/http/api-request-error"
 import { createTemplateEditorService } from "../services/TemplateEditorService"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 const assetsService = createTemplateEditorService()
 
@@ -163,19 +164,22 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
             disabled={uploading || !activeTeamId}
             onChange={onFileChange}
           />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={uploading || !activeTeamId}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {uploading ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Upload data-icon="inline-start" />
-            )}
-            {uploading ? "Enviando..." : "Enviar imagem"}
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={uploading || !activeTeamId}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploading ? (
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Upload data-icon="inline-start" />
+              )}
+              {uploading ? "Enviando..." : "Enviar imagem"}
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
 
         {loading ? (
@@ -230,21 +234,23 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
                         <Copy data-icon="inline-start" />
                         Copiar &lt;img&gt;
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                        disabled={Boolean(deletingFileId)}
-                        onClick={() => setAssetToDelete(asset)}
-                      >
-                        {isDeleting ? (
-                          <Loader2 data-icon="inline-start" className="animate-spin" />
-                        ) : (
-                          <Trash2 data-icon="inline-start" />
-                        )}
-                        Excluir
-                      </Button>
+                      <ReadOnlyActionGuard>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                          disabled={Boolean(deletingFileId)}
+                          onClick={() => setAssetToDelete(asset)}
+                        >
+                          {isDeleting ? (
+                            <Loader2 data-icon="inline-start" className="animate-spin" />
+                          ) : (
+                            <Trash2 data-icon="inline-start" />
+                          )}
+                          Excluir
+                        </Button>
+                      </ReadOnlyActionGuard>
                     </div>
                   </div>
                 </article>

@@ -1,6 +1,6 @@
 # Plano das fases: assinaturas e add-ons
 
-Estado em 2026-11-26. As fases A, B e C estão entregues e mergeadas na `develop`. As fases D, E, F e G continuam pendentes.
+Estado em 2026-11-30. As fases A a G estão mergeadas na `develop`. A, B, C, D, E e G estão entregues; a F está entregue na branch de integração (D25 e D26, aguardando o merge). Também na integração: o upgrade de prazo da assinatura pelo master (D28) e o add-on pago só pelo master (D27). A branch de integração `feature/assinaturas-fechamento-pendencias` fecha lacunas de D, G e da API do add-on e acrescenta o simulador em modo consulta e o fechamento das entradas por URL; ela ainda não tinha sido enviada nesta data. O que falta está em [Riscos abertos](#riscos-abertos).
 
 Referências: [01-feature.md](01-feature.md) · [05-decisoes.md](05-decisoes.md) · [spec-backend.md](spec-backend.md) · [spec-frontend.md](spec-frontend.md) · [03-backend.md](03-backend.md) · [02-frontend.md](02-frontend.md) · [04-progresso.md](04-progresso.md) · [06-fase-c-renovacao.md](06-fase-c-renovacao.md)
 
@@ -43,10 +43,10 @@ Detalhe e motivo em [05-decisoes.md](05-decisoes.md).
 | B | Add-ons e cobrança avulsa pelo AbacatePay, sem fallback Asaas | Implementado, sem sandbox | PRs #1408, #1413, #1414 e #1431 mergeados (último em 2026-11-26T15:06Z) |
 | C | Renovação reativa pelo roteador, carência, corte do Asaas | Implementado, sem sandbox | PR [#1432](https://github.com/matheuswillock/lead-flow-app/pull/1432) mergeado em 2026-11-26T18:23Z |
 | Regularização (A e C) | Botão no painel bloqueado, checkout em tela própria, confirmação com contador | Implementado | Commits `039ba5d15`, `1e6a8a88c`, `572020153`, `38595f69a`; PR #1431 |
-| D | "Marcar como paga externamente" com comprovante | Não iniciado | `git grep -nw externalPayment` em `HEAD` sem resultado |
-| E | Página de assinatura restrita a master ou delegado | Não iniciado | Nenhuma rota de `subscription-management` usa `hasDelegatedTeamManagementAccess` |
-| F | Alertas de inadimplência | Parcial | Avisos da carência feitos na Fase C (D12). Faltam destinatário e degraus |
-| G | Indicador de modo leitura e padronização visual | Parcial | `ReadOnlyAccessBanner` existe e está no shell. Falta o restante |
+| D | "Marcar como paga externamente" com comprovante | Implementado na `develop` só para faturas de ação pendente; todas as origens na branch de integração | PR [#1442](https://github.com/matheuswillock/lead-flow-app/pull/1442) mergeado em 2026-11-29T15:58Z (`0b4ed480b`, `624c27dbb`) |
+| E | Página de assinatura restrita a master ou delegado | Implementado | PR [#1443](https://github.com/matheuswillock/lead-flow-app/pull/1443) mergeado em 2026-11-29T17:13Z (`26348d264`, `f5d329aad`) |
+| F | Alertas de inadimplência | Parcial | PR [#1445](https://github.com/matheuswillock/lead-flow-app/pull/1445) mergeado em 2026-11-29T17:42Z (`0a99f191a`): só os textos. Faltam destinatário, degraus fixos e BILLING-GRACE-T002 |
+| G | Indicador de modo leitura e padronização visual | Implementado nas telas listadas | PR [#1446](https://github.com/matheuswillock/lead-flow-app/pull/1446) mergeado em 2026-11-29T18:33Z (`7e6074ee4`, `e24a0158c`) |
 
 ## Fase A: acesso em carência
 
@@ -58,7 +58,7 @@ Detalhe e motivo em [05-decisoes.md](05-decisoes.md).
 
 **Estado.** Implementado e mergeado. Marcadores presentes na `develop`: `resolveBackofficeAccessMode` em `BackofficePlatformUsersUseCase.ts`; `canCancelInvoice` em `invoiceActions.ts` e seu teste.
 
-**Em aberto.** Regressão Member PRO + CRM do #1395 não confirmada (B1.G3). Contas sem `subscriptionNextDueDate` seguem sem carência e o volume em produção não foi medido (B1.G4). O PR #1381 foi mergeado com os lembretes por e-mail ainda em janelas fixas (1–5, 6–15 e 16+ de `lib/billing/delinquency-tier.ts`); ver Fase F.
+**Em aberto.** Regressão Member PRO + CRM do #1395 não confirmada (B1.G3). Contas sem `subscriptionNextDueDate` seguem sem carência e o volume em produção não foi medido (B1.G4). Os degraus de janela fixa (5 e 15 dias) de `lib/billing/delinquency-tier.ts` continuam na `develop` mesmo depois da Fase F; ver Fase F.
 
 ## Fase B: add-ons e cobrança avulsa no AbacatePay
 
@@ -107,52 +107,91 @@ Complementa as fases A e C: o que o master vê e faz quando a conta está em car
 - **Confirmação final** com contador de 5 segundos e "Ir agora", sem botão de cancelar, para `/[supabaseId]/dashboard` (D17).
 - **Correções da pipeline** (`c948f5230`, `572020153`, `38595f69a`): link do e-mail de inadimplência, sessão de E2E resolvida no servidor por `getServerSessionUserId`, alvo de toque do "Sair" em 44 px.
 
-**Pendências.** A API `/api/v1/addon-checkout/[id]` continua acessível pelo id da cobrança (endurecer por time é um passo à parte). A confirmação final do add-on não foi vista com pagamento confirmado. Painel e checkout foram vistos no navegador em desktop e celular; WebKit e leitor de tela: Não verificado.
+**Fechamento na branch de integração (não enviada até 2026-11-29).**
+- **API do add-on exige sessão e posse (D23).** `GET /api/v1/addon-checkout/[id]` (detalhes), `GET .../status`, `PATCH .../billing-type` e `POST .../pay` usam o helper `requireAddOnCheckoutAccess`: 401 sem sessão, 404 para id inválido ou ação inexistente, 403 para usuário sem relação com a conta. Passam o master dono da ação, o patrocinador da conta e qualquer gerente (`manager` ou `backoffice`) de um time desse master. Sem mudança de schema. Testes: `session-access.route.test.ts` e `AddOnCheckoutAccessUseCase.test.ts`; 73 passam com `--isolate`.
+- **"Sair" no checkout de add-on.** Prop opcional `showSignOut`, desligada por padrão, só o add-on liga, no cabeçalho do `PublicCheckoutShell`; sem cabeçalho duplicado. Briefing: [design/checkout-addon-sair.md](design/checkout-addon-sair.md). Visto no navegador em 375 e 1440 px.
+- **Confirmação do add-on** vista no navegador com o pagamento simulado (troca de `window.fetch`, payloads do `addon-checkout.spec.ts`): "Pagamento confirmado", contador de 5 a 1 s, "Ir agora", sem "Cancelar", redirecionamento ao dashboard.
+- **Acessibilidade do contador:** o texto visível fica `aria-hidden` e um aviso fixo `sr-only` substitui o anúncio a cada segundo. O redirecionamento automático sem cancelar toca o critério 2.2.1 do WCAG (limite de tempo ajustável); o dono não decidiu, e a D17 segue valendo.
 
-## Fase D: marcar como paga externamente (pendente)
+**Pendências.** WebKit e leitor de tela: Não verificado. Painel "Acesso não liberado", `/pagamento/[supabaseId]`, diálogo de baixa externa e tooltip do guard não foram renderizados na verificação das telas pendentes, porque o Postgres local estava sem dados utilizáveis. Recomendações de revisão `impeccable` sem decisão: ícone de cartão e frase de motivo no botão "Regularizar", unificar os cabeçalhos dos dois checkouts, texto "O acesso chega por e-mail" que não cabe no add-on.
 
-**Objetivo.** O operador do backoffice dá baixa em fatura paga fora do sistema, com comprovante. Nunca aparece para o cliente final.
+## Fase D: marcar como paga externamente (entregue; fechamento de todas as origens na branch de integração)
 
-**Próximos passos.**
+**Objetivo.** O operador do backoffice dá baixa em fatura paga fora do sistema, com comprovante. Nunca aparece para o cliente final. O dono exige que toda fatura tenha regularização externa.
 
-1. Campo novo `payload.externalPayment { reference, proofUrl, operatorId, paidAt }` em `PendingAction` (ou equivalente para fatura Asaas), separado do waive.
-2. Rota e UseCase novos em `BackofficePlatformUsersUseCase.ts`. Para fatura Asaas pendente, cancelar a cobrança remota antes da baixa local.
-3. Interface: dialog que pede referência e comprovante, ligado ao item de menu hoje morto "Confirmar recebimento em dinheiro" em `app/backoffice/(app)/clients/[masterId]/invoices/[invoiceId]/features/container/BackofficeClientInvoiceDetailsContainer.tsx` (linha 354).
-4. Briefing `impeccable shape` antes do JSX; revisão `impeccable` depois.
+**Feito na `develop`.** PR [#1442](https://github.com/matheuswillock/lead-flow-app/pull/1442), mergeado em 2026-11-29T15:58Z (`0b4ed480b`, `624c27dbb`):
+- `payload.externalPayment { reference, proofUrl, operatorId, paidAt }` em `PendingAction`, separado do waive (`ExternalPaymentMetadata`, `applyExternalPayment` em `PendingActionUseCase.ts`).
+- Caso de uso `executeMarkMasterUserInvoicePaidExternally` (`app/api/useCases/backoffice/markInvoicePaidExternally.ts`) e rota `POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/external-payment` (`getBackofficeAccess` e `requireManagerAccess`; referência obrigatória; comprovante `http(s)` opcional).
+- Cobrança Asaas aberta é cancelada antes da baixa; cobrança de provedor (AbacatePay) paga, `PENDING` ou `UNKNOWN`, ou consulta que falha, bloqueia a baixa, porque o provedor não cancela cobrança transparente.
+- Diálogo `BackofficeExternalPaymentDialog.tsx`, ação no menu da aba Faturas e no detalhe da fatura. Na `develop`, só valia para faturas ligadas a uma ação pendente.
 
-**Validação.** Fatura de `pending_action`; fatura Asaas (cancelamento remoto e baixa local); tentativa em fatura já paga deve ser rejeitada.
+**Fechamento de todas as origens (branch de integração `feature/assinaturas-fechamento-pendencias`, não enviada até 2026-11-29).**
 
-## Fase E: página de assinatura restrita (pendente)
+| Origem da fatura | Baixa externa | Onde grava |
+| --- | --- | --- |
+| Ação pendente (Asaas ou AbacatePay) | Sim (`develop`) | `PendingAction.payload.externalPayment` |
+| Parcela de adesão no Asaas | Sim | `installmentLedger` da adesão (`paymentSource=EXTERNAL`) |
+| Compra de plataforma (créditos de e-mail e outras) | Sim | `PlatformPurchase.metadata.externalPayment` |
+| Ordem de alteração de assinatura | Sim | evento `subscription_change_order_paid_externally` |
+| Cobrança Asaas sem vínculo local e renovação recorrente | Sim (`asaas_unlinked`) | novo model `InvoiceExternalPayment`; avança a vigência (ver D19) |
+| Cobrança avulsa do backoffice (`BackofficePayment`) | Sim | nova coluna `BackofficePayment.externalPayment` |
+| Parcela de adesão já externa (`adhesion_external`) | "Paga externamente" por definição | mesmo ledger |
+| Compras por provedor, `BillingGracePayment`, `BackofficeAdhesionPayment` | Não aparecem na aba Faturas | sem baixa; listá-los é pré-requisito |
+
+Regras comuns: referência obrigatória, só pendente ou vencida, recusa paga ou cancelada, idempotente, cobrança Asaas aberta cancelada antes, cobrança de provedor aberta ou paga bloqueia. A baixa emite a notificação de venda (D20). Uma migration (`20261130005300_baixa-externa-cobranca-avulsa-e-renovacao.sql`) cria a coluna e a tabela e **não foi aplicada em nenhum banco**.
+
+**Evidência.** `bun run test` na integração: 7224 + 141 testes, 0 falhas, EXIT=0 (antes das três últimas branches); testes de backend das origens: 677 passam, 13 ignorados, 0 falham. Controles negativos feitos pelos agentes (checagem do provedor, guarda de assinatura cancelada, guard do webhook de adesão).
+
+**Em aberto.** Migration só validada com `prisma validate` e `migrate diff` offline: sem Postgres real, sem unicidade, FK, RLS e timeout da transação com chamada ao Asaas. Nenhuma chamada real ao Asaas ou AbacatePay. Tela `/backoffice/payments` com a nova coluna de ações não foi vista renderizada. Briefing `impeccable shape` da D não existe em `design/`.
+
+## Fase E: página de assinatura restrita (entregue)
 
 **Objetivo.** Só master e delegados abrem a página de assinatura.
 
-**Próximos passos.** Aplicar `hasDelegatedTeamManagementAccess` (`app/api/v1/utils/teamAccess.ts`, `isMaster || canManageAccountTeams`) nas rotas de `app/api/v1/subscription-management/` e em `app/[supabaseId]/subscription/features/container/SubscriptionContainer.tsx`, validando no cliente e na API, sem campo novo em `TeamMember`.
+**Feito.** PR #1443, mergeado em 2026-11-29T17:13Z (`26348d264`, correção do review em `f5d329aad`).
 
-**Validação.** API nega acesso a quem não é master nem delegado; a interface oculta a página.
+- Guard único `requireSubscriptionManagementAccess(request, "read" | "write")` em `app/api/v1/subscription-management/requireSubscriptionManagementAccess.ts`: 401 sem sessão (`x-supabase-user-id`), respeita a carência e o modo leitura (`requireActiveAccountAccess` e `requireWritableAccountAccess`), e 403 com "Acesso restrito ao master ou gerente delegado" quando `hasDelegatedTeamManagementAccess` (`isMaster || canManageAccountTeams`, em `app/api/v1/utils/teamAccess.ts`) é falso. Aplicado em `credits`, `invoices`, `invoices/retry`, `payment-method`, `sync` e na rota raiz de `subscription-management`.
+- Interface: `SubscriptionContainer.tsx` mostra "Acesso restrito" com "Voltar ao painel" a quem não é master nem delegado; `components/nav-user.tsx` só mostra "Assinatura" no menu para master e delegado. Sem campo novo em `TeamMember`.
+- Correção do review do Codex (P2): o card "Atualizar créditos" aparece só para o master, não para o gerente delegado (`f5d329aad`).
+
+**Evidência.** `bun test app/api/v1/subscription-management`: 3 passam, 0 falham (2026-11-29), com `route.delegation.test.ts` e `route.accountAccess.test.ts`.
+
+**Limites.** Só as rotas de `/api/v1/subscription-management/**` passam pelo guard. As rotas de `/api/v1/subscriptions/**` (por exemplo `reactivate` e `notify-payment`) não foram tocadas e não foram auditadas nesta rodada. Briefing de tela e revisão `impeccable` da mensagem "Acesso restrito": não encontrados.
 
 ## Fase F: alertas de inadimplência (parcial)
 
 **Objetivo.** O e-mail certo, uma única vez, no momento certo.
 
-**Feito.** Os dois avisos da carência (início e último dia) saem uma vez por ciclo, com a data limite e o link da página de pagamento (D12). O link do e-mail aponta para `/pagamento/[supabaseId]`.
+**Feito.**
+- Os dois avisos da carência (início e último dia) saem uma vez por ciclo, com a data limite e o link da página de pagamento (D12). O link aponta para `/pagamento/[supabaseId]`.
+- PR [#1445](https://github.com/matheuswillock/lead-flow-app/pull/1445), mergeado em 2026-11-29T17:42Z (`0a99f191a`): só os textos dos e-mails, em `lib/billing/delinquency-reminder-copy.ts`, alinhados ao modo somente leitura da Fase A. `bun test` de `delinquency-reminder-copy`, `delinquency-tier` e `OverdueReminderUseCase`: 63 passam, 0 falham (2026-11-29).
 
-**Próximos passos.**
+**Decisões do dono em 2026-11-30 (D24 a D27), implementadas na branch de integração.** O destinatário é o `profile.email` do master; o e-mail sai só nos dois avisos da carência e a conta em modo somente leitura não recebe mais e-mail (os degraus de 5 e 15 dias, o cursor de varredura e o código morto saíram); a carência também avisa dentro do app, só para o master (`GraceAccessBanner`). Os itens 2, 4 e 6 abaixo ficam fechados por isso; o 3 fica em aberto só para contas anuais, Member PRO e `BillingAccessGrace` em `past_due` (não medido); o 1 segue sem a contagem em produção; o 5 é obsoleto.
 
-1. Confirmar que o destinatário é o responsável financeiro correto (hoje é `profile.email`) e fechar BILLING-GRACE-T002.
-2. Decidir os degraus de janela fixa (6–15 e 16+) de `lib/billing/delinquency-tier.ts`, que divergem do cálculo dinâmico do acesso.
+**Auditoria original de 2026-11-29** (só o critério do BILLING-GRACE-T002 vem do Obsidian, `Specs/Pagamentos 2026-10 — Provedores e Checkout Interno/tasks/M5-grace-regularizacao.md`):
+1. **Destinatário.** O e-mail vai para `row.profile.email` (`OverdueReminderUseCase.ts`). O schema não tem e-mail financeiro e nenhuma consulta filtra `isMaster`. Falta contar, em produção, assinaturas `past_due` cujo perfil não é master. Zero fecha a premissa; diferente de zero exige filtrar por master.
+2. **"Um único envio em duas execuções".** Não há teste do ciclo enviar, gravar a marca, reexecutar. Os testes atuais forçam o dedupe em `true`. Também falta teste de integração do filtro `eventType: null`, que é o das marcas da carência.
+3. **Mensagem falsa para parte das contas.** O envio não consulta a decisão de acesso: quem tem plano anual, Member PRO ativo ou concessão `BillingAccessGrace` continua liberado (`AccountAccessDecisionService.ts`, linhas 34 e 38), mas pode receber "entrou no modo somente leitura".
+4. **Aviso in-app.** O critério original do T002 pede e-mail e notificação in-app. O in-app não existe; o banner da Fase G só exibe estado. Decisão do dono: incluir o in-app ou reescrever o critério para "só e-mail".
+5. **Partes do critério sem implementação:** aviso "durante" a janela e reprocessamento explícito. A parte "mesma marca da renovação (PAY-RENEW-T011)" está obsoleta, porque o e-mail de cobrança antecipada saiu na D8.
+6. **Melhorias que não bloqueiam:** os degraus 6–15 e 16+ de `delinquency-tier.ts` só mudam o tom (o acesso é `read_only` desde o dia 6, sem corte no dia 15); `isAllowedUnderCrmOnly` e `CRM_ONLY_ALLOWED_FEATURE_SLUGS` são código morto; o `eventType` `cut` é gravado como aviso e se confunde com cancelamento real; o texto do degrau de 15 dias tem um parêntese sem sentido ("suspensa ou cancelada") e diz "mais de 15 dias" disparando em 15.
 
 **Validação.** Cron executado duas vezes, um único e-mail (dedupe).
 
-## Fase G: indicador de modo leitura e padronização visual (parcial)
+## Fase G: indicador de modo leitura e padronização visual (entregue; cobertura ampliada na integração)
 
 **Objetivo.** O usuário em leitura entende a restrição antes de tentar escrever.
 
-**Feito.** `ReadOnlyAccessBanner` (`app/[supabaseId]/components/ReadOnlyAccessBanner.tsx`) aparece no shell quando a decisão de acesso é `read_only`, com o botão de regularizar para o master. Ele lê `accountAccessDecision`, não o campo `mode` da A1.
+**Feito na `develop`.**
+- `ReadOnlyAccessBanner` (`app/[supabaseId]/components/ReadOnlyAccessBanner.tsx`) aparece no shell quando a decisão de acesso é `read_only`, com o botão de regularizar para o master.
+- PR [#1446](https://github.com/matheuswillock/lead-flow-app/pull/1446), mergeado em 2026-11-29T18:33Z (`7e6074ee4`, correções do review em `e24a0158c`): `ReadOnlyActionGuard` (`app/[supabaseId]/components/ReadOnlyActionGuard.tsx`) mantém o botão de escrita visível e desabilitado, com explicação ao passar o cursor ou focar, em 16 arquivos (automações, board, carteira, forms, e-mail contatos, manager-users, pipeline e teams). Menu de ações da fatura com alvo de 44 px no celular. Teste: `ReadOnlyActionGuard.test.tsx`, 2 passam.
 
-**Próximos passos.**
+**Cobertura ampliada (branch de integração, não enviada até 2026-11-29).** Auditoria de todas as telas acessíveis em leitura, com guard, omissão de item de menu, `ReadOnlyFieldset` ou `inert`: CRM (reações na linha do tempo), agenda e cartões de tarefa, carteira (modal de renovação, feed, presets de filtro), e-mail (campanhas, templates, contatos, configurações, imagens), WhatsApp (conversas, configurações, auto-respostas), Radar, integrações (webhooks, API catalog, pixel), landing pages, associados, times, performance (exportar por e-mail) e simulador.
+- Simulador (D21): em leitura é só consulta.
+- Entradas de escrita por URL direta (D22) redirecionam para a lista.
+- Deixados de propósito: `/account`, notificações, assinatura e pagamento, troca de time, exportar para baixar.
 
-1. Desabilitar botões de escrita com explicação (hoje o usuário só descobre o bloqueio ao receber o 403 do servidor).
-2. Padronizar visualmente as novas ações de fatura (`design-system-guard`).
+**Em aberto.** Nenhuma tela dessa cobertura foi vista renderizada; layout dos wrappers do guard (`span inline-flex`) em `ConversationList`, no simulador e no `StudioTrackingCard` pede conferência visual. Marcar conversa do WhatsApp como lida chama POST e recebe 403 silencioso em leitura. O corpo do editor de template de e-mail segue editável, sem como salvar.
 
 **Validação.** `design:check`, auditoria `impeccable` e inspeção renderizada em desktop e celular.
 
@@ -163,11 +202,15 @@ Toda fase com tela segue duas etapas, nesta ordem: briefing `impeccable shape` a
 ## Riscos abertos
 
 - Corte do Asaas desligado por padrão: risco de cobrança em duplicidade para a conta legada.
-- D14 muda o acesso de contas do roteador: confirmar antes do deploy.
+- D14 muda o acesso de contas do roteador. A produção recebeu releases em 2026-11-26 (v0.361.0) e 2026-11-29 (v0.365.0), então a regra já pode estar valendo: confirmar o efeito.
 - Sandbox do AbacatePay e do Asaas sem validação.
-- API do add-on acessível pelo id da cobrança (D16).
+- API do add-on: protegida só na branch de integração (D23); na `develop` ainda é acessível pelo id da cobrança.
+- Migration `20261130005300` (baixa externa) criada e **não aplicada**; só a pipeline aplica, depois do merge. Sem validação em Postgres real.
 - Contas sem `subscriptionNextDueDate` seguem sem carência.
-- Lembretes por e-mail em janelas fixas divergem do controle de acesso.
+- Fase F aberta: destinatário, teste de duas execuções, e-mail para contas que não estão em leitura, aviso in-app (ver a seção da Fase F).
+- Simulador em leitura mostra só o resumo salvo, sem nomes de planos nem operadoras, porque as linhas do cálculo não são persistidas (D21).
+- Detalhe de webhook (`[id]`) e `/forms/[id]?preview=1` continuam abertos em leitura (D22); `/email/templates/[id]` fecha inteiro, sem modo de visualização.
+- Local: o Postgres do desenvolvimento estava sem dados utilizáveis (0 perfis, histórico de migrations vazio), o que impediu verificações renderizadas.
 - A Decisão 13 da spec antiga no Obsidian está desatualizada (D4). Esta pasta é a fonte viva.
 - O E2E de landing pages (`templates-flow.spec.ts`, `main#top` duplicado) falhou na pipeline do PR #1431 e a `develop` tem falhas recentes de E2E. Não é desta feature.
 

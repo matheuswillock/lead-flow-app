@@ -20,6 +20,7 @@ import type { RadarProfileListItem } from "../context/RadarTypes"
 import { EligibilityBadge, SourceBadges } from "./RadarProfileBadges"
 import { RadarEngagementBadge } from "./RadarEngagementBadge"
 import { PromoteRadarProfileAlertDialog } from "./PromoteRadarProfileAlertDialog"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 // DA18: promoção item a item — lote fica para uma iteração futura se houver demanda.
 
@@ -141,10 +142,12 @@ export function RadarSegmentProfilesList({
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1">
                     {canPromote ? (
-                      <Button size="sm" variant="outline" onClick={() => openPromoteDialog(profile)}>
-                        <UserPlus data-icon="inline-start" />
-                        Promover a Lead
-                      </Button>
+                      <ReadOnlyActionGuard>
+                        <Button size="sm" variant="outline" onClick={() => openPromoteDialog(profile)}>
+                          <UserPlus data-icon="inline-start" />
+                          Promover a Lead
+                        </Button>
+                      </ReadOnlyActionGuard>
                     ) : null}
                     <Button size="sm" variant="ghost" onClick={() => onViewProfile(profile.id)}>
                       Detalhe
@@ -175,10 +178,12 @@ export function RadarSegmentProfilesList({
               <p className="text-xs text-muted-foreground">{profile.displayPhone ?? "—"}</p>
               <div className="flex flex-col gap-2">
                 {canPromote ? (
-                  <Button size="sm" variant="outline" onClick={() => openPromoteDialog(profile)}>
-                    <UserPlus data-icon="inline-start" />
-                    Promover a Lead
-                  </Button>
+                  <ReadOnlyActionGuard>
+                    <Button size="sm" variant="outline" onClick={() => openPromoteDialog(profile)}>
+                      <UserPlus data-icon="inline-start" />
+                      Promover a Lead
+                    </Button>
+                  </ReadOnlyActionGuard>
                 ) : null}
                 <Button size="sm" variant="outline" onClick={() => onViewProfile(profile.id)}>
                   Ver detalhe

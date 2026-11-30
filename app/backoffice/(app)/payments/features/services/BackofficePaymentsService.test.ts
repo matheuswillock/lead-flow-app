@@ -122,4 +122,45 @@ describe("BackofficePaymentsService (T-51.3)", () => {
     expect(result).toEqual(createdPayment)
     expect(fetchMock).toHaveBeenCalled()
   })
+
+  it("baixa externa: envia referência e comprovante à rota da cobrança e devolve a mensagem de sucesso", async () => {
+    const fetchMock = mock(async (..._args: unknown[]) =>
+      Response.json({ isValid: true, successMessages: [], errorMessages: [], result: { id: "payment-1" } })
+    )
+    ;(globalThis as { fetch: typeof fetch }).fetch = fetchMock as unknown as typeof fetch
+
+    const { BackofficePaymentsService } = await import("./BackofficePaymentsService")
+    const message = await new BackofficePaymentsService().markPaidExternally("payment-1", {
+      reference: "PIX-1",
+      proofUrl: null,
+    })
+
+    expect(message).toContain("paga externamente")
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toEndWith("/backoffice/payments/payment-1/external-payment")
+    expect(init.method).toBe("POST")
+    expect(JSON.parse(String(init.body))).toEqual({ reference: "PIX-1", proofUrl: null })
+  })
+
+  it("baixa externa: recusa do servidor chega como erro de API com a mensagem original", async () => {
+    const fetchMock = mock(async () =>
+      Response.json(
+        { isValid: false, errorMessages: ["Esta cobrança já foi paga ou aplicada"] },
+        { status: 400 }
+      )
+    )
+    ;(globalThis as { fetch: typeof fetch }).fetch = fetchMock as unknown as typeof fetch
+
+    const { BackofficePaymentsService } = await import("./BackofficePaymentsService")
+    const { toUserToastMessage } = await import("@/lib/ui/to-user-toast-message")
+
+    let caught: unknown
+    try {
+      await new BackofficePaymentsService().markPaidExternally("payment-1", { reference: "PIX-1", proofUrl: null })
+    } catch (err) {
+      caught = err
+    }
+
+    expect(toUserToastMessage(caught)).toBe("Esta cobrança já foi paga ou aplicada")
+  })
 })

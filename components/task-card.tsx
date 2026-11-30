@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { formatIntimezone } from "@/lib/dates"
 import { API_CLIENT_BASE } from "@/lib/route-map"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type TaskAssigneeStatus = "PENDING" | "IN_PROGRESS" | "DONE" | "CANCELED" | "OVERDUE"
 
@@ -316,65 +317,71 @@ export function TaskCard({
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
             {onEdit && overallStatus !== "DONE" && overallStatus !== "CANCELED" ? (
+              <ReadOnlyActionGuard>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-no-card-open="true"
+                  className="max-lg:min-h-11"
+                  disabled={updatingStatus || canceling}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onEdit(task)
+                  }}
+                >
+                  <Pencil className="size-4" aria-hidden />
+                  Editar tarefa
+                </Button>
+              </ReadOnlyActionGuard>
+            ) : null}
+            {overallStatus !== "DONE" && overallStatus !== "CANCELED" ? (
+              <ReadOnlyActionGuard>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  data-no-card-open="true"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
+                  disabled={updatingStatus || canceling}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setCancelDialogOpen(true)
+                  }}
+                >
+                  <XCircle className="size-4" aria-hidden />
+                  Cancelar
+                </Button>
+              </ReadOnlyActionGuard>
+            ) : null}
+            <ReadOnlyActionGuard>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 data-no-card-open="true"
-                className="max-lg:min-h-11"
-                disabled={updatingStatus || canceling}
+                className="max-lg:h-11"
+                disabled={updatingStatus || canceling || !canMarkDone}
                 onClick={(e) => {
                   e.stopPropagation()
-                  onEdit(task)
+                  void handleMarkDone()
                 }}
               >
-                <Pencil className="size-4" aria-hidden />
-                Editar tarefa
+                {updatingStatus ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : overallStatus === "DONE" ? (
+                  <>
+                    <BadgeCheck className="size-4" />
+                    Concluído
+                  </>
+                ) : (
+                  <>
+                    <BadgeIcon className="size-4" />
+                    Concluído
+                  </>
+                )}
               </Button>
-            ) : null}
-            {overallStatus !== "DONE" && overallStatus !== "CANCELED" ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                data-no-card-open="true"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
-                disabled={updatingStatus || canceling}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setCancelDialogOpen(true)
-                }}
-              >
-                <XCircle className="size-4" aria-hidden />
-                Cancelar
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              data-no-card-open="true"
-              className="max-lg:h-11"
-              disabled={updatingStatus || canceling || !canMarkDone}
-              onClick={(e) => {
-                e.stopPropagation()
-                void handleMarkDone()
-              }}
-            >
-              {updatingStatus ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : overallStatus === "DONE" ? (
-                <>
-                  <BadgeCheck className="size-4" />
-                  Concluído
-                </>
-              ) : (
-                <>
-                  <BadgeIcon className="size-4" />
-                  Concluído
-                </>
-              )}
-            </Button>
+            </ReadOnlyActionGuard>
             </div>
           </div>
         </CardContent>

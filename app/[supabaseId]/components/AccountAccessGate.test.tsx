@@ -2,10 +2,12 @@ import { expect, mock, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 
 let currentPathname: string | null = null
+let currentSearch = ""
 const actualNavigation = await import("next/navigation")
 mock.module("next/navigation", () => ({
   ...actualNavigation,
   usePathname: () => currentPathname,
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useParams: () => ({ supabaseId: "conta-1" }),
   useRouter: () => ({ replace: () => undefined }),
 }))
@@ -241,4 +243,88 @@ test("somente leitura libera a página de pagamento só para o master", () => {
   expect(owner).toContain("conteúdo da rota")
   expect(member).not.toContain("conteúdo da rota")
   expect(member).toContain("read-only-redirect")
+})
+
+function renderGateWithDecision(
+  decision: React.ComponentProps<typeof AccountAccessGate>["decision"],
+  pathname: string,
+  search = ""
+) {
+  currentPathname = pathname
+  currentSearch = search
+  try {
+    return renderToStaticMarkup(
+      <AccountAccessGate decision={decision} decisionResolved>
+        <section data-testid="platform-content">conteúdo da rota</section>
+      </AccountAccessGate>
+    )
+  } finally {
+    currentSearch = ""
+  }
+}
+
+test("somente leitura fecha entradas de escrita abertas por URL e volta à lista, sem montar o editor", () => {
+  currentHasAccess = () => true
+  const decision = { state: "read_only", reason: "past_due", isBillingOwner: true } as const
+  try {
+    const cases: Array<[string, string, string]> = [
+      ["/conta-1/forms/new", "", "/conta-1/forms"],
+      ["/conta-1/forms/form-9", "", "/conta-1/forms"],
+      ["/conta-1/landing-pages/new", "?edit=lp-3", "/conta-1/landing-pages"],
+      ["/conta-1/email/templates/tpl-5", "", "/conta-1/email/templates"],
+      ["/conta-1/integrations/webhooks/inbound/new", "", "/conta-1/integrations/webhooks/inbound"],
+    ]
+    for (const [pathname, search, href] of cases) {
+      const markup = renderGateWithDecision(decision, pathname, search)
+
+      expect(markup).not.toContain("conteúdo da rota")
+      expect(markup).toContain("read-only-redirect")
+      expect(markup).toContain(`data-href="${href}"`)
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
+})
+
+test("somente leitura mantém listas, preview e detalhes de consulta", () => {
+  currentHasAccess = () => true
+  const decision = { state: "read_only", reason: "past_due", isBillingOwner: true } as const
+  try {
+    const cases: Array<[string, string]> = [
+      ["/conta-1/forms", ""],
+      ["/conta-1/forms/form-9", "?preview=1"],
+      ["/conta-1/landing-pages/analytics", ""],
+      ["/conta-1/integrations/webhooks/outbound/wh-1", ""],
+    ]
+    for (const [pathname, search] of cases) {
+      const markup = renderGateWithDecision(decision, pathname, search)
+
+      expect(markup).toContain("conteúdo da rota")
+      expect(markup).not.toContain("read-only-redirect")
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
+})
+
+test("conta ativa ou em carência abre as telas de criar e editar normalmente", () => {
+  currentHasAccess = () => true
+  const grace = {
+    state: "allowed",
+    temporaryAccessGranted: true,
+    temporaryAccessUntil: "2026-11-08T03:00:00.000Z",
+    billingGraceUntil: "2026-11-08T03:00:00.000Z",
+  } as const
+  try {
+    for (const decision of [{ state: "allowed" } as const, grace]) {
+      for (const pathname of ["/conta-1/forms/new", "/conta-1/forms/form-9", "/conta-1/email/templates/tpl-5"]) {
+        const markup = renderGateWithDecision(decision, pathname)
+
+        expect(markup).toContain("conteúdo da rota")
+        expect(markup).not.toContain("read-only-redirect")
+      }
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
 })

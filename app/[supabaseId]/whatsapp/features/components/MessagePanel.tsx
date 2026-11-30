@@ -30,6 +30,8 @@ import { LinkLeadDialog } from './LinkLeadDialog'
 import { MessageBubble } from './MessageBubble'
 import { MessageBubbleSkeleton } from './MessageBubbleSkeleton'
 import { MessageComposer } from './MessageComposer'
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard'
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess'
 import { whatsAppInboxService } from '../services/WhatsAppInboxService'
 import {
   getChatKind,
@@ -74,6 +76,7 @@ function ScrollToHighlightedMessage({ messageId }: { messageId: string | null })
 export function MessagePanel() {
   const params = useParams<{ supabaseId: string }>()
   const { activeTeamId } = useTeamContext()
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const {
     selectedConversation,
     selectConversation,
@@ -209,7 +212,7 @@ export function MessagePanel() {
           <div className="flex flex-1 flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-foreground">{displayName}</span>
-              {chatKind !== 'group' && <EditContactNameDialog conversation={selectedConversation} />}
+              {chatKind !== 'group' && !isReadOnlyAccess && <EditContactNameDialog conversation={selectedConversation} />}
               {chatKind === 'group' && (
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Grupo</Badge>
               )}
@@ -220,19 +223,21 @@ export function MessagePanel() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {chatKind === 'group' && isTeamMaster && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!isConnected || isSyncingGroupParticipants}
-                onClick={() => {
-                  if (!selectedConversation) return
-                  void syncGroupParticipants(selectedConversation.id)
-                }}
-              >
-                <RefreshCw className={isSyncingGroupParticipants ? 'animate-spin' : undefined} />
-                Sincronizar participantes
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!isConnected || isSyncingGroupParticipants}
+                  onClick={() => {
+                    if (!selectedConversation) return
+                    void syncGroupParticipants(selectedConversation.id)
+                  }}
+                >
+                  <RefreshCw className={isSyncingGroupParticipants ? 'animate-spin' : undefined} />
+                  Sincronizar participantes
+                </Button>
+              </ReadOnlyActionGuard>
             )}
             {canManageAssignment && (
               <>
@@ -248,15 +253,17 @@ export function MessagePanel() {
                     Ver lead
                   </Button>
                 ) : null}
-                <LinkLeadDialog
-                  selectedConversation={selectedConversation}
-                  onOpenLeadCard={() => setLeadSheetOpen(true)}
-                />
+                {isReadOnlyAccess ? null : (
+                  <LinkLeadDialog
+                    selectedConversation={selectedConversation}
+                    onOpenLeadCard={() => setLeadSheetOpen(true)}
+                  />
+                )}
               </>
             )}
-            <ConversationTagPicker conversation={selectedConversation} />
+            {isReadOnlyAccess ? null : <ConversationTagPicker conversation={selectedConversation} />}
             <AssignmentControl selectedConversation={selectedConversation} />
-            {canManageAssignment && (
+            {canManageAssignment && !isReadOnlyAccess && (
               <ConversationActionsMenu conversation={selectedConversation} />
             )}
             <Badge
@@ -383,7 +390,13 @@ export function MessagePanel() {
       <Separator />
 
       <div className="p-4">
-        <MessageComposer disabled={!isConnected} />
+        {isReadOnlyAccess ? (
+          <p className="text-sm text-muted-foreground">
+            Conta em modo somente leitura. Regularize o pagamento para enviar mensagens.
+          </p>
+        ) : (
+          <MessageComposer disabled={!isConnected} />
+        )}
       </div>
 
       <LeadDetailsSheet

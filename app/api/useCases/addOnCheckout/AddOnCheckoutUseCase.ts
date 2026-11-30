@@ -256,7 +256,9 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
           ? `Time adicional: ${payload.teamName}`
           : pendingAction.actionType === "update_subscription_credits"
             ? `Créditos de assinatura: ${payload.addonDetail ?? ""}`
-            : `Licença Usuário: ${payload.operatorName ?? payload.name ?? ""}`;
+            : pendingAction.actionType === "upgrade_subscription_cycle"
+              ? `Upgrade de prazo da assinatura: ${payload.addonDetail ?? ""}`
+              : `Licença Usuário: ${payload.operatorName ?? payload.name ?? ""}`;
 
       const chargeResult = await incrementalBillingService.createIncrementalCharge({
         master: pendingAction.master as any,

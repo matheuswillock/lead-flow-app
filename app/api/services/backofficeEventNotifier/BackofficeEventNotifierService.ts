@@ -15,6 +15,7 @@ const SALE_ORIGIN_LABELS: Record<PurchaseConfirmedSaleOrigin, string> = {
   operator_checkout: "Checkout de operador",
   pending_action: "Ação pendente paga",
   subscription_change_order: "Alteração de assinatura",
+  standalone_charge: "Cobrança avulsa",
 }
 
 export const DEFAULT_PURCHASE_CONFIRMED_TEMPLATE = JSON.stringify(

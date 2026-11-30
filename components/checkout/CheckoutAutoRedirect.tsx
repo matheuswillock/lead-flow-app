@@ -37,8 +37,12 @@ export function CheckoutAutoRedirect({
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+      {/* O contador visível muda a cada segundo; o leitor de tela recebe só um aviso fixo, sem anúncio por tick. */}
+      <p aria-hidden className="text-sm text-muted-foreground">
         {`Você será levado ao Corretor Studio em ${remaining} s.`}
+      </p>
+      <p role="status" className="sr-only">
+        Você será levado ao Corretor Studio em alguns segundos. Use o botão Ir agora para seguir já.
       </p>
       <Button asChild size="lg" className="max-lg:min-h-11">
         <a href={href}>

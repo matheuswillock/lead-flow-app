@@ -1,6 +1,6 @@
 # Assinaturas e add-ons: cobrança AbacatePay, acesso e gestão de faturas
 
-- Status geral em 2026-11-26: fases A, B e C entregues e mergeadas na `develop`; D, E, F e G pendentes. Detalhe em [04-progresso.md](04-progresso.md) e o plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
+- Status geral em 2026-11-29: fases A a G mergeadas na `develop` (a F está parcial); a branch de integração `feature/assinaturas-fechamento-pendencias` fecha lacunas e ainda não tinha sido enviada. Detalhe em [04-progresso.md](04-progresso.md) e o plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
 - PRs: Fase A [#1381](https://github.com/matheuswillock/lead-flow-app/pull/1381) (2026-11-18); Fase B #1408, #1413, #1414 e [#1431](https://github.com/matheuswillock/lead-flow-app/pull/1431) (2026-11-18 a 2026-11-26); Fase C [#1432](https://github.com/matheuswillock/lead-flow-app/pull/1432) (2026-11-26). Base `develop`.
 - Prazo da Fase A: 2026-11-19
 - Frontend: [02-frontend.md](02-frontend.md) · Backend: [03-backend.md](03-backend.md)
@@ -20,10 +20,10 @@
 | B | Add-ons (time, usuário, créditos) e cobrança avulsa do backoffice cobrados pelo AbacatePay | não | implementada e mergeada (PRs #1408, #1413, #1414 e #1431), sem sandbox |
 | C | Renovação reativa pelo roteador: e-mail dos dois avisos da carência, `past_due` por data para contas do roteador, corte do Asaas na confirmação do pagamento, aviso de perda do ilimitado na tela de renovação (o cron de renovação antecipada foi removido, D8) | não | implementada e mergeada (PR #1432, 2026-11-26), sem sandbox. Ver [06-fase-c-renovacao.md](06-fase-c-renovacao.md) |
 | A e C | Regularização do master: botão no painel "Acesso não liberado", checkout em tela própria `/pagamento/[supabaseId]`, add-on com login, confirmação com contador de 5 s | não | implementada e mergeada (commits `039ba5d15`, `1e6a8a88c`, `572020153`, `38595f69a`; PR #1431). Ver D15 a D18 |
-| D | "Marcar como paga externamente" com comprovante (só backoffice) | não | não iniciada |
-| E | Página de assinatura restrita a master ou delegado | não | não iniciada: nenhuma rota de `subscription-management` usa `hasDelegatedTeamManagementAccess` |
-| F | Alertas de inadimplência: verificar destinatário e fechar BILLING-GRACE-T002 | não | parcial: os dois avisos da carência foram feitos na Fase C (D12). Falta confirmar o destinatário e os degraus de janela fixa (ver riscos) |
-| G | Indicador de modo leitura no shell; padronização visual das ações de fatura | não | parcial: `ReadOnlyAccessBanner` já aparece no shell em modo leitura. Faltam desabilitar botões de escrita com explicação e padronizar as ações de fatura |
+| D | "Marcar como paga externamente" com comprovante (só backoffice) | não | entregue e mergeada (PR #1442, 2026-11-29) para faturas de ação pendente; todas as origens e o schema novo na branch de integração (D19), migration não aplicada |
+| E | Página de assinatura restrita a master ou delegado | não | entregue e mergeada (PR #1443, 2026-11-29): `requireSubscriptionManagementAccess` em `subscription-management/**` e "Acesso restrito" na página |
+| F | Alertas de inadimplência: verificar destinatário e fechar BILLING-GRACE-T002 | não | parcial: os dois avisos da carência (Fase C, D12) e os textos alinhados à Fase A (PR #1445, 2026-11-29). Abertos: destinatário, teste de duas execuções, e-mail para contas fora de leitura e aviso in-app (ver [07-plano-das-fases.md](07-plano-das-fases.md)) |
+| G | Indicador de modo leitura no shell; padronização visual das ações de fatura | não | entregue e mergeada (PR #1446, 2026-11-29): `ReadOnlyActionGuard` em 16 arquivos e menu da fatura com 44 px; cobertura de todas as telas, simulador em consulta e entradas por URL fechadas na branch de integração (D21, D22) |
 
 ## Decisões fechadas
 
@@ -49,7 +49,7 @@ Mudança de código que a B-1 fez e que não foi decidida antes: a recusa de car
 
 ### Decisões confirmadas em 2026-11-25 e 2026-11-26
 
-Detalhe em [05-decisoes.md](05-decisoes.md). D5 a D14 vêm da Fase B e da Fase C; D15 a D18 são da regularização do master.
+Detalhe em [05-decisoes.md](05-decisoes.md). D5 a D14 vêm da Fase B e da Fase C; D15 a D18 são da regularização do master; D19 a D23 (2026-11-29) são do fechamento: baixa externa para toda fatura com schema novo (D19), notificação de venda na baixa (D20), simulador só para consulta em leitura (D21), entradas de escrita por URL fechadas em leitura (D22) e API do add-on com sessão e posse (D23).
 
 - **D15, checkout de regularização em tela própria.** `/pagamento/[supabaseId]`, fora do shell da conta, com login e dono da conta. A rota antiga redireciona (308).
 - **D16, checkout de add-on exige login.** A API continua acessível pelo id da cobrança; endurecer por time é pendência.

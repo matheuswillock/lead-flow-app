@@ -115,7 +115,7 @@ export function ContatosContainer() {
                   listName={selectedList?.name ?? ""}
                   activeImport={selectedList?.activeImport}
                   actions={
-                    !selectedList?.isBlocklist && !readOnly ? (
+                    !selectedList?.isBlocklist && (!readOnly || isAccountReadOnly) ? (
                       <div className="flex items-center gap-2">
                         <ContactAddModal
                           trigger={
@@ -149,6 +149,7 @@ export function ContatosContainer() {
                       selectedSegmentName={selectedList?.radarSegment?.name ?? null}
                       onSelect={(id, _name) => void handleSetListSegment(selectedListId, id)}
                       onClear={() => void handleSetListSegment(selectedListId, null)}
+                      disabled={readOnly}
                     />
                   </div>
                 )}

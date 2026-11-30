@@ -1,3 +1,5 @@
+import { readExternalPaymentRecord, type ExternalPaymentRecord } from "@/lib/billing/external-payment"
+
 export type AdhesionInstallmentLedgerEntry = {
   index: number
   amount: number
@@ -5,6 +7,8 @@ export type AdhesionInstallmentLedgerEntry = {
   status: "paid" | "pending"
   asaasPaymentId: string | null
   paidAt: string | null
+  /** Só presente quando a parcela foi regularizada pelo backoffice (baixa externa). */
+  externalPayment?: ExternalPaymentRecord
 }
 
 const ADHESION_EXTERNAL_INVOICE_PREFIX = "adhesion-ledger:"
@@ -136,6 +140,17 @@ export function readInstallmentLedger(value: unknown): AdhesionInstallmentLedger
         : null
     const paidAt =
       typeof record.paidAt === "string" && record.paidAt.trim() ? record.paidAt : null
-    return [{ index, amount, paymentSource, status, asaasPaymentId, paidAt }]
+    const externalPayment = readExternalPaymentRecord(record.externalPayment)
+    return [
+      {
+        index,
+        amount,
+        paymentSource,
+        status,
+        asaasPaymentId,
+        paidAt,
+        ...(externalPayment ? { externalPayment } : {}),
+      },
+    ]
   })
 }

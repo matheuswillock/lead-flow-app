@@ -5,11 +5,17 @@ import { calculateSubscriptionChangeProration } from "@/lib/billing/subscription
 import { asaasCustomerGateway as defaultAsaasCustomerGateway } from "@/app/api/infra/gateways/asaasCustomer/AsaasCustomerGateway"
 import type { IAsaasCustomerGateway } from "@/app/api/infra/gateways/asaasCustomer/IAsaasCustomerGateway"
 import { emailService as defaultEmailService } from "@/lib/services/EmailService"
-import type {
-  BackofficeSubscriptionChangeOrderOverrideStatus,
-  BackofficeSubscriptionChangeOrderRecord,
-  ChangeOrderTargetProduct,
-  IBackofficeSubscriptionChangeOrderRepository,
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import {
+  buildChangeOrderExternalReference,
+  parseChangeOrderExternalReference,
+} from "@/lib/billing/change-order-external-reference"
+import {
+  CHANGE_ORDER_PAID_EXTERNALLY_EVENT,
+  type BackofficeSubscriptionChangeOrderOverrideStatus,
+  type BackofficeSubscriptionChangeOrderRecord,
+  type ChangeOrderTargetProduct,
+  type IBackofficeSubscriptionChangeOrderRepository,
 } from "@/app/api/infra/data/repositories/backoffice/SubscriptionChangeOrderRepository/IBackofficeSubscriptionChangeOrderRepository"
 import { backofficeSubscriptionChangeOrderRepository } from "@/app/api/infra/data/repositories/backoffice/SubscriptionChangeOrderRepository/BackofficeSubscriptionChangeOrderRepository"
 
@@ -38,17 +44,7 @@ const BILLING_CYCLE_LABEL_PT: Record<string, string> = {
 }
 
 /** G2/G3: âncora do webhook (idempotente por externalReference = id da ordem). */
-const CHANGE_ORDER_EXTERNAL_REFERENCE_PREFIX = "subscription-change-order-"
-
-export function buildChangeOrderExternalReference(orderId: string): string {
-  return `${CHANGE_ORDER_EXTERNAL_REFERENCE_PREFIX}${orderId}`
-}
-
-export function parseChangeOrderExternalReference(externalReference: string): string | null {
-  if (!externalReference.startsWith(CHANGE_ORDER_EXTERNAL_REFERENCE_PREFIX)) return null
-  const id = externalReference.slice(CHANGE_ORDER_EXTERNAL_REFERENCE_PREFIX.length)
-  return id || null
-}
+export { buildChangeOrderExternalReference, parseChangeOrderExternalReference }
 
 /**
  * Teto do preço avulso auto-aprovável (S7/DA6) — [[90 — Decisões em
@@ -435,6 +431,58 @@ export class BackofficeSubscriptionChangeOrderUseCase {
    * aqui, e só depois de confirmar ownership (payment/conta do evento
    * batem com os da ordem — mesmo princípio anti-colisão de C33).
    */
+  /**
+   * Baixa externa: registra o evento (trilha da fatura exibida no backoffice) e aplica a ordem
+   * pelo mesmo caminho do webhook. A cobrança já foi cancelada no Asaas. Só ordens em
+   * `awaiting_payment` da própria cobrança; já aplicada ou cancelada é recusada.
+   */
+  async applyExternalPayment(input: {
+    orderId: string
+    masterProfileId: string
+    asaasPaymentId: string
+    account: AsaasAccountId
+    externalPayment: ExternalPaymentRecord
+  }): Promise<Output> {
+    try {
+      const order = await this.repository.findById(input.orderId)
+      if (!order || order.masterProfileId !== input.masterProfileId) {
+        return new Output(false, [], ["Fatura não encontrada"], null)
+      }
+      if (order.status === "applied") {
+        return new Output(false, [], ["Esta fatura já foi paga ou aplicada"], null)
+      }
+      if (order.status !== "awaiting_payment") {
+        return new Output(
+          false,
+          [],
+          ["Apenas faturas pendentes podem ser marcadas como pagas externamente"],
+          null
+        )
+      }
+      if (order.asaasPaymentId !== input.asaasPaymentId || order.asaasAccount !== input.account) {
+        return new Output(false, [], ["Fatura não encontrada"], null)
+      }
+
+      // Trilha durável antes de aplicar: a fatura baixada só aparece na lista por este evento,
+      // e a cobrança Asaas já foi cancelada. Se a gravação falhar, nada é aplicado e a baixa
+      // pode ser repetida.
+      await this.repository.recordEvent({
+        changeOrderId: order.id,
+        changeType: CHANGE_ORDER_PAID_EXTERNALLY_EVENT,
+        actorProfileId: input.externalPayment.operatorId || null,
+        payload: { asaasPaymentId: input.asaasPaymentId, externalPayment: input.externalPayment },
+      })
+      return await this.applyPaidChangeOrder({
+        externalReference: buildChangeOrderExternalReference(order.id),
+        asaasPaymentId: input.asaasPaymentId,
+        account: input.account,
+      })
+    } catch (error) {
+      console.error("[BackofficeSubscriptionChangeOrderUseCase][applyExternalPayment]", error)
+      return new Output(false, [], ["Erro ao aplicar a baixa externa da ordem"], null)
+    }
+  }
+
   async applyPaidChangeOrder(input: {
     externalReference: string
     asaasPaymentId: string

@@ -13,6 +13,9 @@ import { FiltersBlock } from "./FiltersBlock";
 import { LivesBlock } from "./LivesBlock";
 import { OperatorExplorer } from "./OperatorExplorer";
 import { SendDialog } from "./SendDialog";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { SavedQuoteSummary } from "./SavedQuoteSummary";
 
 const totalVidas = (lives: number[]) => lives.reduce((a, b) => a + b, 0);
 
@@ -100,6 +103,7 @@ export function QuoteResults() {
             </button>
           </div>
           <div>
+            <ReadOnlyFieldset readOnly={ctx.readOnly}>
             <div className="sblk">
               <div className="sbt"><span>Beneficiários</span><span className="pill sm"><b>{n}</b><span>{n === 1 ? "vida" : "vidas"}</span></span></div>
               <LivesBlock lives={lives} onChange={ctx.setLives} />
@@ -118,6 +122,7 @@ export function QuoteResults() {
                 anyActive={ctx.hasActiveFilters}
               />
             </div>
+            </ReadOnlyFieldset>
           </div>
         </aside>
         <div className="side-scrim" hidden={!drawer} onClick={() => setDrawer(false)} />
@@ -130,17 +135,23 @@ export function QuoteResults() {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
                   <span>Vidas e filtros</span>
                 </button>
-                <button type="button" className="lnk" onClick={() => ctx.setView("wizard")}><IconLeft />Voltar</button>
+                <button type="button" className="lnk" onClick={() => (ctx.readOnly ? ctx.goHome() : ctx.setView("wizard"))}><IconLeft />Voltar</button>
               </div>
-              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} onChange={(e) => ctx.renameQuote(e.target.value)} />
+              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
               <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
             </div>
-            <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
-              Enviar ao cliente
-            </button>
+            <ReadOnlyActionGuard>
+              <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
+                Enviar ao cliente
+              </button>
+            </ReadOnlyActionGuard>
           </div>
 
+          {ctx.readOnly ? (
+            <SavedQuoteSummary resumo={ctx.resumo} selecionados={ctx.draft.sel.length} />
+          ) : (
+          <>
           <ProposalPanel
             client={false}
             items={proposal}
@@ -208,6 +219,8 @@ export function QuoteResults() {
               />
             ) : null}
           </section>
+          </>
+          )}
           <p className="foot">Valores mensais conforme as tabelas da base importada. Confirme valores, rede e regras com a operadora antes de enviar a proposta.</p>
         </div>
       </div>

@@ -9,6 +9,7 @@ import { useTeamContext } from "@/app/context/TeamContext"
 import { useParams } from "next/navigation"
 import { radarImportService } from "../../services/RadarImportService"
 import { RadarImportDialog } from "./RadarImportDialog"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type RadarImportButtonProps = {
   mutationLock?: boolean
@@ -76,15 +77,17 @@ export function RadarImportButton({ mutationLock, onImportComplete }: RadarImpor
         </Alert>
       ) : null}
 
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={mutationLock}
-        onClick={() => setDialogOpen(true)}
-      >
-        <Upload data-icon="inline-start" />
-        Importar base
-      </Button>
+      <ReadOnlyActionGuard>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={mutationLock}
+          onClick={() => setDialogOpen(true)}
+        >
+          <Upload data-icon="inline-start" />
+          Importar base
+        </Button>
+      </ReadOnlyActionGuard>
 
       <RadarImportDialog
         open={dialogOpen}

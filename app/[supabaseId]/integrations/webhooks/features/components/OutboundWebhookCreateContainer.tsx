@@ -18,6 +18,7 @@ import {
   type WebhookOutboundFormValues,
 } from "./WebhookOutboundConfigFields";
 import { WebhookSignatureVerificationGuide } from "./WebhookSignatureVerificationGuide";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 /**
  * SPEC 10, R10-5 (revisão Opus, decisão do owner) — a chamada real de
@@ -170,9 +171,11 @@ export function OutboundWebhookCreateContainer({ supabaseId, listPath, buildDeta
         <Button variant="outline" asChild disabled={saving} className="max-lg:h-11">
           <Link href={listPath}>Cancelar</Link>
         </Button>
-        <Button onClick={onSubmit} disabled={!canSubmit} className="max-lg:h-11">
-          {saving ? "Salvando..." : "Criar"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button onClick={onSubmit} disabled={!canSubmit} className="max-lg:h-11">
+            {saving ? "Salvando..." : "Criar"}
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
     </div>
   );

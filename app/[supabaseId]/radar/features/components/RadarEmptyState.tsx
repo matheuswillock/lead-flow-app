@@ -2,6 +2,7 @@
 
 import { Inbox } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type RadarEmptyStateProps = {
   title: string
@@ -18,7 +19,11 @@ export function RadarEmptyState({ title, description, actionLabel, onAction }: R
         <p className="font-medium">{title}</p>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      {actionLabel && onAction ? <Button onClick={onAction}>{actionLabel}</Button> : null}
+      {actionLabel && onAction ? (
+        <ReadOnlyActionGuard>
+          <Button onClick={onAction}>{actionLabel}</Button>
+        </ReadOnlyActionGuard>
+      ) : null}
     </div>
   )
 }

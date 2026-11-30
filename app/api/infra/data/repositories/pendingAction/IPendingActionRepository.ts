@@ -117,6 +117,14 @@ export type PendingActionOwnershipLookup = {
   providerAttemptId?: string | null;
 };
 
+/** Quem pode agir sobre o checkout da ação: o dono e o patrocinador da conta. */
+export type PendingActionCheckoutAccessContext = {
+  masterId: string;
+  sponsorMasterId: string | null;
+  /** null quando a sessão não aponta para um perfil ativo. */
+  actorProfileId: string | null;
+};
+
 export interface IPendingActionRepository {
   findById(id: string): Promise<(PendingAction & { master: any }) | null>;
   findByIdSimple(id: string): Promise<PendingAction | null>;
@@ -156,6 +164,10 @@ export interface IPendingActionRepository {
   // migrar — E4) — usado pelo preflight de confirm-payment para achar a
   // action ANTES de decidir qual conta consultar no Asaas (C33).
   findByPaymentIdAndMasterId(paymentId: string, masterId: string): Promise<PendingActionOwnershipLookup | null>;
+  findCheckoutAccessContext(
+    pendingActionId: string,
+    supabaseId: string
+  ): Promise<PendingActionCheckoutAccessContext | null>;
   markFailed(params: MarkPendingActionFailedParams): Promise<void>;
   findProfileContact(profileId: string): Promise<PendingActionProfileContact | null>;
   linkProfileSupabaseIdentity(profileId: string, supabaseId: string): Promise<void>;
@@ -186,6 +198,16 @@ export interface IPendingActionRepository {
   markApplied(
     tx: Prisma.TransactionClient,
     params: MarkPendingActionAppliedParams
+  ): Promise<void>;
+  /** Estado atual da assinatura do master, lido dentro da transação que aplica o upgrade de prazo. */
+  findSubscriptionForUpgrade(
+    tx: Prisma.TransactionClient,
+    masterId: string
+  ): Promise<{ subscriptionStatus: string | null; subscriptionCycle: string | null; subscriptionNextDueDate: Date | null } | null>;
+  /** Upgrade de prazo: grava o prazo novo e o novo vencimento no perfil e na assinatura do master. */
+  applySubscriptionCycleUpgrade(
+    tx: Prisma.TransactionClient,
+    params: { masterId: string; cycle: string; nextDueDate: Date }
   ): Promise<void>;
   createTeam(
     tx: Prisma.TransactionClient,
