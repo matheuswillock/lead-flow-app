@@ -1,6 +1,6 @@
 # Briefing: página de assinatura sem a estrutura de blocos
 
-**Status:** proposto em 2026-11-30, aguardando aprovação do dono. Nenhum JSX escrito. Decisão em [05-decisoes.md](../05-decisoes.md) (D29, a registrar com a aprovação).
+**Status:** aprovado pelo dono no chat em 2026-11-30 e implementado (`SubscriptionSummary.tsx`, `SubscriptionUpgradeSection.tsx`). Decisão em [05-decisoes.md](../05-decisoes.md) (D29). Visto numa renderização com os componentes reais e dados de exemplo em 1280 px e 375 px, sem rolagem horizontal; a página real não sobe localmente (Postgres local quebrado). Mudanças em relação à proposta: o upgrade também some do diálogo (a seção fica na página) e o botão "Atualizar" (sincronizar) ficou ao lado de "Detalhes" na seção do plano.
 
 ## Pedido do dono (2026-11-30)
 

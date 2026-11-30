@@ -250,6 +250,13 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Limites conhecidos:** o crédito usa o total da renovação do prazo atual como "o que foi pago" (não o histórico de pagamentos); a ordem de alteração do backoffice segue como estava; sem teste E2E (o seed não tem conta master com assinatura ativa e vencimento futuro); pagamento real só no sandbox, indisponível hoje.
 - **Status:** decidido e implementado em 2026-11-30; briefing em [design/upgrade-assinatura-master.md](design/upgrade-assinatura-master.md).
 
+## D29. Página de assinatura em uma coluna, sem blocos
+
+- **Decisão (2026-11-30):** o dono apontou a grade de cartões da página de assinatura como erro de design; o conteúdo precisa fluir como uma página só. A aba "Resumo" passou a ser uma coluna de leitura (máximo de 768 px) com seções separadas por uma linha fina: Seu plano (com o upgrade de prazo na própria página), Capacidade, Cobrança, Créditos (só master) e Cliente. Sem cartões, sombra nem ícone por seção.
+- **Removido:** `SubscriptionHeroCard`, `SubscriptionPermanentHeroCard`, `SubscriptionResourceCard`, `SubscriptionPeriodCard`, `SubscriptionBillingBreakdownCard`, `SubscriptionCustomerCard` e o diálogo de upgrade. Saem junto o "Último sync" e a "Referência" do cliente, dados técnicos sem sentido para o usuário. Datas ficam só em números (dd/mm/aaaa).
+- **Mantido:** regras de acesso, avisos de cancelada e atrasada, aba Faturas, diálogo de créditos e de detalhes, e o servidor do upgrade.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/pagina-assinatura-sem-blocos.md](design/pagina-assinatura-sem-blocos.md). Verificado por testes de unidade e por renderização com dados de exemplo; a página real não foi vista.
+
 ## Pontos abertos sem decisão do dono
 
 - **Redirecionamento automático sem cancelar (WCAG 2.2.1).** A tela de confirmação leva ao app em 5 segundos e só tem "Ir agora". O critério 2.2.1 do WCAG pede que limites de tempo possam ser desligados ou ajustados; quem lê devagar ou usa leitor de tela pode ser levado antes de terminar. O dono retirou o "Cancelar" de propósito (D17) e, em 2026-11-29, disse não conhecer o critério. Segue como decidido; revisitar se a acessibilidade for requisito.
