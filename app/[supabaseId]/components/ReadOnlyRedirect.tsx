@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation"
 
 type ReadOnlyRedirectProps = {
   href: string
+  message?: string
 }
 
-/** Rota fora do que o modo somente leitura permite: nada é exibido, a pessoa volta ao CRM. */
-export function ReadOnlyRedirect({ href }: ReadOnlyRedirectProps) {
+/** Rota fora do que o modo somente leitura permite: nada é exibido, a pessoa volta ao CRM (ou à lista da área, em entradas de escrita). */
+export function ReadOnlyRedirect({ href, message = "Abrindo o CRM..." }: ReadOnlyRedirectProps) {
   const router = useRouter()
 
   useEffect(() => {
@@ -22,7 +23,7 @@ export function ReadOnlyRedirect({ href }: ReadOnlyRedirectProps) {
       data-href={href}
       className="p-4 text-sm text-muted-foreground"
     >
-      Abrindo o CRM...
+      {message}
     </p>
   )
 }

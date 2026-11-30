@@ -165,7 +165,8 @@ export function BackofficeClientInvoiceDetailsContainer() {
   }
 
   const currentInvoice = invoice
-  const isExternalAdhesionInvoice = currentInvoice.source === "adhesion_external"
+  const isExternalAdhesionInvoice =
+    currentInvoice.source === "adhesion_external" || currentInvoice.source === "external_payment"
   const statusBadge = STATUS_BADGES[currentInvoice.statusGroup]
   const isPaidInvoice = currentInvoice.statusGroup === "paid"
   const canMarkPaidExternally = canMarkInvoicePaidExternally(currentInvoice)

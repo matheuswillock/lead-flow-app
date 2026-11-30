@@ -23,6 +23,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FilterPresetsTriggerButton } from "@/app/[supabaseId]/components/leads-filters/FilterPresetsTriggerButton";
 import type { FilterPresetScope } from "@/lib/team-filter-presets/types";
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 export type StoredFilterPreset<T> = {
   id: string;
@@ -72,6 +75,7 @@ export function LeadsFilterPresetsSheet<T>({
   importFromLocalStorageKey,
   onPresetsChange,
 }: LeadsFilterPresetsSheetProps<T>) {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [presetsLoading, setPresetsLoading] = useState(false);
   const [presets, setPresets] = useState<StoredFilterPreset<T>[]>([]);
@@ -116,7 +120,8 @@ export function LeadsFilterPresetsSheet<T>({
   }, [supabaseId, teamId]);
 
   const importLocalPresets = useCallback(async () => {
-    if (!importFromLocalStorageKey || !apiBase || !requestHeaders || importDoneRef.current) return;
+    // Em somente leitura o POST seria recusado e a importação apagaria os filtros locais sem gravar nada.
+    if (isReadOnlyAccess || !importFromLocalStorageKey || !apiBase || !requestHeaders || importDoneRef.current) return;
     if (typeof window === "undefined") return;
 
     const stored = window.localStorage.getItem(importFromLocalStorageKey);
@@ -161,7 +166,7 @@ export function LeadsFilterPresetsSheet<T>({
     } finally {
       importDoneRef.current = true;
     }
-  }, [apiBase, importFromLocalStorageKey, requestHeaders]);
+  }, [apiBase, importFromLocalStorageKey, isReadOnlyAccess, requestHeaders]);
 
   const loadPresets = useCallback(async (options?: { force?: boolean }) => {
     if (!apiBase || !requestHeaders) {
@@ -333,23 +338,25 @@ export function LeadsFilterPresetsSheet<T>({
             {isActive ? <Badge variant="default">Ativo</Badge> : null}
           </div>
           {canMutatePreset(preset) ? (
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() =>
-                confirmDelete({
-                  title: `Excluir o filtro "${preset.name}"?`,
-                  description:
-                    preset.visibility === "team"
-                      ? "O filtro some para todo o time."
-                      : "O filtro salvo será apagado.",
-                  onConfirm: () => handleDeletePreset(preset.id),
-                })
-              }
-              aria-label={`Remover preset ${preset.name}`}
-            >
-              <Trash2 data-icon="inline-start" />
-            </Button>
+            <ReadOnlyActionGuard>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() =>
+                  confirmDelete({
+                    title: `Excluir o filtro "${preset.name}"?`,
+                    description:
+                      preset.visibility === "team"
+                        ? "O filtro some para todo o time."
+                        : "O filtro salvo será apagado.",
+                    onConfirm: () => handleDeletePreset(preset.id),
+                  })
+                }
+                aria-label={`Remover preset ${preset.name}`}
+              >
+                <Trash2 data-icon="inline-start" />
+              </Button>
+            </ReadOnlyActionGuard>
           ) : null}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -399,6 +406,7 @@ export function LeadsFilterPresetsSheet<T>({
         </SheetHeader>
 
         <div className="mt-4 grid gap-3 rounded-lg border border-border/60 p-3">
+          <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
           <Input
             value={presetName}
             onChange={(event) => setPresetName(event.target.value)}
@@ -426,9 +434,12 @@ export function LeadsFilterPresetsSheet<T>({
               </div>
             </RadioGroup>
           </div>
-          <Button onClick={() => void handleSavePreset()} disabled={isSavingPreset}>
-            {isSavingPreset ? "Salvando..." : "Salvar filtro atual"}
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button onClick={() => void handleSavePreset()} disabled={isSavingPreset}>
+              {isSavingPreset ? "Salvando..." : "Salvar filtro atual"}
+            </Button>
+          </ReadOnlyActionGuard>
+          </ReadOnlyFieldset>
         </div>
 
         <div className="mt-4 flex max-h-[calc(100vh-22rem)] flex-col gap-4 overflow-y-auto">

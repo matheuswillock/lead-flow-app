@@ -22,6 +22,7 @@ const SALE_ORIGIN_LABELS: Record<string, string> = {
   operator_checkout: "Operador",
   pending_action: "Ação pendente",
   subscription_change_order: "Alteração de plano",
+  standalone_charge: "Cobrança avulsa",
 }
 
 function StatusBadge({ status }: { status: BackofficeEventNotifierDeliveryDto["status"] }) {

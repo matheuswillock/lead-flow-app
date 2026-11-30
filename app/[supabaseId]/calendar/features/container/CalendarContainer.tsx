@@ -19,6 +19,7 @@ import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/Le
 import { CirclePlus } from "@/components/animate-ui/icons/circle-plus"
 import { CheckCircle2, XCircle, HelpCircle, Clock, BadgeCheck, CalendarIcon } from "lucide-react"
 import LeadDialog from "@/app/[supabaseId]/components/LeadDialog"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { TaskFormDialog, type TaskCreatedPayload } from "@/components/task-form-dialog"
 import { TaskCard, type TaskItem } from "@/components/task-card"
 import useBoardContext from "@/app/[supabaseId]/board/features/context/BoardHook"
@@ -1059,16 +1060,18 @@ export function CalendarContainer({ calendarMonth, onCalendarMonthChange }: Cale
           <CardContent className="flex h-full min-h-0 w-full flex-col gap-4 p-4">
             <LeadsFiltersLayout
               actions={
-                <Button
-                  onClick={() => setLeadPickerOpen(true)}
-                  className="group shrink-0 max-lg:h-11"
-                >
-                  <CirclePlus
-                    className="mr-2 transition-transform duration-300 group-hover:rotate-90"
-                    size={16}
-                  />
-                  Agendar Reunião
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    onClick={() => setLeadPickerOpen(true)}
+                    className="group shrink-0 max-lg:h-11"
+                  >
+                    <CirclePlus
+                      className="mr-2 transition-transform duration-300 group-hover:rotate-90"
+                      size={16}
+                    />
+                    Agendar Reunião
+                  </Button>
+                </ReadOnlyActionGuard>
               }
             >
               <Input
@@ -1160,9 +1163,11 @@ export function CalendarContainer({ calendarMonth, onCalendarMonthChange }: Cale
                   <p className="text-sm text-muted-foreground">
                     Nenhuma agenda, tarefa ou lembrete para este dia e horário.
                   </p>
-                  <Button className="max-lg:h-11" onClick={() => setLeadPickerOpen(true)}>
-                    Agendar nova reunião
-                  </Button>
+                  <ReadOnlyActionGuard>
+                    <Button className="max-lg:h-11" onClick={() => setLeadPickerOpen(true)}>
+                      Agendar nova reunião
+                    </Button>
+                  </ReadOnlyActionGuard>
                 </div>
               ) : (
                 <>

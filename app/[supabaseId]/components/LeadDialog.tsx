@@ -625,6 +625,7 @@ export default function LeadDialog({
     isMeetingOverdue(currentLead.meetingDate) &&
     currentLead.meetingHeald !== "yes";
   const canReactToActivity =
+    !isReadOnlyAccess &&
     !!user && (isManagerLikeRole(user.role) || activeFunctions.includes("SDR") || activeFunctions.includes("CLOSER"));
   const statusLabel = currentLead
     ? COLUMNS.find((column) => column.key === currentLead.status)?.title || currentLead.status

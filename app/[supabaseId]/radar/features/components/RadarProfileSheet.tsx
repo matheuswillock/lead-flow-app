@@ -51,6 +51,8 @@ import {
   filterDisplayableIdentities,
   getRadarIdentityDisplayValue,
 } from "../utils/radarIdentityDisplay"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 
 function resolvePersonLabel(person: { id: string; name: string | null } | null | undefined): string | null {
   if (!person) return null
@@ -242,6 +244,7 @@ export function RadarProfileSheet({
 }: RadarProfileSheetProps) {
   const params = useParams()
   const supabaseId = params.supabaseId as string
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const [promoteDialogOpen, setPromoteDialogOpen] = useState(false)
   const [isPromotingToLead, setIsPromotingToLead] = useState(false)
   const [genderDraft, setGenderDraft] = useState<RadarGender>("unknown")
@@ -355,7 +358,7 @@ export function RadarProfileSheet({
                         <Select
                           value={genderDraft}
                           onValueChange={(value) => setGenderDraft(value as RadarGender)}
-                          disabled={isSavingGender}
+                          disabled={isSavingGender || isReadOnlyAccess}
                         >
                           <SelectTrigger className="w-full sm:w-48">
                             <SelectValue />
@@ -368,18 +371,20 @@ export function RadarProfileSheet({
                             ))}
                           </SelectContent>
                         </Select>
-                        <Button
-                          size="sm"
-                          disabled={isSavingGender || !genderDirty}
-                          onClick={() => {
-                            setIsSavingGender(true)
-                            void onUpdateGender(genderDraft).finally(() => {
-                              setIsSavingGender(false)
-                            })
-                          }}
-                        >
-                          {isSavingGender ? "Salvando…" : "Salvar gênero"}
-                        </Button>
+                        <ReadOnlyActionGuard>
+                          <Button
+                            size="sm"
+                            disabled={isSavingGender || !genderDirty}
+                            onClick={() => {
+                              setIsSavingGender(true)
+                              void onUpdateGender(genderDraft).finally(() => {
+                                setIsSavingGender(false)
+                              })
+                            }}
+                          >
+                            {isSavingGender ? "Salvando…" : "Salvar gênero"}
+                          </Button>
+                        </ReadOnlyActionGuard>
                       </div>
                       {profile.genderSource ? (
                         <p className="text-xs text-muted-foreground">
@@ -394,14 +399,16 @@ export function RadarProfileSheet({
               {!hasLeadIdentity && onPromoteToLead ? (
                 <>
                   <Separator />
-                  <Button
-                    variant="default"
-                    className="w-full"
-                    onClick={() => setPromoteDialogOpen(true)}
-                  >
-                    <UserPlus data-icon="inline-start" />
-                    Promover a Lead
-                  </Button>
+                  <ReadOnlyActionGuard className="w-full">
+                    <Button
+                      variant="default"
+                      className="w-full"
+                      onClick={() => setPromoteDialogOpen(true)}
+                    >
+                      <UserPlus data-icon="inline-start" />
+                      Promover a Lead
+                    </Button>
+                  </ReadOnlyActionGuard>
                   <PromoteRadarProfileAlertDialog
                     open={promoteDialogOpen}
                     onOpenChange={setPromoteDialogOpen}

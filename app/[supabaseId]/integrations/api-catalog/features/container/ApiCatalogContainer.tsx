@@ -14,6 +14,7 @@ import { formatIntimezone } from "@/lib/dates";
 import { useApiCatalogContext } from "../context/ApiCatalogContext";
 import { AvailabilityGuide } from "../components/AvailabilityGuide";
 import { AvailabilityUsage } from "../components/AvailabilityUsage";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 const AVAILABILITY_PATH = "/api/studio/v1/availability";
 
@@ -151,25 +152,31 @@ export function ApiCatalogContainer() {
         {!loading && !error ? (
           <div className="flex flex-wrap gap-2">
             {!activation ? (
-              <Button type="button" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
-                <KeyRound data-icon="inline-start" />
-                {pending ? "Gerando..." : "Ativar e gerar token"}
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button type="button" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
+                  <KeyRound data-icon="inline-start" />
+                  {pending ? "Gerando..." : "Ativar e gerar token"}
+                </Button>
+              </ReadOnlyActionGuard>
             ) : (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="max-lg:h-11"
-                  disabled={pending}
-                  onClick={() => void toggleStatus()}
-                >
-                  {isActive ? "Desativar" : "Reativar"}
-                </Button>
-                <Button type="button" variant="outline" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
-                  <RefreshCcw data-icon="inline-start" />
-                  Gerar novo token
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="max-lg:h-11"
+                    disabled={pending}
+                    onClick={() => void toggleStatus()}
+                  >
+                    {isActive ? "Desativar" : "Reativar"}
+                  </Button>
+                </ReadOnlyActionGuard>
+                <ReadOnlyActionGuard>
+                  <Button type="button" variant="outline" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
+                    <RefreshCcw data-icon="inline-start" />
+                    Gerar novo token
+                  </Button>
+                </ReadOnlyActionGuard>
               </>
             )}
           </div>

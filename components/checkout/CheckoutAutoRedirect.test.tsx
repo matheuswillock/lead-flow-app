@@ -21,4 +21,12 @@ describe("CheckoutAutoRedirect", () => {
     expect(markup).toContain("Ir agora")
     expect(markup).not.toContain("Cancelar")
   })
+
+  test("o contador que muda por segundo fica fora da região viva; o aviso fixo é o único anunciado", () => {
+    const markup = renderToStaticMarkup(createElement(CheckoutAutoRedirect, { href: "/conta-1/dashboard" }))
+
+    expect(markup).toContain('aria-hidden="true" class="text-sm text-muted-foreground">Você será levado ao Corretor Studio em 5 s.')
+    expect(markup).toContain('role="status" class="sr-only"')
+    expect(markup.match(/role="status"/g)).toHaveLength(1)
+  })
 })

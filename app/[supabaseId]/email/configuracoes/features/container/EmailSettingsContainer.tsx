@@ -49,7 +49,7 @@ export function EmailSettingsContainer() {
         </div>
       </section>
 
-      <div className={readOnly ? "pointer-events-none opacity-60" : undefined}>
+      <div className={readOnly ? "pointer-events-none opacity-60" : undefined} inert={readOnly}>
         <CustomDomainCard />
         <SenderCard />
         <GlobalVariablesCard />

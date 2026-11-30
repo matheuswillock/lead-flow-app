@@ -28,6 +28,8 @@ import {
 } from '../context/CarteiraTypes';
 import { CarteiraActivityFeed } from './CarteiraActivityFeed';
 import { RenewalStatusButton } from './RenewalStatusSelect';
+import { ReadOnlyFieldset } from '@/app/[supabaseId]/components/ReadOnlyFieldset';
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 
 const STATUS_STEP_ORDER: RenewalStatus[] = ['to_renew', 'contacted', 'proposal', 'renewed'];
 
@@ -199,6 +201,7 @@ export function CarteiraRenovacaoModal({
   onStatusChange,
 }: CarteiraRenovacaoModalProps) {
   const { updateEntry, getEntryDetail } = useCarteiraContext();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
 
   const [novoValor, setNovoValor] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -287,6 +290,7 @@ export function CarteiraRenovacaoModal({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Renovação
               </p>
+              <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="mb-1 text-xs text-muted-foreground">Vencimento</p>
@@ -341,6 +345,7 @@ export function CarteiraRenovacaoModal({
                   {saving ? 'Salvando...' : 'Salvar'}
                 </Button>
               </div>
+              </ReadOnlyFieldset>
             </section>
 
             <Separator />

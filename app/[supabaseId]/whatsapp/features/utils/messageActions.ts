@@ -35,6 +35,8 @@ export interface MessageActionContext {
   isPinned: boolean
   isFavorite: boolean
   caps: MessageActionCapabilities
+  /** Conta em somente leitura: só sobra copiar o texto, nada que grave. */
+  readOnly?: boolean
 }
 
 const DEFAULT_CAPS: MessageActionCapabilities = {
@@ -110,6 +112,10 @@ export function getMessageActions(
       group: "danger",
     },
   ]
+
+  if (ctx.readOnly) {
+    return items.filter((item) => item.kind === "COPY")
+  }
 
   return items.filter((item) => item.enabled || item.capability === "UNAVAILABLE")
 }

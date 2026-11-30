@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table"
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import { cn } from "@/lib/utils"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type StudioDomainStatus = "pending" | "verified" | "failed"
 type DnsAuditStatus = "pending" | "verified" | "misconfigured" | "failed" | "inconclusive"
@@ -403,17 +404,19 @@ export function StudioDomainCard() {
               </>
             ) : null}
             {domain && domain.status !== "verified" ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-full"
-                aria-label="Verificar DNS"
-                onClick={() => void verify()}
-                disabled={verifying}
-              >
-                <RefreshCw data-icon="inline-start" />
-                {verifying ? "Verificando…" : "Verificar DNS"}
-              </Button>
+              <ReadOnlyActionGuard className="w-full">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  aria-label="Verificar DNS"
+                  onClick={() => void verify()}
+                  disabled={verifying}
+                >
+                  <RefreshCw data-icon="inline-start" />
+                  {verifying ? "Verificando…" : "Verificar DNS"}
+                </Button>
+              </ReadOnlyActionGuard>
             ) : null}
           </>
         ) : null}

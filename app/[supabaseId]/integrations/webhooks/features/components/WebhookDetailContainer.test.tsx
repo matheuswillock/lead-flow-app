@@ -59,6 +59,7 @@ const originalLog = {
 
 mock.module("@/app/context/TeamContext", () => ({
   useTeamContext: () => ({ activeTeam: { id: "team-1" } }),
+  useOptionalTeamContext: () => ({ activeTeam: { id: "team-1" } }),
 }))
 mock.module("@/app/context/TimezoneContext", () => ({
   useTimezone: () => ({ tz: "America/Sao_Paulo" }),
