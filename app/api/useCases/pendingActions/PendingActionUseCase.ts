@@ -13,7 +13,8 @@ import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBil
 import type { Prisma, UserFunction, UserRole } from "@prisma/client";
 import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
-import { isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
+import { isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
+import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle";
 import { addMonths } from "@/app/api/shared/billing/renewalQuote";
 import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
 
@@ -715,6 +716,22 @@ export class PendingActionUseCase {
 
     if (!isKnownCycle(cycle) || !Number.isInteger(months) || months < 1) {
       throw new Error("Prazo do upgrade não informado na ação pendente");
+    }
+
+    // O valor pago foi calculado sobre o prazo e o vencimento de quando o upgrade foi criado. Se a
+    // assinatura mudou desde então (renovou, subiu de prazo por outro caminho, atrasou ou cancelou),
+    // aplicar este pagamento poderia rebaixar o prazo ou estender com crédito errado: não aplica e
+    // deixa a ação falhar para revisão manual do pagamento.
+    const current = await pendingActionRepository.findSubscriptionForUpgrade(tx, action.masterId);
+    const quotedDueDate = typeof payload.currentDueDate === "string" ? new Date(payload.currentDueDate) : null;
+    const unchangedSinceQuote =
+      current !== null &&
+      current.subscriptionStatus === "active" &&
+      normalizeRenewalCycle(current.subscriptionCycle) === payload.currentCycle &&
+      quotedDueDate !== null &&
+      current.subscriptionNextDueDate?.getTime() === quotedDueDate.getTime();
+    if (!unchangedSinceQuote || !isCycleUpgrade(normalizeRenewalCycle(current?.subscriptionCycle), cycle)) {
+      throw new Error("A assinatura mudou depois da criação do upgrade; o pagamento precisa de revisão manual");
     }
 
     await pendingActionRepository.applySubscriptionCycleUpgrade(tx, {

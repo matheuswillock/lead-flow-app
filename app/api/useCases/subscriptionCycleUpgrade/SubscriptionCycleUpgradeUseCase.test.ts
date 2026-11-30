@@ -130,6 +130,7 @@ describe("SubscriptionCycleUpgradeUseCase.createUpgrade", () => {
         targetCycle: "annual",
         targetMonths: 12,
         currentCycle: "monthly",
+        currentDueDate: daysFromNow(15).toISOString(),
         totalCharge: 950,
         maxInstallments: 1,
         addonDetail: "Mensal para Anual",

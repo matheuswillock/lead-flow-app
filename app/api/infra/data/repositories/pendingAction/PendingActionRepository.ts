@@ -316,6 +316,13 @@ export class PendingActionRepository implements IPendingActionRepository {
     });
   }
 
+  async findSubscriptionForUpgrade(tx: Prisma.TransactionClient, masterId: string) {
+    return tx.profile.findUnique({
+      where: { id: masterId },
+      select: { subscriptionStatus: true, subscriptionCycle: true, subscriptionNextDueDate: true },
+    });
+  }
+
   async applySubscriptionCycleUpgrade(
     tx: Prisma.TransactionClient,
     params: { masterId: string; cycle: string; nextDueDate: Date }

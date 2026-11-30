@@ -119,6 +119,8 @@ export class SubscriptionCycleUpgradeUseCase {
           addonDetail: `${resolved.currentCycleLabel ?? ""} para ${option.label}`.trim(),
           billingType: "PIX",
           currentCycle: resolved.currentCycle,
+          // Base do valor cobrado: a aplicação só vale se prazo e vencimento seguem iguais ao pagar.
+          currentDueDate: account.currentDueDate?.toISOString() ?? null,
           targetCycle: option.cycle,
           targetMonths: option.months,
           credit: option.credit,

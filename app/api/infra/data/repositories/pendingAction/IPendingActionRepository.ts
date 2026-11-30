@@ -199,6 +199,11 @@ export interface IPendingActionRepository {
     tx: Prisma.TransactionClient,
     params: MarkPendingActionAppliedParams
   ): Promise<void>;
+  /** Estado atual da assinatura do master, lido dentro da transação que aplica o upgrade de prazo. */
+  findSubscriptionForUpgrade(
+    tx: Prisma.TransactionClient,
+    masterId: string
+  ): Promise<{ subscriptionStatus: string | null; subscriptionCycle: string | null; subscriptionNextDueDate: Date | null } | null>;
   /** Upgrade de prazo: grava o prazo novo e o novo vencimento no perfil e na assinatura do master. */
   applySubscriptionCycleUpgrade(
     tx: Prisma.TransactionClient,

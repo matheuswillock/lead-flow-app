@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 
+const DUE = new Date("2026-12-16T12:00:00.000Z")
+
+type SubscriptionState = { subscriptionStatus: string | null; subscriptionCycle: string | null; subscriptionNextDueDate: Date | null } | null
+const unchanged = (): SubscriptionState => ({ subscriptionStatus: "active", subscriptionCycle: "MONTHLY", subscriptionNextDueDate: DUE })
+
+const findSubscriptionForUpgradeMock = mock(async (_tx: unknown, _masterId: string): Promise<SubscriptionState> => unchanged())
 const applySubscriptionCycleUpgradeMock = mock(async (_tx: unknown, _params: { masterId: string; cycle: string; nextDueDate: Date }) => {})
 const markAppliedMock = mock(async (_tx: unknown, _params: { id: string; paymentId?: string | null }) => {})
 const updatePayloadMock = mock(async () => {})
@@ -10,6 +16,7 @@ mock.module("@/app/api/infra/data/repositories/pendingAction/PendingActionReposi
   pendingActionRepository: {
     findApplicableById: mock(async () => null),
     runInTransaction: async (work: (tx: unknown) => Promise<unknown>) => work({}),
+    findSubscriptionForUpgrade: findSubscriptionForUpgradeMock,
     applySubscriptionCycleUpgrade: applySubscriptionCycleUpgradeMock,
     markApplied: markAppliedMock,
     updatePayload: updatePayloadMock,
@@ -25,6 +32,14 @@ mock.module("@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition", 
 
 const { PendingActionUseCase } = await import("./PendingActionUseCase")
 
+const QUOTED_PAYLOAD = {
+  currentCycle: "monthly",
+  currentDueDate: DUE.toISOString(),
+  targetCycle: "annual",
+  targetMonths: 12,
+  totalCharge: 950,
+}
+
 function makeAction(overrides: Record<string, unknown> = {}) {
   return {
     id: "pa-1",
@@ -32,7 +47,7 @@ function makeAction(overrides: Record<string, unknown> = {}) {
     teamId: null,
     actionType: "upgrade_subscription_cycle",
     status: "pending",
-    payload: { targetCycle: "annual", targetMonths: 12, totalCharge: 950 },
+    payload: QUOTED_PAYLOAD,
     paymentId: null,
     provider: "ABACATE_PAY",
     master: { id: "master-1", email: "master@example.test" },
@@ -48,6 +63,7 @@ const apply = (action: never) =>
 describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => {
   beforeEach(() => {
     for (const fn of [applySubscriptionCycleUpgradeMock, markAppliedMock, updatePayloadMock, markFailedMock, cutOverMock]) fn.mockClear()
+    findSubscriptionForUpgradeMock.mockImplementation(async () => unchanged())
   })
 
   it("grava o prazo novo com vencimento = hoje + meses do prazo, marca a ação aplicada e corta o Asaas legado", async () => {
@@ -58,8 +74,7 @@ describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => 
     expect(output.isValid).toBe(true)
     const params = applySubscriptionCycleUpgradeMock.mock.calls[0]?.[1]
     expect(params).toMatchObject({ masterId: "master-1", cycle: "annual" })
-    const expectedYear = new Date(before).getUTCFullYear() + 1
-    expect(params?.nextDueDate.getUTCFullYear()).toBeGreaterThanOrEqual(expectedYear)
+    expect(params?.nextDueDate.getUTCFullYear()).toBeGreaterThanOrEqual(new Date(before).getUTCFullYear() + 1)
     expect(markAppliedMock).toHaveBeenCalledTimes(1)
     expect(cutOverMock).toHaveBeenCalledWith("master-1", "ABACATE_PAY")
   })
@@ -83,7 +98,7 @@ describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => 
   })
 
   it("payload sem prazo válido falha sem alterar a assinatura", async () => {
-    for (const payload of [{}, { targetCycle: "weekly", targetMonths: 1 }, { targetCycle: "annual" }]) {
+    for (const payload of [{}, { ...QUOTED_PAYLOAD, targetCycle: "weekly" }, { ...QUOTED_PAYLOAD, targetMonths: undefined }]) {
       const output = await apply(makeAction({ payload }))
       expect(output.isValid).toBe(false)
     }
@@ -97,5 +112,47 @@ describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => 
     expect(output.isValid).toBe(true)
     expect(applySubscriptionCycleUpgradeMock).not.toHaveBeenCalled()
     expect(cutOverMock).not.toHaveBeenCalled()
+  })
+
+  describe("a assinatura mudou entre a criação do upgrade e o pagamento (achado da revisão de segurança)", () => {
+    const expectRefused = async (state: SubscriptionState) => {
+      findSubscriptionForUpgradeMock.mockImplementation(async () => state)
+
+      const output = await apply(makeAction())
+
+      expect(output.isValid).toBe(false)
+      expect(output.errorMessages[0]).toContain("revisão manual")
+      expect(applySubscriptionCycleUpgradeMock).not.toHaveBeenCalled()
+      expect(markAppliedMock).not.toHaveBeenCalled()
+      expect(cutOverMock).not.toHaveBeenCalled()
+    }
+
+    it("o prazo atual já é outro (subiu por outro caminho): não rebaixa nem reaplica", async () => {
+      await expectRefused({ ...unchanged()!, subscriptionCycle: "SEMIANNUALLY" })
+    })
+
+    it("o prazo atual já é o alvo ou maior: nunca vira downgrade", async () => {
+      await expectRefused({ ...unchanged()!, subscriptionCycle: "YEARLY" })
+    })
+
+    it("o vencimento mudou (renovou ou foi ajustado): o crédito pago não vale mais", async () => {
+      await expectRefused({ ...unchanged()!, subscriptionNextDueDate: new Date("2027-01-16T12:00:00.000Z") })
+    })
+
+    it("a assinatura deixou de estar ativa (atrasou ou cancelou)", async () => {
+      await expectRefused({ ...unchanged()!, subscriptionStatus: "past_due" })
+      await expectRefused({ ...unchanged()!, subscriptionStatus: "canceled" })
+    })
+
+    it("o perfil do master não existe mais", async () => {
+      await expectRefused(null)
+    })
+
+    it("payload antigo, sem o vencimento da criação, não é aplicado", async () => {
+      const output = await apply(makeAction({ payload: { ...QUOTED_PAYLOAD, currentDueDate: undefined } }))
+
+      expect(output.isValid).toBe(false)
+      expect(applySubscriptionCycleUpgradeMock).not.toHaveBeenCalled()
+    })
   })
 })
