@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar, RefreshCw } from 'lucide-react';
 import type { SubscriptionData } from '../types/subscription.types';
-import { formatDate, formatDateTime } from './subscription-format';
+import { formatDateNumeric } from './subscription-format';
 
 interface SubscriptionPeriodCardProps {
   subscription: SubscriptionData;
@@ -30,15 +30,11 @@ export function SubscriptionPeriodCard({ subscription, isSyncing, onSync }: Subs
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">Próximo vencimento</span>
-            <span className="text-right font-medium">{formatDate(subscription.nextDueDate)}</span>
+            <span className="whitespace-nowrap text-right font-medium">{formatDateNumeric(subscription.nextDueDate)}</span>
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">Cliente desde</span>
-            <span className="text-right font-medium">{formatDate(subscription.subscriptionStartedAt ?? subscription.createdAt)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Último sync</span>
-            <span className="text-right font-medium">{formatDateTime(subscription.lastSyncedAt)}</span>
+            <span className="whitespace-nowrap text-right font-medium">{formatDateNumeric(subscription.subscriptionStartedAt ?? subscription.createdAt)}</span>
           </div>
         </div>
         <Button variant="outline" size="sm" className="max-lg:h-11" onClick={() => void onSync()} disabled={isSyncing}>

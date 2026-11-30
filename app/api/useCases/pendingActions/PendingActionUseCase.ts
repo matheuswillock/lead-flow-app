@@ -13,6 +13,9 @@ import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBil
 import type { Prisma, UserFunction, UserRole } from "@prisma/client";
 import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
+import { isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
+import { addMonths } from "@/app/api/shared/billing/renewalQuote";
+import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
 
 export type ExternalPaymentMetadata = {
   reference: string;
@@ -384,8 +387,16 @@ export class PendingActionUseCase {
           return this.applyUpdateSubscriptionCredits(tx, action, paymentId, options);
         }
 
+        if (action.actionType === "upgrade_subscription_cycle") {
+          return this.applyUpgradeSubscriptionCycle(tx, action, paymentId, options);
+        }
+
         throw new Error(`Tipo de ação não suportado: ${action.actionType}`);
       });
+
+      if (action.actionType === "upgrade_subscription_cycle") {
+        await this.cutOverLegacyAsaas(action);
+      }
 
       if (appliedResult.createdUser) {
         await this.sendInviteForCreatedUser(action, appliedResult.createdUser);
@@ -686,6 +697,55 @@ export class PendingActionUseCase {
     });
 
     return { teamId: action.teamId ?? "" };
+  }
+
+  /**
+   * Upgrade de prazo (D28): o prazo novo começa na confirmação do pagamento, então o novo vencimento
+   * é a data da aplicação mais os meses do prazo. Prazo e meses vêm do payload gravado na criação.
+   */
+  private async applyUpgradeSubscriptionCycle(
+    tx: Prisma.TransactionClient,
+    action: ResolvedPendingAction,
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
+  ): Promise<AppliedPendingActionResult> {
+    const payload = (action.payload as PendingActionPayload) || {};
+    const cycle = typeof payload.targetCycle === "string" ? payload.targetCycle : "";
+    const months = Number(payload.targetMonths);
+
+    if (!isKnownCycle(cycle) || !Number.isInteger(months) || months < 1) {
+      throw new Error("Prazo do upgrade não informado na ação pendente");
+    }
+
+    await pendingActionRepository.applySubscriptionCycleUpgrade(tx, {
+      masterId: action.masterId,
+      cycle,
+      nextDueDate: addMonths(new Date(), months),
+    });
+
+    await pendingActionRepository.markApplied(tx, {
+      id: action.id,
+      paymentId: paymentId ?? action.paymentId,
+      payload: buildAppliedPayload(payload, applyOptions),
+    });
+
+    return { teamId: action.teamId ?? "" };
+  }
+
+  /**
+   * Melhor esforço: o upgrade já foi aplicado. Quem ainda tem assinatura recorrente no Asaas deixa
+   * de ser cobrado por ela (evita cobrança em duplicidade). Se o corte falhar, o erro fica no log para repetição manual.
+   */
+  private async cutOverLegacyAsaas(action: ResolvedPendingAction): Promise<void> {
+    if (!action.provider) return;
+    try {
+      await createLegacyAsaasRenewalCutover().cutOver(action.masterId, action.provider);
+    } catch (error) {
+      console.error("[PendingActionUseCase] falha no corte do Asaas após o upgrade de prazo", {
+        pendingActionId: action.id,
+        error,
+      });
+    }
   }
 
   private async sendAddedToTeamEmailForMember(action: ResolvedPendingAction) {

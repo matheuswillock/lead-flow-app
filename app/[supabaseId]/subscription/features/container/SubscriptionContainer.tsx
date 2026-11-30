@@ -17,6 +17,10 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Layers, RefreshCw, Settings2, Users } from 'lucide-react';
 import { EmailCreditsCard } from './EmailCreditsCard';
+import { SubscriptionUpgradeDialog } from './SubscriptionUpgradeDialog';
+import { useSubscriptionUpgrade } from '../context/SubscriptionUpgradeHook';
+import { SubscriptionUpgradeService } from '../services/SubscriptionUpgradeService';
+import { normalizeRenewalCycle } from '@/lib/payment-provider/renewal-cycle';
 import { FEATURE_SLUGS } from '@/lib/features/feature-slugs';
 import { isManagerLikeRole } from '@/lib/roles';
 import { SubscriptionBillingBreakdownCard } from './SubscriptionBillingBreakdownCard';
@@ -38,6 +42,9 @@ export function SubscriptionContainer() {
   const [reactivateDialogOpen, setReactivateDialogOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const upgradeService = useMemo(() => new SubscriptionUpgradeService(), []);
+  const upgrade = useSubscriptionUpgrade(upgradeService, upgradeOpen);
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState('resumo');
   
@@ -262,6 +269,10 @@ export function SubscriptionContainer() {
 
   const isCanceled = subscription.status === 'canceled';
   const isPastDue = subscription.status === 'past_due';
+  // Upgrade de prazo: só o master, com assinatura ativa e em dia, e nunca para quem já está no anual.
+  const isLongestCycle = normalizeRenewalCycle(subscription.cycle) === 'annual';
+  const canUpgradeCycle =
+    isAccountMaster && !isReadOnly && !isPermanentSubscription && subscription.status === 'active' && !isLongestCycle;
 
   return (
     <div className="flex flex-col gap-6">
@@ -348,7 +359,12 @@ export function SubscriptionContainer() {
             {isPermanentSubscription ? (
               <SubscriptionPermanentHeroCard subscription={subscription} onOpenDetails={() => setDetailsOpen(true)} />
             ) : (
-              <SubscriptionHeroCard subscription={subscription} onOpenDetails={() => setDetailsOpen(true)} />
+              <SubscriptionHeroCard
+                subscription={subscription}
+                onOpenDetails={() => setDetailsOpen(true)}
+                onUpgrade={canUpgradeCycle ? () => setUpgradeOpen(true) : undefined}
+                isLongestCycle={isAccountMaster && subscription.status === 'active' && isLongestCycle}
+              />
             )}
 
             <SubscriptionResourceCard
@@ -428,6 +444,10 @@ export function SubscriptionContainer() {
         onOpenChange={setDetailsOpen}
         subscription={subscription}
       />
+
+      {canUpgradeCycle && (
+        <SubscriptionUpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} upgrade={upgrade} />
+      )}
 
       {!isPermanentSubscription && (
         <SubscriptionCreditsDialog

@@ -224,7 +224,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 
 - **Decisão (2026-11-30):** o e-mail de cobrança sai só nos dois avisos da carência (início e último dia), para o `profile.email` do master dono da assinatura. A conta que já entrou em modo somente leitura não recebe mais e-mail; o aviso dela é o banner dentro do app.
 - **Removido:** o envio dos degraus `crm_only` (dia 5) e `cut_off` (dia 15), o cursor persistido de varredura do cron, `findPastDueSubscriptionsForDunning`, `resolveDelinquencyTier`, `isAllowedUnderCrmOnly` e os textos dos dois degraus. O cron `overdue-reminder` passou a varrer só a carência.
-- **Fora desta decisão:** a regra de acesso (quem decide é `AccountAccessDecisionService`) não mudou. Contas anuais, Member PRO e `BillingAccessGrace` não passam por este cron, que só lê assinaturas `past_due`.
+- **Fora desta decisão:** a regra de acesso (quem decide é `AccountAccessDecisionService`) não mudou. **Não verificado:** o cron lê assinaturas `past_due` e não consulta a decisão de acesso, então conta anual, Member PRO ou com concessão `BillingAccessGrace` que esteja `past_due` ainda pode receber o aviso de carência mesmo liberada. Medir em produção antes de decidir se filtra.
 - **Status:** decidido em 2026-11-30; implementado na branch de integração, com testes de unidade. Não rodado contra o banco real.
 
 ## D26. Aviso de carência dentro do app
@@ -236,6 +236,17 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 
 - **Decisão (2026-11-30):** o gerente com delegação pode criar o add-on; quem paga é o master (ou o patrocinador). O master recebe o e-mail com o link, entra e cai no checkout. Substitui, em D23, a regra de que qualquer gerente do master vê e paga.
 - **Status:** decidido e implementado em 2026-11-30; briefing em [design/addon-pagamento-so-master.md](design/addon-pagamento-so-master.md), aprovado no chat. A API nega o gerente com 403 e as telas de Times e Usuários mostram "Aguardando o pagamento do master". Testado em unidade; sem E2E do gerente negado (falta uma conta de gerente no seed) e não renderizado no navegador.
+
+## D28. Upgrade de prazo da assinatura pelo master
+
+- **Decisão (2026-11-30):** na página de assinatura, só o master pode fazer **upgrade de prazo**, nunca downgrade. Upgrade é ir para um prazo mais longo no mesmo plano: o mensal vai para trimestral, quadrimestral (se o plano tiver preço), semestral ou anual; o anual não tem upgrade. A página mostra o plano atual (nome, prazo e valor).
+- **Valor (D28c):** o master paga o prazo novo cheio menos o crédito linear dos dias não usados do prazo atual (`app/api/shared/billing/cycleUpgrade.ts`). O prazo novo começa na confirmação do pagamento: novo vencimento = data da confirmação mais os meses do prazo. Exemplo: mensal de R$ 100 com 15 dias sobrando para anual de R$ 1.000 paga R$ 950. O pró-rata do backoffice não serve (daria R$ 0 para um prazo mais longo e mais barato por dia), e a ordem de alteração dele cobra só pelo Asaas.
+- **Pagamento (D28b):** nova ação pendente `upgrade_subscription_cycle`, paga pelo checkout de add-on (roteador de provedor, PIX e cartão, só master e patrocinador). O cartão cobra o mesmo valor do PIX, à vista (`maxInstallments: 1`). Quem ainda tem assinatura recorrente no Asaas é cortado dela na confirmação, pelo mesmo corte da renovação, para não ser cobrado em duplicidade.
+- **Onde se impõe:** o servidor recalcula o valor e recusa (422) prazo igual, menor, anual, sem preço, assinatura que não esteja ativa ou sem vencimento futuro; gerente recebe 403. A tela só espelha: sem botão para quem não é master, em carência, leitura, atraso ou vitalícia.
+- **Créditos de e-mail:** nada construído. A aba continua desligada por `EMAIL_CREDITS_PURCHASE_ENABLED = false`.
+- **Banco (D28d):** migration `20261130131916_pending-action-upgrade-subscription-cycle.sql` (só `ADD VALUE` no enum `pending_action_type`). Não aplicada em nenhum banco remoto; só a pipeline aplica, depois do merge, com autorização do dono.
+- **Limites conhecidos:** o crédito usa o total da renovação do prazo atual como "o que foi pago" (não o histórico de pagamentos); a ordem de alteração do backoffice segue como estava; sem teste E2E (o seed não tem conta master com assinatura ativa e vencimento futuro); pagamento real só no sandbox, indisponível hoje.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/upgrade-assinatura-master.md](design/upgrade-assinatura-master.md).
 
 ## Pontos abertos sem decisão do dono
 

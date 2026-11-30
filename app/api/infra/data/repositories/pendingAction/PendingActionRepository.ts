@@ -316,6 +316,16 @@ export class PendingActionRepository implements IPendingActionRepository {
     });
   }
 
+  async applySubscriptionCycleUpgrade(
+    tx: Prisma.TransactionClient,
+    params: { masterId: string; cycle: string; nextDueDate: Date }
+  ): Promise<void> {
+    // Mesmos dois lugares que a renovação grava: o vencimento existe no perfil e na assinatura.
+    const data = { subscriptionCycle: params.cycle, subscriptionNextDueDate: params.nextDueDate };
+    await tx.profile.update({ where: { id: params.masterId }, data });
+    await tx.profileSubscription.updateMany({ where: { profileId: params.masterId }, data });
+  }
+
   async createTeam(
     tx: Prisma.TransactionClient,
     params: { name: string; masterId: string; isDefault: boolean }

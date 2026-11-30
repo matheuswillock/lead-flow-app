@@ -813,6 +813,7 @@ enum PendingActionType {
   add_user
   transfer_team
   update_subscription_credits
+  upgrade_subscription_cycle
 
   @@map("pending_action_type")
 }

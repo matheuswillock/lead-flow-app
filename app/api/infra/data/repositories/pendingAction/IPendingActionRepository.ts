@@ -199,6 +199,11 @@ export interface IPendingActionRepository {
     tx: Prisma.TransactionClient,
     params: MarkPendingActionAppliedParams
   ): Promise<void>;
+  /** Upgrade de prazo: grava o prazo novo e o novo vencimento no perfil e na assinatura do master. */
+  applySubscriptionCycleUpgrade(
+    tx: Prisma.TransactionClient,
+    params: { masterId: string; cycle: string; nextDueDate: Date }
+  ): Promise<void>;
   createTeam(
     tx: Prisma.TransactionClient,
     params: { name: string; masterId: string; isDefault: boolean }

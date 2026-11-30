@@ -800,6 +800,7 @@ add_member add_member
 add_user add_user
 transfer_team transfer_team
 update_subscription_credits update_subscription_credits
+upgrade_subscription_cycle upgrade_subscription_cycle
         }
     
 
