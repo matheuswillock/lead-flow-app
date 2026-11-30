@@ -56,6 +56,17 @@ import {
   classifyPendingActionInvoice,
   parsePendingActionInvoiceId,
 } from "@/app/api/shared/billing/invoiceClassification"
+import {
+  buildExternalPaymentRows,
+  parseExternalPaymentInvoiceId,
+  resolveExternalPaymentOrigin,
+  type ExternalPaymentInvoiceRow,
+  type ExternalPaymentOrigin,
+} from "@/app/api/shared/billing/externalPaymentInvoice"
+import { platformCheckoutUseCase } from "@/app/api/useCases/platformCheckout/PlatformCheckoutUseCase"
+import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
+import { backofficeSubscriptionChangeOrderRepository } from "@/app/api/infra/data/repositories/backoffice/SubscriptionChangeOrderRepository/BackofficeSubscriptionChangeOrderRepository"
+import { backofficeSubscriptionChangeOrderUseCase } from "./BackofficeSubscriptionChangeOrderUseCase"
 
 function buildMasterNotificationEmail(params: {
   masterName: string
@@ -190,7 +201,7 @@ type UnifiedInvoiceRow = {
   invoiceIdDisplay: string
   invoiceName: string
   invoiceKind: "subscription" | "addon_user" | "addon_team" | "other"
-  source: "asaas" | "pending_action" | "adhesion_external"
+  source: "asaas" | "pending_action" | "adhesion_external" | "external_payment"
   status: string
   statusGroup: "paid" | "overdue" | "upcoming" | "other"
   value: number
@@ -207,6 +218,8 @@ type UnifiedInvoiceRow = {
   sortDate: number
   /** Conta de origem (E3/C19) — só preenchido para `source: "asaas"`. */
   account: AsaasAccountId | null
+  /** Registro local que recebe a baixa externa; `null` quando a fatura não tem onde gravá-la. */
+  externalPaymentOrigin: ExternalPaymentOrigin | null
 }
 
 function readPayloadCharge(payload: Record<string, unknown>): number {
@@ -1001,6 +1014,29 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
+  /**
+   * Compras e ordens de alteração regularizadas por baixa externa: a cobrança do Asaas foi cancelada,
+   * então a fatura passa a vir do registro local (senão sumiria da aba Faturas).
+   */
+  private async listExternalPaymentRows(
+    masterProfileId: string
+  ): Promise<Array<ExternalPaymentInvoiceRow & { account: null; externalPaymentOrigin: null }>> {
+    try {
+      const [purchases, orderEvents] = await Promise.all([
+        platformPurchaseRepository.listPaidByProfileId(masterProfileId),
+        backofficeSubscriptionChangeOrderRepository.listExternallyPaidByMaster(masterProfileId),
+      ])
+      return buildExternalPaymentRows({ purchases, orderEvents }).map((row) => ({
+        ...row,
+        account: null,
+        externalPaymentOrigin: null,
+      }))
+    } catch (error) {
+      console.error("[BackofficePlatformUsersUseCase][listExternalPaymentRows]", error)
+      return []
+    }
+  }
+
   async getMasterUserInvoices(
     masterProfileId: string,
     options: {
@@ -1068,6 +1104,12 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           pendingActionId: linkedPendingId,
           sortDate: getSortableInvoiceDate(payment),
           account: payment.account ?? null,
+          externalPaymentOrigin:
+            resolveExternalPaymentOrigin({
+              externalReference: payment.externalReference,
+              paymentId: payment.id,
+              adhesions,
+            })?.origin ?? null,
         }
       })
 
@@ -1122,14 +1164,16 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           pendingActionId: action.id,
           sortDate: action.createdAt.getTime(),
           account: null,
+          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
         })
       }
 
       const externalRows = adhesions.flatMap((adhesion) =>
         buildExternalInvoiceRowsFromAdhesion(adhesion)
       )
+      const externalPaymentRows = await this.listExternalPaymentRows(masterProfileId)
 
-      const allRows = [...asaasRows, ...pendingRows, ...externalRows]
+      const allRows = [...asaasRows, ...pendingRows, ...externalRows, ...externalPaymentRows]
         .filter((row) => statusFilter === "all" || row.statusGroup === statusFilter)
         .filter((row) => matchesPeriodFilter(row.dueDate ?? undefined, periodFilter, now, timezone))
         .sort((a, b) => b.sortDate - a.sortDate)
@@ -1335,6 +1379,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
             action.status === "pending" ? getFullUrl(`/addon-checkout/${action.id}`) : null,
           pendingActionId: action.id,
           externalPayment,
+          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
         })
       }
 
@@ -1385,20 +1430,60 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           confirmedDate: externalRow.paymentDate,
           invoiceNumber: null,
           installmentNumber: externalInvoiceRef.index + 1,
-          externalReference: externalRow.id,
+          externalReference: ledgerEntry.externalPayment?.reference ?? externalRow.id,
           invoiceUrl: null,
           bankSlipUrl: null,
-          transactionReceiptUrl: null,
+          transactionReceiptUrl: ledgerEntry.externalPayment?.proofUrl ?? null,
           deleted: false,
           checkoutUrl: null,
           pendingActionId: null,
+          externalPayment: ledgerEntry.externalPayment ?? null,
         })
       }
 
-      const knownAccounts = resolveKnownAsaasAccounts(
-        master,
-        await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
-      )
+      const externalPaymentInvoice = parseExternalPaymentInvoiceId(invoiceId)
+      if (externalPaymentInvoice) {
+        const row = (await this.listExternalPaymentRows(masterProfileId)).find(
+          (item) => item.id === invoiceId
+        )
+        if (!row) {
+          return new Output(false, [], ["Fatura não encontrada"], null)
+        }
+
+        return new Output(true, [], [], {
+          id: row.id,
+          invoiceIdDisplay: row.invoiceIdDisplay,
+          invoiceName: row.invoiceName,
+          invoiceKind: row.invoiceKind,
+          source: row.source,
+          customerName: master.fullName ?? master.email,
+          status: row.status,
+          statusGroup: row.statusGroup,
+          value: row.value,
+          netValue: row.value,
+          originalValue: row.value,
+          interestValue: 0,
+          billingType: row.billingType,
+          description: row.description,
+          dateCreated: row.dateCreated,
+          dueDate: row.dueDate,
+          paymentDate: row.paymentDate,
+          confirmedDate: row.paymentDate,
+          invoiceNumber: null,
+          installmentNumber: null,
+          externalReference: row.externalPayment.reference,
+          invoiceUrl: null,
+          bankSlipUrl: null,
+          transactionReceiptUrl: row.externalPayment.proofUrl,
+          deleted: false,
+          checkoutUrl: null,
+          pendingActionId: null,
+          externalPayment: row.externalPayment,
+        })
+      }
+
+      const adhesionsForAccounts = await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
+      const knownAccounts = resolveKnownAsaasAccounts(master, adhesionsForAccounts)
       if (knownAccounts.length === 0) {
         return new Output(false, [], ["Usuário não possui cliente Asaas vinculado"], null)
       }
@@ -1445,6 +1530,12 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         deleted: Boolean(payment.deleted),
         checkoutUrl: null,
         pendingActionId: parsePendingActionInvoiceId(payment.externalReference ?? ""),
+        externalPaymentOrigin:
+          resolveExternalPaymentOrigin({
+            externalReference: payment.externalReference,
+            paymentId: payment.id,
+            adhesions: adhesionsForAccounts,
+          })?.origin ?? null,
       })
     } catch (error) {
       console.error("[BackofficePlatformUsersUseCase][getMasterUserInvoiceById]", error)
@@ -1839,6 +1930,18 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
               pendingActionId,
               externalPayment
             ),
+          findPlatformPurchase: (purchaseId) => platformPurchaseRepository.findById(purchaseId),
+          applyPlatformPurchaseExternalPayment: (applyInput) =>
+            platformCheckoutUseCase.applyExternalPayment(applyInput),
+          findChangeOrder: (orderId) => backofficeSubscriptionChangeOrderRepository.findById(orderId),
+          applyChangeOrderExternalPayment: (applyInput) =>
+            backofficeSubscriptionChangeOrderUseCase.applyExternalPayment(applyInput),
+          applyAdhesionInstallmentExternalPayment: async (applyInput) => {
+            const { backofficeAdhesionService } = await import(
+              "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
+            )
+            return backofficeAdhesionService.markInstallmentPaidExternally(applyInput)
+          },
         }
       )
     } catch (error) {
