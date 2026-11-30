@@ -1,6 +1,6 @@
 # Briefing: add-on criado por gerente, pago pelo master
 
-**Status:** proposto em 2026-11-30, aguardando aprovação do dono. Nenhum JSX escrito. Decisão em [05-decisoes.md](../05-decisoes.md) (D27).
+**Status:** aprovado pelo dono no chat em 2026-11-30 e implementado. Falta a verificação renderizada. O aviso de sucesso na criação por gerente já existia nas duas telas ("O master recebeu o e-mail com o link de pagamento."); a mudança foi esconder "Ver pagamento" e "Trocar pagamento" de quem não é master e mostrar "Aguardando o pagamento do master". Decisão em [05-decisoes.md](../05-decisoes.md) (D27).
 
 ## Superfície
 

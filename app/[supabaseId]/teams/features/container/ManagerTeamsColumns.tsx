@@ -18,7 +18,7 @@ function TeamRowActions({
   isActive,
   isSwitching,
   isCanceling,
-  canManageTeams,
+  canPayPending,
   onSetActiveTeam,
   onViewPendingCheckout,
   onEditPendingPayment,
@@ -28,7 +28,7 @@ function TeamRowActions({
   isActive: boolean
   isSwitching: boolean
   isCanceling: boolean
-  canManageTeams: boolean
+  canPayPending: boolean
   onSetActiveTeam: (teamId: string) => void
   onViewPendingCheckout: (team: ManagerTeamTableRow) => void
   onEditPendingPayment: (team: ManagerTeamTableRow) => void
@@ -37,13 +37,16 @@ function TeamRowActions({
   if (team.isPending) {
     return (
       <div className="flex flex-wrap justify-end gap-2">
-        {canManageTeams && team.pendingPayment?.checkoutUrl ? (
+        {!canPayPending && team.pendingPayment ? (
+          <span className="text-sm text-muted-foreground max-lg:w-full">Aguardando o pagamento do master</span>
+        ) : null}
+        {canPayPending && team.pendingPayment?.checkoutUrl ? (
           <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => onViewPendingCheckout(team)}>
             <ExternalLink data-icon="inline-start" aria-hidden />
             Ver pagamento
           </Button>
         ) : null}
-        {canManageTeams && team.pendingPayment?.id ? (
+        {canPayPending && team.pendingPayment?.id ? (
           <ReadOnlyActionGuard>
             <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => onEditPendingPayment(team)}>
               <CreditCard data-icon="inline-start" aria-hidden />
@@ -90,6 +93,7 @@ interface CreateColumnsProps {
   onEditPendingPayment: (team: ManagerTeamTableRow) => void;
   onCancelPendingTeam: (team: ManagerTeamTableRow) => void;
   canManageTeams: boolean;
+  canPayPending: boolean;
 }
 
 export function createColumns({
@@ -105,6 +109,7 @@ export function createColumns({
   onEditPendingPayment,
   onCancelPendingTeam,
   canManageTeams,
+  canPayPending,
 }: CreateColumnsProps): ColumnDef<ManagerTeamTableRow>[] {
   const showDefaultTeamColumn = ownAccountTeamCount >= 2;
 
@@ -321,7 +326,7 @@ export function createColumns({
           isActive={row.original.id === activeTeamId}
           isSwitching={switchingTeamId === row.original.id}
           isCanceling={cancelingPendingTeamId === row.original.id}
-          canManageTeams={canManageTeams}
+          canPayPending={canPayPending}
           onSetActiveTeam={onSetActiveTeam}
           onViewPendingCheckout={onViewPendingCheckout}
           onEditPendingPayment={onEditPendingPayment}

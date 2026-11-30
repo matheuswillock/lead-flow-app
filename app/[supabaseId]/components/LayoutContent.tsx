@@ -18,7 +18,8 @@ import { CampaignDispatchIndicator } from "./CampaignDispatchIndicator";
 import { TeamSwitchingScreen } from "./TeamSwitchingScreen";
 import { ReadOnlyAccessBanner } from "./ReadOnlyAccessBanner";
 import { FeatureBlockedPanel } from "./FeatureBlockedPanel";
-import { canOfferPaymentFromBlockedFeature } from "./accountAccessRecovery";
+import { canOfferPaymentFromBlockedFeature, resolveGraceBanner } from "./accountAccessRecovery";
+import { GraceAccessBanner } from "./GraceAccessBanner";
 import { shouldContainLayoutContent } from "@/lib/layout/layout-content-overflow";
 import {
   AlertDialog,
@@ -70,6 +71,7 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
     isTeamMaster,
   } = useTeamContext();
   const isReadOnlyAccess = accountAccessDecision?.state === "read_only";
+  const graceBanner = resolveGraceBanner(accountAccessDecision, isTeamMaster);
   const { isLoading: featureLoading, hasAccess, refresh: refreshFeatureAccess } = useFeatureAccess();
   const { access: operationalAccess, isLoading: operationalAccessLoading, refresh: refreshOperationalAccess } = useOperationalAccess();
   const refreshFeatureAccessRef = useRef(refreshFeatureAccess);
@@ -183,6 +185,7 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
         {isReadOnlyAccess ? (
           <ReadOnlyAccessBanner supabaseId={supabaseId} isBillingOwner={isTeamMaster} />
         ) : null}
+        {graceBanner ? <GraceAccessBanner supabaseId={supabaseId} {...graceBanner} /> : null}
         <WhatsNewModal supabaseId={supabaseId} enabled={canShowWhatsNewModal && !isReadOnlyAccess} />
         <AlertDialog
           open={shouldPromptForWhatsApp && !whatsAppPromptDismissed}

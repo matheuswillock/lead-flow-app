@@ -994,6 +994,7 @@ export default function TeamsPage() {
         onRefreshTeams={refreshTeams}
         onOpenCreateTeam={() => setIsCreateTeamOpen(true)}
         canManageTeams={canManageTeams}
+        canPayPending={!!user?.isMaster}
         canManageScheduleSettings={canManageScheduleSettings}
         loading={teamsLoading}
         error={teamsError}

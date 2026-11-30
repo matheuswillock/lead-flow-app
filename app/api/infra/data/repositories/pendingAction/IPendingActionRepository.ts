@@ -117,13 +117,12 @@ export type PendingActionOwnershipLookup = {
   providerAttemptId?: string | null;
 };
 
-/** Quem pode agir sobre o checkout da ação: dono, patrocinador da conta e gerentes dela. */
+/** Quem pode agir sobre o checkout da ação: o dono e o patrocinador da conta. */
 export type PendingActionCheckoutAccessContext = {
   masterId: string;
   sponsorMasterId: string | null;
   /** null quando a sessão não aponta para um perfil ativo. */
   actorProfileId: string | null;
-  isAccountManager: boolean;
 };
 
 export interface IPendingActionRepository {

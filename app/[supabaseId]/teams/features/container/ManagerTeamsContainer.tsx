@@ -26,6 +26,8 @@ interface ManagerTeamsContainerProps {
   onRefreshTeams: () => void;
   onOpenCreateTeam: () => void;
   canManageTeams: boolean;
+  /** Só o master paga o time pendente; o gerente que o criou vê que o pagamento está com o master. */
+  canPayPending: boolean;
   canManageScheduleSettings: boolean;
   loading: boolean;
   error: string | null;
@@ -46,6 +48,7 @@ export function ManagerTeamsContainer({
   onRefreshTeams,
   onOpenCreateTeam,
   canManageTeams,
+  canPayPending,
   canManageScheduleSettings,
   loading,
   error,
@@ -86,6 +89,7 @@ export function ManagerTeamsContainer({
     onEditPendingPayment,
     onCancelPendingTeam,
     canManageTeams,
+    canPayPending,
   });
   // Clicar na linha abre "Gerenciar" (configurações do time), quando a pessoa pode gerenciar.
   const canOpenTeam = (team: ManagerTeamTableRow) => !team.isPending && (canManageTeams || canManageScheduleSettings);

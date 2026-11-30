@@ -211,7 +211,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 ## D23. API do checkout de add-on exige sessão e posse
 
 - **Decisão (2026-11-29):** a exigência de login do D16 vale também para a API. `GET /api/v1/addon-checkout/[id]`, `.../status`, `PATCH .../billing-type` e `POST .../pay` respondem 401 sem sessão, 404 para id inválido ou ação inexistente e 403 para usuário sem relação com a conta.
-- **Quem passa:** o master dono da ação (`PendingAction.masterId`), o patrocinador da conta (`master.sponsorMasterId`) e qualquer perfil ativo com `TeamMember` de papel `manager` ou `backoffice` em time não deletado do master. Qualquer gerente do master pode ver e pagar, não só o delegado; isso evita quebrar o link encaminhado. Restringir ao criador exigiria `payload.requestedByProfileId`, que nem sempre existe.
+- **Quem passa (substituído em 2026-11-30 por D27: o gerente deixou de passar):** o master dono da ação (`PendingAction.masterId`), o patrocinador da conta (`master.sponsorMasterId`) e qualquer perfil ativo com `TeamMember` de papel `manager` ou `backoffice` em time não deletado do master. Qualquer gerente do master pode ver e pagar, não só o delegado; isso evita quebrar o link encaminhado. Restringir ao criador exigiria `payload.requestedByProfileId`, que nem sempre existe.
 - **Fora desta decisão:** `/api/v1/platform-checkout` e `/api/v1/payment-provider-payment/[purchaseId]` já exigiam sessão e confirmavam o dono da compra.
 - **Status:** decidido em 2026-11-29; implementado na branch de integração. Consulta de acesso testada só com mocks.
 
@@ -230,12 +230,12 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 ## D26. Aviso de carência dentro do app
 
 - **Decisão (2026-11-30):** a carência também avisa dentro do app, só para o master, com o prazo e o botão "Regularizar assinatura".
-- **Status:** decidido; briefing em [design/aviso-carencia-no-app.md](design/aviso-carencia-no-app.md) aguardando aprovação, sem JSX.
+- **Status:** decidido e implementado em 2026-11-30 (`GraceAccessBanner`, ligado em `LayoutContent.tsx`); briefing em [design/aviso-carencia-no-app.md](design/aviso-carencia-no-app.md), aprovado no chat. Testado em unidade; não renderizado no navegador (Postgres local indisponível).
 
 ## D27. Add-on: gerente cria, master paga
 
 - **Decisão (2026-11-30):** o gerente com delegação pode criar o add-on; quem paga é o master (ou o patrocinador). O master recebe o e-mail com o link, entra e cai no checkout. Substitui, em D23, a regra de que qualquer gerente do master vê e paga.
-- **Status:** decidido; briefing em [design/addon-pagamento-so-master.md](design/addon-pagamento-so-master.md) aguardando aprovação. API e telas ainda não alteradas.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/addon-pagamento-so-master.md](design/addon-pagamento-so-master.md), aprovado no chat. A API nega o gerente com 403 e as telas de Times e Usuários mostram "Aguardando o pagamento do master". Testado em unidade; sem E2E do gerente negado (falta uma conta de gerente no seed) e não renderizado no navegador.
 
 ## Pontos abertos sem decisão do dono
 

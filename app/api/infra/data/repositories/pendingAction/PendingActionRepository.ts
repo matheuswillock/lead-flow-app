@@ -261,22 +261,11 @@ export class PendingActionRepository implements IPendingActionRepository {
       select: { id: true, deletedAt: true },
     });
     const actorProfileId = actor && !actor.deletedAt ? actor.id : null;
-    const managerMembership = actorProfileId
-      ? await prisma.teamMember.findFirst({
-          where: {
-            profileId: actorProfileId,
-            role: { in: ["manager", "backoffice"] },
-            team: { masterId: action.masterId, deletedAt: null },
-          },
-          select: { id: true },
-        })
-      : null;
 
     return {
       masterId: action.masterId,
       sponsorMasterId: action.master.sponsorMasterId,
       actorProfileId,
-      isAccountManager: managerMembership !== null,
     };
   }
 

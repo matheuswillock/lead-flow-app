@@ -11,8 +11,8 @@ export const ADD_ON_CHECKOUT_FORBIDDEN_MESSAGE = "Você não tem acesso a esta c
 
 /**
  * Decide se a sessão pode ver ou pagar o checkout de uma ação pendente. A ação pertence ao master
- * da conta; o patrocinador e os gerentes (manager/backoffice) de um time desse master também agem
- * nela, porque são eles que criam o add-on e abrem o link a partir das telas logadas.
+ * da conta e só ele (ou o patrocinador, que paga por contas patrocinadas) a paga. O gerente com
+ * delegação cria o add-on, mas não abre nem paga o checkout: o master recebe o link por e-mail.
  */
 export class AddOnCheckoutAccessUseCase {
   constructor(private readonly repository: AccessContextReader) {}
@@ -25,7 +25,7 @@ export class AddOnCheckoutAccessUseCase {
 
     const isOwner = context.actorProfileId === context.masterId;
     const isSponsor = context.actorProfileId !== null && context.actorProfileId === context.sponsorMasterId;
-    if (context.actorProfileId && (isOwner || isSponsor || context.isAccountManager)) {
+    if (context.actorProfileId && (isOwner || isSponsor)) {
       return new Output(true, [], [], "allowed" satisfies AddOnCheckoutAccessDecision);
     }
 

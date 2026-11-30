@@ -12,7 +12,6 @@ const base: PendingActionCheckoutAccessContext = {
   masterId: MASTER,
   sponsorMasterId: null,
   actorProfileId: "someone",
-  isAccountManager: false,
 };
 
 describe("AddOnCheckoutAccessUseCase", () => {
@@ -28,8 +27,10 @@ describe("AddOnCheckoutAccessUseCase", () => {
     expect((await useCaseWith({ ...base, actorProfileId: MASTER }).authorize("pa", "sb")).result).toBe("allowed");
   });
 
-  it("gerente de um time do master (delegado que criou o add-on) -> allowed", async () => {
-    expect((await useCaseWith({ ...base, isAccountManager: true }).authorize("pa", "sb")).result).toBe("allowed");
+  it("gerente do master (delegado que criou o add-on) não paga: só o master -> forbidden", async () => {
+    const decision = await useCaseWith({ ...base, actorProfileId: "gerente-delegado" }).authorize("pa", "sb");
+    expect(decision.result).toBe("forbidden");
+    expect(decision.isValid).toBe(false);
   });
 
   it("master patrocinador da conta -> allowed", async () => {

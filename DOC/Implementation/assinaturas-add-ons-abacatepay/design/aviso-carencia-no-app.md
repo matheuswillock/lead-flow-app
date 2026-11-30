@@ -1,6 +1,6 @@
 # Briefing: aviso de carência dentro do app
 
-**Status:** proposto em 2026-11-30, aguardando aprovação do dono. Nenhum JSX escrito. Decisão em [05-decisoes.md](../05-decisoes.md) (D26).
+**Status:** aprovado pelo dono no chat em 2026-11-30 e implementado (`GraceAccessBanner.tsx`, `resolveGraceBanner` em `accountAccessRecovery.ts`). Falta a verificação renderizada. Decisão em [05-decisoes.md](../05-decisoes.md) (D26).
 
 ## Superfície
 
