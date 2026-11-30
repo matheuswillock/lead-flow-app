@@ -91,37 +91,55 @@ jobs:
         with:
           version: 2.109.1
 
-      - name: Check Migration Status
+      - name: Check Migration Status (wait for Supabase GitHub integration)
         shell: bash
         run: |
           set -euo pipefail
 
-          migration_list="$(supabase migration list --db-url "$DIRECT_URL")"
+          # A integração nativa do Supabase com o GitHub aplica as migrations
+          # em produção de forma assíncrona após o merge na `main`. Este loop
+          # evita race condition caso o `ci-main` chegue aqui antes do runner
+          # do Supabase concluir, sem abrir mão da trava antes do deploy.
+          max_attempts=24
+          sleep_seconds=10
+
+          for attempt in $(seq 1 "$max_attempts"); do
+            migration_list="$(supabase migration list --db-url "$DIRECT_URL" 2>&1)" && status_cmd=0 || status_cmd=$?
+
+            if [ "$status_cmd" -eq 0 ] && MIGRATION_LIST="$migration_list" node -e '
+              const input = process.env.MIGRATION_LIST ?? "";
+              let bad = false;
+
+              for (const line of input.split(/\r?\n/)) {
+                if (!/[│|]/.test(line) || !/\d{14}/.test(line)) {
+                  continue;
+                }
+
+                const [local = "", remote = ""] = line
+                  .split(/[│|]/)
+                  .map((value) => value.replace(/`/g, "").trim());
+
+                if (!local || !remote || local !== remote) {
+                  bad = true;
+                  break;
+                }
+              }
+
+              process.exit(bad ? 1 : 0);
+            '; then
+              echo "$migration_list"
+              echo "All migrations are in sync (attempt $attempt/$max_attempts)."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Migrations not yet in sync (attempt $attempt/$max_attempts). Waiting ${sleep_seconds}s for Supabase GitHub integration..."
+              sleep "$sleep_seconds"
+            fi
+          done
+
           echo "$migration_list"
-
-          if MIGRATION_LIST="$migration_list" node -e '
-            const input = process.env.MIGRATION_LIST ?? "";
-            let bad = false;
-
-            for (const line of input.split(/\r?\n/)) {
-              if (!/\d{14}/.test(line)) {
-                continue;
-              }
-
-              const [local = "", remote = ""] = line.split(/[│|]/).map((value) => value.trim());
-
-              if (!local || !remote || local !== remote) {
-                bad = true;
-                break;
-              }
-            }
-
-            process.exit(bad ? 1 : 0);
-          '; then
-            exit 0
-          fi
-
-          echo "Migration history is out of sync. Apply the missing migrations or repair the remote history before merging."
+          echo "Migration history is out of sync after $((max_attempts * sleep_seconds))s. Check the Supabase GitHub integration logs or repair the remote history."
           exit 1
         env:
           DIRECT_URL: ${{ secrets.DIRECT_URL }}

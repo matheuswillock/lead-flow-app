@@ -129,12 +129,14 @@ export function QuoteResults() {
 
         <div className="rmain">
           <div className="rhd">
-            <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => { setCollapsed(false); setDrawer(true); }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
-              <span>Vidas e filtros</span>
-            </button>
             <div className="grow">
-              <button type="button" className="lnk" onClick={ctx.goHome}><IconLeft />Cotações</button>
+              <div className="rtool">
+                <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => { setCollapsed(false); setDrawer(true); }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
+                  <span>Vidas e filtros</span>
+                </button>
+                <button type="button" className="lnk" onClick={() => (ctx.readOnly ? ctx.goHome() : ctx.setView("wizard"))}><IconLeft />Voltar</button>
+              </div>
               <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
               <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
             </div>

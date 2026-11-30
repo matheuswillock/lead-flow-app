@@ -367,6 +367,7 @@
 .psim .ibtn:hover{border-color:var(--line-2)}
 .psim .ibtn svg{width:18px;height:18px;flex:none}
 .psim .ibtn.wide{padding:0 12px 0 10px}
+.psim .rtool{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px}
 .psim #sideShow{display:none}
 .psim .rlay.collapsed #sideShow{display:inline-flex}
 .psim .side-scrim{display:none}
