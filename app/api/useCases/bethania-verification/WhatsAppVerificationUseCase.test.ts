@@ -2,11 +2,11 @@ import { describe, expect, it, mock } from "bun:test"
 mock.module("server-only", () => ({}))
 const { WhatsAppVerificationUseCase } = await import("./WhatsAppVerificationUseCase")
 
-const PHONE = "+15550101234"
+const PHONE = "+5511987654321"
 function setup(getSenderUrl: () => Promise<string | null> = async () => "https://configured-backoffice.example/", withInjectedSenderSecret = true) {
   const profile = {
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    whatsappPhone: null as string | null,
+    phone: "(11) 98765-4321" as string | null,
     whatsappPhoneVerifiedAt: null as Date | null,
   }
   const challenge = {
@@ -65,11 +65,11 @@ function setup(getSenderUrl: () => Promise<string | null> = async () => "https:/
         await challengeRepo.updateMany({ data: { attempts: { increment: 1 } } })
       }
     }),
-    consumeAndSetPhone: mock(async (input: any) => {
+    consumeAndMarkPhoneVerified: mock(async (input: any) => {
       await challengeRepo.updateMany({ data: { consumedAt: input.now } })
       await tx.profile.updateMany({
         where: { id: profile.id },
-        data: { whatsappPhone: input.phone, whatsappPhoneVerifiedAt: input.now },
+        data: { whatsappPhoneVerifiedAt: input.now },
       })
       return true
     }),
@@ -87,6 +87,30 @@ function setup(getSenderUrl: () => Promise<string | null> = async () => "https:/
 }
 
 describe("WhatsApp verification use case", () => {
+  it("normalizes the formatted account phone before sending WhatsApp verification", async () => {
+    const { useCase, repository, sender } = setup()
+    const result = await useCase.requestCode("user-1", "(11) 98765-4321")
+
+    expect(result.ok).toBe(true)
+    expect(repository.issueChallenge).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: PHONE }),
+    )
+    expect(sender).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: PHONE }),
+      expect.any(Object),
+    )
+  })
+
+  it("preserves an explicit international country code", async () => {
+    const { useCase, repository } = setup()
+    const result = await useCase.requestCode("user-1", "+1 202-555-0101")
+
+    expect(result.ok).toBe(true)
+    expect(repository.issueChallenge).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: "+12025550101" }),
+    )
+  })
+
   it("persists only an HMAC hash and sends the OTP to the bound E.164 phone", async () => {
     const { useCase, repository, sender, challenge } = setup()
     const result = await useCase.requestCode("user-1", PHONE)
@@ -163,18 +187,16 @@ describe("WhatsApp verification use case", () => {
     expect(JSON.stringify(output)).not.toContain("123456")
   })
 
-  it("verifies a correct code and stores the verified WhatsApp number", async () => {
+  it("verifies a correct code without duplicating the account phone", async () => {
     const { useCase, tx, challenge, profile } = setup()
     const request = await useCase.requestCode("user-1", PHONE)
     expect(request.ok).toBe(true)
     const result = await useCase.verifyCode("user-1", challenge.id, "123456")
     expect(result.ok).toBe(true)
-    expect(tx.profile.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: profile.id },
-        data: expect.objectContaining({ whatsappPhone: PHONE }),
-      }),
-    )
+    expect(tx.profile.updateMany).toHaveBeenCalledWith({
+      where: { id: profile.id },
+      data: { whatsappPhoneVerifiedAt: new Date("2026-11-23T16:00:00.000Z") },
+    })
   })
 
   it("rejects a challenge for a different profile", async () => {

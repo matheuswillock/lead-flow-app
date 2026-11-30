@@ -1,4 +1,5 @@
 import { prisma, withPrismaRetry } from "@/app/api/infra/data/prisma";
+import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
 import type { UserRole, Profile, Prisma } from "@prisma/client";
 import type { AsaasAccountId } from "@/lib/asaas";
 import { createClient } from "@supabase/supabase-js"
@@ -599,6 +600,7 @@ class PrismaProfileRepository implements IProfileRepository {
         updates: { 
             fullName?: string; 
             phone?: string; 
+            whatsappPhoneVerifiedAt?: Date | null;
             email?: string;
             cpfCnpj?: string;
             postalCode?: string;
@@ -645,6 +647,10 @@ class PrismaProfileRepository implements IProfileRepository {
             
             if (updates.phone !== undefined) {
                 updateData.phone = updates.phone;
+            }
+
+            if (updates.whatsappPhoneVerifiedAt !== undefined) {
+                updateData.whatsappPhoneVerifiedAt = updates.whatsappPhoneVerifiedAt;
             }
             
             if (updates.email !== undefined) {
@@ -728,7 +734,8 @@ class PrismaProfileRepository implements IProfileRepository {
                     supabaseId: true, 
                     email: true,
                     fullName: true,
-                    role: true 
+                    role: true,
+                    phone: true,
                 }
             });
 
@@ -793,6 +800,9 @@ class PrismaProfileRepository implements IProfileRepository {
             
             if (updates.phone !== undefined) {
                 updateData.phone = updates.phone;
+                if (normalizePhone(existingProfile.phone ?? "") !== normalizePhone(updates.phone)) {
+                    updateData.whatsappPhoneVerifiedAt = null;
+                }
                 console.info("📞 [updateProfileById] Atualizando phone:", updates.phone);
             }
             

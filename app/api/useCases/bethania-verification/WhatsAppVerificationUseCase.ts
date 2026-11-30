@@ -5,6 +5,7 @@ import { backofficeBethaniaUseCase } from "@/app/api/useCases/backofficeBethania
 import { sendBethaniaTransportEvent } from "@/lib/bethania/signed-sender-client"
 import { isWhatsAppChallengeUsable, MAX_WHATSAPP_VERIFICATION_ATTEMPTS, WHATSAPP_VERIFICATION_CODE_TTL_MS } from "@/lib/bethania/verification-policy"
 import { Output } from "@/lib/output"
+import { normalizePhoneToE164 } from "@/lib/whatsapp/normalize-phone"
 import type { WhatsAppVerificationRepository } from "./WhatsAppVerificationRepository"
 
 const GENERIC_INVALID = "Código inválido ou expirado."
@@ -29,8 +30,7 @@ type ExecuteInput =
 
 export function normalizeWhatsAppPhone(value: unknown): string | null {
   if (typeof value !== "string") return null
-  const compact = value.trim().replace(/[\s().-]/g, "")
-  return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null
+  return normalizePhoneToE164(value)
 }
 
 function hashCode(
@@ -151,7 +151,7 @@ export class WhatsAppVerificationUseCase {
         return { ok: false, message: GENERIC_INVALID }
       }
 
-      const consumed = await this.repository.consumeAndSetPhone({
+      const consumed = await this.repository.consumeAndMarkPhoneVerified({
         supabaseId,
         id: challenge.id,
         phone: challenge.phone,

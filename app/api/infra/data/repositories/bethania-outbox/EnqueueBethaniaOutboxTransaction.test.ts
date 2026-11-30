@@ -9,7 +9,7 @@ function transaction(options: { phone?: string | null; verified?: Date | null; g
     created,
     logs,
     tx: {
-      profile: { findUnique: async () => ({ whatsappPhone: options.phone ?? "+15551234567", whatsappPhoneVerifiedAt: options.verified === undefined ? new Date(0) : options.verified }) },
+      profile: { findUnique: async () => ({ phone: options.phone ?? "11987654321", whatsappPhoneVerifiedAt: options.verified === undefined ? new Date(0) : options.verified }) },
       bethaniaGlobalControl: { findUnique: async () => options.globallyPaused === undefined ? null : { paused: options.globallyPaused } },
       bethaniaEventControl: { findUnique: async () => options.eventPaused === undefined ? null : { paused: options.eventPaused } },
       bethaniaOutbox: {
@@ -33,7 +33,7 @@ describe("enqueueBethaniaOutboxInTransaction", () => {
     const db = transaction();
     const result = await enqueueBethaniaOutboxInTransaction(db.tx, event);
     expect(result).toEqual({ id: "new-id", status: "pending" });
-    expect(db.created[0]).toMatchObject({ profileId: "profile-1", phone: "+15551234567", message: "Agenda de hoje", status: "pending" });
+    expect(db.created[0]).toMatchObject({ profileId: "profile-1", phone: "+5511987654321", message: "Agenda de hoje", status: "pending" });
     expect(db.logs).toEqual([{ outboxId: "new-id", recipientProfileId: "profile-1", eventType: "agenda.daily_0700", status: "pending", errorCode: null }]);
     expect(JSON.stringify(db.logs)).not.toContain("15551234567");
   });
@@ -45,6 +45,12 @@ describe("enqueueBethaniaOutboxInTransaction", () => {
     expect((await enqueueBethaniaOutboxInTransaction(paused.tx, event)).status).toBe("suppressed");
     expect(unverified.created[0]).toMatchObject({ phone: null, message: null, status: "suppressed" });
     expect(paused.created[0]).toMatchObject({ phone: null, message: null, status: "suppressed" });
+  });
+
+  it("suppresses delivery when the saved phone cannot be normalized to E.164", async () => {
+    const invalid = transaction({ phone: "sem telefone válido" });
+    expect((await enqueueBethaniaOutboxInTransaction(invalid.tx, event)).status).toBe("suppressed");
+    expect(invalid.created[0]).toMatchObject({ phone: null, message: null, status: "suppressed" });
   });
 
   it("deduplicates an existing idempotency key without adding a second log", async () => {

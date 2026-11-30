@@ -6,7 +6,7 @@ import type { BethaniaAgendaRepository, AgendaWindow, BethaniaOutboxEnqueueInput
 export class PrismaBethaniaAgendaRepository implements BethaniaAgendaRepository {
   async findVerifiedProfiles() {
     return prisma.profile.findMany({
-      where: { whatsappPhone: { not: null }, whatsappPhoneVerifiedAt: { not: null } },
+      where: { phone: { not: null }, whatsappPhoneVerifiedAt: { not: null } },
       select: { id: true, supabaseId: true, timezone: true },
     });
   }

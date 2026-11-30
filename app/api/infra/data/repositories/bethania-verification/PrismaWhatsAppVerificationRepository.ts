@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import { canRequestWhatsAppCode } from "@/lib/bethania/verification-policy"
+import { normalizePhone } from "@/lib/whatsapp/normalize-phone"
 import type {
   IssueWhatsAppChallengeInput,
   WhatsAppVerificationChallenge,
@@ -11,12 +12,14 @@ export class PrismaWhatsAppVerificationRepository implements WhatsAppVerificatio
     return prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({
         where: { supabaseId: input.supabaseId },
-        select: { id: true },
+        select: { id: true, phone: true },
       })
-      if (!profile) return null
+      if (!profile?.phone) return null
 
       // Serialize same-profile issuance so concurrent requests cannot exceed the cap.
       await tx.$queryRaw`SELECT id FROM corretor_studio_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`
+      const currentProfile = await tx.profile.findUnique({ where: { id: profile.id }, select: { phone: true } })
+      if (!currentProfile?.phone || normalizePhone(currentProfile.phone) !== normalizePhone(input.phone)) return null
       const recent = await tx.bethaniaVerificationChallenge.findMany({
         where: {
           profileId: profile.id,
@@ -85,7 +88,7 @@ export class PrismaWhatsAppVerificationRepository implements WhatsAppVerificatio
     })
   }
 
-  async consumeAndSetPhone(input: {
+  async consumeAndMarkPhoneVerified(input: {
     supabaseId: string
     id: string
     phone: string
@@ -95,6 +98,9 @@ export class PrismaWhatsAppVerificationRepository implements WhatsAppVerificatio
     return prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({ where: { supabaseId: input.supabaseId }, select: { id: true } })
       if (!profile) return false
+      await tx.$queryRaw`SELECT id FROM corretor_studio_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`
+      const currentProfile = await tx.profile.findUnique({ where: { id: profile.id }, select: { phone: true } })
+      if (!currentProfile?.phone || normalizePhone(currentProfile.phone) !== normalizePhone(input.phone)) return false
       const consumed = await tx.bethaniaVerificationChallenge.updateMany({
         where: {
           id: input.id,
@@ -108,8 +114,8 @@ export class PrismaWhatsAppVerificationRepository implements WhatsAppVerificatio
       })
       if (consumed.count !== 1) return false
       const updated = await tx.profile.updateMany({
-        where: { id: profile.id },
-        data: { whatsappPhone: input.phone, whatsappPhoneVerifiedAt: input.now },
+        where: { id: profile.id, phone: currentProfile.phone },
+        data: { whatsappPhoneVerifiedAt: input.now },
       })
       if (updated.count !== 1) throw new Error("Profile disappeared")
       return true

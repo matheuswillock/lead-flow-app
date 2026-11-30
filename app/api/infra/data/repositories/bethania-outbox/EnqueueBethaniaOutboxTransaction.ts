@@ -1,4 +1,5 @@
 import type { BethaniaOutboxStatus, Prisma } from "@prisma/client";
+import { normalizePhoneToE164 } from "@/lib/whatsapp/normalize-phone";
 import type { BethaniaOutboxEnqueueInput } from "@/app/api/useCases/bethania-outbox/BethaniaOutboxPorts";
 export type { BethaniaOutboxEnqueueInput } from "@/app/api/useCases/bethania-outbox/BethaniaOutboxPorts";
 
@@ -15,13 +16,14 @@ export async function enqueueBethaniaOutboxInTransaction(
   const [profile, globalControl, eventControl] = await Promise.all([
     tx.profile.findUnique({
       where: { id: input.profileId },
-      select: { whatsappPhone: true, whatsappPhoneVerifiedAt: true },
+      select: { phone: true, whatsappPhoneVerifiedAt: true },
     }),
     tx.bethaniaGlobalControl.findUnique({ where: { id: "global" }, select: { paused: true } }),
     tx.bethaniaEventControl.findUnique({ where: { eventType: input.eventType }, select: { paused: true } }),
   ]);
+  const recipientPhone = profile?.phone ? normalizePhoneToE164(profile.phone) : null;
   const blockedBy = input.suppressedReason
-    ?? (!profile?.whatsappPhone || !profile.whatsappPhoneVerifiedAt ? "whatsapp_unverified" : null)
+    ?? (!recipientPhone || !profile?.whatsappPhoneVerifiedAt ? "whatsapp_unverified" : null)
     ?? (globalControl?.paused ? "global_pause" : null)
     ?? (eventControl?.paused ? "event_pause" : null);
   const status: BethaniaOutboxStatus = blockedBy ? "suppressed" : "pending";
@@ -30,7 +32,7 @@ export async function enqueueBethaniaOutboxInTransaction(
       idempotencyKey: input.idempotencyKey,
       profileId: input.profileId,
       eventType: input.eventType,
-      phone: blockedBy ? null : profile!.whatsappPhone,
+      phone: blockedBy ? null : recipientPhone,
       message: blockedBy ? null : input.message,
       status,
       lastErrorCode: blockedBy,
