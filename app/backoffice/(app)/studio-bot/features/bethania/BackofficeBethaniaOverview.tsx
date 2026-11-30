@@ -5,12 +5,22 @@ import Link from "next/link"
 import { Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CircleOff, Clock3, Copy, KeyRound, Link2, MessageSquare, Radio, ScrollText, Server, ServerCog, ShieldCheck, Webhook, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { useBackofficeBethania } from "./BackofficeBethaniaContext"
 
-const HEALTH_LABELS = { healthy: "Conector saudável", unhealthy: "Conector indisponível", unconfigured: "Conector não configurado" } as const
+const HEALTH_LABELS = { healthy: "Endpoint acessível", unhealthy: "Endpoint indisponível", unconfigured: "Endpoint não configurado" } as const
 const LOG_LABELS: Record<string, string> = { pending: "Pendente", sending: "Enviando", sent: "Entregue", failed: "Falhou", suppressed: "Suprimido" }
 const STUDIO_BOT_LINKS = [
   { href: "/backoffice/studio-bot/canal", label: "Gerenciar canal", icon: Radio },
@@ -25,9 +35,20 @@ export function BackofficeBethaniaOverview() {
   const { overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, isVerifying, error, generatedSenderSecret, setSelectedEventType, setLogsPage, togglePause, setSenderUrl, generateSenderSecret, verifySenderHealth } = useBackofficeBethania()
   const [webhookUrl, setWebhookUrl] = useState("")
   const [copiedSecret, setCopiedSecret] = useState(false)
+  const [isRotationDialogOpen, setIsRotationDialogOpen] = useState(false)
   useEffect(() => setWebhookUrl(overview?.sender.webhookUrl ?? ""), [overview?.sender.webhookUrl])
   const selectedEvent = events.find((event) => event.eventType === selectedEventType)
   const lastPage = Math.max(1, Math.ceil(logsTotal / logsPageSize))
+
+  function handleGenerateSenderSecret() {
+    const rotating = Boolean(overview?.sender.hasSigningSecret)
+    if (rotating) {
+      setIsRotationDialogOpen(true)
+      return
+    }
+    setCopiedSecret(false)
+    void generateSenderSecret(false).catch(() => undefined)
+  }
 
   if (isLoading) return <main className="flex min-h-0 w-full flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8"><Skeleton className="h-10 w-64" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></main>
 
@@ -67,7 +88,7 @@ export function BackofficeBethaniaOverview() {
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Server aria-hidden="true" className="size-4" /> Saúde do conector</h2>
-              <p className="text-sm text-muted-foreground">Disponibilidade reportada pelo serviço de envio.</p>
+              <p className="text-sm text-muted-foreground">Teste de disponibilidade: valida HTTPS e `/healthz`; não testa HMAC nem envio de mensagem.</p>
             </div>
             <Badge
               variant="outline"
@@ -103,7 +124,7 @@ export function BackofficeBethaniaOverview() {
                 disabled={isSaving || isVerifying || !overview?.sender.configured}
                 onClick={() => void verifySenderHealth()}
               >
-                {isVerifying ? "Verificando..." : "Verificar conexão"}
+                {isVerifying ? "Testando HTTPS + /healthz..." : "Testar HTTPS + /healthz"}
               </Button>
             </div>
           </form>
@@ -125,14 +146,14 @@ export function BackofficeBethaniaOverview() {
               variant="outline"
               className="min-h-11 w-fit"
               disabled={isSaving}
-              onClick={() => { setCopiedSecret(false); void generateSenderSecret().catch(() => undefined) }}
-            >
+              onClick={handleGenerateSenderSecret}
+              >
               {overview?.sender.hasSigningSecret ? "Regenerar chave HMAC" : "Gerar chave HMAC"}
             </Button>
             {generatedSenderSecret ? (
               <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
                 <p className="text-xs text-muted-foreground">
-                  Copie e configure esta chave no servidor Hermes (<code>BETHANIA_WEBHOOK_SECRET</code>). Ela não será exibida novamente após recarregar a página.
+                  Copie e configure esta chave no servidor Hermes (<code>BETHANIA_WEBHOOK_SECRET</code>). Ela não será exibida novamente após recarregar a página. Ao regenerar, a chave anterior é invalidada imediatamente; só retome os envios após atualizar o segredo no Hermes.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="break-all rounded bg-background px-2 py-1 text-xs">{generatedSenderSecret}</code>
@@ -246,6 +267,26 @@ export function BackofficeBethaniaOverview() {
           ))}
         </nav>
       </section>
+
+      <AlertDialog open={isRotationDialogOpen} onOpenChange={setIsRotationDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Invalidar a chave HMAC atual?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A chave atual será invalidada imediatamente. Confirme apenas se você pode atualizar o segredo no servidor Hermes antes de retomar os envios.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              setCopiedSecret(false)
+              void generateSenderSecret(true).catch(() => undefined)
+            }}>
+              Invalidar e gerar nova chave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <p className="sr-only" aria-live="polite">{isSaving ? "Salvando pausa" : ""}</p>
     </main>

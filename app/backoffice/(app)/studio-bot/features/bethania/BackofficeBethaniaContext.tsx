@@ -30,7 +30,7 @@ type BethaniaState = {
   setLogsPage(page: number): void
   togglePause(input: BethaniaPauseInput): Promise<void>
   setSenderUrl(webhookUrl: string): Promise<void>
-  generateSenderSecret(): Promise<void>
+  generateSenderSecret(confirmRotation?: boolean): Promise<void>
   verifySenderHealth(): Promise<void>
 }
 
@@ -122,10 +122,10 @@ export function BackofficeBethaniaProvider({ children, service = DEFAULT_SERVICE
     }
   }, [service])
 
-  const generateSenderSecret = useCallback(async () => {
+  const generateSenderSecret = useCallback(async (confirmRotation = false) => {
     setIsSaving(true)
     try {
-      const secret = await service.generateSenderSecret()
+      const secret = await service.generateSenderSecret(confirmRotation)
       setGeneratedSenderSecret(secret)
       setOverview((current) => current ? {
         ...current,

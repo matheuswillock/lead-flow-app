@@ -65,7 +65,7 @@ export class WhatsAppVerificationUseCase {
     this.randomCode = options.randomCode ?? (() => String(randomInt(0, 1_000_000)).padStart(6, "0"))
     this.randomChallengeId = options.randomChallengeId ?? randomUUID
     this.getSenderUrl = options.getSenderUrl ?? (async () => null)
-    this.getSenderSecret = options.getSenderSecret ?? (async () => process.env.BETHANIA_SENDER_SECRET?.trim() || null)
+    this.getSenderSecret = options.getSenderSecret ?? (async () => null)
   }
 
   async execute(input: ExecuteInput): Promise<Output> {
