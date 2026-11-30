@@ -61,11 +61,12 @@ describe("canMarkInvoicePaidExternally — baixa externa (Fase D)", () => {
     ).toBe(true)
   })
 
-  it("mostra para fatura Asaas ligada a parcela de adesão, compra ou ordem de alteração", () => {
+  it("mostra para fatura Asaas ligada a parcela de adesão, compra, ordem de alteração ou sem registro local", () => {
     for (const externalPaymentOrigin of [
       "adhesion_installment",
       "platform_purchase",
       "change_order",
+      "asaas_unlinked",
     ] as const) {
       expect(
         canMarkInvoicePaidExternally(
@@ -75,7 +76,7 @@ describe("canMarkInvoicePaidExternally — baixa externa (Fase D)", () => {
     }
   })
 
-  it("não mostra para cobrança sem registro local (ex.: renovação recorrente da assinatura)", () => {
+  it("não mostra quando o servidor não indica origem (cobrança de fluxo próprio)", () => {
     expect(canMarkInvoicePaidExternally(invoice({ source: "asaas", pendingActionId: null }))).toBe(false)
     expect(
       canMarkInvoicePaidExternally(

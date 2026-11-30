@@ -34,8 +34,12 @@ import {
 import { useBackofficePayments } from "../context/BackofficePaymentsContext"
 import type {
   BackofficeCardCheckout,
+  BackofficeClientItem,
+  BackofficePaymentItem,
   CreatePaymentFormData,
 } from "../services/IBackofficePaymentsService"
+import { PaymentRowActions } from "../components/PaymentRowActions"
+import { BackofficeExternalPaymentDialog } from "@/app/backoffice/(app)/clients/[masterId]/features/components/BackofficeExternalPaymentDialog"
 import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
 import { useCardTokenization } from "@/components/payments/useCardTokenization"
 import { useTimezone } from "@/app/context/TimezoneContext"
@@ -74,6 +78,11 @@ function formatDate(value: string | null, tz: string) {
   if (!value) return "—"
   // A API serializa dueDate como ISO completo; parseDateKeyToUtc espera só YYYY-MM-DD.
   return formatIntimezone(parseDateKeyToUtc(value.slice(0, 10), tz), "dd/MM/yyyy", tz)
+}
+
+function describePayment(payment: BackofficePaymentItem, clients: BackofficeClientItem[]) {
+  const name = clients.find((c) => c.id === payment.clientId)?.fullName ?? "Cliente"
+  return `${name} — ${formatCurrency(payment.amount)}`
 }
 
 const digitsOnly = (value: string) => value.replace(/\D/g, "")
@@ -140,11 +149,13 @@ export function BackofficePaymentsContainer() {
     clients,
     isLoading,
     isCreating,
+    isMarkingPaidExternally,
     error,
     canManage,
     createPayment,
     fetchPayments,
     loadCardCheckout,
+    markPaymentPaidExternally,
   } = useBackofficePayments()
   const { tz } = useTimezone()
   const [open, setOpen] = useState(false)
@@ -156,6 +167,7 @@ export function BackofficePaymentsContainer() {
     pixQrCode: string | null
     pixPayload: string | null
   }>({ open: false, pixQrCode: null, pixPayload: null })
+  const [paymentToMarkPaid, setPaymentToMarkPaid] = useState<BackofficePaymentItem | null>(null)
   const [phoneAttempted, setPhoneAttempted] = useState(false)
   const submitLock = useRef(false)
   const phoneInputRef = useRef<HTMLInputElement>(null)
@@ -170,6 +182,7 @@ export function BackofficePaymentsContainer() {
   const isCard = effectiveBillingType === "CREDIT_CARD"
   const amountNumber = Number(form.amount) || 0
   const amountInCents = Math.round(amountNumber * 100)
+  const columnCount = canManage ? 7 : 6
 
   useEffect(() => {
     if (!open) return
@@ -319,13 +332,18 @@ export function BackofficePaymentsContainer() {
               <TableHead>Status</TableHead>
               <TableHead>Vencimento</TableHead>
               <TableHead>Pagamento</TableHead>
+              {canManage && (
+                <TableHead className="w-12">
+                  <span className="sr-only">Ações</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 6 }).map((__, j) => (
+                  {Array.from({ length: columnCount }).map((__, j) => (
                     <TableCell key={j}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
@@ -334,7 +352,7 @@ export function BackofficePaymentsContainer() {
               ))
             ) : payments.length === 0 && !error ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={columnCount} className="text-center text-muted-foreground py-8">
                   Nenhuma cobrança encontrada
                 </TableCell>
               </TableRow>
@@ -382,6 +400,11 @@ export function BackofficePaymentsContainer() {
                         "—"
                       )}
                     </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <PaymentRowActions payment={payment} onMarkPaidExternally={setPaymentToMarkPaid} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               })
@@ -563,6 +586,19 @@ export function BackofficePaymentsContainer() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <BackofficeExternalPaymentDialog
+        open={paymentToMarkPaid !== null}
+        invoiceLabel={paymentToMarkPaid && describePayment(paymentToMarkPaid, clients)}
+        isSubmitting={isMarkingPaidExternally}
+        onOpenChange={(next) => {
+          if (!next) setPaymentToMarkPaid(null)
+        }}
+        onConfirm={(input) => {
+          if (!paymentToMarkPaid) return Promise.reject(new Error("Cobrança não selecionada"))
+          return markPaymentPaidExternally(paymentToMarkPaid.id, input)
+        }}
+      />
 
       <PixDialog
         open={pixDialog.open}

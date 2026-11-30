@@ -80,6 +80,7 @@ export type ExternalPaymentOrigin =
   | "platform_purchase"
   | "change_order"
   | "adhesion_installment"
+  | "asaas_unlinked"
 
 export interface BackofficeClientInvoice {
   id: string

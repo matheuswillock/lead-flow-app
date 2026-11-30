@@ -15,10 +15,10 @@ export function canCancelInvoice(invoice: BackofficeClientInvoice): boolean {
 }
 
 /**
- * Baixa externa disponível para toda fatura pendente que tenha um registro local onde gravá-la
- * (ação pendente, parcela de adesão, compra ou ordem de alteração). Faturas já regularizadas
- * (`adhesion_external`/`external_payment`) e cobranças sem registro (`externalPaymentOrigin` nulo,
- * ex.: renovação recorrente) não mostram a ação.
+ * Baixa externa disponível para toda fatura pendente que tenha onde gravá-la: ação pendente, parcela
+ * de adesão, compra, ordem de alteração ou cobrança Asaas sem registro (`asaas_unlinked`, ex.:
+ * renovação recorrente). Faturas já regularizadas (`adhesion_external`/`external_payment`) e
+ * cobranças de fluxos próprios (`externalPaymentOrigin` nulo) não mostram a ação.
  */
 export function canMarkInvoicePaidExternally(
   invoice: Pick<

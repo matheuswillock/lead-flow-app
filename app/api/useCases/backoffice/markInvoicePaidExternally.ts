@@ -13,6 +13,12 @@ import type {
   BackofficeExternalPaymentInput,
 } from "./IBackofficePlatformUsersUseCase"
 import type { ExternalPaymentMetadata } from "@/app/api/useCases/pendingActions/PendingActionUseCase"
+import type { PurchaseConfirmedEventInput } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
+import type {
+  RegisterInvoiceExternalPaymentInput,
+  RegisterInvoiceExternalPaymentResult,
+} from "@/app/api/infra/data/repositories/invoiceExternalPayment/IInvoiceExternalPaymentRepository"
+import { buildPendingActionSale } from "./externalPaymentSaleNotification"
 import {
   parseExternalPaymentInvoiceId,
   resolveExternalPaymentOrigin,
@@ -26,6 +32,11 @@ export interface ExternalPaymentAsaasItem {
   status?: string
   deleted?: boolean
   externalReference?: string
+  value?: number | string | null
+  dueDate?: string | null
+  description?: string | null
+  /** Id da assinatura recorrente do Asaas; presente nas renovações. */
+  subscription?: string | null
 }
 
 export interface ExternalPaymentUseCaseDeps {
@@ -126,6 +137,12 @@ export interface ExternalPaymentUseCaseDeps {
     externalPayment: ExternalPaymentMetadata
     cancelCharge: () => Promise<{ ok: true } | { ok: false; error: string }>
   }) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Grava a baixa de cobrança sem registro local e, nas renovações, avança a assinatura. */
+  registerAsaasChargeExternalPayment: (
+    input: RegisterInvoiceExternalPaymentInput
+  ) => Promise<RegisterInvoiceExternalPaymentResult>
+  /** Notificação de venda confirmada (a mesma do webhook); nunca lança. */
+  notifySale: (input: PurchaseConfirmedEventInput) => Promise<void>
   now?: () => Date
 }
 
@@ -166,7 +183,7 @@ function isValidExternalProofUrl(value: string): boolean {
 }
 
 /** Valida referência e comprovante e monta o registro da baixa; devolve `Output` de falha se inválido. */
-function parseExternalPaymentInput(
+export function parseExternalPaymentInput(
   input: BackofficeExternalPaymentInput,
   actor: BackofficeAuditActor,
   now: Date
@@ -246,6 +263,21 @@ async function checkProviderChargeAllowsExternalPayment(
   if (!targetAction.providerAttemptId) return null
 
   const attempt = await deps.findProviderAttemptById(targetAction.providerAttemptId)
+  return checkProviderAttemptAllowsExternalPayment(attempt, deps.queryProviderStatus)
+}
+
+export type ProviderAttemptForExternalPayment = NonNullable<
+  Awaited<ReturnType<ExternalPaymentUseCaseDeps["findProviderAttemptById"]>>
+>
+
+/**
+ * Regra do provedor (AbacatePay): cobrança paga ou ainda aberta bloqueia a baixa, porque o provedor
+ * não cancela. Sem tentativa ou sem id no provedor não há cobrança a conferir.
+ */
+export async function checkProviderAttemptAllowsExternalPayment(
+  attempt: ProviderAttemptForExternalPayment | null,
+  queryProviderStatus: ExternalPaymentUseCaseDeps["queryProviderStatus"]
+): Promise<Output | null> {
   if (attempt?.status === "CONFIRMED") {
     return new Output(false, [], ["Esta fatura já está paga no provedor"], null)
   }
@@ -253,7 +285,7 @@ async function checkProviderChargeAllowsExternalPayment(
 
   let remote: { status: string }
   try {
-    remote = await deps.queryProviderStatus({
+    remote = await queryProviderStatus({
       provider: attempt.provider,
       environment: attempt.environment,
       externalAccountContext: attempt.externalAccountContext,
@@ -287,6 +319,31 @@ async function checkProviderChargeAllowsExternalPayment(
     )
   }
   return null
+}
+
+async function notifyPendingActionSale(
+  deps: ExternalPaymentUseCaseDeps,
+  buyerEmail: string,
+  action: TargetPendingAction,
+  remoteAsaas: { paymentId: string } | null,
+  externalPayment: ExternalPaymentMetadata
+): Promise<void> {
+  await deps.notifySale(
+    buildPendingActionSale({
+      buyerEmail,
+      paidAt: externalPayment.paidAt,
+      pendingActionId: action.id,
+      asaasPaymentId: remoteAsaas?.paymentId ?? action.paymentId,
+      payload: action.payload,
+    })
+  )
+}
+
+/** Só a baixa de cobrança sem registro local informa até quando a assinatura foi renovada. */
+function readRenewedUntil(origin: string, result: unknown): { renewedUntil?: string | null } {
+  if (origin !== "asaas_unlinked") return {}
+  const value = (result as { renewedUntil?: unknown } | null)?.renewedUntil
+  return { renewedUntil: typeof value === "string" ? value : null }
 }
 
 export async function executeMarkMasterUserInvoicePaidExternally(
@@ -367,8 +424,10 @@ export async function executeMarkMasterUserInvoicePaidExternally(
       const linkedOutput = await markLinkedPaymentExternally({
         resolved,
         paymentId: payment.id,
+        payment,
         account,
         masterProfileId,
+        masterEmail: master.email,
         externalPayment,
         deps,
       })
@@ -378,6 +437,7 @@ export async function executeMarkMasterUserInvoicePaidExternally(
         id: invoiceId,
         origin: resolved.origin,
         externalPayment,
+        ...readRenewedUntil(resolved.origin, linkedOutput.result),
       })
     } else {
       return new Output(false, [], [NO_LOCAL_RECORD_MESSAGE], null)
@@ -395,6 +455,8 @@ export async function executeMarkMasterUserInvoicePaidExternally(
   if (!applyOutput.isValid) {
     return applyOutput
   }
+
+  await notifyPendingActionSale(deps, master.email, targetAction, remoteAsaas, externalPayment)
 
   logExternalPayment({
     actor,

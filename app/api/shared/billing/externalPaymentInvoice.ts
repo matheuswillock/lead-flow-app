@@ -10,16 +10,19 @@ export type ExternalPaymentOrigin =
   | "platform_purchase"
   | "change_order"
   | "adhesion_installment"
+  /** Cobrança do Asaas sem registro próprio (ex.: renovação recorrente); a baixa vai para `InvoiceExternalPayment`. */
+  | "asaas_unlinked"
 
 export type ResolvedExternalPaymentOrigin = {
   origin: ExternalPaymentOrigin
-  /** Id da ação pendente, compra, ordem ou adesão (parcela) dona da cobrança. */
+  /** Id da ação pendente, compra, ordem ou adesão (parcela) dona da cobrança; nulo em `asaas_unlinked`. */
   ownerId: string | null
 }
 
 /**
  * Descobre a que registro local uma cobrança do Asaas pertence. Cobranças sem registro próprio
- * (ex.: renovações recorrentes da assinatura) devolvem `null`: não há onde gravar a baixa.
+ * (ex.: renovações recorrentes da assinatura) viram `asaas_unlinked`: a baixa é gravada em
+ * `InvoiceExternalPayment`. Sem id de cobrança não há o que baixar e o resultado é `null`.
  */
 export function resolveExternalPaymentOrigin(input: {
   externalReference?: string | null
@@ -44,14 +47,19 @@ export function resolveExternalPaymentOrigin(input: {
       )
     )
     if (adhesion) return { origin: "adhesion_installment", ownerId: adhesion.id }
+    // Cobranças de fluxos próprios (checkout, cobrança avulsa, operador) não têm onde gravar a baixa.
+    if (OWNED_FLOW_REFERENCE_PREFIXES.some((prefix) => reference.startsWith(prefix))) return null
+    return { origin: "asaas_unlinked", ownerId: null }
   }
 
   return null
 }
 
+const OWNED_FLOW_REFERENCE_PREFIXES = ["billing-intent:", "backoffice-payment-", "pending-operator-"]
+
 const EXTERNAL_PAYMENT_INVOICE_PREFIX = "external-payment:"
 
-export type ExternalPaymentInvoiceKind = "platform-purchase" | "change-order"
+export type ExternalPaymentInvoiceKind = "platform-purchase" | "change-order" | "asaas-charge"
 
 export function buildExternalPaymentInvoiceId(kind: ExternalPaymentInvoiceKind, ownerId: string): string {
   return `${EXTERNAL_PAYMENT_INVOICE_PREFIX}${kind}:${ownerId}`
@@ -63,7 +71,9 @@ export function parseExternalPaymentInvoiceId(
   if (!invoiceId.startsWith(EXTERNAL_PAYMENT_INVOICE_PREFIX)) return null
   const [kind, ...rest] = invoiceId.slice(EXTERNAL_PAYMENT_INVOICE_PREFIX.length).split(":")
   const ownerId = rest.join(":")
-  if ((kind !== "platform-purchase" && kind !== "change-order") || !ownerId) return null
+  if ((kind !== "platform-purchase" && kind !== "change-order" && kind !== "asaas-charge") || !ownerId) {
+    return null
+  }
   return { kind, ownerId }
 }
 
@@ -153,15 +163,53 @@ export function buildPlatformPurchaseExternalPaymentRow(purchase: {
   })
 }
 
-/** Linhas das compras e ordens regularizadas por baixa externa; registros sem baixa registrada são ignorados. */
+/** Linhas das compras, ordens e cobranças Asaas sem registro regularizadas por baixa externa; registros sem baixa registrada são ignorados. */
 export function buildExternalPaymentRows(input: {
   purchases: Parameters<typeof buildPlatformPurchaseExternalPaymentRow>[0][]
   orderEvents: Parameters<typeof buildChangeOrderExternalPaymentRow>[0][]
+  asaasCharges?: Parameters<typeof buildAsaasChargeExternalPaymentRow>[0][]
 }): ExternalPaymentInvoiceRow[] {
   return [
     ...input.purchases.map(buildPlatformPurchaseExternalPaymentRow),
     ...input.orderEvents.map(buildChangeOrderExternalPaymentRow),
+    ...(input.asaasCharges ?? []).map(buildAsaasChargeExternalPaymentRow),
   ].filter((row): row is ExternalPaymentInvoiceRow => row !== null)
+}
+
+/** Baixa de uma cobrança do Asaas sem registro local (`InvoiceExternalPayment`); renovação recorrente vira fatura de assinatura. */
+export function buildAsaasChargeExternalPaymentRow(charge: {
+  asaasPaymentId: string
+  asaasSubscriptionId: string | null
+  amount: { toString(): string } | number | string
+  dueDate: Date | null
+  description: string | null
+  reference: string
+  proofUrl: string | null
+  operatorId: string
+  paidAt: Date
+  createdAt: Date
+}): ExternalPaymentInvoiceRow | null {
+  const externalPayment = readExternalPaymentRecord({
+    reference: charge.reference,
+    proofUrl: charge.proofUrl,
+    operatorId: charge.operatorId,
+    paidAt: charge.paidAt.toISOString(),
+  })
+  if (!externalPayment) return null
+  const isRenewal = Boolean(charge.asaasSubscriptionId)
+  const row = buildRow({
+    id: buildExternalPaymentInvoiceId("asaas-charge", charge.asaasPaymentId),
+    invoiceKind: isRenewal ? "subscription" : "other",
+    invoiceName: isRenewal ? "Assinatura" : "Cobrança",
+    description:
+      charge.description?.trim() ||
+      (isRenewal ? "Renovação da assinatura (paga externamente)" : "Cobrança (paga externamente)"),
+    value: Number(charge.amount.toString()),
+    createdAt: charge.createdAt,
+    externalPayment,
+  })
+  const dueDate = charge.dueDate?.toISOString().slice(0, 10)
+  return dueDate ? { ...row, dueDate } : row
 }
 
 export function buildChangeOrderExternalPaymentRow(event: {
