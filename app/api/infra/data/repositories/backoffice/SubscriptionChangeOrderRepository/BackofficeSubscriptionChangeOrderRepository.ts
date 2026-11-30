@@ -447,17 +447,21 @@ export class BackofficeSubscriptionChangeOrderRepository implements IBackofficeS
     return [...latestPerOrder.values()]
   }
 
+  async recordEvent(data: LogSubscriptionChangeOrderEventData): Promise<void> {
+    await prisma.backofficeSubscriptionChangeOrderEvent.create({
+      data: {
+        changeOrderId: data.changeOrderId,
+        changeType: data.changeType,
+        eventType: data.eventType ?? undefined,
+        actorProfileId: data.actorProfileId ?? undefined,
+        payload: data.payload as Prisma.InputJsonValue | undefined,
+      },
+    })
+  }
+
   async logEvent(data: LogSubscriptionChangeOrderEventData): Promise<void> {
     try {
-      await prisma.backofficeSubscriptionChangeOrderEvent.create({
-        data: {
-          changeOrderId: data.changeOrderId,
-          changeType: data.changeType,
-          eventType: data.eventType ?? undefined,
-          actorProfileId: data.actorProfileId ?? undefined,
-          payload: data.payload as Prisma.InputJsonValue | undefined,
-        },
-      })
+      await this.recordEvent(data)
     } catch (error) {
       console.error("[BackofficeSubscriptionChangeOrderRepository][logEvent]", {
         changeOrderId: data.changeOrderId,

@@ -61,6 +61,7 @@ function makeDeps(
     guardLegacyInvoiceWrite: mock(async () => null),
     settle: mock(async () => {}),
     notifySale: mock(async () => {}),
+    findBuyerEmail: mock(async () => "cliente@example.com"),
     now: () => now,
     ...overrides,
   }
@@ -96,9 +97,23 @@ describe("baixa externa da cobrança avulsa do backoffice", () => {
         planName: "Consultoria",
         amountCents: 15050,
         provider: "EXTERNAL",
+        buyerEmail: "cliente@example.com",
       })
     )
     expect(output.result).toMatchObject({ id: "bp-1", status: "RECEIVED" })
+  })
+
+  it("a venda sai mesmo sem e-mail do cliente (lookup falha), com o e-mail vazio", async () => {
+    const deps = makeDeps(openPayment, {
+      findBuyerEmail: mock(async () => {
+        throw new Error("banco indisponível")
+      }),
+    })
+
+    const output = await run(deps)
+
+    expect(output.isValid).toBe(true)
+    expect(deps.notifySale).toHaveBeenCalledWith(expect.objectContaining({ buyerEmail: "" }))
   })
 
   it("aceita cobrança vencida", async () => {

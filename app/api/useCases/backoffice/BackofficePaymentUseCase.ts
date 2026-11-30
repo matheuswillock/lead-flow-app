@@ -44,7 +44,8 @@ export class BackofficePaymentUseCase {
     private assertCardAllowed: (billingType: string) => Promise<void> = (billingType) =>
       assertBillingTypeAllowed(billingType),
     private externalPaymentDeps: BackofficePaymentExternalPaymentDeps = createDefaultBackofficePaymentExternalPaymentDeps(
-      paymentRepo
+      paymentRepo,
+      clientRepo
     )
   ) {}
 

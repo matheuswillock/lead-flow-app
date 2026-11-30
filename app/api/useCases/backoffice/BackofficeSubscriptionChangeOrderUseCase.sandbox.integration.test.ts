@@ -159,6 +159,7 @@ describeIntegration("BackofficeSubscriptionChangeOrderUseCase.generatePayment â€
     }
 
     async logEvent(): Promise<void> {}
+    async recordEvent(): Promise<void> {}
 
     async listExternallyPaidByMaster() {
       return []

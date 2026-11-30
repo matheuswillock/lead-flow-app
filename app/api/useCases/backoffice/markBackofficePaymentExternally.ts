@@ -7,6 +7,7 @@ import type {
   BackofficePaymentProviderAttempt,
   IBackofficePaymentRepository,
 } from "@/app/api/infra/data/repositories/backoffice/PaymentRepository/IBackofficePaymentRepository"
+import type { IBackofficeClientRepository } from "@/app/api/infra/data/repositories/backoffice/ClientRepository/IBackofficeClientRepository"
 import type { BackofficeAuditActor, BackofficeExternalPaymentInput } from "./IBackofficePlatformUsersUseCase"
 import { buildChargeSale } from "./externalPaymentSaleNotification"
 import {
@@ -37,6 +38,8 @@ export type BackofficePaymentExternalPaymentDeps = {
     paidAt: Date
   }) => Promise<void>
   notifySale: (input: PurchaseConfirmedEventInput) => Promise<void>
+  /** E-mail do cliente da cobrança, para a notificação de venda identificar o comprador. */
+  findBuyerEmail: (clientId: string) => Promise<string | null>
   now?: () => Date
 }
 
@@ -80,9 +83,10 @@ export async function executeMarkBackofficePaymentPaidExternally(
     amountInCents,
     paidAt: new Date(externalPayment.paidAt),
   })
+  const buyerEmail = (await deps.findBuyerEmail(payment.clientId).catch(() => null)) ?? ""
   await deps.notifySale(
     buildChargeSale({
-      buyerEmail: "",
+      buyerEmail,
       paidAt: externalPayment.paidAt,
       saleId: payment.id,
       paymentId: payment.asaasPaymentId ?? payment.id,
@@ -131,10 +135,12 @@ async function prepareChargeForExternalPayment(
 
 /** Dependências de produção; imports dinâmicos mantêm fora do bundle da rota o que só a baixa usa. */
 export function createDefaultBackofficePaymentExternalPaymentDeps(
-  paymentRepo: BackofficePaymentExternalPaymentDeps["paymentRepo"]
+  paymentRepo: BackofficePaymentExternalPaymentDeps["paymentRepo"],
+  clientRepo: Pick<IBackofficeClientRepository, "findById">
 ): BackofficePaymentExternalPaymentDeps {
   return {
     paymentRepo,
+    findBuyerEmail: async (clientId) => (await clientRepo.findById(clientId))?.email ?? null,
     queryProviderStatus: async (query) => {
       const { resolvePaymentQueryProvider } = await import(
         "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"

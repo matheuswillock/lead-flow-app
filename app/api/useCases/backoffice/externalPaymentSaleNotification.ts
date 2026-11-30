@@ -68,6 +68,7 @@ export function buildChangeOrderSale(
   input: SaleBase & { asaasPaymentId: string; orderId: string; result: unknown }
 ): PurchaseConfirmedEventInput {
   const result = (input.result && typeof input.result === "object" ? input.result : {}) as {
+    chargeAmount?: unknown
     targetAmount?: unknown
     amount?: unknown
   }
@@ -77,7 +78,8 @@ export function buildChangeOrderSale(
     saleId: input.orderId,
     paymentId: input.asaasPaymentId,
     planName: "Alteração de assinatura",
-    amountCents: toAmountCents(result.targetAmount ?? result.amount),
+    // `applyPaidChangeOrder` devolve a ordem com `chargeAmount`; os outros nomes ficam de reserva.
+    amountCents: toAmountCents(result.chargeAmount ?? result.targetAmount ?? result.amount),
   }
 }
 

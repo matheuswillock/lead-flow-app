@@ -126,6 +126,7 @@ function makeRepository(overrides: Partial<Record<string, unknown>> = {}) {
       createdAt: new Date(),
     })),
     logEvent: mock(async () => {}),
+    recordEvent: mock(async () => {}),
     ...overrides,
   }
 }
@@ -838,7 +839,7 @@ describe("BackofficeSubscriptionChangeOrderUseCase.applyExternalPayment — baix
     const output = await useCase.applyExternalPayment(baseInput)
 
     expect(output.isValid).toBe(true)
-    expect(repository.logEvent).toHaveBeenCalledWith(
+    expect(repository.recordEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         changeOrderId: "order-1",
         changeType: "subscription_change_order_paid_externally",
@@ -846,6 +847,21 @@ describe("BackofficeSubscriptionChangeOrderUseCase.applyExternalPayment — baix
       })
     )
     expect(repository.applyChangeOrder).toHaveBeenCalledWith("order-1")
+  })
+
+  it("não aplica a ordem se a trilha da baixa externa não foi gravada (a baixa pode ser repetida)", async () => {
+    const repository = makeRepository({
+      findById: mock(async () => awaitingOrder()),
+      recordEvent: mock(async () => {
+        throw new Error("falha ao gravar o evento")
+      }),
+    })
+    const useCase = new BackofficeSubscriptionChangeOrderUseCase(repository as any)
+
+    const output = await useCase.applyExternalPayment(baseInput)
+
+    expect(output.isValid).toBe(false)
+    expect(repository.applyChangeOrder).not.toHaveBeenCalled()
   })
 
   it("recusa ordem já aplicada sem registrar nem reaplicar", async () => {
@@ -858,7 +874,7 @@ describe("BackofficeSubscriptionChangeOrderUseCase.applyExternalPayment — baix
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages[0]).toContain("já foi paga")
-    expect(repository.logEvent).not.toHaveBeenCalled()
+    expect(repository.recordEvent).not.toHaveBeenCalled()
     expect(repository.applyChangeOrder).not.toHaveBeenCalled()
   })
 

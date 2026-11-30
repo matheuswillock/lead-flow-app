@@ -463,7 +463,10 @@ export class BackofficeSubscriptionChangeOrderUseCase {
         return new Output(false, [], ["Fatura não encontrada"], null)
       }
 
-      await this.repository.logEvent({
+      // Trilha durável antes de aplicar: a fatura baixada só aparece na lista por este evento,
+      // e a cobrança Asaas já foi cancelada. Se a gravação falhar, nada é aplicado e a baixa
+      // pode ser repetida.
+      await this.repository.recordEvent({
         changeOrderId: order.id,
         changeType: CHANGE_ORDER_PAID_EXTERNALLY_EVENT,
         actorProfileId: input.externalPayment.operatorId || null,

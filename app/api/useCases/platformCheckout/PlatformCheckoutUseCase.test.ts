@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { describe, expect, it, mock } from "bun:test"
 import type { PlatformPurchase } from "@prisma/client"
 import { PlatformCheckoutUseCase } from "./PlatformCheckoutUseCase"
 import type {
@@ -362,5 +362,45 @@ describe("PlatformCheckoutUseCase.applyExternalPayment (baixa externa do backoff
     expect(canceled.errorMessages[0]).toContain("Apenas faturas pendentes")
     expect(missing.isValid).toBe(false)
     expect(repo.items.get(checkoutId)?.metadata).toEqual({ teamName: "Time A" })
+  })
+
+  it("recusa compra paga que não é de créditos de e-mail, mesmo com a baixa já gravada", async () => {
+    const { repo, useCase, checkoutId } = await seedPurchase("paid")
+    repo.items.set(checkoutId, { ...repo.items.get(checkoutId)!, metadata: { externalPayment } })
+
+    const output = await useCase.applyExternalPayment({
+      purchaseId: checkoutId,
+      asaasPaymentId: "pay_1",
+      account: "primary",
+      externalPayment,
+    })
+
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages[0]).toContain("já foi paga")
+  })
+
+  it("créditos de e-mail pagos com a baixa gravada, mas sem os créditos: repetir só reaplica os créditos", async () => {
+    const apply = mock(async () => ({ applied: true, alreadyApplied: false }))
+    mock.module("@/app/api/useCases/email/ApplyEmailCreditsPaidPurchaseUseCase", () => ({
+      applyEmailCreditsPaidPurchaseUseCase: { apply },
+    }))
+    const { repo, useCase, checkoutId } = await seedPurchase("paid")
+    repo.items.set(checkoutId, {
+      ...repo.items.get(checkoutId)!,
+      purchaseType: "email_credits",
+      productSlug: "email-credits-plus",
+      metadata: { externalPayment },
+    })
+
+    const output = await useCase.applyExternalPayment({
+      purchaseId: checkoutId,
+      asaasPaymentId: "pay_1",
+      account: "primary",
+      externalPayment,
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(repo.markPaidCalls).toBe(0)
   })
 })

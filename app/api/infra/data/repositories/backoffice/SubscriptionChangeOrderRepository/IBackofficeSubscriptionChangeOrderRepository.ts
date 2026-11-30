@@ -147,6 +147,8 @@ export interface IBackofficeSubscriptionChangeOrderRepository {
   applyFreeChangeOrder(id: string): Promise<BackofficeSubscriptionChangeOrderRecord | null>
   /** Timeline própria do módulo — nunca `logSubscriptionChange` (isolamento backoffice). */
   logEvent(data: LogSubscriptionChangeOrderEventData): Promise<void>
+  /** Grava o evento e deixa o erro subir: use quando a trilha é a única prova (ex.: baixa externa). */
+  recordEvent(data: LogSubscriptionChangeOrderEventData): Promise<void>
   /** Ordens `applied` do master com evento de baixa externa; o mais recente por ordem. */
   listExternallyPaidByMaster(masterProfileId: string): Promise<ExternallyPaidChangeOrderEvent[]>
 }

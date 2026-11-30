@@ -187,7 +187,10 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Decisão (2026-11-29):** quando a baixa externa efetiva uma compra, ela emite a mesma notificação que o webhook (`emitPurchaseConfirmedNotification`), com `provider` e `paymentMethod` `EXTERNAL`.
 - **Origens:** ação pendente, compra de plataforma, ordem de alteração, adesão (só quando a última parcela fecha a adesão), renovação (`subscription_renewal`) e cobrança avulsa. Nova origem `standalone_charge` ("Cobrança avulsa") para a cobrança avulsa do backoffice e para a cobrança Asaas sem assinatura.
 - **Duplicidade:** a chave de idempotência do notificador é `saleOrigin + paymentId`, e cada baixa só efetiva uma vez. Só emite quando a baixa deu certo.
-- **Limite:** a notificação da cobrança avulsa sai com `buyerEmail` vazio, porque a baixa não carrega o e-mail do cliente; o webhook de `BACKOFFICE_PAYMENT` hoje não notifica.
+- **E-mail do comprador (2026-11-30):** a cobrança avulsa busca o e-mail do cliente no cadastro (`findBuyerEmail`); se a busca falhar, a venda sai com e-mail vazio em vez de perder a notificação. O webhook de `BACKOFFICE_PAYMENT` hoje não notifica.
+- **Valor da ordem de alteração (2026-11-30):** a notificação usa `chargeAmount` (o que foi cobrado), com `targetAmount` e `amount` só como reserva.
+- **Trilha da ordem de alteração (2026-11-30):** o evento `CHANGE_ORDER_PAID_EXTERNALLY` é gravado com `recordEvent`, que propaga o erro; se a gravação falhar, a ordem não é aplicada.
+- **Reaplicação de créditos de e-mail (2026-11-30):** se a compra de créditos já está paga com a baixa gravada mas os créditos não foram aplicados, repetir a baixa só reaplica os créditos (idempotente). Outras compras pagas continuam recusadas.
 - **Status:** decidido em 2026-11-29; implementado na branch de integração.
 
 ## D21. Simulador de planos em somente leitura é só consulta
