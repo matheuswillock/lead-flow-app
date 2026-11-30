@@ -43,7 +43,9 @@ describe("resolveMemberProLossGraceUntil", () => {
     expect(resolveMemberProLossGraceUntil(new Date("2026-12-20T12:00:00.000Z")).toISOString()).toBe("2026-12-25T12:00:00.000Z")
   })
 
-  it("sem data de expiração vale a data da virada", () => {
-    expect(resolveMemberProLossGraceUntil(null)).toEqual(GRACE_ROLLOUT_UNTIL)
+  it("antes da virada (relógio de 2026-11-29) a regra normal vale: 5 dias depois da expiração", () => {
+    expect(
+      resolveMemberProLossGraceUntil(new Date("2026-09-01T12:00:00.000Z"), new Date("2026-11-29T12:00:00.000Z")).toISOString()
+    ).toBe("2026-09-06T12:00:00.000Z")
   })
 })

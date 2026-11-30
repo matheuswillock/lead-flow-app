@@ -171,7 +171,7 @@ describe("subscription-blocked billing grace policy", () => {
     expect(entry.reason).toBe(CENSUS_REASONS.allowedMemberPro)
   })
 
-  it("Member PRO expirado não é mais bloqueado (D30): vira carência e depois leitura, então nenhuma concessão em massa é necessária", () => {
+  it("inclui Member PRO expirado por política aprovada", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         memberPro: {
@@ -183,12 +183,13 @@ describe("subscription-blocked billing grace policy", () => {
       NOW
     )
 
-    expect(entry.decision).toBe("excluded")
-    expect(entry.reason).toMatch(/^allowed:/)
-    expect(entry.action).not.toBe("grant")
+    expect(entry.decision).toBe("included")
+    expect(entry.reason).toBe(CENSUS_REASONS.memberProExpired)
+    expect(entry.action).toBe("grant")
+    expect(entry.memberProExpiresAt).toBe("2026-10-01T00:00:00.000Z")
   })
 
-  it("Member PRO expirado fica de fora também quando a política não o incluiria", () => {
+  it("exclui Member PRO expirado quando a política não permite", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         memberPro: {
@@ -202,7 +203,7 @@ describe("subscription-blocked billing grace policy", () => {
     )
 
     expect(entry.decision).toBe("excluded")
-    expect(entry.reason).toMatch(/^allowed:/)
+    expect(entry.reason).toBe(CENSUS_REASONS.memberProExpired)
   })
 
   it("exclui master banido em ACCOUNT ou INDIVIDUAL", () => {

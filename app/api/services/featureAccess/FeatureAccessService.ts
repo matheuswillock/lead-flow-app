@@ -228,9 +228,18 @@ export class FeatureAccessService implements IFeatureAccessService {
     )
     // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (5 dias e depois só
     // leitura), a mesma que AccountAccessDecisionService aplica. Nenhum time fica pausado por isso.
+    // Só Member PRO que de fato expirou (um que não começou ou sem data nunca concedeu acesso) e só
+    // sem assinatura suspensa ou cancelada, que segue restrita como no decisor da conta.
+    const ownerSubscriptionStatus = ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null
+    const memberProExpiredAt = memberProExpiresAt ? new Date(memberProExpiresAt) : null
     const memberProLossGraceUntil =
-      memberProBlocked && !hasActiveMainSubscription
-        ? resolveMemberProLossGraceUntil(memberProExpiresAt ? new Date(memberProExpiresAt) : null, now)
+      memberProBlocked &&
+      !hasActiveMainSubscription &&
+      memberProExpiredAt !== null &&
+      memberProExpiredAt.getTime() <= now.getTime() &&
+      ownerSubscriptionStatus !== "suspended" &&
+      ownerSubscriptionStatus !== "canceled"
+        ? resolveMemberProLossGraceUntil(memberProExpiredAt, now)
         : null
     const dynamicGraceUntil =
       dueDateGraceUntil && memberProLossGraceUntil

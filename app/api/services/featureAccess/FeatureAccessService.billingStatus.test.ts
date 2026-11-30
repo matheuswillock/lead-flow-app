@@ -436,7 +436,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       accessStartsAt: null,
       accessExpiresAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000).toISOString(),
     }
-    repository.ownerSubscriptionStatus = "suspended"
+    repository.ownerSubscriptionStatus = "past_due"
 
     const access = await service.resolveAllowedSlugs({
       profileId: PROFILE_ID,
@@ -448,13 +448,49 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.slugs).toContain("crm")
   })
 
+  it("Member PRO expirado com assinatura suspensa ou cancelada segue bloqueado (decisão do dono pendente)", async () => {
+    for (const status of ["suspended", "canceled"] as const) {
+      repository.ownerUserTypeAssignment = {
+        slug: "member_pro",
+        accessStartsAt: null,
+        accessExpiresAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000).toISOString(),
+      }
+      repository.ownerSubscriptionStatus = status
+
+      const access = await service.resolveAllowedSlugs({
+        profileId: PROFILE_ID,
+        managerId: MANAGER_ID,
+        activeTeamId: TEAM_ID,
+      })
+
+      expect(access.slugs, status).toEqual([])
+    }
+  })
+
+  it("Member PRO que ainda não começou não ganha carência: segue bloqueado", async () => {
+    repository.ownerUserTypeAssignment = {
+      slug: "member_pro",
+      accessStartsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1_000).toISOString(),
+      accessExpiresAt: new Date(Date.now() + 110 * 24 * 60 * 60 * 1_000).toISOString(),
+    }
+    repository.ownerSubscriptionStatus = "suspended"
+
+    const access = await service.resolveAllowedSlugs({
+      profileId: PROFILE_ID,
+      managerId: MANAGER_ID,
+      activeTeamId: TEAM_ID,
+    })
+
+    expect(access.slugs).toEqual([])
+  })
+
   it("Member PRO recém-expirado: carência de 5 dias em acesso completo, só o CRM", async () => {
     repository.ownerUserTypeAssignment = {
       slug: "member_pro",
       accessStartsAt: null,
       accessExpiresAt: new Date(Date.now() - 1_000).toISOString(),
     }
-    repository.ownerSubscriptionStatus = "suspended"
+    repository.ownerSubscriptionStatus = "past_due"
 
     const access = await service.resolveAllowedSlugs({
       profileId: PROFILE_ID,

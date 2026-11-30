@@ -29,10 +29,10 @@ export function resolveBillingGraceUntil(
 
 /**
  * Carência de quem perdeu o Member PRO: mesma regra do atraso (5 dias depois da expiração, ao
- * menos até o fim da virada). Sem data de expiração conhecida vale a data da virada. Depois da
- * carência a conta fica em somente leitura, nunca em acesso pausado.
+ * menos até o fim da virada). Só vale para Member PRO que de fato expirou: quem chama confere que
+ * a expiração já passou (um que não começou ou sem data nunca concedeu acesso). Depois da carência
+ * a conta fica em somente leitura, nunca em acesso pausado.
  */
-export function resolveMemberProLossGraceUntil(accessExpiresAt: Date | null | undefined, now: Date = new Date()): Date {
-  if (!accessExpiresAt) return GRACE_ROLLOUT_UNTIL
+export function resolveMemberProLossGraceUntil(accessExpiresAt: Date, now: Date = new Date()): Date {
   return applyGraceRollout(new Date(accessExpiresAt.getTime() + BILLING_GRACE_DAYS * DAY_MS), now)
 }

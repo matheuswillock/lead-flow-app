@@ -91,9 +91,17 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "") && !dueDateIsPast
 
     // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (carência de 5 dias e
-    // depois somente leitura). Nenhum time fica em acesso pausado por perder o Member PRO.
+    // depois somente leitura). "Perdeu" é Member PRO que de fato expirou: um que ainda não começou
+    // ou sem data de expiração nunca concedeu acesso e segue restrito. Assinatura suspensa ou
+    // cancelada também segue restrita (decisão do dono pendente para esses casos).
     if (account.memberProBlocked && !hasValidPaidSubscription) {
-      return decideGracePeriod(resolveMemberProLossGraceUntil(account.memberProAccessExpiresAt, now), now)
+      const expiresAt = account.memberProAccessExpiresAt
+      const memberProExpired = expiresAt != null && expiresAt.getTime() <= now.getTime()
+      const status = account.subscriptionStatus
+      if (!memberProExpired || status === "suspended" || status === "canceled") {
+        return { state: "restricted", reason: "past_due" }
+      }
+      return decideGracePeriod(resolveMemberProLossGraceUntil(expiresAt, now), now)
     }
 
     // Assinatura ativa com vencimento já passado que a rotina de atraso ainda não marcou como

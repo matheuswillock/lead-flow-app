@@ -89,7 +89,7 @@ describe("AccountAccessDecisionService", () => {
     const service = new AccountAccessDecisionService()
     const lostMemberPro = {
       billingOwnerId: "owner-1",
-      subscriptionStatus: null,
+      subscriptionStatus: null as string | null,
       hasPermanentSubscription: false,
       memberProActive: false,
       memberProBlocked: true,
@@ -200,12 +200,50 @@ describe("AccountAccessDecisionService", () => {
         hasPermanentSubscription: false,
         memberProActive: false,
         memberProBlocked: true,
+        memberProAccessExpiresAt: new Date("2026-09-01T12:00:00.000Z"),
         isBanned: false,
       },
       new Date("2026-12-10T12:00:00.000Z")
     )
 
     expect(decision).toMatchObject({ state: "read_only", reason: "past_due" })
+  })
+
+  describe("Member PRO que não concedeu acesso, ou assinatura suspensa/cancelada, seguem restritos (achados da revisão de segurança)", () => {
+    const service = new AccountAccessDecisionService()
+    const base = {
+      billingOwnerId: "owner-1",
+      subscriptionStatus: null,
+      hasPermanentSubscription: false,
+      memberProActive: false,
+      memberProBlocked: true,
+      isBanned: false,
+    }
+    const now = new Date("2026-12-01T12:00:00.000Z")
+
+    it("Member PRO que ainda não começou (expira no futuro) não ganha carência", () => {
+      expect(
+        service.decide({ ...base, memberProAccessExpiresAt: new Date("2027-03-01T12:00:00.000Z") }, now)
+      ).toEqual({ state: "restricted", reason: "past_due" })
+    })
+
+    it("Member PRO sem data de expiração não ganha carência", () => {
+      expect(service.decide({ ...base, memberProAccessExpiresAt: null }, now)).toEqual({
+        state: "restricted",
+        reason: "past_due",
+      })
+    })
+
+    it("Member PRO expirado com assinatura suspensa ou cancelada segue restrito", () => {
+      for (const subscriptionStatus of ["suspended", "canceled"]) {
+        expect(
+          service.decide(
+            { ...base, subscriptionStatus, memberProAccessExpiresAt: new Date("2026-09-01T12:00:00.000Z") },
+            now
+          )
+        ).toMatchObject({ state: "restricted" })
+      }
+    })
   })
 
   it("carência de cobrança (vencida há menos de 5 dias) libera o acesso e informa até quando", () => {
