@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
-import { getReadOnlyHomeHref, isReadOnlyAllowedPath } from "./accountAccessReadOnly"
+import {
+  getReadOnlyHomeHref,
+  getReadOnlyWriteEntryRedirectHref,
+  isReadOnlyAllowedPath,
+} from "./accountAccessReadOnly"
 
 const hasOnlyCrmAndWallet = (slug: string) =>
   slug === FEATURE_SLUGS.CRM || slug === FEATURE_SLUGS.CRM_WALLET
@@ -54,5 +58,55 @@ describe("isReadOnlyAllowedPath", () => {
 describe("getReadOnlyHomeHref", () => {
   test("leva para o CRM da conta", () => {
     expect(getReadOnlyHomeHref("conta-1")).toBe("/conta-1/crm")
+  })
+})
+
+describe("getReadOnlyWriteEntryRedirectHref", () => {
+  const redirects: Array<[string, string, string]> = [
+    ["/conta-1/forms/new", "", "/conta-1/forms"],
+    ["/conta-1/forms/new", "?template=lead", "/conta-1/forms"],
+    ["/conta-1/forms/new", "?preview=1", "/conta-1/forms"],
+    ["/conta-1/forms/form-9", "", "/conta-1/forms"],
+    ["/conta-1/forms/form-9/", "?preview=0", "/conta-1/forms"],
+    ["/conta-1/landing-pages/new", "", "/conta-1/landing-pages"],
+    ["/conta-1/landing-pages/new", "?edit=lp-3", "/conta-1/landing-pages"],
+    ["/conta-1/email/templates/new", "", "/conta-1/email/templates"],
+    ["/conta-1/email/templates/tpl-5", "", "/conta-1/email/templates"],
+    ["/conta-1/integrations/webhooks/inbound/new", "?from_name=Meta", "/conta-1/integrations/webhooks/inbound"],
+    ["/conta-1/integrations/webhooks/outbound/new", "", "/conta-1/integrations/webhooks/outbound"],
+  ]
+
+  test.each(redirects)("fecha a entrada de escrita %s%s", (pathname, query, expected) => {
+    expect(getReadOnlyWriteEntryRedirectHref(pathname, new URLSearchParams(query))).toBe(expected)
+  })
+
+  const stayOpen: Array<[string, string]> = [
+    ["/conta-1/forms", ""],
+    ["/conta-1/forms/form-9", "?preview=1"],
+    ["/conta-1/landing-pages", ""],
+    // O listing ignora ?edit=; só /landing-pages/new abre o wizard.
+    ["/conta-1/landing-pages", "?edit=lp-3"],
+    ["/conta-1/landing-pages/analytics", "?landingPageId=lp-3"],
+    ["/conta-1/email/templates", ""],
+    ["/conta-1/email/campanhas", ""],
+    ["/conta-1/integrations/webhooks", ""],
+    ["/conta-1/integrations/webhooks/inbound", ""],
+    ["/conta-1/integrations/webhooks/inbound/wh-1", ""],
+    ["/conta-1/integrations/webhooks/outbound/wh-1", ""],
+    ["/conta-1/integrations/webhooks/generic", ""],
+    ["/conta-1/crm", ""],
+    ["/pagamento/conta-1", ""],
+  ]
+
+  test.each(stayOpen)("mantém aberta a consulta %s%s", (pathname, query) => {
+    expect(getReadOnlyWriteEntryRedirectHref(pathname, new URLSearchParams(query))).toBeNull()
+  })
+
+  test("aceita rota sem query e entradas vazias", () => {
+    expect(getReadOnlyWriteEntryRedirectHref("/conta-1/forms/new")).toBe("/conta-1/forms")
+    expect(getReadOnlyWriteEntryRedirectHref("/conta-1/forms/form-9", null)).toBe("/conta-1/forms")
+    expect(getReadOnlyWriteEntryRedirectHref("")).toBeNull()
+    expect(getReadOnlyWriteEntryRedirectHref(null)).toBeNull()
+    expect(getReadOnlyWriteEntryRedirectHref("/conta-1")).toBeNull()
   })
 })

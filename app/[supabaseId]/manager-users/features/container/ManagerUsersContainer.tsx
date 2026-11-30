@@ -53,7 +53,8 @@ export function ManagerUsersContainer({
   const canCreateUser = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
   // Editar, remover e reenviar acesso seguem a mesma regra de criar: master ou manager com delegação.
   const canDeleteUser = canCreateUser;
-  const canManagePendingPayments = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
+  // Só o master paga o usuário pendente; o gerente que o criou recebe a confirmação de que o link foi ao master.
+  const canManagePendingPayments = resolvedIsMaster;
   const { hasAvailableUserSlot } = useBillingSlots(supabaseId, resolvedIsMaster);
   const [isDeletePendingDialogOpen, setIsDeletePendingDialogOpen] = useState(false);
   // Usuário aberto no painel lateral (clique na linha).

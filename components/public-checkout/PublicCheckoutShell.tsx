@@ -3,9 +3,10 @@
 import type { ReactNode } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowLeft, Moon, ShieldCheck, Sun } from "lucide-react"
+import { ArrowLeft, LogOut, Moon, ShieldCheck, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
+import { signout } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { getProviderBranding, type CheckoutPaymentProvider } from "./providerBranding"
@@ -16,6 +17,7 @@ export function PublicCheckoutShell({
   issuedValue,
   provider,
   variant = "default",
+  showSignOut = false,
 }: {
   children: ReactNode
   issuedLabel?: string
@@ -24,6 +26,8 @@ export function PublicCheckoutShell({
   provider?: CheckoutPaymentProvider | null
   /** `light`: barra de topo discreta com marca e link para o site, no lugar da faixa laranja. */
   variant?: "default" | "light"
+  /** Só o checkout logado (add-on) liga: mostra "Sair" no cabeçalho `light`. Os públicos não têm sessão. */
+  showSignOut?: boolean
 }) {
   const { theme, setTheme } = useTheme()
   const branding = provider === null ? null : getProviderBranding(provider)
@@ -47,14 +51,29 @@ export function PublicCheckoutShell({
                   Corretor Studio
                 </span>
               </Link>
-              <Link
-                href="/"
-                aria-label="Voltar ao site"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                <span className="hidden sm:inline">Voltar ao site</span>
-              </Link>
+              <div className="flex items-center gap-1">
+                <Link
+                  href="/"
+                  aria-label="Voltar ao site"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ArrowLeft className="size-4" aria-hidden />
+                  <span className="hidden sm:inline">Voltar ao site</span>
+                </Link>
+                {showSignOut ? (
+                  <form action={signout}>
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground hover:text-foreground max-lg:min-h-11"
+                    >
+                      <LogOut data-icon="inline-start" aria-hidden />
+                      Sair
+                    </Button>
+                  </form>
+                ) : null}
+              </div>
             </div>
           </header>
         ) : (

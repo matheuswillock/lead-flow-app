@@ -7,6 +7,12 @@ import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types
 import { createRoutedProviderCharge } from "@/lib/payment-provider/routed-charge"
 import { IBackofficePaymentRepository } from "../../infra/data/repositories/backoffice/PaymentRepository/IBackofficePaymentRepository"
 import { IBackofficeClientRepository } from "../../infra/data/repositories/backoffice/ClientRepository/IBackofficeClientRepository"
+import type { BackofficeAuditActor, BackofficeExternalPaymentInput } from "./IBackofficePlatformUsersUseCase"
+import {
+  createDefaultBackofficePaymentExternalPaymentDeps,
+  executeMarkBackofficePaymentPaidExternally,
+  type BackofficePaymentExternalPaymentDeps,
+} from "./markBackofficePaymentExternally"
 
 export interface CreatePaymentInput {
   clientId: string
@@ -36,7 +42,11 @@ export class BackofficePaymentUseCase {
     private clientRepo: IBackofficeClientRepository,
     private charge: typeof createRoutedProviderCharge = createRoutedProviderCharge,
     private assertCardAllowed: (billingType: string) => Promise<void> = (billingType) =>
-      assertBillingTypeAllowed(billingType)
+      assertBillingTypeAllowed(billingType),
+    private externalPaymentDeps: BackofficePaymentExternalPaymentDeps = createDefaultBackofficePaymentExternalPaymentDeps(
+      paymentRepo,
+      clientRepo
+    )
   ) {}
 
   async createPayment(data: CreatePaymentInput, createdByProfileId: string): Promise<Output> {
@@ -164,6 +174,19 @@ export class BackofficePaymentUseCase {
     } catch (error) {
       console.error("[BackofficePaymentUseCase][getPaymentById]", error)
       return new Output(false, [], ["Erro ao buscar cobrança"], null)
+    }
+  }
+
+  async markPaymentPaidExternally(
+    id: string,
+    input: BackofficeExternalPaymentInput,
+    actor: BackofficeAuditActor
+  ): Promise<Output> {
+    try {
+      return await executeMarkBackofficePaymentPaidExternally(id, input, actor, this.externalPaymentDeps)
+    } catch (error) {
+      console.error("[BackofficePaymentUseCase][markPaymentPaidExternally]", { id, error })
+      return failure("Erro ao marcar a cobrança como paga externamente")
     }
   }
 }

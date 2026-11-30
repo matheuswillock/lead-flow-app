@@ -813,6 +813,7 @@ enum PendingActionType {
   add_user
   transfer_team
   update_subscription_credits
+  upgrade_subscription_cycle
 
   @@map("pending_action_type")
 }
@@ -1263,6 +1264,7 @@ model Profile {
   createdBackofficeUsers                   BackofficeUser[]                             @relation("BackofficeUserCreator")
   createdBackofficeClients                 BackofficeClient[]                           @relation("BackofficeClientCreator")
   createdBackofficePayments                BackofficePayment[]                          @relation("BackofficePaymentCreator")
+  invoiceExternalPayments                  InvoiceExternalPayment[]
   createdBackofficeLeads                   BackofficeLead[]                             @relation("BackofficeLeadCreator")
   createdBackofficeContracts               BackofficeContract[]                         @relation("BackofficeContractCreator")
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
@@ -1806,6 +1808,32 @@ model BillingAccessGrace {
   @@map("billing_access_graces")
 }
 
+/// Baixa externa de uma cobrança do Asaas sem registro local (ex.: renovação recorrente da
+/// assinatura). Guarda a baixa e o retrato da fatura, porque a cobrança é cancelada no Asaas.
+model InvoiceExternalPayment {
+  id             String       @id @default(uuid()) @db.Uuid
+  profileId      String       @map("profile_id") @db.Uuid
+  asaasPaymentId String       @map("asaas_payment_id") @db.Text
+  asaasAccount   AsaasAccount @default(primary) @map("asaas_account")
+  reference      String       @db.Text
+  proofUrl       String?      @map("proof_url") @db.Text
+  operatorId     String       @map("operator_id") @db.Text
+  paidAt         DateTime     @map("paid_at") @db.Timestamptz(6)
+  /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).
+  amount         Decimal      @db.Decimal(12, 2)
+  dueDate        DateTime?    @map("due_date") @db.Timestamptz(6)
+  description    String?      @db.Text
+  /// Id da assinatura recorrente do Asaas, quando a cobrança era uma renovação.
+  asaasSubscriptionId String? @map("asaas_subscription_id") @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([asaasPaymentId, asaasAccount], map: "invoice_external_payments_asaas_payment_account_key")
+  @@index([profileId], map: "invoice_external_payments_profile_idx")
+  @@map("invoice_external_payments")
+}
+
 /// Ledger próprio para regularização de uma assinatura em atraso.
 /// Não reutiliza PlatformPurchase, feature_addon ou email_credits.
 model BillingGracePayment {
@@ -2024,6 +2052,8 @@ model BackofficePayment {
   pixQrCode          String?      @map("pixQrCode") @db.Text
   pixPayload         String?      @map("pixPayload") @db.Text
   createdByProfileId String?      @map("createdByProfileId") @db.Uuid
+  // Baixa externa feita pelo backoffice: { reference, proofUrl, operatorId, paidAt }.
+  externalPayment    Json?        @map("externalPayment")
   createdAt          DateTime     @default(now()) @map("createdAt") @db.Timestamptz(6)
   updatedAt          DateTime     @default(now()) @map("updatedAt") @db.Timestamptz(6)
 

@@ -126,6 +126,7 @@ function makeRepository(overrides: Partial<Record<string, unknown>> = {}) {
       createdAt: new Date(),
     })),
     logEvent: mock(async () => {}),
+    recordEvent: mock(async () => {}),
     ...overrides,
   }
 }
@@ -811,6 +812,86 @@ describe("BackofficeSubscriptionChangeOrderUseCase.applyPaidChangeOrder — G3",
     })
 
     expect(output.isValid).toBe(false)
+  })
+})
+
+describe("BackofficeSubscriptionChangeOrderUseCase.applyExternalPayment — baixa externa", () => {
+  const externalPayment = {
+    reference: "TED-77",
+    proofUrl: null,
+    operatorId: ACTOR_PROFILE_ID,
+    paidAt: "2026-11-27T16:00:00.000Z",
+  }
+  const baseInput = {
+    orderId: "order-1",
+    masterProfileId: MASTER_ID,
+    asaasPaymentId: "pay_new_1",
+    account: "primary" as const,
+    externalPayment,
+  }
+  const awaitingOrder = (overrides: Partial<Record<string, unknown>> = {}) =>
+    makeDraftOrder({ status: "awaiting_payment", asaasPaymentId: "pay_new_1", ...overrides })
+
+  it("registra o evento de baixa externa e aplica a ordem pelo mesmo caminho do webhook", async () => {
+    const repository = makeRepository({ findById: mock(async () => awaitingOrder()) })
+    const useCase = new BackofficeSubscriptionChangeOrderUseCase(repository as any)
+
+    const output = await useCase.applyExternalPayment(baseInput)
+
+    expect(output.isValid).toBe(true)
+    expect(repository.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        changeOrderId: "order-1",
+        changeType: "subscription_change_order_paid_externally",
+        payload: { asaasPaymentId: "pay_new_1", externalPayment },
+      })
+    )
+    expect(repository.applyChangeOrder).toHaveBeenCalledWith("order-1")
+  })
+
+  it("não aplica a ordem se a trilha da baixa externa não foi gravada (a baixa pode ser repetida)", async () => {
+    const repository = makeRepository({
+      findById: mock(async () => awaitingOrder()),
+      recordEvent: mock(async () => {
+        throw new Error("falha ao gravar o evento")
+      }),
+    })
+    const useCase = new BackofficeSubscriptionChangeOrderUseCase(repository as any)
+
+    const output = await useCase.applyExternalPayment(baseInput)
+
+    expect(output.isValid).toBe(false)
+    expect(repository.applyChangeOrder).not.toHaveBeenCalled()
+  })
+
+  it("recusa ordem já aplicada sem registrar nem reaplicar", async () => {
+    const repository = makeRepository({
+      findById: mock(async () => awaitingOrder({ status: "applied" })),
+    })
+    const useCase = new BackofficeSubscriptionChangeOrderUseCase(repository as any)
+
+    const output = await useCase.applyExternalPayment(baseInput)
+
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages[0]).toContain("já foi paga")
+    expect(repository.recordEvent).not.toHaveBeenCalled()
+    expect(repository.applyChangeOrder).not.toHaveBeenCalled()
+  })
+
+  it("recusa ordem em draft, de outro master ou de outra cobrança", async () => {
+    for (const order of [
+      awaitingOrder({ status: "draft" }),
+      awaitingOrder({ masterProfileId: "outro-master" }),
+      awaitingOrder({ asaasPaymentId: "pay_outra" }),
+    ]) {
+      const repository = makeRepository({ findById: mock(async () => order) })
+      const useCase = new BackofficeSubscriptionChangeOrderUseCase(repository as any)
+
+      const output = await useCase.applyExternalPayment(baseInput)
+
+      expect(output.isValid).toBe(false)
+      expect(repository.applyChangeOrder).not.toHaveBeenCalled()
+    }
   })
 })
 

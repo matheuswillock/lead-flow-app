@@ -1,6 +1,6 @@
 # SPEC de frontend: assinaturas e add-ons
 
-**Estado em 2026-11-26:** T1 e T2 (backoffice), T7 e T8 (regularização do master) entregues na `develop`; T3 e T4 parciais; T5 e T6 não iniciadas. Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
+**Estado em 2026-11-29:** T1, T2, T4, T5 e T6 (backoffice e assinatura) e T7 e T8 (regularização do master) entregues na `develop` (PRs #1442, #1443 e #1446 em 2026-11-29); T3 parcial. A branch de integração amplia T4 (guard em todas as telas, simulador em consulta, entradas por URL fechadas) e T5 (todas as origens de fatura). Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
 **Backend relacionado:** [spec-backend.md](spec-backend.md)
 **Notas de implementação e gates:** [02-frontend.md](02-frontend.md)
 **Decisões:** [05-decisoes.md](05-decisoes.md) · **Progresso:** [04-progresso.md](04-progresso.md)
@@ -16,9 +16,9 @@ Regra de processo: toda tela passa pelo briefing `impeccable shape` antes do JSX
 | T1. Badge de acesso | Backoffice, detalhe do cliente | Implementada e mergeada (PR #1381) |
 | T2. Cancelar fatura | Backoffice, aba Faturas | Implementada e mergeada (PR #1381) |
 | T3. Pagamento de add-on com cartão | Checkout de add-on | Parcial: checkout oferece cartão com a chave pública do AbacatePay. Tokenização real não verificada |
-| T4. Indicador de modo leitura | Shell do Corretor Studio | Parcial: `ReadOnlyAccessBanner` no shell. Faltam botões de escrita desabilitados com explicação |
-| T5. Marcar como paga externamente | Backoffice, aba Faturas | Não iniciada |
-| T6. Página de assinatura | Corretor Studio, assinatura | Não iniciada |
+| T4. Indicador de modo leitura | Shell do Corretor Studio | Entregue (PR #1446): banner e `ReadOnlyActionGuard` em 16 arquivos. Cobertura ampliada na integração |
+| T5. Marcar como paga externamente | Backoffice, aba Faturas | Entregue (PR #1442) para ação pendente; todas as origens na integração |
+| T6. Página de assinatura | Corretor Studio, assinatura | Entregue (PR #1443): "Acesso restrito" e menu só para master e delegado |
 | T7. Botão "Regularizar assinatura" | Painel "Acesso não liberado" | Implementada (D18) |
 | T8. Checkout em tela própria e confirmação | `/pagamento/[supabaseId]` e `/addon-checkout/[pendingActionId]` | Implementada (D15, D16 e D17) |
 
@@ -97,7 +97,7 @@ Regra de processo: toda tela passa pelo briefing `impeccable shape` antes do JSX
 - Aparece só quando o `mode` retornado por `FeatureAccessService` for `read_only`.
 - Botões de escrita ficam desabilitados, com explicação ao passar o cursor ou focar.
 
-**Estado de implementação (2026-11-26):** parcial. `ReadOnlyAccessBanner` (`app/[supabaseId]/components/ReadOnlyAccessBanner.tsx`) já aparece no shell quando a decisão de acesso é `read_only`, com o botão de regularizar para o master; ele lê `accountAccessDecision`, não o campo `mode` da A1. Falta desabilitar botões de escrita com explicação.
+**Estado de implementação (2026-11-29):** entregue na `develop` (PR #1446). `ReadOnlyAccessBanner` aparece no shell em `read_only`, com o botão de regularizar para o master; ele lê `accountAccessDecision`, não o campo `mode` da A1. `ReadOnlyActionGuard` desabilita os botões de escrita com explicação em 16 arquivos. A branch de integração estende o guard a todas as telas acessíveis em leitura, faz o simulador mostrar só o resumo salvo (D21) e redireciona as entradas de escrita por URL para a lista (D22). Nada disso foi visto renderizado.
 
 **Pendências:** briefing e implementação dos botões desabilitados, teste de navegação e revisão `impeccable`. Fase G.
 
@@ -113,7 +113,7 @@ Regra de processo: toda tela passa pelo briefing `impeccable shape` antes do JSX
 
 **Regras:** só para fatura pendente. Não reaproveita o waive.
 
-**Estado de implementação:** não iniciada. O ponto de entrada existe: o item de menu "Confirmar recebimento em dinheiro" está em `app/backoffice/(app)/clients/[masterId]/invoices/[invoiceId]/features/container/BackofficeClientInvoiceDetailsContainer.tsx` (linha 354) e hoje não grava a baixa externa.
+**Estado de implementação (2026-11-29):** entregue na `develop` (PR #1442): `BackofficeExternalPaymentDialog.tsx`, ação no menu da aba Faturas e no detalhe da fatura; o item morto "Confirmar recebimento em dinheiro" saiu do código. Na `develop` só vale para fatura de ação pendente. A branch de integração estende a baixa a todas as origens, inclusive a cobrança avulsa em `/backoffice/payments` (D19). Diálogo nunca visto renderizado.
 
 ## T6. Página de assinatura
 
@@ -124,7 +124,7 @@ Regra de processo: toda tela passa pelo briefing `impeccable shape` antes do JSX
 - Para os demais, a página não aparece no menu e uma tentativa direta mostra mensagem de acesso restrito.
 - A API também nega a esses usuários (R6, ver [spec-backend.md](spec-backend.md)).
 
-**Estado de implementação:** não iniciada. Nenhuma rota de `app/api/v1/subscription-management/` nem o `SubscriptionContainer.tsx` usa `hasDelegatedTeamManagementAccess` (`git grep` em `HEAD`, 2026-11-26).
+**Estado de implementação (2026-11-29):** entregue na `develop` (PR #1443): as rotas de `app/api/v1/subscription-management/` passam pelo guard `requireSubscriptionManagementAccess` (`hasDelegatedTeamManagementAccess`), `SubscriptionContainer.tsx` mostra "Acesso restrito" e o menu só lista "Assinatura" para master e delegado. A interface não foi vista renderizada.
 
 ## T7. Botão "Regularizar assinatura" no painel "Acesso não liberado"
 

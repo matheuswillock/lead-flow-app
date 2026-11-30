@@ -153,7 +153,7 @@ export function TemplateCard({
 
   const showSubmitButton =
     !readOnly && templateApprovalRequired && !isPublished && !isPending && (isDraft || isRejectedStatus)
-  const showApproveReject = isManager && isPending
+  const showApproveReject = !readOnly && isManager && isPending
   const showMutationMenu = !readOnly
 
   return (

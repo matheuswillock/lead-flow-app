@@ -36,6 +36,7 @@ import { useTeamContext } from '@/app/context/TeamContext'
 import { isManagerLikeRole } from '@/lib/roles'
 import { useWhatsAppSettingsContext } from '../context/WhatsAppSettingsContext'
 import type { WhatsAppConnectionStatus, WhatsAppUsage } from '../context/WhatsAppSettingsTypes'
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard'
 
 const STATUS_LABELS: Record<WhatsAppConnectionStatus, string> = {
   PENDING: 'Pendente',
@@ -183,25 +184,28 @@ export function ConnectionCard() {
             </div>
             {canManageInfrastructure ? (
               <div className="flex flex-col items-center gap-3">
-                <Button onClick={() => void connect()} disabled={isConnecting}>
-                  {isConnecting ? <RefreshCw className="animate-spin" /> : <PlugZap />}
-                  {isConnecting ? 'Conectando...' : 'Conectar WhatsApp'}
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button onClick={() => void connect()} disabled={isConnecting}>
+                    {isConnecting ? <RefreshCw className="animate-spin" /> : <PlugZap />}
+                    {isConnecting ? 'Conectando...' : 'Conectar WhatsApp'}
+                  </Button>
+                </ReadOnlyActionGuard>
                 {isTeamMaster && reusableNumbers.length > 0 ? (
                   <div className="flex flex-col gap-2">
                     <p className="text-xs text-muted-foreground">Ou reutilize um número já conectado:</p>
                     {reusableNumbers.map((item) => (
-                      <Button
-                        key={item.teamId}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isConnecting || isLoadingReusableNumbers}
-                        onClick={() => void connect(item.teamId)}
-                      >
-                        <Phone />
-                        Usar número do time {item.teamName} ({item.phoneNumber})
-                      </Button>
+                      <ReadOnlyActionGuard key={item.teamId}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isConnecting || isLoadingReusableNumbers}
+                          onClick={() => void connect(item.teamId)}
+                        >
+                          <Phone />
+                          Usar número do time {item.teamName} ({item.phoneNumber})
+                        </Button>
+                      </ReadOnlyActionGuard>
                     ))}
                   </div>
                 ) : null}
@@ -321,49 +325,57 @@ export function ConnectionCard() {
             {canManageInfrastructure ? (
             <div className="flex flex-wrap gap-2">
               {config.status === 'CONNECTED' && canManageInfrastructure ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isSyncingContacts}
-                  onClick={() => void syncPhoneContacts()}
-                >
-                  <RefreshCw className={cn(isSyncingContacts && 'animate-spin')} data-icon="inline-start" />
-                  {isSyncingContacts ? 'Sincronizando...' : 'Sincronizar contatos do celular'}
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSyncingContacts}
+                    onClick={() => void syncPhoneContacts()}
+                  >
+                    <RefreshCw className={cn(isSyncingContacts && 'animate-spin')} data-icon="inline-start" />
+                    {isSyncingContacts ? 'Sincronizando...' : 'Sincronizar contatos do celular'}
+                  </Button>
+                </ReadOnlyActionGuard>
               ) : null}
               {showReconnectActions ? (
                 showQrCode ? (
-                  <Button
-                    variant={reconnectButtonVariant}
-                    size="sm"
-                    onClick={() => void reconnect()}
-                    disabled={isReconnecting}
-                  >
-                    <RefreshCw className={cn(isReconnecting && 'animate-spin')} data-icon="inline-start" />
-                    {isReconnecting ? 'Atualizando...' : 'Atualizar QR Code'}
-                  </Button>
+                  <ReadOnlyActionGuard>
+                    <Button
+                      variant={reconnectButtonVariant}
+                      size="sm"
+                      onClick={() => void reconnect()}
+                      disabled={isReconnecting}
+                    >
+                      <RefreshCw className={cn(isReconnecting && 'animate-spin')} data-icon="inline-start" />
+                      {isReconnecting ? 'Atualizando...' : 'Atualizar QR Code'}
+                    </Button>
+                  </ReadOnlyActionGuard>
                 ) : (
-                  <Button
-                    variant={reconnectButtonVariant}
-                    size="sm"
-                    onClick={() => void reconnect()}
-                    disabled={isReconnecting}
-                  >
-                    <RefreshCw className={cn(isReconnecting && 'animate-spin')} data-icon="inline-start" />
-                    {isReconnecting ? 'Reconectando...' : 'Reconectar'}
-                  </Button>
+                  <ReadOnlyActionGuard>
+                    <Button
+                      variant={reconnectButtonVariant}
+                      size="sm"
+                      onClick={() => void reconnect()}
+                      disabled={isReconnecting}
+                    >
+                      <RefreshCw className={cn(isReconnecting && 'animate-spin')} data-icon="inline-start" />
+                      {isReconnecting ? 'Reconectando...' : 'Reconectar'}
+                    </Button>
+                  </ReadOnlyActionGuard>
                 )
               ) : null}
 
               {config.status === 'CONNECTED' ? (
                 <AlertDialog open={purgeDialogOpen} onOpenChange={setPurgeDialogOpen}>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" disabled={isPurgingConversations}>
-                      <Trash2 data-icon="inline-start" />
-                      {isPurgingConversations ? 'Zerando...' : 'Zerar conversas'}
-                    </Button>
-                  </AlertDialogTrigger>
+                  <ReadOnlyActionGuard>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" size="sm" disabled={isPurgingConversations}>
+                        <Trash2 data-icon="inline-start" />
+                        {isPurgingConversations ? 'Zerando...' : 'Zerar conversas'}
+                      </Button>
+                    </AlertDialogTrigger>
+                  </ReadOnlyActionGuard>
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Zerar conversas do time</AlertDialogTitle>
@@ -389,12 +401,14 @@ export function ConnectionCard() {
 
               {config.status !== 'DISCONNECTED' ? (
               <AlertDialog open={disconnectDialogOpen} onOpenChange={setDisconnectDialogOpen}>
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm" disabled={isDisconnecting}>
-                    <WifiOff data-icon="inline-start" />
-                    {isDisconnecting ? 'Desconectando...' : 'Desconectar'}
-                  </Button>
-                </AlertDialogTrigger>
+                <ReadOnlyActionGuard>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm" disabled={isDisconnecting}>
+                      <WifiOff data-icon="inline-start" />
+                      {isDisconnecting ? 'Desconectando...' : 'Desconectar'}
+                    </Button>
+                  </AlertDialogTrigger>
+                </ReadOnlyActionGuard>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Desconectar WhatsApp</AlertDialogTitle>

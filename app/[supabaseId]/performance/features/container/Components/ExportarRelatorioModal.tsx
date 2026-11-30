@@ -31,6 +31,7 @@ import { performanceService } from "../../services/PerformanceService";
 import { usePerformanceContext } from "../../context/PerformanceContext";
 import type { ExportSectionFlags } from "../../utils/exportPerformanceCsv";
 import { exportPerformanceFileDownload } from "../../utils/exportPerformanceCsv";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 type ExportFormat = "pdf" | "excel" | "csv";
 type ExportDelivery = "download" | "email";
@@ -79,6 +80,7 @@ export function ExportarRelatorioModal({ open, onOpenChange }: ExportarRelatorio
   const params = useParams();
   const supabaseId = params.supabaseId as string;
   const { activeTeamId } = useTeamContext();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { filters } = usePerformanceContext();
   const [format, setFormat] = useState<ExportFormat>("csv");
   const [period, setPeriod] = useState<ExportPeriod>((filters.preset as ExportPeriod) || "7d");
@@ -247,8 +249,8 @@ export function ExportarRelatorioModal({ open, onOpenChange }: ExportarRelatorio
                   <span>Download</span>
                 </label>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <RadioGroupItem value="email" id="delivery-email" />
-                  <span>E-mail</span>
+                  <RadioGroupItem value="email" id="delivery-email" disabled={isReadOnlyAccess} />
+                  <span>{isReadOnlyAccess ? "E-mail (indisponível em somente leitura)" : "E-mail"}</span>
                 </label>
               </RadioGroup>
             </div>

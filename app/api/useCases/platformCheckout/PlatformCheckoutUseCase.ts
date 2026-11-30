@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { Output } from "@/lib/output"
-import type { PlatformPurchase, PlatformPurchaseType } from "@prisma/client"
+import type { PlatformPurchase, PlatformPurchaseType, Prisma } from "@prisma/client"
+import {
+  readExternalPaymentRecord,
+  withExternalPayment,
+  type ExternalPaymentRecord,
+} from "@/lib/billing/external-payment"
 import type { IPlatformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/IPlatformPurchaseRepository"
 import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
 import {
@@ -183,6 +188,79 @@ export class PlatformCheckoutUseCase {
     } catch (error) {
       console.error("[PlatformCheckoutUseCase][getCheckoutDetailsForOwner]", error)
       return new Output(false, [], ["Erro ao carregar checkout"], null)
+    }
+  }
+
+  // Baixa externa feita pelo backoffice: grava `metadata.externalPayment` e aplica a compra como
+  // paga (e os créditos de e-mail, como o webhook do Asaas faz). A cobrança já foi cancelada no Asaas.
+  async applyExternalPayment(input: {
+    purchaseId: string
+    asaasPaymentId: string
+    account: AsaasAccountId
+    externalPayment: ExternalPaymentRecord
+  }): Promise<Output> {
+    try {
+      const purchase = await this.purchaseRepo.findById(input.purchaseId)
+      if (!purchase) return new Output(false, [], ["Compra não encontrada"], null)
+
+      // Retentativa: a compra de créditos já foi marcada paga com a baixa externa gravada, mas a
+      // concessão dos créditos falhou. Só reaplica os créditos (idempotente); qualquer outra
+      // compra paga continua recusada.
+      const retryCreditsOnly =
+        purchase.status === "paid" &&
+        purchase.purchaseType === "email_credits" &&
+        readExternalPaymentRecord((purchase.metadata as { externalPayment?: unknown } | null)?.externalPayment) !== null
+
+      if (purchase.status === "paid" && !retryCreditsOnly) {
+        return new Output(false, [], ["Esta fatura já foi paga ou aplicada"], null)
+      }
+      if (!retryCreditsOnly && purchase.status !== "pending" && purchase.status !== "awaiting_payment") {
+        return new Output(
+          false,
+          [],
+          ["Apenas faturas pendentes podem ser marcadas como pagas externamente"],
+          null
+        )
+      }
+
+      let applied: Output | null = null
+      if (!retryCreditsOnly) {
+        await this.purchaseRepo.update(purchase.id, {
+          metadata: withExternalPayment(purchase.metadata, input.externalPayment) as Prisma.InputJsonValue,
+        })
+        applied = await this.applyPaidPurchase({
+          externalReference: purchase.externalReference,
+          asaasPaymentId: input.asaasPaymentId,
+          account: input.account,
+        })
+        if (!applied.isValid) return applied
+      }
+
+      if (purchase.purchaseType === "email_credits") {
+        const { applyEmailCreditsPaidPurchaseUseCase } = await import(
+          "@/app/api/useCases/email/ApplyEmailCreditsPaidPurchaseUseCase"
+        )
+        const credits = await applyEmailCreditsPaidPurchaseUseCase.apply({
+          paymentId: input.asaasPaymentId,
+          externalReference: purchase.externalReference,
+          checkoutId: purchase.id,
+          productSlug: purchase.productSlug,
+          account: input.account,
+        })
+        if (!credits.applied && !credits.alreadyApplied) {
+          return new Output(
+            false,
+            [],
+            ["Compra marcada como paga, mas os créditos de e-mail não foram aplicados"],
+            null
+          )
+        }
+      }
+
+      return new Output(true, ["Compra aplicada com sucesso"], [], applied?.result ?? null)
+    } catch (error) {
+      console.error("[PlatformCheckoutUseCase][applyExternalPayment]", error)
+      return new Output(false, [], ["Erro ao aplicar a baixa externa da compra"], null)
     }
   }
 

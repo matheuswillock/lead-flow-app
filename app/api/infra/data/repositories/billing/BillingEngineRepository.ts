@@ -28,17 +28,6 @@ export type PastDueSubscriptionForDunningRow = {
   };
 };
 
-/**
- * Chave de ordenação estável do dunning — espelha o `orderBy` de
- * `findPastDueSubscriptionsForDunning`. Substitui o offset numérico que a
- * revisão do PR #1207 apontou como instável contra um conjunto mutável
- * (thread PRRT_...aTIo).
- */
-export type DunningKeysetCursor = {
-  subscriptionNextDueDate: Date | null;
-  profileId: string;
-};
-
 class BillingEngineRepository {
   async findPastDueSubscriptions(params: {
     windowStart: Date;
@@ -64,108 +53,10 @@ class BillingEngineRepository {
   }
 
   /**
-   * 20 — Assinaturas — Backend E9 (Fase 4, T-20.28). Ao contrário de
-   * `findPastDueSubscriptions` (filtra por `updatedAt`, que ignora quem está
-   * em atraso há mais de PAST_DUE_INACTIVE_AFTER_DAYS — o bug citado na
-   * SPEC), esta só traz quem já passou da janela de tolerância (`notBefore`
-   * = hoje − 5 dias) e ordena pelo mais atrasado. Sem esse filtro + ORDER BY,
-   * `take` era gasto em contas ainda em D0–D4 e o Postgres podia devolver
-   * sempre o mesmo recorte, deixando contas em D5+/D15+ permanentemente sem
-   * aviso (achado cursor/codex no PR #1198). O degrau exato
-   * (crm_only/cut_off) continua resolvido em memória por
-   * `resolveDelinquencyTier`, sobre a data efetiva.
-   *
-   * `skip` existe porque o dedupe (`hasDelinquencyNoticeSince`) só pode
-   * acontecer **depois** desta query: a marca na timeline é comparada contra
-   * a data de vencimento efetiva de cada linha, que pode vir do Profile, e
-   * Prisma não compara duas colunas de relações diferentes no `where`. Sem
-   * paginação, passando de `take` inadimplentes as mesmas linhas mais
-   * antigas — já avisadas — ocupariam o lote para sempre e quem veio depois
-   * nunca receberia aviso nenhum (achado P1 da revisão do lote unificado,
-   * PR #1207). O chamador pagina até gastar o orçamento de e-mails.
-   */
-  async findPastDueSubscriptionsForDunning(params: {
-    take: number;
-    notBefore: Date;
-    /**
-     * Keyset: retoma DEPOIS desta chave de ordenação. Achado P1 da revisão
-     * do PR #1207 (thread PRRT_...aTIo): um `skip` numérico é offset contra
-     * um conjunto MUTÁVEL — quem paga entre execuções sai da query, as
-     * linhas seguintes deslizam para a esquerda, e o offset do dia seguinte
-     * pula gente que nunca foi avisada. A chave `(subscriptionNextDueDate,
-     * profileId)` é a mesma do `orderBy` e é imune a isso.
-     */
-    after?: DunningKeysetCursor;
-  }): Promise<PastDueSubscriptionForDunningRow[]> {
-    // Linhas sem data própria usam a do Profile e vão para o FIM do
-    // `orderBy` (`nulls: "last"`). O keyset respeita essas duas fases:
-    // enquanto a chave tem data, ainda podem restar datadas à frente E
-    // todas as sem-data; quando a chave já é sem-data, só restam sem-data.
-    const keysetFilter = params.after
-      ? params.after.subscriptionNextDueDate !== null
-        ? {
-            OR: [
-              { subscriptionNextDueDate: { gt: params.after.subscriptionNextDueDate } },
-              {
-                subscriptionNextDueDate: params.after.subscriptionNextDueDate,
-                profileId: { gt: params.after.profileId },
-              },
-              { subscriptionNextDueDate: null },
-            ],
-          }
-        : { subscriptionNextDueDate: null, profileId: { gt: params.after.profileId } }
-      : null;
-
-    return prisma.profileSubscription.findMany({
-      where: {
-        subscriptionStatus: "past_due",
-        hasPermanentSubscription: false,
-        AND: [
-          // O atraso é contado da data mais antiga entre ProfileSubscription e Profile (o
-          // webhook do Asaas grava só no Profile) — ver `resolveEffectiveNextDueDate`.
-          // Por isso basta uma das duas ter passado do corte para a conta ser candidata.
-          {
-            OR: [
-              { subscriptionNextDueDate: { lte: params.notBefore } },
-              { profile: { subscriptionNextDueDate: { lte: params.notBefore } } },
-            ],
-          },
-          ...(keysetFilter ? [keysetFilter] : []),
-        ],
-      },
-      select: {
-        profileId: true,
-        asaasSubscriptionId: true,
-        subscriptionStartDate: true,
-        subscriptionNextDueDate: true,
-        profile: {
-          select: {
-            email: true,
-            fullName: true,
-            supabaseId: true,
-            timezone: true,
-            subscriptionNextDueDate: true,
-          },
-        },
-      },
-      // `profileId` como desempate: sem ele o Postgres não garante ordem
-      // estável entre linhas de mesma data, e o keyset do chamador poderia
-      // pular ou repetir uma linha entre páginas. `nulls: "last"` explícito
-      // porque o keyset depende dessa posição (ver `keysetFilter` acima).
-      orderBy: [
-        { subscriptionNextDueDate: { sort: "asc", nulls: "last" } },
-        { profileId: "asc" },
-      ],
-      take: params.take,
-    });
-  }
-
-  /**
    * Quem está `past_due` e ainda na carência (vencimento efetivo depois de `graceStart`, que é hoje
    * menos 5 dias): destinatários dos avisos da carência. O conjunto é pequeno (só quem venceu nos
-   * últimos dias), então basta a ordem estável por `profileId` e o cursor por ele, sem o cursor
-   * persistido do dunning. Quem tem qualquer das duas datas já além do corte é do dunning de
-   * degraus, não daqui.
+   * últimos dias), então basta a ordem estável por `profileId` e o cursor por ele. Quem tem
+   * qualquer das duas datas já além do corte está em modo somente leitura e não recebe e-mail.
    */
   async findPastDueSubscriptionsInGrace(params: {
     take: number;

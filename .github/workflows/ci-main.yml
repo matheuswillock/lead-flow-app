@@ -91,6 +91,11 @@ jobs:
         with:
           version: 2.109.1
 
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun-deps
+        with:
+          install: "false"
+
       - name: Check Migration Status (wait for Supabase GitHub integration)
         shell: bash
         run: |
@@ -106,30 +111,13 @@ jobs:
           for attempt in $(seq 1 "$max_attempts"); do
             migration_list="$(supabase migration list --db-url "$DIRECT_URL" 2>&1)" && status_cmd=0 || status_cmd=$?
 
-            if [ "$status_cmd" -eq 0 ] && MIGRATION_LIST="$migration_list" node -e '
-              const input = process.env.MIGRATION_LIST ?? "";
-              let bad = false;
-
-              for (const line of input.split(/\r?\n/)) {
-                if (!/[│|]/.test(line) || !/\d{14}/.test(line)) {
-                  continue;
-                }
-
-                const [local = "", remote = ""] = line
-                  .split(/[│|]/)
-                  .map((value) => value.replace(/`/g, "").trim());
-
-                if (!local || !remote || local !== remote) {
-                  bad = true;
-                  break;
-                }
-              }
-
-              process.exit(bad ? 1 : 0);
-            '; then
-              echo "$migration_list"
-              echo "All migrations are in sync (attempt $attempt/$max_attempts)."
-              exit 0
+            if [ "$status_cmd" -eq 0 ]; then
+              has_pending="$(MIGRATION_LIST="$migration_list" bun scripts/parse-supabase-migration-list.ts)" && parse_cmd=0 || parse_cmd=$?
+              if [ "$parse_cmd" -eq 0 ] && [ "$has_pending" = "false" ]; then
+                echo "$migration_list"
+                echo "All migrations are in sync (attempt $attempt/$max_attempts)."
+                exit 0
+              fi
             fi
 
             if [ "$attempt" -lt "$max_attempts" ]; then

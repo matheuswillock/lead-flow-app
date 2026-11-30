@@ -8,6 +8,7 @@ export type PurchaseConfirmedSaleOrigin =
   | "operator_checkout"
   | "pending_action"
   | "subscription_change_order"
+  | "standalone_charge"
 
 export type PurchaseConfirmedEventInput = {
   saleOrigin: PurchaseConfirmedSaleOrigin

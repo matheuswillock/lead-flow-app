@@ -25,6 +25,7 @@ import {
   readInstallmentLedger,
   type AdhesionInstallmentLedgerEntry,
 } from "@/lib/backoffice-adhesions/installment-ledger"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import { resolveAdhesionInstallmentDueDate } from "@/lib/backoffice-adhesions/installment-due-date"
 import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
@@ -2415,6 +2416,12 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       return { processed: false, adhesionId: adhesion.id }
     }
 
+    // Parcela já regularizada pelo backoffice (baixa externa): o DELETE/atraso que o próprio
+    // cancelamento da cobrança no Asaas dispara não pode reabrir a parcela nem revogar acesso.
+    if (!isPaid && entryPreview.paymentSource === "EXTERNAL" && entryPreview.status === "paid") {
+      return { processed: true, adhesionId: adhesion.id }
+    }
+
     const updated = await this.repo.mutateInstallmentLedger(adhesion.id, (raw) => {
       const ledger = readInstallmentLedger(raw)
       const entry =
@@ -2501,6 +2508,81 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
 
     return { processed: true, adhesionId: updated.id }
+  }
+
+  /**
+   * Baixa externa de uma parcela cobrada no Asaas: marca a parcela como paga fora da plataforma
+   * ANTES de cancelar a cobrança (o evento de exclusão que o Asaas dispara depois é ignorado por
+   * `processInstallmentPaymentWebhook`) e devolve a parcela ao estado anterior se o cancelamento falhar.
+   */
+  async markInstallmentPaidExternally(input: {
+    adhesionId: string
+    asaasPaymentId: string
+    externalPayment: ExternalPaymentRecord
+    cancelCharge: () => Promise<{ ok: true } | { ok: false; error: string }>
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const adhesion = await this.repo.findById(input.adhesionId)
+    const entry = adhesion
+      ? readInstallmentLedger(adhesion.installmentLedger).find(
+          (item) => item.asaasPaymentId === input.asaasPaymentId
+        )
+      : undefined
+    if (!adhesion || !entry) return { ok: false, error: "Parcela da adesão não encontrada" }
+    if (entry.status === "paid") return { ok: false, error: "Esta fatura já está paga" }
+
+    const claimed = await this.repo.mutateInstallmentLedger(adhesion.id, (raw) =>
+      readInstallmentLedger(raw).map((item) =>
+        item.index === entry.index && item.status === "pending"
+          ? {
+              ...item,
+              status: "paid" as const,
+              paymentSource: "EXTERNAL" as const,
+              paidAt: input.externalPayment.paidAt,
+              externalPayment: input.externalPayment,
+            }
+          : item
+      )
+    )
+    const claimedEntry = readInstallmentLedger(claimed.installmentLedger).find(
+      (item) => item.index === entry.index
+    )
+    if (claimedEntry?.externalPayment?.reference !== input.externalPayment.reference) {
+      return { ok: false, error: "Esta fatura já está paga" }
+    }
+
+    const cancelled = await input.cancelCharge()
+    if (!cancelled.ok) {
+      await this.repo.mutateInstallmentLedger(adhesion.id, (raw) =>
+        readInstallmentLedger(raw).map((item) => (item.index === entry.index ? entry : item))
+      )
+      return cancelled
+    }
+
+    const ledger = readInstallmentLedger(claimed.installmentLedger)
+    if (adhesion.status !== "paid" && ledger.every((item) => item.status === "paid")) {
+      const paidAdhesion = await this.repo.updateStatus(adhesion.id, "paid", {
+        paidAt: new Date(input.externalPayment.paidAt),
+      })
+      await this.ensureAccountForPaidAdhesion(paidAdhesion)
+      // Mesma notificação do webhook, emitida só quando a última parcela fecha a adesão.
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "adhesion",
+        saleId: paidAdhesion.id,
+        paymentId: input.asaasPaymentId,
+        buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
+        buyerEmail: paidAdhesion.email ?? "",
+        buyerPhone: paidAdhesion.phone ?? null,
+        planName: `Adesão ${paidAdhesion.plan ?? ""}`.trim(),
+        amountCents: Math.round(entry.amount * 100),
+        paymentMethod: "EXTERNAL",
+        provider: "EXTERNAL",
+        confirmedAt: new Date(input.externalPayment.paidAt),
+      })
+    }
+    return { ok: true }
   }
 
   private async reconcileAdhesionAfterInstallmentCancellation(

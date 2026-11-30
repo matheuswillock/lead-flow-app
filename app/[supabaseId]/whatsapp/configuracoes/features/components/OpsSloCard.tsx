@@ -24,6 +24,7 @@ import { useTeamContext } from "@/app/context/TeamContext"
 import { isManagerLikeRole } from "@/lib/roles"
 import { whatsAppSettingsService } from "../services/WhatsAppSettingsService"
 import type { WhatsAppOpsMetrics } from "../context/WhatsAppSettingsTypes"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 function MetricTile({ label, value, tone }: { label: string; value: number; tone?: "warn" | "ok" }) {
   return (
@@ -142,16 +143,18 @@ export function OpsSloCard() {
                 </div>
                 {canManageInfrastructure ? (
                   <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={metrics.deadLetterCount === 0 || isRequeueing}
-                      >
-                        {isRequeueing ? "Reenfileirando..." : "Reenfileirar dead-letter"}
-                      </Button>
-                    </AlertDialogTrigger>
+                    <ReadOnlyActionGuard>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={metrics.deadLetterCount === 0 || isRequeueing}
+                        >
+                          {isRequeueing ? "Reenfileirando..." : "Reenfileirar dead-letter"}
+                        </Button>
+                      </AlertDialogTrigger>
+                    </ReadOnlyActionGuard>
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>Reenfileirar eventos dead-letter</AlertDialogTitle>

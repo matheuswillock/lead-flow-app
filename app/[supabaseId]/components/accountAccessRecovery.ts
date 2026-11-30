@@ -49,3 +49,29 @@ export function canOfferPaymentFromBlockedFeature(
   if (decision.state === "read_only") return true
   return decision.state === "allowed" && Boolean(decision.billingGraceUntil)
 }
+
+const GRACE_DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "America/Sao_Paulo",
+})
+
+export type GraceBannerState = { untilLabel: string; isLastDay: boolean }
+
+/**
+ * Faixa de carência dentro do app: só o master, só enquanto a assinatura vencida ainda dá acesso
+ * completo (`billingGraceUntil`). `isLastDay` é o dia da data limite, no fuso de São Paulo.
+ */
+export function resolveGraceBanner(
+  decision: AccountAccessDecision | null | undefined,
+  isBillingOwner: boolean,
+  now: Date = new Date()
+): GraceBannerState | null {
+  if (!isBillingOwner || decision?.state !== "allowed" || !decision.billingGraceUntil) return null
+  const until = new Date(decision.billingGraceUntil)
+  if (Number.isNaN(until.getTime())) return null
+
+  const untilLabel = GRACE_DATE_FORMAT.format(until)
+  return { untilLabel, isLastDay: untilLabel === GRACE_DATE_FORMAT.format(now) }
+}
