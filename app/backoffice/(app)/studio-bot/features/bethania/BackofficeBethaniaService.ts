@@ -1,5 +1,11 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
-import type { BackofficeBethaniaServiceContract, BethaniaLogsResult, BethaniaOverview, BethaniaPauseInput } from "./BackofficeBethaniaTypes"
+import type {
+  BackofficeBethaniaServiceContract,
+  BethaniaLogsResult,
+  BethaniaOverview,
+  BethaniaPauseInput,
+  BethaniaSenderVerificationResult,
+} from "./BackofficeBethaniaTypes"
 
 const BASE_URL = `${API_CLIENT_BASE}/backoffice/bethania`
 
@@ -29,6 +35,30 @@ export class BackofficeBethaniaService implements BackofficeBethaniaServiceContr
       const payload = await response.json().catch(() => null) as { error?: string } | null
       throw new Error(payload?.error ?? "Não foi possível atualizar a URL do conector.")
     }
+  }
+
+  async generateSenderSecret(confirmRotation = false): Promise<string> {
+    const response = await fetch(`${BASE_URL}/sender/secret`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmRotation }),
+    })
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { error?: string } | null
+      throw new Error(payload?.error ?? "Não foi possível gerar a chave HMAC.")
+    }
+    const payload = await response.json() as { signingSecret?: string }
+    if (!payload.signingSecret) throw new Error("Não foi possível gerar a chave HMAC.")
+    return payload.signingSecret
+  }
+
+  async verifySenderHealth(): Promise<BethaniaSenderVerificationResult> {
+    const response = await fetch(`${BASE_URL}/sender/verify`, { method: "POST" })
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { error?: string } | null
+      throw new Error(payload?.error ?? "Não foi possível verificar a conexão do conector.")
+    }
+    return response.json() as Promise<BethaniaSenderVerificationResult>
   }
 
   async listLogs(input: { eventType?: string; page: number; pageSize: number }): Promise<BethaniaLogsResult> {

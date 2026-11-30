@@ -15,7 +15,9 @@ function createRepository(config: { webhookUrl: string; updatedByProfileId: stri
       setGlobalPause: async () => undefined,
       setEventPause: async () => undefined,
       getSenderConfig: mock(async () => (config ? { webhookUrl: config.webhookUrl } : null)),
+      getSenderSecret: mock(async () => null),
       upsertSenderConfig,
+      upsertSenderSecret: mock(async () => undefined),
       listLogs: async () => ({ rows: [], total: 0 }),
     },
   }

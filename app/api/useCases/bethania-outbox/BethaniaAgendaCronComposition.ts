@@ -11,8 +11,10 @@ export async function handleBethaniaAgendaCron(request: Request): Promise<Respon
     return Response.json({ ok: false, error: "not_authorized" }, { status: 401 });
   }
   try {
-    const senderUrl = (await backofficeBethaniaUseCase.getConfiguredSenderUrl()) ?? "";
-    const senderSecret = process.env.BETHANIA_SENDER_SECRET ?? "";
+    const [senderUrl, senderSecret] = await Promise.all([
+      backofficeBethaniaUseCase.getConfiguredSenderUrl().then((url) => url ?? ""),
+      backofficeBethaniaUseCase.getConfiguredSenderSecret().then((secretValue) => secretValue ?? ""),
+    ]);
     const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim()
       || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "")
       || (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "");

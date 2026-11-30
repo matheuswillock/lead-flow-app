@@ -3768,6 +3768,7 @@ model BethaniaVerificationChallenge {
 model BethaniaSenderConfig {
   id                 String   @id @default("singleton") @db.Text
   webhookUrl         String   @db.Text
+  signingSecret      String?  @db.Text
   updatedByProfileId String?  @db.Uuid
   updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 

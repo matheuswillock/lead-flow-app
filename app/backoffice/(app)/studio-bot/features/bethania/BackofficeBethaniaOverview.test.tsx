@@ -10,16 +10,31 @@ const event = {
   paused: false,
 }
 
-function fakeService(): BackofficeBethaniaServiceContract & { calls: unknown[] } {
+function fakeService(hasSigningSecret = false): BackofficeBethaniaServiceContract & { calls: unknown[] } {
   const calls: unknown[] = []
   return {
     calls,
     getOverview: async () => ({
       paused: false,
       events: [event],
-      sender: { configured: true, health: "healthy", webhookUrl: "https://sender.example.com/" },
+      sender: { configured: true, health: "healthy", webhookUrl: "https://sender.example.com/", hasSigningSecret },
     }),
     setSenderUrl: async (webhookUrl) => { calls.push({ senderUrl: webhookUrl }) },
+    generateSenderSecret: async (confirmRotation = false) => {
+      calls.push(confirmRotation ? { generateSecret: true, confirmRotation } : { generateSecret: true })
+      return "generated-hmac-secret-hex"
+    },
+    verifySenderHealth: async () => {
+      calls.push({ verifySender: true })
+      return {
+        ok: true,
+        httpsValid: true,
+        healthOk: true,
+        health: "healthy",
+        webhookUrl: "https://sender.example.com/",
+        message: 'HTTPS válido e /healthz respondeu {"status":"ok"}.',
+      }
+    },
     setPause: async (input) => { calls.push(input) },
     listLogs: async (input) => {
       calls.push(input)
@@ -41,7 +56,7 @@ describe("BackofficeBethaniaOverview", () => {
     render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
 
     expect(await screen.findByText("Bethânia está ativa")).toBeDefined()
-    expect(screen.getByText("Conector saudável")).toBeDefined()
+    expect(screen.getByText("Endpoint acessível")).toBeDefined()
     expect(screen.getByRole("textbox", { name: "URL do webhook" })).toHaveProperty("value", "https://sender.example.com/")
     expect(screen.getAllByText(event.description).length).toBeGreaterThan(0)
     expect(await screen.findByText(/HTTP_503/)).toBeDefined()
@@ -92,5 +107,40 @@ describe("BackofficeBethaniaOverview", () => {
     ]) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href)
     }
+  })
+
+  it("generates and displays the one-time HMAC signing secret in backoffice", async () => {
+    const service = fakeService()
+    render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar chave HMAC" }))
+    expect(await screen.findByText("generated-hmac-secret-hex")).toBeDefined()
+    expect(screen.getByText("Chave HMAC configurada")).toBeDefined()
+    expect(service.calls).toContainEqual({ generateSecret: true })
+  })
+
+  it("requires explicit confirmation before rotating the active HMAC key", async () => {
+    const service = fakeService(true)
+    render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
+    const button = await screen.findByRole("button", { name: "Regenerar chave HMAC" })
+    fireEvent.click(button)
+
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog.textContent).toContain("invalidada imediatamente")
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(service.calls).not.toContainEqual({ generateSecret: true, confirmRotation: true })
+
+    fireEvent.click(button)
+    fireEvent.click(await screen.findByRole("button", { name: "Invalidar e gerar nova chave" }))
+    await waitFor(() => expect(service.calls).toContainEqual({ generateSecret: true, confirmRotation: true }))
+  })
+
+  it("tests HTTPS and /healthz availability on demand", async () => {
+    const service = fakeService()
+    render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Testar HTTPS + /healthz" }))
+    await waitFor(() => expect(service.calls).toContainEqual({ verifySender: true }))
+    expect(screen.getByText("Endpoint acessível")).toBeDefined()
   })
 })

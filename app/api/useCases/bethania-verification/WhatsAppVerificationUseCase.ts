@@ -21,6 +21,7 @@ type Options = {
   randomCode?: () => string
   randomChallengeId?: () => string
   getSenderUrl?: () => Promise<string | null>
+  getSenderSecret?: () => Promise<string | null>
 }
 type ExecuteInput =
   | { action: "request-code"; supabaseId: string; phone: unknown }
@@ -50,6 +51,7 @@ export class WhatsAppVerificationUseCase {
   private readonly randomCode: () => string
   private readonly randomChallengeId: () => string
   private readonly getSenderUrl: () => Promise<string | null>
+  private readonly getSenderSecret: () => Promise<string | null>
 
   constructor(
     private readonly repository: WhatsAppVerificationRepository,
@@ -63,6 +65,7 @@ export class WhatsAppVerificationUseCase {
     this.randomCode = options.randomCode ?? (() => String(randomInt(0, 1_000_000)).padStart(6, "0"))
     this.randomChallengeId = options.randomChallengeId ?? randomUUID
     this.getSenderUrl = options.getSenderUrl ?? (async () => null)
+    this.getSenderSecret = options.getSenderSecret ?? (async () => null)
   }
 
   async execute(input: ExecuteInput): Promise<Output> {
@@ -95,8 +98,12 @@ export class WhatsAppVerificationUseCase {
       })
       if (!challenge) return { ok: false, message: GENERIC_SEND_FAILURE, status: 429 }
       try {
-        const baseUrl = await this.getSenderUrl()
+        const [baseUrl, senderSecret] = await Promise.all([
+          this.getSenderUrl(),
+          this.getSenderSecret(),
+        ])
         if (!baseUrl) throw new Error("Bethânia sender URL is not configured")
+        if (!senderSecret) throw new Error("Bethânia sender secret is not configured")
         await this.sender(
           {
             eventId: challenge.id,
@@ -106,7 +113,7 @@ export class WhatsAppVerificationUseCase {
           },
           {
             baseUrl,
-            secret: process.env.BETHANIA_SENDER_SECRET ?? "",
+            secret: senderSecret,
           },
         )
       } catch {
@@ -162,6 +169,7 @@ let defaultUseCase: WhatsAppVerificationUseCase | undefined
 function getDefaultUseCase() {
   defaultUseCase ??= new WhatsAppVerificationUseCase(whatsappVerificationRepository, sendBethaniaTransportEvent, {
     getSenderUrl: () => backofficeBethaniaUseCase.getConfiguredSenderUrl(),
+    getSenderSecret: () => backofficeBethaniaUseCase.getConfiguredSenderSecret(),
   })
   return defaultUseCase
 }

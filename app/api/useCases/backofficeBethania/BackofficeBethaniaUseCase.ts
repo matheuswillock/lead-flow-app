@@ -1,4 +1,5 @@
 import "server-only"
+import { randomBytes } from "node:crypto"
 import { isIP } from "node:net"
 import { backofficeBethaniaRepository } from "@/app/api/infra/data/repositories/backofficeBethania/PrismaBackofficeBethaniaRepository"
 import type { BackofficeBethaniaRepository } from "./BackofficeBethaniaRepository"
@@ -22,11 +23,14 @@ type Dependencies = {
   fetcher?: HealthFetcher
   lookupHost?: BethaniaHostResolver
   timeoutMs?: number
+  randomSecret?: () => string
 }
 type BackofficeBethaniaExecuteInput =
   | { operation: "overview" }
   | { operation: "set-pause"; scope: "global" | "event"; eventType?: string; paused: boolean; actorProfileId: string }
   | { operation: "set-sender-url"; webhookUrl: string; actorProfileId: string }
+  | { operation: "generate-sender-secret"; actorProfileId: string; confirmRotation?: boolean }
+  | { operation: "verify-sender-health" }
   | { operation: "list-logs"; eventType?: string | null; status?: string | null; page: number; pageSize: number }
 
 export class BackofficeBethaniaUseCase {
@@ -56,6 +60,19 @@ export class BackofficeBethaniaUseCase {
           const sender = await this.setSenderUrl(input)
           return new Output(true, [], [], { updated: true, webhookUrl: sender.webhookUrl })
         }
+        case "generate-sender-secret": {
+          const currentConfig = await this.repository.getSenderConfig()
+          if (currentConfig?.hasSigningSecret && !input.confirmRotation) {
+            return new Output(false, [], ["Confirme a rotação da chave HMAC ativa."], {
+              status: 409,
+              confirmationRequired: true,
+            })
+          }
+          const signingSecret = await this.generateSenderSecret(input)
+          return new Output(true, [], [], { generated: true, signingSecret })
+        }
+        case "verify-sender-health":
+          return new Output(true, [], [], await this.verifySenderHealth())
         case "list-logs":
           return new Output(true, [], [], await this.listLogs(input))
       }
@@ -103,6 +120,12 @@ export class BackofficeBethaniaUseCase {
     return this.repository.upsertSenderConfig({ webhookUrl, actorProfileId: input.actorProfileId })
   }
 
+  async generateSenderSecret(input: { actorProfileId: string }): Promise<string> {
+    const signingSecret = this.dependencies.randomSecret?.() ?? randomBytes(32).toString("hex")
+    await this.repository.upsertSenderSecret({ signingSecret, actorProfileId: input.actorProfileId })
+    return signingSecret
+  }
+
   async listLogs(input: { eventType?: string | null; status?: string | null; page: number; pageSize: number }) {
     const page = Number.isInteger(input.page) && input.page > 0 ? input.page : 1
     const pageSize = Number.isInteger(input.pageSize) ? Math.min(Math.max(input.pageSize, 1), 100) : 25
@@ -139,7 +162,7 @@ export class BackofficeBethaniaUseCase {
 
   async getConfiguredSenderUrl(): Promise<string | null> {
     const saved = await this.repository.getSenderConfig()
-    if (!saved) return null
+    if (!saved?.webhookUrl) return null
     const nodeEnv = this.dependencies.nodeEnv ?? process.env.NODE_ENV
     try {
       const validatedUrl = validateBethaniaSenderUrl(saved.webhookUrl, nodeEnv)
@@ -150,17 +173,107 @@ export class BackofficeBethaniaUseCase {
     }
   }
 
-  private async getSenderHealth(): Promise<{ configured: boolean; health: "healthy" | "unhealthy" | "unconfigured"; webhookUrl: string | null }> {
+  async getConfiguredSenderSecret(): Promise<string | null> {
+    const saved = await this.repository.getSenderSecret()
+    return saved?.trim() || null
+  }
+
+  async verifySenderHealth(): Promise<{
+    ok: boolean
+    httpsValid: boolean
+    healthOk: boolean
+    health: "healthy" | "unhealthy" | "unconfigured"
+    webhookUrl: string | null
+    message: string
+  }> {
     const validatedUrl = await this.getConfiguredSenderUrl()
-    if (!validatedUrl) return { configured: false, health: "unconfigured", webhookUrl: null }
+    if (!validatedUrl) {
+      return {
+        ok: false,
+        httpsValid: false,
+        healthOk: false,
+        health: "unconfigured",
+        webhookUrl: null,
+        message: "Nenhuma URL de conector válida configurada.",
+      }
+    }
+    const healthUrl = new URL("/healthz", validatedUrl)
+    const httpsValid = healthUrl.protocol === "https:"
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs)
+    try {
+      const response = await this.fetcher(healthUrl.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+      })
+      if (!response.ok) {
+        return {
+          ok: false,
+          httpsValid,
+          healthOk: false,
+          health: "unhealthy",
+          webhookUrl: `${healthUrl.origin}/`,
+          message: `Endpoint /healthz respondeu com status ${response.status}.`,
+        }
+      }
+      const payload = await response.json().catch(() => null) as { status?: unknown } | null
+      const healthOk = payload?.status === "ok"
+      if (!healthOk) {
+        return {
+          ok: false,
+          httpsValid,
+          healthOk: false,
+          health: "unhealthy",
+          webhookUrl: `${healthUrl.origin}/`,
+          message: 'Endpoint /healthz não retornou {"status":"ok"}.',
+        }
+      }
+      return {
+        ok: httpsValid,
+        httpsValid,
+        healthOk: true,
+        health: "healthy",
+        webhookUrl: `${healthUrl.origin}/`,
+        message: httpsValid
+          ? 'HTTPS válido e /healthz respondeu {"status":"ok"}; HMAC e envio não foram testados.'
+          : '/healthz respondeu {"status":"ok"}, mas a URL não usa HTTPS. HMAC e envio não foram testados.',
+      }
+    } catch {
+      return {
+        ok: false,
+        httpsValid: false,
+        healthOk: false,
+        health: "unhealthy",
+        webhookUrl: `${healthUrl.origin}/`,
+        message: "Falha ao validar HTTPS ou conectar em /healthz.",
+      }
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  private async getSenderHealth(): Promise<{
+    configured: boolean
+    health: "healthy" | "unhealthy" | "unconfigured"
+    webhookUrl: string | null
+    hasSigningSecret: boolean
+  }> {
+    const [validatedUrl, config] = await Promise.all([
+      this.getConfiguredSenderUrl(),
+      this.repository.getSenderConfig(),
+    ])
+    // Stored-row presence, same source as the 409 rotation guard: an undecryptable key must still be rotatable.
+    const hasSigningSecret = Boolean(config?.hasSigningSecret)
+    if (!validatedUrl) return { configured: false, health: "unconfigured", webhookUrl: null, hasSigningSecret }
     const healthUrl = new URL("/healthz", validatedUrl)
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
       const response = await this.fetcher(healthUrl.toString(), { method: "GET", redirect: "manual", signal: controller.signal })
-      return { configured: true, health: response.ok ? "healthy" : "unhealthy", webhookUrl: `${healthUrl.origin}/` }
+      return { configured: true, health: response.ok ? "healthy" : "unhealthy", webhookUrl: `${healthUrl.origin}/`, hasSigningSecret }
     } catch {
-      return { configured: true, health: "unhealthy", webhookUrl: `${healthUrl.origin}/` }
+      return { configured: true, health: "unhealthy", webhookUrl: `${healthUrl.origin}/`, hasSigningSecret }
     } finally {
       clearTimeout(timeout)
     }
