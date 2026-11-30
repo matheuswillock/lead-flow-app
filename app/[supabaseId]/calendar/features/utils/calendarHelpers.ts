@@ -1,6 +1,7 @@
 import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
 import {
   addDaysInTz,
+  endOfMonthInTz,
   formatIntimezone,
   formatLocalDateValue,
   parseDateKeyToUtc,
@@ -11,13 +12,18 @@ import type { AttendeeRole, ScheduleAttendee } from "../services/ICalendarServic
 
 const ROLE_ORDER: AttendeeRole[] = ["closer", "sdr", "lead", "extra"]
 
-export function getCalendarWindowFromMonth(month: Date): { start: Date; end: Date } {
-  const monthStart = new Date(
-    Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 0, 0, 0, 0)
-  )
-  const monthEnd = new Date(
-    Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0, 23, 59, 59, 999)
-  )
+export function getCalendarWindowFromMonth(
+  month: Date,
+  tz?: string
+): { start: Date; end: Date } {
+  const monthStart = tz
+    ? startOfMonthInTz(month, tz)
+    : new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 0, 0, 0, 0))
+  const monthEnd = tz
+    ? endOfMonthInTz(month, tz)
+    : new Date(
+        Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0, 23, 59, 59, 999)
+      )
   const start = new Date(monthStart)
   start.setUTCDate(start.getUTCDate() - 7)
   const end = new Date(monthEnd)

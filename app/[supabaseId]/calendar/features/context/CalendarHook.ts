@@ -15,7 +15,7 @@ import {
   formatLocalDateValue,
   getMinutesInTz,
   nowInTz,
-  parseDateKeyToUtc,
+  parseDateKeyAndTimeToUtc,
 } from "@/lib/dates"
 import {
   canConfirmMeetingPresence,
@@ -186,13 +186,17 @@ export function useCalendarHook(
   )
 
   const windowRange = React.useMemo(
-    () => getCalendarWindowFromMonth(anchorDate),
-    [anchorDate]
+    () => getCalendarWindowFromMonth(anchorDate, tz),
+    [anchorDate, tz]
   )
 
+  const tasksRequestIdRef = React.useRef(0)
+
   const refreshTasks = React.useCallback(async () => {
+    const requestId = ++tasksRequestIdRef.current
     if (!supabaseId || !activeTeamId) {
       setTasks([])
+      setTasksLoading(false)
       return
     }
     setTasksLoading(true)
@@ -203,11 +207,15 @@ export function useCalendarHook(
         supabaseId,
         teamId: activeTeamId,
       })
+      if (requestId !== tasksRequestIdRef.current) return
       setTasks(result)
     } catch {
+      if (requestId !== tasksRequestIdRef.current) return
       setTasks([])
     } finally {
-      setTasksLoading(false)
+      if (requestId === tasksRequestIdRef.current) {
+        setTasksLoading(false)
+      }
     }
   }, [service, windowRange.start, windowRange.end, supabaseId, activeTeamId])
 
@@ -719,7 +727,8 @@ export function useCalendarHook(
   const handleSetSelectedDateKey = React.useCallback(
     (dateKey: string) => {
       setSelectedDateKey(dateKey)
-      const parsed = parseDateKeyToUtc(dateKey, tz)
+      // Use local noon so anchorDate stays on the selected calendar day/month in all timezones.
+      const parsed = parseDateKeyAndTimeToUtc(dateKey, "12:00", tz)
       if (!Number.isNaN(parsed.getTime())) {
         onAnchorDateChange(parsed)
       }
