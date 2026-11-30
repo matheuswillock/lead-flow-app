@@ -42,8 +42,9 @@ export function parseSupabaseMigrationList(input: string): MigrationListVerdict 
     // and must not be classified as a local migration pending remotely.
     if (/^\s*Skipping migration\s+/i.test(line)) continue
 
-    // Só linhas de dado: o cabeçalho e o separador não têm timestamp.
-    if (!/\d{14}/.test(line)) continue
+    // Só linhas de dado da tabela: cabeçalho, separador e avisos sem `│`/`|`
+    // (ex: `Skipping migration ...` no stderr) não representam linhas de migration.
+    if (!/[│|]/.test(line) || !/\d{14}/.test(line)) continue
 
     const parts = line.split(/[│|]/).map(stripMigrationCell)
     const local = parts[0] ?? ""
@@ -69,6 +70,15 @@ export function parseSupabaseMigrationList(input: string): MigrationListVerdict 
   }
 
   return { ok: true, hasPending }
+}
+
+/**
+ * Gate de produção (`ci-main`): exige histórico consistente e sem nenhuma
+ * migration pendente entre repositório e banco remoto.
+ */
+export function isSupabaseMigrationHistorySynced(input: string): boolean {
+  const verdict = parseSupabaseMigrationList(input)
+  return verdict.ok && !verdict.hasPending
 }
 
 if (import.meta.main) {
