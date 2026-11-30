@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
+import { encryptWebhookSigningSecret, decryptWebhookSigningSecret } from "@/lib/webhooks/webhookSigningSecurity"
 import type {
   BackofficeBethaniaRepository,
   BethaniaDeliveryLogRecord,
@@ -53,8 +54,17 @@ export class PrismaBackofficeBethaniaRepository implements BackofficeBethaniaRep
       where: { id: "singleton" },
       select: { signingSecret: true },
     })
-    const secret = record?.signingSecret?.trim()
-    return secret ? secret : null
+    const stored = record?.signingSecret?.trim()
+    if (!stored) return null
+    if (stored.startsWith("v1.")) return decryptWebhookSigningSecret(stored)
+
+    const encryptedSecret = encryptWebhookSigningSecret(stored)
+    if (!encryptedSecret) return null
+    await prisma.bethaniaSenderConfig.updateMany({
+      where: { id: "singleton", signingSecret: stored },
+      data: { signingSecret: encryptedSecret },
+    })
+    return stored
   }
 
   async upsertSenderConfig(input: { webhookUrl: string; actorProfileId: string }): Promise<{
@@ -70,16 +80,18 @@ export class PrismaBackofficeBethaniaRepository implements BackofficeBethaniaRep
   }
 
   async upsertSenderSecret(input: { signingSecret: string; actorProfileId: string }): Promise<void> {
+    const encryptedSecret = encryptWebhookSigningSecret(input.signingSecret)
+    if (!encryptedSecret) throw new Error("Unable to encrypt Bethania sender secret")
     await prisma.bethaniaSenderConfig.upsert({
       where: { id: "singleton" },
       create: {
         id: "singleton",
         webhookUrl: "",
-        signingSecret: input.signingSecret,
+        signingSecret: encryptedSecret,
         updatedByProfileId: input.actorProfileId,
       },
       update: {
-        signingSecret: input.signingSecret,
+        signingSecret: encryptedSecret,
         updatedByProfileId: input.actorProfileId,
       },
     })

@@ -82,7 +82,7 @@ test.describe("backoffice Bethânia", () => {
     const promptDismiss = page.getByRole("button", { name: "Agora não" })
     if (await promptDismiss.isVisible().catch(() => false)) await promptDismiss.click()
     await expect(page.getByRole("heading", { name: "Bethânia · automações" })).toBeVisible()
-    await expect(page.getByText("Conector saudável")).toBeVisible()
+    await expect(page.getByText("Endpoint acessível")).toBeVisible()
     await expect(page.getByRole("textbox", { name: "URL do webhook" })).toHaveValue(webhookUrl)
     await expect(page.getByText(/HTTP_503/)).toBeVisible()
 

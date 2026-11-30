@@ -9,7 +9,7 @@ function setup(senderUrl: string | undefined = "http://127.0.0.1:8787") {
     setGlobalPause: mock(async () => undefined),
     setEventPause: mock(async () => undefined),
     getSenderConfig: mock(async () => (senderUrl ? { webhookUrl: senderUrl, hasSigningSecret: true } : null)),
-    getSenderSecret: mock(async () => "persisted-secret-hex"),
+    getSenderSecret: mock(async (): Promise<string | null> => "persisted-secret-hex"),
     upsertSenderConfig: mock(async (input: { webhookUrl: string; actorProfileId: string }) => input),
     upsertSenderSecret: mock(async () => undefined),
     listLogs: mock(async () => ({
@@ -151,13 +151,36 @@ describe("BackofficeBethaniaUseCase", () => {
     expect(output.result).toEqual({ status: 400 })
   })
 
+  it("requires explicit confirmation before replacing an existing HMAC secret", async () => {
+    const { useCase, repository } = setup()
+    const output = await useCase.execute({ operation: "generate-sender-secret", actorProfileId: "actor-1" })
+
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages).toEqual(["Confirme a rotação da chave HMAC ativa."])
+    expect(output.result).toEqual({ status: 409, confirmationRequired: true })
+    expect(repository.upsertSenderSecret).not.toHaveBeenCalled()
+  })
+
+  it("does not treat an environment-only HMAC key as configured", async () => {
+    const { useCase, repository } = setup()
+    repository.getSenderSecret.mockResolvedValueOnce(null)
+    const previous = process.env.BETHANIA_SENDER_SECRET
+    process.env.BETHANIA_SENDER_SECRET = "legacy-environment-secret"
+    try {
+      await expect(useCase.getConfiguredSenderSecret()).resolves.toBeNull()
+    } finally {
+      if (previous === undefined) delete process.env.BETHANIA_SENDER_SECRET
+      else process.env.BETHANIA_SENDER_SECRET = previous
+    }
+  })
+
   it("generates and persists an HMAC signing secret without exposing it in overview", async () => {
     const { repository } = setup()
     const useCase = new BackofficeBethaniaUseCase(repository as any, {
       randomSecret: () => "a".repeat(64),
     })
 
-    const generated = await useCase.execute({ operation: "generate-sender-secret", actorProfileId: "actor-1" })
+    const generated = await useCase.execute({ operation: "generate-sender-secret", actorProfileId: "actor-1", confirmRotation: true })
     expect(generated.isValid).toBe(true)
     expect(generated.result).toEqual({ generated: true, signingSecret: "a".repeat(64) })
     expect(repository.upsertSenderSecret).toHaveBeenCalledWith({
@@ -186,7 +209,7 @@ describe("BackofficeBethaniaUseCase", () => {
       healthOk: true,
       health: "healthy",
       webhookUrl: "https://bethania.corretorstudio.com/",
-      message: 'HTTPS válido e /healthz respondeu {"status":"ok"}.',
+      message: 'HTTPS válido e /healthz respondeu {"status":"ok"}; HMAC e envio não foram testados.',
     })
   })
 
