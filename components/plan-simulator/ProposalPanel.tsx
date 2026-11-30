@@ -64,7 +64,12 @@ export function ProposalPanel({ client, items, lives, onOpen, onRemove, onClear,
   );
 
   if (!hasSel) {
-    return <section className="card prop empty-prop" aria-labelledby="h-p">{head}</section>;
+    return (
+      <section className="prop-hint" aria-labelledby="h-p">
+        <IconCheck />
+        <p><b id="h-p">Proposta vazia.</b> Abra uma operadora e clique em Incluir nos planos que quer mandar ao cliente.</p>
+      </section>
+    );
   }
 
   return (

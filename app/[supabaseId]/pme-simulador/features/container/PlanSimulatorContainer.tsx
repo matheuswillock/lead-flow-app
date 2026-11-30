@@ -15,7 +15,7 @@ export function PlanSimulatorContainer() {
   const params = useParams();
   const supabaseId = params.supabaseId as string;
   const { setOverride } = usePageBreadcrumb();
-  const { view, nome, goHome } = ctx;
+  const { view, nome, goHome, quoteId } = ctx;
 
   // Breadcrumb no header global: "Simulador de Planos" (linkável, volta à lista) › tela atual.
   useEffect(() => {
@@ -24,7 +24,7 @@ export function PlanSimulatorContainer() {
       return;
     }
     setOverride({
-      label: view === "wizard" ? "Nova cotação" : nome.trim() || "Cotação",
+      label: view === "wizard" && !quoteId ? "Nova cotação" : nome.trim() || "Cotação",
       trail: [
         {
           label: "Simulador de Planos",
@@ -39,7 +39,7 @@ export function PlanSimulatorContainer() {
       ],
     });
     return () => setOverride(null);
-  }, [view, nome, supabaseId, goHome, setOverride]);
+  }, [view, nome, quoteId, supabaseId, goHome, setOverride]);
 
   if (!ctx.headers) {
     return (
