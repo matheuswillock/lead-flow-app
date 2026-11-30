@@ -1,32 +1,35 @@
-"use client";
+"use client"
 
-import { useMemo, useState } from "react";
-import { BoardProvider } from "@/app/[supabaseId]/board/features/context/BoardContext";
-import { SubscriptionGuard } from "@/components/subscription-guard";
-import { useUserContext } from "@/app/context/UserContext";
-import { getCalendarWindowFromMonth } from "../utils/calendarHelpers";
-import { CalendarContainer } from "./CalendarContainer";
+import { useMemo, useState } from "react"
+import { BoardProvider } from "@/app/[supabaseId]/board/features/context/BoardContext"
+import { useUserContext } from "@/app/context/UserContext"
+import { SubscriptionGuard } from "@/components/subscription-guard"
+import { CalendarProvider } from "../context/CalendarContext"
+import { getCalendarWindowFromMonth } from "../utils/calendarHelpers"
+import { CalendarContainer } from "./CalendarContainer"
 
 export function CalendarPageContainer() {
-  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [anchorDate, setAnchorDate] = useState(() => new Date())
   const calendarWindow = useMemo(
-    () => getCalendarWindowFromMonth(calendarMonth),
-    [calendarMonth]
-  );
-  const { hasActiveSubscription, isLoading, userRole } = useUserContext();
+    () => getCalendarWindowFromMonth(anchorDate),
+    [anchorDate]
+  )
+  const { hasActiveSubscription, isLoading, userRole } = useUserContext()
 
   return (
     <BoardProvider calendarWindow={calendarWindow}>
-      <SubscriptionGuard
-        hasActiveSubscription={hasActiveSubscription}
-        isLoading={isLoading}
-        userRole={userRole ?? undefined}
+      <CalendarProvider
+        anchorDate={anchorDate}
+        onAnchorDateChange={setAnchorDate}
       >
-        <CalendarContainer
-          calendarMonth={calendarMonth}
-          onCalendarMonthChange={setCalendarMonth}
-        />
-      </SubscriptionGuard>
+        <SubscriptionGuard
+          hasActiveSubscription={hasActiveSubscription}
+          isLoading={isLoading}
+          userRole={userRole ?? undefined}
+        >
+          <CalendarContainer />
+        </SubscriptionGuard>
+      </CalendarProvider>
     </BoardProvider>
-  );
+  )
 }
