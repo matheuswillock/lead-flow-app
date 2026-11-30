@@ -8,6 +8,7 @@ import type {
   IPendingActionRepository,
   MarkPendingActionAppliedParams,
   MarkPendingActionFailedParams,
+  PendingActionCheckoutAccessContext,
   PendingActionOwnershipLookup,
   PendingActionProfileContact,
   TeamMemberAccessParams,
@@ -243,6 +244,40 @@ export class PendingActionRepository implements IPendingActionRepository {
         providerAttemptId: true,
       },
     });
+  }
+
+  async findCheckoutAccessContext(
+    pendingActionId: string,
+    supabaseId: string
+  ): Promise<PendingActionCheckoutAccessContext | null> {
+    const action = await prisma.pendingAction.findUnique({
+      where: { id: pendingActionId },
+      select: { masterId: true, master: { select: { sponsorMasterId: true } } },
+    });
+    if (!action) return null;
+
+    const actor = await prisma.profile.findUnique({
+      where: { supabaseId },
+      select: { id: true, deletedAt: true },
+    });
+    const actorProfileId = actor && !actor.deletedAt ? actor.id : null;
+    const managerMembership = actorProfileId
+      ? await prisma.teamMember.findFirst({
+          where: {
+            profileId: actorProfileId,
+            role: { in: ["manager", "backoffice"] },
+            team: { masterId: action.masterId, deletedAt: null },
+          },
+          select: { id: true },
+        })
+      : null;
+
+    return {
+      masterId: action.masterId,
+      sponsorMasterId: action.master.sponsorMasterId,
+      actorProfileId,
+      isAccountManager: managerMembership !== null,
+    };
   }
 
   async markFailed(params: MarkPendingActionFailedParams): Promise<void> {
