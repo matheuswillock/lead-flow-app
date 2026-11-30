@@ -1,6 +1,6 @@
 "use client"
 
-import { useParams, usePathname } from "next/navigation"
+import { useParams, usePathname, useSearchParams } from "next/navigation"
 
 import type { AccountAccessDecision } from "@/app/api/shared/accountAccessDecision/types"
 import { useOptionalTeamContext } from "@/app/context/TeamContext"
@@ -8,7 +8,11 @@ import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { AccountAccessPausedScreen } from "./AccountAccessPausedScreen"
 import { BillingGraceBanner } from "./BillingGraceBanner"
 import { getAccessPausedAction, getPaymentRecoveryHref, isPaymentRecoveryPath } from "./accountAccessRecovery"
-import { getReadOnlyHomeHref, isReadOnlyAllowedPath } from "./accountAccessReadOnly"
+import {
+  getReadOnlyHomeHref,
+  getReadOnlyWriteEntryRedirectHref,
+  isReadOnlyAllowedPath,
+} from "./accountAccessReadOnly"
 import { ReadOnlyRedirect } from "./ReadOnlyRedirect"
 
 type AccountAccessGateProps = {
@@ -32,6 +36,7 @@ export function AccountAccessGate({ decision, decisionResolved = false, children
   // com slug exigido é liberada — só a de pagamento e as sem slug nenhum.
   const hasAccess = useOptionalFeatureAccess()?.hasAccess ?? (() => false)
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const params = useParams<{ supabaseId: string }>()
   const supabaseId = params?.supabaseId
   const effectiveDecision = teamContext ? teamContext.accountAccessDecision : decision
@@ -57,7 +62,14 @@ export function AccountAccessGate({ decision, decisionResolved = false, children
       return <AccountAccessPausedScreen reason={effectiveDecision.reason} isBillingOwner={isBillingOwner} />
     }
 
-    if (isReadOnlyAllowedPath(pathname, isBillingOwner, hasAccess)) return children
+    if (isReadOnlyAllowedPath(pathname, isBillingOwner, hasAccess)) {
+      // Criar/editar por URL direta: nada é montado, a pessoa volta à lista da área.
+      const writeEntryListHref = getReadOnlyWriteEntryRedirectHref(pathname, searchParams)
+      if (writeEntryListHref) {
+        return <ReadOnlyRedirect href={writeEntryListHref} message="Voltando para a lista..." />
+      }
+      return children
+    }
 
     return <ReadOnlyRedirect href={getReadOnlyHomeHref(supabaseId)} />
   }
