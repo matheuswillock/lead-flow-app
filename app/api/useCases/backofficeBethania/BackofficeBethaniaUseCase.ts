@@ -259,11 +259,12 @@ export class BackofficeBethaniaUseCase {
     webhookUrl: string | null
     hasSigningSecret: boolean
   }> {
-    const [validatedUrl, secret] = await Promise.all([
+    const [validatedUrl, config] = await Promise.all([
       this.getConfiguredSenderUrl(),
-      this.getConfiguredSenderSecret(),
+      this.repository.getSenderConfig(),
     ])
-    const hasSigningSecret = Boolean(secret)
+    // Stored-row presence, same source as the 409 rotation guard: an undecryptable key must still be rotatable.
+    const hasSigningSecret = Boolean(config?.hasSigningSecret)
     if (!validatedUrl) return { configured: false, health: "unconfigured", webhookUrl: null, hasSigningSecret }
     const healthUrl = new URL("/healthz", validatedUrl)
     const controller = new AbortController();

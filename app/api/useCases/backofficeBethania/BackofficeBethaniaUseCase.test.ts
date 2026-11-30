@@ -174,6 +174,15 @@ describe("BackofficeBethaniaUseCase", () => {
     }
   })
 
+  it("reports a stored but undecryptable HMAC key as present so the UI asks for rotation confirmation", async () => {
+    const { useCase, repository } = setup()
+    repository.getSenderSecret.mockResolvedValue(null)
+
+    const overview = await useCase.getOverview()
+
+    expect(overview.sender.hasSigningSecret).toBe(true)
+  })
+
   it("generates and persists an HMAC signing secret without exposing it in overview", async () => {
     const { repository } = setup()
     const useCase = new BackofficeBethaniaUseCase(repository as any, {
