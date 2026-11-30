@@ -27,6 +27,7 @@ describe("ReadOnlyActionGuard", () => {
     expect(markup).toContain("Adicionar novo lead")
     expect(markup).toContain('data-testid="read-only-action-guard"')
     expect(markup).toContain('tabindex="0"')
+    expect(markup).toContain('role="group"')
     expect(markup).toContain("disabled")
     expect(markup).toContain('aria-disabled="true"')
     expect(markup).toContain(`aria-label="${READ_ONLY_ACTION_TOOLTIP}"`)
