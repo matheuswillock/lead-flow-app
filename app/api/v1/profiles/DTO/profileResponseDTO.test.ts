@@ -9,7 +9,6 @@ function createProfile() {
     email: "broker@example.test",
     supabaseId: "5b36cd1a-898b-4545-b8ed-97469fd24a34",
     phone: "(11) 3333-4444",
-    whatsappPhone: "+5511999999999",
     whatsappPhoneVerifiedAt: verifiedAt,
     fullName: "Corretor Teste",
     cpfCnpj: null,
@@ -36,21 +35,23 @@ function createProfile() {
   }
 }
 
-describe("createProfileResponseDTO WhatsApp contact", () => {
-  it("returns the verified contact only on the current profile, not associated users", () => {
+describe("createProfileResponseDTO contact phone", () => {
+  it("returns the account phone and verification state only on the current profile", () => {
     const result = createProfileResponseDTO(createProfile())
 
-    expect(result.whatsappPhone).toBe("+5511999999999")
+    expect(result.phone).toBe("(11) 3333-4444")
+    expect(result).not.toHaveProperty("whatsappPhone")
     expect(result.whatsappPhoneVerifiedAt).toBe(verifiedAt.toISOString())
-    expect(result.usersAssociated[0]).not.toHaveProperty("whatsappPhone")
+    expect(result.usersAssociated[0]).not.toHaveProperty("phone")
     expect(result.usersAssociated[0]).not.toHaveProperty("whatsappPhoneVerifiedAt")
   })
 
-  it("returns null when the profile has no WhatsApp contact", () => {
-    const profile = { ...createProfile(), whatsappPhone: null, whatsappPhoneVerifiedAt: null }
+  it("returns null when the profile has no phone", () => {
+    const profile = { ...createProfile(), phone: null, whatsappPhoneVerifiedAt: null }
     const result = createProfileResponseDTO(profile)
 
-    expect(result.whatsappPhone).toBeNull()
+    expect(result.phone).toBeNull()
+    expect(result).not.toHaveProperty("whatsappPhone")
     expect(result.whatsappPhoneVerifiedAt).toBeNull()
   })
 })

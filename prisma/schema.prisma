@@ -1165,7 +1165,6 @@ model Profile {
   supabaseId               String?             @unique @db.Uuid
   fullName                 String?             @db.Text
   phone                    String?             @db.Text
-  whatsappPhone            String?             @db.Text
   whatsappPhoneVerifiedAt  DateTime?           @db.Timestamptz(6)
   cpfCnpj                  String?             @db.Text
   postalCode               String?             @db.Text

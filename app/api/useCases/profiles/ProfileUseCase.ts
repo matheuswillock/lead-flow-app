@@ -8,6 +8,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { createProfileOutput } from "../../v1/profiles/DTO/profileResponseDTO";
 import { createProfileUpdateOutput } from "../../v1/profiles/DTO/profileUpdateResponseDTO";
 import { auditLogService } from "@/app/api/services/audit/AuditLogService";
+import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
 
 export class RegisterNewUserProfile implements IProfileUseCase {
     constructor(private readonly repo: IProfileRepository = profileRepository) {}
@@ -240,9 +241,12 @@ export class RegisterNewUserProfile implements IProfileUseCase {
             }
 
             // Atualizar perfil
+            const phoneChanged = updates.phone !== undefined
+                && normalizePhone(existingProfile.phone ?? "") !== normalizePhone(updates.phone);
             const updatedProfile = await this.repo.updateProfile(supabaseId, {
                 fullName: updates.fullName,
                 phone: updates.phone,
+                whatsappPhoneVerifiedAt: phoneChanged ? null : undefined,
                 email: updates.email,
                 cpfCnpj: updates.cpfCnpj,
                 postalCode: updates.postalCode,

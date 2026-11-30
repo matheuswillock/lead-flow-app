@@ -7,30 +7,44 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { normalizePhone } from "@/lib/whatsapp/normalize-phone"
 
 interface WhatsAppVerificationPanelProps {
   supabaseId: string
-  whatsappPhone: string | null
+  phone: string
+  savedPhone: string | null
   verifiedAt: string | null
   onVerified: () => void
 }
 
 export function WhatsAppVerificationPanel({
   supabaseId,
-  whatsappPhone,
+  phone,
+  savedPhone,
   verifiedAt,
   onVerified,
 }: WhatsAppVerificationPanelProps) {
-  const [phone, setPhone] = useState(whatsappPhone ?? "")
   const [code, setCode] = useState("")
   const [challengeId, setChallengeId] = useState<string | null>(null)
+  const [challengePhone, setChallengePhone] = useState<string | null>(null)
   const [isRequesting, setIsRequesting] = useState(false)
   const [isVerifying, setIsVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const isCurrentPhoneVerified = Boolean(verifiedAt && phone === whatsappPhone)
-  const isVerifiedStatus = Boolean(verifiedAt)
+  const normalizedPhone = normalizePhone(phone)
+  const normalizedSavedPhone = savedPhone ? normalizePhone(savedPhone) : ""
+  const phoneMatchesSavedValue = Boolean(
+    normalizedPhone && normalizedSavedPhone && normalizedPhone === normalizedSavedPhone,
+  )
+  const isValidWhatsAppPhone = /^[1-9]\d{7,14}$/.test(normalizedPhone)
+  const isCurrentPhoneVerified = Boolean(verifiedAt && phoneMatchesSavedValue)
+  const isCurrentChallenge = Boolean(
+    challengeId && challengePhone === normalizedPhone && phoneMatchesSavedValue,
+  )
+  const canRequestCode =
+    phoneMatchesSavedValue && isValidWhatsAppPhone && !isCurrentPhoneVerified
 
   async function requestCode() {
+    if (!canRequestCode || isRequesting || isVerifying) return
     setIsRequesting(true)
     setError(null)
     try {
@@ -45,6 +59,7 @@ export function WhatsAppVerificationPanel({
         return
       }
       setChallengeId(result.challengeId)
+      setChallengePhone(normalizedPhone)
       setCode("")
     } catch {
       setError("Não foi possível enviar o código. Verifique sua conexão e tente novamente.")
@@ -54,7 +69,7 @@ export function WhatsAppVerificationPanel({
   }
 
   async function verifyCode() {
-    if (!challengeId) return
+    if (!challengeId || !isCurrentChallenge) return
     setIsVerifying(true)
     setError(null)
     try {
@@ -69,6 +84,8 @@ export function WhatsAppVerificationPanel({
         return
       }
       setChallengeId(null)
+      setChallengePhone(null)
+      setCode("")
       onVerified()
     } catch {
       setError("Não foi possível confirmar o código. Verifique sua conexão e tente novamente.")
@@ -80,63 +97,44 @@ export function WhatsAppVerificationPanel({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label htmlFor="whatsapp-phone">WhatsApp para notificações</Label>
         <Badge
           variant="outline"
           role="status"
           className={
-            isVerifiedStatus
+            isCurrentPhoneVerified
               ? "gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
               : "gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
           }
         >
-          {isVerifiedStatus ? (
+          {isCurrentPhoneVerified ? (
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
           ) : (
             <XCircle className="size-3.5" aria-hidden="true" />
           )}
-          <span>{isVerifiedStatus ? "WhatsApp verificado" : "WhatsApp não verificado"}</span>
+          <span>{isCurrentPhoneVerified ? "WhatsApp verificado" : "WhatsApp não verificado"}</span>
         </Badge>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          id="whatsapp-phone"
-          aria-label="Número de WhatsApp"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="+5511999999999"
-          value={phone}
-          onChange={(event) => {
-            setPhone(event.target.value)
-            setChallengeId(null)
-            setCode("")
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return
-            event.preventDefault()
-            if (phone.trim() && !isRequesting && !isVerifying && !isCurrentPhoneVerified) {
-              void requestCode()
-            }
-          }}
-          aria-describedby="whatsapp-phone-hint"
-          className="h-11 min-h-11 w-full sm:flex-1"
-          disabled={isRequesting || isVerifying}
-        />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button
           type="button"
           variant="outline"
           className="h-11 min-h-11 shrink-0"
           onClick={() => void requestCode()}
-          disabled={!phone.trim() || isRequesting || isVerifying || isCurrentPhoneVerified}
+          disabled={!canRequestCode || isRequesting || isVerifying}
         >
           {isRequesting ? "Enviando código..." : "Enviar código"}
         </Button>
       </div>
       <p id="whatsapp-phone-hint" className="text-xs text-muted-foreground">
-        Informe o número com código do país (ex.: +5511999999999) para receber notificações da agenda.
+        {!phone.trim()
+          ? "Cadastre e salve um telefone para receber notificações da agenda."
+          : !phoneMatchesSavedValue
+            ? "Salve as alterações antes de solicitar um código para este telefone."
+            : isCurrentPhoneVerified
+              ? "Este telefone está confirmado para as notificações da agenda."
+              : "Confirme este telefone para receber notificações da agenda."}
       </p>
-      {challengeId && (
+      {isCurrentChallenge && (
         <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-2">
             <Label htmlFor="whatsapp-code">Código de verificação</Label>
