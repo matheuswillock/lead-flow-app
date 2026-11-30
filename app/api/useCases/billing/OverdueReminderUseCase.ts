@@ -13,6 +13,11 @@ import {
   type GraceNotice,
 } from "@/lib/billing/delinquency-tier";
 import { resolveBillingGraceUntil } from "@/app/api/shared/billing/billingGraceWindow";
+import {
+  GRACE_ROLLOUT_UNTIL,
+  applyGraceRolloutStart,
+  isGraceRolloutActive,
+} from "@/lib/billing/grace-rollout";
 
 /** Marca de dedupe de cada aviso da carência: um por aviso por ciclo de atraso. */
 const GRACE_NOTICE_CHANGE_TYPE: Record<GraceNotice, string> = {
@@ -93,7 +98,13 @@ export class OverdueReminderUseCase {
   }
 
   private async processGraceNotices(context: DunningRunContext, totals: DunningRunTotals): Promise<void> {
-    const graceStart = new Date(Date.now() - DELINQUENCY_CRM_ONLY_AFTER_DAYS * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    // Durante a virada de 30/11 todo `past_due` está em carência (até o fim do dia 05/12), mesmo o
+    // vencido há meses; sem lote por vencimento. Fora dela vale o corte normal de hoje − 5 dias.
+    const graceStart =
+      isGraceRolloutActive(now) && now.getTime() < GRACE_ROLLOUT_UNTIL.getTime()
+        ? new Date(0)
+        : new Date(now.getTime() - DELINQUENCY_CRM_ONLY_AFTER_DAYS * 24 * 60 * 60 * 1000);
     let afterProfileId: string | undefined;
 
     while (totals.sent + totals.failed < DUNNING_EMAIL_BUDGET) {
@@ -141,7 +152,8 @@ export class OverdueReminderUseCase {
         email,
         effectiveDueDate,
         notice,
-        graceUntilLabel: graceUntil ? GRACE_DATE_FORMAT.format(graceUntil) : undefined,
+        // O último dia de acesso é o dia do último instante da carência (o fim é 00:00 do dia seguinte).
+        graceUntilLabel: graceUntil ? GRACE_DATE_FORMAT.format(new Date(graceUntil.getTime() - 1)) : undefined,
       },
       context,
       totals,
@@ -160,7 +172,10 @@ export class OverdueReminderUseCase {
     context: DunningRunContext,
     totals: DunningRunTotals,
   ): Promise<void> {
-    const { row, email, effectiveDueDate, notice } = input;
+    const { row, email, notice } = input;
+    // Avisos gravados antes da virada de 30/11 não contam: a data limite mudou, então o master
+    // recebe o aviso de novo, uma vez, com o prazo novo.
+    const effectiveDueDate = applyGraceRolloutStart(input.effectiveDueDate, new Date());
     const changeType = GRACE_NOTICE_CHANGE_TYPE[notice];
 
     try {

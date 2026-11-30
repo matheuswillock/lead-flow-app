@@ -85,7 +85,7 @@ describe("subscription-blocked billing grace policy", () => {
     expect(entry.activeUsers).toBe(1)
   })
 
-  it("inclui vencimento passado mesmo com status active", () => {
+  it("vencimento passado com status active não é mais bloqueado (D30): segue a carência e depois a leitura, então fica de fora", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         profileSubscription: subscription({
@@ -96,8 +96,8 @@ describe("subscription-blocked billing grace policy", () => {
       NOW
     )
 
-    expect(entry.decision).toBe("included")
-    expect(entry.reason).toBe(CENSUS_REASONS.dueDate)
+    expect(entry.decision).toBe("excluded")
+    expect(entry.reason).toMatch(/^allowed:/)
     expect(entry.subscriptionStatus).toBe("active")
   })
 
@@ -171,7 +171,7 @@ describe("subscription-blocked billing grace policy", () => {
     expect(entry.reason).toBe(CENSUS_REASONS.allowedMemberPro)
   })
 
-  it("inclui Member PRO expirado por política aprovada", () => {
+  it("Member PRO expirado não é mais bloqueado (D30): vira carência e depois leitura, então nenhuma concessão em massa é necessária", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         memberPro: {
@@ -183,13 +183,12 @@ describe("subscription-blocked billing grace policy", () => {
       NOW
     )
 
-    expect(entry.decision).toBe("included")
-    expect(entry.reason).toBe(CENSUS_REASONS.memberProExpired)
-    expect(entry.action).toBe("grant")
-    expect(entry.memberProExpiresAt).toBe("2026-10-01T00:00:00.000Z")
+    expect(entry.decision).toBe("excluded")
+    expect(entry.reason).toMatch(/^allowed:/)
+    expect(entry.action).not.toBe("grant")
   })
 
-  it("exclui Member PRO expirado quando a política não permite", () => {
+  it("Member PRO expirado fica de fora também quando a política não o incluiria", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         memberPro: {
@@ -203,7 +202,7 @@ describe("subscription-blocked billing grace policy", () => {
     )
 
     expect(entry.decision).toBe("excluded")
-    expect(entry.reason).toBe(CENSUS_REASONS.memberProExpired)
+    expect(entry.reason).toMatch(/^allowed:/)
   })
 
   it("exclui master banido em ACCOUNT ou INDIVIDUAL", () => {

@@ -15,7 +15,7 @@ import {
   isActiveMemberProAssignment,
   isBlockingMemberProAssignment,
 } from "@/app/api/shared/billing/memberProBillingRules"
-import { resolveBillingGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
+import { resolveBillingGraceUntil, resolveMemberProLossGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
 
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trial"])
 
@@ -216,13 +216,26 @@ export class FeatureAccessService implements IFeatureAccessService {
     // data mais antiga entre perfil e assinatura (resolveEffectiveNextDueDate) — mesma regra que
     // AccountAccessDecisionRepository já aplica antes de decide(); usar qualquer outra combinação
     // aqui faria os dois decisores divergirem sobre quando a conta entrou em atraso.
-    const dynamicGraceUntil = resolveBillingGraceUntil({
-      subscriptionStatus: ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null,
-      subscriptionNextDueDate: resolveEffectiveNextDueDate(
-        ownerProfileSubscription?.subscriptionNextDueDate,
-        ownerProfile?.subscriptionNextDueDate
-      ),
-    })
+    const dueDateGraceUntil = resolveBillingGraceUntil(
+      {
+        subscriptionStatus: ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null,
+        subscriptionNextDueDate: resolveEffectiveNextDueDate(
+          ownerProfileSubscription?.subscriptionNextDueDate,
+          ownerProfile?.subscriptionNextDueDate
+        ),
+      },
+      now
+    )
+    // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (5 dias e depois só
+    // leitura), a mesma que AccountAccessDecisionService aplica. Nenhum time fica pausado por isso.
+    const memberProLossGraceUntil =
+      memberProBlocked && !hasActiveMainSubscription
+        ? resolveMemberProLossGraceUntil(memberProExpiresAt ? new Date(memberProExpiresAt) : null, now)
+        : null
+    const dynamicGraceUntil =
+      dueDateGraceUntil && memberProLossGraceUntil
+        ? new Date(Math.max(dueDateGraceUntil.getTime(), memberProLossGraceUntil.getTime()))
+        : (dueDateGraceUntil ?? memberProLossGraceUntil)
     const hasDynamicMemberProCrmGrace = dynamicGraceUntil !== null && dynamicGraceUntil.getTime() > now.getTime()
 
     const memberProGraceOverride =
@@ -238,7 +251,6 @@ export class FeatureAccessService implements IFeatureAccessService {
     // Generaliza o que antes só valia pro caso Member PRO + CRM (memberProGraceOverride, mantido
     // acima intacto — é o fix já validado em produção do PR #1395).
     const isGenericBillingGrace =
-      !memberProBlocked &&
       !hasPermanentAccess &&
       !hasActiveMainSubscription &&
       !memberProActive &&
@@ -251,7 +263,8 @@ export class FeatureAccessService implements IFeatureAccessService {
       hasPermanentAccess ||
       memberProGraceOverride ||
       isGenericBillingGrace ||
-      (!memberProBlocked && (hasActiveMainSubscription || memberProActive || hasTemporaryBillingGrace))
+      hasActiveMainSubscription ||
+      (!memberProBlocked && (memberProActive || hasTemporaryBillingGrace))
     if (!accountSubscriptionActive || ownerBanned) {
       return { slugs: [], betaSlugs: [], betaLabelSlugs: [], userRole: safeUserRole }
     }
@@ -297,6 +310,11 @@ export class FeatureAccessService implements IFeatureAccessService {
     // past_due, sem produto na assinatura ou com o plano CRM vencido. Libera só o CRM, nunca
     // add-ons de outros produtos (email, radar...).
     if (memberProActive && !memberProBlocked) {
+      paidProductSlugs.add("crm")
+    }
+    // Perdeu o Member PRO: na carência e depois dela (somente leitura) o CRM continua visível, que
+    // é o que a concessão dava. Add-ons de outros produtos não voltam.
+    if (memberProBlocked && isGenericBillingGrace) {
       paidProductSlugs.add("crm")
     }
 

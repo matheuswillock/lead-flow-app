@@ -4,8 +4,15 @@ import { injectE2eAuthCookie } from "../../fixtures/auth"
 import { disconnectPrisma, getPrisma } from "../../support/db"
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
 import { runResponsiveChecks } from "../../support/responsive"
+import { GRACE_ROLLOUT_UNTIL } from "../../../lib/billing/grace-rollout"
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+// Virada da carência (D30): até o fim do dia 05/12/2026 em Brasília toda conta vencida está em
+// carência (acesso completo), então "vencido há N dias" não vira somente leitura. Estes testes
+// voltam a rodar sozinhos depois da janela; a regra da virada tem testes de unidade.
+const ROLLOUT_ACTIVE = Date.now() < GRACE_ROLLOUT_UNTIL.getTime()
+const ROLLOUT_SKIP_REASON = "Virada da carência (D30): sem somente leitura por atraso antes de 06/12/2026"
 
 function fakeVerifiedPhone(supabaseId: string) {
   const suffix = supabaseId.replace(/\D/g, "").slice(-7).padStart(7, "0")
@@ -67,7 +74,9 @@ test.describe.serial("gate de acesso da conta", () => {
         supabaseId: isolatedSupabaseId,
         fullName: "E2E Account Access",
         isMaster: true,
-        subscriptionStatus: "past_due",
+        // Acesso pausado só existe para assinatura suspensa (ou cancelada, ou conta banida): atraso
+        // e Member PRO perdido viram carência e depois somente leitura, nunca pausa.
+        subscriptionStatus: "suspended",
         phone: fakeVerifiedPhone(isolatedSupabaseId),
         whatsappPhoneVerifiedAt: new Date(),
       },
@@ -82,7 +91,7 @@ test.describe.serial("gate de acesso da conta", () => {
     })
     await prisma.profile.update({ where: { id: profile.id }, data: { activeTeamId: team.id } })
     await prisma.profileSubscription.create({
-      data: { profileId: profile.id, subscriptionStatus: "past_due" },
+      data: { profileId: profile.id, subscriptionStatus: "suspended" },
     })
 
     const allowedMaster = await prisma.profile.create({
@@ -152,6 +161,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("vencido há 10 dias: somente leitura em tudo que já tinha contratado (CRM); o que não tinha segue de fora", async ({ baseURL, context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(240_000)
     await injectE2eAuthCookie(context, { supabaseId: readOnlyAccount.supabaseId, email: readOnlyAccount.email })
     // O app abre a barra lateral pelo cookie; num navegador novo ela começa recolhida.
@@ -188,6 +198,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("somente leitura: CRM e Carteira sem ações de escrita e o lead abre só para ler", async ({ baseURL, context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(360_000)
     const prisma = getPrisma()
     // Sem nenhuma liberação manual: em somente leitura a própria regra de cobrança abre CRM e Carteira.
@@ -283,6 +294,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("vencido há 60 dias: sem corte fixo, continua em somente leitura (não vira acesso pausado)", async ({ context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(90_000)
     await injectE2eAuthCookie(context, { supabaseId: overdueAccount.supabaseId, email: overdueAccount.email })
     await context.addInitScript(
@@ -299,6 +311,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("a API recusa escrita de leads e carteira em somente leitura, mesmo muito vencida, e deixa ler", async ({ context }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(90_000)
 
     for (const account of [readOnlyAccount, overdueAccount]) {

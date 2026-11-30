@@ -73,6 +73,15 @@ describe("SubscriptionOverdueTransitionUseCase", () => {
     expect(windows[0].dueSince).toEqual(new Date("2026-12-05T15:00:00.000Z"));
   });
 
+  it("durante a virada de 30/11 não limita por vencimento: a conta vencida há meses entra na carência e é marcada", async () => {
+    const { useCase, windows, marked } = build([{ profileId: "antiga", dueDate: day("2026-09-01") }]);
+
+    await useCase.execute(new Date("2026-12-01T15:00:00.000Z"));
+
+    expect(windows[0].dueSince.getTime()).toBe(0);
+    expect(marked).toEqual(["antiga"]);
+  });
+
   it("conta que pagou no meio do caminho não é revertida nem registrada", async () => {
     const { useCase, recorded } = build([{ profileId: "p1", dueDate: day("2026-12-09") }], { markResult: () => false });
 

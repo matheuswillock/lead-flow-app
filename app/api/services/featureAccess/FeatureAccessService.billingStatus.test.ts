@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, setSystemTime } from "bun:test"
 import type { SubscriptionStatus } from "@prisma/client"
 import type {
   ActiveFeatureRecord,
@@ -127,6 +127,10 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
   let repository: FakeFeatureAccessRepository
   let service: InstanceType<typeof FeatureAccessService>
 
+  // Relógio fixo depois da janela da virada de 30/11: estes testes cobrem a regra normal.
+  beforeAll(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
+  afterAll(() => setSystemTime())
+
   beforeEach(() => {
     repository = new FakeFeatureAccessRepository()
     repository.features = [
@@ -138,15 +142,14 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     service = new FeatureAccessService(repository)
   })
 
-  it("bloqueia past_due imediatamente, sem período de tolerância", async () => {
-
+  it("past_due sem data de vencimento não é pausada: fica em somente leitura, sem add-ons que não contratou", async () => {
     const access = await service.resolveAllowedSlugs({
       profileId: PROFILE_ID,
       managerId: MANAGER_ID,
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.mode).toBe("read_only")
   })
 
   it("libera somente funcionalidades do produto contratado durante a concessão temporária", async () => {
@@ -263,7 +266,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.betaSlugs).toContain("email")
   })
 
-  it("bloqueia funcionalidades quando a concessão expirou", async () => {
+  it("sem concessão e com a carência encerrada: somente leitura, nunca acesso pausado", async () => {
     repository.ownerSubscriptions = [{ product: { featureSlugs: ["crm"] } }]
 
     const access = await service.resolveAllowedSlugs({
@@ -272,7 +275,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.mode).toBe("read_only")
   })
 
   it("bloqueia suspended imediatamente", async () => {
@@ -427,7 +430,25 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.slugs).not.toContain("email")
   })
 
-  it("bloqueia Member PRO expirado", async () => {
+  it("Member PRO expirado há mais de 5 dias: somente leitura com o CRM visível, nunca pausado", async () => {
+    repository.ownerUserTypeAssignment = {
+      slug: "member_pro",
+      accessStartsAt: null,
+      accessExpiresAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000).toISOString(),
+    }
+    repository.ownerSubscriptionStatus = "suspended"
+
+    const access = await service.resolveAllowedSlugs({
+      profileId: PROFILE_ID,
+      managerId: MANAGER_ID,
+      activeTeamId: TEAM_ID,
+    })
+
+    expect(access.mode).toBe("read_only")
+    expect(access.slugs).toContain("crm")
+  })
+
+  it("Member PRO recém-expirado: carência de 5 dias em acesso completo, só o CRM", async () => {
     repository.ownerUserTypeAssignment = {
       slug: "member_pro",
       accessStartsAt: null,
@@ -441,7 +462,8 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.mode).toBe("full")
+    expect(access.slugs).toContain("crm")
   })
 
   it("libera somente CRM com exceção de grace aprovada para Member PRO expirado", async () => {
@@ -464,7 +486,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.slugs).toEqual(["crm"])
   })
 
-  it("não libera exceção de CRM sem grace explicitamente aprovado", async () => {
+  it("a concessão manual não libera nada além da regra: Member PRO perdido segue a carência de 5 dias, só o CRM", async () => {
     repository.ownerUserTypeAssignment = {
       slug: "member_pro",
       accessStartsAt: null,
@@ -479,7 +501,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.slugs).toEqual(["crm"])
   })
 
   it("libera CRM na janela dinâmica de carência (vencimento + 5 dias) para Member PRO expirado, sem BillingAccessGrace manual", async () => {
@@ -504,11 +526,11 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.slugs).toEqual(["crm"])
   })
 
-  it("bloqueia CRM quando a janela dinâmica de carência já passou de 5 dias, mesmo sem grace manual", async () => {
+  it("com a carência por vencimento e a do Member PRO encerradas, o CRM fica só para leitura (não bloqueia)", async () => {
     repository.ownerUserTypeAssignment = {
       slug: "member_pro",
       accessStartsAt: null,
-      accessExpiresAt: new Date(Date.now() - 1_000).toISOString(),
+      accessExpiresAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000).toISOString(),
     }
     repository.ownerSubscriptionStatus = "past_due"
     repository.ownerSubscriptionNextDueDate = new Date(Date.now() - 6 * 24 * 60 * 60 * 1_000)
@@ -520,7 +542,8 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.mode).toBe("read_only")
+    expect(access.slugs).toContain("crm")
   })
 
 })

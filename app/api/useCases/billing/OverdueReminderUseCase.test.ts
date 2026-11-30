@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, setSystemTime } from "bun:test"
 
 mock.module("@/lib/utils/app-url", () => ({
   getAppUrl: () => "https://app.example.test",
@@ -62,7 +62,14 @@ function makeRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
+const AFTER_ROLLOUT = new Date("2027-03-01T12:00:00.000Z")
+
 describe("OverdueReminderUseCase.processOverdueReminders — avisos da carência", () => {
+  // Relógio fixo depois da janela da virada de 30/11: os testes abaixo cobrem a regra normal
+  // (vencimento + 5 dias). A virada tem o bloco próprio mais adiante, com o relógio dentro dela.
+  beforeAll(() => setSystemTime(AFTER_ROLLOUT))
+  afterAll(() => setSystemTime())
+
   beforeEach(() => {
     findPastDueSubscriptionsInGraceMock.mockReset()
     findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [])
@@ -215,5 +222,63 @@ describe("OverdueReminderUseCase.processOverdueReminders — avisos da carência
     // Orçamento de 200 e-mails gasto na primeira página: a segunda nem é consultada.
     expect(output.result).toMatchObject({ sent: 200 })
     expect(findPastDueSubscriptionsInGraceMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe("virada da carência (2026-11-30): quem já estava vencido ganha até o fim do dia 05/12", () => {
+    const overdueSinceOctober = () => makeRow({ subscriptionNextDueDate: new Date("2026-10-01T12:00:00.000Z") })
+
+    beforeEach(() => {
+      hasDelinquencyNoticeSinceMock.mockReset()
+      hasDelinquencyNoticeSinceMock.mockImplementation(async () => false)
+    })
+    afterEach(() => setSystemTime(AFTER_ROLLOUT))
+
+    it("durante a janela a consulta não limita por vencimento: o vencido há meses entra na carência", async () => {
+      setSystemTime(new Date("2026-11-30T15:00:00.000Z"))
+
+      await new OverdueReminderUseCase().processOverdueReminders()
+
+      expect(findPastDueSubscriptionsInGraceMock.mock.calls[0][0].graceStart.getTime()).toBe(0)
+    })
+
+    it("em 30/11 o vencido há meses recebe o aviso do início com a data limite 05/12/2026", async () => {
+      setSystemTime(new Date("2026-11-30T15:00:00.000Z"))
+      findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [overdueSinceOctober()])
+
+      const output = await new OverdueReminderUseCase().processOverdueReminders()
+
+      expect(output.result).toMatchObject({ sent: 1 })
+      expect(sendDelinquencyReminderEmailMock.mock.calls[0][0]).toMatchObject({
+        tier: "grace_started",
+        graceUntilLabel: "05/12/2026",
+      })
+    })
+
+    it("no dia 05/12 o aviso é o do último dia", async () => {
+      setSystemTime(new Date("2026-12-05T15:00:00.000Z"))
+      findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [overdueSinceOctober()])
+
+      await new OverdueReminderUseCase().processOverdueReminders()
+
+      expect(sendDelinquencyReminderEmailMock.mock.calls[0][0]).toMatchObject({ tier: "grace_last_day" })
+    })
+
+    it("depois do fim do dia 05/12 ninguém mais recebe aviso de carência", async () => {
+      setSystemTime(new Date("2026-12-06T04:00:00.000Z"))
+      findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [overdueSinceOctober()])
+
+      await new OverdueReminderUseCase().processOverdueReminders()
+
+      expect(sendDelinquencyReminderEmailMock).not.toHaveBeenCalled()
+    })
+
+    it("avisos gravados antes da virada não contam: o dedupe começa em 30/11", async () => {
+      setSystemTime(new Date("2026-11-30T15:00:00.000Z"))
+      findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [overdueSinceOctober()])
+
+      await new OverdueReminderUseCase().processOverdueReminders()
+
+      expect(hasDelinquencyNoticeSinceMock.mock.calls[0][0].since.toISOString()).toBe("2026-11-30T03:00:00.000Z")
+    })
   })
 })

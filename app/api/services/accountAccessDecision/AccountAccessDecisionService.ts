@@ -2,23 +2,43 @@ import type {
   AccountAccessDecision,
   AccountAccessRecord,
 } from "@/app/api/shared/accountAccessDecision/types"
-import { resolveBillingGraceUntil as resolveDueDateGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
+import {
+  resolveBillingGraceUntil as resolveDueDateGraceUntil,
+  resolveMemberProLossGraceUntil,
+} from "@/app/api/shared/billing/billingGraceWindow"
 import { isDueDateBeforeTodayInSaoPaulo } from "@/lib/billing/due-date"
 import type { IAccountAccessDecisionService } from "./IAccountAccessDecisionService"
 
 const ALLOWED_SUBSCRIPTION_STATUSES = new Set(["active", "trial"])
 const RESTRICTED_SUBSCRIPTION_STATUSES = new Set(["past_due", "suspended", "canceled"])
 
-function resolveBillingGraceUntil(account: AccountAccessRecord): Date | null {
+function resolveBillingGraceUntil(account: AccountAccessRecord, now: Date): Date | null {
   // A data de uma concessão só vale com a concessão marcada como ativa; uma data
   // residual sem `temporaryAccessGranted` nunca pode liberar acesso.
   if (account.temporaryAccessGranted === true && account.temporaryAccessUntil) {
     return account.temporaryAccessUntil
   }
-  return resolveDueDateGraceUntil({
-    subscriptionStatus: account.subscriptionStatus,
-    subscriptionNextDueDate: account.subscriptionNextDueDate ?? null,
-  })
+  return resolveDueDateGraceUntil(
+    {
+      subscriptionStatus: account.subscriptionStatus,
+      subscriptionNextDueDate: account.subscriptionNextDueDate ?? null,
+    },
+    now
+  )
+}
+
+/** Dentro da carência: acesso completo com aviso do prazo. Passada a carência: somente leitura. */
+function decideGracePeriod(graceUntil: Date, now: Date): AccountAccessDecision {
+  const temporaryAccessUntil = graceUntil.toISOString()
+  if (graceUntil.getTime() > now.getTime()) {
+    return {
+      state: "allowed",
+      temporaryAccessGranted: true,
+      temporaryAccessUntil,
+      billingGraceUntil: temporaryAccessUntil,
+    }
+  }
+  return { state: "read_only", reason: "past_due", temporaryAccessUntil }
 }
 
 export class AccountAccessDecisionService implements IAccountAccessDecisionService {
@@ -43,7 +63,7 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       return { state: "allowed", temporaryAccessGranted: true, temporaryAccessUntil: null }
     }
 
-    const billingGraceUntil = resolveBillingGraceUntil(account)
+    const billingGraceUntil = resolveBillingGraceUntil(account, now)
     if (billingGraceUntil) {
       const temporaryAccessUntil = billingGraceUntil.toISOString()
       if (billingGraceUntil.getTime() > now.getTime()) {
@@ -65,12 +85,25 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       }
     }
 
-    if (account.memberProBlocked) {
-      return { state: "restricted", reason: "past_due" }
+    const dueDateIsPast =
+      account.subscriptionNextDueDate != null && isDueDateBeforeTodayInSaoPaulo(account.subscriptionNextDueDate, now)
+    const hasValidPaidSubscription =
+      ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "") && !dueDateIsPast
+
+    // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (carência de 5 dias e
+    // depois somente leitura). Nenhum time fica em acesso pausado por perder o Member PRO.
+    if (account.memberProBlocked && !hasValidPaidSubscription) {
+      return decideGracePeriod(resolveMemberProLossGraceUntil(account.memberProAccessExpiresAt, now), now)
     }
 
-    if (account.subscriptionNextDueDate && isDueDateBeforeTodayInSaoPaulo(account.subscriptionNextDueDate, now)) {
-      return { state: "restricted", reason: "past_due" }
+    // Assinatura ativa com vencimento já passado que a rotina de atraso ainda não marcou como
+    // `past_due`: trata como atraso (mesma carência), em vez de pausar a conta.
+    if (dueDateIsPast && ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "")) {
+      const graceUntil = resolveDueDateGraceUntil(
+        { subscriptionStatus: "past_due", subscriptionNextDueDate: account.subscriptionNextDueDate ?? null },
+        now
+      )
+      if (graceUntil) return decideGracePeriod(graceUntil, now)
     }
 
     if (ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "")) {
