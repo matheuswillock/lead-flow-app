@@ -18,6 +18,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useTeamContext } from '@/app/context/TeamContext';
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import type { LeadActivityResponseDTO } from '@/app/api/v1/leads/DTO/leadResponseDTO';
 import { resolveStudioActivityAuthor } from '@/lib/lead-activities/resolveActivityAuthor';
 import { isStudioAuthoredPayload } from '@/lib/studio-feed-identity';
@@ -61,6 +62,7 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
   const { activeTeamId } = useTeamContext();
 
   const [activities, setActivities] = useState<LeadActivityResponseDTO[]>([]);
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [activityType, setActivityType] = useState<ActivityTypeValue>('note');
   const [activityBody, setActivityBody] = useState('');
@@ -192,6 +194,7 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
         )}
       </div>
 
+      {isReadOnlyAccess ? null : (
       <div className="flex flex-col gap-2 border-t pt-3">
         <Select value={activityType} onValueChange={(v) => setActivityType(v as ActivityTypeValue)}>
           <SelectTrigger className="h-9">
@@ -226,6 +229,7 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
           </Button>
         </div>
       </div>
+      )}
     </div>
   );
 }

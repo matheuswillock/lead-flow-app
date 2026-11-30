@@ -37,6 +37,8 @@ import { TeamScheduleSettingsProvider } from "./features/teamScheduleSettings/co
 import { TeamScheduleSettingsSection } from "./features/teamScheduleSettings/components/TeamScheduleSettingsSection";
 import type { ManagerTeamTableRow } from "./features/types";
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 type TeamMember = {
   id: string;
@@ -154,6 +156,7 @@ const buildTeamStatusRulesSnapshot = (input: {
 
 export default function TeamsPage() {
   const { user } = useUser();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { teams, activeTeamId, activeRole, activeTeam, setActiveTeamId, refreshTeams, isLoading: teamsLoading, error: teamsError } = useTeamContext();
   const [switchingTeamId, setSwitchingTeamId] = useState<string | null>(null);
   const [settingDefaultTeamId, setSettingDefaultTeamId] = useState<string | null>(null);
@@ -1129,6 +1132,7 @@ export default function TeamsPage() {
                   {canManageScheduleSettings ? <TabsTrigger value="schedule-settings" className="max-lg:min-h-11">Agendamento</TabsTrigger> : null}
                 </TabsList>
                 <TabsContent value="basic-info" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   <div className="space-y-6">
               <div className="space-y-3">
                 <Label>Nome do time</Label>
@@ -1516,8 +1520,11 @@ export default function TeamsPage() {
                 </>
               ) : null}
                   </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
-                <TabsContent value="rules" className="mt-4 space-y-6">
+                <TabsContent value="rules" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
+                  <div className="space-y-6">
                   <div className="space-y-3">
                     <div>
                       <h3 className="text-lg font-semibold">Status desabilitados</h3>
@@ -1734,8 +1741,11 @@ export default function TeamsPage() {
                       {rulesSaving ? "Salvando regras..." : "Salvar regras"}
                     </Button>
                   </div>
+                  </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 <TabsContent value="custom-fields" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   {manageTeamId ? (
                     <TeamLeadCustomFieldsSection
                       teamId={manageTeamId}
@@ -1744,12 +1754,15 @@ export default function TeamsPage() {
                       isMaster={user?.isMaster}
                     />
                   ) : null}
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 {canManageScheduleSettings && manageTeamId ? (
                   <TabsContent value="schedule-settings" className="mt-4">
+                    <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                     <TeamScheduleSettingsProvider supabaseId={supabaseId} teamId={manageTeamId}>
                       <TeamScheduleSettingsSection />
                     </TeamScheduleSettingsProvider>
+                    </ReadOnlyFieldset>
                   </TabsContent>
                 ) : null}
               </Tabs>

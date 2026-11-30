@@ -269,6 +269,14 @@ test.describe.serial("gate de acesso da conta", () => {
       await page.getByRole("tab", { name: "Kanban" }).click()
       await expect(page.getByText("A renovar").first()).toBeVisible({ timeout: 30_000 })
       await expect(page.getByText("Soltar aqui")).toHaveCount(0)
+
+      // Agenda (parte do CRM contratado): abre para leitura, mas agendar reunião fica desabilitado
+      // com a mesma explicação das demais telas, em vez de falhar com erro ao clicar.
+      await page.goto(`/${readOnlyAccount.supabaseId}/calendar`, { waitUntil: "domcontentloaded" })
+      const scheduleMeetingButton = page.getByRole("button", { name: "Agendar Reunião" })
+      await expect(scheduleMeetingButton).toBeDisabled({ timeout: 90_000 })
+      await page.getByTestId("read-only-action-guard").first().focus()
+      await expect(page.getByRole("tooltip")).toContainText("Conta em modo somente leitura")
     } finally {
       await prisma.lead.deleteMany({ where: { id: { in: readOnlyLeadIds } } })
     }

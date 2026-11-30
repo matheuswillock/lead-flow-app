@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { EmailCreatorAttribution } from "@/components/email/EmailCreatorAttribution";
+import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime";
 import { useContactsContext } from "../context/ContactsContext";
 import type { ContactList } from "../context/ContatosTypes";
 import { ContactImportStatusBadge } from "./ContactImportStatusBadge";
@@ -24,6 +25,7 @@ import { ContactImportStatusBadge } from "./ContactImportStatusBadge";
 function ContactListItem({ list }: { list: ContactList }) {
   const { selectedListId, handleSelectList, handleDeleteList } =
     useContactsContext();
+  const { readOnly } = useStudioEmailRuntime();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingList, setDeletingList] = useState(false);
 
@@ -80,7 +82,7 @@ function ContactListItem({ list }: { list: ContactList }) {
           <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
             {list.totalContacts.toLocaleString("pt-BR")}
           </Badge>
-          {!list.isSystemDefault && !list.isBlocklist ? (
+          {!readOnly && !list.isSystemDefault && !list.isBlocklist ? (
             <Button
               variant="ghost"
               size="icon"

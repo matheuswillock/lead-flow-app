@@ -64,6 +64,7 @@ import {
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { buildCampaignRadarSegmentSlug } from "@/lib/radar/segment-audience"
 import { GenerateSegmentDialog } from "@/app/[supabaseId]/radar/features/components/GenerateSegmentDialog"
 import { DispatchEmailPreviewDialog } from "./analytics/DispatchEmailPreviewDialog"
@@ -1006,13 +1007,15 @@ export function CampaignDetailSheet({
                   <BarChart3 data-icon="inline-start" />
                   Analytics
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setGenerateSegmentOpen(true)}
-                >
-                  <GitBranch data-icon="inline-start" />
-                  Gerar segmento
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    variant="outline"
+                    onClick={() => setGenerateSegmentOpen(true)}
+                  >
+                    <GitBranch data-icon="inline-start" />
+                    Gerar segmento
+                  </Button>
+                </ReadOnlyActionGuard>
                 {radarHref ? (
                   <Button variant="outline" asChild>
                     <Link href={radarHref}>

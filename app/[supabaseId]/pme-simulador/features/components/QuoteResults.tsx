@@ -13,6 +13,7 @@ import { FiltersBlock } from "./FiltersBlock";
 import { LivesBlock } from "./LivesBlock";
 import { OperatorExplorer } from "./OperatorExplorer";
 import { SendDialog } from "./SendDialog";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 const totalVidas = (lives: number[]) => lives.reduce((a, b) => a + b, 0);
 
@@ -133,10 +134,12 @@ export function QuoteResults() {
               <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} onChange={(e) => ctx.renameQuote(e.target.value)} />
               <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
             </div>
-            <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
-              Enviar ao cliente
-            </button>
+            <ReadOnlyActionGuard>
+              <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
+                Enviar ao cliente
+              </button>
+            </ReadOnlyActionGuard>
           </div>
 
           <ProposalPanel

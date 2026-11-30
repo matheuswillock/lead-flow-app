@@ -33,6 +33,9 @@ import { useIntegrationsContext } from "../context/IntegrationsContext";
 import type { StudioWebhookLogItem } from "../services/IIntegrationsService";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 const expiryModeLabel: Record<"hours_24" | "months_6" | "indeterminate", string> = {
   hours_24: "24 horas",
@@ -186,6 +189,7 @@ const getWebhookLogStatusBadgeVariant = (statusCode: number): "default" | "secon
 };
 
 export function StudioWebhookIntegration() {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { tz } = useTimezone();
   const {
     activeTeamId,
@@ -344,6 +348,7 @@ export function StudioWebhookIntegration() {
 
           <AccordionContent className="pt-4">
             {activeTeamId ? (
+              <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
               <div className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
@@ -475,14 +480,16 @@ export function StudioWebhookIntegration() {
                   </div>
                 ) : null}
 
-                <Button onClick={requestSaveStudioWebhookConfig} disabled={!canSaveWebhookConfig}>
-                  <Save className="h-4 w-4 mr-2" />
-                  {studioWebhookSaving
-                    ? "Salvando..."
-                    : hasExistingConfig
-                      ? "Rotacionar token"
-                      : "Salvar Configuração do Webhook"}
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button onClick={requestSaveStudioWebhookConfig} disabled={!canSaveWebhookConfig}>
+                    <Save className="h-4 w-4 mr-2" />
+                    {studioWebhookSaving
+                      ? "Salvando..."
+                      : hasExistingConfig
+                        ? "Rotacionar token"
+                        : "Salvar Configuração do Webhook"}
+                  </Button>
+                </ReadOnlyActionGuard>
 
                 {/* SPEC 10, B-E1 (DA1, T-10.20): rotacionar com configuração
                     existente exige confirmação explícita — cancelar mantém
@@ -512,6 +519,7 @@ export function StudioWebhookIntegration() {
                   </AlertDialogContent>
                 </AlertDialog>
               </div>
+              </ReadOnlyFieldset>
             ) : null}
 
             <div className="mt-4 space-y-3 border-t pt-4">

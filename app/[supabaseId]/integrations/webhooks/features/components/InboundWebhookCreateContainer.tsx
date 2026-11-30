@@ -25,6 +25,7 @@ import {
   validateInboundCreateForm,
   type InboundCreateFormState,
 } from "./inboundWebhookCreateForm";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 /**
  * SPEC 10, R10-5 (revisão Opus, decisão do owner) — a chamada real de
@@ -254,9 +255,11 @@ export function InboundWebhookCreateContainer({ supabaseId, listPath, buildDetai
         <Button variant="outline" asChild disabled={saving}>
           <Link href={listPath}>Cancelar</Link>
         </Button>
-        <Button onClick={onSubmit} disabled={!canSubmit}>
-          {saving ? "Salvando..." : "Criar"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button onClick={onSubmit} disabled={!canSubmit}>
+            {saving ? "Salvando..." : "Criar"}
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
     </div>
   );

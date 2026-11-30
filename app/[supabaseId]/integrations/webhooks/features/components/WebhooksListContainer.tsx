@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { WebhookStatusBadge } from "./WebhookStatusBadge";
 import { WebhookListPlayPauseButton } from "./WebhookListPlayPauseButton";
 import { WebhooksTablePagination } from "./WebhooksTablePagination";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 type Props = {
   supabaseId: string;
@@ -137,12 +138,14 @@ export function WebhooksListContainer({ supabaseId, direction }: Props) {
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
-        <Button asChild>
-          <Link href={`${basePath}/new`}>
-            <Plus data-icon="inline-start" />
-            Criar webhook
-          </Link>
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button asChild>
+            <Link href={`${basePath}/new`}>
+              <Plus data-icon="inline-start" />
+              Criar webhook
+            </Link>
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       <div className="relative max-w-md">
@@ -227,11 +230,13 @@ export function WebhooksListContainer({ supabaseId, direction }: Props) {
                       : "—"}
                   </TableCell>
                   <TableCell className="text-center">
-                    <WebhookListPlayPauseButton
-                      status={item.status}
-                      disabled={togglingId === item.id}
-                      onToggle={() => void handleToggleStatus(item)}
-                    />
+                    <ReadOnlyActionGuard>
+                      <WebhookListPlayPauseButton
+                        status={item.status}
+                        disabled={togglingId === item.id}
+                        onToggle={() => void handleToggleStatus(item)}
+                      />
+                    </ReadOnlyActionGuard>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button variant="outline" size="sm" asChild>
