@@ -111,11 +111,13 @@ jobs:
               let bad = false;
 
               for (const line of input.split(/\r?\n/)) {
-                if (!/\d{14}/.test(line)) {
+                if (!/[│|]/.test(line) || !/\d{14}/.test(line)) {
                   continue;
                 }
 
-                const [local = "", remote = ""] = line.split(/[│|]/).map((value) => value.trim());
+                const [local = "", remote = ""] = line
+                  .split(/[│|]/)
+                  .map((value) => value.replace(/`/g, "").trim());
 
                 if (!local || !remote || local !== remote) {
                   bad = true;
