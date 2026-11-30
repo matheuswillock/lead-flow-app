@@ -56,6 +56,13 @@ Este arquivo é append-only: entradas antigas não são reescritas; correções 
 - Segundo push, sem alterar nada: validação completa passou (`governance:*`, `lint:pt-br:strict`, `prisma:generate`, `lint`, `typecheck` e `test`) e a branch foi criada em `origin/feature/videochamadas-livekit`, rastreando a si mesma.
 - Pull request: aberto pela CI, não criado à mão. Número a registrar quando existir.
 
+### 2026-11-30: pull request aberto pela CI
+
+- Segundo commit `8bc33cb7a` enviado: validação completa do pre-push passou de novo e a branch no remoto ficou em `8bc33cb7a`.
+- PR [#1464](https://github.com/matheuswillock/lead-flow-app/pull/1464), base `develop`, aberto pela CI, mergeável e sem rascunho.
+- Checks no momento da leitura: `Validate branch prefix` passou; `CI Light (VPS)`, `Typecheck` e `E2E (Playwright)` em andamento; `Build` e `Supabase Preview` pulados. Resultado final não verificado.
+- O app não vinculou o PR à sessão. A chamada `bind_pr` foi negada pelo classificador do modo automático, então o acompanhamento de CI fica por conta do dono.
+
 ## Pendências que bloqueiam
 
 - O dono contratar a VPS e aprovar a SPEC, para a Fase 0 começar.
