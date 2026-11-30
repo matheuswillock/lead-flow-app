@@ -49,6 +49,13 @@ Este arquivo é append-only: entradas antigas não são reescritas; correções 
 - Branch `feature/videochamadas-livekit` criada a partir de `origin/develop` em `5afab7799`.
 - Commit e push: registrados na próxima entrada.
 
+### 2026-11-30: commit e push
+
+- Commit `62af8fffc` (`docs(videochamadas): registra decisões, porquês e fases da sala de vídeo com LiveKit`).
+- Primeiro push barrado pelo hook de pre-push: governança, lint e typecheck passaram, e `bun test` reprovou 1 de 145 testes de UI (`BackofficeBethaniaOverview > paginates the event log with the API page size`). Esse arquivo de teste, rodado sozinho três vezes, passou nas três (7 pass, 0 fail). A falha ocorreu só na suíte completa e não tem relação com esta branch, que só adiciona documentação.
+- Segundo push, sem alterar nada: validação completa passou (`governance:*`, `lint:pt-br:strict`, `prisma:generate`, `lint`, `typecheck` e `test`) e a branch foi criada em `origin/feature/videochamadas-livekit`, rastreando a si mesma.
+- Pull request: aberto pela CI, não criado à mão. Número a registrar quando existir.
+
 ## Pendências que bloqueiam
 
 - O dono contratar a VPS e aprovar a SPEC, para a Fase 0 começar.
