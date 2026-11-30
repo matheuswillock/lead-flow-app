@@ -29,7 +29,7 @@ type BackofficeBethaniaExecuteInput =
   | { operation: "overview" }
   | { operation: "set-pause"; scope: "global" | "event"; eventType?: string; paused: boolean; actorProfileId: string }
   | { operation: "set-sender-url"; webhookUrl: string; actorProfileId: string }
-  | { operation: "generate-sender-secret"; actorProfileId: string }
+  | { operation: "generate-sender-secret"; actorProfileId: string; confirmRotation?: boolean }
   | { operation: "verify-sender-health" }
   | { operation: "list-logs"; eventType?: string | null; status?: string | null; page: number; pageSize: number }
 
@@ -61,6 +61,13 @@ export class BackofficeBethaniaUseCase {
           return new Output(true, [], [], { updated: true, webhookUrl: sender.webhookUrl })
         }
         case "generate-sender-secret": {
+          const currentConfig = await this.repository.getSenderConfig()
+          if (currentConfig?.hasSigningSecret && !input.confirmRotation) {
+            return new Output(false, [], ["Confirme a rotação da chave HMAC ativa."], {
+              status: 409,
+              confirmationRequired: true,
+            })
+          }
           const signingSecret = await this.generateSenderSecret(input)
           return new Output(true, [], [], { generated: true, signingSecret })
         }
@@ -168,9 +175,7 @@ export class BackofficeBethaniaUseCase {
 
   async getConfiguredSenderSecret(): Promise<string | null> {
     const saved = await this.repository.getSenderSecret()
-    if (saved) return saved
-    const fallback = process.env.BETHANIA_SENDER_SECRET?.trim()
-    return fallback || null
+    return saved?.trim() || null
   }
 
   async verifySenderHealth(): Promise<{
@@ -231,8 +236,8 @@ export class BackofficeBethaniaUseCase {
         health: "healthy",
         webhookUrl: `${healthUrl.origin}/`,
         message: httpsValid
-          ? 'HTTPS válido e /healthz respondeu {"status":"ok"}.'
-          : '/healthz respondeu {"status":"ok"}, mas a URL não usa HTTPS.',
+          ? 'HTTPS válido e /healthz respondeu {"status":"ok"}; HMAC e envio não foram testados.'
+          : '/healthz respondeu {"status":"ok"}, mas a URL não usa HTTPS. HMAC e envio não foram testados.',
       }
     } catch {
       return {
@@ -254,11 +259,12 @@ export class BackofficeBethaniaUseCase {
     webhookUrl: string | null
     hasSigningSecret: boolean
   }> {
-    const [validatedUrl, secret] = await Promise.all([
+    const [validatedUrl, config] = await Promise.all([
       this.getConfiguredSenderUrl(),
-      this.getConfiguredSenderSecret(),
+      this.repository.getSenderConfig(),
     ])
-    const hasSigningSecret = Boolean(secret)
+    // Stored-row presence, same source as the 409 rotation guard: an undecryptable key must still be rotatable.
+    const hasSigningSecret = Boolean(config?.hasSigningSecret)
     if (!validatedUrl) return { configured: false, health: "unconfigured", webhookUrl: null, hasSigningSecret }
     const healthUrl = new URL("/healthz", validatedUrl)
     const controller = new AbortController();

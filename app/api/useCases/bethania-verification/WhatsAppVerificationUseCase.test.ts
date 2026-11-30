@@ -3,7 +3,7 @@ mock.module("server-only", () => ({}))
 const { WhatsAppVerificationUseCase } = await import("./WhatsAppVerificationUseCase")
 
 const PHONE = "+15550101234"
-function setup(getSenderUrl: () => Promise<string | null> = async () => "https://configured-backoffice.example/") {
+function setup(getSenderUrl: () => Promise<string | null> = async () => "https://configured-backoffice.example/", withInjectedSenderSecret = true) {
   const profile = {
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     whatsappPhone: null as string | null,
@@ -81,7 +81,7 @@ function setup(getSenderUrl: () => Promise<string | null> = async () => "https:/
     randomCode: () => "123456",
     randomChallengeId: () => challenge.id,
     getSenderUrl,
-    getSenderSecret: async () => "test-sender-secret",
+    ...(withInjectedSenderSecret ? { getSenderSecret: async () => "test-sender-secret" } : {}),
   })
   return { useCase, tx, sender, challenge, repository, profile }
 }
@@ -103,6 +103,25 @@ describe("WhatsApp verification use case", () => {
       }),
       expect.objectContaining({ baseUrl: "https://configured-backoffice.example/" }),
     )
+  })
+
+  it("does not use BETHANIA_SENDER_SECRET when no backoffice secret is injected", async () => {
+    const { useCase, sender, challenge } = setup(undefined, false)
+    const previous = process.env.BETHANIA_SENDER_SECRET
+    process.env.BETHANIA_SENDER_SECRET = "legacy-environment-secret"
+    try {
+      const result = await useCase.requestCode("user-1", PHONE)
+      expect(result).toEqual({
+        ok: false,
+        message: "Não foi possível enviar o código. Tente novamente.",
+        status: 503,
+      })
+      expect(sender).not.toHaveBeenCalled()
+      expect(challenge.consumedAt).not.toBeNull()
+    } finally {
+      if (previous === undefined) delete process.env.BETHANIA_SENDER_SECRET
+      else process.env.BETHANIA_SENDER_SECRET = previous
+    }
   })
 
   it("does not fall back to BETHANIA_SENDER_URL when backoffice has no sender URL", async () => {

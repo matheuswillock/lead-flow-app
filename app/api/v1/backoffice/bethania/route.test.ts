@@ -67,7 +67,21 @@ describe("Bethânia backoffice routes", () => {
     execute.mockResolvedValueOnce(new Output(true, [], [], { generated: true, signingSecret: "secret-hex" }))
     const response = await senderSecretRoute.POST(request("http://localhost/api/v1/backoffice/bethania/sender/secret", "POST"))
     expect(response.status).toBe(200)
-    expect(execute).toHaveBeenCalledWith({ operation: "generate-sender-secret", actorProfileId: "actor-profile" })
+    expect(execute).toHaveBeenCalledWith({ operation: "generate-sender-secret", actorProfileId: "actor-profile", confirmRotation: false })
+  })
+
+  it("passes explicit HMAC rotation confirmation to the use case", async () => {
+    execute.mockResolvedValueOnce(new Output(true, [], [], { generated: true, signingSecret: "secret-hex" }))
+    const response = await senderSecretRoute.POST(request("http://localhost/api/v1/backoffice/bethania/sender/secret", "POST", { confirmRotation: true }))
+    expect(response.status).toBe(200)
+    expect(execute).toHaveBeenCalledWith({ operation: "generate-sender-secret", actorProfileId: "actor-profile", confirmRotation: true })
+  })
+
+  it("returns a conflict when active HMAC rotation needs confirmation", async () => {
+    execute.mockResolvedValueOnce(new Output(false, [], ["Confirme a rotação da chave HMAC ativa."], { status: 409, confirmationRequired: true }))
+    const response = await senderSecretRoute.POST(request("http://localhost/api/v1/backoffice/bethania/sender/secret", "POST"))
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: "Confirme a rotação da chave HMAC ativa.", confirmationRequired: true })
   })
 
   it("verifies sender HTTPS and /healthz with backoffice authorization", async () => {

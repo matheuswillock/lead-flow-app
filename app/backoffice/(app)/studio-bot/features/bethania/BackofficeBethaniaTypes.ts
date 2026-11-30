@@ -24,7 +24,7 @@ export interface BackofficeBethaniaServiceContract {
   getOverview(): Promise<BethaniaOverview>
   setPause(input: BethaniaPauseInput): Promise<void>
   setSenderUrl(webhookUrl: string): Promise<void>
-  generateSenderSecret(): Promise<string>
+  generateSenderSecret(confirmRotation?: boolean): Promise<string>
   verifySenderHealth(): Promise<BethaniaSenderVerificationResult>
   listLogs(input: { eventType?: string; page: number; pageSize: number }): Promise<BethaniaLogsResult>
 }
