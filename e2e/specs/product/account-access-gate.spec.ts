@@ -7,7 +7,7 @@ import { runResponsiveChecks } from "../../support/responsive"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function fakeVerifiedWhatsAppPhone(supabaseId: string) {
+function fakeVerifiedPhone(supabaseId: string) {
   const suffix = supabaseId.replace(/\D/g, "").slice(-7).padStart(7, "0")
   return `+1555${suffix}`
 }
@@ -28,7 +28,7 @@ async function createPastDueMaster(dueDaysAgo: number) {
       fullName: "E2E Account Access Calendar",
       isMaster: true,
       subscriptionStatus: "past_due",
-      whatsappPhone: fakeVerifiedWhatsAppPhone(supabaseId),
+      phone: fakeVerifiedPhone(supabaseId),
       whatsappPhoneVerifiedAt: new Date(),
     },
   })
@@ -68,7 +68,7 @@ test.describe.serial("gate de acesso da conta", () => {
         fullName: "E2E Account Access",
         isMaster: true,
         subscriptionStatus: "past_due",
-        whatsappPhone: fakeVerifiedWhatsAppPhone(isolatedSupabaseId),
+        phone: fakeVerifiedPhone(isolatedSupabaseId),
         whatsappPhoneVerifiedAt: new Date(),
       },
     })

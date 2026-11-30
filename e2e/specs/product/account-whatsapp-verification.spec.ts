@@ -25,10 +25,10 @@ async function createWhatsAppFixture(): Promise<WhatsAppFixture> {
       supabaseId,
       email,
       fullName: "E2E WhatsApp User",
+      phone: "11987654321",
       isMaster: true,
       hasPermanentSubscription: true,
       subscriptionStatus: "active",
-      whatsappPhone: null,
       whatsappPhoneVerifiedAt: null,
     },
     select: { id: true },
@@ -53,7 +53,7 @@ async function deleteWhatsAppFixture(fixture: WhatsAppFixture) {
 
 const dashboardPath = (supabaseId: string) => `/${supabaseId}/dashboard`
 const accountPath = (supabaseId: string) => `/${supabaseId}/account`
-const phone = "+15551234567"
+const phone = "11987654321"
 
 async function mockAccountApi(
   page: Page,
@@ -154,7 +154,7 @@ async function mockAccountApi(
       }
       await getPrisma().profile.update({
         where: { id: fixture.profileId },
-        data: { whatsappPhone: requestedPhone, whatsappPhoneVerifiedAt: new Date() },
+        data: { whatsappPhoneVerifiedAt: new Date() },
       })
       return route.fulfill({ status: 200, json: { success: true } })
     }
@@ -193,7 +193,7 @@ test.describe("verificação de WhatsApp na conta", () => {
     const user = fixture!
     await getPrisma().profile.update({
       where: { id: user.profileId },
-      data: { whatsappPhone: phone, whatsappPhoneVerifiedAt: new Date() },
+      data: { whatsappPhoneVerifiedAt: new Date() },
     })
     await mockAccountApi(page, user)
 
@@ -202,35 +202,30 @@ test.describe("verificação de WhatsApp na conta", () => {
     await expect(page.getByRole("main")).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("heading", { name: "Verifique seu WhatsApp" })).toHaveCount(0)
     await page.goto(accountPath(user.supabaseId))
-    await expect(page.getByText("WhatsApp para notificações")).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Telefone" })).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Telefone" })).toHaveValue("(11) 98765-4321")
+    await expect(page.getByRole("textbox", { name: "Número de WhatsApp" })).toHaveCount(0)
     await expect(
       page.getByRole("status").filter({ hasText: /^WhatsApp verificado$/ }),
     ).toBeVisible()
     await runResponsiveChecks(page, { touchTargets: { selector: 'input[type="tel"]' } })
   })
 
-  test("alerta abre Minha conta e a confirmação retorna ao destino sem expor o OTP na URL", async ({
+  test("usuário não verificado continua no dashboard sem alerta e pode confirmar o telefone na conta", async ({
     page,
   }) => {
     const user = fixture!
-    const originalPath = dashboardPath(user.supabaseId)
-    const userAccountPath = accountPath(user.supabaseId)
     await mockAccountApi(page, user)
 
-    await page.goto(originalPath)
-    await expect(page.getByRole("heading", { name: "Verifique seu WhatsApp" })).toBeVisible({
-      timeout: 30_000,
-    })
-    await page.getByRole("button", { name: "Ir para minha conta" }).click()
+    await page.goto(dashboardPath(user.supabaseId))
+    await expect(page.getByRole("main")).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole("heading", { name: "Verifique seu WhatsApp" })).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
 
-    await expect(page).toHaveURL(
-      new RegExp(`${userAccountPath.replaceAll("/", "\\/")}\\?returnTo=`),
-    )
+    await page.goto(accountPath(user.supabaseId))
     await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible()
-    await expect(page.getByText("WhatsApp para notificações")).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Telefone" })).toBeVisible()
 
-    const phoneInput = page.getByRole("textbox", { name: "Número de WhatsApp" })
-    await phoneInput.fill(phone)
     await page.getByRole("button", { name: "Enviar código" }).click()
     const otp = page.getByLabel("Código de verificação")
     await expect(otp).toBeVisible()
@@ -238,10 +233,10 @@ test.describe("verificação de WhatsApp na conta", () => {
     expect(page.url()).not.toContain("654321")
     await page.getByRole("button", { name: "Confirmar código" }).click()
 
-    await expect(page).toHaveURL(originalPath)
-    const promptDismiss = page.getByRole("button", { name: "Agora não" })
-    if (await promptDismiss.isVisible().catch(() => false)) await promptDismiss.click()
-    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
+    await expect(page).toHaveURL(accountPath(user.supabaseId))
+    await expect(
+      page.getByRole("status").filter({ hasText: /^WhatsApp verificado$/ }),
+    ).toBeVisible()
     expect(page.url()).not.toContain("654321")
   })
 
@@ -252,11 +247,9 @@ test.describe("verificação de WhatsApp na conta", () => {
     await mockAccountApi(page, user, { requestError: true })
 
     await page.goto(accountPath(user.supabaseId))
-    await expect(page.getByText("WhatsApp para notificações")).toBeVisible({
+    await expect(page.getByRole("textbox", { name: "Telefone" })).toBeVisible({
       timeout: 30_000,
     })
-    const phoneInput = page.getByRole("textbox", { name: "Número de WhatsApp" })
-    await phoneInput.fill(phone)
     await page.getByRole("button", { name: "Enviar código" }).click()
     await expect(
       page.getByRole("alert").filter({ hasText: /^Falha simulada ao enviar código\.$/ }),

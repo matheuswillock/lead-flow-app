@@ -1867,7 +1867,6 @@ failed failed
     String supabaseId "❓"
     String fullName "❓"
     String phone "❓"
-    String whatsappPhone "❓"
     DateTime whatsappPhoneVerifiedAt "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
