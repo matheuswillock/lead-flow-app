@@ -81,6 +81,7 @@ function setup(getSenderUrl: () => Promise<string | null> = async () => "https:/
     randomCode: () => "123456",
     randomChallengeId: () => challenge.id,
     getSenderUrl,
+    getSenderSecret: async () => "test-sender-secret",
   })
   return { useCase, tx, sender, challenge, repository, profile }
 }

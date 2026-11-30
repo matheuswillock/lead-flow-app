@@ -14,9 +14,9 @@ Automated tests use an injected fake sender and local ephemeral HTTP ports; they
 
 ## Local app worker (manual only)
 
-The app exposes `GET /api/v1/notifications/cron/bethania-agenda`, authenticated with the existing `CRON_SECRET` bearer token. Each invocation selects verified profiles, plans due agenda events, enqueues them idempotently, then dispatches at most 50 pending items when a sender URL is saved in the Bethânia backoffice and `BETHANIA_SENDER_SECRET` is configured. The app URL used in follow-up links comes from `NEXT_PUBLIC_APP_URL` or `VERCEL_URL`.
+The app exposes `GET /api/v1/notifications/cron/bethania-agenda`, authenticated with the existing `CRON_SECRET` bearer token. Each invocation selects verified profiles, plans due agenda events, enqueues them idempotently, then dispatches at most 50 pending items when a sender URL and HMAC signing secret are configured in the Bethânia backoffice (`/backoffice/studio-bot`). The app URL used in follow-up links comes from `NEXT_PUBLIC_APP_URL` or `VERCEL_URL`.
 
-Agenda/outbox and account WhatsApp verification both use the sender URL saved in Bethânia backoffice; the HMAC signing key remains in `BETHANIA_SENDER_SECRET`. No production cron schedule is registered for the agenda route. Do not call it while a real sender URL is saved in backoffice and the secret is configured; it can send real WhatsApp messages. For safe local scheduling tests, leave the backoffice sender URL unset and use the service tests with a fake repository/transport. This route is not a substitute for local end-to-end acceptance with an isolated database and fake sender.
+Agenda/outbox and account WhatsApp verification both use the sender URL and HMAC signing secret saved in Bethânia backoffice (no `BETHANIA_SENDER_SECRET` env var is required in the app; `BETHANIA_SENDER_SECRET` is only used on the Hermes webhook server). No production cron schedule is registered for the agenda route. Do not call it while a real sender URL is saved in backoffice and the secret is configured; it can send real WhatsApp messages. For safe local scheduling tests, leave the backoffice sender URL unset and use the service tests with a fake repository/transport. This route is not a substitute for local end-to-end acceptance with an isolated database and fake sender.
 
 ## One-recipient real-send smoke (manual only)
 

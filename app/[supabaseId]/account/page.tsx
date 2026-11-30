@@ -18,7 +18,6 @@ import {
   CircleX,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,7 +58,6 @@ import { getProfileTimezoneOptions, type TimezoneOption } from "@/lib/dates";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { MemberProCountdownBadge } from "./features/components/MemberProCountdownBadge";
-import { BethaniaConnectionCard } from "./features/components/BethaniaConnectionCard";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { WhatsAppVerificationPanel } from "./features/components/WhatsAppVerificationPanel";
 import { getAccountReturnPath } from "./whatsappVerification.client";
@@ -678,37 +676,37 @@ export default function AccountProfilePage() {
 
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <div className="container mx-auto max-w-3xl px-4 py-10">
-        <Card className="border-border/60 shadow-sm">
-          <CardHeader className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-2xl">Minha conta</CardTitle>
-              {isMemberPro && (
-                <Badge
-                  variant={memberProExpired ? "secondary" : "default"}
-                  className="uppercase"
-                >
-                  {memberProBadgeLabel}
-                </Badge>
-              )}
-              {isMemberPro && memberProActive && memberProExpiresAt && (
-                <MemberProCountdownBadge expiresAt={memberProExpiresAt} />
-              )}
+    <div className="min-h-dvh w-full bg-background text-foreground">
+      <div className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <header className="space-y-1.5 border-b border-border/60 pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">Minha conta</h1>
+            {isMemberPro && (
+              <Badge
+                variant={memberProExpired ? "secondary" : "default"}
+                className="uppercase"
+              >
+                {memberProBadgeLabel}
+              </Badge>
+            )}
+            {isMemberPro && memberProActive && memberProExpiresAt && (
+              <MemberProCountdownBadge expiresAt={memberProExpiresAt} />
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Gerencie seu perfil e configurações de segurança.
+          </p>
+        </header>
+
+        <section className="w-full space-y-6">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+              <span className="ml-3 text-muted-foreground">Carregando dados...</span>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Gerencie seu perfil e configurações de segurança.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
-                <span className="ml-3 text-muted-foreground">Carregando dados...</span>
-              </div>
-            ) : (
-              <Tabs defaultValue="profile" className="w-full">
-                <TabsList className="mb-6 grid w-full grid-cols-3">
+          ) : (
+            <Tabs defaultValue="profile" className="w-full">
+              <TabsList className="mb-6 grid w-full max-w-md grid-cols-3">
                   <TabsTrigger value="profile" className="w-full">
                     Perfil
                   </TabsTrigger>
@@ -828,15 +826,6 @@ export default function AccountProfilePage() {
 
                   <Separator />
 
-                  <WhatsAppVerificationPanel
-                    supabaseId={supabaseId}
-                    whatsappPhone={user?.whatsappPhone ?? null}
-                    verifiedAt={user?.whatsappPhoneVerifiedAt ?? null}
-                    onVerified={() => void handleWhatsAppVerified()}
-                  />
-
-                  <Separator />
-
                   <AccountForm
                     form={form}
                     onSubmit={onSubmit}
@@ -845,6 +834,14 @@ export default function AccountProfilePage() {
                     onCancel={onCancel}
                     showPasswordField={false}
                     hasExtraChanges={hasFunctionChanges}
+                    whatsappVerificationSlot={
+                      <WhatsAppVerificationPanel
+                        supabaseId={supabaseId}
+                        whatsappPhone={user?.whatsappPhone ?? null}
+                        verifiedAt={user?.whatsappPhoneVerifiedAt ?? null}
+                        onVerified={() => void handleWhatsAppVerified()}
+                      />
+                    }
                     extraContent={
                       <>
                         {user?.isMaster ? (
@@ -1049,13 +1046,6 @@ export default function AccountProfilePage() {
                       </div>
                     )}
                   </section>
-
-                  <Separator />
-
-                  <BethaniaConnectionCard
-                    supabaseId={supabaseId}
-                    teamId={user?.activeTeamId ?? null}
-                  />
 
                   <Separator />
 
@@ -1460,8 +1450,7 @@ export default function AccountProfilePage() {
                 </TabsContent>
               </Tabs>
             )}
-          </CardContent>
-        </Card>
+        </section>
       </div>
     </div>
   )

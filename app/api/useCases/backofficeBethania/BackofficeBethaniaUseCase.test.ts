@@ -8,8 +8,10 @@ function setup(senderUrl: string | undefined = "http://127.0.0.1:8787") {
     listEventControls: mock(async () => [{ eventType: "agenda.daily_0700", paused: true }]),
     setGlobalPause: mock(async () => undefined),
     setEventPause: mock(async () => undefined),
-    getSenderConfig: mock(async () => (senderUrl ? { webhookUrl: senderUrl } : null)),
+    getSenderConfig: mock(async () => (senderUrl ? { webhookUrl: senderUrl, hasSigningSecret: true } : null)),
+    getSenderSecret: mock(async () => "persisted-secret-hex"),
     upsertSenderConfig: mock(async (input: { webhookUrl: string; actorProfileId: string }) => input),
+    upsertSenderSecret: mock(async () => undefined),
     listLogs: mock(async () => ({
       rows: [
         {
@@ -147,5 +149,59 @@ describe("BackofficeBethaniaUseCase", () => {
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual(["Evento inválido"])
     expect(output.result).toEqual({ status: 400 })
+  })
+
+  it("generates and persists an HMAC signing secret without exposing it in overview", async () => {
+    const { repository } = setup()
+    const useCase = new BackofficeBethaniaUseCase(repository as any, {
+      randomSecret: () => "a".repeat(64),
+    })
+
+    const generated = await useCase.execute({ operation: "generate-sender-secret", actorProfileId: "actor-1" })
+    expect(generated.isValid).toBe(true)
+    expect(generated.result).toEqual({ generated: true, signingSecret: "a".repeat(64) })
+    expect(repository.upsertSenderSecret).toHaveBeenCalledWith({
+      signingSecret: "a".repeat(64),
+      actorProfileId: "actor-1",
+    })
+
+    const overview = await useCase.getOverview()
+    expect(overview.sender.hasSigningSecret).toBe(true)
+    expect(JSON.stringify(overview)).not.toContain("persisted-secret-hex")
+  })
+
+  it("verifies HTTPS and /healthz returning {\"status\":\"ok\"}", async () => {
+    const { repository } = setup("https://bethania.corretorstudio.com/")
+    const fetcher = mock(async () => new Response(JSON.stringify({ status: "ok" }), { status: 200 }))
+    const useCase = new BackofficeBethaniaUseCase(repository as any, {
+      nodeEnv: "production",
+      lookupHost: async () => [{ address: "8.8.8.8", family: 4 }],
+      fetcher: fetcher as any,
+    })
+
+    const result = await useCase.verifySenderHealth()
+    expect(result).toEqual({
+      ok: true,
+      httpsValid: true,
+      healthOk: true,
+      health: "healthy",
+      webhookUrl: "https://bethania.corretorstudio.com/",
+      message: 'HTTPS válido e /healthz respondeu {"status":"ok"}.',
+    })
+  })
+
+  it("reports unhealthy when /healthz does not return {\"status\":\"ok\"}", async () => {
+    const { repository } = setup("https://bethania.corretorstudio.com/")
+    const fetcher = mock(async () => new Response(JSON.stringify({ status: "error" }), { status: 200 }))
+    const useCase = new BackofficeBethaniaUseCase(repository as any, {
+      nodeEnv: "production",
+      lookupHost: async () => [{ address: "8.8.8.8", family: 4 }],
+      fetcher: fetcher as any,
+    })
+
+    const result = await useCase.verifySenderHealth()
+    expect(result.ok).toBe(false)
+    expect(result.healthOk).toBe(false)
+    expect(result.health).toBe("unhealthy")
   })
 })

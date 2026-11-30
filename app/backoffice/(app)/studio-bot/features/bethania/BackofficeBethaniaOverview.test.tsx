@@ -17,9 +17,24 @@ function fakeService(): BackofficeBethaniaServiceContract & { calls: unknown[] }
     getOverview: async () => ({
       paused: false,
       events: [event],
-      sender: { configured: true, health: "healthy", webhookUrl: "https://sender.example.com/" },
+      sender: { configured: true, health: "healthy", webhookUrl: "https://sender.example.com/", hasSigningSecret: false },
     }),
     setSenderUrl: async (webhookUrl) => { calls.push({ senderUrl: webhookUrl }) },
+    generateSenderSecret: async () => {
+      calls.push({ generateSecret: true })
+      return "generated-hmac-secret-hex"
+    },
+    verifySenderHealth: async () => {
+      calls.push({ verifySender: true })
+      return {
+        ok: true,
+        httpsValid: true,
+        healthOk: true,
+        health: "healthy",
+        webhookUrl: "https://sender.example.com/",
+        message: 'HTTPS válido e /healthz respondeu {"status":"ok"}.',
+      }
+    },
     setPause: async (input) => { calls.push(input) },
     listLogs: async (input) => {
       calls.push(input)
@@ -92,5 +107,24 @@ describe("BackofficeBethaniaOverview", () => {
     ]) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href)
     }
+  })
+
+  it("generates and displays the one-time HMAC signing secret in backoffice", async () => {
+    const service = fakeService()
+    render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar chave HMAC" }))
+    expect(await screen.findByText("generated-hmac-secret-hex")).toBeDefined()
+    expect(screen.getByText("Chave HMAC configurada")).toBeDefined()
+    expect(service.calls).toContainEqual({ generateSecret: true })
+  })
+
+  it("verifies HTTPS and /healthz on demand via Verificar conexão", async () => {
+    const service = fakeService()
+    render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar conexão" }))
+    await waitFor(() => expect(service.calls).toContainEqual({ verifySender: true }))
+    expect(screen.getByText("Conector saudável")).toBeDefined()
   })
 })

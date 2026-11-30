@@ -3232,6 +3232,7 @@ failed failed
   "bethania_sender_configs" {
     String id "🗝️"
     String webhookUrl 
+    String signingSecret "❓"
     DateTime updatedAt 
     }
   

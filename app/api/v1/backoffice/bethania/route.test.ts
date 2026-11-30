@@ -12,6 +12,8 @@ mock.module("@/app/api/useCases/backofficeBethania/BackofficeBethaniaUseCase", (
 const { GET } = await import("./route")
 const controlsRoute = await import("./controls/route")
 const senderRoute = await import("./sender/route")
+const senderSecretRoute = await import("./sender/secret/route")
+const senderVerifyRoute = await import("./sender/verify/route")
 const logsRoute = await import("./logs/route")
 
 const access = { access: { profileId: "actor-profile", backofficeUserId: "bo-user", fullAccess: true } }
@@ -59,5 +61,19 @@ describe("Bethânia backoffice routes", () => {
     const response = await logsRoute.GET(request("http://localhost/api/v1/backoffice/bethania/logs?eventType=agenda.daily_0700&status=failed&page=3&pageSize=20"))
     expect(response.status).toBe(200)
     expect(execute).toHaveBeenCalledWith({ operation: "list-logs", eventType: "agenda.daily_0700", status: "failed", page: 3, pageSize: 20 })
+  })
+
+  it("generates a sender HMAC secret with authenticated backoffice profile", async () => {
+    execute.mockResolvedValueOnce(new Output(true, [], [], { generated: true, signingSecret: "secret-hex" }))
+    const response = await senderSecretRoute.POST(request("http://localhost/api/v1/backoffice/bethania/sender/secret", "POST"))
+    expect(response.status).toBe(200)
+    expect(execute).toHaveBeenCalledWith({ operation: "generate-sender-secret", actorProfileId: "actor-profile" })
+  })
+
+  it("verifies sender HTTPS and /healthz with backoffice authorization", async () => {
+    execute.mockResolvedValueOnce(new Output(true, [], [], { ok: true, httpsValid: true, healthOk: true, health: "healthy", webhookUrl: "https://bethania.corretorstudio.com/", message: 'HTTPS válido e /healthz respondeu {"status":"ok"}.' }))
+    const response = await senderVerifyRoute.POST(request("http://localhost/api/v1/backoffice/bethania/sender/verify", "POST"))
+    expect(response.status).toBe(200)
+    expect(execute).toHaveBeenCalledWith({ operation: "verify-sender-health" })
   })
 })
