@@ -265,7 +265,7 @@ Regra de origem: toda tela afetada passa primeiro pelo briefing `impeccable shap
   - CHECK: `bun test --isolate --preload ./test/setup-happy-dom.ts "app/[supabaseId]/pme-simulador/features/context/PlanSimulatorHook.readOnly.test.tsx"`
   - EVIDENCE: 32 passam no conjunto do simulador; controle negativo feito (sem `readOnly ||` a simulação roda). Limite: sem as linhas do resultado persistidas, só o resumo salvo aparece (D21).
 - [x] F14.G3: entrada por URL de criar ou editar redireciona para a lista em leitura e não muda em conta ativa ou em carência.
-  - EVIDENCE: 52 testes de `accountAccessReadOnly.test.ts` e `AccountAccessGate.test.tsx`; controle negativo (com o redirecionamento desligado o teste falha). Spec E2E nova para `/email/templates/new` sem execução.
+  - EVIDENCE: 52 testes de `accountAccessReadOnly.test.ts` e `AccountAccessGate.test.tsx`; controle negativo (com o redirecionamento desligado o teste falha). Não há E2E das entradas por URL: o spec que o agente escreveu para `/email/templates/new` foi removido depois de reprovar na pipeline do PR #1450 (run `46334192399`), porque o fixture nunca alcançaria a rota: a feature `email` está com `betaEnabled: true` no seed e a conta de teste não é elegível ao beta, então o gate redireciona para o CRM antes da regra nova. Para voltar a ter E2E é preciso uma conta de teste elegível ao beta.
 - [ ] F14.G4: verificação renderizada em desktop e celular, `impeccable` e `design:check` da cobertura ampliada.
   - EVIDENCE: pendente. Pede conferência o layout dos wrappers do guard em `ConversationList`, nas ações do simulador e no `StudioTrackingCard`.
 

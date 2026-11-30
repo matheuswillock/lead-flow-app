@@ -12,14 +12,14 @@ function fakeVerifiedWhatsAppPhone(supabaseId: string) {
   return `+1555${suffix}`
 }
 
-async function createPastDueMaster(dueDaysAgo: number, productFeatureSlug = "crm") {
+async function createPastDueMaster(dueDaysAgo: number) {
   const prisma = getPrisma()
   const supabaseId = randomUUID()
   const email = `e2e.account-access.${randomUUID()}@example.com`
   // Conta real sempre teve um produto contratado antes de cair em atraso — sem isso,
   // a carência genérica não tem o que liberar em modo leitura (nada em paidProductSlugs).
   const crmProduct = await prisma.backofficeProduct.findFirstOrThrow({
-    where: { isActive: true, featureSlugs: { has: productFeatureSlug } },
+    where: { isActive: true, featureSlugs: { has: "crm" } },
   })
   const profile = await prisma.profile.create({
     data: {
@@ -185,24 +185,6 @@ test.describe.serial("gate de acesso da conta", () => {
     // WhatsApp não faz parte do que a conta tinha contratado: redireciona pro CRM.
     await page.goto(`/${readOnlyAccount.supabaseId}/whatsapp`, { waitUntil: "domcontentloaded" })
     await expect(page).toHaveURL(new RegExp(`/${readOnlyAccount.supabaseId}/crm$`), { timeout: 30_000 })
-  })
-
-  test("somente leitura: o editor de templates aberto por URL direta volta à lista, com o banner", async ({ baseURL, context, page }) => {
-    test.setTimeout(240_000)
-    // Conta que só tinha o produto Email: /email/templates/* passa no gate de feature e cai
-    // na regra de entradas de escrita (as demais rotas são cobertas por testes de unidade).
-    const emailAccount = await createPastDueMaster(10, "email")
-    try {
-      await injectE2eAuthCookie(context, { supabaseId: emailAccount.supabaseId, email: emailAccount.email })
-      await context.addCookies([{ name: "sidebar_state", value: "true", url: baseURL ?? "http://127.0.0.1:3000" }])
-      await page.setViewportSize({ width: 1280, height: 800 })
-
-      await page.goto(`/${emailAccount.supabaseId}/email/templates/new`, { waitUntil: "domcontentloaded" })
-      await expect(page).toHaveURL(new RegExp(`/${emailAccount.supabaseId}/email/templates$`), { timeout: 60_000 })
-      await expect(page.getByTestId("read-only-banner")).toBeVisible({ timeout: 30_000 })
-    } finally {
-      await getPrisma().profile.delete({ where: { id: emailAccount.profileId } })
-    }
   })
 
   test("somente leitura: CRM e Carteira sem ações de escrita e o lead abre só para ler", async ({ baseURL, context, page }) => {
