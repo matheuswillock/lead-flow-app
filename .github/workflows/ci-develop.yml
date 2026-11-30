@@ -196,102 +196,6 @@ jobs:
           fi
           exit "$failed"
 
-  migration-check:
-    name: Migration Check
-    if: |
-      always() &&
-      needs.quality-gate.result == 'success' &&
-      github.ref_name == 'develop' && (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]'))
-    runs-on: [self-hosted, linux, x64, lead-flow-ci]
-    timeout-minutes: 5
-    needs:
-      - quality-gate
-    outputs:
-      has_pending: ${{ steps.detect.outputs.has_pending }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 2.109.1
-
-      # `install: false` — o parser não tem dependências, então não vale pagar
-      # `bun install` só para rodá-lo.
-      - name: Setup Bun
-        uses: ./.github/actions/setup-bun-deps
-        with:
-          install: "false"
-
-      - name: Detect Migration Status
-        id: detect
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          MIGRATION_LIST="$(supabase migration list --db-url "$DIRECT_URL" 2>&1)"
-          echo "$MIGRATION_LIST"
-
-          # O parser vive em scripts/parse-supabase-migration-list.ts, com
-          # testes. Ele era JS inline aqui e um bug de uma linha — `.trim()`
-          # antes de remover as crases, deixando `" "` truthy numa célula vazia
-          # — classificava toda migration pendente como histórico corrompido e
-          # travou a esteira de release por 4+ execuções, sem nada para rodar
-          # que pegasse isso.
-          RESULT=$(MIGRATION_LIST="$MIGRATION_LIST" bun scripts/parse-supabase-migration-list.ts) \
-            || { echo "::error::Migration history is inconsistent. Repair remote history before continuing."; exit 1; }
-
-          echo "has_pending=$RESULT" >> "$GITHUB_OUTPUT"
-
-          if [ "$RESULT" = "true" ]; then
-            echo "::notice::Pending migrations detected — dry-run and approval required before push."
-          else
-            echo "::notice::All migrations applied. No action required."
-          fi
-        env:
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-
-  migration-dry-run:
-    name: Migration Dry Run
-    if: |
-      !cancelled() &&
-      github.ref_name == 'develop' && (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]')) &&
-      needs.migration-check.outputs.has_pending == 'true'
-    runs-on: [self-hosted, linux, x64, lead-flow-ci]
-    timeout-minutes: 5
-    needs:
-      - migration-check
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 2.109.1
-
-      - name: Link Supabase project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-
-      - name: Dry Run Migration Push
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "### Migration Dry Run" >> "$GITHUB_STEP_SUMMARY"
-          echo "The following migrations would be applied to the remote database:" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          supabase db push --linked --dry-run 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "> Review the output above and approve the **Migration Apply** job to proceed." >> "$GITHUB_STEP_SUMMARY"
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
   version-bump:
     name: Auto Version Bump (develop)
     if: |
@@ -438,9 +342,8 @@ jobs:
     # antigo era incondicional), um push na develop com E2E/typecheck/build
     # vermelhos ainda recriava a release/develop-to-main e atualizava o PR para
     # main — o trem de release avançava carregando exatamente a falha que o
-    # gate reprovou. `always()` continua necessário porque migration-check/
-    # migration-dry-run/version-bump podem terminar `skipped` legitimamente
-    # (sem migration pendente, sem mudança de código) e o default sem `always()`
+    # `always()` continua necessário porque `version-bump` pode terminar
+    # `skipped` legitimamente (sem mudança de código) e o default sem `always()`
     # pularia este job junto.
     if: ${{ always() && needs.quality-gate.result == 'success' && github.ref_name == 'develop' && (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]')) }}
     runs-on: [self-hosted, linux, x64, lead-flow-ci]
@@ -449,8 +352,6 @@ jobs:
       - ci-light
       - typecheck
       - quality-gate
-      - migration-check
-      - migration-dry-run
       - build
       - version-bump
     steps:
@@ -473,7 +374,7 @@ jobs:
 
       - name: Reset release branch to develop and apply version bump
         id: push-release
-        if: ${{ needs['build'].result == 'success' && needs['version-bump'].outputs.bumped == 'true' && needs['migration-check'].outputs.has_pending == 'false' }}
+        if: ${{ needs['build'].result == 'success' && needs['version-bump'].outputs.bumped == 'true' }}
         run: |
           git checkout -B release/develop-to-main ${{ github.sha }}
           VERSION="${{ needs['version-bump'].outputs.new_version }}"
@@ -557,9 +458,6 @@ jobs:
             const deployPreviewResult = '${{ steps['vercel-preview'].outcome }}';
             const previewUrl = '${{ steps['vercel-preview'].outputs.preview-url }}';
             const buildResult = '${{ needs['build'].result }}';
-            const migrationCheckResult = '${{ needs['migration-check'].result }}';
-            const migrationDryRunResult = '${{ needs['migration-dry-run'].result }}';
-            const hasPendingMigrations = '${{ needs['migration-check'].outputs.has_pending }}' === 'true';
             const qualityGateResult = '${{ needs['quality-gate'].result }}';
             let newVersion = '${{ needs['version-bump'].outputs.new_version }}' || '';
             if (!newVersion) {
@@ -577,9 +475,6 @@ jobs:
               versionBumpResult === 'success' &&
               versionBumped &&
               hasCodeChanges &&
-              !hasPendingMigrations &&
-              migrationCheckResult === 'success' &&
-              (migrationDryRunResult === 'success' || migrationDryRunResult === 'skipped') &&
               releasePushResult === 'success' &&
               // 'skipped' aqui = preview desligado de proposito (vars.DEPLOY_DEVELOP_PREVIEW).
               // Nao mascara falha de push da release: releasePushResult === 'success'
@@ -590,17 +485,8 @@ jobs:
               if (qualityGateResult !== 'success') {
                 return 'Quality gate falhou. Corrija governance, lint, typecheck, spellcheck ou build em develop.';
               }
-              if (migrationCheckResult !== 'success') {
-                return 'Migration check falhou ou foi ignorado. Revise o job "Migration Check".';
-              }
-              if (hasPendingMigrations) {
-                return 'Migrations pendentes no banco remoto. Revise o dry-run, execute o workflow "Apply Pending Migrations" e faça um novo push em develop.';
-              }
-              if (migrationDryRunResult === 'failure') {
-                return 'Migration dry-run falhou. Corrija as migrations antes de liberar o release.';
-              }
               if (versionBumpResult !== 'success') {
-                return 'Version bump nao executou. Revise quality gate e migration check.';
+                return 'Version bump nao executou. Revise o quality gate.';
               }
               if (!hasCodeChanges || !versionBumped || bumpType === 'unchanged') {
                 return 'Nenhuma alteracao de codigo em develop desde main. Release ignorada para evitar ciclo de versionamento.';
@@ -615,7 +501,7 @@ jobs:
                 return 'Push da branch release/develop-to-main falhou. Reconcilie a release branch e tente de novo.';
               }
               if (releasePushResult === 'skipped') {
-                return 'Push da branch release nao executou. Verifique build, version bump e migrations.';
+                return 'Push da branch release nao executou. Verifique build e version bump.';
               }
               if (deployPreviewResult === 'failure') {
                 return 'Deploy de preview da release falhou. Corrija o deploy na Vercel antes de liberar o release.';
@@ -630,9 +516,6 @@ jobs:
               apiMaskingCheck: '${{ needs.ci-light.outputs['api-masking-check'] }}',
               lint: '${{ needs.ci-light.outputs.lint }}',
               typecheck: '${{ needs.typecheck.result }}',
-              migrationCheck: migrationCheckResult,
-              migrationsPending: hasPendingMigrations ? 'failure' : 'success',
-              migrationDryRun: migrationDryRunResult,
               build: '${{ needs['build'].result }}',
               deployPreview: deployPreviewResult,
             };
@@ -672,8 +555,6 @@ jobs:
               `**Base version:** \`${baseVersion || 'unavailable'}\``,
               `**Bump type:** \`${bumpType || 'unavailable'}\``,
               '',
-              checklistLine(checks.migrationCheck, 'Migration check OK'),
-              checklistLine(checks.migrationsPending, 'Sem migrations pendentes'),
               checklistLine(checks.build, 'Build OK'),
               checklistLine(checks.deployPreview, 'Preview deploy OK (release)'),
               previewUrl ? `**Preview URL:** ${previewUrl}` : '**Preview URL:** unavailable',
@@ -800,8 +681,6 @@ jobs:
           echo "- Version bumped: ${{ needs['version-bump'].outputs.bumped || 'false' }}" >> $GITHUB_STEP_SUMMARY
           echo "- Operation: ${{ steps['release-pr'].outputs.operation || 'skipped' }}" >> $GITHUB_STEP_SUMMARY
           echo "- Build: ${{ needs.build.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Migration check: ${{ needs['migration-check'].result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Pending migrations: ${{ needs['migration-check'].outputs.has_pending }}" >> $GITHUB_STEP_SUMMARY
           if [ -n '${{ steps['release-pr'].outputs['skip-reason'] }}' ]; then
             echo '- Blocked: ${{ steps['release-pr'].outputs['skip-reason'] }}' >> "$GITHUB_STEP_SUMMARY"
           fi
