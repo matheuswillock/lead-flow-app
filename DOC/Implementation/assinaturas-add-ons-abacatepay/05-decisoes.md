@@ -215,7 +215,28 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Fora desta decisão:** `/api/v1/platform-checkout` e `/api/v1/payment-provider-payment/[purchaseId]` já exigiam sessão e confirmavam o dono da compra.
 - **Status:** decidido em 2026-11-29; implementado na branch de integração. Consulta de acesso testada só com mocks.
 
+## D24. Renovação na baixa de fatura recorrente
+
+- **Decisão (2026-11-30):** o dono confirmou a regra atual. A baixa externa de fatura recorrente usa `resolveRenewedPeriod` com dois travamentos: recusa ciclo cancelado e ciclo já coberto, para não estender um período que já foi pago ou encerrado.
+- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código.
+
+## D25. E-mail de inadimplência só na carência, para o master
+
+- **Decisão (2026-11-30):** o e-mail de cobrança sai só nos dois avisos da carência (início e último dia), para o `profile.email` do master dono da assinatura. A conta que já entrou em modo somente leitura não recebe mais e-mail; o aviso dela é o banner dentro do app.
+- **Removido:** o envio dos degraus `crm_only` (dia 5) e `cut_off` (dia 15), o cursor persistido de varredura do cron, `findPastDueSubscriptionsForDunning`, `resolveDelinquencyTier`, `isAllowedUnderCrmOnly` e os textos dos dois degraus. O cron `overdue-reminder` passou a varrer só a carência.
+- **Fora desta decisão:** a regra de acesso (quem decide é `AccountAccessDecisionService`) não mudou. Contas anuais, Member PRO e `BillingAccessGrace` não passam por este cron, que só lê assinaturas `past_due`.
+- **Status:** decidido em 2026-11-30; implementado na branch de integração, com testes de unidade. Não rodado contra o banco real.
+
+## D26. Aviso de carência dentro do app
+
+- **Decisão (2026-11-30):** a carência também avisa dentro do app, só para o master, com o prazo e o botão "Regularizar assinatura".
+- **Status:** decidido; briefing em [design/aviso-carencia-no-app.md](design/aviso-carencia-no-app.md) aguardando aprovação, sem JSX.
+
+## D27. Add-on: gerente cria, master paga
+
+- **Decisão (2026-11-30):** o gerente com delegação pode criar o add-on; quem paga é o master (ou o patrocinador). O master recebe o e-mail com o link, entra e cai no checkout. Substitui, em D23, a regra de que qualquer gerente do master vê e paga.
+- **Status:** decidido; briefing em [design/addon-pagamento-so-master.md](design/addon-pagamento-so-master.md) aguardando aprovação. API e telas ainda não alteradas.
+
 ## Pontos abertos sem decisão do dono
 
 - **Redirecionamento automático sem cancelar (WCAG 2.2.1).** A tela de confirmação leva ao app em 5 segundos e só tem "Ir agora". O critério 2.2.1 do WCAG pede que limites de tempo possam ser desligados ou ajustados; quem lê devagar ou usa leitor de tela pode ser levado antes de terminar. O dono retirou o "Cancelar" de propósito (D17) e, em 2026-11-29, disse não conhecer o critério. Segue como decidido; revisitar se a acessibilidade for requisito.
-- **Aviso in-app e destinatário da Fase F.** Ver a seção da Fase F em [07-plano-das-fases.md](07-plano-das-fases.md).
