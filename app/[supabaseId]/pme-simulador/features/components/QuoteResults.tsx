@@ -14,6 +14,8 @@ import { LivesBlock } from "./LivesBlock";
 import { OperatorExplorer } from "./OperatorExplorer";
 import { SendDialog } from "./SendDialog";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { SavedQuoteSummary } from "./SavedQuoteSummary";
 
 const totalVidas = (lives: number[]) => lives.reduce((a, b) => a + b, 0);
 
@@ -101,6 +103,7 @@ export function QuoteResults() {
             </button>
           </div>
           <div>
+            <ReadOnlyFieldset readOnly={ctx.readOnly}>
             <div className="sblk">
               <div className="sbt"><span>Beneficiários</span><span className="pill sm"><b>{n}</b><span>{n === 1 ? "vida" : "vidas"}</span></span></div>
               <LivesBlock lives={lives} onChange={ctx.setLives} />
@@ -119,6 +122,7 @@ export function QuoteResults() {
                 anyActive={ctx.hasActiveFilters}
               />
             </div>
+            </ReadOnlyFieldset>
           </div>
         </aside>
         <div className="side-scrim" hidden={!drawer} onClick={() => setDrawer(false)} />
@@ -131,7 +135,7 @@ export function QuoteResults() {
             </button>
             <div className="grow">
               <button type="button" className="lnk" onClick={ctx.goHome}><IconLeft />Cotações</button>
-              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} onChange={(e) => ctx.renameQuote(e.target.value)} />
+              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
               <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
             </div>
             <ReadOnlyActionGuard>
@@ -142,6 +146,10 @@ export function QuoteResults() {
             </ReadOnlyActionGuard>
           </div>
 
+          {ctx.readOnly ? (
+            <SavedQuoteSummary resumo={ctx.resumo} selecionados={ctx.draft.sel.length} />
+          ) : (
+          <>
           <ProposalPanel
             client={false}
             items={proposal}
@@ -209,6 +217,8 @@ export function QuoteResults() {
               />
             ) : null}
           </section>
+          </>
+          )}
           <p className="foot">Valores mensais conforme as tabelas da base importada. Confirme valores, rede e regras com a operadora antes de enviar a proposta.</p>
         </div>
       </div>
