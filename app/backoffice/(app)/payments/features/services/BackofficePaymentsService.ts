@@ -3,7 +3,11 @@ import type {
   BackofficePaymentItem,
   CreatePaymentFormData,
 } from "./IBackofficePaymentsService"
-import type { BackofficeCardCheckout, BackofficeClientItem } from "./IBackofficePaymentsService"
+import type {
+  BackofficeCardCheckout,
+  BackofficeClientItem,
+  MarkPaymentPaidExternallyInput,
+} from "./IBackofficePaymentsService"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { ApiRequestError } from "@/lib/http/api-request-error";
 
@@ -80,5 +84,15 @@ export class BackofficePaymentsService implements IBackofficePaymentsService {
   async loadCardCheckout(): Promise<BackofficeCardCheckout> {
     const res = await fetch(`${API_CLIENT_BASE}/backoffice/payments/card-checkout`, { cache: "no-store" })
     return parseOutput<BackofficeCardCheckout>(res)
+  }
+
+  async markPaidExternally(paymentId: string, input: MarkPaymentPaidExternallyInput): Promise<string> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/payments/${paymentId}/external-payment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference: input.reference, proofUrl: input.proofUrl }),
+    })
+    await parseOutput<unknown>(res)
+    return "Cobrança marcada como paga externamente com sucesso"
   }
 }

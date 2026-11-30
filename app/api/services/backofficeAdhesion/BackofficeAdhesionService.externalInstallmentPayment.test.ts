@@ -10,6 +10,11 @@ mock.module("@/lib/asaas", () => ({
   asaasApi: { customers: "https://asaas.test/customers" },
 }))
 
+const emitPurchaseConfirmedNotification = mock(async (_input: unknown) => {})
+mock.module("@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe", () => ({
+  emitPurchaseConfirmedNotification,
+}))
+
 const { BackofficeAdhesionService } = await import("./BackofficeAdhesionService")
 
 type LedgerEntry = Record<string, unknown>
@@ -150,6 +155,54 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
       paidAt: new Date(externalPayment.paidAt),
     })
     expect(ensureAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it("notifica a venda (provedor EXTERNAL) só quando a última parcela fecha a adesão", async () => {
+    emitPurchaseConfirmedNotification.mockClear()
+    const last = makeSetup([paidEntry(0), pendingEntry(1, "pay_9")])
+    await last.service.markInstallmentPaidExternally({
+      adhesionId: "adh-1",
+      asaasPaymentId: "pay_9",
+      externalPayment,
+      cancelCharge: okCancel(),
+    })
+
+    expect(emitPurchaseConfirmedNotification).toHaveBeenCalledTimes(1)
+    expect(emitPurchaseConfirmedNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        saleOrigin: "adhesion",
+        saleId: "adh-1",
+        paymentId: "pay_9",
+        amountCents: 10000,
+        paymentMethod: "EXTERNAL",
+        provider: "EXTERNAL",
+        confirmedAt: new Date(externalPayment.paidAt),
+      })
+    )
+
+    emitPurchaseConfirmedNotification.mockClear()
+    const notLast = makeSetup([pendingEntry(0, "pay_9"), pendingEntry(1, "pay_10")])
+    await notLast.service.markInstallmentPaidExternally({
+      adhesionId: "adh-1",
+      asaasPaymentId: "pay_9",
+      externalPayment,
+      cancelCharge: okCancel(),
+    })
+    expect(emitPurchaseConfirmedNotification).not.toHaveBeenCalled()
+  })
+
+  it("não notifica quando o cancelamento falha e a parcela é revertida", async () => {
+    emitPurchaseConfirmedNotification.mockClear()
+    const { service } = makeSetup([pendingEntry(0, "pay_9")])
+
+    await service.markInstallmentPaidExternally({
+      adhesionId: "adh-1",
+      asaasPaymentId: "pay_9",
+      externalPayment,
+      cancelCharge: async () => ({ ok: false as const, error: "falhou" }),
+    })
+
+    expect(emitPurchaseConfirmedNotification).not.toHaveBeenCalled()
   })
 
   it("com parcelas ainda pendentes não altera o status da adesão", async () => {

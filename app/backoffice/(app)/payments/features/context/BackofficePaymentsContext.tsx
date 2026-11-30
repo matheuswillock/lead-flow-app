@@ -14,7 +14,11 @@ import type {
   BackofficePaymentItem,
   CreatePaymentFormData,
 } from "../services/IBackofficePaymentsService"
-import type { BackofficeCardCheckout, BackofficeClientItem } from "../services/IBackofficePaymentsService"
+import type {
+  BackofficeCardCheckout,
+  BackofficeClientItem,
+  MarkPaymentPaidExternallyInput,
+} from "../services/IBackofficePaymentsService"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 
 interface PaymentsContextValue {
@@ -22,11 +26,13 @@ interface PaymentsContextValue {
   clients: BackofficeClientItem[]
   isLoading: boolean
   isCreating: boolean
+  isMarkingPaidExternally: boolean
   error: string | null
   canManage: boolean
   fetchPayments: () => Promise<void>
   createPayment: (data: CreatePaymentFormData) => Promise<BackofficePaymentItem>
   loadCardCheckout: () => Promise<BackofficeCardCheckout>
+  markPaymentPaidExternally: (paymentId: string, input: MarkPaymentPaidExternallyInput) => Promise<string>
 }
 
 const BackofficePaymentsContext = createContext<PaymentsContextValue | undefined>(undefined)
@@ -43,6 +49,7 @@ export function BackofficePaymentsProvider({ children, paymentsService }: Props)
   const [clients, setClients] = useState<BackofficeClientItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
+  const [isMarkingPaidExternally, setIsMarkingPaidExternally] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
 
@@ -85,6 +92,20 @@ export function BackofficePaymentsProvider({ children, paymentsService }: Props)
     [paymentsService, fetchPayments]
   )
 
+  const markPaymentPaidExternally = useCallback(
+    async (paymentId: string, input: MarkPaymentPaidExternallyInput) => {
+      setIsMarkingPaidExternally(true)
+      try {
+        const message = await paymentsService.markPaidExternally(paymentId, input)
+        await fetchPayments()
+        return message
+      } finally {
+        setIsMarkingPaidExternally(false)
+      }
+    },
+    [paymentsService, fetchPayments]
+  )
+
   const loadCardCheckout = useCallback(() => paymentsService.loadCardCheckout(), [paymentsService])
 
   return (
@@ -94,11 +115,13 @@ export function BackofficePaymentsProvider({ children, paymentsService }: Props)
         clients,
         isLoading,
         isCreating,
+        isMarkingPaidExternally,
         error,
         canManage,
         fetchPayments,
         createPayment,
         loadCardCheckout,
+        markPaymentPaidExternally,
       }}
     >
       {children}

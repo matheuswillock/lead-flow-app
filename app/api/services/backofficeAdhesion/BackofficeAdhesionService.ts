@@ -2564,6 +2564,23 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         paidAt: new Date(input.externalPayment.paidAt),
       })
       await this.ensureAccountForPaidAdhesion(paidAdhesion)
+      // Mesma notificação do webhook, emitida só quando a última parcela fecha a adesão.
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "adhesion",
+        saleId: paidAdhesion.id,
+        paymentId: input.asaasPaymentId,
+        buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
+        buyerEmail: paidAdhesion.email ?? "",
+        buyerPhone: paidAdhesion.phone ?? null,
+        planName: `Adesão ${paidAdhesion.plan ?? ""}`.trim(),
+        amountCents: Math.round(entry.amount * 100),
+        paymentMethod: "EXTERNAL",
+        provider: "EXTERNAL",
+        confirmedAt: new Date(input.externalPayment.paidAt),
+      })
     }
     return { ok: true }
   }

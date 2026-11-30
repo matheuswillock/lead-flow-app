@@ -1,7 +1,10 @@
 import type { BackofficePayment } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { AsaasAccountId } from "@/lib/asaas"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
 import type {
+  BackofficePaymentProviderAttempt,
   IBackofficePaymentRepository,
   CreateBackofficePaymentInput,
   UpdateBackofficePaymentExtra,
@@ -67,5 +70,44 @@ export class BackofficePaymentRepository implements IBackofficePaymentRepository
         ...(extra?.pixPayload !== undefined ? { pixPayload: extra.pixPayload } : {}),
       },
     })
+  }
+
+  async recordExternalPayment(id: string, externalPayment: ExternalPaymentRecord): Promise<boolean> {
+    const { count } = await prisma.backofficePayment.updateMany({
+      where: { id, status: { in: ["PENDING", "OVERDUE"] } },
+      data: { externalPayment },
+    })
+    return count > 0
+  }
+
+  async findLatestProviderAttempt(id: string): Promise<BackofficePaymentProviderAttempt | null> {
+    const attempt = await prisma.paymentProviderAttempt.findFirst({
+      where: {
+        session: { ownerType: PAYMENT_PROVIDER_OWNER_TYPES.BACKOFFICE_PAYMENT, ownerId: id },
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        providerKey: true,
+        environment: true,
+        externalAccountContext: true,
+        externalId: true,
+        requestFingerprint: true,
+        status: true,
+        session: { select: { ownerType: true, ownerId: true } },
+      },
+    })
+    if (!attempt) return null
+    return {
+      id: attempt.id,
+      ownerType: attempt.session.ownerType,
+      ownerId: attempt.session.ownerId,
+      provider: attempt.providerKey,
+      environment: attempt.environment as BackofficePaymentProviderAttempt["environment"],
+      externalAccountContext: attempt.externalAccountContext,
+      externalId: attempt.externalId,
+      requestFingerprint: attempt.requestFingerprint,
+      status: attempt.status,
+    }
   }
 }

@@ -45,9 +45,16 @@ export interface CreatePaymentFormData {
   cardToken?: string
 }
 
+export interface MarkPaymentPaidExternallyInput {
+  reference: string
+  proofUrl: string | null
+}
+
 export interface IBackofficePaymentsService {
   list(clientId?: string): Promise<BackofficePaymentItem[]>
   create(data: CreatePaymentFormData): Promise<BackofficePaymentItem>
   listClients(): Promise<BackofficeClientItem[]>
   loadCardCheckout(): Promise<BackofficeCardCheckout>
+  /** Baixa externa de uma cobrança pendente ou vencida; devolve a mensagem de sucesso. */
+  markPaidExternally(paymentId: string, input: MarkPaymentPaidExternallyInput): Promise<string>
 }

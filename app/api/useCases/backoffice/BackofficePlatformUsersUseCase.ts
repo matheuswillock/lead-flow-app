@@ -65,6 +65,7 @@ import {
 } from "@/app/api/shared/billing/externalPaymentInvoice"
 import { platformCheckoutUseCase } from "@/app/api/useCases/platformCheckout/PlatformCheckoutUseCase"
 import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
+import { invoiceExternalPaymentRepository } from "@/app/api/infra/data/repositories/invoiceExternalPayment/InvoiceExternalPaymentRepository"
 import { backofficeSubscriptionChangeOrderRepository } from "@/app/api/infra/data/repositories/backoffice/SubscriptionChangeOrderRepository/BackofficeSubscriptionChangeOrderRepository"
 import { backofficeSubscriptionChangeOrderUseCase } from "./BackofficeSubscriptionChangeOrderUseCase"
 
@@ -335,7 +336,7 @@ const UPCOMING_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS"])
 const OVERDUE_STATUSES = new Set(["OVERDUE"])
 const CANCELABLE_ASAAS_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS", "OVERDUE"])
 
-async function cancelOpenAsaasPayment(
+export async function cancelOpenAsaasPayment(
   paymentId: string,
   account: AsaasAccountId = "primary",
   clientFactory: (account: AsaasAccountId) => AsaasClientLike = (acc) => createAsaasClient(acc)
@@ -520,7 +521,7 @@ export function guardLegacyInvoiceWrite(
   )
 }
 
-function isLegacyInvoiceWritesEnabled(): boolean {
+export function isLegacyInvoiceWritesEnabled(): boolean {
   return process.env.BACKOFFICE_LEGACY_INVOICE_WRITES_ENABLED === "true"
 }
 
@@ -1022,11 +1023,12 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     masterProfileId: string
   ): Promise<Array<ExternalPaymentInvoiceRow & { account: null; externalPaymentOrigin: null }>> {
     try {
-      const [purchases, orderEvents] = await Promise.all([
+      const [purchases, orderEvents, asaasCharges] = await Promise.all([
         platformPurchaseRepository.listPaidByProfileId(masterProfileId),
         backofficeSubscriptionChangeOrderRepository.listExternallyPaidByMaster(masterProfileId),
+        invoiceExternalPaymentRepository.listByProfileId(masterProfileId),
       ])
-      return buildExternalPaymentRows({ purchases, orderEvents }).map((row) => ({
+      return buildExternalPaymentRows({ purchases, orderEvents, asaasCharges }).map((row) => ({
         ...row,
         account: null,
         externalPaymentOrigin: null,
@@ -1173,7 +1175,19 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       )
       const externalPaymentRows = await this.listExternalPaymentRows(masterProfileId)
 
-      const allRows = [...asaasRows, ...pendingRows, ...externalRows, ...externalPaymentRows]
+      // A cobrança baixada externamente é cancelada no Asaas; se ainda vier na listagem, vale a linha local.
+      const externalChargeIds = new Set(
+        externalPaymentRows.flatMap((row) => {
+          const parsed = parseExternalPaymentInvoiceId(row.id)
+          return parsed?.kind === "asaas-charge" ? [parsed.ownerId] : []
+        })
+      )
+      const allRows = [
+        ...asaasRows.filter((row) => !externalChargeIds.has(row.id)),
+        ...pendingRows,
+        ...externalRows,
+        ...externalPaymentRows,
+      ]
         .filter((row) => statusFilter === "all" || row.statusGroup === statusFilter)
         .filter((row) => matchesPeriodFilter(row.dueDate ?? undefined, periodFilter, now, timezone))
         .sort((a, b) => b.sortDate - a.sortDate)
@@ -1941,6 +1955,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
               "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
             )
             return backofficeAdhesionService.markInstallmentPaidExternally(applyInput)
+          },
+          registerAsaasChargeExternalPayment: (registerInput) =>
+            invoiceExternalPaymentRepository.register(registerInput),
+          notifySale: async (sale) => {
+            const { emitPurchaseConfirmedNotification } = await import(
+              "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+            )
+            await emitPurchaseConfirmedNotification(sale)
           },
         }
       )
