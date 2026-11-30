@@ -13,7 +13,7 @@ import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBil
 import type { Prisma, UserFunction, UserRole } from "@prisma/client";
 import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
-import { isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
+import { CYCLE_UPGRADE_QUOTE_TTL_MS, isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle";
 import { addMonths } from "@/app/api/shared/billing/renewalQuote";
 import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
@@ -732,6 +732,13 @@ export class PendingActionUseCase {
       current.subscriptionNextDueDate?.getTime() === quotedDueDate.getTime();
     if (!unchangedSinceQuote || !isCycleUpgrade(normalizeRenewalCycle(current?.subscriptionCycle), cycle)) {
       throw new Error("A assinatura mudou depois da criação do upgrade; o pagamento precisa de revisão manual");
+    }
+
+    // Cotação vencida: o crédito foi calculado na criação e pagar depois pagaria menos do que vale.
+    // Baixa externa e dispensa do backoffice são decisão do operador e não passam por esta trava.
+    const operatorDecided = Boolean(applyOptions?.externalPayment || applyOptions?.waivedReason);
+    if (!operatorDecided && Date.now() - action.createdAt.getTime() > CYCLE_UPGRADE_QUOTE_TTL_MS) {
+      throw new Error("A cotação do upgrade venceu antes do pagamento; o pagamento precisa de revisão manual");
     }
 
     await pendingActionRepository.applySubscriptionCycleUpgrade(tx, {

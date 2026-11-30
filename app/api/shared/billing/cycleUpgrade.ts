@@ -20,6 +20,13 @@ const CYCLE_DAYS: Readonly<Record<SelfCheckoutCycle, number>> = {
 }
 
 const MS_PER_DAY = 86_400_000
+
+/**
+ * Validade da cotação do upgrade: a mesma do checkout de add-on (24 h). O crédito é calculado na
+ * criação; um pagamento confirmado depois disso pagaria menos do que o prazo restante vale, então
+ * a aplicação recusa e o pagamento vai para revisão manual.
+ */
+export const CYCLE_UPGRADE_QUOTE_TTL_MS = 24 * 60 * 60 * 1000
 const roundMoney = (value: number) => Math.round(value * 100) / 100
 
 export function isKnownCycle(cycle: string | null | undefined): cycle is SelfCheckoutCycle {

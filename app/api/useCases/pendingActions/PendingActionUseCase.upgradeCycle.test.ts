@@ -48,6 +48,7 @@ function makeAction(overrides: Record<string, unknown> = {}) {
     actionType: "upgrade_subscription_cycle",
     status: "pending",
     payload: QUOTED_PAYLOAD,
+    createdAt: new Date(),
     paymentId: null,
     provider: "ABACATE_PAY",
     master: { id: "master-1", email: "master@example.test" },
@@ -55,10 +56,16 @@ function makeAction(overrides: Record<string, unknown> = {}) {
   } as never
 }
 
-const apply = (action: never) =>
+const apply = (action: never, options?: Record<string, unknown>) =>
   (new PendingActionUseCase() as unknown as {
-    applyResolvedPendingAction(action: never, paymentId?: string): Promise<{ isValid: boolean; errorMessages: string[] }>
-  }).applyResolvedPendingAction(action, "pay-1")
+    applyResolvedPendingAction(
+      action: never,
+      paymentId?: string,
+      options?: Record<string, unknown>
+    ): Promise<{ isValid: boolean; errorMessages: string[] }>
+  }).applyResolvedPendingAction(action, "pay-1", options)
+
+const HOURS = 60 * 60 * 1000
 
 describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => {
   beforeEach(() => {
@@ -146,6 +153,33 @@ describe("PendingActionUseCase — upgrade de prazo da assinatura (D28)", () => 
 
     it("o perfil do master não existe mais", async () => {
       await expectRefused(null)
+    })
+
+    it("cotação com mais de 24 h: o crédito está velho, o pagamento vai para revisão manual", async () => {
+      const output = await apply(makeAction({ createdAt: new Date(Date.now() - 25 * HOURS) }))
+
+      expect(output.isValid).toBe(false)
+      expect(output.errorMessages[0]).toContain("cotação do upgrade venceu")
+      expect(applySubscriptionCycleUpgradeMock).not.toHaveBeenCalled()
+      expect(markAppliedMock).not.toHaveBeenCalled()
+    })
+
+    it("dentro das 24 h a cotação ainda vale", async () => {
+      const output = await apply(makeAction({ createdAt: new Date(Date.now() - 23 * HOURS) }))
+
+      expect(output.isValid).toBe(true)
+      expect(applySubscriptionCycleUpgradeMock).toHaveBeenCalledTimes(1)
+    })
+
+    it("baixa externa do backoffice é decisão do operador: aplica mesmo com a cotação velha", async () => {
+      const old = makeAction({ createdAt: new Date(Date.now() - 72 * HOURS) })
+
+      const output = await apply(old, {
+        externalPayment: { reference: "PIX-1", proofUrl: null, operatorId: "op-1", paidAt: new Date().toISOString() },
+      })
+
+      expect(output.isValid).toBe(true)
+      expect(applySubscriptionCycleUpgradeMock).toHaveBeenCalledTimes(1)
     })
 
     it("payload antigo, sem o vencimento da criação, não é aplicado", async () => {
