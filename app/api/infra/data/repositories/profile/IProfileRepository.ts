@@ -64,6 +64,7 @@ export interface IProfileRepository {
     updates: { 
       fullName?: string; 
       phone?: string; 
+      whatsappPhoneVerifiedAt?: Date | null;
       email?: string;
       cpfCnpj?: string;
       postalCode?: string;

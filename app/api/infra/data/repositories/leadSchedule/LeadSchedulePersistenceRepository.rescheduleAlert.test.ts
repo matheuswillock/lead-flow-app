@@ -21,7 +21,7 @@ const tx = {
   lead: { update: leadUpdateMock },
   leadActivity: { create: activityCreateMock },
   leadRescheduleAlert: { updateMany: alertUpdateManyMock },
-  profile: { findUnique: mock(async () => ({ whatsappPhone: "+15551234567", whatsappPhoneVerifiedAt: new Date(0) })) },
+  profile: { findUnique: mock(async () => ({ phone: "+15555550123", whatsappPhoneVerifiedAt: new Date(0) })) },
   bethaniaGlobalControl: { findUnique: mock(async () => null) },
   bethaniaEventControl: { findUnique: mock(async () => null) },
   bethaniaOutbox: { createMany: bethaniaOutboxCreateManyMock, findUnique: bethaniaOutboxFindUniqueMock },

@@ -28,7 +28,7 @@ export interface WhatsAppVerificationRepository {
     maxAttempts: number
     now: Date
   }): Promise<void>
-  consumeAndSetPhone(input: {
+  consumeAndMarkPhoneVerified(input: {
     supabaseId: string
     id: string
     phone: string

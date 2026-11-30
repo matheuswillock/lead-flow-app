@@ -834,10 +834,11 @@ export default function AccountProfilePage() {
                     onCancel={onCancel}
                     showPasswordField={false}
                     hasExtraChanges={hasFunctionChanges}
-                    whatsappVerificationSlot={
+                    phoneVerificationSlot={
                       <WhatsAppVerificationPanel
                         supabaseId={supabaseId}
-                        whatsappPhone={user?.whatsappPhone ?? null}
+                        phone={form.watch("phone") ?? ""}
+                        savedPhone={user?.phone ?? null}
                         verifiedAt={user?.whatsappPhoneVerifiedAt ?? null}
                         onVerified={() => void handleWhatsAppVerified()}
                       />
