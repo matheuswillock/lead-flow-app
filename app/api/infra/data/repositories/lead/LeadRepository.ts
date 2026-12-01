@@ -88,6 +88,33 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
  */
 export const MERGE_LEAD_RELATIONS_DELIBERATELY_EXCLUDED: readonly string[] = [];
 
+function buildLeadSearchFilter(search: string): Prisma.LeadWhereInput {
+  const searchDigits = search.replace(/\D/g, "");
+  const orFilters: Prisma.LeadWhereInput[] = [
+    { leadCode: { contains: search, mode: "insensitive" } },
+    { name: { contains: search, mode: "insensitive" } },
+    { email: { contains: search, mode: "insensitive" } },
+    { phone: { contains: search, mode: "insensitive" } },
+    { cnpj: { contains: search, mode: "insensitive" } },
+  ];
+  if (searchDigits.length >= 3) {
+    if (searchDigits !== search) {
+      orFilters.push(
+        { phone: { contains: searchDigits } },
+        { cnpj: { contains: searchDigits } },
+      );
+    }
+    if (searchDigits.length === 14) {
+      const formattedCnpj = `${searchDigits.slice(0, 2)}.${searchDigits.slice(2, 5)}.${searchDigits.slice(5, 8)}/${searchDigits.slice(8, 12)}-${searchDigits.slice(12)}`;
+      orFilters.push({ cnpj: { contains: formattedCnpj } });
+    } else if (searchDigits.length === 11) {
+      const formattedCpf = `${searchDigits.slice(0, 3)}.${searchDigits.slice(3, 6)}.${searchDigits.slice(6, 9)}-${searchDigits.slice(9)}`;
+      orFilters.push({ cnpj: { contains: formattedCpf } });
+    }
+  }
+  return { OR: orFilters };
+}
+
 function buildCalendarWindowFilter(windowStart: Date, windowEnd: Date): Prisma.LeadWhereInput {
   const leadTimeLookbackStart = new Date(
     windowStart.getTime() - CALENDAR_LEAD_TIME_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
@@ -475,14 +502,7 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -800,14 +820,7 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -877,14 +890,7 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -944,14 +950,7 @@ export class LeadRepository implements ILeadRepository {
       ],
       ...(status && { status }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -1043,21 +1042,7 @@ export class LeadRepository implements ILeadRepository {
     }
 
     if (search) {
-      const searchDigits = search.replace(/\D/g, "");
-      const orFilters: Prisma.LeadWhereInput[] = [
-        { leadCode: { contains: search, mode: "insensitive" } },
-        { name: { contains: search, mode: "insensitive" } },
-        { email: { contains: search, mode: "insensitive" } },
-        { phone: { contains: search, mode: "insensitive" } },
-        { cnpj: { contains: search, mode: "insensitive" } },
-      ];
-      if (searchDigits.length >= 3 && searchDigits !== search) {
-        orFilters.push(
-          { phone: { contains: searchDigits } },
-          { cnpj: { contains: searchDigits } },
-        );
-      }
-      filters.push({ OR: orFilters });
+      filters.push(buildLeadSearchFilter(search));
     }
 
     if (startDate && endDate) {
