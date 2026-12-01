@@ -67,6 +67,7 @@ export function QuotesHome() {
                   <span className="qn">{q.nome || "Sem nome"}</span>
                   <span className="qm">
                     {q.vidas} {q.vidas === 1 ? "vida" : "vidas"} · {uf}
+                    {q.lead ? ` · Lead: ${q.lead.name}` : ""}
                     {q.selecionados ? <> · <b style={{ color: "var(--accent-ink)", fontWeight: 500 }}>{q.selecionados} {q.selecionados === 1 ? "plano" : "planos"} na proposta</b></> : null}
                     {" · atualizada em "}{fmtDate(q.updatedAt)}
                   </span>

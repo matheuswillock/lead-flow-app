@@ -296,8 +296,10 @@
 .psim details.acc .in{padding:0 16px 16px}
 .psim .muted{color:var(--muted)}
 .psim .note{font-size:12px;color:var(--muted);margin:8px 2px 0}
-.psim .topbar{position:sticky;top:0;z-index:30;height:56px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.psim .topbar{position:sticky;top:0;z-index:30;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.psim .topbar-right{display:flex;align-items:center;gap:12px;min-width:0}
 .psim .brand{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;font-size:14px;min-width:0}
+.psim .brand-logo{flex:none;width:30px;height:30px;border-radius:8px;object-fit:contain;display:block}
 .psim .brand .mark{flex:none;width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
 .psim .brand .mark svg{width:16px;height:16px}
 .psim .brand .bt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -405,9 +407,23 @@
 .psim .dlg .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
 .psim .dlg h3{margin:0;font-size:17px;font-weight:600}
 .psim .dlg p{margin:0 0 16px;font-size:13px;line-height:1.6}
-.psim .linkrow{display:flex;gap:8px}
+.psim .linkrow{display:flex;align-items:center;gap:8px}
 .psim .linkrow input{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:12.5px;color:var(--muted)}
 .psim .linkrow .btn{white-space:nowrap}
+.psim .lead-link-box{margin-bottom:14px}
+.psim .lead-search-wrap{position:relative}
+.psim .lead-search-wrap input{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:13px;color:var(--fg)}
+.psim .lead-results{margin-top:6px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:grid}
+.psim .lead-result-item{display:grid;gap:2px;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;cursor:pointer}
+.psim .lead-result-item:last-child{border-bottom:0}
+.psim .lead-result-item:hover{background:var(--surface-2)}
+.psim .lead-result-item b{font-size:13px;font-weight:500;color:var(--fg)}
+.psim .lead-result-item span{font-size:11.5px;color:var(--muted)}
+.psim .lead-result-empty{padding:10px 12px;font-size:12.5px;color:var(--muted)}
+.psim .lead-selected{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-soft)}
+.psim .lead-selected-info{display:grid;gap:1px;min-width:0}
+.psim .lead-selected-info b{font-size:13px;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psim .lead-selected-info span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .psim .warnbox{margin-top:14px;padding:11px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;line-height:1.55}
 .psim .dacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .psim .dacts .btn{flex:1 1 180px}

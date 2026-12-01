@@ -76,6 +76,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "LeadDocumentRequest",
   "TeamMeetingSlotReservation",
   "LeadRescheduleAlert",
+  "PlanQuote",
 ] as const;
 
 /**
@@ -1416,6 +1417,12 @@ export class LeadRepository implements ILeadRepository {
       });
       // SPEC 11 (DA9): o alerta "remarcar urgente" acompanha o lead sobrevivente. O flag
       // `needsReschedule` do alvo passa a refletir os alertas ainda abertos que ele herdou.
+      // SetNull na FK: sem este updateMany, o delete do lead de origem zera
+      // leadId e a cotação perde o vínculo com o lead sobrevivente.
+      await tx.planQuote.updateMany({
+        where: { leadId: sourceLead.id },
+        data: { leadId: targetLead.id },
+      });
       await tx.leadRescheduleAlert.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },

@@ -54,3 +54,68 @@ describe("PlanQuoteUseCase.share", () => {
     expect(calls.createShare).toBe(1)
   })
 })
+
+describe("PlanQuoteUseCase leadId", () => {
+  it("permite criar cotação sem leadId", async () => {
+    let createdData: Record<string, unknown> | null = null
+    const quotes = {
+      list: async () => [],
+      findOwned: async () => null,
+      create: async (_scope: unknown, data: Record<string, unknown>) => {
+        createdData = data
+        return { id: "q1", nome: "Sem lead", leadId: null, lead: null, state: stateWith([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], []), resumo: null, createdAt: new Date(), updatedAt: new Date() }
+      },
+      update: async () => { throw new Error("não usado") },
+      delete: async () => {},
+      createShare: async () => { throw new Error("não usado") },
+      findShareByToken: async () => null,
+      findTeamLead: async () => ({ id: "lead-1" }),
+    }
+    const catalog = { tablesByChaves: async () => [] }
+    const useCase = new PlanQuoteUseCase(quotes as never, catalog as never, {} as never)
+
+    const out = await useCase.create(scope, { nome: "Sem lead", state: stateWith([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], []) })
+    expect(out.isValid).toBe(true)
+    expect((createdData as { leadId?: string | null } | null)?.leadId).toBeUndefined()
+  })
+
+  it("vincula e desvincula lead pertencente ao time no update", async () => {
+    let updatedData: Record<string, unknown> | null = null
+    const quotes = {
+      list: async () => [],
+      findOwned: async () => ({ id: "q1", nome: "Padaria", leadId: null, lead: null, state: stateWith([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], []), resumo: null, createdAt: new Date(), updatedAt: new Date() }),
+      create: async () => { throw new Error("não usado") },
+      update: async (_id: string, data: Record<string, unknown>) => {
+        updatedData = data
+        return {
+          id: "q1",
+          nome: "Padaria",
+          leadId: (data.leadId as string | null) ?? null,
+          lead: data.leadId ? { id: "lead-1", name: "Maria", phone: "11999990000", email: null, leadCode: "L-1" } : null,
+          state: stateWith([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], []),
+          resumo: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }
+      },
+      delete: async () => {},
+      createShare: async () => { throw new Error("não usado") },
+      findShareByToken: async () => null,
+      findTeamLead: async (leadId: string) => (leadId === "lead-1" ? { id: "lead-1" } : null),
+    }
+    const useCase = new PlanQuoteUseCase(quotes as never, {} as never, {} as never)
+
+    const bad = await useCase.update("q1", scope, { leadId: "lead-outro-time" })
+    expect(bad.isValid).toBe(false)
+    expect(bad.errorMessages).toContain(PLAN_QUOTE_MESSAGES.LEAD_NOT_FOUND)
+
+    const linked = await useCase.update("q1", scope, { leadId: "lead-1" })
+    expect(linked.isValid).toBe(true)
+    expect((linked.result as { leadId: string | null }).leadId).toBe("lead-1")
+    expect((updatedData as { leadId?: string | null } | null)?.leadId).toBe("lead-1")
+
+    const unlinked = await useCase.update("q1", scope, { leadId: null })
+    expect(unlinked.isValid).toBe(true)
+    expect((unlinked.result as { leadId: string | null }).leadId).toBeNull()
+  })
+})

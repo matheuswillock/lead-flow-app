@@ -7,11 +7,22 @@ export type PlanQuoteInput = {
   nome: string
   state: Prisma.InputJsonValue
   resumo?: Prisma.InputJsonValue
+  leadId?: string | null
 }
+
+const leadSummarySelect = {
+  id: true,
+  name: true,
+  phone: true,
+  email: true,
+  leadCode: true,
+} as const
 
 const quoteSelect = {
   id: true,
   nome: true,
+  leadId: true,
+  lead: { select: leadSummarySelect },
   state: true,
   resumo: true,
   createdAt: true,
@@ -41,6 +52,13 @@ export class PrismaPlanQuoteRepository {
 
   async delete(id: string) {
     await prisma.planQuote.delete({ where: { id } })
+  }
+
+  async findTeamLead(leadId: string, teamId: string) {
+    return prisma.lead.findFirst({
+      where: { id: leadId, teamId, deletedAt: null },
+      select: { id: true },
+    })
   }
 
   async createShare(quoteId: string, token: string, payload: Prisma.InputJsonValue) {

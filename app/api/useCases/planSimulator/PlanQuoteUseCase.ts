@@ -8,6 +8,7 @@ import { PlanSimulatorUseCase } from "./PlanSimulatorUseCase"
 export const PLAN_QUOTE_MESSAGES = {
   INVALID_INPUT: "Dados da cotação inválidos.",
   NOT_FOUND: "Cotação não encontrada.",
+  LEAD_NOT_FOUND: "Lead não encontrado neste time.",
   NAME_REQUIRED: "Dê um nome à cotação.",
   NO_PLANS: "Escolha ao menos um plano para enviar ao cliente.",
   NO_LIVES: "Informe ao menos uma vida para enviar a cotação ao cliente.",
@@ -16,16 +17,27 @@ export const PLAN_QUOTE_MESSAGES = {
   INTERNAL: "Erro ao processar a cotação.",
 } as const
 
+type LeadSummary = {
+  id: string
+  name: string
+  phone: string | null
+  email: string | null
+  leadCode: string
+}
+
 type QuoteRow = {
   id: string
   nome: string
+  leadId?: string | null
+  lead?: LeadSummary | null
   state: Prisma.JsonValue
   resumo: Prisma.JsonValue | null
   createdAt: Date
   updatedAt: Date
 }
 
-type QuoteRepo = Pick<PrismaPlanQuoteRepository, "list" | "findOwned" | "create" | "update" | "delete" | "createShare" | "findShareByToken">
+type QuoteRepo = Pick<PrismaPlanQuoteRepository, "list" | "findOwned" | "create" | "update" | "delete" | "createShare" | "findShareByToken"> &
+  Partial<Pick<PrismaPlanQuoteRepository, "findTeamLead">>
 
 export class PlanQuoteUseCase {
   constructor(
@@ -55,18 +67,23 @@ export class PlanQuoteUseCase {
     }
   }
 
-  async create(scope: PlanQuoteScope, input: { nome: string; state: unknown }): Promise<Output> {
+  async create(scope: PlanQuoteScope, input: { nome: string; state: unknown; leadId?: string | null }): Promise<Output> {
     try {
       const nome = input.nome.trim().slice(0, QUOTE_LIMITS.maxNome)
       if (!nome) return new Output(false, [], [PLAN_QUOTE_MESSAGES.NAME_REQUIRED], null)
       const state = parseState(input.state)
       if (!state) return new Output(false, [], [PLAN_QUOTE_MESSAGES.INVALID_INPUT], null)
+      if (input.leadId && this.quotes.findTeamLead) {
+        const lead = await this.quotes.findTeamLead(input.leadId, scope.teamId)
+        if (!lead) return new Output(false, [], [PLAN_QUOTE_MESSAGES.LEAD_NOT_FOUND], null)
+      }
 
       const resumo = await this.resumoFor(state)
       const row = await this.quotes.create(scope, {
         nome,
         state: state as unknown as Prisma.InputJsonValue,
         resumo: resumo as unknown as Prisma.InputJsonValue,
+        ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
       })
       return new Output(true, [], [], toDetail(row))
     } catch (error) {
@@ -75,12 +92,12 @@ export class PlanQuoteUseCase {
     }
   }
 
-  async update(id: string, scope: PlanQuoteScope, input: { nome?: string; state?: unknown }): Promise<Output> {
+  async update(id: string, scope: PlanQuoteScope, input: { nome?: string; state?: unknown; leadId?: string | null }): Promise<Output> {
     try {
       const existing = await this.quotes.findOwned(id, scope)
       if (!existing) return new Output(false, [], [PLAN_QUOTE_MESSAGES.NOT_FOUND], null)
 
-      const data: { nome?: string; state?: Prisma.InputJsonValue; resumo?: Prisma.InputJsonValue } = {}
+      const data: { nome?: string; state?: Prisma.InputJsonValue; resumo?: Prisma.InputJsonValue; leadId?: string | null } = {}
       if (input.nome !== undefined) {
         const nome = input.nome.trim().slice(0, QUOTE_LIMITS.maxNome)
         if (!nome) return new Output(false, [], [PLAN_QUOTE_MESSAGES.NAME_REQUIRED], null)
@@ -91,6 +108,13 @@ export class PlanQuoteUseCase {
         if (!state) return new Output(false, [], [PLAN_QUOTE_MESSAGES.INVALID_INPUT], null)
         data.state = state as unknown as Prisma.InputJsonValue
         data.resumo = (await this.resumoFor(state)) as unknown as Prisma.InputJsonValue
+      }
+      if (input.leadId !== undefined) {
+        if (input.leadId && this.quotes.findTeamLead) {
+          const lead = await this.quotes.findTeamLead(input.leadId, scope.teamId)
+          if (!lead) return new Output(false, [], [PLAN_QUOTE_MESSAGES.LEAD_NOT_FOUND], null)
+        }
+        data.leadId = input.leadId
       }
 
       const row = await this.quotes.update(id, data)
@@ -109,6 +133,7 @@ export class PlanQuoteUseCase {
         nome: `${existing.nome} (cópia)`.slice(0, QUOTE_LIMITS.maxNome),
         state: existing.state as Prisma.InputJsonValue,
         resumo: (existing.resumo ?? undefined) as Prisma.InputJsonValue | undefined,
+        ...(existing.leadId ? { leadId: existing.leadId } : {}),
       })
       return new Output(true, [], [], toDetail(copy))
     } catch (error) {
@@ -191,6 +216,8 @@ function toListItem(row: QuoteRow) {
   return {
     id: row.id,
     nome: row.nome,
+    leadId: row.leadId ?? null,
+    lead: row.lead ?? null,
     uf: state?.uf ?? null,
     vidas: state ? state.lives.reduce((a, b) => a + b, 0) : 0,
     selecionados: state?.sel.length ?? 0,
@@ -203,6 +230,8 @@ function toDetail(row: QuoteRow) {
   return {
     id: row.id,
     nome: row.nome,
+    leadId: row.leadId ?? null,
+    lead: row.lead ?? null,
     state: parseState(row.state),
     resumo: row.resumo,
     createdAt: row.createdAt.toISOString(),
