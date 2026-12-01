@@ -5,6 +5,7 @@ import { brl } from "@/components/plan-simulator/format";
 import { IconPlus, IconSearch } from "@/components/plan-simulator/Icons";
 import { usePlanSimulatorContext } from "../context/PlanSimulatorContext";
 import { UF_OPTIONS } from "../context/PlanSimulatorTypes";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -28,10 +29,12 @@ export function QuotesHome() {
           <h1>Cotações</h1>
           <p>{count ? `${count} ${count === 1 ? "cotação salva" : "cotações salvas"}` : "Nenhuma cotação salva ainda"}</p>
         </div>
-        <button type="button" className="btn pri big" onClick={ctx.openNew}>
-          <IconPlus />
-          Nova cotação
-        </button>
+        <ReadOnlyActionGuard>
+          <button type="button" className="btn pri big" onClick={ctx.openNew}>
+            <IconPlus />
+            Nova cotação
+          </button>
+        </ReadOnlyActionGuard>
       </div>
 
       <div className="search hsearch">
@@ -45,7 +48,9 @@ export function QuotesHome() {
             <h3>Comece sua primeira cotação</h3>
             <p>Informe as idades, o perfil do cliente e compare as operadoras.</p>
             <div className="acts">
-              <button type="button" className="btn pri" onClick={ctx.openNew}>Nova cotação</button>
+              <ReadOnlyActionGuard>
+                <button type="button" className="btn pri" onClick={ctx.openNew}>Nova cotação</button>
+              </ReadOnlyActionGuard>
             </div>
           </div>
         ) : list.length === 0 ? (
@@ -74,11 +79,15 @@ export function QuotesHome() {
                   )}
                 </div>
                 <div className="qact">
-                  <button type="button" onClick={() => void ctx.duplicate(q.id)}>Duplicar</button>
+                  <ReadOnlyActionGuard>
+                    <button type="button" onClick={() => void ctx.duplicate(q.id)}>Duplicar</button>
+                  </ReadOnlyActionGuard>
                   {confirmId === q.id ? (
                     <button type="button" className="danger" onClick={() => void ctx.remove(q.id)}>Confirmar exclusão</button>
                   ) : (
-                    <button type="button" className="danger" onClick={() => setConfirmId(q.id)}>Excluir</button>
+                    <ReadOnlyActionGuard>
+                      <button type="button" className="danger" onClick={() => setConfirmId(q.id)}>Excluir</button>
+                    </ReadOnlyActionGuard>
                   )}
                 </div>
               </div>

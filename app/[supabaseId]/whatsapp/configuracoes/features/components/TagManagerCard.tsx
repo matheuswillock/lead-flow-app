@@ -26,6 +26,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard'
 
 interface WhatsAppTag {
   id: string
@@ -181,10 +182,12 @@ export function TagManagerCard() {
             Organize conversas do inbox com tags visíveis para todo o time.
           </p>
         </div>
-        <Button size="sm" onClick={openCreateDialog}>
-          <Plus data-icon="inline-start" />
-          Nova tag
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button size="sm" onClick={openCreateDialog}>
+            <Plus data-icon="inline-start" />
+            Nova tag
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       <div className="mt-4 flex flex-col gap-2">
@@ -199,22 +202,26 @@ export function TagManagerCard() {
                 {tag.name}
               </Badge>
               <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" onClick={() => openEditDialog(tag)} disabled={isSaving}>
-                  <Pencil />
-                  <span className="sr-only">Editar tag</span>
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() =>
-                    confirmDelete({
-                      title: `Excluir a tag "${tag.name}"?`,
-                      description: "A tag sai de todas as conversas em que estiver aplicada.",
-                      onConfirm: () => deleteTag(tag),
-                    })
-                  }
-                  disabled={isSaving}
-                >
-                  <Trash2 />
-                  <span className="sr-only">Excluir tag</span>
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button variant="ghost" size="icon" onClick={() => openEditDialog(tag)} disabled={isSaving}>
+                    <Pencil />
+                    <span className="sr-only">Editar tag</span>
+                  </Button>
+                </ReadOnlyActionGuard>
+                <ReadOnlyActionGuard>
+                  <Button variant="ghost" size="icon" onClick={() =>
+                      confirmDelete({
+                        title: `Excluir a tag "${tag.name}"?`,
+                        description: "A tag sai de todas as conversas em que estiver aplicada.",
+                        onConfirm: () => deleteTag(tag),
+                      })
+                    }
+                    disabled={isSaving}
+                  >
+                    <Trash2 />
+                    <span className="sr-only">Excluir tag</span>
+                  </Button>
+                </ReadOnlyActionGuard>
               </div>
             </div>
           ))

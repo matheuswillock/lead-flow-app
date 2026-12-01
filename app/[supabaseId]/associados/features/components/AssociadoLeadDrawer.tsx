@@ -38,6 +38,7 @@ import {
 import type { AssociateProposalRow } from "../context/AssociadosTypes";
 import { DOCUMENT_TYPE_LABELS } from "../context/AssociadosTypes";
 import { useAssociadosContext } from "../context/AssociadosContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 type AssociadoLeadDrawerProps = {
   row: AssociateProposalRow | null;
@@ -169,42 +170,48 @@ export function AssociadoLeadDrawer({ row }: AssociadoLeadDrawerProps) {
                             ))}
                           </SelectContent>
                         </Select>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!linkSelections[doc.documentType] || submitting}
-                          onClick={() =>
-                            void runMutation(
-                              () => linkDocument(doc.documentType, linkSelections[doc.documentType]!),
-                              "Documento vinculado"
-                            )
-                          }
-                        >
-                          Vincular
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={submitting}
-                          onClick={() =>
-                            void runMutation(
-                              () => approveDocument(doc.documentType),
-                              "Documento aprovado"
-                            )
-                          }
-                        >
-                          Aprovar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={submitting}
-                          onClick={() => {
-                            setRejectDocType(doc.documentType);
-                            setRejectOpen(true);
-                          }}
-                        >
-                          Rejeitar
-                        </Button>
+                        <ReadOnlyActionGuard>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!linkSelections[doc.documentType] || submitting}
+                            onClick={() =>
+                              void runMutation(
+                                () => linkDocument(doc.documentType, linkSelections[doc.documentType]!),
+                                "Documento vinculado"
+                              )
+                            }
+                          >
+                            Vincular
+                          </Button>
+                        </ReadOnlyActionGuard>
+                        <ReadOnlyActionGuard>
+                          <Button
+                            size="sm"
+                            disabled={submitting}
+                            onClick={() =>
+                              void runMutation(
+                                () => approveDocument(doc.documentType),
+                                "Documento aprovado"
+                              )
+                            }
+                          >
+                            Aprovar
+                          </Button>
+                        </ReadOnlyActionGuard>
+                        <ReadOnlyActionGuard>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={submitting}
+                            onClick={() => {
+                              setRejectDocType(doc.documentType);
+                              setRejectOpen(true);
+                            }}
+                          >
+                            Rejeitar
+                          </Button>
+                        </ReadOnlyActionGuard>
                       </div>
                     </div>
                   ))}
@@ -227,17 +234,20 @@ export function AssociadoLeadDrawer({ row }: AssociadoLeadDrawerProps) {
                           ))}
                         </SelectContent>
                       </Select>
-                      <Button
-                        disabled={!paymentAttachmentId || submitting}
-                        onClick={() =>
-                          void runMutation(
-                            () => uploadPaymentProof(paymentAttachmentId),
-                            "Comprovante registrado"
-                          )
-                        }
-                      >
-                        Registrar comprovante
-                      </Button>
+                      <ReadOnlyActionGuard className="w-full">
+                        <Button
+                          className="w-full"
+                          disabled={!paymentAttachmentId || submitting}
+                          onClick={() =>
+                            void runMutation(
+                              () => uploadPaymentProof(paymentAttachmentId),
+                              "Comprovante registrado"
+                            )
+                          }
+                        >
+                          Registrar comprovante
+                        </Button>
+                      </ReadOnlyActionGuard>
                     </div>
                   </>
                 ) : null}
@@ -262,20 +272,24 @@ export function AssociadoLeadDrawer({ row }: AssociadoLeadDrawerProps) {
           </div>
 
           <div className="flex flex-col gap-2 border-t p-4">
-            <Button disabled={submitting} onClick={() => setRegisterOpen(true)}>
-              Registrar venda
-            </Button>
+            <ReadOnlyActionGuard className="w-full">
+              <Button className="w-full" disabled={submitting} onClick={() => setRegisterOpen(true)}>
+                Registrar venda
+              </Button>
+            </ReadOnlyActionGuard>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="w-full">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    disabled={isCriticized || submitting}
-                    onClick={() => setCriticizeOpen(true)}
-                  >
-                    Criticar proposta
-                  </Button>
+                  <ReadOnlyActionGuard className="w-full">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      disabled={isCriticized || submitting}
+                      onClick={() => setCriticizeOpen(true)}
+                    >
+                      Criticar proposta
+                    </Button>
+                  </ReadOnlyActionGuard>
                 </span>
               </TooltipTrigger>
               {isCriticized ? (

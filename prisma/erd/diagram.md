@@ -800,6 +800,7 @@ add_member add_member
 add_user add_user
 transfer_team transfer_team
 update_subscription_credits update_subscription_credits
+upgrade_subscription_cycle upgrade_subscription_cycle
         }
     
 
@@ -2143,6 +2144,23 @@ failed failed
     }
   
 
+  "invoice_external_payments" {
+    String id "🗝️"
+    String profile_id 
+    String asaas_payment_id 
+    AsaasAccount asaas_account 
+    String reference 
+    String proof_url "❓"
+    String operator_id 
+    DateTime paid_at 
+    Decimal amount 
+    DateTime due_date "❓"
+    String description "❓"
+    String asaas_subscription_id "❓"
+    DateTime created_at 
+    }
+  
+
   "billing_grace_payments" {
     String id "🗝️"
     String account_id 
@@ -2281,6 +2299,7 @@ failed failed
     String invoiceUrl "❓"
     String pixQrCode "❓"
     String pixPayload "❓"
+    Json externalPayment "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -5539,6 +5558,8 @@ failed failed
     "backoffice_authorized_sponsors" }o--|o corretor_studio_profiles : "grantedBy"
     "backoffice_authorized_sponsors" }o--|o corretor_studio_profiles : "revokedBy"
     "billing_access_graces" }o--|| corretor_studio_teams : "team"
+    "invoice_external_payments" |o--|| "AsaasAccount" : "enum:asaas_account"
+    "invoice_external_payments" }o--|| corretor_studio_profiles : "profile"
     "backoffice_operational_access_grants" |o--|| "BackofficeOperationalCapability" : "enum:capability"
     "backoffice_operational_access_grants" }o--|o corretor_studio_profiles : "profile"
     "backoffice_operational_access_grants" }o--|o corretor_studio_teams : "team"

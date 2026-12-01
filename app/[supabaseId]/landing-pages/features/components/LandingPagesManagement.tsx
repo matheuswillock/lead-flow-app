@@ -19,6 +19,8 @@ import { useLandingPages } from "../context/LandingPagesContext"
 import type { LandingPageListItem } from "../context/LandingPagesTypes"
 import { StudioDomainCard } from "./StudioDomainCard"
 import { StudioTrackingCard } from "./StudioTrackingCard"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 
 const statusConfig = {
   draft: { label: "Rascunho", className: "border-border bg-muted text-muted-foreground" },
@@ -37,6 +39,7 @@ function getLandingUrl(hostname: string | undefined, publicId: string) {
 function LandingRow({ item }: { item: LandingPageListItem }) {
   const params = useParams<{ supabaseId: string }>()
   const { domain, publish, archive, deleteArchived } = useLandingPages()
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const [isWorking, setIsWorking] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const url = getLandingUrl(domain?.hostname, item.publicId)
@@ -84,11 +87,11 @@ function LandingRow({ item }: { item: LandingPageListItem }) {
         <DropdownMenuContent align="end">
           {item.status === "published" ? <DropdownMenuItem asChild><Link href={`/${params.supabaseId}/landing-pages/analytics?landingPageId=${encodeURIComponent(item.publicId)}`}><BarChart3 data-icon="inline-start" />Métricas</Link></DropdownMenuItem> : null}
           {item.status === "published" && url ? <DropdownMenuItem onClick={() => void copyUrl()}><Copy data-icon="inline-start" />Copiar link</DropdownMenuItem> : null}
-          {item.status === "draft" ? <DropdownMenuItem onClick={() => void execute(() => publish(item.id))}><Send data-icon="inline-start" />Publicar</DropdownMenuItem> : null}
-          {item.status !== "archived" ? <DropdownMenuItem onClick={() => void execute(() => archive(item.id))}><Archive data-icon="inline-start" />Arquivar</DropdownMenuItem> : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild><Link href={`/${params.supabaseId}/landing-pages/new?edit=${item.id}`}>Editar configuração</Link></DropdownMenuItem>
-          {item.status === "archived" ? <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setIsDeleteDialogOpen(true)}><Trash2 data-icon="inline-start" />Excluir permanentemente</DropdownMenuItem> : null}
+          {!isReadOnlyAccess && item.status === "draft" ? <DropdownMenuItem onClick={() => void execute(() => publish(item.id))}><Send data-icon="inline-start" />Publicar</DropdownMenuItem> : null}
+          {!isReadOnlyAccess && item.status !== "archived" ? <DropdownMenuItem onClick={() => void execute(() => archive(item.id))}><Archive data-icon="inline-start" />Arquivar</DropdownMenuItem> : null}
+          {!isReadOnlyAccess ? <DropdownMenuSeparator /> : null}
+          {!isReadOnlyAccess ? <DropdownMenuItem asChild><Link href={`/${params.supabaseId}/landing-pages/new?edit=${item.id}`}>Editar configuração</Link></DropdownMenuItem> : null}
+          {!isReadOnlyAccess && item.status === "archived" ? <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setIsDeleteDialogOpen(true)}><Trash2 data-icon="inline-start" />Excluir permanentemente</DropdownMenuItem> : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -122,7 +125,7 @@ export function LandingPagesManagement() {
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" className="min-h-11"><Link href={`/${params.supabaseId}/landing-pages/analytics`}><BarChart3 data-icon="inline-start" />Analytics</Link></Button>
           <Button variant="outline" size="icon" className="size-11" aria-label="Configurar domínio de cotação" onClick={() => setDomainSheetOpen(true)}><Settings2 /></Button>
-          <Button asChild className="min-h-11"><Link href={`/${params.supabaseId}/landing-pages/new`}><Plus data-icon="inline-start" />Criar landing</Link></Button>
+          <ReadOnlyActionGuard><Button asChild className="min-h-11"><Link href={`/${params.supabaseId}/landing-pages/new`}><Plus data-icon="inline-start" />Criar landing</Link></Button></ReadOnlyActionGuard>
         </div>
       </div>
 
@@ -143,7 +146,7 @@ export function LandingPagesManagement() {
       </section>
 
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {isLoading ? <div className="flex flex-col gap-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 w-full rounded-lg" />)}</div> : filteredItems.length > 0 ? <div className="flex flex-col gap-3">{filteredItems.map((item) => <LandingRow key={item.id} item={item} />)}</div> : <Empty className="min-h-72 border"><EmptyHeader><EmptyMedia variant="icon"><LayoutTemplate /></EmptyMedia><EmptyTitle>{items.length === 0 ? "Nenhuma landing criada" : "Nenhum resultado encontrado"}</EmptyTitle><EmptyDescription>{items.length === 0 ? "Crie uma página de cotação e conecte um formulário publicado para começar." : "Tente buscar por outro nome ou remova o filtro de status."}</EmptyDescription></EmptyHeader>{items.length === 0 ? <EmptyContent><Button asChild className="min-h-11"><Link href={`/${params.supabaseId}/landing-pages/new`}><Plus data-icon="inline-start" />Criar primeira landing</Link></Button></EmptyContent> : null}</Empty>}
+      {isLoading ? <div className="flex flex-col gap-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 w-full rounded-lg" />)}</div> : filteredItems.length > 0 ? <div className="flex flex-col gap-3">{filteredItems.map((item) => <LandingRow key={item.id} item={item} />)}</div> : <Empty className="min-h-72 border"><EmptyHeader><EmptyMedia variant="icon"><LayoutTemplate /></EmptyMedia><EmptyTitle>{items.length === 0 ? "Nenhuma landing criada" : "Nenhum resultado encontrado"}</EmptyTitle><EmptyDescription>{items.length === 0 ? "Crie uma página de cotação e conecte um formulário publicado para começar." : "Tente buscar por outro nome ou remova o filtro de status."}</EmptyDescription></EmptyHeader>{items.length === 0 ? <EmptyContent><ReadOnlyActionGuard><Button asChild className="min-h-11"><Link href={`/${params.supabaseId}/landing-pages/new`}><Plus data-icon="inline-start" />Criar primeira landing</Link></Button></ReadOnlyActionGuard></EmptyContent> : null}</Empty>}
     </main>
   )
 }

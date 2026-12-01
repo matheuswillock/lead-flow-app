@@ -102,6 +102,21 @@ async function mockSubscriptionGet(page: import("@playwright/test").Page, subscr
   });
 }
 
+/**
+ * A página de assinatura consulta as opções de upgrade de prazo quando o master está com assinatura
+ * ativa. Sem este mock a chamada iria ao servidor real e dependeria do preço e do vencimento do
+ * seed; aqui a spec só cobre a página, então a resposta é fixa e sem prazo mais longo disponível.
+ */
+async function mockUpgradeOptions(page: import("@playwright/test").Page) {
+  await page.route("**/subscription-management/upgrade**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: outputJson({ currentCycle: "monthly", currentCycleLabel: "Mensal", options: [] }),
+    });
+  });
+}
+
 async function mockInvoices(page: import("@playwright/test").Page, invoices: unknown[]) {
   await page.route("**/subscription-management/invoices**", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: outputJson(invoices) });
@@ -196,13 +211,14 @@ test.describe("app/[supabaseId]/subscription", () => {
       { supabaseId: E2E_MASTER_SUPABASE_ID, version: WHATS_NEW_VERSION },
     );
     await mockFeatureAccess(page);
+    await mockUpgradeOptions(page);
   });
 
   test.afterAll(async () => {
     await disconnectPrisma();
   });
 
-  test("T-21.19: carrega sem erro, heading visível, hero com produto/ciclo/valor e zero termo CDP", async ({ page }) => {
+  test("T-21.19: carrega sem erro, heading visível, plano atual com produto/ciclo/valor e zero termo CDP", async ({ page }) => {
     await mockSubscriptionGet(page, buildMockSubscription());
     await mockInvoices(page, []);
 
@@ -216,11 +232,12 @@ test.describe("app/[supabaseId]/subscription", () => {
     await expect(page.getByRole("heading", { name: "Assinatura" }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Plano Manager + 2 times extras")).toBeVisible();
 
-    // O valor aparece no hero E no "Total mensal" do card de Cobrança — os
-    // dois são legítimos, então o assert é escopado no hero em vez de um
+    // O valor aparece na seção "Seu plano" E no "Total mensal" da seção de Cobrança — os
+    // dois são legítimos, então o assert é escopado na seção do plano em vez de um
     // `getByText` solto, que viola o strict mode do Playwright. Assertir os
     // dois é melhor que escolher um: eles têm de bater entre si.
-    await expect(page.locator(".text-4xl").filter({ hasText: "R$ 139,60" })).toBeVisible();
+    const planSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Seu plano" }) });
+    await expect(planSection.getByText("R$ 139,60")).toBeVisible();
     await expect(page.getByText("Total mensal").locator("xpath=following-sibling::*[1]")).toHaveText("R$ 139,60");
     await expect(page.getByText(/mensal/i).first()).toBeVisible();
 

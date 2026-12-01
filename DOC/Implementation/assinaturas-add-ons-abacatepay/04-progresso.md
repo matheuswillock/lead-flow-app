@@ -2,6 +2,40 @@
 
 Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md) · [03-backend.md](03-backend.md) · [05-decisoes.md](05-decisoes.md)
 
+## Estado da entrega (2026-11-29)
+
+Este arquivo é append-only: os blocos de 2026-11-26 e 2026-11-17 abaixo ficam como histórico e foram superados por este. Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
+
+| Item | Situação |
+|---|---|
+| Fases A a C | **Entregues** e mergeadas na `develop` (PRs #1381, #1408, #1413, #1414, #1431 e #1432). |
+| Fase D | **Entregue** para faturas de ação pendente: PR #1442, 2026-11-29T15:58Z. Todas as origens: na branch de integração (D19). |
+| Fase E | **Entregue**: PR #1443, 2026-11-29T17:13Z. |
+| Fase F | **Parcial**: PR #1445, 2026-11-29T17:42Z, só os textos. Aberto: destinatário, teste de duas execuções, e-mail para contas fora de leitura, aviso in-app. |
+| Fase G | **Entregue**: PR #1446, 2026-11-29T18:33Z. Cobertura ampliada na branch de integração. |
+| Documentação | PR #1436 mergeado em 2026-11-27T12:20Z; esta atualização reconcilia D a G. |
+| Produção | Releases para a `main`: v0.361.0 (2026-11-26T18:49Z) e v0.365.0 (2026-11-29T19:01Z). O conteúdo de cada release não foi conferido por commit. |
+| Branch de integração | `feature/assinaturas-fechamento-pendencias`, a partir de `origin/develop`, com 8 branches mescladas sem conflito: API do add-on com sessão, baixa externa por origem, guard do modo leitura, telas pendentes do checkout, entradas por URL, simulador em consulta e baixa externa com schema. Estado do push: ver o registro de 2026-11-29. |
+| Migration `20261130005300` | Criada, **não aplicada**; só a pipeline aplica depois do merge, com autorização do dono. |
+| Sandbox AbacatePay e Asaas | Não verificado. |
+
+### Auditoria (2026-11-29)
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| PRs de D a G mergeados | `gh api repos/.../commits/<sha>/pulls` | D #1442, E #1443, F #1445, G #1446, todos em 2026-11-29 |
+| Escopo da D na `develop` | leitura de `markInvoicePaidExternally.ts` | recusa fatura sem ação pendente ("Baixa externa disponível apenas para faturas de ações pendentes") |
+| Testes de D, E, F e G | `bun test` nos arquivos de cada fase | D 17 pass; E 3 pass; F 63 pass; G 2 pass; 0 falhas |
+| Migrations de D a G | `git log origin/develop -- supabase/migrations prisma/schema.prisma` desde a Fase C | nenhuma é destas fases (só `backoffice-event-notifier` e Bethânia) |
+| Revisão do Codex em D, E e G | `gh api repos/.../pulls/<n>/comments` | achados P1 e P2 respondidos e corrigidos (`624c27dbb`, `f5d329aad`, `e24a0158c`); F sem comentários |
+| PR #1431 | `gh api repos/.../pulls/1431/comments` | 1 comentário P1 do Codex (gate de design do painel) **sem resposta**; o Codex revisou só o commit `039ba5d` |
+| Rota antiga fora de testes | `git grep -n "billing-grace-payment" origin/develop` | só o redirect legado, o endpoint da API e a chave de idempotência |
+| Typecheck da integração | `bun run typecheck` | 1ª execução EXIT=2 com 3 erros em `.next/types/validator.ts` (artefato gerado, apontava para páginas removidas); depois de apagar `.next/types`, EXIT=0 |
+| Suíte oficial na integração | `bun run test` | 7224 + 141 testes, 0 falhas, EXIT=0 (antes das três últimas branches) |
+| Relatórios dos agentes com `tsc` EXIT=2 e 116 erros | causa atribuída ao Prisma Client compartilhado defasado | confirmado: com `prisma generate` e `.next/types` limpo, 0 erros |
+| Pipeline da `develop` | `gh run list --branch develop` | 4 execuções reprovadas em 2026-11-29 no Migration Dry Run por `20261123170951_add-bethania-whatsapp-agenda.sql` (outra feature); verde às 18:33 com `Apply Pending Migrations` |
+
+
 ## Estado da entrega (2026-11-26)
 
 Este arquivo é append-only. Os blocos de 2026-11-17 abaixo ficam como histórico e foram superados por este. Plano completo em [07-plano-das-fases.md](07-plano-das-fases.md).
@@ -135,6 +169,21 @@ Cada linha cita o comando usado e o resultado observado.
 - 2026-11-26: PR #1431 mergeado às 15:06Z. PR #1432 (Fase C) mergeado às 18:23Z, depois de merge da `develop` que moveu a renovação para `/pagamento/[supabaseId]`.
 - 2026-11-26: a pedido do dono, o botão "Cancelar" do redirecionamento foi retirado da confirmação final (D17). O contador e "Ir agora" ficam. Validação: testes de `components/checkout` (19), lint e tela simulada no navegador sem o botão.
 - 2026-11-26: documentação recriada. Este conjunto passa a ter o plano completo das fases A a G ([07-plano-das-fases.md](07-plano-das-fases.md)), as decisões D15 a D18, os nós B14, F12 e F13, os briefings das duas telas novas e os estados reconciliados com a `develop`. Auditoria dos estados na seção "Auditoria (2026-11-26)".
+
+- 2026-11-27: PR #1436 (documentação) mergeado às 12:20Z, com o meu commit `a1d2d0258`. O aviso de falha do push que chegou depois era obsoleto.
+- 2026-11-29: Fases D, E, F e G mergeadas na `develop` (#1442 às 15:58Z, #1443 às 17:13Z, #1445 às 17:42Z, #1446 às 18:33Z). As datas dos commits eram 27 a 29/11, mas os merges foram todos em 29/11. Nenhum commit tocou esta pasta de documentação: D a G entraram sem nota, briefing nem gate.
+- 2026-11-29: auditoria pedida pelo dono ("deixamos passar algo?"). Achados: documentação defasada; comentário P1 do Codex no #1431 sem resposta e commits do #1431 posteriores ao `039ba5d` nunca revisados; API do add-on sem sessão; Fase F incompleta; baixa externa da D limitada a ação pendente; guard do modo leitura em 16 arquivos apenas.
+- 2026-11-29: cinco agentes, um por ponto, cada um numa worktree e numa branch a partir da `develop`, sem push. Resultados: API do add-on com sessão e posse (`e6fcd8f52`); baixa externa por origem, com guard do webhook de adesão e controle negativo (`8c365ec8a`); guard em 56 arquivos (`22f9532c5`); "Sair" no add-on, confirmação do add-on e revisão `impeccable` (`3bf4ebd01`); pesquisa da Fase F, sem código. Os agentes não rodaram o typecheck limpo (116 erros por Prisma Client defasado); verifiquei por conta própria na integração.
+- 2026-11-29: decisões do dono (D19 a D22): criar o schema da baixa externa (cobrança avulsa e renovação), emitir a notificação de venda, simulador só para consulta em leitura, e fechar as entradas por URL direta. O dono não conhecia o critério 2.2.1 do WCAG; registrado como ponto aberto.
+- 2026-11-29: segunda rodada de três agentes, a partir da branch de integração: baixa externa com schema e notificação (`ce6187b02`), simulador em consulta (`cc0626b00`), entradas por URL (`8b232757c`). Nenhum conflito de merge nas oito branches. Um agente afirmou que `integrations/` não tinha guard; está errado na integração (7 arquivos usam o guard) e foi descartado. A base desse agente era anterior à ponta da integração.
+- 2026-11-29: primeiro push da branch de integração falhou no pre-push por estouro de heap no typecheck (`JavaScript heap out of memory`), não por erro de tipo: faltou `NODE_OPTIONS=--max-old-space-size=8192` no comando do push. Com a variável, o typecheck deu 0 erros e o push passou. Abriu o PR #1450.
+- 2026-11-29: pipeline do PR #1450 (run `46334192399`) reprovou o E2E e bloqueou o Quality Gate. Causa: o spec novo `account-access-gate.spec.ts` ("o editor de templates aberto por URL direta volta à lista"), escrito sem poder rodar Playwright, terminava em `/crm`, porque a feature `email` é beta no seed e a conta de teste não é elegível. O outro item, `webhooks-v2.spec.ts`, ficou como instável e passou na repetição. Corrigido removendo o teste e o parâmetro `productFeatureSlug` do helper; o comportamento segue coberto por testes de unidade.
+- 2026-11-29: registro desta atualização de documentação. Estados de D a G, decisões D19 a D23, nós B15, B16, F14 e F15, briefing `design/checkout-addon-sair.md` (vindo da branch das telas) e README reconciliados.
+- 2026-11-30: pipeline do PR #1450 (run `46336413414`): só o Quality Gate falhou, por "Lint + governança". Causa: `prisma/erd/diagram.md` commitado sem o model `InvoiceExternalPayment`; o passo "Governance Sync" regenera o diagrama e reprova se há diferença. Corrigido no `c79c52391`, junto com os 4 comentários do Codex (créditos de e-mail reaplicados na repetição da baixa, evento da ordem de alteração gravado com `recordEvent`, valor da venda por `chargeAmount`, e-mail do comprador da cobrança avulsa). Run seguinte `46407648181`: todos os checks verdes.
+- 2026-11-30: decisões do dono (D24 a D27): manter a regra de renovação da baixa recorrente; e-mail de inadimplência só na carência, para o `profile.email` do master; aviso de carência também dentro do app; add-on criado por gerente e pago só pelo master. Os dois briefings (`design/aviso-carencia-no-app.md`, `design/addon-pagamento-so-master.md`) foram aprovados no chat no mesmo dia.
+- 2026-11-30: e-mail de inadimplência reduzido à carência (`2fdd1e55b`): saem os degraus de dia 5 e 15, o cursor de varredura, `resolveDelinquencyTier` e `isAllowedUnderCrmOnly`. 129 testes de billing passam.
+- 2026-11-30: pedido do dono: o master precisa poder fazer upgrade sem esperar o fim da assinatura; só upgrade, só master, plano atual na página, créditos de e-mail só desabilitados. Decisão do dono: upgrade é de prazo (mensal para trimestral, semestral ou anual; anual não tem), pago pelo roteador de provedor, com valor igual ao prazo novo menos o crédito dos dias não usados (o pró-rata do backoffice daria R$ 0). Implementado como D28: `cycleUpgrade.ts`, `SubscriptionCycleUpgradeUseCase`, rota `/api/v1/subscription-management/upgrade`, ação pendente `upgrade_subscription_cycle` (migration só do enum, não aplicada) e `SubscriptionUpgradeDialog` com o cartão do plano atual. Testes de unidade, typecheck, lint, `design:check` e governança passam. Prints da tela por renderização com componentes reais e dados de exemplo (a página real não sobe: Postgres local quebrado).
+- 2026-11-30: implementados o `GraceAccessBanner` (faixa de carência só para o master, com o último dia em tom de alerta) e o add-on pago só pelo master: `AddOnCheckoutAccessUseCase` nega o gerente (403), `findCheckoutAccessContext` deixou de consultar `TeamMember`, e as telas de Times e Usuários mostram "Aguardando o pagamento do master" no lugar de "Ver pagamento" e "Trocar pagamento". Testes de unidade, typecheck, lint, `design:check` e os checks de governança passam. Não renderizado no navegador: o Postgres local não sobe com o schema atual.
 
 ## Pendências que bloqueiam o push
 

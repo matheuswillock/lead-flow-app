@@ -15,6 +15,7 @@ import { TemplateRankingPanel } from '../components/TemplateRankingPanel'
 import type { TemplateTab } from '../context/TemplatesTypes'
 import { useOptionalStudioEmailHost } from '@/lib/email/studio-email-host'
 import { useStudioEmailRuntime } from '@/lib/email/use-studio-email-runtime'
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard'
 
 const TABS: { key: TemplateTab; label: string }[] = [
   { key: 'all', label: 'Todos' },
@@ -125,10 +126,12 @@ export function TemplatesContainer() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Templates</h1>
-        <Button onClick={handleCreateTemplate} disabled={isCreatingTemplate || readOnly}>
-          {isCreatingTemplate ? <Spinner data-icon="inline-start" /> : null}
-          {isCreatingTemplate ? 'Abrindo...' : '+ Criar Template'}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button onClick={handleCreateTemplate} disabled={isCreatingTemplate || readOnly}>
+            {isCreatingTemplate ? <Spinner data-icon="inline-start" /> : null}
+            {isCreatingTemplate ? 'Abrindo...' : '+ Criar Template'}
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       <div className="relative">

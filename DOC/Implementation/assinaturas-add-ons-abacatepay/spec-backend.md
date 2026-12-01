@@ -24,9 +24,9 @@ Arquitetura: `Route → UseCase → Service → Repository/Prisma`. Route só tr
 | Reconciliação de `UNKNOWN` para add-on | Não implementado | Tratar owner `PENDING_ACTION_ADDON` |
 | Campo `provider` em faturas do backoffice | Não encontrado no schema | Decidir e migrar, ou registrar que não é necessário |
 | Renovação pelo roteador | Implementado e mergeado (PR #1432) como fluxo reativo (D8): página de pagamento com o roteador, `past_due` por data para contas do roteador (D14) e corte do Asaas na confirmação do pagamento (D10). `CheckoutAsaasUseCase` (1270 linhas, todas Asaas) não foi alterado | Sandbox do AbacatePay e do Asaas |
-| Marcar fatura como paga externamente | Não iniciado | Rota e UseCase próprios, separados do waive |
+| Marcar fatura como paga externamente | Entregue (PR #1442) para ação pendente. Todas as origens, com `BackofficePayment.externalPayment` e `InvoiceExternalPayment`, na branch de integração (D19) | Migration `20261130005300` não aplicada; sandbox |
 | Cancelar fatura no backoffice | Backend existente (`deleteMasterUserInvoice`) | Nenhum. Só o botão no front |
-| Restrição de página de assinatura na API | Não verificado | Negar a quem não é master nem delegado |
+| Restrição de página de assinatura na API | Entregue (PR #1443): `requireSubscriptionManagementAccess` em `subscription-management/**` | `/api/v1/subscriptions/**` não auditado |
 | Alertas de inadimplência | `OverdueReminderUseCase` existe, usa `delinquency-tier` com janelas fixas nos degraus 6 a 15 e 16+. Os dois avisos da carência (início e último dia) foram acrescentados na Fase C (D12) | Confirmar destinatário e dedupe dos degraus |
 | Colunas `provider*` em `corretor_studio_pending_actions` | Migration criada em `supabase/migrations/20261117120000_corretor_studio_pending_action_provider.sql`, não aplicada | Aplicação pela pipeline, após merge na develop |
 

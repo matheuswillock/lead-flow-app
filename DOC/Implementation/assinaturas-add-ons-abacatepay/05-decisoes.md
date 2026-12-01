@@ -172,3 +172,91 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Decisão:** o painel (`FeatureBlockedPanel`) mostra o botão "Regularizar assinatura" só quando o usuário é o master e a conta tem cobrança pendente (carência ativa ou `read_only`). A regra é `canOfferPaymentFromBlockedFeature` (`app/[supabaseId]/components/accountAccessRecovery.ts`). Sem cobrança pendente, ou para quem não é master, o painel segue só com o texto.
 - **Briefing:** [design/regularizar-assinatura-painel-bloqueado.md](design/regularizar-assinatura-painel-bloqueado.md), aprovado pelo dono em 2026-11-25.
 - **Status:** decidido e implementado em 2026-11-25 (`039ba5d15`).
+
+## D19. Baixa externa para toda fatura, com schema novo
+
+- **Decisão (2026-11-29):** toda fatura do backoffice precisa poder receber regularização externa. O dono autorizou criar schema novo para a cobrança avulsa e para a renovação recorrente.
+- **O que foi criado:** coluna `BackofficePayment.externalPayment Json?` (cobrança avulsa de cliente do backoffice) e o model `InvoiceExternalPayment`, único por `(asaasPaymentId, asaasAccount)`, para renovação recorrente e cobrança Asaas sem vínculo local. Uma migration, `20261130005300_baixa-externa-cobranca-avulsa-e-renovacao.sql`, idempotente, com RLS só para `service_role`. **Não aplicada em nenhum banco.**
+- **Regra de renovação aplicada (a confirmar pelo dono):** reaproveita `resolveRenewedPeriod`, a mesma da regularização paga (vencimento anterior mais um ciclo, com o ciclo de `ProfileSubscription.subscriptionCycle`; ciclo desconhecido segue a regra legada de 30 dias a partir da baixa). A assinatura fica `active` e o vencimento avança em `Profile` e `ProfileSubscription`. Travas acrescentadas: não mexe em assinatura `canceled` e não avança quando o vencimento da fatura é anterior ao vencimento atual (ciclo já coberto). `subscriptionEndDate` não muda.
+- **Atomicidade:** registro, renovação e cancelamento da cobrança no Asaas rodam numa transação; se o cancelamento falhar, tudo é desfeito.
+- **Fora da baixa:** compras por provedor, `BillingGracePayment` e `BackofficeAdhesionPayment` não aparecem na aba Faturas; listá-los é pré-requisito para a baixa.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração; migration pendente de aplicação pela pipeline.
+
+## D20. A baixa externa emite a notificação de venda
+
+- **Decisão (2026-11-29):** quando a baixa externa efetiva uma compra, ela emite a mesma notificação que o webhook (`emitPurchaseConfirmedNotification`), com `provider` e `paymentMethod` `EXTERNAL`.
+- **Origens:** ação pendente, compra de plataforma, ordem de alteração, adesão (só quando a última parcela fecha a adesão), renovação (`subscription_renewal`) e cobrança avulsa. Nova origem `standalone_charge` ("Cobrança avulsa") para a cobrança avulsa do backoffice e para a cobrança Asaas sem assinatura.
+- **Duplicidade:** a chave de idempotência do notificador é `saleOrigin + paymentId`, e cada baixa só efetiva uma vez. Só emite quando a baixa deu certo.
+- **E-mail do comprador (2026-11-30):** a cobrança avulsa busca o e-mail do cliente no cadastro (`findBuyerEmail`); se a busca falhar, a venda sai com e-mail vazio em vez de perder a notificação. O webhook de `BACKOFFICE_PAYMENT` hoje não notifica.
+- **Valor da ordem de alteração (2026-11-30):** a notificação usa `chargeAmount` (o que foi cobrado), com `targetAmount` e `amount` só como reserva.
+- **Trilha da ordem de alteração (2026-11-30):** o evento `CHANGE_ORDER_PAID_EXTERNALLY` é gravado com `recordEvent`, que propaga o erro; se a gravação falhar, a ordem não é aplicada.
+- **Reaplicação de créditos de e-mail (2026-11-30):** se a compra de créditos já está paga com a baixa gravada mas os créditos não foram aplicados, repetir a baixa só reaplica os créditos (idempotente). Outras compras pagas continuam recusadas.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração.
+
+## D21. Simulador de planos em somente leitura é só consulta
+
+- **Decisão (2026-11-29):** em somente leitura o simulador permite apenas consultar os cálculos já feitos. Não cria cotação, não gera novo cálculo, não edita, duplica, exclui nem envia.
+- **Como:** em leitura, `PlanSimulatorHook` não chama `/simulate` nem faz autosave (PATCH); a tela mostra `SavedQuoteSummary` com o resumo salvo e uma frase de explicação. O servidor continua recusando `/simulate` em leitura (não se usa `allowReadOnlyWrites` para ele).
+- **Limite:** `PlanQuote` guarda as entradas (`state`) e um `resumo` (`min`, `nops`, `vidas`), mas **não as linhas do resultado** (operadoras, planos, preços). Em leitura aparecem as entradas salvas, a quantidade de planos na proposta e o menor valor. Para mostrar nomes de planos e operadoras seria preciso persistir um snapshot das linhas junto com a cotação (mudança de schema e de backend), o que não foi decidido.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração.
+
+## D22. Entradas de escrita por URL direta ficam fechadas em somente leitura
+
+- **Decisão (2026-11-29):** em leitura, abrir por URL uma tela de criar ou editar redireciona para a lista correspondente, mantendo o banner de somente leitura.
+- **Como:** a função pura `getReadOnlyWriteEntryRedirectHref` (`app/[supabaseId]/components/accountAccessReadOnly.ts`) devolve a lista ou `null`; o `AccountAccessGate` renderiza `ReadOnlyRedirect` em vez de montar o editor, então não há flash. O redirecionamento é no cliente, no ponto central.
+- **Fecham:** `/forms/new`, `/forms/[formId]`, `/landing-pages/new` (também com `?edit=`), `/email/templates/new` e `/email/templates/[id]`, `/integrations/webhooks/inbound/new` e `outbound/new`.
+- **Ficam abertas:** `/forms/[formId]?preview=1` (só renderiza o formulário), `/landing-pages` e `/landing-pages/analytics` (consulta) e o detalhe de webhook `[id]` (Configuração, Logs e Guia). Não existe modo de visualização do template de e-mail; ele fecha inteiro.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração. Não verificado no navegador.
+
+## D23. API do checkout de add-on exige sessão e posse
+
+- **Decisão (2026-11-29):** a exigência de login do D16 vale também para a API. `GET /api/v1/addon-checkout/[id]`, `.../status`, `PATCH .../billing-type` e `POST .../pay` respondem 401 sem sessão, 404 para id inválido ou ação inexistente e 403 para usuário sem relação com a conta.
+- **Quem passa (substituído em 2026-11-30 por D27: o gerente deixou de passar):** o master dono da ação (`PendingAction.masterId`), o patrocinador da conta (`master.sponsorMasterId`) e qualquer perfil ativo com `TeamMember` de papel `manager` ou `backoffice` em time não deletado do master. Qualquer gerente do master pode ver e pagar, não só o delegado; isso evita quebrar o link encaminhado. Restringir ao criador exigiria `payload.requestedByProfileId`, que nem sempre existe.
+- **Fora desta decisão:** `/api/v1/platform-checkout` e `/api/v1/payment-provider-payment/[purchaseId]` já exigiam sessão e confirmavam o dono da compra.
+- **Status:** decidido em 2026-11-29; implementado na branch de integração. Consulta de acesso testada só com mocks.
+
+## D24. Renovação na baixa de fatura recorrente
+
+- **Decisão (2026-11-30):** o dono confirmou a regra atual. A baixa externa de fatura recorrente usa `resolveRenewedPeriod` com dois travamentos: recusa ciclo cancelado e ciclo já coberto, para não estender um período que já foi pago ou encerrado.
+- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código.
+
+## D25. E-mail de inadimplência só na carência, para o master
+
+- **Decisão (2026-11-30):** o e-mail de cobrança sai só nos dois avisos da carência (início e último dia), para o `profile.email` do master dono da assinatura. A conta que já entrou em modo somente leitura não recebe mais e-mail; o aviso dela é o banner dentro do app.
+- **Removido:** o envio dos degraus `crm_only` (dia 5) e `cut_off` (dia 15), o cursor persistido de varredura do cron, `findPastDueSubscriptionsForDunning`, `resolveDelinquencyTier`, `isAllowedUnderCrmOnly` e os textos dos dois degraus. O cron `overdue-reminder` passou a varrer só a carência.
+- **Fora desta decisão:** a regra de acesso (quem decide é `AccountAccessDecisionService`) não mudou. **Não verificado:** o cron lê assinaturas `past_due` e não consulta a decisão de acesso, então conta anual, Member PRO ou com concessão `BillingAccessGrace` que esteja `past_due` ainda pode receber o aviso de carência mesmo liberada. Medir em produção antes de decidir se filtra.
+- **Status:** decidido em 2026-11-30; implementado na branch de integração, com testes de unidade. Não rodado contra o banco real.
+
+## D26. Aviso de carência dentro do app
+
+- **Decisão (2026-11-30):** a carência também avisa dentro do app, só para o master, com o prazo e o botão "Regularizar assinatura".
+- **Status:** decidido e implementado em 2026-11-30 (`GraceAccessBanner`, ligado em `LayoutContent.tsx`); briefing em [design/aviso-carencia-no-app.md](design/aviso-carencia-no-app.md), aprovado no chat. Testado em unidade; não renderizado no navegador (Postgres local indisponível).
+
+## D27. Add-on: gerente cria, master paga
+
+- **Decisão (2026-11-30):** o gerente com delegação pode criar o add-on; quem paga é o master (ou o patrocinador). O master recebe o e-mail com o link, entra e cai no checkout. Substitui, em D23, a regra de que qualquer gerente do master vê e paga.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/addon-pagamento-so-master.md](design/addon-pagamento-so-master.md), aprovado no chat. A API nega o gerente com 403 e as telas de Times e Usuários mostram "Aguardando o pagamento do master". Testado em unidade; sem E2E do gerente negado (falta uma conta de gerente no seed) e não renderizado no navegador.
+
+## D28. Upgrade de prazo da assinatura pelo master
+
+- **Decisão (2026-11-30):** na página de assinatura, só o master pode fazer **upgrade de prazo**, nunca downgrade. Upgrade é ir para um prazo mais longo no mesmo plano: o mensal vai para trimestral, quadrimestral (se o plano tiver preço), semestral ou anual; o anual não tem upgrade. A página mostra o plano atual (nome, prazo e valor).
+- **Valor (D28c):** o master paga o prazo novo cheio menos o crédito linear dos dias não usados do prazo atual (`app/api/shared/billing/cycleUpgrade.ts`). O prazo novo começa na confirmação do pagamento: novo vencimento = data da confirmação mais os meses do prazo. Exemplo: mensal de R$ 100 com 15 dias sobrando para anual de R$ 1.000 paga R$ 950. O pró-rata do backoffice não serve (daria R$ 0 para um prazo mais longo e mais barato por dia), e a ordem de alteração dele cobra só pelo Asaas.
+- **Pagamento (D28b):** nova ação pendente `upgrade_subscription_cycle`, paga pelo checkout de add-on (roteador de provedor, PIX e cartão, só master e patrocinador). O cartão cobra o mesmo valor do PIX, à vista (`maxInstallments: 1`). Quem ainda tem assinatura recorrente no Asaas é cortado dela na confirmação, pelo mesmo corte da renovação, para não ser cobrado em duplicidade.
+- **Mudança entre a criação e o pagamento (revisão de segurança, 2026-11-30):** o payload guarda o prazo e o vencimento da criação. Ao confirmar o pagamento, a aplicação relê a assinatura na mesma transação e só aplica se continuar `active`, com o mesmo prazo e o mesmo vencimento, e se o prazo novo ainda for maior que o atual. Se não, a ação falha com "revisão manual" e nada é gravado: o pagamento já recebido precisa de revisão (estorno ou aplicação manual pelo backoffice). Sem isso, um pagamento antigo poderia rebaixar o prazo.
+- **Cotação vencida (segunda revisão de segurança, 2026-11-30):** o crédito é calculado na criação, então a aplicação de um pagamento normal recusa se a ação tem mais de 24 h (`CYCLE_UPGRADE_QUOTE_TTL_MS`, a mesma validade do checkout de add-on); o pagamento vai para revisão manual. Baixa externa e dispensa do backoffice não passam por essa trava: são decisão do operador.
+- **Onde se impõe:** o servidor recalcula o valor e recusa (422) prazo igual, menor, anual, sem preço, assinatura que não esteja ativa ou sem vencimento futuro; gerente recebe 403. A tela só espelha: sem botão para quem não é master, em carência, leitura, atraso ou vitalícia.
+- **Créditos de e-mail:** nada construído. A aba continua desligada por `EMAIL_CREDITS_PURCHASE_ENABLED = false`.
+- **Banco (D28d):** migration `20261130131916_pending-action-upgrade-subscription-cycle.sql` (só `ADD VALUE` no enum `pending_action_type`). Não aplicada em nenhum banco remoto; só a pipeline aplica, depois do merge, com autorização do dono.
+- **Limites conhecidos:** o crédito usa o total da renovação do prazo atual como "o que foi pago" (não o histórico de pagamentos); a ordem de alteração do backoffice segue como estava; sem teste E2E (o seed não tem conta master com assinatura ativa e vencimento futuro); pagamento real só no sandbox, indisponível hoje.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/upgrade-assinatura-master.md](design/upgrade-assinatura-master.md).
+
+## D29. Página de assinatura em uma coluna, sem blocos
+
+- **Decisão (2026-11-30):** o dono apontou a grade de cartões da página de assinatura como erro de design; o conteúdo precisa fluir como uma página só. A aba "Resumo" passou a ser uma coluna de leitura (máximo de 768 px) com seções separadas por uma linha fina: Seu plano (com o upgrade de prazo na própria página), Capacidade, Cobrança, Créditos (só master) e Cliente. Sem cartões, sombra nem ícone por seção.
+- **Removido:** `SubscriptionHeroCard`, `SubscriptionPermanentHeroCard`, `SubscriptionResourceCard`, `SubscriptionPeriodCard`, `SubscriptionBillingBreakdownCard`, `SubscriptionCustomerCard` e o diálogo de upgrade. Saem junto o "Último sync" e a "Referência" do cliente, dados técnicos sem sentido para o usuário. Datas ficam só em números (dd/mm/aaaa).
+- **Mantido:** regras de acesso, avisos de cancelada e atrasada, aba Faturas, diálogo de créditos e de detalhes, e o servidor do upgrade.
+- **Status:** decidido e implementado em 2026-11-30; briefing em [design/pagina-assinatura-sem-blocos.md](design/pagina-assinatura-sem-blocos.md). Verificado por testes de unidade e por renderização com dados de exemplo; a página real não foi vista.
+
+## Pontos abertos sem decisão do dono
+
+- **Redirecionamento automático sem cancelar (WCAG 2.2.1).** A tela de confirmação leva ao app em 5 segundos e só tem "Ir agora". O critério 2.2.1 do WCAG pede que limites de tempo possam ser desligados ou ajustados; quem lê devagar ou usa leitor de tela pode ser levado antes de terminar. O dono retirou o "Cancelar" de propósito (D17) e, em 2026-11-29, disse não conhecer o critério. Segue como decidido; revisitar se a acessibilidade for requisito.

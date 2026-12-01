@@ -63,6 +63,43 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     expect(markPaidExternallyMock).not.toHaveBeenCalled()
   })
 
+  it("nega a baixa sem permissão de gerente, para qualquer origem de fatura", async () => {
+    for (const invoiceId of [
+      "pending-action-pa-1",
+      "pay_asaas_123",
+      "external-payment:platform-purchase:pur-1",
+    ]) {
+      requireManagerAccessMock.mockImplementationOnce(() =>
+        Response.json({ errorMessages: ["Acesso negado"] }, { status: 403 })
+      )
+
+      const res = await POST(makeRequest({ reference: "PIX-01" }), {
+        params: Promise.resolve({ id: "master-1", invoiceId }),
+      })
+
+      expect(res.status).toBe(403)
+    }
+    expect(markPaidExternallyMock).not.toHaveBeenCalled()
+  })
+
+  it("repassa o id da cobrança Asaas (compra, ordem ou parcela) ao caso de uso e mapeia 'não encontrada' para 404", async () => {
+    markPaidExternallyMock.mockImplementationOnce(
+      async () => new Output(false, [], ["Fatura não encontrada"], null)
+    )
+
+    const res = await POST(makeRequest({ reference: "PIX-01" }), {
+      params: Promise.resolve({ id: "master-1", invoiceId: "pay_asaas_123" }),
+    })
+
+    expect(res.status).toBe(404)
+    expect(markPaidExternallyMock).toHaveBeenCalledWith(
+      "master-1",
+      "pay_asaas_123",
+      { reference: "PIX-01", proofUrl: null, paidAt: null },
+      expect.objectContaining({ profileId: "op-1" })
+    )
+  })
+
   it("chama useCase e retorna 200 em sucesso", async () => {
     const res = await POST(
       makeRequest({ reference: "PIX-01", proofUrl: "https://example.com/recibo.png" }),

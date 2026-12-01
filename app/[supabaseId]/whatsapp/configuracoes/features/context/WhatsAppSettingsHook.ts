@@ -9,6 +9,7 @@ import { isManagerLikeRole } from '@/lib/roles'
 import { dispatchWhatsAppConfigChanged } from '@/lib/whatsapp/unread-events'
 import { whatsAppSettingsService } from '../services/WhatsAppSettingsService'
 import type { WhatsAppConfig, WhatsAppSettingsContextValue, WhatsAppUsage, ReusableWhatsAppNumber } from './WhatsAppSettingsTypes'
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess'
 
 const buildRequestKey = (teamId: string): string => `whatsapp-settings:${teamId}`
 
@@ -21,6 +22,7 @@ const QR_GEN_MAX_DELAY_MS = 15000
 export function useWhatsAppSettings(supabaseId: string): WhatsAppSettingsContextValue {
   const router = useRouter()
   const { activeTeamId, isTeamMaster, activeTeam } = useTeamContext()
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const canManageInfrastructure = isTeamMaster || isManagerLikeRole(activeTeam?.role)
 
   const [config, setConfig] = useState<WhatsAppConfig | null>(null)
@@ -173,7 +175,8 @@ export function useWhatsAppSettings(supabaseId: string): WhatsAppSettingsContext
       status === 'DISCONNECTED' &&
       !hasQrImage &&
       !isSharedConfig &&
-      canManageInfrastructure
+      canManageInfrastructure &&
+      !isReadOnlyAccess
 
     if (!needsQrGeneration) {
       qrGenAttemptsRef.current = 0
@@ -202,7 +205,7 @@ export function useWhatsAppSettings(supabaseId: string): WhatsAppSettingsContext
       cancelled = true
       if (timerId !== null) window.clearTimeout(timerId)
     }
-  }, [status, hasQrImage, isSharedConfig, canManageInfrastructure, generateQrSilently])
+  }, [status, hasQrImage, isSharedConfig, canManageInfrastructure, isReadOnlyAccess, generateQrSilently])
 
   useEffect(() => {
     const qrCodeText = config?.qrCodeText

@@ -201,6 +201,9 @@ function PendingUserBody({ user, actions, onClose }: {
         Este usuário só é criado depois que o pagamento do usuário adicional for confirmado.
       </p>
       <div className="flex flex-col gap-2">
+        {!actions.canManagePendingPayments && payment ? (
+          <p className="text-sm text-muted-foreground">Aguardando o pagamento do master</p>
+        ) : null}
         {actions.canManagePendingPayments && payment?.checkoutUrl ? (
           <Button type="button" variant="outline" className="max-lg:min-h-11" onClick={() => actions.onViewPendingCheckout(user)}>
             <ExternalLink data-icon="inline-start" />

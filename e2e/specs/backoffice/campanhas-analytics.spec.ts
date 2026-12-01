@@ -398,9 +398,11 @@ test.describe("app/backoffice/(app)/campanhas-analytics", () => {
     // um seletor genérico casa os dois e um clique no `<td>` não aciona nada.
     await page.getByRole("button", { name: /Período/ }).click();
     // A view padrão mostra o mês de "hoje" + o seguinte (futuro, todo
-    // desabilitado) — sobra só ~2 semanas de dias habilitados, não o
-    // suficiente para >30 dias. Voltar 1 mês traz um mês inteiro no passado
-    // (todo habilitado) + a metade já decorrida do mês de "hoje".
+    // desabilitado). Voltar apenas 1 mês falha no dia 1º após meses de 28-30
+    // dias (ex.: 1º de dez mostra nov inteiro [30 dias] + 1º de dez = 30 dias
+    // de span, abaixo de 31). Voltar 2 meses garante dois meses inteiros no
+    // passado, todos habilitados (~59-62 dias disponíveis).
+    await page.locator(".rdp-button_previous").click();
     await page.locator(".rdp-button_previous").click();
     const enabledDayButtons = page.locator("button[data-day]:not([disabled])");
     await expect(enabledDayButtons.first()).toBeVisible({ timeout: 10_000 });

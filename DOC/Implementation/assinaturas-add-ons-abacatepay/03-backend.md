@@ -137,19 +137,21 @@ Motivo: AbacatePay não grava `paymentId` na ação. O bloco que cancela a cobra
 
 ## B10. Ações de fatura do backoffice (Fase D)
 
-**Estado:** não iniciado no backend. O cancelamento já existe: `deleteMasterUserInvoice` (ver F2).
+**Estado:** entregue na `develop` para faturas de ação pendente (PR #1442, 2026-11-29T15:58Z, `0b4ed480b` e `624c27dbb`). O cancelamento já existia: `deleteMasterUserInvoice` (ver F2). A extensão para todas as origens está no nó B15, na branch de integração.
 
-- [ ] B10.G1: rota e UseCase de "Marcar como paga externamente", separados do waive.
-  - EVIDENCE: pendente.
-- [ ] B10.G2: fatura Asaas pendente tem a cobrança remota cancelada antes da baixa local.
-  - EVIDENCE: pendente.
+- [x] B10.G1: rota e UseCase de "Marcar como paga externamente", separados do waive.
+  - CHECK: `bun test app/api/useCases/backoffice/BackofficePlatformUsersUseCase.externalPayment.test.ts "app/api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/external-payment/route.test.ts" "app/backoffice/(app)/clients/[masterId]/features/utils/invoiceActions.test.ts"`
+  - EVIDENCE: 17 passam, 0 falham em 2026-11-29. Rota `POST .../invoices/[invoiceId]/external-payment`, caso de uso `executeMarkMasterUserInvoicePaidExternally`, dado em `payload.externalPayment`.
+- [x] B10.G2: fatura Asaas pendente tem a cobrança remota cancelada antes da baixa local.
+  - EVIDENCE: `markInvoicePaidExternally.ts` chama `guardLegacyInvoiceWrite` e `cancelAsaasPayment` antes de gravar a baixa e limpa o `paymentId`; para provedor (AbacatePay) recusa cobrança paga, `PENDING`, `UNKNOWN` ou consulta que falha (`624c27dbb`, achado P1 do Codex). Só com fakes.
 
 ## B11. Página de assinatura restrita na API (Fase E)
 
-**Estado:** não verificado. Ver F4.
+**Estado:** entregue na `develop` (PR #1443, 2026-11-29T17:13Z, `26348d264` e `f5d329aad`). Guard `requireSubscriptionManagementAccess` em `app/api/v1/subscription-management/**`. Ver F4.
 
-- [ ] B11.G1: API nega acesso a quem não é master nem delegado.
-  - EVIDENCE: pendente.
+- [x] B11.G1: API nega acesso a quem não é master nem delegado.
+  - CHECK: `bun test app/api/v1/subscription-management`
+  - EVIDENCE: 3 passam, 0 falham em 2026-11-29 (`route.delegation.test.ts` e `route.accountAccess.test.ts`). 401 sem sessão, 403 "Acesso restrito ao master ou gerente delegado". As rotas de `/api/v1/subscriptions/**` não passam por esse guard e não foram auditadas.
 
 ## B12. Alertas de inadimplência (Fase F)
 
@@ -158,8 +160,11 @@ Motivo: AbacatePay não grava `paymentId` na ação. O bloco que cancela a cobra
 - [x] B12.G0: os avisos da carência saem uma vez por ciclo, com a data limite e o link do pagamento.
   - CHECK: `bun test app/api/useCases/billing/OverdueReminderUseCase.test.ts` e `bun test lib/billing/delinquency-tier.test.ts`
   - EVIDENCE: EXIT=0, 30 e 26 testes (6 do aviso da carência no caso de uso, 4 da regra dos dias). A consulta `findPastDueSubscriptionsInGrace` passou na integração contra o Postgres local, depois de corrigir um defeito de nulos (ver [06-fase-c-renovacao.md](06-fase-c-renovacao.md)). O e-mail não foi renderizado nem enviado de verdade.
+- [x] B12.G2: os textos dos e-mails seguem o modo somente leitura da Fase A.
+  - CHECK: `bun test lib/billing/delinquency-reminder-copy.test.ts lib/billing/delinquency-tier.test.ts app/api/useCases/billing/OverdueReminderUseCase.test.ts`
+  - EVIDENCE: 63 passam, 0 falham em 2026-11-29 (PR #1445, `0a99f191a`).
 - [ ] B12.G1: e-mail vai ao responsável financeiro correto, com um único envio em duas execuções do cron.
-  - EVIDENCE: pendente. Hoje o destinatário é o e-mail do perfil da assinatura (`profile.email`). Não foi confirmado que ele é o responsável financeiro.
+  - EVIDENCE: pendente. O destinatário é `row.profile.email`; o schema não tem e-mail financeiro e nenhuma consulta filtra `isMaster`. Não há teste do ciclo enviar, gravar a marca e reexecutar. O envio também ignora as exceções de acesso (plano anual, Member PRO, `BillingAccessGrace`). O critério completo do BILLING-GRACE-T002 e os gaps estão em [07-plano-das-fases.md](07-plano-das-fases.md), seção da Fase F.
 
 ## B13. Confirmação de time agnóstica e conta Asaas nullable
 
@@ -188,4 +193,34 @@ Ação com provedor (`provider` preenchido) não tem conta Asaas: `corretor_stud
 - [x] B14.G3: a sessão de teste do E2E é reconhecida pelas páginas novas.
   - EVIDENCE: a primeira execução da pipeline falhou em 13 testes porque as páginas liam só o Supabase; depois de `getServerSessionUserId` (`572020153`), as falhas de sessão sumiram (restou a de alvo de toque do "Sair", corrigida em `38595f69a`).
 - [ ] B14.G4: a API do add-on exige que o usuário pertença ao time da cobrança.
-  - EVIDENCE: pendente. `GET /api/v1/addon-checkout/[pendingActionId]` continua acessível pelo id (D16).
+  - EVIDENCE: implementado só na branch de integração (ver B16, D23). Na `develop` (2026-11-29), `POST /api/v1/addon-checkout/[id]/pay` só confere os termos e `GET /api/v1/addon-checkout/[pendingActionId]` continua acessível pelo id. Fecha depois do merge.
+
+## B15. Baixa externa para toda fatura, com schema novo (Fase D, D19 e D20)
+
+**Estado:** implementado na branch de integração `feature/assinaturas-fechamento-pendencias` (commits `8c365ec8a` e `ce6187b02`), não enviada em 2026-11-29. Na `develop` a baixa só vale para faturas de ação pendente (PR #1442).
+
+**Arquivos:** `app/api/useCases/backoffice/markInvoicePaidExternally.ts` (resolve a origem e extrai `checkProviderAttemptAllowsExternalPayment`), `markLinkedPaymentExternally.ts` (compra, ordem e renovação), `markBackofficePaymentExternally.ts` (cobrança avulsa), `externalPaymentSaleNotification.ts` (D20), `app/api/shared/billing/externalPaymentInvoice.ts` (origens `pending_action`, `platform_purchase`, `change_order`, `adhesion_installment` e `asaas_unlinked`), `InvoiceExternalPaymentRepository.ts`, `lib/billing/external-payment.ts`, rota `POST /api/v1/backoffice/payments/[id]/external-payment` e a migration `20261130005300_baixa-externa-cobranca-avulsa-e-renovacao.sql`.
+
+- [x] B15.G1: cada origem tem baixa externa com a mesma semântica (referência obrigatória, recusa paga ou cancelada, idempotente, Asaas aberto cancelado antes, provedor aberto ou pago bloqueia).
+  - CHECK: `bun test --isolate app/api/useCases/backoffice app/api/useCases/platformCheckout app/api/services/backofficeAdhesion app/api/shared lib/billing`
+  - EVIDENCE: 677 passam, 13 ignorados, 0 falham na integração (2026-11-29). Controles negativos feitos pelos agentes: sem a checagem do provedor e sem a guarda de assinatura cancelada os testes falham.
+- [x] B15.G2: o cancelamento da cobrança no Asaas de uma parcela de adesão não reabre a parcela nem revoga o acesso.
+  - EVIDENCE: guard em `processInstallmentPaymentWebhook`, que ignora evento que não é de pagamento para parcela já `EXTERNAL` e paga; teste com controle negativo em `BackofficeAdhesionService.externalInstallmentPayment.test.ts` (7 testes). Só com repositório em memória.
+- [x] B15.G3: a renovação recorrente avança a vigência com a regra da regularização paga (D19) e a baixa emite a notificação de venda (D20).
+  - EVIDENCE: testes de `BackofficePlatformUsersUseCase.externalPayment.test.ts`, `externalRenewalPeriod.test.ts` e `InvoiceExternalPaymentRepository.test.ts` (Prisma mockado).
+- [ ] B15.G4: migration aplicada e validada em Postgres real, com unicidade, FK, RLS e o tempo da transação que chama o Asaas.
+  - EVIDENCE: pendente. Só `prisma validate` e `prisma migrate diff` offline. A aplicação segue o fluxo da pipeline, depois do merge.
+- [ ] B15.G5: sandbox do Asaas e do AbacatePay para a baixa externa.
+  - EVIDENCE: Não verificado. Os campos `value`, `dueDate`, `description` e `subscription` de uma cobrança Asaas real só foram checados como tipos.
+
+## B16. API do checkout de add-on com sessão e posse (D23)
+
+**Estado:** implementado na branch de integração (commit `e6fcd8f52`), não enviada em 2026-11-29.
+
+**Arquivos:** `app/api/v1/addon-checkout/requireAddOnCheckoutAccess.ts` (helper único), `app/api/useCases/addOnCheckout/AddOnCheckoutAccessUseCase.ts` e `addOnCheckoutAccessComposition.ts`, e `PendingActionRepository.findCheckoutAccessContext`. Aplicado nas rotas de detalhes, `status`, `billing-type` e `pay`.
+
+- [x] B16.G1: 401 sem sessão, 404 para id inválido ou ação inexistente, 403 para usuário de outra conta, e acesso liberado ao master, ao patrocinador e a gerente do time.
+  - CHECK: `bun test --isolate app/api/useCases/addOnCheckout app/api/useCases/pendingActions app/api/v1/addon-checkout`
+  - EVIDENCE: 73 passam, 0 falham (relatório do agente, 2026-11-29); a mesma área roda dentro dos 677 do B15.G1 na integração.
+- [ ] B16.G2: a consulta `findCheckoutAccessContext` exercitada contra Postgres.
+  - EVIDENCE: pendente. Só com mocks.

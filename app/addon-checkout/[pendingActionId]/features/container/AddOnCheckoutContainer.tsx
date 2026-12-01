@@ -234,6 +234,7 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
       availableMethods={availableMethods}
       successVariant="addon"
       successHref={accountHref}
+      showSignOut
       successDescription={isPlatformPurchase ? PLATFORM_PURCHASE_SUCCESS_DESCRIPTION : undefined}
       onRetry={() => void fetchCheckoutData(pendingActionId)}
       onSubmit={async (input) => {

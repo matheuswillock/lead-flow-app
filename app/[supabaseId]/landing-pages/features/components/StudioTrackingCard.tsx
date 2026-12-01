@@ -8,10 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { API_CLIENT_BASE } from "@/lib/route-map"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset"
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess"
 
 type Tracking = { headScripts: string | null; bodyStartScripts: string | null; bodyEndScripts: string | null }
 
 export function StudioTrackingCard() {
+  const isReadOnlyAccess = useIsReadOnlyAccess()
   const [tracking, setTracking] = useState<Tracking>({ headScripts: "", bodyStartScripts: "", bodyEndScripts: "" })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -52,11 +56,13 @@ export function StudioTrackingCard() {
         <CardDescription>Adicione Meta Pixel, Google Analytics ou outros códigos às páginas públicas do domínio studio.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
         <p className="text-xs text-muted-foreground">Use somente códigos fornecidos pelos seus provedores. Eles serão carregados em formulários e páginas de conversão publicados.</p>
         <div className="flex flex-col gap-2"><Label htmlFor="studio-head-scripts">Cabeçalho HTML</Label><Textarea id="studio-head-scripts" value={tracking.headScripts ?? ""} onChange={(event) => setTracking((current) => ({ ...current, headScripts: event.target.value }))} placeholder={'<script>...</script> ou <meta ... />'} disabled={loading} className="min-h-28 font-mono text-xs" /></div>
         <div className="flex flex-col gap-2"><Label htmlFor="studio-body-start">Início do body</Label><Textarea id="studio-body-start" value={tracking.bodyStartScripts ?? ""} onChange={(event) => setTracking((current) => ({ ...current, bodyStartScripts: event.target.value }))} placeholder={'<noscript>...</noscript>'} disabled={loading} className="min-h-24 font-mono text-xs" /></div>
         <div className="flex flex-col gap-2"><Label htmlFor="studio-body-end">Fim do body</Label><Textarea id="studio-body-end" value={tracking.bodyEndScripts ?? ""} onChange={(event) => setTracking((current) => ({ ...current, bodyEndScripts: event.target.value }))} placeholder={'<script async src="..."></script>'} disabled={loading} className="min-h-24 font-mono text-xs" /></div>
-        <Button type="button" onClick={() => void save()} disabled={loading || saving} className="min-h-11 w-fit"><Save data-icon="inline-start" />{saving ? "Salvando..." : "Salvar códigos"}</Button>
+        <ReadOnlyActionGuard><Button type="button" onClick={() => void save()} disabled={loading || saving} className="min-h-11 w-fit"><Save data-icon="inline-start" />{saving ? "Salvando..." : "Salvar códigos"}</Button></ReadOnlyActionGuard>
+        </ReadOnlyFieldset>
       </CardContent>
     </Card>
   )

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { unmask } from "@/lib/masks"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { normalizeRadarPhone } from "@/lib/radar/normalization"
 import { useWhatsAppInboxContext } from "../context/WhatsAppInboxContext"
 import type { WhatsAppInboxSearchResult } from "../context/WhatsAppInboxTypes"
@@ -138,12 +139,14 @@ export function NewConversationDialog({ triggerLabel, triggerIcon }: NewConversa
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-h-11 flex-1">
-          <Icon data-icon="inline-start" />
-          {triggerLabel}
-        </Button>
-      </DialogTrigger>
+      <ReadOnlyActionGuard className="min-w-0 flex-1">
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" size="sm" className="min-h-11 flex-1">
+            <Icon data-icon="inline-start" />
+            {triggerLabel}
+          </Button>
+        </DialogTrigger>
+      </ReadOnlyActionGuard>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{triggerLabel}</DialogTitle>
