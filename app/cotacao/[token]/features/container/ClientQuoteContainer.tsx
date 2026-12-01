@@ -87,7 +87,7 @@ export function ClientQuoteContainer() {
         </div>
       </header>
 
-      <div className="rlay" style={{ marginTop: 16 }}>
+      <div className="rlay">
         <aside className="side" aria-label="Resumo da cotação">
           <div className="sideh"><span>Resumo da cotação</span></div>
           <div>
