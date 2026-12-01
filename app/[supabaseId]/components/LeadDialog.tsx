@@ -115,8 +115,9 @@ import { LeadMergeDialog } from "@/app/[supabaseId]/components/LeadMergeDialog";
 import type { LeadDuplicateCandidateDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { LeadDeleteAction } from "./LeadDeleteAction";
+import { LeadQuotesTab } from "./LeadQuotesTab";
 
-type LeadDialogLeftTab = "dados" | "tags" | "contatos" | "documentos";
+type LeadDialogLeftTab = "dados" | "tags" | "contatos" | "documentos" | "cotacoes";
 
 interface LeadDialogProps {
   open: boolean;
@@ -287,7 +288,7 @@ type LeadOriginBadge = {
 // Em 375px o rótulo "Documentos" não cabe numa das 4 colunas iguais: no celular as abas viram
 // uma faixa rolável (cada uma com a largura do próprio texto); de `sm` em diante voltam à grade.
 const LEAD_LEFT_TAB_CLASS = "flex-1 shrink-0 sm:shrink";
-const LEAD_LEFT_TABLIST_CLASS = "flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-4";
+const LEAD_LEFT_TABLIST_CLASS = "flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-5";
 
 export default function LeadDialog({
   open,
@@ -2930,6 +2931,7 @@ export default function LeadDialog({
                           <TabsTrigger value="tags" className={LEAD_LEFT_TAB_CLASS}>Tags</TabsTrigger>
                           <TabsTrigger value="contatos" className={LEAD_LEFT_TAB_CLASS}>Contatos</TabsTrigger>
                           <TabsTrigger value="documentos" className={LEAD_LEFT_TAB_CLASS}>Documentos</TabsTrigger>
+                          <TabsTrigger value="cotacoes" className={LEAD_LEFT_TAB_CLASS}>Cotações</TabsTrigger>
                         </>
                       ) : null}
                     </TabsList>
@@ -3056,6 +3058,16 @@ export default function LeadDialog({
                               supabaseId={supabaseId}
                             />
                           </ReadOnlyFieldset>
+                        </TabsContent>
+                        <TabsContent value="cotacoes" className="mt-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+                          {currentLead && activeTeamId ? (
+                            <LeadQuotesTab
+                              leadId={currentLead.id}
+                              teamId={activeTeamId}
+                              supabaseId={supabaseId ?? ""}
+                              enabled={open && !isLeadContentLoading}
+                            />
+                          ) : null}
                         </TabsContent>
                       </>
                     ) : null}

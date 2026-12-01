@@ -4,6 +4,7 @@ import { formatIntimezone } from "@/lib/dates"
 export type TimelineFilterValue =
   | "all"
   | "note"
+  | "quote"
   | "call"
   | "whatsapp"
   | "email"
@@ -17,6 +18,7 @@ export const TIMELINE_FILTER_OPTIONS: Array<{
 }> = [
   { value: "all", label: "Todas" },
   { value: "note", label: "Comentários" },
+  { value: "quote", label: "Cotações" },
   { value: "call", label: "Ligações" },
   { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "E-mails" },
@@ -52,8 +54,17 @@ export function isScheduleActivity(activity: LeadActivityResponseDTO): boolean {
   )
 }
 
+export function isPlanQuoteActivity(activity: LeadActivityResponseDTO): boolean {
+  if (activity?.payload && typeof activity.payload === "object") {
+    const payload = activity.payload as { kind?: string }
+    if (payload.kind === "plan_quote") return true
+  }
+  return false
+}
+
 export function resolveTimelineItemType(activity: LeadActivityResponseDTO): string {
   if (activity.type === "studio_bot") return "studio_bot"
+  if (activity.type === "note" && isPlanQuoteActivity(activity)) return "quote"
   if (activity.type === "note" && isScheduleActivity(activity)) return "schedule"
   return activity.type
 }
@@ -63,6 +74,12 @@ export function activityMatchesFilter(
   filter: TimelineFilterValue
 ): boolean {
   if (filter === "all") return true
+  if (filter === "quote") {
+    return isPlanQuoteActivity(activity)
+  }
+  if (filter === "note") {
+    return activity.type === "note" && !isPlanQuoteActivity(activity)
+  }
   if (filter === "studio_bot") {
     return activity.type === "studio_bot"
   }

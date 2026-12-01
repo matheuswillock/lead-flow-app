@@ -37,7 +37,7 @@ type QuoteRow = {
 }
 
 type QuoteRepo = Pick<PrismaPlanQuoteRepository, "list" | "findOwned" | "create" | "update" | "delete" | "createShare" | "findShareByToken"> &
-  Partial<Pick<PrismaPlanQuoteRepository, "findTeamLead">>
+  Partial<Pick<PrismaPlanQuoteRepository, "findTeamLead" | "listByLead" | "findLatestShareToken" | "recordQuoteActivity">>
 
 export class PlanQuoteUseCase {
   constructor(
@@ -52,6 +52,20 @@ export class PlanQuoteUseCase {
       return new Output(true, [], [], rows.map(toListItem))
     } catch (error) {
       console.error("[PlanQuoteUseCase][list]", error)
+      return new Output(false, [], [PLAN_QUOTE_MESSAGES.INTERNAL], null)
+    }
+  }
+
+  async listByLead(teamId: string, leadId: string): Promise<Output> {
+    try {
+      if (this.quotes.findTeamLead) {
+        const lead = await this.quotes.findTeamLead(leadId, teamId)
+        if (!lead) return new Output(false, [], [PLAN_QUOTE_MESSAGES.LEAD_NOT_FOUND], null)
+      }
+      const rows = this.quotes.listByLead ? await this.quotes.listByLead(teamId, leadId) : []
+      return new Output(true, [], [], rows.map(toLeadQuoteItem))
+    } catch (error) {
+      console.error("[PlanQuoteUseCase][listByLead]", error)
       return new Output(false, [], [PLAN_QUOTE_MESSAGES.INTERNAL], null)
     }
   }
@@ -85,6 +99,15 @@ export class PlanQuoteUseCase {
         resumo: resumo as unknown as Prisma.InputJsonValue,
         ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
       })
+      if (input.leadId) {
+        await this.recordLeadQuoteActivity({
+          leadId: input.leadId,
+          createdBy: scope.ownerProfileId,
+          row,
+          action: "created",
+          shareToken: null,
+        })
+      }
       return new Output(true, [], [], toDetail(row))
     } catch (error) {
       console.error("[PlanQuoteUseCase][create]", error)
@@ -118,6 +141,16 @@ export class PlanQuoteUseCase {
       }
 
       const row = await this.quotes.update(id, data)
+      if (input.leadId && input.leadId !== existing.leadId) {
+        const shareToken = this.quotes.findLatestShareToken ? await this.quotes.findLatestShareToken(id) : null
+        await this.recordLeadQuoteActivity({
+          leadId: input.leadId,
+          createdBy: scope.ownerProfileId,
+          row,
+          action: shareToken ? "shared" : "linked",
+          shareToken,
+        })
+      }
       return new Output(true, [], [], toDetail(row))
     } catch (error) {
       console.error("[PlanQuoteUseCase][update]", error)
@@ -178,6 +211,15 @@ export class PlanQuoteUseCase {
       })
       const token = newShareToken()
       await this.quotes.createShare(id, token, payload as unknown as Prisma.InputJsonValue)
+      if (existing.leadId) {
+        await this.recordLeadQuoteActivity({
+          leadId: existing.leadId,
+          createdBy: scope.ownerProfileId,
+          row: existing,
+          action: "shared",
+          shareToken: token,
+        })
+      }
       return new Output(true, [], [], { token })
     } catch (error) {
       console.error("[PlanQuoteUseCase][share]", error)
@@ -203,6 +245,88 @@ export class PlanQuoteUseCase {
   private async resumoFor(state: QuoteState) {
     const tables = await this.catalog.tablesByChaves(state.sel)
     return summarizeQuote(tables, state.lives)
+  }
+
+  private async recordLeadQuoteActivity(params: {
+    leadId: string
+    createdBy: string
+    row: QuoteRow
+    action: "created" | "linked" | "shared"
+    shareToken: string | null
+  }) {
+    if (!this.quotes.recordQuoteActivity) return
+    const state = parseState(params.row.state)
+    const resumo = parseResumo(params.row.resumo)
+    const vidas = state ? state.lives.reduce((a, b) => a + b, 0) : 0
+    const selecionados = state?.sel.length ?? 0
+    const uf = state?.uf ?? null
+    const verb = params.action === "shared" ? "Cotação enviada" : params.action === "created" ? "Cotação criada" : "Cotação vinculada"
+    const parts = [
+      `${verb}: ${params.row.nome}`,
+      `${vidas} ${vidas === 1 ? "vida" : "vidas"}${uf ? ` · ${uf}` : ""}`,
+      selecionados ? `${selecionados} ${selecionados === 1 ? "plano escolhido" : "planos escolhidos"}` : null,
+      resumo?.min != null ? `a partir de ${formatBrl(resumo.min)}` : null,
+    ].filter(Boolean)
+
+    try {
+      await this.quotes.recordQuoteActivity({
+        leadId: params.leadId,
+        createdBy: params.createdBy,
+        body: parts.join(" · "),
+        payload: {
+          kind: "plan_quote",
+          action: params.action,
+          quoteId: params.row.id,
+          quoteName: params.row.nome,
+          uf,
+          vidas,
+          selecionados,
+          minPrice: resumo?.min ?? null,
+          nops: resumo?.nops ?? 0,
+          shareToken: params.shareToken,
+        } as Prisma.InputJsonValue,
+      })
+    } catch (error) {
+      console.warn("[PlanQuoteUseCase][recordLeadQuoteActivity]", error)
+    }
+  }
+}
+
+function parseResumo(value: Prisma.JsonValue | null): { min: number | null; nops: number; vidas: number } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null
+  const obj = value as Record<string, unknown>
+  return {
+    min: typeof obj.min === "number" ? obj.min : null,
+    nops: typeof obj.nops === "number" ? obj.nops : 0,
+    vidas: typeof obj.vidas === "number" ? obj.vidas : 0,
+  }
+}
+
+function formatBrl(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+}
+
+type LeadQuoteRow = QuoteRow & {
+  owner?: { id: string; fullName: string | null } | null
+  shares?: Array<{ token: string; createdAt: Date }>
+}
+
+function toLeadQuoteItem(row: LeadQuoteRow) {
+  const state = parseState(row.state)
+  const latestShare = row.shares?.[0] ?? null
+  return {
+    id: row.id,
+    nome: row.nome,
+    leadId: row.leadId ?? null,
+    uf: state?.uf ?? null,
+    vidas: state ? state.lives.reduce((a, b) => a + b, 0) : 0,
+    selecionados: state?.sel.length ?? 0,
+    resumo: row.resumo,
+    shareToken: latestShare?.token ?? null,
+    shareCreatedAt: latestShare ? latestShare.createdAt.toISOString() : null,
+    ownerName: row.owner?.fullName ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   }
 }
 

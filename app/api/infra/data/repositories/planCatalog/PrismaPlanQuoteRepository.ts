@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client"
+import { ActivityType, type Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 
 export type PlanQuoteScope = { teamId: string; ownerProfileId: string }
@@ -57,6 +57,49 @@ export class PrismaPlanQuoteRepository {
   async findTeamLead(leadId: string, teamId: string) {
     return prisma.lead.findFirst({
       where: { id: leadId, teamId, deletedAt: null },
+      select: { id: true },
+    })
+  }
+
+  async listByLead(teamId: string, leadId: string) {
+    return prisma.planQuote.findMany({
+      where: { teamId, leadId },
+      select: {
+        ...quoteSelect,
+        owner: { select: { id: true, fullName: true } },
+        shares: {
+          select: { token: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    })
+  }
+
+  async findLatestShareToken(quoteId: string): Promise<string | null> {
+    const share = await prisma.planQuoteShare.findFirst({
+      where: { quoteId },
+      orderBy: { createdAt: "desc" },
+      select: { token: true },
+    })
+    return share?.token ?? null
+  }
+
+  async recordQuoteActivity(params: {
+    leadId: string
+    createdBy: string
+    body: string
+    payload: Prisma.InputJsonValue
+  }) {
+    return prisma.leadActivity.create({
+      data: {
+        leadId: params.leadId,
+        type: ActivityType.note,
+        body: params.body,
+        payload: params.payload,
+        createdBy: params.createdBy,
+      },
       select: { id: true },
     })
   }
