@@ -147,9 +147,16 @@ export function QuoteResults() {
               <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
               <div className="rmeta">
                 {meta.join(" · ")}
-                {ctx.lead ? ` · Lead: ${ctx.lead.name}` : ""}
                 {ctx.saving ? " · salvando…" : ""}
               </div>
+              {ctx.lead ? (
+                <div className="qlead" style={{ marginTop: 6 }}>
+                  <b>Cliente: {ctx.lead.name}</b>
+                  {[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).length > 0
+                    ? ` · ${[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).join(" · ")}`
+                    : ""}
+                </div>
+              ) : null}
             </div>
             <ReadOnlyActionGuard>
               <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
