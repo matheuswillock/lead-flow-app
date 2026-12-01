@@ -12,11 +12,11 @@ Documentação relacionada: [README.md](./README.md), [01-feature.md](./01-featu
 ## Árvore de execução
 
 - [x] Fase 0 — Levantamento PR #219 (`origin/claude/mcp-corretor-studio-bclgu`) vs. specs do Obsidian e criação da branch `feat/mcp-oauth-server`
-- [x] Fase 0 — Documentação de implementação em `DOC/Implementation/mcp-oauth-server/` e guia completo do MCP
-- [ ] Fase 1 — Schema Prisma, env vars, proxy bypass e OAuth 2.1 + consentimento
-- [ ] Fase 2 — Servidor MCP (`POST /api/mcp`) + tools de leitura (CRM, Calendário, Simulador)
-- [ ] Fase 3 — Tools de escrita (Criar lead, Agendar/Atualizar/Cancelar reunião)
-- [ ] Fase 4 — Feature `studio-mcp` + UI em Integrações
+- [x] Fase 0 — Documentação dos dois MCPs (`Corretor Studio MCP` e `Backoffice Studio MCP`) em `DOC/Implementation/mcp-oauth-server/` e `docs/MCP_CORRETOR_STUDIO.md`
+- [ ] Fase 1 — Schema Prisma, env vars, proxy bypass e OAuth 2.1 + consentimentos
+- [ ] Fase 2 — `Corretor Studio MCP` (`POST /api/mcp`) + tools `studio_*` (CRM, Calendário, Simulador)
+- [ ] Fase 3 — `Backoffice Studio MCP` (`POST /api/backoffice/mcp`) + catálogo completo `backoffice_*`
+- [ ] Fase 4 — Feature `studio-mcp` (filha de `integration`) + telas dedicadas em Integrações e Backoffice
 - [ ] Fase 5 — Testes, hardening, MCP Inspector e validações de governança
 
 ## Auditoria
@@ -30,6 +30,7 @@ Documentação relacionada: [README.md](./README.md), [01-feature.md](./01-featu
 ## Registro cronológico (append-only)
 
 - **2026-12-01:** Comparado o código da PR #219 (`origin/claude/mcp-corretor-studio-bclgu`) com a spec do Obsidian (`Corretor studio/Specs/Produto/Corretor Studio MCP/index.md` e `specs/corretor-studio-mcp/*`). Definido com o usuário: 100% OAuth 2.1, acesso por nível (`master`/`manager`/`operator`, não por função), recorte inicial de tools em CRM (criar lead, ver status, ver todos os leads), Calendário (horários disponíveis, agendar, atualizar, cancelar) e Simulador de planos. Criada branch `feat/mcp-oauth-server` a partir de `origin/develop` (`7c1a74c33`), preservando WIP de `feature/vercel-ci-e2e` em `git stash`.
+- **2026-12-01 (atualização):** Adicionado o segundo servidor MCP exclusivo para o Backoffice (`Backoffice Studio MCP`, `backoffice_*`, `/api/backoffice/mcp`) com catálogo completo mapeado sobre os domínios de `app/api/useCases/backoffice*`, tela dedicada em `app/backoffice/(app)/integracoes/mcp/`, nomes distintos entre os dois MCPs e definição do slug `studio-mcp` como funcionalidade filha de Integrações (`integration`) para o `Corretor Studio MCP`. Push inicial da Fase 0 já realizado em `origin/feat/mcp-oauth-server` (`87ed87d66`); nova atualização documental pendente de commit/push se solicitado.
 
 ## Pendências que bloqueiam
 

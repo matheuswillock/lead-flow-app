@@ -1,64 +1,65 @@
-# MCP Corretor Studio (OAuth 2.1)
+# MCP Corretor Studio e Backoffice Studio MCP (OAuth 2.1)
 
 ## Por que a feature existe
 
-Corretores e gestores utilizam assistentes de IA (Claude, ChatGPT, Cursor e runtimes como Hermes) no fluxo diário, mas o Corretor Studio hoje só expõe dados via app web autenticado por sessão Supabase ou integrações pontuais inbound (como Studio Webhook). Não há um servidor MCP (Model Context Protocol) padronizado para que agentes consultem e operem o CRM, a agenda e o simulador de planos com segurança e isolamento estrito por time.
+Corretores, gestores e a equipe interna de operação (Backoffice) utilizam assistentes de IA (Claude, ChatGPT, Cursor e runtimes como Hermes) no dia a dia. Hoje o Corretor Studio e o Backoffice só expõem suas operações via interface web autenticada por sessão Supabase ou webhooks pontuais.
 
-A PR #219 (`origin/claude/mcp-corretor-studio-bclgu`) propôs uma primeira versão baseada em token estático (`TeamMcpToken`) e repositório próprio (`CrmMcpRepository`). Esta especificação evolui essa iniciativa para **100% OAuth 2.1 (PKCE + Dynamic Client Registration)**, reutilizando diretamente os UseCases e Services da aplicação conforme a governança do `agents.md`.
+Esta especificação define **dois servidores MCP (Model Context Protocol) distintos e isolados**, ambos autenticados via **OAuth 2.1 (PKCE + Dynamic Client Registration)** e reutilizando diretamente os UseCases e Services existentes (`agents.md`):
+
+1. **`Corretor Studio MCP`** (produto, escopado por time): para usuários do Corretor Studio (`master`, `manager`, `operator`), com slug próprio `studio-mcp` filho de Integrações (`integration`) e tela em `app/[supabaseId]/integrations/`.
+2. **`Backoffice Studio MCP`** (operação interna, exclusivo do Backoffice): invisível para usuários do produto, acessível apenas a usuários com papel `backoffice`, com tela dedicada em `app/backoffice/(app)/integracoes/mcp/` e catálogo completo de tools operacionais do Backoffice.
+
+## Comparativo entre os dois servidores MCP
+
+| Dimensão | `Corretor Studio MCP` | `Backoffice Studio MCP` |
+| --- | --- | --- |
+| **Público-alvo** | Usuários do produto (`master`, `manager`, `operator`) | Apenas equipe interna (`isBackofficeRole`) |
+| **Nome do conector** | `Corretor Studio MCP` | `Backoffice Studio MCP` |
+| **Prefixo das tools** | `studio_*` | `backoffice_*` |
+| **Endpoint MCP** | `POST /api/mcp` | `POST /api/backoffice/mcp` |
+| **Endpoints OAuth** | `/api/oauth/mcp/*` e `/oauth/mcp/consent` | `/api/oauth/backoffice-mcp/*` e `/backoffice/oauth/mcp/consent` |
+| **Escopo do token** | `team_id` + `profile_id` (um time por conexão) | `profile_id` + `role: "backoffice"` (sem `team_id` fixo) |
+| **Feature gating** | Slug `studio-mcp` (`PUBLIC`), filha de `integration` | Exclusivo Backoffice (sem exposição no produto) |
+| **Tela de gestão** | `app/[supabaseId]/integrations/` | `app/backoffice/(app)/integracoes/mcp/` |
 
 ## O que a feature implementa
 
 | Fase | Escopo | Estado |
 | --- | --- | --- |
-| Fase 0 — Documentação e arquitetura | Especificação funcional, técnica, decisões, gates e guia de uso/implementação | Localmente |
-| Fase 1 — Schema, env, proxy e OAuth 2.1 | Models `McpOAuthClient`, `TeamMcpOAuthGrant`, códigos PKCE, `lib/mcp/auth/*`, rotas `/.well-known/oauth-*`, `/api/oauth/mcp/*`, `/oauth/mcp/consent` e bypass em `proxy.ts` | Não iniciado |
-| Fase 2 — Servidor MCP e tools de leitura | Endpoint `POST /api/mcp` (Streamable HTTP stateless), rate limiting e tools read-only (time, leads, horários disponíveis, agendamentos e simulador de planos) | Não iniciado |
-| Fase 3 — Tools de escrita | Criação de lead e agendamento/atualização/cancelamento de reunião via `LeadUseCase`, `LeadScheduleUseCase` e `LeadScheduleService` | Não iniciado |
-| Fase 4 — Feature gate e UI em Integrações | Feature `studio-mcp` (`PUBLIC`), API `/api/v1/integrations/mcp` e card de gerenciamento/revogação em `app/[supabaseId]/integrations/` | Não iniciado |
+| Fase 0 — Documentação e arquitetura | Especificação dos dois MCPs, catálogo completo de tools, decisões, gates e guia | Localmente |
+| Fase 1 — Schema, env, proxy e OAuth 2.1 | Tabelas OAuth (`McpOAuthClient`, `TeamMcpOAuthGrant`, `BackofficeMcpOAuthGrant`, códigos PKCE), `lib/mcp/auth/*`, rotas OAuth/well-known dos dois MCPs, páginas de consentimento e bypass em `proxy.ts` | Não iniciado |
+| Fase 2 — `Corretor Studio MCP` (Read + Write) | `POST /api/mcp` com tools `studio_*` de CRM, Calendário e Simulador de planos | Não iniciado |
+| Fase 3 — `Backoffice Studio MCP` (Catálogo completo) | `POST /api/backoffice/mcp` com todas as tools `backoffice_*` cobrindo clientes, assinaturas, pagamentos, leads, agenda, e-mail, WhatsApp/bot, radar, planos, contratos, backups e governança | Não iniciado |
+| Fase 4 — Feature `studio-mcp` e telas UI | Slug `studio-mcp` filho de `integration`, card em `app/[supabaseId]/integrations/` e página dedicada em `app/backoffice/(app)/integracoes/mcp/` | Não iniciado |
 | Fase 5 — Testes, hardening e validação | Testes unitários/integração, MCP Inspector, `typecheck`, `lint`, `governance:check` e `design:check` | Não iniciado |
-
-### Tools previstas na v1
-
-- **Contexto do time:** `studio_list_my_teams`
-- **CRM (Leads):** `studio_create_lead`, `studio_get_lead_status` (ou `studio_get_lead`), `studio_list_leads`
-- **Calendário (Disponibilidade e Agendamentos):** `studio_list_available_slots`, `studio_list_meetings`, `studio_schedule_meeting`, `studio_update_meeting`, `studio_cancel_meeting`
-- **Simulador de planos:** `studio_simulate_plans`, `studio_search_plan_providers`, `studio_get_plan_table_detail`
 
 ## Decisões
 
 Ver detalhamento completo em [05-decisoes.md](./05-decisoes.md):
 
-- **D1:** Autenticação 100% OAuth 2.1 (PKCE S256 + DCR), sem token estático (`TeamMcpToken`) na v1.
-- **D2:** Escopo inicial focado em CRM (criar lead, ver status, ver todos os leads), Calendário (horários disponíveis, agendar, atualizar e cancelar) e Simulador de planos.
-- **D3:** Controle de acesso separado por nível (`master`, `manager`, `operator` via `UserRole`), e não por função (`SDR`/`CLOSER`).
-- **D4:** Trabalho isolado na branch `feat/mcp-oauth-server` criada a partir de `origin/develop`.
-- **D5:** Reuso obrigatório dos UseCases e Services existentes (`Route -> UseCase -> [Service] -> Repository`), sem camada Prisma paralela.
+- **D1:** Autenticação 100% OAuth 2.1 (PKCE S256 + DCR) para ambos os servidores MCP.
+- **D2:** Recorte inicial do `Corretor Studio MCP` focado em CRM (criar lead, ver status, ver todos os leads), Calendário (horários disponíveis, agendar, atualizar e cancelar) e Simulador de planos.
+- **D3:** Controle de acesso no `Corretor Studio MCP` separado por nível (`master`, `manager`, `operator` via `UserRole`), e não por função (`SDR`/`CLOSER`).
+- **D4:** Branch dedicada `feat/mcp-oauth-server` criada a partir de `origin/develop`.
+- **D5:** Reuso obrigatório dos UseCases e Services existentes (`Route -> UseCase -> [Service] -> Repository`).
+- **D6:** Separação em dois servidores MCP com nomes distintos (`Corretor Studio MCP` e `Backoffice Studio MCP`), isolamento total do MCP de Backoffice, tela dedicada em cada contexto e slug `studio-mcp` filho de `integration` no produto.
 
 ## Fora de escopo
 
-- Tokens estáticos (`TeamMcpToken` / PAT) para MCP (mantidos apenas no Studio Webhook).
-- Tools de tarefas (`tasks`), anexos (`attachments`), transferência de leads, WhatsApp, e-mail marketing, billing e backoffice nesta fase inicial.
+- Tokens estáticos (`TeamMcpToken` / PAT) para qualquer um dos MCPs.
+- Exposição de tools de Backoffice no `Corretor Studio MCP` ou visibilidade do `Backoffice Studio MCP` para usuários não-backoffice.
 - Widgets MCP (`build-mcp-app` / iframes) — respostas em JSON estruturado e texto.
-- Subprojeto Vercel separado (executa no mesmo monólito Next.js).
+- Subprojeto Vercel separado.
 
 ## Riscos
 
-- **Limites de tipo no TypeScript (`TS2589`):** a PR #219 precisou de `// @ts-nocheck` por profundidade de tipos do `zod/v3` com `mcp-handler`. Na v1, deve-se usar `@modelcontextprotocol/sdk` diretamente com schemas tipados sem `// @ts-nocheck`.
-- **Vazamento cross-team:** qualquer tool que aceite `leadId` ou `teamId` deve validar `resource.teamId === jwt.team_id` e falhar com `404` quando pertencer a outro time.
-- **Cold start e timeout na Vercel:** consultas de listagem de leads e simulação devem exigir paginação e `export const maxDuration = 60`.
-- **Abuso em DCR (`/api/oauth/mcp/register`):** exige validação estrita de `redirect_uris` e rate limit por IP.
+- **Escalação de privilégio no `Backoffice Studio MCP`:** qualquer falha na validação de `isBackofficeRole` no consentimento, no endpoint `/api/oauth/backoffice-mcp/*` ou em `getBackofficeMcpAccess` exporia operações administrativas globais. Deve falhar fechado (`403`) em todas as camadas.
+- **Limites de tipo no TypeScript (`TS2589`):** usar `@modelcontextprotocol/sdk` diretamente com schemas modulares por domínio, evitando `// @ts-nocheck`.
+- **Vazamento cross-team no `Corretor Studio MCP`:** toda tool `studio_*` deve validar `resource.teamId === jwt.team_id` e retornar `404` quando pertencer a outro time.
+- **Tools destrutivas no Backoffice:** operações como exclusão de usuário/conta, alteração de billing, estorno/baixa externa e disparo em massa exigem `destructiveHint: true` e confirmação explícita.
 
 ## Fontes
 
 - PR #219: `origin/claude/mcp-corretor-studio-bclgu` (commit `3ad90489d`)
 - Vault Obsidian: `Corretor studio/Specs/Produto/Corretor Studio MCP/index.md` e `specs/corretor-studio-mcp/*`
-- Código existente no repositório (`origin/develop` / `HEAD`):
-  - `app/api/v1/utils/teamAccess.ts`
-  - `app/api/useCases/leads/LeadUseCase.ts`
-  - `app/api/useCases/leads/LeadScheduleUseCase.ts`
-  - `app/api/services/leadSchedule/LeadScheduleService.ts`
-  - `app/api/useCases/planSimulator/PlanSimulatorUseCase.ts`
-  - `app/api/v1/integrations/availability/route.ts`
-  - `app/api/v1/integrations/pre-schedule-slots/route.ts`
-  - `lib/env/catalog.ts`
-  - `proxy.ts`
+- UseCases de produto e backoffice em `app/api/useCases/` e rotas em `app/api/v1/` e `app/api/v1/backoffice/`
