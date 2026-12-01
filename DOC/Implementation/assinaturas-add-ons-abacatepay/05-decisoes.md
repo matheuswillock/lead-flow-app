@@ -223,6 +223,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 ## D25. E-mail de inadimplência só na carência, para o master
 
 - **Decisão (2026-11-30):** o e-mail de cobrança sai só nos dois avisos da carência (início e último dia), para o `profile.email` do master dono da assinatura. A conta que já entrou em modo somente leitura não recebe mais e-mail; o aviso dela é o banner dentro do app.
+- **Link do e-mail (confirmado pelo dono em 2026-12-01):** o e-mail não leva link de cobrança do provedor. O link abre o checkout do Corretor Studio em `/pagamento/<supabaseId>`, onde o master paga; sem `supabaseId` o link cai em `/sign-in`. Nenhuma cobrança nova é gerada só pelo aviso.
 - **Removido:** o envio dos degraus `crm_only` (dia 5) e `cut_off` (dia 15), o cursor persistido de varredura do cron, `findPastDueSubscriptionsForDunning`, `resolveDelinquencyTier`, `isAllowedUnderCrmOnly` e os textos dos dois degraus. O cron `overdue-reminder` passou a varrer só a carência.
 - **Fora desta decisão:** a regra de acesso (quem decide é `AccountAccessDecisionService`) não mudou. **Não verificado:** o cron lê assinaturas `past_due` e não consulta a decisão de acesso, então conta anual, Member PRO ou com concessão `BillingAccessGrace` que esteja `past_due` ainda pode receber o aviso de carência mesmo liberada. Medir em produção antes de decidir se filtra.
 - **Status:** decidido em 2026-11-30; implementado na branch de integração, com testes de unidade. Não rodado contra o banco real.
