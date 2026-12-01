@@ -15,6 +15,7 @@ export type QuoteLeadSummary = {
   name: string;
   phone: string | null;
   email: string | null;
+  cnpj: string | null;
   leadCode: string;
 };
 

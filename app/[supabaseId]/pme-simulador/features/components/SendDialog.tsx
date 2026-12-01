@@ -111,7 +111,7 @@ export function SendDialog() {
                 <div className="lead-selected">
                   <div className="lead-selected-info">
                     <b>{ctx.lead.name}</b>
-                    <span>{[ctx.lead.phone, ctx.lead.email].filter(Boolean).join(" · ") || ctx.lead.leadCode}</span>
+                    <span>{[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).join(" · ") || ctx.lead.leadCode}</span>
                   </div>
                   <button
                     type="button"
@@ -127,7 +127,7 @@ export function SendDialog() {
                   <input
                     id="dLeadSearch"
                     type="search"
-                    placeholder="Buscar lead pelo nome, e-mail ou telefone…"
+                    placeholder="Buscar por nome, e-mail, documento ou telefone…"
                     value={leadQuery}
                     disabled={attachingLead}
                     onChange={(e) => setLeadQuery(e.target.value)}
@@ -149,7 +149,7 @@ export function SendDialog() {
                             onClick={() => void handleSelectLead(item)}
                           >
                             <b>{item.name}</b>
-                            <span>{[item.phone, item.email].filter(Boolean).join(" · ") || item.leadCode}</span>
+                            <span>{[item.phone, item.email, item.cnpj].filter(Boolean).join(" · ") || item.leadCode}</span>
                           </button>
                         ))
                       )}

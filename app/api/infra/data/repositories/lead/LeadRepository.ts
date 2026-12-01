@@ -1043,14 +1043,21 @@ export class LeadRepository implements ILeadRepository {
     }
 
     if (search) {
-      filters.push({
-        OR: [
-          { leadCode: { contains: search, mode: "insensitive" } },
-          { name: { contains: search, mode: "insensitive" } },
-          { email: { contains: search, mode: "insensitive" } },
-          { phone: { contains: search, mode: "insensitive" } },
-        ],
-      });
+      const searchDigits = search.replace(/\D/g, "");
+      const orFilters: Prisma.LeadWhereInput[] = [
+        { leadCode: { contains: search, mode: "insensitive" } },
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+        { cnpj: { contains: search, mode: "insensitive" } },
+      ];
+      if (searchDigits.length >= 3 && searchDigits !== search) {
+        orFilters.push(
+          { phone: { contains: searchDigits } },
+          { cnpj: { contains: searchDigits } },
+        );
+      }
+      filters.push({ OR: orFilters });
     }
 
     if (startDate && endDate) {

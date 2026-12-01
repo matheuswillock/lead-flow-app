@@ -15,6 +15,7 @@ const leadSummarySelect = {
   name: true,
   phone: true,
   email: true,
+  cnpj: true,
   leadCode: true,
 } as const
 

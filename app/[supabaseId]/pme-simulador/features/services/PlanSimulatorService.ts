@@ -78,6 +78,7 @@ class PlanSimulatorService implements IPlanSimulatorService {
         name: String(lead.name ?? ""),
         phone: typeof lead.phone === "string" ? lead.phone : null,
         email: typeof lead.email === "string" ? lead.email : null,
+        cnpj: typeof lead.cnpj === "string" ? lead.cnpj : null,
         leadCode: String(lead.leadCode ?? ""),
       };
     });
