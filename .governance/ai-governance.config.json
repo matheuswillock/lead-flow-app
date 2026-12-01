@@ -176,7 +176,6 @@
       "app/set-password",
       "app/terms",
       "app/[supabaseId]/account",
-      "app/[supabaseId]/calendar",
       "app/[supabaseId]/dashboard",
       "app/[supabaseId]/manager-users",
       "app/[supabaseId]/notifications",
