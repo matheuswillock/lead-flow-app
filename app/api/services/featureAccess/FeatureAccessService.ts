@@ -229,7 +229,8 @@ export class FeatureAccessService implements IFeatureAccessService {
     // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (5 dias e depois só
     // leitura), a mesma que AccountAccessDecisionService aplica. Nenhum time fica pausado por isso.
     // Só Member PRO que de fato expirou (um que não começou ou sem data nunca concedeu acesso) e só
-    // sem assinatura suspensa ou cancelada, que segue restrita como no decisor da conta.
+    // sem assinatura suspensa (que vai direto para leitura, mais abaixo) ou cancelada (restrita),
+    // como no decisor da conta.
     const ownerSubscriptionStatus = ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null
     const memberProExpiredAt = memberProExpiresAt ? new Date(memberProExpiresAt) : null
     const memberProLossGraceUntil =
@@ -265,6 +266,13 @@ export class FeatureAccessService implements IFeatureAccessService {
       !memberProActive &&
       dynamicGraceUntil !== null
     const isGenericBillingGraceExpired = isGenericBillingGrace && dynamicGraceUntil!.getTime() <= now.getTime()
+    // Assinatura suspensa: somente leitura direto, sem carência (decisão do dono, 2026-12-01), a mesma
+    // regra de AccountAccessDecisionService. Cancelada e conta banida seguem sem acesso.
+    const isSuspendedReadOnly =
+      ownerSubscriptionStatus === "suspended" &&
+      !hasPermanentAccess &&
+      !hasActiveMainSubscription &&
+      !memberProActive
 
     // Mesmo critério de isAccountSubscriptionActive, sem repetir as queries:
     // ownerProfile + ownerProfileSubscription já foram buscados acima.
@@ -272,6 +280,7 @@ export class FeatureAccessService implements IFeatureAccessService {
       hasPermanentAccess ||
       memberProGraceOverride ||
       isGenericBillingGrace ||
+      isSuspendedReadOnly ||
       hasActiveMainSubscription ||
       (!memberProBlocked && (memberProActive || hasTemporaryBillingGrace))
     if (!accountSubscriptionActive || ownerBanned) {
@@ -282,7 +291,7 @@ export class FeatureAccessService implements IFeatureAccessService {
     // o acesso vira somente leitura: a API recusa mutações (requireWritableAccountAccess/
     // getTeamAccess), este campo só informa o front.
     const accessMode: "full" | "read_only" =
-      isGenericBillingGraceExpired && !memberProGraceOverride ? "read_only" : "full"
+      (isGenericBillingGraceExpired || isSuspendedReadOnly) && !memberProGraceOverride ? "read_only" : "full"
 
     const temporaryBillingGraceIsOnlyAccess =
       hasTemporaryBillingGrace &&
@@ -310,7 +319,7 @@ export class FeatureAccessService implements IFeatureAccessService {
     // que a conta já tinha contratado, e isso vem do produto da própria assinatura do dono —
     // sem isso, "leitura em tudo que já tinha" nunca inclui as features PAID/ADDON reais.
     const keepsOwnerPlanProduct =
-      hasActiveMainSubscription || hasTemporaryBillingGrace || isGenericBillingGrace
+      hasActiveMainSubscription || hasTemporaryBillingGrace || isGenericBillingGrace || isSuspendedReadOnly
     if (keepsOwnerPlanProduct && ownerProfileSubscription?.product) {
       addProductFeatureSlugsToSet(paidProductSlugs, ownerProfileSubscription.product)
     }
@@ -323,7 +332,7 @@ export class FeatureAccessService implements IFeatureAccessService {
     }
     // Perdeu o Member PRO: na carência e depois dela (somente leitura) o CRM continua visível, que
     // é o que a concessão dava. Add-ons de outros produtos não voltam.
-    if (memberProBlocked && isGenericBillingGrace) {
+    if (memberProBlocked && (isGenericBillingGrace || isSuspendedReadOnly)) {
       paidProductSlugs.add("crm")
     }
 

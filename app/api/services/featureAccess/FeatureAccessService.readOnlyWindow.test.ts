@@ -180,13 +180,16 @@ describe("FeatureAccessService.resolveAllowedSlugs — carência genérica (allo
     expect((await resolve()).mode).toBe("read_only")
   })
 
-  it("só vale para past_due: suspenso e cancelado seguem sem acesso", async () => {
+  it("a carência só vale para past_due: suspenso vai direto para leitura e cancelado segue sem acesso", async () => {
     repository.subscriptionDueDate = daysAgo(10)
 
-    for (const status of ["suspended", "canceled"] as const) {
-      repository.status = status
-      expect((await resolve()).slugs, status).toEqual([])
-    }
+    repository.status = "suspended"
+    const suspended = await resolve()
+    expect(suspended.mode).toBe("read_only")
+    expect([...suspended.slugs].sort()).toEqual([...ALL_SLUGS].sort())
+
+    repository.status = "canceled"
+    expect((await resolve()).slugs).toEqual([])
   })
 
   it("conta o vencimento a partir da data mais antiga entre perfil e assinatura", async () => {

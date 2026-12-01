@@ -85,6 +85,12 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       }
     }
 
+    // Assinatura suspensa: somente leitura direto, sem carência (decisão do dono, 2026-12-01).
+    // Cancelada e conta banida continuam em acesso pausado.
+    if (account.subscriptionStatus === "suspended") {
+      return { state: "read_only", reason: "suspended" }
+    }
+
     const dueDateIsPast =
       account.subscriptionNextDueDate != null && isDueDateBeforeTodayInSaoPaulo(account.subscriptionNextDueDate, now)
     const hasValidPaidSubscription =
@@ -92,13 +98,12 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
 
     // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (carência de 5 dias e
     // depois somente leitura). "Perdeu" é Member PRO que de fato expirou: um que ainda não começou
-    // ou sem data de expiração nunca concedeu acesso e segue restrito. Assinatura suspensa ou
-    // cancelada também segue restrita (decisão do dono pendente para esses casos).
+    // ou sem data de expiração nunca concedeu acesso e segue restrito. Assinatura cancelada também
+    // segue restrita (suspensa já saiu acima, em somente leitura).
     if (account.memberProBlocked && !hasValidPaidSubscription) {
       const expiresAt = account.memberProAccessExpiresAt
       const memberProExpired = expiresAt != null && expiresAt.getTime() <= now.getTime()
-      const status = account.subscriptionStatus
-      if (!memberProExpired || status === "suspended" || status === "canceled") {
+      if (!memberProExpired || account.subscriptionStatus === "canceled") {
         return { state: "restricted", reason: "past_due" }
       }
       return decideGracePeriod(resolveMemberProLossGraceUntil(expiresAt, now), now)

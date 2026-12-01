@@ -95,6 +95,18 @@ describe("resolveBackofficeAccessMode", () => {
     ).toBe("read_only")
   })
 
+  it("suspensa → read_only (sem carência); cancelada e banida → none (decisão de 01/12)", () => {
+    const common = {
+      ...base,
+      subscriptionNextDueDate: daysAgo(2),
+      profileSubscriptionNextDueDate: null,
+    }
+
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended" })).toBe("read_only")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "canceled" })).toBe("none")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended", isBanned: true })).toBe("none")
+  })
+
   it("past_due sem data de vencimento não é 'sem acesso' (D30): depois da virada fica em leitura; banido/bloqueado → none", () => {
     expect(
       resolveBackofficeAccessMode({

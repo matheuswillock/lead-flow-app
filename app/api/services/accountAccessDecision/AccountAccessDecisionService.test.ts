@@ -17,7 +17,7 @@ describe("AccountAccessDecisionService", () => {
     expect(decision).toEqual({ state: "allowed" })
   })
 
-  it.each(["suspended", "canceled", null])(
+  it.each(["canceled", null])(
     "restringe imediatamente o status %s",
     (subscriptionStatus) => {
       const decision = new AccountAccessDecisionService().decide({
@@ -30,6 +30,28 @@ describe("AccountAccessDecisionService", () => {
       expect(decision.state).toBe("restricted")
     }
   )
+
+  it("assinatura suspensa vai direto para somente leitura, sem carência (decisão de 01/12)", () => {
+    const decision = new AccountAccessDecisionService().decide({
+      billingOwnerId: "owner-1",
+      subscriptionStatus: "suspended",
+      hasPermanentSubscription: false,
+      isBanned: false,
+    })
+
+    expect(decision).toEqual({ state: "read_only", reason: "suspended" })
+  })
+
+  it("conta banida segue pausada mesmo com assinatura suspensa", () => {
+    const decision = new AccountAccessDecisionService().decide({
+      billingOwnerId: "owner-1",
+      subscriptionStatus: "suspended",
+      hasPermanentSubscription: false,
+      isBanned: true,
+    })
+
+    expect(decision).toEqual({ state: "restricted", reason: "banned" })
+  })
 
   it("past_due sem data de vencimento nunca é pausada: carência até o fim do dia 05/12 e depois leitura (virada de 30/11)", () => {
     const service = new AccountAccessDecisionService()
@@ -234,15 +256,15 @@ describe("AccountAccessDecisionService", () => {
       })
     })
 
-    it("Member PRO expirado com assinatura suspensa ou cancelada segue restrito", () => {
-      for (const subscriptionStatus of ["suspended", "canceled"]) {
-        expect(
-          service.decide(
-            { ...base, subscriptionStatus, memberProAccessExpiresAt: new Date("2026-09-01T12:00:00.000Z") },
-            now
-          )
-        ).toMatchObject({ state: "restricted" })
-      }
+    it("Member PRO expirado com assinatura cancelada segue restrito; suspensa vai para leitura", () => {
+      const memberProAccessExpiresAt = new Date("2026-09-01T12:00:00.000Z")
+
+      expect(
+        service.decide({ ...base, subscriptionStatus: "canceled", memberProAccessExpiresAt }, now)
+      ).toMatchObject({ state: "restricted" })
+      expect(
+        service.decide({ ...base, subscriptionStatus: "suspended", memberProAccessExpiresAt }, now)
+      ).toEqual({ state: "read_only", reason: "suspended" })
     })
   })
 
@@ -467,7 +489,7 @@ describe("AccountAccessDecisionService", () => {
         now,
       )
 
-      expect(decision).toEqual({ state: "restricted", reason: "suspended" })
+      expect(decision).toEqual({ state: "read_only", reason: "suspended" })
     })
 
     it("ignora a data residual quando temporaryAccessGranted nem foi informado", () => {
@@ -488,15 +510,15 @@ describe("AccountAccessDecisionService", () => {
       expect(decision).toMatchObject({ state: "allowed", temporaryAccessGranted: true })
     })
 
-    it("não degrada suspended/canceled para somente leitura quando a concessão expira", () => {
-      for (const status of ["suspended", "canceled"] as const) {
-        const decision = new AccountAccessDecisionService().decide(
+    it("concessão expirada: suspensa fica em leitura (reason suspended) e cancelada segue restrita", () => {
+      const decide = (status: "suspended" | "canceled") =>
+        new AccountAccessDecisionService().decide(
           { ...base, subscriptionStatus: status, temporaryAccessGranted: true, temporaryAccessUntil: past },
           now,
         )
 
-        expect(decision).toEqual({ state: "restricted", reason: status })
-      }
+      expect(decide("suspended")).toEqual({ state: "read_only", reason: "suspended" })
+      expect(decide("canceled")).toEqual({ state: "restricted", reason: "canceled" })
     })
 
     it("mantém somente leitura para past_due com a concessão expirada", () => {

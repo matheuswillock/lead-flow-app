@@ -278,7 +278,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.mode).toBe("read_only")
   })
 
-  it("bloqueia suspended imediatamente", async () => {
+  it("suspended vai direto para somente leitura, sem carência e sem acesso pausado (decisão de 01/12)", async () => {
     repository.ownerSubscriptionStatus = "suspended"
 
     const access = await service.resolveAllowedSlugs({
@@ -287,7 +287,8 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       activeTeamId: TEAM_ID,
     })
 
-    expect(access.slugs).toEqual([])
+    expect(access.mode).toBe("read_only")
+    expect(access.slugs).toContain("crm")
   })
 
   it("bloqueia canceled imediatamente", async () => {
@@ -448,7 +449,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
     expect(access.slugs).toContain("crm")
   })
 
-  it("Member PRO expirado com assinatura suspensa ou cancelada segue bloqueado (decisão do dono pendente)", async () => {
+  it("Member PRO expirado: assinatura suspensa vai para leitura e cancelada segue bloqueada", async () => {
     for (const status of ["suspended", "canceled"] as const) {
       repository.ownerUserTypeAssignment = {
         slug: "member_pro",
@@ -463,7 +464,12 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
         activeTeamId: TEAM_ID,
       })
 
-      expect(access.slugs, status).toEqual([])
+      if (status === "suspended") {
+        expect(access.mode, status).toBe("read_only")
+        expect(access.slugs, status).toContain("crm")
+      } else {
+        expect(access.slugs, status).toEqual([])
+      }
     }
   })
 
@@ -473,7 +479,7 @@ describe("FeatureAccessService.resolveAllowedSlugs — bloqueio imediato por sta
       accessStartsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1_000).toISOString(),
       accessExpiresAt: new Date(Date.now() + 110 * 24 * 60 * 60 * 1_000).toISOString(),
     }
-    repository.ownerSubscriptionStatus = "suspended"
+    repository.ownerSubscriptionStatus = "canceled"
 
     const access = await service.resolveAllowedSlugs({
       profileId: PROFILE_ID,

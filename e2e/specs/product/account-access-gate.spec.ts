@@ -74,9 +74,9 @@ test.describe.serial("gate de acesso da conta", () => {
         supabaseId: isolatedSupabaseId,
         fullName: "E2E Account Access",
         isMaster: true,
-        // Acesso pausado só existe para assinatura suspensa (ou cancelada, ou conta banida): atraso
-        // e Member PRO perdido viram carência e depois somente leitura, nunca pausa.
-        subscriptionStatus: "suspended",
+        // Acesso pausado só existe para assinatura cancelada (ou conta banida): atraso, Member PRO
+        // perdido e assinatura suspensa viram carência/somente leitura, nunca pausa.
+        subscriptionStatus: "canceled",
         phone: fakeVerifiedPhone(isolatedSupabaseId),
         whatsappPhoneVerifiedAt: new Date(),
       },
@@ -91,7 +91,7 @@ test.describe.serial("gate de acesso da conta", () => {
     })
     await prisma.profile.update({ where: { id: profile.id }, data: { activeTeamId: team.id } })
     await prisma.profileSubscription.create({
-      data: { profileId: profile.id, subscriptionStatus: "suspended" },
+      data: { profileId: profile.id, subscriptionStatus: "canceled" },
     })
 
     const allowedMaster = await prisma.profile.create({
