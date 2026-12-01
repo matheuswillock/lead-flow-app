@@ -57,7 +57,7 @@ class PlanSimulatorService implements IPlanSimulatorService {
     return call<ProviderHit[]>(h, `/providers?${params.toString()}`);
   }
   async searchLeads(h: PlanSimulatorHeaders, search: string): Promise<QuoteLeadSummary[]> {
-    const params = new URLSearchParams({ teamId: h.teamId, search: search.trim(), limit: "10" });
+    const params = new URLSearchParams({ role: "manager", teamId: h.teamId, search: search.trim(), limit: "10" });
     const response = await fetch(`${API_CLIENT_BASE}/leads?${params.toString()}`, {
       headers: {
         "x-supabase-user-id": h.supabaseId,
