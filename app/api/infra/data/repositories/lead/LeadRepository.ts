@@ -877,6 +877,9 @@ export class LeadRepository implements ILeadRepository {
     const take = limit !== undefined ? Math.min(limit, 1000) : undefined;
 
     const andClauses: Prisma.LeadWhereInput[] = [];
+    if (search) {
+      andClauses.push(buildLeadSearchFilter(search));
+    }
     if (calendarWindowStart && calendarWindowEnd) {
       andClauses.push(buildCalendarWindowFilter(calendarWindowStart, calendarWindowEnd));
     }
@@ -890,7 +893,6 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
