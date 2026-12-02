@@ -97,10 +97,10 @@ export default function LlmMcpDiscoveryPage() {
             <strong>Cursor</strong> consultem e operem seu CRM, agenda comercial e simulador de planos com isolamento por time.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
+            <Button asChild className="min-h-11">
               <Link href="/sign-in">Acessar Corretor Studio</Link>
             </Button>
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className="min-h-11">
               <Link href="/llms.txt">
                 <FileCode2 className="mr-2 size-4" />
                 Ver /llms.txt

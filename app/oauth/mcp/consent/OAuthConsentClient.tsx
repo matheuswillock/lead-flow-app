@@ -261,12 +261,13 @@ export function OAuthConsentClient() {
         </CardContent>
 
         <CardFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={handleDeny} disabled={submitting}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={handleDeny} disabled={submitting}>
             Cancelar
           </Button>
           {!loading && context && context.teams.length > 0 && (
             <Button
               type="button"
+              className="min-h-11"
               onClick={handleAuthorize}
               disabled={submitting || !selectedTeamId}
             >
