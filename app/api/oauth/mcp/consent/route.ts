@@ -2,11 +2,19 @@ import { NextRequest, NextResponse } from "next/server"
 import { createSupabaseServer } from "@/lib/supabase/server"
 import { mcpOAuthUseCase } from "@/app/api/useCases/mcpOAuth/McpOAuthUseCase"
 
-export async function GET(request: NextRequest) {
+async function resolveAuthenticatedSupabaseId(request: NextRequest): Promise<string | null> {
+  const headerUserId = request.headers.get("x-supabase-user-id")?.trim()
+  if (headerUserId) return headerUserId
+
   const supabase = await createSupabaseServer()
   const { data: { user } } = (await supabase?.auth.getUser()) ?? { data: { user: null } }
+  return user?.id ?? null
+}
 
-  if (!user) {
+export async function GET(request: NextRequest) {
+  const supabaseId = await resolveAuthenticatedSupabaseId(request)
+
+  if (!supabaseId) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 })
   }
 
@@ -16,7 +24,7 @@ export async function GET(request: NextRequest) {
   const scope = searchParams.get("scope") ?? ""
 
   const output = await mcpOAuthUseCase.getConsentContext({
-    supabaseId: user.id,
+    supabaseId,
     clientId,
     redirectUri,
     scope,
@@ -30,10 +38,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await createSupabaseServer()
-  const { data: { user } } = (await supabase?.auth.getUser()) ?? { data: { user: null } }
+  const supabaseId = await resolveAuthenticatedSupabaseId(request)
 
-  if (!user) {
+  if (!supabaseId) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 })
   }
 
@@ -54,7 +61,7 @@ export async function POST(request: NextRequest) {
   }
 
   const output = await mcpOAuthUseCase.approveConsent({
-    supabaseId: user.id,
+    supabaseId,
     clientId: body.clientId ?? "",
     teamId: body.teamId ?? "",
     redirectUri: body.redirectUri ?? "",
