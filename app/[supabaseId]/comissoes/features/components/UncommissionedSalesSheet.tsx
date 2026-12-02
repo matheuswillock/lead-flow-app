@@ -10,12 +10,15 @@ import { formatBRL, formatIsoDate } from "../utils/format";
 type UncommissionedSalesSheetProps = {
   open: boolean;
   sales: UncommissionedSale[];
+  /** Total real; maior que `sales.length` quando a API cortou a lista. */
+  total: number;
   isReadOnly: boolean;
   onOpenChange: (open: boolean) => void;
   onLaunch: (sale: UncommissionedSale) => void;
 };
 
-export function UncommissionedSalesSheet({ open, sales, isReadOnly, onOpenChange, onLaunch }: UncommissionedSalesSheetProps) {
+export function UncommissionedSalesSheet({ open, sales, total, isReadOnly, onOpenChange, onLaunch }: UncommissionedSalesSheetProps) {
+  const isTruncated = total > sales.length;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
@@ -25,6 +28,11 @@ export function UncommissionedSalesSheet({ open, sales, isReadOnly, onOpenChange
             Vendas finalizadas no CRM. Lance a comissão com os dados já preenchidos.
           </SheetDescription>
         </SheetHeader>
+        {isTruncated ? (
+          <p className="border-b bg-muted px-6 py-3 text-xs text-muted-foreground">
+            Mostrando as {sales.length} mais recentes de {total}. Conforme você lança, as próximas aparecem aqui.
+          </p>
+        ) : null}
         <ul className="flex flex-1 flex-col divide-y overflow-y-auto">
           {sales.map((sale) => (
             <li key={sale.leadFinalizedId} className="flex items-center gap-3 px-6 py-4">

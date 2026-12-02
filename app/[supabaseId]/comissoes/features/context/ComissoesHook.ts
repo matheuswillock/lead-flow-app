@@ -59,6 +59,7 @@ export function useComissoesHook(service: IComissoesService = comissoesService) 
 
   const inFlightKey = useRef<string | null>(null);
   const lastLoadedKey = useRef<string | null>(null);
+  const latestRequestId = useRef(0);
   const mutationLock = useRef(false);
 
   const scope = useMemo(
@@ -70,21 +71,27 @@ export function useComissoesHook(service: IComissoesService = comissoesService) 
     async (force = false) => {
       if (!scope) return;
       const key = `${scope.supabaseId}|${scope.teamId}|${year}`;
-      if (inFlightKey.current === key) return;
-      if (!force && lastLoadedKey.current === key) return;
+      if (!force && (inFlightKey.current === key || lastLoadedKey.current === key)) return;
 
+      // Outro time ou outro ano: não deixa os números anteriores na tela enquanto carrega.
+      if (lastLoadedKey.current !== key) setOverview(null);
+      const requestId = ++latestRequestId.current;
       inFlightKey.current = key;
       setIsLoading(true);
       setError(null);
       try {
         const result = await service.getOverview(scope, year);
+        // Só a requisição mais recente vale: a de um time ou ano anterior que chega tarde é descartada.
+        if (latestRequestId.current !== requestId) return;
         setOverview(result);
         lastLoadedKey.current = key;
       } catch (loadError) {
-        setError(toUserToastMessage(loadError));
+        if (latestRequestId.current === requestId) setError(toUserToastMessage(loadError));
       } finally {
-        inFlightKey.current = null;
-        setIsLoading(false);
+        if (latestRequestId.current === requestId) {
+          inFlightKey.current = null;
+          setIsLoading(false);
+        }
       }
     },
     [scope, service, year],

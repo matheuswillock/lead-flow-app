@@ -47,7 +47,7 @@ export class CommissionUseCase implements ICommissionUseCase {
   async getOverview(scope: CommissionScope, year: number): Promise<Output> {
     try {
       const currentMonthKey = currentMonthKeyIn(scope.timeZone);
-      const [entries, members, uncommissionedSales] = await Promise.all([
+      const [entries, members, backlog] = await Promise.all([
         this.repository.listByTeamAndYear(scope.teamId, year),
         this.repository.listTeamMembers(scope.teamId),
         this.repository.listUncommissionedSales(scope.teamId),
@@ -81,7 +81,8 @@ export class CommissionUseCase implements ICommissionUseCase {
           currentMonthKey,
         ),
         members,
-        uncommissionedSales,
+        uncommissionedSales: backlog.sales,
+        uncommissionedSalesTotal: backlog.total,
       });
     } catch (error) {
       return unexpected("getOverview", error);

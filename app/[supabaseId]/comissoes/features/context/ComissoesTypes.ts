@@ -70,7 +70,10 @@ export type CommissionOverview = {
   entries: CommissionEntry[];
   monthly: MonthlySummaryRow[];
   members: CommissionTeamMember[];
+  /** As mais recentes, até o limite da API. */
   uncommissionedSales: UncommissionedSale[];
+  /** Total real de vendas do CRM sem comissão. */
+  uncommissionedSalesTotal: number;
 };
 
 export type CommissionPayload = {

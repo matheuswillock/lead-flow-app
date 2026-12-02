@@ -77,6 +77,12 @@ describe("POST /api/v1/commissions", () => {
     expect(input.leadFinalizedId).toBeNull();
   });
 
+  it("recusa vigência que não existe no calendário", async () => {
+    const response = await POST(request("POST", { ...validBody, startDate: "2026-02-31" }));
+    expect(response.status).toBe(400);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
   it("exige closer do time (id válido)", async () => {
     const response = await POST(request("POST", { ...validBody, closerId: "Fulano" }));
     expect(response.status).toBe(400);

@@ -97,7 +97,8 @@ export interface ICommissionRepository {
     receivedAt: Date | null;
   }): Promise<CommissionEntryRecord | null>;
   listTeamMembers(teamId: string): Promise<CommissionTeamMember[]>;
-  listUncommissionedSales(teamId: string): Promise<UncommissionedSale[]>;
+  /** As mais recentes (até o limite) e o total real, para a tela dizer quando a lista foi cortada. */
+  listUncommissionedSales(teamId: string): Promise<{ sales: UncommissionedSale[]; total: number }>;
   /** Venda do time que ainda não tem comissão; `null` se não existe, é de outro time ou já foi lançada. */
   findUncommissionedSale(teamId: string, leadFinalizedId: string): Promise<UncommissionedSale | null>;
 }

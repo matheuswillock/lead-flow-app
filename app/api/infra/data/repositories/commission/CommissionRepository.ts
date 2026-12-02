@@ -9,7 +9,9 @@ import type {
   UncommissionedSale,
 } from "./ICommissionRepository";
 
-const personSelect = { select: { id: true, fullName: true, email: true } } as const;
+export const UNCOMMISSIONED_SALES_LIMIT = 200;
+
+const personSelect ={ select: { id: true, fullName: true, email: true } } as const;
 
 const entrySelect = {
   id: true,
@@ -272,14 +274,18 @@ export class CommissionRepository implements ICommissionRepository {
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }
 
-  async listUncommissionedSales(teamId: string): Promise<UncommissionedSale[]> {
-    const rows = await prisma.leadFinalized.findMany({
-      where: uncommissionedSaleWhere(teamId),
-      select: uncommissionedSaleSelect,
-      orderBy: { startDateAt: "desc" },
-      take: 200,
-    });
-    return rows.map(toUncommissionedSale);
+  async listUncommissionedSales(teamId: string): Promise<{ sales: UncommissionedSale[]; total: number }> {
+    const where = uncommissionedSaleWhere(teamId);
+    const [rows, total] = await Promise.all([
+      prisma.leadFinalized.findMany({
+        where,
+        select: uncommissionedSaleSelect,
+        orderBy: { startDateAt: "desc" },
+        take: UNCOMMISSIONED_SALES_LIMIT,
+      }),
+      prisma.leadFinalized.count({ where }),
+    ]);
+    return { sales: rows.map(toUncommissionedSale), total };
   }
 
   async findUncommissionedSale(teamId: string, leadFinalizedId: string): Promise<UncommissionedSale | null> {

@@ -67,7 +67,7 @@ export function ComissoesContainer() {
   const hasEntries = (overview?.entries.length ?? 0) > 0;
   const uncommissionedSales = useMemo(() => overview?.uncommissionedSales ?? [], [overview]);
   const members = useMemo(() => overview?.members ?? [], [overview]);
-  const salesCount = uncommissionedSales.length;
+  const salesCount = overview?.uncommissionedSalesTotal ?? 0;
 
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6" data-page="comissoes">
@@ -218,6 +218,7 @@ export function ComissoesContainer() {
       <UncommissionedSalesSheet
         open={isSalesListOpen}
         sales={uncommissionedSales}
+        total={salesCount}
         isReadOnly={isReadOnly}
         onOpenChange={setIsSalesListOpen}
         onLaunch={(sale) => {

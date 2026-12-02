@@ -61,7 +61,12 @@ function createRepository() {
       { id: "sdr-1", name: "Ana", isSdr: true, isCloser: false },
       { id: "closer-1", name: "Caio", isSdr: false, isCloser: true },
     ]),
-    listUncommissionedSales: mock(async () => []),
+    listUncommissionedSales: mock(async () => ({
+      sales: [
+        { leadFinalizedId: "sale-1", clientName: "Mercado", operadora: "Amil", saleAmount: 900, startDate: "2026-11-01", sdrId: null, closerId: "closer-1" },
+      ],
+      total: 250,
+    })),
     findUncommissionedSale: mock(async () => null as Awaited<ReturnType<Repository["findUncommissionedSale"]>>),
   } satisfies Repository;
 }
@@ -155,6 +160,8 @@ describe("CommissionUseCase.getOverview", () => {
     expect(output.result.monthly).toHaveLength(12);
     expect(output.result.monthly[10]).toMatchObject({ monthKey: "2026-11", salesCount: 1, firstInstallment: 1500 });
     expect(output.result.members).toHaveLength(2);
+    expect(output.result.uncommissionedSales).toHaveLength(1);
+    expect(output.result.uncommissionedSalesTotal).toBe(250);
     expect(output.result.entries[0].installments[0].state).toBe("received");
   });
 
