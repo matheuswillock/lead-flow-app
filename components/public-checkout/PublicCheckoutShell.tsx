@@ -131,7 +131,9 @@ export function PublicCheckoutShell({
                   </span>
                   {branding ? (
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>Processado por</span>
+                      {!branding.label.toLowerCase().startsWith("pagamento processado") ? (
+                        <span>Processado por</span>
+                      ) : null}
                       {branding.logoUrl ? (
                         <Image
                           src={branding.logoUrl}
