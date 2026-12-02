@@ -15,7 +15,7 @@ import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 export function IntegrationsContainer() {
   const { isLoading: isTeamLoading } = useTeamContext();
   const { integrationsBootstrapLoading, supabaseId, radarPixelConfig, radarPixelLoading } = useIntegrationsContext();
-  const { hasAccess } = useFeatureAccess();
+  const { hasAccess, showsBetaLabel, isBeta } = useFeatureAccess();
 
   const hasApiCatalogAccess = hasAccess(FEATURE_SLUGS.API_CATALOG);
   const hasWebhooksAccess = hasAccess(FEATURE_SLUGS.WEBHOOKS);
@@ -23,6 +23,7 @@ export function IntegrationsContainer() {
   const hasPixelAccess = hasAccess(FEATURE_SLUGS.PIXEL);
   const hasLeadFormAccess = hasAccess(FEATURE_SLUGS.LEAD_FORM);
   const hasStudioMcpAccess = hasAccess(FEATURE_SLUGS.STUDIO_MCP);
+  const showStudioMcpBeta = showsBetaLabel(FEATURE_SLUGS.STUDIO_MCP) || isBeta(FEATURE_SLUGS.STUDIO_MCP);
   const { apiCatalogLocked, webhooksLocked, pixelLocked, leadFormLocked, studioMcpLocked } = resolveIntegrationsHubAccess({
     hasApiCatalogAccess,
     hasWebhooksAccess,
@@ -124,7 +125,7 @@ export function IntegrationsContainer() {
           icon={Bot}
           title="Corretor Studio MCP"
           description="Conecte Gemini, Claude, ChatGPT e outros assistentes de IA ao seu CRM via OAuth 2.1."
-          badge={{ label: "IA / OAuth 2.1", variant: "secondary" }}
+          badge={{ label: showStudioMcpBeta ? "Beta" : "IA / OAuth 2.1", variant: "secondary" }}
           state={studioMcpLocked ? "Ver planos disponíveis" : "Conectar IA e gerenciar acessos"}
           locked={studioMcpLocked}
           lockedHref={subscriptionHref}

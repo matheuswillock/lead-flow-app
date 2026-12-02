@@ -37,8 +37,9 @@ const STUDIO_TOOLS_SUMMARY = [
 ]
 
 export function McpIntegration({ supabaseId }: McpIntegrationProps) {
-  const { hasAccess } = useFeatureAccess()
+  const { hasAccess, isBeta, showsBetaLabel } = useFeatureAccess()
   const hasMcpAccess = hasAccess(FEATURE_SLUGS.STUDIO_MCP)
+  const showBetaBadge = showsBetaLabel(FEATURE_SLUGS.STUDIO_MCP) || isBeta(FEATURE_SLUGS.STUDIO_MCP)
 
   const [origin, setOrigin] = useState("https://app.corretorstudio.com")
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -164,6 +165,7 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold">Corretor Studio MCP</h1>
+            {showBetaBadge && <Badge variant="default">Beta</Badge>}
             <Badge variant="secondary">OAuth 2.1 (PKCE + DCR)</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
