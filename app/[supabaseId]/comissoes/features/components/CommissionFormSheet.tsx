@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link2 } from "lucide-react";
 import {
   buildInstallmentPlan,
+  calculateAdvanceAmounts,
   calculateGrossCommission,
   monthKeyFromIsoDate,
 } from "@/lib/commissions/commissionSchedule";
@@ -179,10 +180,13 @@ export function CommissionFormSheet({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(state.startDate)) return null;
     const gross = calculateGrossCommission(saleAmount, commissionPercent);
     const fee = parseDecimalInput(state.advanceFeePercent);
-    const feeAmount = state.isAdvanced && fee >= 0 && fee < 100 ? Math.round(gross * fee) / 100 : 0;
+    const { feeAmount, net } =
+      state.isAdvanced && fee >= 0 && fee < 100
+        ? calculateAdvanceAmounts(gross, fee)
+        : { feeAmount: 0, net: gross };
     return {
       gross,
-      net: Math.round((gross - feeAmount) * 100) / 100,
+      net,
       feeAmount,
       plan: buildInstallmentPlan({ saleAmount, commissionPercent, startMonthKey: monthKeyFromIsoDate(state.startDate) }),
     };

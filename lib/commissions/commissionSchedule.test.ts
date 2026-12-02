@@ -3,6 +3,7 @@ import {
   addMonthsToKey,
   buildInstallmentPlan,
   buildMonthlySummary,
+  calculateAdvanceAmounts,
   calculateGrossCommission,
   currentMonthKeyIn,
   monthKeyFromIsoDate,
@@ -99,6 +100,22 @@ describe("summarizeCommission", () => {
       overdueCount: 0,
       isSettled: true,
     });
+  });
+
+  it("calculateAdvanceAmounts bate com summarizeCommission em valores com centavos", () => {
+    const gross = calculateGrossCommission(1234.57, 233.33);
+    const plan = buildInstallmentPlan({ saleAmount: 1234.57, commissionPercent: 233.33, startMonthKey: "2026-01" });
+    const summary = summarizeCommission(
+      {
+        isAdvanced: true,
+        advanceFeePercent: 12.34,
+        installments: plan.map((item) => ({ amount: item.amount, dueMonthKey: item.dueMonthKey, status: "pending" })),
+      },
+      "2026-12",
+    );
+    const preview = calculateAdvanceAmounts(gross, 12.34);
+    expect(preview.feeAmount).toBe(summary.advanceFee);
+    expect(preview.net).toBe(summary.net);
   });
 });
 

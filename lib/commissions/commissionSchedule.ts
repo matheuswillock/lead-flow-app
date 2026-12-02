@@ -102,6 +102,18 @@ export function calculateGrossCommission(saleAmount: number, commissionPercent: 
   return fromCents(Math.round((toCents(saleAmount) * toHundredths(commissionPercent)) / 10_000));
 }
 
+export function calculateAdvanceAmounts(
+  gross: number,
+  advanceFeePercent: number,
+): { feeAmount: number; net: number } {
+  const grossCents = toCents(gross);
+  const feeCents = Math.round((grossCents * toHundredths(advanceFeePercent)) / 10_000);
+  return {
+    feeAmount: fromCents(feeCents),
+    net: fromCents(grossCents - feeCents),
+  };
+}
+
 /**
  * Monta as parcelas. A última absorve o arredondamento para a soma bater com a
  * comissão bruta.
@@ -148,13 +160,12 @@ export function summarizeCommission(
   const grossCents = input.installments.reduce((sum, item) => sum + toCents(item.amount), 0);
 
   if (input.isAdvanced) {
-    const feeCents = Math.round((grossCents * toHundredths(input.advanceFeePercent ?? 0)) / 10_000);
-    const netCents = grossCents - feeCents;
+    const { feeAmount, net } = calculateAdvanceAmounts(fromCents(grossCents), input.advanceFeePercent ?? 0);
     return {
       gross: fromCents(grossCents),
-      advanceFee: fromCents(feeCents),
-      net: fromCents(netCents),
-      received: fromCents(netCents),
+      advanceFee: feeAmount,
+      net,
+      received: net,
       pending: 0,
       overdueCount: 0,
       isSettled: true,

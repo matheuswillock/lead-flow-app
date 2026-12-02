@@ -127,6 +127,58 @@ test.describe("app/[supabaseId]/comissoes", () => {
     expect(firstInstallment?.status).toBe("received");
   });
 
+  test("edita a comissão preservando parcela recebida e exclui pelo detalhe", async ({ page }) => {
+    const prisma = getPrisma();
+    const profile = await findE2eMasterProfile();
+    if (!profile?.activeTeamId) throw new Error("Team E2E não encontrado");
+    const teamId = profile.activeTeamId;
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/comissoes`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Comissões", level: 1 })).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: SALE_CLIENT }).first().click();
+    const detail = page.getByRole("dialog", { name: SALE_CLIENT });
+    await detail.getByRole("button", { name: "Editar" }).click();
+
+    const editForm = page.getByRole("dialog", { name: "Editar comissão" });
+    await editForm.getByLabel("Comissão (%)").fill("350");
+    await expect(editForm.getByText("R$ 5.250,00")).toBeVisible();
+
+    const updateResponse = page.waitForResponse(
+      (response) => /\/commissions\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === "PATCH",
+    );
+    await editForm.getByRole("button", { name: "Salvar" }).click();
+    expect((await updateResponse).status()).toBe(200);
+    await expect(page.getByText("Comissão atualizada.")).toBeVisible();
+
+    const updated = await prisma.commissionEntry.findFirst({
+      where: { teamId, clientName: SALE_CLIENT },
+      select: {
+        id: true,
+        installments: { select: { number: true, percent: true, status: true }, orderBy: { number: "asc" } },
+      },
+    });
+    expect(updated?.installments.map((item) => [Number(item.percent), item.status])).toEqual([
+      [100, "received"],
+      [100, "pending"],
+      [100, "pending"],
+      [50, "pending"],
+    ]);
+
+    await page.getByRole("button", { name: SALE_CLIENT }).first().click();
+    await detail.getByRole("button", { name: "Excluir" }).click();
+    const confirmDialog = page.getByRole("alertdialog");
+    const deleteResponse = page.waitForResponse(
+      (response) => /\/commissions\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === "DELETE",
+    );
+    await confirmDialog.getByRole("button", { name: "Excluir" }).click();
+    expect((await deleteResponse).status()).toBe(200);
+    await expect(page.getByText("Comissão excluída.")).toBeVisible();
+
+    const afterDelete = await prisma.commissionEntry.findFirst({ where: { id: updated?.id } });
+    expect(afterDelete).toBeNull();
+  });
+
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/comissoes`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Comissões", level: 1 })).toBeVisible({ timeout: 30_000 });
