@@ -27,9 +27,9 @@ CREATE TABLE IF NOT EXISTS "public"."corretor_studio_team_mcp_oauth_grants" (
   "updatedAt" timestamptz(6) NOT NULL DEFAULT now(),
   CONSTRAINT "corretor_studio_team_mcp_oauth_grants_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "corretor_studio_team_mcp_oauth_grants_teamId_fkey"
-    FOREIGN KEY ("teamId") REFERENCES "public"."teams"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("teamId") REFERENCES "public"."corretor_studio_teams"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "corretor_studio_team_mcp_oauth_grants_profileId_fkey"
-    FOREIGN KEY ("profileId") REFERENCES "public"."profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("profileId") REFERENCES "public"."corretor_studio_profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "corretor_studio_team_mcp_oauth_grants_clientId_fkey"
     FOREIGN KEY ("clientId") REFERENCES "public"."corretor_studio_mcp_oauth_clients"("clientId") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -61,9 +61,9 @@ CREATE TABLE IF NOT EXISTS "public"."corretor_studio_mcp_oauth_codes" (
   "createdAt" timestamptz(6) NOT NULL DEFAULT now(),
   CONSTRAINT "corretor_studio_mcp_oauth_codes_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "corretor_studio_mcp_oauth_codes_teamId_fkey"
-    FOREIGN KEY ("teamId") REFERENCES "public"."teams"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("teamId") REFERENCES "public"."corretor_studio_teams"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "corretor_studio_mcp_oauth_codes_profileId_fkey"
-    FOREIGN KEY ("profileId") REFERENCES "public"."profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("profileId") REFERENCES "public"."corretor_studio_profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "corretor_studio_mcp_oauth_codes_clientId_fkey"
     FOREIGN KEY ("clientId") REFERENCES "public"."corretor_studio_mcp_oauth_clients"("clientId") ON DELETE CASCADE ON UPDATE CASCADE
 );

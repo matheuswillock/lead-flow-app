@@ -3085,6 +3085,7 @@ failed failed
 
   "corretor_studio_team_mcp_oauth_grants" {
     String id "🗝️"
+    String resource "❓"
     String scopes 
     String refreshTokenHash "❓"
     DateTime revokedAt "❓"
@@ -3098,6 +3099,7 @@ failed failed
     String id "🗝️"
     String codeHash 
     String redirectUri 
+    String resource "❓"
     String codeChallenge 
     String scopes 
     DateTime expiresAt 
