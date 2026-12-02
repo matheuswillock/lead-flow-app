@@ -1,7 +1,7 @@
 # Fatos da landing: proposta comercial Gabriel Mendes e Bruno Munaro
 
 Superfície: **marketing** (`.landing-page`, light-only), página privada de proposta.
-Acesso: somente por link com token (`/proposta/<token>`), `noindex`/`nofollow`, fora do sitemap; qualquer outro token responde 404.
+Acesso: somente por link com token (`/proposta/<token>`), `noindex`/`nofollow`, fora do sitemap; qualquer outro token mostra a página de não encontrada, sem dados da proposta.
 
 ## Gate (Etapa 1)
 
