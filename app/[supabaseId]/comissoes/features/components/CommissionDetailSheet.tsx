@@ -57,7 +57,7 @@ export function CommissionDetailSheet({
               </SheetDescription>
             </SheetHeader>
 
-            <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-6">
+            <div className="flex-1 space-y-6 overflow-y-auto p-6">
               <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border">
                 <div className="flex flex-col gap-1 bg-card p-3">
                   <dt className="text-xs text-muted-foreground">A receber</dt>
