@@ -9,7 +9,7 @@ test.describe("Página pública LLM e Discovery MCP", () => {
     ).toBeVisible()
     await expect(page.getByText("/api/mcp")).toBeVisible()
     await expect(page.getByText("/.well-known/oauth-protected-resource")).toBeVisible()
-    await expect(page.getByText("/llms.txt")).toBeVisible()
+    await expect(page.getByRole("link", { name: "Ver /llms.txt" })).toBeVisible()
     await runResponsiveChecks(page)
   })
 
