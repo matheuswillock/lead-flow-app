@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Bot, Calculator, Search, Video } from "lucide-react"
+import { Bot, Calculator, CalendarDays, Search } from "lucide-react"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -41,12 +41,12 @@ const WHATS_NEW_ITEMS: WhatsNewItem[] = [
     icon: Calculator,
   },
   {
-    id: "livekit-video-meetings",
-    title: "Videochamadas Integradas",
+    id: "calendar-redesign",
+    title: "Novo Calendário de Agendamentos",
     description:
-      "Realize reuniões com seus leads diretamente na plataforma com sala de vídeo nativa e registro automático no agendamento.",
+      "Visualize e gerencie seus agendamentos e horários em uma agenda remodelada, mais limpa e rápida no dia a dia.",
     roles: ["manager", "backoffice", "operator"],
-    icon: Video,
+    icon: CalendarDays,
   },
   {
     id: "smart-lead-search",
