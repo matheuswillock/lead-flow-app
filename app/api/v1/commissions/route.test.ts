@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { Output } from "@/lib/output";
 
 const access = {
@@ -17,10 +17,9 @@ mock.module("@/app/api/v1/utils/teamAccess", () => ({ getTeamAccess: getTeamAcce
 mock.module("@/app/api/useCases/commission/CommissionUseCase", () => ({
   commissionUseCase: { getOverview: getOverviewMock, create: createMock },
 }));
-mock.module("next/server", async () => {
-  const actual = await import("next/server");
-  return { ...actual, connection: async () => undefined };
-});
+// Fábrica síncrona com os exports já importados: importar `next/server` dentro da
+// própria fábrica travava a suíte no Bun da CI.
+mock.module("next/server", () => ({ NextRequest, NextResponse, connection: async () => undefined }));
 
 const { GET, POST } = await import("./route");
 
