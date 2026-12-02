@@ -147,7 +147,7 @@ export function applyKeptUsers(
 
   const keptBilledUsers = quote.unlimitedUsers
     ? []
-    : quote.accountUsers.filter((user) => keptUserIds.has(user.id));
+    : (quote.accountUsers ?? []).filter((user) => keptUserIds.has(user.id));
   const addedBilledUsers = quote.unlimitedUsers
     ? []
     : (selection?.addedUsers ?? []).map((user, index) => ({
@@ -162,11 +162,14 @@ export function applyKeptUsers(
     ? quote.extraUsersTotal
     : round(billedUsers.length * quote.extraUserPrice * quote.months);
 
+  const accountTeams = quote.accountTeams ?? [];
   const keptTeams = selection
-    ? quote.accountTeams.filter((team) => selection.keptTeamIds.has(team.id))
-    : quote.accountTeams;
+    ? accountTeams.filter((team) => selection.keptTeamIds.has(team.id))
+    : accountTeams;
   const addedTeams = (selection?.addedTeamNames ?? []).map((name) => ({ name: name.trim() || "Novo time" }));
-  const billedTeams = [...keptTeams, ...addedTeams].slice(1);
+  const billedTeams = accountTeams.length > 0 || (selection?.addedTeamNames?.length ?? 0) > 0
+    ? [...keptTeams, ...addedTeams].slice(1)
+    : quote.billedTeams;
   const extraTeamsTotal = round(billedTeams.length * quote.extraTeamPrice);
 
   const difference = round(
@@ -378,7 +381,8 @@ export function BillingGraceBilledItems({
   /** Seleciona o prazo que mantém usuários ilimitados; ausente quando não há esse prazo. */
   onKeepUnlimited?: () => void
 }) {
-  const keptTeams = quote.accountTeams.filter((team) => keptTeamIds.has(team.id));
+  const accountTeams = quote.accountTeams ?? [];
+  const keptTeams = accountTeams.filter((team) => keptTeamIds.has(team.id));
   const includedExistingTeamId = keptTeams[0]?.id ?? null;
   const totalActiveTeamsAfterRenewal = keptTeams.length + addedTeams.length;
   const canUncheckKeptTeam = totalActiveTeamsAfterRenewal > 1;
@@ -507,7 +511,7 @@ export function BillingGraceBilledItems({
           title={`Times ativos no CRM (${totalActiveTeamsAfterRenewal} ${totalActiveTeamsAfterRenewal === 1 ? "time" : "times"})`}
           total={quote.extraTeamsTotal}
         >
-          {quote.accountTeams.map((team) => (
+          {accountTeams.map((team) => (
             <KeepTeamRow
               key={team.id}
               team={team}
@@ -584,7 +588,7 @@ export function revokedTeamsOf(
   quote: Pick<BillingGraceCycleQuote, "accountTeams">,
   keptTeamIds: ReadonlySet<string>,
 ): BillingGraceCycleQuote["accountTeams"] {
-  return quote.accountTeams.filter((team) => !keptTeamIds.has(team.id));
+  return (quote.accountTeams ?? []).filter((team) => !keptTeamIds.has(team.id));
 }
 
 /** "Tem certeza?" antes de pagar quando alguém vai perder o acesso ou algum time será desativado. */

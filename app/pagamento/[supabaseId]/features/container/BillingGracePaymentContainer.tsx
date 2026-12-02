@@ -268,7 +268,7 @@ export function BillingGracePaymentContainer() {
       setTeamValidationError("Informe o nome de todos os novos times antes de continuar.");
       return false;
     }
-    if (keptTeamIds.length + addedTeamNames.length < 1) {
+    if ((cycleQuote?.accountTeams ?? []).length > 0 && keptTeamIds.length + addedTeamNames.length < 1) {
       setTeamValidationError("Pelo menos 1 time precisa continuar ativo na conta.");
       return false;
     }
