@@ -34,7 +34,6 @@ env:
 jobs:
   ci-light:
     name: CI Light (VPS)
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/develop-to-main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -150,13 +149,8 @@ jobs:
       - name: Setup Bun & deps
         uses: ./.github/actions/setup-bun-deps
 
-      - name: Cache Next.js build
-        uses: actions/cache@v5
-        with:
-          path: .next/cache
-          key: ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-
+      - name: Generate Prisma Client
+        run: bun run prisma:generate
 
       # Quality gate em todo evento. Este job NÃO gera mais artefato de
       # deploy: `vercel build` + transferência do `.vercel/output` entre
@@ -175,7 +169,6 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/develop-to-main' }}
     runs-on: ubuntu-latest
     # VM isolada: E2E pode rodar em paralelo ao CI Light e a outros workflows.
     timeout-minutes: 30

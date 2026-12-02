@@ -191,6 +191,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-
 
+      - name: Generate Prisma Client
+        run: bun run prisma:generate
+
       - name: Build
         id: build
         continue-on-error: true
