@@ -386,7 +386,7 @@ export function BillingGraceBilledItems({
   const totalUsersAfterRenewal = quote.billedUsers.length;
 
   return (
-    <section aria-labelledby="renewal-items-title" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+    <section aria-labelledby="renewal-items-title" className="flex flex-col gap-5 border-t border-border pt-6">
       <div className="flex flex-col gap-1">
         <h2 id="renewal-items-title" className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-foreground">
           O que está sendo renovado
@@ -394,7 +394,7 @@ export function BillingGraceBilledItems({
         <p className="text-sm text-muted-foreground">Plano {quote.label.toLowerCase()} com 1 usuário e 1 time incluídos.</p>
       </div>
 
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+      <div className="flex items-baseline justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
         <span className="font-semibold text-foreground">Plano {quote.label}</span>
         <span className="font-semibold text-foreground tabular-nums">{formatBRL(quote.planPixTotal)}</span>
       </div>

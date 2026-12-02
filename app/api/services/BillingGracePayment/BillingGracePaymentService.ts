@@ -21,6 +21,7 @@ import type { Prisma } from "@prisma/client"
 import { readConfiguredAbacatePublicKey } from "@/lib/payment-methods/availability"
 import { assertBillingTypeAllowed } from "@/lib/payment-methods/availability"
 import { resolveCardAvailability } from "@/lib/payment-methods/availability"
+import { resolveCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 import type { BillingGraceTermsAcceptance, BillingGracePaymentQuote, IBillingGracePaymentService } from "./IBillingGracePaymentService"
 
 const QUOTE_TTL_MS = 10 * 60 * 1000
@@ -49,7 +50,10 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     const cycles = quoteRenewal(await this.loadCycleOptions(), account, new Date())
     if (cycles.length === 0) throw new Error("Nenhum prazo de renovação disponível no momento")
 
-    const availability = await resolveCardAvailability()
+    const [availability, paymentProvider] = await Promise.all([
+      resolveCardAvailability(),
+      resolveCheckoutProviderBranding(),
+    ])
     const publicKey = availability.card ? await readConfiguredAbacatePublicKey() : null
     return {
       cycles,
@@ -57,6 +61,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       currentCycle: normalizeRenewalCycle(account.currentCycle),
       hasUnlimitedUsers: currentlyHasUnlimitedUsers(account),
       expiresAt: new Date(Date.now() + QUOTE_TTL_MS).toISOString(),
+      paymentProvider,
       cardCheckout: publicKey ? {
         publicKey,
         payer: { name: account.name, email: account.email, taxId: account.taxId, cellphone: account.cellphone },

@@ -1,5 +1,6 @@
 import type { BillingGracePayment } from "@prisma/client"
 import type { RenewalAddedUserInput, RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
+import type { ResolvedCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 
 /** Renovação: o master escolhe o prazo; cada prazo traz quem e o que está sendo cobrado. */
 export type BillingGracePaymentQuote = {
@@ -8,6 +9,8 @@ export type BillingGracePaymentQuote = {
   /** A conta tem usuários ilimitados hoje (anual ou concedido pelo time interno). */
   hasUnlimitedUsers: boolean
   expiresAt: string
+  /** Identidade do provider responsável pelo checkout, configurada no backoffice. */
+  paymentProvider?: ResolvedCheckoutProviderBranding | null
   /** Cartão do Abacate na renovação; `null` enquanto a cobrança no cartão não estiver ligada. */
   cardCheckout: {
     publicKey: string

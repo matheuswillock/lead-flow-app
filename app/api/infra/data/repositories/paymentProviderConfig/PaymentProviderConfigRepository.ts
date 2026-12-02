@@ -47,20 +47,37 @@ export class PaymentProviderConfigRepository implements IPaymentProviderConfigRe
     environment: ProviderRoutingConfigRecord["environment"],
     externalAccountContext?: string,
   ): Promise<Readonly<Record<string, string>>> {
-    const record = await prisma.paymentProviderConfig.findFirst({
+    const records = await prisma.paymentProviderConfig.findMany({
       where: {
         providerKey: toPrismaProvider(provider),
         environment: toPrismaEnvironment(environment),
-        ...(externalAccountContext ? { externalAccountContext } : {}),
       },
-      select: { variables: true, publicKey: true },
-      orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+      select: { externalAccountContext: true, variables: true, publicKey: true },
+      orderBy: [{ isDefault: "desc" }, { enabled: "desc" }, { createdAt: "asc" }],
     })
-    if (!record) return {}
-    const variables = resolveProviderConfigVariables(record.variables)
-    const legacyName = `${provider}_${environment}_PUBLIC_KEY`
-    if (record.publicKey?.trim() && !variables[legacyName]) variables[legacyName] = record.publicKey.trim()
-    return variables
+    if (records.length === 0) return {}
+
+    const resolved: Record<string, string> = {}
+    // Primeiro aplica o registro padrão/ativo do ambiente; depois sobrescreve com a instância
+    // específica (`externalAccountContext`), se ela tiver variáveis próprias configuradas.
+    const ordered = externalAccountContext
+      ? [
+          ...records.filter((r) => r.externalAccountContext !== externalAccountContext),
+          ...records.filter((r) => r.externalAccountContext === externalAccountContext),
+        ]
+      : records.slice().reverse()
+
+    for (const record of ordered) {
+      const vars = resolveProviderConfigVariables(record.variables)
+      for (const [key, value] of Object.entries(vars)) {
+        if (value.trim()) resolved[key] = value
+      }
+      const legacyName = `${provider}_${environment}_PUBLIC_KEY`
+      if (record.publicKey?.trim() && !resolved[legacyName]) {
+        resolved[legacyName] = record.publicKey.trim()
+      }
+    }
+    return resolved
   }
 
   async readPublicVariable(
@@ -69,19 +86,57 @@ export class PaymentProviderConfigRepository implements IPaymentProviderConfigRe
     name: string,
     externalAccountContext?: string,
   ): Promise<string | null> {
-    const record = await prisma.paymentProviderConfig.findFirst({
+    const records = await prisma.paymentProviderConfig.findMany({
       where: {
         providerKey: toPrismaProvider(provider),
         environment: toPrismaEnvironment(environment),
-        ...(externalAccountContext ? { externalAccountContext } : {}),
       },
-      select: { variables: true, publicKey: true },
-      orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+      select: { externalAccountContext: true, variables: true, publicKey: true },
+      orderBy: [{ isDefault: "desc" }, { enabled: "desc" }, { createdAt: "asc" }],
     })
-    if (!record) return null
-    const configured = resolvePublicProviderConfigVariable(record.variables, name)
-    if (configured) return configured
-    return name === `${provider}_${environment}_PUBLIC_KEY` ? record.publicKey?.trim() || null : null
+    if (records.length === 0) return null
+
+    const ordered = externalAccountContext
+      ? [
+          ...records.filter((r) => r.externalAccountContext === externalAccountContext),
+          ...records.filter((r) => r.externalAccountContext !== externalAccountContext),
+        ]
+      : records
+
+    for (const record of ordered) {
+      const configured = resolvePublicProviderConfigVariable(record.variables, name)
+      if (configured?.trim()) return configured.trim()
+      if (name === `${provider}_${environment}_PUBLIC_KEY` && record.publicKey?.trim()) {
+        return record.publicKey.trim()
+      }
+    }
+    return null
+  }
+
+  async readBranding(
+    provider: ProviderRoutingConfigRecord["provider"],
+    environment: ProviderRoutingConfigRecord["environment"],
+    externalAccountContext?: string,
+  ): Promise<{ displayName: string | null; logoUrl: string | null; logoAltText: string | null } | null> {
+    const records = await prisma.paymentProviderConfig.findMany({
+      where: {
+        providerKey: toPrismaProvider(provider),
+        environment: toPrismaEnvironment(environment),
+      },
+      select: { externalAccountContext: true, displayName: true, logoUrl: true, logoAltText: true },
+      orderBy: [{ isDefault: "desc" }, { enabled: "desc" }, { createdAt: "asc" }],
+    })
+    if (records.length === 0) return null
+    const exact = externalAccountContext
+      ? records.find((r) => r.externalAccountContext === externalAccountContext)
+      : undefined
+    const withBrand = records.find((r) => Boolean(r.logoUrl || r.displayName))
+    const chosen = exact && (exact.logoUrl || exact.displayName) ? exact : (withBrand ?? exact ?? records[0])
+    return {
+      displayName: chosen.displayName?.trim() || null,
+      logoUrl: chosen.logoUrl?.trim() || null,
+      logoAltText: chosen.logoAltText?.trim() || null,
+    }
   }
 
   async recordHealthCheck(

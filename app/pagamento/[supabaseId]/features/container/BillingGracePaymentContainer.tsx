@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useParams } from "next/navigation";
-import { AlertTriangle, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, ShieldCheck } from "lucide-react";
 
 import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook";
 import { installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment";
@@ -558,6 +559,34 @@ export function BillingGracePaymentContainer() {
         }}
         onConfirm={confirmation.confirm}
       />
+
+      <footer className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <ShieldCheck className="size-4 text-primary" aria-hidden />
+            Ambiente seguro
+          </span>
+          {quote.paymentProvider ? (
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Processado por</span>
+              {quote.paymentProvider.logoUrl ? (
+                <Image
+                  src={quote.paymentProvider.logoUrl}
+                  alt={quote.paymentProvider.logoAlt ?? quote.paymentProvider.label}
+                  width={88}
+                  height={20}
+                  className="h-5 w-auto object-contain"
+                  unoptimized
+                />
+              ) : null}
+              <span className="font-medium text-foreground">{quote.paymentProvider.label}</span>
+            </span>
+          ) : null}
+        </div>
+        <span>
+          Cobrado por <span className="font-semibold text-foreground">Corretor Studio</span>
+        </span>
+      </footer>
     </div>
   );
 }

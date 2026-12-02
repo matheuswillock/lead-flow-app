@@ -50,11 +50,19 @@ export type BillingGraceCycleQuote = {
   losesUnlimitedUsers: boolean
 }
 
+export type BillingGraceProviderBranding = {
+  provider: string
+  label: string
+  logoUrl: string | null
+  logoAlt: string | null
+}
+
 export type BillingGracePaymentQuote = {
   cycles: BillingGraceCycleQuote[]
   currentCycle: string | null
   hasUnlimitedUsers: boolean
   expiresAt: string
+  paymentProvider?: BillingGraceProviderBranding | null
   cardCheckout?: BillingGraceCardCheckout | null
 }
 
