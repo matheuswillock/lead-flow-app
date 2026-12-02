@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   BillingGraceCardInput,
+  BillingGraceTeamSelection,
   IBillingGracePaymentActions,
   IBillingGracePaymentState,
 } from "./BillingGracePaymentTypes";
@@ -35,11 +36,17 @@ export function useBillingGracePaymentHook({
     }
   }, [service, supabaseId]);
 
-  const createPayment = useCallback(async (cycle: string, keptUserIds: string[]) => {
+  const createPayment = useCallback(async (cycle: string, keptUserIds: string[], teamSelection?: BillingGraceTeamSelection) => {
     try {
       setIsLoading(true)
       setError(null)
-      const created = await service.createPayment(supabaseId, `billing-grace:${supabaseId}:${Date.now()}`, cycle, keptUserIds)
+      const created = await service.createPayment(
+        supabaseId,
+        `billing-grace:${supabaseId}:${Date.now()}`,
+        cycle,
+        keptUserIds,
+        teamSelection,
+      )
       setPayment(created)
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Não foi possível iniciar o pagamento")

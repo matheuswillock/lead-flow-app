@@ -14,6 +14,10 @@ export type CreateBillingGracePaymentInput = {
   quoteExpiresAt: Date
   /** Usuários que o master não manteve; saem dos times ao confirmar o pagamento. */
   revokedProfileIds: string[]
+  /** Times que o master desativou na renovação; recebem soft-delete ao confirmar o pagamento. */
+  revokedTeamIds: string[]
+  /** Novos times adicionados na renovação; são criados ao confirmar o pagamento. */
+  addedTeamNames: string[]
   /** Aceite dos documentos legais (ISO), carimbado pela rota de renovação. */
   termsAcceptedAt?: string
   termsVersion?: string

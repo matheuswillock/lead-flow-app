@@ -10,7 +10,16 @@ export async function POST(request: NextRequest) {
   const supabaseId = request.headers.get("x-supabase-user-id")
   if (!supabaseId) return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
   try {
-    const body = (await request.json()) as { idempotencyKey?: string; cycle?: string; keptUserIds?: unknown; cardToken?: string; installments?: number; termsAccepted?: unknown }
+    const body = (await request.json()) as {
+      idempotencyKey?: string
+      cycle?: string
+      keptUserIds?: unknown
+      keptTeamIds?: unknown
+      addedTeamNames?: unknown
+      cardToken?: string
+      installments?: number
+      termsAccepted?: unknown
+    }
     if (!hasTermsAcceptance(body.termsAccepted)) {
       return NextResponse.json(new Output(false, [], [TERMS_ACCEPTANCE_REQUIRED_MESSAGE], null), { status: 400 })
     }
@@ -19,6 +28,8 @@ export async function POST(request: NextRequest) {
       idempotencyKey: typeof body.idempotencyKey === "string" ? body.idempotencyKey : "",
       cycle: typeof body.cycle === "string" ? body.cycle : "",
       keptUserIds: Array.isArray(body.keptUserIds) ? body.keptUserIds.filter((id): id is string => typeof id === "string") : undefined,
+      keptTeamIds: Array.isArray(body.keptTeamIds) ? body.keptTeamIds.filter((id): id is string => typeof id === "string") : undefined,
+      addedTeamNames: Array.isArray(body.addedTeamNames) ? body.addedTeamNames.filter((name): name is string => typeof name === "string") : undefined,
       cardToken: typeof body.cardToken === "string" ? body.cardToken : "",
       installments: typeof body.installments === "number" ? body.installments : 1,
       // Mesmo carimbo do add-on: momento do aceite e versão vigente dos documentos.

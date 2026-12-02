@@ -2184,6 +2184,8 @@ failed failed
     DateTime terms_accepted_at "❓"
     String terms_version "❓"
     String revoked_profile_ids 
+    String revoked_team_ids 
+    String added_team_names 
     DateTime created_at 
     DateTime updated_at 
     }

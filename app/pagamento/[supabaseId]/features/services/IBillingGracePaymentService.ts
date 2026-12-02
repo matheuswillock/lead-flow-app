@@ -2,6 +2,7 @@ import type {
   BillingGraceCardInput,
   BillingGracePaymentQuote,
   BillingGracePaymentRecord,
+  BillingGraceTeamSelection,
 } from "../context/BillingGracePaymentTypes"
 
 export interface IBillingGracePaymentService {
@@ -10,7 +11,8 @@ export interface IBillingGracePaymentService {
     supabaseId: string,
     idempotencyKey: string,
     cycle: string,
-    keptUserIds: string[]
+    keptUserIds: string[],
+    teamSelection?: BillingGraceTeamSelection
   ): Promise<BillingGracePaymentRecord>
   createCardPayment(
     supabaseId: string,

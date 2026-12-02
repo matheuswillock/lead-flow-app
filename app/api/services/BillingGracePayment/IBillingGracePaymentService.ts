@@ -26,9 +26,20 @@ export interface IBillingGracePaymentService {
     cycle: string
     /** Usuários adicionais que o master mantém; ausente = todos. */
     keptUserIds?: string[]
+    /** Times existentes que o master mantém; ausente = todos. */
+    keptTeamIds?: string[]
+    /** Novos times adicionados na renovação. */
+    addedTeamNames?: string[]
   }): Promise<BillingGracePayment>
   createCardPayment(input: BillingGraceTermsAcceptance & {
-    supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; cardToken: string; installments: number
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    cardToken: string
+    installments: number
   }): Promise<BillingGracePayment>
   getPayment(input: { id: string; supabaseId: string }): Promise<BillingGracePayment>
 }

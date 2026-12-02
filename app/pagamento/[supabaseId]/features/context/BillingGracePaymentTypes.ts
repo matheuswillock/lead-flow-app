@@ -12,6 +12,13 @@ export type BillingGraceCardCheckout = {
 
 /** Usuário adicional da conta (operador ou manager, cobrados igual). */
 export type BillingGraceBilledUser = { id: string; name: string; email: string; role: string }
+/** Time ativo da conta do master. */
+export type BillingGraceAccountTeam = { id: string; name: string }
+/** Seleção de times na renovação: existentes mantidos e novos times adicionados. */
+export type BillingGraceTeamSelection = {
+  keptTeamIds: string[]
+  addedTeamNames: string[]
+}
 
 /** Um prazo de renovação com o que está sendo cobrado nele (valores em reais). */
 export type BillingGraceCycleQuote = {
@@ -27,7 +34,9 @@ export type BillingGraceCycleQuote = {
   billedUsers: BillingGraceBilledUser[]
   /** Todos os usuários adicionais, para o master escolher quem manter. */
   accountUsers: BillingGraceBilledUser[]
-  billedTeams: { name: string }[]
+  /** Todos os times ativos da conta, para o master escolher quais manter ou desativar. */
+  accountTeams: BillingGraceAccountTeam[]
+  billedTeams: { id?: string; name: string }[]
   extraUserPrice: number
   extraTeamPrice: number
   extraUsersTotal: number
@@ -62,6 +71,8 @@ export type BillingGracePaymentRecord = {
 export type BillingGraceCardInput = {
   cycle: string
   keptUserIds: string[]
+  keptTeamIds?: string[]
+  addedTeamNames?: string[]
   cardToken: string
   installments: number
 }
@@ -75,8 +86,8 @@ export interface IBillingGracePaymentState {
 
 export interface IBillingGracePaymentActions {
   load: () => Promise<void>;
-  /** Gera o PIX do prazo escolhido, cobrando só os usuários mantidos. */
-  createPayment: (cycle: string, keptUserIds: string[]) => Promise<void>
+  /** Gera o PIX do prazo escolhido, cobrando só os usuários e times mantidos/adicionados. */
+  createPayment: (cycle: string, keptUserIds: string[], teamSelection?: BillingGraceTeamSelection) => Promise<void>
   createCardPayment: (input: BillingGraceCardInput) => Promise<void>
   refreshPayment: () => Promise<void>
   /** Volta ao formulário depois de um cartão recusado. */

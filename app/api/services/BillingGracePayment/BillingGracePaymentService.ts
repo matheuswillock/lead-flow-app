@@ -9,6 +9,7 @@ import {
   currentlyHasUnlimitedUsers,
   quoteRenewal,
   quoteRenewalCycle,
+  resolveRevokedTeamIds,
   resolveRevokedUserIds,
   type RenewalAccount,
   type RenewalCycleQuote,
@@ -63,7 +64,14 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
   }
 
   /** Valor do prazo escolhido, recalculado no servidor (o navegador só envia o prazo). */
-  private async quoteCycle(account: RenewalAccount, cycle: string, keptUserIds?: readonly string[]): Promise<RenewalCycleQuote> {
+  private async quoteCycle(input: {
+    account: RenewalAccount
+    cycle: string
+    keptUserIds?: readonly string[]
+    keptTeamIds?: readonly string[]
+    addedTeamNames?: readonly string[]
+  }): Promise<{ quote: RenewalCycleQuote; addedTeamNames: string[] }> {
+    const { account, cycle, keptUserIds, keptTeamIds, addedTeamNames } = input
     const options = await this.loadCycleOptions()
     const option = options.find((item) => item.cycle === cycle)
     if (!option) throw new Error("Este prazo não está disponível. Escolha outro prazo.")
@@ -73,20 +81,66 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         throw new Error("A lista de usuários mudou. Atualize a página e escolha de novo.")
       }
     }
-    return quoteRenewalCycle(option, account, new Date(), keptUserIds)
+    if (keptTeamIds) {
+      const accountTeamIds = new Set(account.teams.map((team) => team.id))
+      if (keptTeamIds.some((id) => !accountTeamIds.has(id))) {
+        throw new Error("A lista de times mudou. Atualize a página e escolha de novo.")
+      }
+    }
+    const normalizedAddedTeamNames = (addedTeamNames ?? []).map((name) => name.trim())
+    if (normalizedAddedTeamNames.some((name) => name.length === 0)) {
+      throw new Error("Informe o nome de todos os novos times.")
+    }
+    const keptCount = keptTeamIds ? new Set(keptTeamIds).size : account.teams.length
+    if (keptCount + normalizedAddedTeamNames.length < 1) {
+      throw new Error("Pelo menos 1 time precisa continuar ativo na conta.")
+    }
+    return {
+      quote: quoteRenewalCycle(option, account, new Date(), keptUserIds, {
+        keptTeamIds,
+        addedTeamNames: normalizedAddedTeamNames,
+      }),
+      addedTeamNames: normalizedAddedTeamNames,
+    }
   }
 
-  async createPixPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[] }) {
+  async createPixPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+  }) {
     return this.startPayment({ ...input, method: "PIX" })
   }
 
-  async createCardPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; cardToken: string; installments: number }) {
+  async createCardPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    cardToken: string
+    installments: number
+  }) {
     if (!input.cardToken.startsWith("ctok_")) throw new Error("Token de cartão inválido")
     await assertBillingTypeAllowed("CREDIT_CARD")
     return this.startPayment({ ...input, method: "CARD" })
   }
 
-  private async startPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; method: "PIX" | "CARD"; cardToken?: string; installments?: number }) {
+  private async startPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    method: "PIX" | "CARD"
+    cardToken?: string
+    installments?: number
+  }) {
     // Resolve a conta antes de qualquer consulta: a chave é do cliente e não pode revelar
     // nem devolver o pagamento (e o PIX) de outra conta.
     const account = await billingGracePaymentRepository.findAccountContext(input.supabaseId)
@@ -114,8 +168,15 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     })
 
     if (account.hasPermanentSubscription) throw new Error("Assinatura vitalícia não tem renovação")
-    const quote = await this.quoteCycle(account, input.cycle, input.keptUserIds)
+    const { quote, addedTeamNames } = await this.quoteCycle({
+      account,
+      cycle: input.cycle,
+      keptUserIds: input.keptUserIds,
+      keptTeamIds: input.keptTeamIds,
+      addedTeamNames: input.addedTeamNames,
+    })
     const revokedProfileIds = resolveRevokedUserIds(quote, account, input.keptUserIds)
+    const revokedTeamIds = resolveRevokedTeamIds(account, input.keptTeamIds)
     if (input.method === "CARD" && (input.installments ?? 1) > quote.maxInstallments) {
       throw new Error("Parcelamento indisponível para este prazo")
     }
@@ -131,6 +192,8 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       subscriptionId: account.subscriptionId,
       cycle: quote.cycle,
       revokedProfileIds,
+      revokedTeamIds,
+      addedTeamNames,
       amountCents,
       effectivePriceCents: amountCents,
       provider: selected.provider,
@@ -165,7 +228,16 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       now: new Date(),
       attemptNumber: 1,
       idempotencyKey: providerIdempotencyKey,
-      requestFingerprint: JSON.stringify({ amountCents, method: input.method, cycle: quote.cycle, revokedProfileIds, accountId: account.accountId, installments: input.installments ?? 1 }),
+      requestFingerprint: JSON.stringify({
+        amountCents,
+        method: input.method,
+        cycle: quote.cycle,
+        revokedProfileIds,
+        revokedTeamIds,
+        addedTeamNames,
+        accountId: account.accountId,
+        installments: input.installments ?? 1,
+      }),
       provider: selected.provider,
       environment: selected.environment,
       externalAccountContext: selected.externalAccountContext,

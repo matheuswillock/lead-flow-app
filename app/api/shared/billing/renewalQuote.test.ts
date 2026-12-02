@@ -5,6 +5,7 @@ import {
   quoteRenewalCycle,
   resolveActiveTeamAfterRevoke,
   resolveRenewedPeriod,
+  resolveRevokedTeamIds,
   resolveRevokedUserIds,
   type RenewalAccount,
 } from "./renewalQuote"
@@ -41,7 +42,10 @@ function account(overrides: Partial<RenewalAccount> = {}): RenewalAccount {
       { id: "u-ana", name: "Ana Souza", email: "ana@corretora.com.br", role: "operator" },
       { id: "u-caio", name: "Caio Lima", email: "caio@corretora.com.br", role: "manager" },
     ],
-    teams: [{ name: "Corretora Exemplo" }, { name: "Time Saúde" }],
+    teams: [
+      { id: "t-1", name: "Corretora Exemplo" },
+      { id: "t-2", name: "Time Saúde" },
+    ],
     hasManualUnlimitedUsers: false,
     currentCycle: "monthly",
     currentDueDate: new Date("2026-11-01T03:00:00.000Z"),
@@ -54,7 +58,7 @@ describe("quoteRenewalCycle", () => {
     const quote = quoteRenewalCycle(monthly, account(), NOW)
 
     expect(quote.billedUsers.map((user) => user.email)).toEqual(["ana@corretora.com.br", "caio@corretora.com.br"])
-    expect(quote.billedTeams).toEqual([{ name: "Time Saúde" }])
+    expect(quote.billedTeams).toEqual([{ id: "t-2", name: "Time Saúde" }])
     expect(quote.extraUsersTotal).toBe(39.8)
     expect(quote.extraTeamsTotal).toBe(29.9)
     expect(quote.pixTotal).toBe(129.6)
@@ -178,5 +182,31 @@ describe("resolveRenewedPeriod", () => {
 describe("addMonths", () => {
   it("preserva o fim do mês", () => {
     expect(addMonths(new Date("2026-01-31T03:00:00.000Z"), 1).toISOString()).toBe("2026-02-28T03:00:00.000Z")
+  })
+})
+
+describe("reavaliação de times na renovação", () => {
+  it("reduz o custo quando o master tinha 2 times e mantém apenas 1", () => {
+    const quote = quoteRenewalCycle(monthly, account(), NOW, undefined, { keptTeamIds: ["t-1"] })
+
+    expect(quote.accountTeams).toHaveLength(2)
+    expect(quote.billedTeams).toEqual([])
+    expect(quote.extraTeamsTotal).toBe(0)
+    expect(quote.pixTotal).toBe(99.7)
+    expect(resolveRevokedTeamIds(account(), ["t-1"])).toEqual(["t-2"])
+  })
+
+  it("permite adicionar mais de 1 novo time e cobra os adicionais além do incluído", () => {
+    const quote = quoteRenewalCycle(
+      monthly,
+      account({ teams: [{ id: "t-1", name: "Corretora Exemplo" }] }),
+      NOW,
+      undefined,
+      { keptTeamIds: ["t-1"], addedTeamNames: ["Time Sul", "Time Norte"] },
+    )
+
+    expect(quote.billedTeams).toEqual([{ name: "Time Sul" }, { name: "Time Norte" }])
+    expect(quote.extraTeamsTotal).toBe(59.8)
+    expect(quote.pixTotal).toBe(159.5)
   })
 })

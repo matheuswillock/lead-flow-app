@@ -35,7 +35,7 @@ const accountA: Account = {
   hasManualUnlimitedUsers: false,
   currentCycle: "monthly",
   currentDueDate: new Date("2026-11-01T03:00:00.000Z"),
-  teams: [{ name: "Time A" }],
+  teams: [{ id: "team-a", name: "Time A" }],
   extraUsers: [
     { id: "u-ana", name: "Ana", email: "ana@example.com", role: "operator" },
     { id: "u-bia", name: "Bia", email: "bia@example.com", role: "manager" },
@@ -246,5 +246,49 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
     const quote = await newService().getQuote("sb-a")
 
     expect(quote.currentCycle).toBe("annual")
+  })
+
+  it("permite desativar time existente para reduzir custo e adicionar múltiplos novos times", async () => {
+    findAccountContext.mockResolvedValueOnce({
+      ...accountA,
+      teams: [{ id: "team-a", name: "Time A" }, { id: "team-b", name: "Time B" }],
+    })
+
+    await newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-teams-1",
+      cycle: "monthly",
+      keptUserIds: [],
+      keptTeamIds: ["team-a"],
+      addedTeamNames: ["Time Novo 1", "Time Novo 2"],
+    })
+
+    // 59,90 (plano) + 2 * 29,90 (2 novos times além do incluído) = 119,70 -> 11970 centavos
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      amountCents: 11970,
+      revokedTeamIds: ["team-b"],
+      addedTeamNames: ["Time Novo 1", "Time Novo 2"],
+    }))
+  })
+
+  it("recusa renovação sem nenhum time ativo restante ou com nome de novo time vazio", async () => {
+    await expect(newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-teams-empty",
+      cycle: "monthly",
+      keptTeamIds: [],
+    })).rejects.toThrow("Pelo menos 1 time precisa continuar ativo")
+
+    await expect(newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-teams-blank",
+      cycle: "monthly",
+      addedTeamNames: ["   "],
+    })).rejects.toThrow("Informe o nome de todos os novos times")
+
+    expect(create).not.toHaveBeenCalled()
   })
 })
