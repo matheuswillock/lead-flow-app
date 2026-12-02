@@ -36,7 +36,7 @@ Documentação relacionada: [01-feature.md](./01-feature.md), [spec-frontend.md]
 | --- | --- | --- | --- |
 | `GET` | `/.well-known/oauth-protected-resource` | `Corretor Studio MCP` | Metadata do resource server `/api/mcp` |
 | `GET` | `/.well-known/oauth-authorization-server` | `Corretor Studio MCP` | Metadata OAuth 2.1 do produto |
-| `POST/GET/POST` | `/api/oauth/mcp/{register,authorize,token}` | `Corretor Studio MCP` | DCR, PKCE S256 e emissão/refresh de JWT |
+| `POST/GET/POST` | `/api/oauth/mcp/{register,authorize,token}` | `Corretor Studio MCP` | DCR, PKCE S256 com parâmetro `resource` (RFC 8707) persistido no código/grant e emissão/refresh de JWT com `aud` vinculado ao `resource` |
 | `POST` | `/api/mcp` | `Corretor Studio MCP` | Endpoint Streamable HTTP stateless (`maxDuration = 60`) |
 | `GET/DELETE` | `/api/v1/integrations/mcp` | `Corretor Studio MCP` | Lista e revoga grants do time (auth `getTeamAccess`) |
 | `GET` | `/.well-known/oauth-protected-resource/api/backoffice/mcp` | `Backoffice Studio MCP` | Metadata do resource server `/api/backoffice/mcp` |
@@ -149,9 +149,9 @@ Cobertura completa dos domínios existentes em `app/api/useCases/backoffice*` e 
 ### Novos models Prisma
 
 - `McpOAuthClient` (`@@map("corretor_studio_mcp_oauth_clients")`): `id`, `clientId` (unique), `clientSecret?`, `name`, `targetAudience` (`"studio"` | `"backoffice"`), `redirectUris[]`, `createdAt`, `updatedAt`.
-- `TeamMcpOAuthGrant` (`@@map("corretor_studio_team_mcp_oauth_grants")`): `id`, `teamId`, `profileId`, `clientId`, `scopes[]`, `refreshTokenHash?`, `revokedAt?`, `lastUsedAt?`, `createdAt`, `updatedAt`.
-- `BackofficeMcpOAuthGrant` (`@@map("corretor_studio_backoffice_mcp_oauth_grants")`): `id`, `profileId`, `clientId`, `scopes[]`, `refreshTokenHash?`, `revokedAt?`, `lastUsedAt?`, `createdAt`, `updatedAt` (unique `[profileId, clientId]`).
-- `McpOAuthAuthorizationCode` (`@@map("corretor_studio_mcp_oauth_codes")`): `id`, `codeHash` (unique), `targetAudience`, `clientId`, `profileId`, `teamId?`, `redirectUri`, `codeChallenge`, `scopes[]`, `expiresAt`, `consumedAt?`, `createdAt`.
+- `TeamMcpOAuthGrant` (`@@map("corretor_studio_team_mcp_oauth_grants")`): `id`, `teamId`, `profileId`, `clientId`, `resource?`, `scopes[]`, `refreshTokenHash?`, `revokedAt?`, `lastUsedAt?`, `createdAt`, `updatedAt`.
+- `BackofficeMcpOAuthGrant` (`@@map("corretor_studio_backoffice_mcp_oauth_grants")`): `id`, `profileId`, `clientId`, `resource?`, `scopes[]`, `refreshTokenHash?`, `revokedAt?`, `lastUsedAt?`, `createdAt`, `updatedAt` (unique `[profileId, clientId]`).
+- `McpOAuthAuthorizationCode` (`@@map("corretor_studio_mcp_oauth_codes")`): `id`, `codeHash` (unique), `targetAudience`, `clientId`, `profileId`, `teamId?`, `redirectUri`, `resource?`, `codeChallenge`, `scopes[]`, `expiresAt`, `consumedAt?`, `createdAt`.
 
 ### Variáveis de ambiente
 

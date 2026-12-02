@@ -3517,6 +3517,7 @@ model TeamMcpOAuthGrant {
   teamId           String    @db.Uuid
   profileId        String    @db.Uuid
   clientId         String    @db.Text
+  resource         String?   @db.Text
   scopes           String[]  @db.Text
   refreshTokenHash String?   @db.Text
   revokedAt        DateTime? @db.Timestamptz(6)
@@ -3542,6 +3543,7 @@ model McpOAuthAuthorizationCode {
   profileId     String    @db.Uuid
   teamId        String    @db.Uuid
   redirectUri   String    @db.Text
+  resource      String?   @db.Text
   codeChallenge String    @db.Text
   scopes        String[]  @db.Text
   expiresAt     DateTime  @db.Timestamptz(6)

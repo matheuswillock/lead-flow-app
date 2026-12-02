@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
       clientId: params.client_id ?? "",
       redirectUri: params.redirect_uri ?? "",
       codeVerifier: params.code_verifier ?? "",
+      resource: params.resource,
     })
 
     if (!output.isValid) {
@@ -55,6 +56,7 @@ export async function POST(request: NextRequest) {
     const output = await mcpOAuthUseCase.exchangeRefreshToken({
       refreshToken: params.refresh_token ?? "",
       clientId: params.client_id,
+      resource: params.resource,
     })
 
     if (!output.isValid) {

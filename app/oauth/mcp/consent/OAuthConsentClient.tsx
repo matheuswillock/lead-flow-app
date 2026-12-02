@@ -44,6 +44,7 @@ export function OAuthConsentClient() {
   const codeChallengeMethod = searchParams.get("code_challenge_method") ?? ""
   const state = searchParams.get("state") ?? ""
   const scope = searchParams.get("scope") ?? ""
+  const resource = searchParams.get("resource") ?? ""
 
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -118,6 +119,7 @@ export function OAuthConsentClient() {
           codeChallenge,
           codeChallengeMethod,
           scope,
+          resource: resource || undefined,
         }),
       })
 

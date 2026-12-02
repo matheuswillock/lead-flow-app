@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
   const codeChallengeMethod = searchParams.get("code_challenge_method") ?? ""
   const state = searchParams.get("state") ?? ""
   const scope = searchParams.get("scope") ?? ""
+  const resource = searchParams.get("resource") ?? ""
 
   const output = await mcpOAuthUseCase.validateAuthorizeParams({
     clientId,
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
     codeChallengeMethod,
     state,
     scope,
+    resource: resource || undefined,
   })
 
   if (!output.isValid) {
@@ -39,6 +41,7 @@ export async function GET(request: NextRequest) {
   consentUrl.searchParams.set("code_challenge_method", codeChallengeMethod)
   if (state) consentUrl.searchParams.set("state", state)
   if (scope) consentUrl.searchParams.set("scope", scope)
+  if (resource) consentUrl.searchParams.set("resource", resource)
 
   return NextResponse.redirect(consentUrl)
 }

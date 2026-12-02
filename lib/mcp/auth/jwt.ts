@@ -10,6 +10,7 @@ export type McpJwtPayload = {
   client_id: string
   scope: string
   grant_id: string
+  resource?: string
 }
 
 function getJwtSecretBytes(): Uint8Array {
@@ -28,8 +29,26 @@ export function getMcpOAuthIssuer(): string {
   return issuer.replace(/\/+$/, "")
 }
 
+export function getExpectedMcpResourceUrl(): string {
+  return `${getMcpOAuthIssuer()}/api/mcp`
+}
+
+export function normalizeMcpResource(resource?: string | null): string | null {
+  if (!resource) return null
+  const trimmed = resource.trim()
+  if (!trimmed) return null
+  return trimmed.replace(/\/+$/, "")
+}
+
+export function isValidMcpResource(resource?: string | null): boolean {
+  const normalized = normalizeMcpResource(resource)
+  if (!normalized) return false
+  return normalized === getExpectedMcpResourceUrl()
+}
+
 export async function signMcpAccessToken(payload: McpJwtPayload): Promise<string> {
   const issuer = getMcpOAuthIssuer()
+  const audience = normalizeMcpResource(payload.resource) ?? getExpectedMcpResourceUrl()
   return new SignJWT({
     team_id: payload.team_id,
     client_id: payload.client_id,
@@ -39,7 +58,7 @@ export async function signMcpAccessToken(payload: McpJwtPayload): Promise<string
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.sub)
     .setIssuer(issuer)
-    .setAudience(`${issuer}/api/mcp`)
+    .setAudience(audience)
     .setIssuedAt()
     .setExpirationTime(`${MCP_ACCESS_TOKEN_TTL_SECONDS}s`)
     .sign(getJwtSecretBytes())

@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
     codeChallenge?: string
     codeChallengeMethod?: string
     scope?: string
+    resource?: string
   }
 
   try {
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
     codeChallenge: body.codeChallenge ?? "",
     codeChallengeMethod: body.codeChallengeMethod ?? "",
     scope: body.scope,
+    resource: body.resource,
   })
 
   if (!output.isValid) {

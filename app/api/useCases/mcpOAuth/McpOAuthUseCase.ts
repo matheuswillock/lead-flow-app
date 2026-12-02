@@ -2,9 +2,12 @@ import type { IMcpOAuthRepository } from "@/app/api/infra/data/repositories/mcpO
 import { mcpOAuthRepository } from "@/app/api/infra/data/repositories/mcpOAuth/McpOAuthRepository"
 import {
   generateOpaqueToken,
+  getExpectedMcpResourceUrl,
   hashOpaqueToken,
+  isValidMcpResource,
   MCP_ACCESS_TOKEN_TTL_SECONDS,
   MCP_AUTH_CODE_TTL_MS,
+  normalizeMcpResource,
   signMcpAccessToken,
   verifyPkceS256,
 } from "@/lib/mcp/auth/jwt"
@@ -77,12 +80,16 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
     codeChallengeMethod: string
     state?: string
     scope?: string
+    resource?: string
   }): Promise<Output> {
     if (input.responseType !== "code") {
       return new Output(false, [], ["response_type deve ser 'code'."], null)
     }
     if (input.codeChallengeMethod !== "S256" || !input.codeChallenge) {
       return new Output(false, [], ["PKCE S256 (code_challenge e code_challenge_method=S256) é obrigatório."], null)
+    }
+    if (input.resource && !isValidMcpResource(input.resource)) {
+      return new Output(false, [], ["Parâmetro resource inválido para este servidor MCP."], null)
     }
 
     const client = await this.repo.findClientByClientId(input.clientId)
@@ -136,6 +143,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
     codeChallenge: string
     codeChallengeMethod: string
     scope?: string
+    resource?: string
   }): Promise<Output> {
     const validation = await this.validateAuthorizeParams({
       clientId: input.clientId,
@@ -144,6 +152,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       codeChallenge: input.codeChallenge,
       codeChallengeMethod: input.codeChallengeMethod,
       scope: input.scope,
+      resource: input.resource,
     })
 
     if (!validation.isValid) {
@@ -157,6 +166,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
 
     const rawCode = generateOpaqueToken(32)
     const scopes = parseMcpScopes(input.scope)
+    const resolvedResource = normalizeMcpResource(input.resource) ?? getExpectedMcpResourceUrl()
 
     await this.repo.createAuthorizationCode({
       codeHash: hashOpaqueToken(rawCode),
@@ -164,6 +174,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       profileId,
       teamId: input.teamId,
       redirectUri: input.redirectUri,
+      resource: resolvedResource,
       codeChallenge: input.codeChallenge,
       scopes,
       expiresAt: new Date(Date.now() + MCP_AUTH_CODE_TTL_MS),
@@ -177,6 +188,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
     clientId: string
     redirectUri: string
     codeVerifier: string
+    resource?: string
   }): Promise<Output> {
     const codeRecord = await this.repo.consumeAuthorizationCode(hashOpaqueToken(input.code))
     if (!codeRecord) {
@@ -185,6 +197,15 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
 
     if (codeRecord.clientId !== input.clientId || codeRecord.redirectUri !== input.redirectUri) {
       return new Output(false, [], ["client_id ou redirect_uri não confere com a autorização."], null)
+    }
+
+    const expectedResource = normalizeMcpResource(codeRecord.resource) ?? getExpectedMcpResourceUrl()
+    const requestedResource = normalizeMcpResource(input.resource)
+    if (requestedResource && requestedResource !== expectedResource) {
+      return new Output(false, [], ["Parâmetro resource não confere com o recurso autorizado."], null)
+    }
+    if (!isValidMcpResource(expectedResource)) {
+      return new Output(false, [], ["Parâmetro resource inválido para este servidor MCP."], null)
     }
 
     if (!verifyPkceS256(input.codeVerifier, codeRecord.codeChallenge)) {
@@ -196,6 +217,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       teamId: codeRecord.teamId,
       profileId: codeRecord.profileId,
       clientId: codeRecord.clientId,
+      resource: expectedResource,
       scopes: codeRecord.scopes,
       refreshTokenHash: hashOpaqueToken(rawRefreshToken),
     })
@@ -207,6 +229,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       client_id: grant.clientId,
       scope: scopeString,
       grant_id: grant.id,
+      resource: expectedResource,
     })
 
     return new Output(true, [], [], {
@@ -221,6 +244,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
   async exchangeRefreshToken(input: {
     refreshToken: string
     clientId?: string
+    resource?: string
   }): Promise<Output> {
     const grant = await this.repo.findActiveGrantByRefreshTokenHash(
       hashOpaqueToken(input.refreshToken)
@@ -233,6 +257,15 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       return new Output(false, [], ["client_id não confere com o refresh token."], null)
     }
 
+    const expectedResource = normalizeMcpResource(grant.resource) ?? getExpectedMcpResourceUrl()
+    const requestedResource = normalizeMcpResource(input.resource)
+    if (requestedResource && requestedResource !== expectedResource) {
+      return new Output(false, [], ["Parâmetro resource não confere com o recurso autorizado."], null)
+    }
+    if (!isValidMcpResource(expectedResource)) {
+      return new Output(false, [], ["Parâmetro resource inválido para este servidor MCP."], null)
+    }
+
     const nextRefreshToken = generateOpaqueToken(32)
     await this.repo.rotateGrantRefreshToken(grant.id, hashOpaqueToken(nextRefreshToken))
 
@@ -243,6 +276,7 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       client_id: grant.clientId,
       scope: scopeString,
       grant_id: grant.id,
+      resource: expectedResource,
     })
 
     return new Output(true, [], [], {

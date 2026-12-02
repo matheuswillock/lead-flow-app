@@ -13,6 +13,7 @@ export type TeamMcpOAuthGrantRecord = {
   teamId: string
   profileId: string
   clientId: string
+  resource: string | null
   scopes: string[]
   refreshTokenHash: string | null
   revokedAt: Date | null
@@ -30,6 +31,7 @@ export type McpOAuthAuthorizationCodeRecord = {
   profileId: string
   teamId: string
   redirectUri: string
+  resource: string | null
   codeChallenge: string
   scopes: string[]
   expiresAt: Date
@@ -80,6 +82,7 @@ export interface IMcpOAuthRepository {
     profileId: string
     teamId: string
     redirectUri: string
+    resource: string | null
     codeChallenge: string
     scopes: string[]
     expiresAt: Date
@@ -91,6 +94,7 @@ export interface IMcpOAuthRepository {
     teamId: string
     profileId: string
     clientId: string
+    resource: string | null
     scopes: string[]
     refreshTokenHash: string
   }): Promise<TeamMcpOAuthGrantRecord>

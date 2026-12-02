@@ -14,6 +14,7 @@ export interface IMcpOAuthUseCase {
     codeChallengeMethod: string
     state?: string
     scope?: string
+    resource?: string
   }): Promise<Output>
 
   getConsentContext(input: {
@@ -31,6 +32,7 @@ export interface IMcpOAuthUseCase {
     codeChallenge: string
     codeChallengeMethod: string
     scope?: string
+    resource?: string
   }): Promise<Output>
 
   exchangeAuthorizationCode(input: {
@@ -38,11 +40,13 @@ export interface IMcpOAuthUseCase {
     clientId: string
     redirectUri: string
     codeVerifier: string
+    resource?: string
   }): Promise<Output>
 
   exchangeRefreshToken(input: {
     refreshToken: string
     clientId?: string
+    resource?: string
   }): Promise<Output>
 
   listTeamGrants(teamId: string): Promise<Output>

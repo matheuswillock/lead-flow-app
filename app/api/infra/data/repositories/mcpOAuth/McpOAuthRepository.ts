@@ -50,6 +50,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     profileId: string
     teamId: string
     redirectUri: string
+    resource: string | null
     codeChallenge: string
     scopes: string[]
     expiresAt: Date
@@ -61,6 +62,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         profileId: input.profileId,
         teamId: input.teamId,
         redirectUri: input.redirectUri,
+        resource: input.resource,
         codeChallenge: input.codeChallenge,
         scopes: input.scopes,
         expiresAt: input.expiresAt,
@@ -78,6 +80,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         profileId: true,
         teamId: true,
         redirectUri: true,
+        resource: true,
         codeChallenge: true,
         scopes: true,
         expiresAt: true,
@@ -105,6 +108,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     teamId: string
     profileId: string
     clientId: string
+    resource: string | null
     scopes: string[]
     refreshTokenHash: string
   }): Promise<TeamMcpOAuthGrantRecord> {
@@ -120,10 +124,12 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: input.teamId,
         profileId: input.profileId,
         clientId: input.clientId,
+        resource: input.resource,
         scopes: input.scopes,
         refreshTokenHash: input.refreshTokenHash,
       },
       update: {
+        resource: input.resource,
         scopes: input.scopes,
         refreshTokenHash: input.refreshTokenHash,
         revokedAt: null,
@@ -133,6 +139,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: true,
         profileId: true,
         clientId: true,
+        resource: true,
         scopes: true,
         refreshTokenHash: true,
         revokedAt: true,
@@ -155,6 +162,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: true,
         profileId: true,
         clientId: true,
+        resource: true,
         scopes: true,
         refreshTokenHash: true,
         revokedAt: true,
@@ -188,6 +196,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: true,
         profileId: true,
         clientId: true,
+        resource: true,
         scopes: true,
         refreshTokenHash: true,
         revokedAt: true,
@@ -245,6 +254,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: grant.teamId,
         profileId: grant.profileId,
         clientId: grant.clientId,
+        resource: grant.resource,
         scopes: grant.scopes,
         refreshTokenHash: grant.refreshTokenHash,
         revokedAt: grant.revokedAt,
@@ -279,6 +289,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         teamId: true,
         profileId: true,
         clientId: true,
+        resource: true,
         scopes: true,
         refreshTokenHash: true,
         revokedAt: true,
@@ -298,6 +309,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       teamId: row.teamId,
       profileId: row.profileId,
       clientId: row.clientId,
+      resource: row.resource,
       scopes: row.scopes,
       refreshTokenHash: null,
       revokedAt: row.revokedAt,

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { beforeAll, describe, expect, it } from "bun:test"
 import {
   hashOpaqueToken,
+  isValidMcpResource,
   signMcpAccessToken,
   verifyMcpAccessToken,
   verifyPkceS256,
@@ -48,5 +49,22 @@ describe("lib/mcp/auth/jwt", () => {
   it("produces deterministic sha256 hex hashes for opaque tokens", () => {
     expect(hashOpaqueToken("abc")).toBe(hashOpaqueToken("abc"))
     expect(hashOpaqueToken("abc")).not.toBe(hashOpaqueToken("abcd"))
+  })
+
+  it("validates and binds resource as JWT audience", async () => {
+    expect(isValidMcpResource("http://localhost:3000/api/mcp")).toBe(true)
+    expect(isValidMcpResource("http://localhost:3000/api/mcp/")).toBe(true)
+    expect(isValidMcpResource("https://evil.example.com/api/mcp")).toBe(false)
+
+    const tokenForOtherResource = await signMcpAccessToken({
+      sub: "profile-1",
+      team_id: "team-1",
+      client_id: "client-1",
+      scope: "leads:read",
+      grant_id: "grant-1",
+      resource: "https://other.example.com/api/mcp",
+    })
+
+    expect(await verifyMcpAccessToken(tokenForOtherResource)).toBeNull()
   })
 })
