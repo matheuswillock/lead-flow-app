@@ -28,6 +28,8 @@ const savedState = { lives: [2, 0, 0, 0, 0, 0, 0, 0, 0, 0], uf: "SP", filters: E
 const savedDetail = {
   id: "q1",
   nome: "Cotação da família",
+  leadId: null,
+  lead: null,
   state: savedState,
   resumo: { min: 1234.5, nops: 2, vidas: 2 },
   createdAt: "2026-11-01T10:00:00.000Z",
@@ -69,6 +71,7 @@ function makeService() {
       throw new Error("não esperado");
     },
     searchProviders: async () => [],
+    searchLeads: async () => [],
   };
   return { service, calls };
 }

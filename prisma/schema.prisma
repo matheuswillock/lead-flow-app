@@ -1580,6 +1580,7 @@ model PlanQuote {
   id             String           @id @default(uuid()) @db.Uuid
   teamId         String           @db.Uuid
   ownerProfileId String           @db.Uuid
+  leadId         String?          @db.Uuid
   nome           String           @db.Text
   state          Json
   resumo         Json?
@@ -1587,9 +1588,11 @@ model PlanQuote {
   updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
   team           Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   owner          Profile          @relation("PlanQuoteOwner", fields: [ownerProfileId], references: [id], onDelete: Cascade)
+  lead           Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
   shares         PlanQuoteShare[]
 
   @@index([teamId, ownerProfileId])
+  @@index([teamId, leadId])
   @@map("corretor_studio_plan_quotes")
 }
 
@@ -2788,6 +2791,7 @@ model Lead {
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
   documentRequests LeadDocumentRequest[]
+  planQuotes       PlanQuote[]
 
   // Unicidade por tenant (e-mail e CNPJ) NÃO é modelada aqui: vive em índices únicos
   // PARCIAIS escritos à mão (supabase/migrations/*_lead-partial-unique-email-cnpj.sql),
