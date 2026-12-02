@@ -328,3 +328,11 @@ test("conta ativa ou em carência abre as telas de criar e editar normalmente", 
     currentHasAccess = () => false
   }
 })
+
+test("somente leitura já na rota do CRM sem slug crm não entra em loop de redirecionamento", () => {
+  currentHasAccess = () => false
+  const markup = renderReadOnlyGate({ pathname: "/conta-1/crm", isBillingOwner: false })
+
+  expect(markup).not.toContain("read-only-redirect")
+  expect(markup).toContain("Seu acesso está pausado")
+})
