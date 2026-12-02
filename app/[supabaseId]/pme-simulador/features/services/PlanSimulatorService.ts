@@ -1,6 +1,6 @@
 import type { Output } from "@/lib/output";
 import { API_CLIENT_BASE } from "@/lib/route-map";
-import type { PlanDetail, ProviderHit, QuoteDetail, QuoteListItem, QuoteState, SimulationResponse } from "../context/PlanSimulatorTypes";
+import type { PlanDetail, ProviderHit, QuoteDetail, QuoteLeadSummary, QuoteListItem, QuoteState, SimulationResponse } from "../context/PlanSimulatorTypes";
 import type { IPlanSimulatorService, PlanSimulatorHeaders } from "./IPlanSimulatorService";
 
 const BASE = `${API_CLIENT_BASE}/plan-simulator`;
@@ -30,10 +30,10 @@ class PlanSimulatorService implements IPlanSimulatorService {
   getQuote(h: PlanSimulatorHeaders, id: string) {
     return call<QuoteDetail>(h, `/quotes/${id}`);
   }
-  createQuote(h: PlanSimulatorHeaders, nome: string, state: QuoteState) {
-    return call<QuoteDetail>(h, "/quotes", { method: "POST", body: { nome, state } });
+  createQuote(h: PlanSimulatorHeaders, nome: string, state: QuoteState, leadId?: string | null) {
+    return call<QuoteDetail>(h, "/quotes", { method: "POST", body: { nome, state, ...(leadId !== undefined ? { leadId } : {}) } });
   }
-  updateQuote(h: PlanSimulatorHeaders, id: string, data: { nome?: string; state?: QuoteState }) {
+  updateQuote(h: PlanSimulatorHeaders, id: string, data: { nome?: string; state?: QuoteState; leadId?: string | null }) {
     return call<QuoteDetail>(h, `/quotes/${id}`, { method: "PATCH", body: data });
   }
   duplicateQuote(h: PlanSimulatorHeaders, id: string) {
@@ -55,6 +55,33 @@ class PlanSimulatorService implements IPlanSimulatorService {
     const params = new URLSearchParams({ q });
     if (uf) params.set("uf", uf);
     return call<ProviderHit[]>(h, `/providers?${params.toString()}`);
+  }
+  async searchLeads(h: PlanSimulatorHeaders, search: string): Promise<QuoteLeadSummary[]> {
+    const params = new URLSearchParams({ role: "manager", teamId: h.teamId, search: search.trim(), limit: "10" });
+    const response = await fetch(`${API_CLIENT_BASE}/leads?${params.toString()}`, {
+      headers: {
+        "x-supabase-user-id": h.supabaseId,
+        "x-team-id": h.teamId,
+      },
+      cache: "no-store",
+    });
+    const output = (await response.json().catch(() => null)) as Output | null;
+    if (!response.ok || !output?.isValid) {
+      throw new Error(output?.errorMessages?.[0] ?? "Não foi possível buscar leads.");
+    }
+    const raw = output.result as unknown;
+    const rows = Array.isArray(raw) ? raw : Array.isArray((raw as { leads?: unknown[] } | null)?.leads) ? (raw as { leads: unknown[] }).leads : [];
+    return rows.map((row) => {
+      const lead = row as Record<string, unknown>;
+      return {
+        id: String(lead.id ?? ""),
+        name: String(lead.name ?? ""),
+        phone: typeof lead.phone === "string" ? lead.phone : null,
+        email: typeof lead.email === "string" ? lead.email : null,
+        cnpj: typeof lead.cnpj === "string" ? lead.cnpj : null,
+        leadCode: String(lead.leadCode ?? ""),
+      };
+    });
   }
 }
 

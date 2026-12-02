@@ -61,6 +61,9 @@ export function QuotesHome() {
         ) : (
           list.map((q) => {
             const uf = UF_OPTIONS.find((u) => u.uf === q.uf)?.nome ?? "Estado não escolhido";
+            const leadMeta = q.lead
+              ? [q.lead.phone, q.lead.email, q.lead.cnpj].filter(Boolean).join(" · ")
+              : "";
             return (
               <div key={q.id} className="qrow">
                 <button type="button" className="qopen" onClick={() => void ctx.openQuote(q.id)}>
@@ -70,6 +73,14 @@ export function QuotesHome() {
                     {q.selecionados ? <> · <b style={{ color: "var(--accent-ink)", fontWeight: 500 }}>{q.selecionados} {q.selecionados === 1 ? "plano" : "planos"} na proposta</b></> : null}
                     {" · atualizada em "}{fmtDate(q.updatedAt)}
                   </span>
+                  {q.lead ? (
+                    <span className="qlead">
+                      <b>Cliente: {q.lead.name}</b>
+                      {leadMeta ? ` · ${leadMeta}` : ""}
+                    </span>
+                  ) : (
+                    <span className="qlead empty-lead">Sem cliente vinculado</span>
+                  )}
                 </button>
                 <div className="qpr">
                   {q.resumo && q.resumo.min != null ? (
