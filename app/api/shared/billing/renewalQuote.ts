@@ -5,6 +5,8 @@ import type { SelfCheckoutCycle, SelfCheckoutCycleOption } from "@/lib/self-chec
  * manager (o manager é cobrado como usuário comum).
  */
 export type RenewalBilledUser = { id: string; name: string; email: string; role: string }
+/** Novo usuário adicional incluído na renovação de planos não anuais. */
+export type RenewalAddedUserInput = { name: string; email: string; role: "operator" | "manager" }
 /** Time ativo na conta do master. */
 export type RenewalAccountTeam = { id: string; name: string }
 /** Time cobrado como adicional (todos os times mantidos ou adicionados, exceto o incluído no plano). */
@@ -15,6 +17,8 @@ export type RenewalTeamSelection = {
   keptTeamIds?: readonly string[]
   /** Novos times que o master adiciona na renovação. */
   addedTeamNames?: readonly string[]
+  /** Novos usuários adicionais incluídos na renovação (ignorados quando há ilimitado). */
+  addedUsers?: readonly RenewalAddedUserInput[]
 }
 
 export type RenewalAccount = {
@@ -91,7 +95,16 @@ export function quoteRenewalCycle(
 ): RenewalCycleQuote {
   const unlimitedUsers = option.cycle === "annual" || account.hasManualUnlimitedUsers
   const kept = keptUserIds ? new Set(keptUserIds) : null
-  const billedUsers = unlimitedUsers ? [] : account.extraUsers.filter((user) => !kept || kept.has(user.id))
+  const keptBilledUsers = unlimitedUsers ? [] : account.extraUsers.filter((user) => !kept || kept.has(user.id))
+  const addedBilledUsers: RenewalBilledUser[] = unlimitedUsers
+    ? []
+    : (teamSelection?.addedUsers ?? []).map((user, index) => ({
+        id: `new-user-${index}`,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      }))
+  const billedUsers = [...keptBilledUsers, ...addedBilledUsers]
 
   const keptTeamsSet = teamSelection?.keptTeamIds ? new Set(teamSelection.keptTeamIds) : null
   const keptTeams = account.teams.filter((team) => !keptTeamsSet || keptTeamsSet.has(team.id))

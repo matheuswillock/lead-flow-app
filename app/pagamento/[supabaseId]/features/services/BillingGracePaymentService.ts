@@ -51,7 +51,13 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         idempotencyKey,
         cycle,
         keptUserIds,
-        ...(teamSelection ? { keptTeamIds: teamSelection.keptTeamIds, addedTeamNames: teamSelection.addedTeamNames } : {}),
+        ...(teamSelection
+          ? {
+              keptTeamIds: teamSelection.keptTeamIds,
+              addedTeamNames: teamSelection.addedTeamNames,
+              ...(teamSelection.addedUsers ? { addedUsers: teamSelection.addedUsers } : {}),
+            }
+          : {}),
         termsAccepted: true,
       }),
     })
@@ -73,6 +79,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
           keptUserIds: input.keptUserIds,
           ...(input.keptTeamIds ? { keptTeamIds: input.keptTeamIds } : {}),
           ...(input.addedTeamNames ? { addedTeamNames: input.addedTeamNames } : {}),
+          ...(input.addedUsers ? { addedUsers: input.addedUsers } : {}),
           cardToken: input.cardToken,
           installments: input.installments,
           termsAccepted: true,

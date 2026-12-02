@@ -291,4 +291,30 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
 
     expect(create).not.toHaveBeenCalled()
   })
+
+  it("permite adicionar novos usuários em plano não anual e rejeita e-mail duplicado", async () => {
+    await newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-users-add",
+      cycle: "monthly",
+      keptUserIds: ["u-ana"],
+      addedUsers: [{ name: "Carlos Novo", email: "carlos@example.com", role: "operator" }],
+    })
+
+    // 59,90 (plano) + 2 * 19,90 (u-ana mantida + Carlos Novo) = 99,70 -> 9970 centavos
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      amountCents: 9970,
+      revokedProfileIds: ["u-bia"],
+      addedUsers: [{ name: "Carlos Novo", email: "carlos@example.com", role: "operator" }],
+    }))
+
+    await expect(newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-users-dup",
+      cycle: "monthly",
+      addedUsers: [{ name: "Duplicado", email: "ana@example.com", role: "operator" }],
+    })).rejects.toThrow("já está na conta ou duplicado")
+  })
 })

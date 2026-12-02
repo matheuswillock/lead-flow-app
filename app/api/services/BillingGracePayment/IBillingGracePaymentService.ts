@@ -1,5 +1,5 @@
 import type { BillingGracePayment } from "@prisma/client"
-import type { RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
+import type { RenewalAddedUserInput, RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
 
 /** Renovação: o master escolhe o prazo; cada prazo traz quem e o que está sendo cobrado. */
 export type BillingGracePaymentQuote = {
@@ -30,6 +30,8 @@ export interface IBillingGracePaymentService {
     keptTeamIds?: string[]
     /** Novos times adicionados na renovação. */
     addedTeamNames?: string[]
+    /** Novos usuários adicionais incluídos na renovação (planos não anuais). */
+    addedUsers?: RenewalAddedUserInput[]
   }): Promise<BillingGracePayment>
   createCardPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
@@ -38,6 +40,7 @@ export interface IBillingGracePaymentService {
     keptUserIds?: string[]
     keptTeamIds?: string[]
     addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
     cardToken: string
     installments: number
   }): Promise<BillingGracePayment>

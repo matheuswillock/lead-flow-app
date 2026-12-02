@@ -2186,6 +2186,7 @@ failed failed
     String revoked_profile_ids 
     String revoked_team_ids 
     String added_team_names 
+    Json added_users 
     DateTime created_at 
     DateTime updated_at 
     }

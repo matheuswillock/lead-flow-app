@@ -20,7 +20,11 @@ import { CheckoutTermsNotice } from "@/components/checkout/CheckoutTermsNotice";
 import { isPixExpired } from "@/components/public-checkout/pixExpiry";
 import { Button } from "@/components/ui/button";
 import { useBillingGracePaymentContext } from "../context/BillingGracePaymentContext";
-import type { BillingGracePaymentMethod, BillingGracePaymentQuote } from "../context/BillingGracePaymentTypes";
+import type {
+  BillingGraceAddedUserInput,
+  BillingGracePaymentMethod,
+  BillingGracePaymentQuote,
+} from "../context/BillingGracePaymentTypes";
 import {
   BillingGraceCardAnalysis,
   BillingGraceCardDeclined,
@@ -38,6 +42,7 @@ import {
   revokedTeamsOf,
   revokedUsersOf,
   type AddedRenewalTeamDraft,
+  type AddedRenewalUserDraft,
 } from "./BillingGraceRenewalChoice";
 import {
   BILLING_GRACE_PHASE_LABELS,
@@ -133,10 +138,12 @@ export function BillingGracePaymentContainer() {
   const [chosenCycle, setChosenCycle] = useState<string | null>(null);
   const [cycleToFocus, setCycleToFocus] = useState<string | null>(null);
   const [removedUserIds, setRemovedUserIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [addedUsers, setAddedUsers] = useState<AddedRenewalUserDraft[]>([]);
   const [removedTeamIds, setRemovedTeamIds] = useState<ReadonlySet<string>>(() => new Set());
   const [addedTeams, setAddedTeams] = useState<AddedRenewalTeamDraft[]>([]);
   const [teamValidationError, setTeamValidationError] = useState<string | null>(null);
   const addedTeamSeqRef = useRef(0);
+  const addedUserSeqRef = useRef(0);
 
   useEffect(() => {
     void load();
@@ -159,7 +166,16 @@ export function BillingGracePaymentContainer() {
   const keptUserIds = (cycleQuote?.accountUsers ?? []).map((user) => user.id).filter((id) => !removedUserIds.has(id));
   const keptTeamIds = (cycleQuote?.accountTeams ?? []).map((team) => team.id).filter((id) => !removedTeamIds.has(id));
   const addedTeamNames = addedTeams.map((team) => team.name.trim());
-  const teamSelection = { keptTeamIds: new Set(keptTeamIds), addedTeamNames };
+  const normalizedAddedUsers: BillingGraceAddedUserInput[] = addedUsers.map((user) => ({
+    name: user.name.trim(),
+    email: user.email.trim().toLowerCase(),
+    role: user.role,
+  }));
+  const teamSelection = {
+    keptTeamIds: new Set(keptTeamIds),
+    addedTeamNames,
+    addedUsers: normalizedAddedUsers,
+  };
   const selected = cycleQuote ? applyKeptUsers(cycleQuote, new Set(keptUserIds), teamSelection) : null;
   const revokedUsers = selected ? revokedUsersOf(selected) : [];
   const revokedTeams = selected ? revokedTeamsOf(selected, teamSelection.keptTeamIds) : [];
@@ -200,12 +216,29 @@ export function BillingGracePaymentContainer() {
   if (quote.cycles.length === 0) return <SelfCheckoutUnavailable />;
 
   const toggleUser = (userId: string, kept: boolean) => {
+    setTeamValidationError(null);
     setRemovedUserIds((current) => {
       const next = new Set(current);
       if (kept) next.delete(userId);
       else next.add(userId);
       return next;
     });
+  };
+  const addUser = () => {
+    setTeamValidationError(null);
+    addedUserSeqRef.current += 1;
+    setAddedUsers((current) => [
+      ...current,
+      { key: `new-user-${addedUserSeqRef.current}`, name: "", email: "", role: "operator" },
+    ]);
+  };
+  const changeAddedUser = (key: string, patch: Partial<BillingGraceAddedUserInput>) => {
+    setTeamValidationError(null);
+    setAddedUsers((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+  };
+  const removeAddedUser = (key: string) => {
+    setTeamValidationError(null);
+    setAddedUsers((current) => current.filter((item) => item.key !== key));
   };
   const toggleTeam = (teamId: string, kept: boolean) => {
     setTeamValidationError(null);
@@ -229,7 +262,7 @@ export function BillingGracePaymentContainer() {
     setTeamValidationError(null);
     setAddedTeams((current) => current.filter((item) => item.key !== key));
   };
-  const validateTeamsBeforeContinue = () => {
+  const validateSelectionsBeforeContinue = () => {
     if (addedTeamNames.some((name) => name.length === 0)) {
       setTeamValidationError("Informe o nome de todos os novos times antes de continuar.");
       return false;
@@ -237,6 +270,28 @@ export function BillingGracePaymentContainer() {
     if (keptTeamIds.length + addedTeamNames.length < 1) {
       setTeamValidationError("Pelo menos 1 time precisa continuar ativo na conta.");
       return false;
+    }
+    if (selected && !selected.unlimitedUsers) {
+      const seenEmails = new Set<string>(
+        [email, ...(selected.accountUsers.map((u) => u.email))]
+          .filter((value): value is string => Boolean(value))
+          .map((value) => value.trim().toLowerCase()),
+      );
+      for (const user of normalizedAddedUsers) {
+        if (!user.name) {
+          setTeamValidationError("Informe o nome de todos os novos usuários antes de continuar.");
+          return false;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) {
+          setTeamValidationError(`Informe um e-mail válido para ${user.name}.`);
+          return false;
+        }
+        if (seenEmails.has(user.email)) {
+          setTeamValidationError(`O e-mail ${user.email} já está na conta ou duplicado na lista.`);
+          return false;
+        }
+        seenEmails.add(user.email);
+      }
     }
     setTeamValidationError(null);
     return true;
@@ -246,7 +301,7 @@ export function BillingGracePaymentContainer() {
     setRequestedMethod("PIX");
   };
   const goNext = () => {
-    if (!validateTeamsBeforeContinue()) return;
+    if (!validateSelectionsBeforeContinue()) return;
     if (canOpenPaymentPhase(Boolean(selected))) setPhaseIndex(PAYMENT_PHASE);
   };
   const goBack = () => setPhaseIndex(PLAN_PHASE);
@@ -259,9 +314,10 @@ export function BillingGracePaymentContainer() {
       return;
     }
     if (payment || !selected || isBusy) return;
-    if (!validateTeamsBeforeContinue()) return;
+    if (!validateSelectionsBeforeContinue()) return;
     if (!(await confirmation.ensureConfirmed())) return;
-    const teamPayload = { keptTeamIds, addedTeamNames };
+    const effectiveAddedUsers = selected.unlimitedUsers ? [] : normalizedAddedUsers;
+    const teamPayload = { keptTeamIds, addedTeamNames, addedUsers: effectiveAddedUsers };
     if (method === "PIX") {
       await createPayment(cycle, keptUserIds, teamPayload);
       return;
@@ -282,6 +338,7 @@ export function BillingGracePaymentContainer() {
         keptUserIds,
         keptTeamIds,
         addedTeamNames,
+        addedUsers: effectiveAddedUsers,
         cardToken,
         installments,
       });
@@ -308,10 +365,14 @@ export function BillingGracePaymentContainer() {
         <BillingGraceBilledItems
           quote={selected}
           keptUserIds={new Set(keptUserIds)}
+          addedUsers={addedUsers}
           keptTeamIds={new Set(keptTeamIds)}
           addedTeams={addedTeams}
           disabled={isLoading}
           onToggleUser={toggleUser}
+          onAddUser={addUser}
+          onChangeAddedUser={changeAddedUser}
+          onRemoveAddedUser={removeAddedUser}
           onToggleTeam={toggleTeam}
           onAddTeam={addTeam}
           onChangeAddedTeamName={changeAddedTeamName}
@@ -347,7 +408,13 @@ export function BillingGracePaymentContainer() {
           isValidating={false}
           isRegenerating={isLoading}
           onValidate={() => void refreshPayment()}
-          onRegenerate={() => void createPayment(payment.cycle ?? "", keptUserIds, { keptTeamIds, addedTeamNames })}
+          onRegenerate={() =>
+            void createPayment(payment.cycle ?? "", keptUserIds, {
+              keptTeamIds,
+              addedTeamNames,
+              addedUsers: selected?.unlimitedUsers ? [] : normalizedAddedUsers,
+            })
+          }
         />
       );
     }

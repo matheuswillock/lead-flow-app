@@ -3,6 +3,7 @@ import type { BillingGracePayment, Prisma } from "@prisma/client"
 import {
   resolveActiveTeamAfterRevoke,
   resolveRenewedPeriod,
+  type RenewalAddedUserInput,
   type RenewalBilledUser,
 } from "@/app/api/shared/billing/renewalQuote"
 import type {
@@ -82,7 +83,13 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
   }
 
   create(input: CreateBillingGracePaymentInput): Promise<BillingGracePayment> {
-    return prisma.billingGracePayment.create({ data: { ...input, status: "pending" } })
+    return prisma.billingGracePayment.create({
+      data: {
+        ...input,
+        addedUsers: input.addedUsers as Prisma.InputJsonValue,
+        status: "pending",
+      },
+    })
   }
 
   findByIdForAccount(id: string, accountId: string): Promise<BillingGracePayment | null> {
@@ -154,7 +161,11 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
 
       const account = await transaction.profile.findUnique({
         where: { id: payment.accountId },
-        select: { subscriptionNextDueDate: true, functions: true, activeTeamId: true },
+        select: {
+          subscriptionNextDueDate: true,
+          functions: true,
+          activeTeamId: true,
+        },
       })
       const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate: account?.subscriptionNextDueDate ?? null, now })
       const data = {
@@ -177,11 +188,156 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       if (payment.revokedProfileIds.length > 0) {
         await revokeFromAccountTeams(transaction, payment.accountId, payment.revokedProfileIds)
       }
+
+      const addedUsers = parseAddedUsers(payment.addedUsers)
+      if (addedUsers.length > 0) {
+        await createAddedAccountUsers(transaction, {
+          accountId: payment.accountId,
+          addedUsers,
+        })
+      }
+
       return transaction.billingGracePayment.update({
         where: { id },
         data: { status: "completed", completedAt: now },
       })
     })
+  }
+
+  async findPendingRenewalInvites(paymentId: string): Promise<{
+    managerName: string
+    users: Array<{ profileId: string; email: string; name: string; role: "operator" | "manager" }>
+  }> {
+    const payment = await prisma.billingGracePayment.findUnique({
+      where: { id: paymentId },
+      select: { accountId: true, addedUsers: true },
+    })
+    if (!payment) return { managerName: "Corretor Studio", users: [] }
+
+    const addedUsers = parseAddedUsers(payment.addedUsers)
+    if (addedUsers.length === 0) return { managerName: "Corretor Studio", users: [] }
+
+    const master = await prisma.profile.findUnique({
+      where: { id: payment.accountId },
+      select: { fullName: true, email: true },
+    })
+    const emails = addedUsers.map((user) => user.email.trim().toLowerCase())
+    const profiles = await prisma.profile.findMany({
+      where: { email: { in: emails }, supabaseId: null },
+      select: { id: true, email: true },
+    })
+    const profileByEmail = new Map(profiles.map((profile) => [profile.email.toLowerCase(), profile.id]))
+    const users = addedUsers
+      .map((user) => {
+        const email = user.email.trim().toLowerCase()
+        const profileId = profileByEmail.get(email)
+        if (!profileId) return null
+        return { profileId, email, name: user.name.trim(), role: user.role }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+
+    return {
+      managerName: master?.fullName || master?.email || "Corretor Studio",
+      users,
+    }
+  }
+
+  async linkProfileSupabaseId(profileId: string, supabaseId: string): Promise<void> {
+    await prisma.profile.update({
+      where: { id: profileId },
+      data: { supabaseId },
+    })
+  }
+}
+
+function parseAddedUsers(raw: unknown): RenewalAddedUserInput[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((item): item is RenewalAddedUserInput => {
+    if (!item || typeof item !== "object") return false
+    const record = item as Record<string, unknown>
+    return (
+      typeof record.name === "string" &&
+      record.name.trim().length > 0 &&
+      typeof record.email === "string" &&
+      record.email.trim().length > 0 &&
+      (record.role === "operator" || record.role === "manager")
+    )
+  })
+}
+
+/**
+ * Cria (ou vincula) os novos usuários adicionais adicionados na renovação ao time ativo principal
+ * do master. Perfis que ainda não têm `supabaseId` recebem convite por e-mail pela camada de UseCase.
+ */
+async function createAddedAccountUsers(
+  transaction: Prisma.TransactionClient,
+  input: { accountId: string; addedUsers: RenewalAddedUserInput[] },
+): Promise<void> {
+  const master = await transaction.profile.findUnique({
+    where: { id: input.accountId },
+    select: {
+      activeTeamId: true,
+      teamsOwned: {
+        where: { deletedAt: null },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+        take: 1,
+      },
+    },
+  })
+  const activeOwnedTeam = master?.activeTeamId
+    ? await transaction.team.findFirst({
+        where: { id: master.activeTeamId, masterId: input.accountId, deletedAt: null },
+        select: { id: true },
+      })
+    : null
+  const targetTeamId = activeOwnedTeam?.id ?? master?.teamsOwned[0]?.id ?? null
+  if (!targetTeamId) return
+
+  for (const user of input.addedUsers) {
+    const email = user.email.trim().toLowerCase()
+    const name = user.name.trim()
+    let profile = await transaction.profile.findUnique({
+      where: { email },
+      select: { id: true, supabaseId: true },
+    })
+
+    if (!profile) {
+      profile = await transaction.profile.create({
+        data: {
+          email,
+          fullName: name,
+          role: user.role,
+          managerId: input.accountId,
+          activeTeamId: targetTeamId,
+          functions: [],
+        },
+        select: { id: true, supabaseId: true },
+      })
+    } else {
+      await transaction.profile.update({
+        where: { id: profile.id },
+        data: {
+          managerId: input.accountId,
+          ...(profile.supabaseId ? {} : { fullName: name }),
+        },
+      })
+    }
+
+    const existingMembership = await transaction.teamMember.findUnique({
+      where: { teamId_profileId: { teamId: targetTeamId, profileId: profile.id } },
+      select: { id: true },
+    })
+    if (!existingMembership) {
+      await transaction.teamMember.create({
+        data: {
+          teamId: targetTeamId,
+          profileId: profile.id,
+          role: user.role,
+          functions: [],
+        },
+      })
+    }
   }
 }
 

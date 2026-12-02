@@ -210,3 +210,24 @@ describe("reavaliação de times na renovação", () => {
     expect(quote.pixTotal).toBe(159.5)
   })
 })
+
+describe("adição de usuários na renovação", () => {
+  it("cobra novos usuários em planos não anuais e ignora cobrança extra no anual (ilimitado)", () => {
+    const base = account({ teams: [{ id: "t-1", name: "Corretora Exemplo" }], extraUsers: [] })
+    const addedUsers = [
+      { name: "Pedro Novo", email: "pedro@corretora.com.br", role: "operator" as const },
+      { name: "Julia Nova", email: "julia@corretora.com.br", role: "manager" as const },
+    ]
+
+    const monthlyQuote = quoteRenewalCycle(monthly, base, NOW, undefined, { addedUsers })
+    expect(monthlyQuote.billedUsers).toHaveLength(2)
+    expect(monthlyQuote.extraUsersTotal).toBe(39.8)
+    expect(monthlyQuote.pixTotal).toBe(99.7)
+
+    const annualQuote = quoteRenewalCycle(annual, base, NOW, undefined, { addedUsers })
+    expect(annualQuote.unlimitedUsers).toBe(true)
+    expect(annualQuote.billedUsers).toEqual([])
+    expect(annualQuote.extraUsersTotal).toBe(0)
+    expect(annualQuote.pixTotal).toBe(599)
+  })
+})

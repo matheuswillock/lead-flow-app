@@ -15,8 +15,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { BillingGraceCycleQuote } from "../context/BillingGracePaymentTypes";
+import type { BillingGraceAddedUserInput, BillingGraceCycleQuote } from "../context/BillingGracePaymentTypes";
 import { resolveUnlimitedLossNotice, type UnlimitedLossNotice } from "../utils/billingGraceUnlimitedLoss";
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -119,6 +126,10 @@ export type AddedRenewalTeamDraft = {
   name: string
 }
 
+export type AddedRenewalUserDraft = BillingGraceAddedUserInput & {
+  key: string
+}
+
 /**
  * Valores do prazo com os usuários e times escolhidos pelo master. O servidor recalcula o mesmo
  * valor ao gerar a cobrança; aqui é só para a tela acompanhar a escolha.
@@ -126,22 +137,35 @@ export type AddedRenewalTeamDraft = {
 export function applyKeptUsers(
   quote: BillingGraceCycleQuote,
   keptUserIds: ReadonlySet<string>,
-  teamSelection?: { keptTeamIds: ReadonlySet<string>; addedTeamNames: readonly string[] },
+  selection?: {
+    keptTeamIds: ReadonlySet<string>
+    addedTeamNames: readonly string[]
+    addedUsers?: readonly BillingGraceAddedUserInput[]
+  },
 ): BillingGraceCycleQuote {
   const round = (value: number) => Math.round(value * 100) / 100;
 
-  const billedUsers = quote.unlimitedUsers
-    ? quote.billedUsers
+  const keptBilledUsers = quote.unlimitedUsers
+    ? []
     : quote.accountUsers.filter((user) => keptUserIds.has(user.id));
+  const addedBilledUsers = quote.unlimitedUsers
+    ? []
+    : (selection?.addedUsers ?? []).map((user, index) => ({
+        id: `new-user-${index}`,
+        name: user.name.trim() || "Novo usuário",
+        email: user.email.trim(),
+        role: user.role,
+      }));
+  const billedUsers = quote.unlimitedUsers ? quote.billedUsers : [...keptBilledUsers, ...addedBilledUsers];
   // extraUserPrice é o valor mensal do usuário: cobra-se vezes os meses do prazo.
   const extraUsersTotal = quote.unlimitedUsers
     ? quote.extraUsersTotal
     : round(billedUsers.length * quote.extraUserPrice * quote.months);
 
-  const keptTeams = teamSelection
-    ? quote.accountTeams.filter((team) => teamSelection.keptTeamIds.has(team.id))
+  const keptTeams = selection
+    ? quote.accountTeams.filter((team) => selection.keptTeamIds.has(team.id))
     : quote.accountTeams;
-  const addedTeams = (teamSelection?.addedTeamNames ?? []).map((name) => ({ name: name.trim() || "Novo time" }));
+  const addedTeams = (selection?.addedTeamNames ?? []).map((name) => ({ name: name.trim() || "Novo time" }));
   const billedTeams = [...keptTeams, ...addedTeams].slice(1);
   const extraTeamsTotal = round(billedTeams.length * quote.extraTeamPrice);
 
@@ -323,10 +347,14 @@ function BillingGraceUnlimitedLossNotice({ notice, disabled, onKeepUnlimited }: 
 export function BillingGraceBilledItems({
   quote,
   keptUserIds,
+  addedUsers,
   keptTeamIds,
   addedTeams,
   disabled,
   onToggleUser,
+  onAddUser,
+  onChangeAddedUser,
+  onRemoveAddedUser,
   onToggleTeam,
   onAddTeam,
   onChangeAddedTeamName,
@@ -335,10 +363,14 @@ export function BillingGraceBilledItems({
 }: {
   quote: BillingGraceCycleQuote
   keptUserIds: ReadonlySet<string>
+  addedUsers: AddedRenewalUserDraft[]
   keptTeamIds: ReadonlySet<string>
   addedTeams: AddedRenewalTeamDraft[]
   disabled: boolean
   onToggleUser: (userId: string, kept: boolean) => void
+  onAddUser: () => void
+  onChangeAddedUser: (key: string, patch: Partial<BillingGraceAddedUserInput>) => void
+  onRemoveAddedUser: (key: string) => void
   onToggleTeam: (teamId: string, kept: boolean) => void
   onAddTeam: () => void
   onChangeAddedTeamName: (key: string, name: string) => void
@@ -350,6 +382,8 @@ export function BillingGraceBilledItems({
   const includedExistingTeamId = keptTeams[0]?.id ?? null;
   const totalActiveTeamsAfterRenewal = keptTeams.length + addedTeams.length;
   const canUncheckKeptTeam = totalActiveTeamsAfterRenewal > 1;
+  const userPeriodPrice = Math.round(quote.extraUserPrice * quote.months * 100) / 100;
+  const totalUsersAfterRenewal = quote.billedUsers.length;
 
   return (
     <section aria-labelledby="renewal-items-title" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
@@ -377,24 +411,93 @@ export function BillingGraceBilledItems({
             disabled={disabled}
             onKeepUnlimited={onKeepUnlimited}
           />
-          {quote.accountUsers.length > 0 ? (
+          <div className="flex flex-col gap-3">
             <ChargeGroup
               icon={<UserRound className="size-4 text-primary" aria-hidden />}
-              title={`Usuários adicionais (${quote.billedUsers.length} de ${quote.accountUsers.length})`}
+              title={`Usuários adicionais (${totalUsersAfterRenewal})`}
               total={quote.extraUsersTotal}
             >
+              {quote.accountUsers.length === 0 && addedUsers.length === 0 ? (
+                <li className="px-4 py-3 text-sm text-muted-foreground">
+                  Nenhum usuário adicional ativo além do master.
+                </li>
+              ) : null}
               {quote.accountUsers.map((user) => (
                 <KeepUserRow
                   key={user.id}
                   user={user}
-                  price={Math.round(quote.extraUserPrice * quote.months * 100) / 100}
+                  price={userPeriodPrice}
                   kept={keptUserIds.has(user.id)}
                   disabled={disabled}
                   onToggle={(kept) => onToggleUser(user.id, kept)}
                 />
               ))}
+              {addedUsers.map((user, index) => (
+                <li key={user.key} className="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-center">
+                  <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_120px]">
+                    <Input
+                      value={user.name}
+                      disabled={disabled}
+                      onChange={(event) => onChangeAddedUser(user.key, { name: event.target.value })}
+                      placeholder="Nome completo"
+                      aria-label={`Nome do novo usuário ${index + 1}`}
+                      className="h-9"
+                    />
+                    <Input
+                      type="email"
+                      value={user.email}
+                      disabled={disabled}
+                      onChange={(event) => onChangeAddedUser(user.key, { email: event.target.value })}
+                      placeholder="E-mail de acesso"
+                      aria-label={`E-mail do novo usuário ${index + 1}`}
+                      className="h-9"
+                    />
+                    <Select
+                      value={user.role}
+                      disabled={disabled}
+                      onValueChange={(value) =>
+                        onChangeAddedUser(user.key, { role: value === "manager" ? "manager" : "operator" })
+                      }
+                    >
+                      <SelectTrigger aria-label={`Papel do novo usuário ${index + 1}`} className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="operator">Operador</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 sm:justify-end">
+                    <span className="shrink-0 text-muted-foreground tabular-nums">{formatBRL(userPeriodPrice)}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={disabled}
+                      onClick={() => onRemoveAddedUser(user.key)}
+                      aria-label={`Remover novo usuário ${user.name || index + 1}`}
+                      className="size-8 shrink-0 text-muted-foreground hover:text-destructive max-lg:size-11"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </Button>
+                  </div>
+                </li>
+              ))}
             </ChargeGroup>
-          ) : null}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={onAddUser}
+              className="w-fit max-lg:min-h-11"
+            >
+              <Plus className="size-4" data-icon="inline-start" aria-hidden />
+              Adicionar usuário
+            </Button>
+          </div>
         </>
       )}
 

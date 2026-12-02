@@ -12,12 +12,15 @@ export type BillingGraceCardCheckout = {
 
 /** Usuário adicional da conta (operador ou manager, cobrados igual). */
 export type BillingGraceBilledUser = { id: string; name: string; email: string; role: string }
+/** Novo usuário adicional incluído na renovação de planos não anuais. */
+export type BillingGraceAddedUserInput = { name: string; email: string; role: "operator" | "manager" }
 /** Time ativo da conta do master. */
 export type BillingGraceAccountTeam = { id: string; name: string }
-/** Seleção de times na renovação: existentes mantidos e novos times adicionados. */
+/** Seleção de times e novos usuários na renovação. */
 export type BillingGraceTeamSelection = {
   keptTeamIds: string[]
   addedTeamNames: string[]
+  addedUsers?: BillingGraceAddedUserInput[]
 }
 
 /** Um prazo de renovação com o que está sendo cobrado nele (valores em reais). */
@@ -73,6 +76,7 @@ export type BillingGraceCardInput = {
   keptUserIds: string[]
   keptTeamIds?: string[]
   addedTeamNames?: string[]
+  addedUsers?: BillingGraceAddedUserInput[]
   cardToken: string
   installments: number
 }

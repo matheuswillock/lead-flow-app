@@ -12,6 +12,7 @@ import {
   resolveRevokedTeamIds,
   resolveRevokedUserIds,
   type RenewalAccount,
+  type RenewalAddedUserInput,
   type RenewalCycleQuote,
 } from "@/app/api/shared/billing/renewalQuote"
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle"
@@ -65,13 +66,14 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
 
   /** Valor do prazo escolhido, recalculado no servidor (o navegador só envia o prazo). */
   private async quoteCycle(input: {
-    account: RenewalAccount
+    account: RenewalAccount & { email?: string }
     cycle: string
     keptUserIds?: readonly string[]
     keptTeamIds?: readonly string[]
     addedTeamNames?: readonly string[]
-  }): Promise<{ quote: RenewalCycleQuote; addedTeamNames: string[] }> {
-    const { account, cycle, keptUserIds, keptTeamIds, addedTeamNames } = input
+    addedUsers?: readonly RenewalAddedUserInput[]
+  }): Promise<{ quote: RenewalCycleQuote; addedTeamNames: string[]; addedUsers: RenewalAddedUserInput[] }> {
+    const { account, cycle, keptUserIds, keptTeamIds, addedTeamNames, addedUsers } = input
     const options = await this.loadCycleOptions()
     const option = options.find((item) => item.cycle === cycle)
     if (!option) throw new Error("Este prazo não está disponível. Escolha outro prazo.")
@@ -95,12 +97,23 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     if (keptCount + normalizedAddedTeamNames.length < 1) {
       throw new Error("Pelo menos 1 time precisa continuar ativo na conta.")
     }
+
+    const unlimitedUsers = option.cycle === "annual" || account.hasManualUnlimitedUsers
+    const normalizedAddedUsers = unlimitedUsers
+      ? []
+      : normalizeAddedUsers(addedUsers ?? [], {
+          masterEmail: account.email,
+          existingEmails: account.extraUsers.map((u) => u.email),
+        })
+
     return {
       quote: quoteRenewalCycle(option, account, new Date(), keptUserIds, {
         keptTeamIds,
         addedTeamNames: normalizedAddedTeamNames,
+        addedUsers: normalizedAddedUsers,
       }),
       addedTeamNames: normalizedAddedTeamNames,
+      addedUsers: normalizedAddedUsers,
     }
   }
 
@@ -111,6 +124,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptUserIds?: string[]
     keptTeamIds?: string[]
     addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
   }) {
     return this.startPayment({ ...input, method: "PIX" })
   }
@@ -122,6 +136,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptUserIds?: string[]
     keptTeamIds?: string[]
     addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
     cardToken: string
     installments: number
   }) {
@@ -137,6 +152,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptUserIds?: string[]
     keptTeamIds?: string[]
     addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
     method: "PIX" | "CARD"
     cardToken?: string
     installments?: number
@@ -168,12 +184,13 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     })
 
     if (account.hasPermanentSubscription) throw new Error("Assinatura vitalícia não tem renovação")
-    const { quote, addedTeamNames } = await this.quoteCycle({
+    const { quote, addedTeamNames, addedUsers } = await this.quoteCycle({
       account,
       cycle: input.cycle,
       keptUserIds: input.keptUserIds,
       keptTeamIds: input.keptTeamIds,
       addedTeamNames: input.addedTeamNames,
+      addedUsers: input.addedUsers,
     })
     const revokedProfileIds = resolveRevokedUserIds(quote, account, input.keptUserIds)
     const revokedTeamIds = resolveRevokedTeamIds(account, input.keptTeamIds)
@@ -194,6 +211,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       revokedProfileIds,
       revokedTeamIds,
       addedTeamNames,
+      addedUsers,
       amountCents,
       effectivePriceCents: amountCents,
       provider: selected.provider,
@@ -235,6 +253,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         revokedProfileIds,
         revokedTeamIds,
         addedTeamNames,
+        addedUsers,
         accountId: account.accountId,
         installments: input.installments ?? 1,
       }),
@@ -323,4 +342,35 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     if (!payment) throw new Error("Regularização não encontrada")
     return payment
   }
+}
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function normalizeAddedUsers(
+  rawUsers: readonly RenewalAddedUserInput[],
+  context: { masterEmail?: string; existingEmails: string[] },
+): RenewalAddedUserInput[] {
+  const seenEmails = new Set<string>(
+    [context.masterEmail, ...context.existingEmails]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => value.trim().toLowerCase()),
+  )
+  const normalized: RenewalAddedUserInput[] = []
+  for (const user of rawUsers) {
+    const name = user.name.trim()
+    const email = user.email.trim().toLowerCase()
+    const role = user.role === "manager" ? "manager" : "operator"
+    if (!name) {
+      throw new Error("Informe o nome de todos os novos usuários.")
+    }
+    if (!SIMPLE_EMAIL_RE.test(email)) {
+      throw new Error(`Informe um e-mail válido para ${name}.`)
+    }
+    if (seenEmails.has(email)) {
+      throw new Error(`O e-mail ${email} já está na conta ou duplicado na lista.`)
+    }
+    seenEmails.add(email)
+    normalized.push({ name, email, role })
+  }
+  return normalized
 }

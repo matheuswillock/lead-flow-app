@@ -1865,6 +1865,8 @@ model BillingGracePayment {
   revokedTeamIds        String[]  @default([]) @map("revoked_team_ids") @db.Uuid
   /// Novos times que o master adicionou na renovação; são criados ao confirmar o pagamento.
   addedTeamNames        String[]  @default([]) @map("added_team_names") @db.Text
+  /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
+  addedUsers            Json      @default("[]") @map("added_users")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
