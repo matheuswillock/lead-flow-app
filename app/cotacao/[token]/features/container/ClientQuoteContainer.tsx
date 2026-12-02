@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { BAND_KEYS, FAIXAS, brl } from "@/components/plan-simulator/format";
-import { IconPlus } from "@/components/plan-simulator/Icons";
 import { PlanSheet } from "@/components/plan-simulator/PlanSheet";
 import { PlanSimulatorShell } from "@/components/plan-simulator/PlanSimulatorShell";
 import { ProposalPanel, type ProposalItem } from "@/components/plan-simulator/ProposalPanel";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useClientQuote } from "../context/ClientQuoteContext";
 import type { ClientQuotePlan } from "../context/ClientQuoteTypes";
 
@@ -68,18 +68,26 @@ export function ClientQuoteContainer() {
     <PlanSimulatorShell client>
       <header className="topbar">
         <div className="brand" style={{ cursor: "default" }}>
-          <span className="mark"><IconPlus /></span>
-          <span className="bt"><b>Simulador</b> de Planos de Saúde</span>
+          <img
+            src="/corretor-studio-icon.svg"
+            alt="Corretor Studio"
+            width={30}
+            height={30}
+            className="brand-logo"
+          />
+          <span className="bt"><b>Corretor</b> Studio</span>
+        </div>
+        <div className="topbar-right">
+          <div className="cinfo">
+            Cotação para <b>{snapshot.nome}</b>
+            <br />
+            Enviada em {geradoEmLabel} · tabelas de {geradoEmLabel}
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 
-      <div className="cinfo" style={{ margin: "12px 16px 0" }}>
-        Cotação para <b>{snapshot.nome}</b>
-        <br />
-        Enviada em {geradoEmLabel} · tabelas de {geradoEmLabel}
-      </div>
-
-      <div className="rlay" style={{ marginTop: 16 }}>
+      <div className="rlay">
         <aside className="side" aria-label="Resumo da cotação">
           <div className="sideh"><span>Resumo da cotação</span></div>
           <div>

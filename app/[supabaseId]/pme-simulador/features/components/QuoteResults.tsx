@@ -39,7 +39,6 @@ function groupByOperator(rows: SimulationRow[]): Group[] {
 /** Resultados: vidas e filtros (lateral), operadoras, proposta e detalhe do plano (markup do protótipo: .rlay, .rhd, .prop, #opsCard). */
 export function QuoteResults() {
   const ctx = usePlanSimulatorContext();
-  const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [operator, setOperator] = useState<string | null>(null);
 
@@ -94,12 +93,21 @@ export function QuoteResults() {
 
   return (
     <section className="rlay-wrap">
-      <div className={`rlay${collapsed ? " collapsed" : ""}${drawer ? " mopen" : ""}`}>
+      <div className={`rlay${drawer ? " mopen" : ""}`}>
         <aside className="side" aria-label="Vidas e filtros">
           <div className="sideh">
             <span>Vidas e filtros</span>
-            <button type="button" className="ibtn" aria-label="Ocultar barra lateral" title="Ocultar barra lateral" onClick={() => { setCollapsed(true); setDrawer(false); }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M15.5 10 13.5 12l2 2" /></svg>
+            <button
+              type="button"
+              className="lnk"
+              onClick={() => {
+                setDrawer(false);
+                if (ctx.readOnly) ctx.goHome();
+                else ctx.setView("wizard");
+              }}
+            >
+              <IconLeft />
+              Voltar
             </button>
           </div>
           <div>
@@ -131,14 +139,24 @@ export function QuoteResults() {
           <div className="rhd">
             <div className="grow">
               <div className="rtool">
-                <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => { setCollapsed(false); setDrawer(true); }}>
+                <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => setDrawer(true)}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
                   <span>Vidas e filtros</span>
                 </button>
-                <button type="button" className="lnk" onClick={() => (ctx.readOnly ? ctx.goHome() : ctx.setView("wizard"))}><IconLeft />Voltar</button>
               </div>
               <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
-              <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
+              <div className="rmeta">
+                {meta.join(" · ")}
+                {ctx.saving ? " · salvando…" : ""}
+              </div>
+              {ctx.lead ? (
+                <div className="qlead" style={{ marginTop: 6 }}>
+                  <b>Cliente: {ctx.lead.name}</b>
+                  {[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).length > 0
+                    ? ` · ${[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).join(" · ")}`
+                    : ""}
+                </div>
+              ) : null}
             </div>
             <ReadOnlyActionGuard>
               <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
