@@ -26,6 +26,7 @@ export const PROPOSALS: readonly CommercialProposal[] = [
         totalCents: 600_000,
       },
     ],
+    inclusions: ["Acesso ao Corretor Studio"],
     whatsapp: {
       phone: "11939534668",
       message:

@@ -34,6 +34,7 @@ export function toProposalView(proposal: CommercialProposal): ProposalView {
   return {
     recipientsLabel: joinRecipients(proposal.recipients),
     deliverables: proposal.deliverables,
+    inclusions: proposal.inclusions,
     investment: summarizeInvestment(proposal),
     whatsappUrl,
   }

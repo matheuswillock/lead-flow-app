@@ -40,6 +40,14 @@ test.describe("app/proposta/[token]", () => {
     await expect(investimento.getByText(/R\$\s*9\.600/).first()).toBeVisible();
     await expect(investimento.getByText(/R\$\s*3\.200/).first()).toBeVisible();
     await expect(investimento.getByText(/6x de R\$\s*1\.600/)).toBeVisible();
+    const inclusion = investimento.locator("dt", { hasText: "Acesso ao Corretor Studio" });
+    await expect(inclusion).toBeVisible();
+    await expect(inclusion.locator("xpath=following-sibling::dd")).toHaveText("Incluso");
+
+    const kanban = page.getByRole("img", { name: /Kanban do Corretor Studio/ });
+    await kanban.scrollIntoViewIfNeeded();
+    await expect(kanban).toBeVisible();
+    await expect.poll(() => kanban.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
     for (const module of ["CRM", "Kanban", "Pipeline", "Simulador de planos", "Gestão de carteira"]) {
       await expect(page.getByRole("heading", { name: module, exact: true })).toBeVisible();

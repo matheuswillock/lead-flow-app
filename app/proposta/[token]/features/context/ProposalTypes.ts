@@ -13,6 +13,8 @@ export interface CommercialProposal {
   termMonths: number
   maxInstallments: number
   deliverables: ProposalDeliverable[]
+  /** Itens entregues sem custo adicional, exibidos na composição do investimento. */
+  inclusions: string[]
   whatsapp: { phone: string; message: string }
 }
 
@@ -34,6 +36,7 @@ export interface InvestmentSummary {
 export interface ProposalView {
   recipientsLabel: string
   deliverables: ProposalDeliverable[]
+  inclusions: string[]
   investment: InvestmentSummary
   whatsappUrl: string
 }

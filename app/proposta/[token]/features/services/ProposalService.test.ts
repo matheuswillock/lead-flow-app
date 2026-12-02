@@ -12,6 +12,7 @@ const proposal: CommercialProposal = {
     { title: "E-mail marketing", volume: "", description: "", estimate: "", totalCents: 360_000 },
     { title: "Posição de SDR", volume: "", description: "", estimate: "", totalCents: 600_000 },
   ],
+  inclusions: ["Acesso à plataforma"],
   whatsapp: { phone: "11939534668", message: "Quero fazer parte do Corretor Studio" },
 }
 
@@ -45,6 +46,7 @@ describe("createProposalService", () => {
     const view = service.findByToken("token-de-teste")
 
     expect(view?.recipientsLabel).toBe("Ana e Bia")
+    expect(view?.inclusions).toEqual(["Acesso à plataforma"])
     expect(view?.investment.totalCents).toBe(960_000)
     expect(view?.whatsappUrl).toBe(
       "https://wa.me/5511939534668?text=Quero%20fazer%20parte%20do%20Corretor%20Studio",
@@ -74,6 +76,7 @@ describe("PROPOSALS", () => {
     const view = createProposalService(PROPOSALS).findByToken("jJ8QE3npYVNdYM7fX5KNPz")
 
     expect(view?.recipientsLabel).toBe("Gabriel Mendes e Bruno Munaro")
+    expect(view?.inclusions).toEqual(["Acesso ao Corretor Studio"])
     expect(view?.investment.totalCents).toBe(960_000)
     expect(view?.investment.monthlyCents).toBe(320_000)
     expect(view?.investment.installmentCents).toBe(160_000)

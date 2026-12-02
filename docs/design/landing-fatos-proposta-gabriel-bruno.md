@@ -29,6 +29,8 @@ Acesso: somente por link com token (`/proposta/<token>`), `noindex`/`nofollow`, 
 | Posição de SDR | R$ 6.000 pelos 3 meses (R$ 2.000/mês) | Dono (gate de 2026-12-02: valor total do período) | S |
 | Total | R$ 9.600 pelos 3 meses · R$ 3.200/mês | Soma dos dois itens acima | S |
 | Cartão | até 6x de R$ 1.600 sem juros | Dono (briefing de 2026-12-02) | S |
+| Acesso ao Corretor Studio | Incluso nos R$ 9.600 | Dono (resposta à crítica de design, 2026-12-02) | S |
+| Print do Kanban | `public/images/landing/crm-kanban.webp` (tela real, já usada na home) | Dono aprovou o uso (2026-12-02) | S |
 | CRM, Kanban, Pipeline | Módulos do produto | Dono · `app/[supabaseId]/crm`, `board`, `pipeline` | S |
 | Simulador de planos | Simulador PME | Dono · `app/[supabaseId]/pme-simulador` | S |
 | Gestão de carteira e renovações | Módulo de carteira | Dono · `app/[supabaseId]/carteira` (`CarteiraRenovacoesView.tsx`) | S |

@@ -101,7 +101,7 @@ function ProposalHeader() {
 }
 
 function HeroSummary() {
-  const { investment } = useProposal()
+  const { investment, inclusions } = useProposal()
 
   return (
     <aside aria-label="Resumo do investimento" className="landing-surface-card rounded-3xl p-6 sm:p-8">
@@ -115,6 +115,12 @@ function HeroSummary() {
             <dd className="whitespace-nowrap text-xl font-bold tabular-nums text-landing-ink">
               {formatBRL(line.totalCents)}
             </dd>
+          </div>
+        ))}
+        {inclusions.map((item) => (
+          <div key={item} className="flex items-baseline justify-between gap-4">
+            <dt className="text-base text-landing-body">{item}</dt>
+            <dd className="whitespace-nowrap text-base font-semibold text-landing-ink">Incluso</dd>
           </div>
         ))}
       </dl>
@@ -249,15 +255,33 @@ function HowItWorks() {
 function Platform() {
   return (
     <section className={SECTION} aria-labelledby="plataforma-titulo">
-      <div className={cn(WRAP, "grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16")}>
-        <div className="flex flex-col">
-          <h2 id="plataforma-titulo" className={H2}>
-            Tudo dentro do <Emphasis>Corretor Studio</Emphasis>
-          </h2>
-          <p className="mt-6 max-w-md text-lg leading-8 text-landing-body">
-            Os leads da campanha chegam numa operação pronta para converter.
-          </p>
-          <div className="mt-10 rounded-3xl bg-landing-ink p-6 sm:p-8 lg:mt-auto">
+      <div className={WRAP}>
+        <h2 id="plataforma-titulo" className={cn(H2, "max-w-3xl")}>
+          Tudo dentro do <Emphasis>Corretor Studio</Emphasis>
+        </h2>
+        <p className="mt-6 max-w-xl text-lg leading-8 text-landing-body">
+          Os leads da campanha chegam numa operação pronta para converter.
+        </p>
+        <figure className="mt-12 overflow-hidden rounded-[20px] border border-border bg-card shadow-[0_40px_90px_-30px_color-mix(in_oklab,var(--landing-ink)_40%,transparent)]">
+          <div className="landing-window-bar" aria-hidden>
+            <span />
+            <span />
+            <span />
+            <p>Corretor Studio · Kanban</p>
+          </div>
+          <Image
+            src="/images/landing/crm-kanban.webp"
+            alt="Kanban do Corretor Studio com leads distribuídos pelas etapas do funil"
+            width={1522}
+            height={640}
+            sizes="(max-width: 1280px) 92vw, 1200px"
+            className="h-auto w-full"
+          />
+        </figure>
+      </div>
+      <div className={cn(WRAP, "mt-12 grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16")}>
+        <div>
+          <div className="rounded-3xl bg-landing-ink p-6 sm:p-8">
             <div className="flex items-center gap-3">
               <span className="inline-flex size-11 items-center justify-center rounded-xl bg-card text-landing-ink">
                 <Users className="size-5" aria-hidden />
@@ -303,7 +327,7 @@ function Platform() {
 }
 
 function Investment() {
-  const { investment } = useProposal()
+  const { investment, inclusions } = useProposal()
   const [email, sdr] = investment.lines
 
   return (
@@ -324,6 +348,12 @@ function Investment() {
                   <dd className="whitespace-nowrap text-lg font-semibold tabular-nums text-landing-ink">
                     {formatBRL(line.totalCents)}
                   </dd>
+                </div>
+              ))}
+              {inclusions.map((item) => (
+                <div key={item} className="flex items-baseline justify-between gap-4 border-b border-border py-4">
+                  <dt className="text-base text-landing-body">{item}</dt>
+                  <dd className="whitespace-nowrap text-lg font-semibold text-landing-ink">Incluso</dd>
                 </div>
               ))}
               <div className="flex items-baseline justify-between gap-4 pt-5">
