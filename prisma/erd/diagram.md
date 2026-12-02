@@ -5572,6 +5572,7 @@ failed failed
     "corretor_studio_health_plan_network_entries" }o--|| corretor_studio_health_plan_providers : "provider"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_teams : "team"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_profiles : "owner"
+    "corretor_studio_plan_quotes" }o--|o corretor_studio_leads : "lead"
     "corretor_studio_plan_quote_shares" }o--|| corretor_studio_plan_quotes : "quote"
     "backoffice_users" |o--|| corretor_studio_profiles : "profile"
     "backoffice_users" }o--|o corretor_studio_profiles : "creator"
