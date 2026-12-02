@@ -68,6 +68,9 @@ test.describe("app/proposta/[token]", () => {
       page.getByRole("link", { name: CTA_NAME }).first(),
       page.getByRole("link", { name: CTA_NAME }).last(),
       page.locator("#investimento p").first(),
+      page.getByText(/^Plano de 3 meses$/),
+      page.locator("ol li span").first(),
+      page.locator("ol li span").last(),
     ];
     for (const sample of samples) {
       expect(await measuredContrast(sample)).toBeGreaterThanOrEqual(4.5);

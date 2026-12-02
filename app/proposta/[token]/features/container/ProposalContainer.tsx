@@ -1,9 +1,8 @@
 "use client"
 
 import Image from "next/image"
-import Link from "next/link"
 import type { LucideIcon } from "lucide-react"
-import { ArrowRight, Calculator, Columns3, FolderHeart, Mail, PhoneCall, Users, Workflow, Contact } from "lucide-react"
+import { Calculator, MessageCircle, Columns3, FolderHeart, Mail, PhoneCall, Users, Workflow, Contact } from "lucide-react"
 import { LandingFooter } from "@/components/landing/LandingFooter"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
@@ -54,10 +53,9 @@ const TEAM_ROLES = ["Gerentes", "SDRs", "Closers", "Back-office"] as const
 
 const SECTION = "py-20 md:py-28"
 const WRAP = "mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-10"
-const KICKER = "text-sm font-semibold text-[var(--landing-cta-bg)]"
 const H2 = "text-balance text-3xl font-extrabold leading-tight tracking-[-0.03em] text-landing-ink md:text-5xl"
 const CTA_CLASS =
-  "landing-primary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+  "landing-primary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-6 py-3 text-center text-base font-semibold text-balance transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
 
 function formatBRL(cents: number): string {
   const fractionDigits = cents % 100 === 0 ? 0 : 2
@@ -71,9 +69,15 @@ function formatBRL(cents: number): string {
 
 function WhatsAppCta({ href, className }: { href: string; className?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn(CTA_CLASS, className)}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${CTA_LABEL} (abre o WhatsApp)`}
+      className={cn(CTA_CLASS, className)}
+    >
+      <MessageCircle className="size-5 shrink-0" aria-hidden />
       {CTA_LABEL}
-      <ArrowRight className="size-5" aria-hidden />
     </a>
   )
 }
@@ -86,11 +90,11 @@ function ProposalHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
       <div className={cn(WRAP, "flex h-16 items-center justify-between gap-4")}>
-        <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="Corretor Studio">
+        <div className="flex min-h-11 items-center gap-2.5">
           <Image src="/corretor-studio-icon.svg" alt="" width={34} height={34} className="size-8 rounded-full" />
           <span className="text-lg font-bold tracking-tight text-landing-ink">Corretor Studio</span>
-        </Link>
-        <span className="landing-pill-badge rounded-full px-3 py-1.5 text-sm font-medium">Proposta exclusiva</span>
+        </div>
+        <p className="text-sm font-medium text-landing-body">Proposta exclusiva</p>
       </div>
     </header>
   )
@@ -101,7 +105,7 @@ function HeroSummary() {
 
   return (
     <aside aria-label="Resumo do investimento" className="landing-surface-card rounded-3xl p-6 sm:p-8">
-      <Badge variant="outline" className="rounded-full border-primary/30 bg-accent px-3 py-1 text-sm font-semibold text-[var(--landing-cta-bg)]">
+      <Badge variant="outline" className="rounded-full border-primary/30 bg-accent px-3 py-1 text-sm font-semibold text-landing-ink">
         Plano de {investment.termMonths} meses
       </Badge>
       <dl className="mt-6 flex flex-col gap-4">
@@ -135,7 +139,7 @@ function Hero() {
     <section className="landing-hero pt-14 pb-20 md:pt-20 md:pb-28">
       <div className={cn(WRAP, "grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]")}>
         <div>
-          <p className={KICKER}>Proposta comercial · {recipientsLabel}</p>
+          <p className="text-sm font-semibold text-[var(--landing-cta-bg)]">Proposta comercial · {recipientsLabel}</p>
           <h1 className="mt-4 max-w-3xl text-balance text-[clamp(2.25rem,5vw,4.25rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-landing-ink">
             Leads PME na sua agenda e a operação inteira no <Emphasis>Corretor Studio</Emphasis>
           </h1>
@@ -179,8 +183,7 @@ function Deliverables() {
   return (
     <section className={SECTION} aria-labelledby="entregas-titulo">
       <div className={WRAP}>
-        <p className={KICKER}>O que entregamos</p>
-        <h2 id="entregas-titulo" className={cn(H2, "mt-3 max-w-3xl")}>
+        <h2 id="entregas-titulo" className={cn(H2, "max-w-3xl")}>
           Duas frentes de prospecção no <Emphasis>mesmo público</Emphasis>
         </h2>
         <div className="mt-12 grid gap-4 md:grid-cols-2">
@@ -188,7 +191,7 @@ function Deliverables() {
             <DeliverableCard key={deliverable.title} deliverable={deliverable} index={index} />
           ))}
         </div>
-        <p className="mt-6 max-w-3xl text-sm leading-6 text-landing-muted">
+        <p className="mt-6 max-w-[65ch] text-sm leading-6 text-landing-muted">
           Os números são estimativas de entrega. O volume varia conforme a base trabalhada e o momento do mercado e
           não representa garantia de resultado.
         </p>
@@ -199,10 +202,9 @@ function Deliverables() {
 
 function HowItWorks() {
   return (
-    <section className={cn(SECTION, "bg-surface-1")} aria-labelledby="como-titulo">
+    <section className={cn(SECTION, "bg-surface-2")} aria-labelledby="como-titulo">
       <div className={WRAP}>
-        <p className={KICKER}>Como funciona</p>
-        <h2 id="como-titulo" className={cn(H2, "mt-3 max-w-3xl")}>
+        <h2 id="como-titulo" className={cn(H2, "max-w-3xl")}>
           Do primeiro contato à <Emphasis>reunião</Emphasis>
         </h2>
         <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -219,7 +221,7 @@ function HowItWorks() {
                 <span
                   className={cn(
                     "inline-flex size-11 items-center justify-center rounded-full text-base font-bold",
-                    isLast ? "landing-primary-cta" : "bg-accent text-[var(--landing-cta-bg)]",
+                    isLast ? "bg-card text-landing-ink" : "bg-accent text-landing-ink",
                   )}
                 >
                   {index + 1}
@@ -249,8 +251,7 @@ function Platform() {
     <section className={SECTION} aria-labelledby="plataforma-titulo">
       <div className={cn(WRAP, "grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16")}>
         <div className="flex flex-col">
-          <p className={KICKER}>Corretor Studio</p>
-          <h2 id="plataforma-titulo" className={cn(H2, "mt-3")}>
+          <h2 id="plataforma-titulo" className={H2}>
             Tudo dentro do <Emphasis>Corretor Studio</Emphasis>
           </h2>
           <p className="mt-6 max-w-md text-lg leading-8 text-landing-body">
@@ -258,7 +259,7 @@ function Platform() {
           </p>
           <div className="mt-10 rounded-3xl bg-landing-ink p-6 sm:p-8 lg:mt-auto">
             <div className="flex items-center gap-3">
-              <span className="inline-flex size-11 items-center justify-center rounded-xl landing-primary-cta">
+              <span className="inline-flex size-11 items-center justify-center rounded-xl bg-card text-landing-ink">
                 <Users className="size-5" aria-hidden />
               </span>
               <h3 className="text-xl font-bold tracking-[-0.02em] text-landing-invert">Seu time com acessos próprios</h3>
@@ -306,10 +307,9 @@ function Investment() {
   const [email, sdr] = investment.lines
 
   return (
-    <section id="investimento" className={cn(SECTION, "bg-surface-1")} aria-labelledby="investimento-titulo">
+    <section id="investimento" className={cn(SECTION, "bg-surface-2")} aria-labelledby="investimento-titulo">
       <div className={WRAP}>
-        <p className={KICKER}>Investimento</p>
-        <h2 id="investimento-titulo" className={cn(H2, "mt-3")}>
+        <h2 id="investimento-titulo" className={H2}>
           Investimento para <Emphasis>{`${investment.termMonths} meses`}</Emphasis>
         </h2>
         <div className="mt-12 grid gap-4 lg:grid-cols-[1.2fr_1fr_1fr]">
@@ -319,7 +319,7 @@ function Investment() {
               {investment.lines.map((line) => (
                 <div key={line.label} className="flex items-baseline justify-between gap-4 border-b border-border py-4">
                   <dt className="text-base text-landing-body">
-                    {line.label} ({investment.termMonths} meses)
+                    {line.label} <span className="whitespace-nowrap">({investment.termMonths} meses)</span>
                   </dt>
                   <dd className="whitespace-nowrap text-lg font-semibold tabular-nums text-landing-ink">
                     {formatBRL(line.totalCents)}
@@ -354,7 +354,12 @@ function Investment() {
           <div className="flex flex-col rounded-3xl bg-landing-ink p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xl font-bold tracking-[-0.02em] text-landing-invert">Cartão de crédito</h3>
-              <Badge className="landing-primary-cta rounded-full px-3 py-1 text-sm font-semibold">Sem juros</Badge>
+              <Badge
+                variant="outline"
+                className="rounded-full border-landing-panel-border px-3 py-1 text-sm font-semibold text-landing-invert"
+              >
+                Sem juros
+              </Badge>
             </div>
             <p className="mt-8 text-4xl font-extrabold tracking-[-0.03em] tabular-nums text-landing-invert">
               {investment.installments}x de {formatBRL(investment.installmentCents)}
