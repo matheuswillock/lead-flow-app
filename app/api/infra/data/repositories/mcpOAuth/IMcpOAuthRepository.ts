@@ -1,0 +1,118 @@
+import type { UserFunction, UserRole } from "@prisma/client"
+
+export type McpOAuthClientRecord = {
+  id: string
+  clientId: string
+  clientSecret: string | null
+  name: string
+  redirectUris: string[]
+}
+
+export type TeamMcpOAuthGrantRecord = {
+  id: string
+  teamId: string
+  profileId: string
+  clientId: string
+  scopes: string[]
+  refreshTokenHash: string | null
+  revokedAt: Date | null
+  lastUsedAt: Date | null
+  createdAt: Date
+  clientName?: string
+  profileName?: string | null
+  profileEmail?: string | null
+}
+
+export type McpOAuthAuthorizationCodeRecord = {
+  id: string
+  codeHash: string
+  clientId: string
+  profileId: string
+  teamId: string
+  redirectUri: string
+  codeChallenge: string
+  scopes: string[]
+  expiresAt: Date
+  consumedAt: Date | null
+}
+
+export type McpAccessLookupResult = {
+  grant: TeamMcpOAuthGrantRecord
+  profile: {
+    id: string
+    supabaseId: string
+    email: string | null
+    fullName: string | null
+    isMaster: boolean
+    managerId: string | null
+    timezone: string | null
+    deletedAt: Date | null
+  }
+  team: {
+    id: string
+    name: string
+    masterId: string
+    deletedAt: Date | null
+  }
+  teamMember: {
+    role: UserRole
+    functions: UserFunction[]
+    canCreateAccountUsers: boolean
+    canManageAccountTeams: boolean
+    canTransferAccountLeads: boolean
+    canViewAllTeams: boolean
+  }
+}
+
+export interface IMcpOAuthRepository {
+  createClient(input: {
+    clientId: string
+    clientSecret: string | null
+    name: string
+    redirectUris: string[]
+  }): Promise<McpOAuthClientRecord>
+
+  findClientByClientId(clientId: string): Promise<McpOAuthClientRecord | null>
+
+  createAuthorizationCode(input: {
+    codeHash: string
+    clientId: string
+    profileId: string
+    teamId: string
+    redirectUri: string
+    codeChallenge: string
+    scopes: string[]
+    expiresAt: Date
+  }): Promise<void>
+
+  consumeAuthorizationCode(codeHash: string): Promise<McpOAuthAuthorizationCodeRecord | null>
+
+  upsertGrant(input: {
+    teamId: string
+    profileId: string
+    clientId: string
+    scopes: string[]
+    refreshTokenHash: string
+  }): Promise<TeamMcpOAuthGrantRecord>
+
+  findActiveGrantByRefreshTokenHash(refreshTokenHash: string): Promise<TeamMcpOAuthGrantRecord | null>
+
+  rotateGrantRefreshToken(grantId: string, refreshTokenHash: string): Promise<void>
+
+  findAccessContext(grantId: string, teamId: string, profileId: string): Promise<McpAccessLookupResult | null>
+
+  touchGrantLastUsed(grantId: string): Promise<void>
+
+  listActiveGrantsByTeam(teamId: string): Promise<TeamMcpOAuthGrantRecord[]>
+
+  revokeGrantForTeam(grantId: string, teamId: string): Promise<boolean>
+
+  findProfileWithTeamsBySupabaseId(supabaseId: string): Promise<{
+    id: string
+    fullName: string | null
+    email: string | null
+    teams: Array<{ id: string; name: string; role: string }>
+  } | null>
+
+  isProfileMemberOfTeam(supabaseId: string, teamId: string): Promise<string | null>
+}

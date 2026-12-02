@@ -39,7 +39,13 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/"],
+        allow: [
+          "/",
+          "/llm",
+          "/llms.txt",
+          "/.well-known/oauth-protected-resource",
+          "/.well-known/oauth-authorization-server",
+        ],
         disallow: disallowedPaths,
       },
       {
@@ -54,7 +60,13 @@ export default function robots(): MetadataRoute.Robots {
           "Google-Extended",
           "Applebot-Extended",
         ],
-        allow: ["/"],
+        allow: [
+          "/",
+          "/llm",
+          "/llms.txt",
+          "/.well-known/oauth-protected-resource",
+          "/.well-known/oauth-authorization-server",
+        ],
         disallow: disallowedPaths,
         crawlDelay: 2,
       },

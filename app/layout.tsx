@@ -60,12 +60,43 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/corretor-studio-apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
+  other: {
+    "llms-txt": getAbsoluteUrl("/llms.txt"),
+    "mcp-server": getAbsoluteUrl("/api/mcp"),
+    "mcp-oauth-metadata": getAbsoluteUrl("/.well-known/oauth-protected-resource"),
+    "mcp-documentation": getAbsoluteUrl("/llm"),
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const mcpStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: SHARE_SITE_NAME,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    description: `${appDescription}. Suporte nativo ao Model Context Protocol (MCP) via OAuth 2.1 para conexão com Gemini, Claude, ChatGPT e outros assistentes de IA.`,
+    url: getAbsoluteUrl("/"),
+    featureList: [
+      "Gestão de leads (CRM) para corretores de saúde",
+      "Calendário e agendamento de reuniões",
+      "Simulador de planos de saúde PME",
+      "Servidor MCP (Model Context Protocol) com OAuth 2.1",
+    ],
+    potentialAction: {
+      "@type": "CommunicateAction",
+      name: "Conectar via Corretor Studio MCP",
+      target: getAbsoluteUrl("/llm"),
+    },
+  }
+
   return (
     <html lang="pt-BR" suppressHydrationWarning data-scroll-behavior="smooth">
       <body className="min-h-screen bg-background text-foreground" suppressHydrationWarning>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(mcpStructuredData) }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

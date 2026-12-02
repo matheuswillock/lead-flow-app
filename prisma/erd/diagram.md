@@ -3072,6 +3072,40 @@ failed failed
     }
   
 
+  "corretor_studio_mcp_oauth_clients" {
+    String id "🗝️"
+    String clientId 
+    String clientSecret "❓"
+    String name 
+    String redirectUris 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_team_mcp_oauth_grants" {
+    String id "🗝️"
+    String scopes 
+    String refreshTokenHash "❓"
+    DateTime revokedAt "❓"
+    DateTime lastUsedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_codes" {
+    String id "🗝️"
+    String codeHash 
+    String redirectUri 
+    String codeChallenge 
+    String scopes 
+    DateTime expiresAt 
+    DateTime consumedAt "❓"
+    DateTime createdAt 
+    }
+  
+
   "corretor_studio_team_radar_pixel_configs" {
     String id "🗝️"
     String publicToken 
@@ -5723,6 +5757,12 @@ failed failed
     "corretor_studio_team_studio_webhook_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_studio_webhook_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_studio_webhook_request_logs" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_mcp_oauth_clients : "client"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_mcp_oauth_clients : "client"
     "corretor_studio_team_radar_pixel_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_radar_pixel_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_radar_pixel_hit_logs" }o--|| corretor_studio_teams : "team"
