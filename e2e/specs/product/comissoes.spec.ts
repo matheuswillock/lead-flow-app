@@ -130,7 +130,7 @@ test.describe("app/[supabaseId]/comissoes", () => {
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/comissoes`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Comissões", level: 1 })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("A receber")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("A receber", { exact: true })).toBeVisible({ timeout: 30_000 });
     await runResponsiveChecks(page, {
       touchTargets: { selector: '[data-page="comissoes"] button, [data-page="comissoes"] [role="combobox"]' },
     });
