@@ -49,6 +49,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/performance",
   "/pme-simulador",
   "/carteira",
+  "/comissoes",
   "/teams",
   "/manager-users",
   "/integrations/webhooks",
@@ -77,7 +78,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/subscription",
 ] as const
 
-export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations"] as const
+export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes"] as const
 
 export const AUTH_REDIRECT_ROUTES = ["/sign-in"] as const
 

@@ -143,6 +143,10 @@ describe("requiresManagerRole", () => {
     expect(requiresManagerRole("/integrations")).toBe(true)
   })
 
+  it("comissões são só do gestor", () => {
+    expect(requiresManagerRole(`/${USER_A}/comissoes`)).toBe(true)
+  })
+
 
   it("delega formulários às permissões dinâmicas de edição e aprovação", () => {
     expect(requiresManagerRole(`/${USER_A}/forms`)).toBe(false)
