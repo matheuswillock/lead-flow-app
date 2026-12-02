@@ -104,9 +104,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-
 
-      - name: Generate Prisma Client
-        run: bun run prisma:generate
-
       - name: Build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
