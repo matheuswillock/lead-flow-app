@@ -111,6 +111,12 @@ describe("isPublicPageRoute", () => {
     expect(isPublicPageRoute("/oferta/some-token")).toBe(true)
   })
 
+  it("allows private commercial proposal links without a session", () => {
+    expect(isPublicPageRoute("/proposta/some-token")).toBe(true)
+    expect(requiresAuth("/proposta/some-token")).toBe(false)
+    expect(isPublicPageRoute("/proposta")).toBe(false)
+  })
+
   it("allows public document request paths", () => {
     expect(isPublicPageRoute("/documentos")).toBe(true)
     expect(isPublicPageRoute("/documentos/some-token")).toBe(true)

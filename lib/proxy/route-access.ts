@@ -35,6 +35,7 @@ const PUBLIC_PAGE_ROUTE_PREFIXES = [
   "/agendamento/",
   "/backoffice-agendamento/",
   "/oferta/",
+  "/proposta/",
   "/adesao/",
   "/cotacao/",
   "/documentos/",
