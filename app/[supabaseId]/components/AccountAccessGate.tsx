@@ -34,7 +34,8 @@ export function AccountAccessGate({ decision, decisionResolved = false, children
   // Falha fechado: sem o provedor montado (não deveria acontecer em produção,
   // já que FeatureAccessProvider envolve este gate em layout.tsx), nenhuma rota
   // com slug exigido é liberada — só a de pagamento e as sem slug nenhum.
-  const hasAccess = useOptionalFeatureAccess()?.hasAccess ?? (() => false)
+  const featureAccess = useOptionalFeatureAccess()
+  const hasAccess = featureAccess?.hasAccess ?? (() => false)
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const params = useParams<{ supabaseId: string }>()
@@ -71,7 +72,21 @@ export function AccountAccessGate({ decision, decisionResolved = false, children
       return children
     }
 
-    return <ReadOnlyRedirect href={getReadOnlyHomeHref(supabaseId)} />
+    const readOnlyHomeHref = getReadOnlyHomeHref(supabaseId)
+    if (pathname === readOnlyHomeHref) {
+      if (featureAccess?.isLoading) {
+        return children
+      }
+      return (
+        <AccountAccessPausedScreen
+          reason={effectiveDecision.reason}
+          isBillingOwner={isBillingOwner}
+          reactivateHref={reactivateHref}
+        />
+      )
+    }
+
+    return <ReadOnlyRedirect href={readOnlyHomeHref} />
   }
 
   if (effectiveDecision?.state === "restricted" && !teamContext?.isSwitchingTeam) {
