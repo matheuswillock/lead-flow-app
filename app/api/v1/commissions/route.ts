@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import { z } from "zod";
+import { currentYearIn } from "@/lib/commissions/commissionSchedule";
 import { commissionUseCase } from "@/app/api/useCases/commission/CommissionUseCase";
 import {
   commissionResponse,
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const access = await resolveCommissionAccess(request);
   if (access.response) return access.response;
 
-  const rawYear = new URL(request.url).searchParams.get("year") ?? String(new Date().getFullYear());
+  const rawYear = new URL(request.url).searchParams.get("year") ?? String(currentYearIn(access.scope.timeZone));
   const year = yearSchema.safeParse(rawYear);
   if (!year.success) return invalidBody("Ano inválido");
 

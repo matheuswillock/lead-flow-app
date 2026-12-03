@@ -7,10 +7,11 @@ import {
   resolveInstallmentState,
   summarizeCommission,
 } from "@/lib/commissions/commissionSchedule";
-import type {
-  CommissionEntryRecord,
-  CommissionWriteData,
-  ICommissionRepository,
+import {
+  DuplicateCommissionSaleError,
+  type CommissionEntryRecord,
+  type CommissionWriteData,
+  type ICommissionRepository,
 } from "@/app/api/infra/data/repositories/commission/ICommissionRepository";
 import { commissionRepository } from "@/app/api/infra/data/repositories/commission/CommissionRepository";
 import type {
@@ -111,6 +112,9 @@ export class CommissionUseCase implements ICommissionUseCase {
       });
       return new Output(true, ["Comissão lançada."], [], presentCommissionEntry(entry, currentMonthKeyIn(scope.timeZone)));
     } catch (error) {
+      if (error instanceof DuplicateCommissionSaleError) {
+        return failure(error.message, "invalid");
+      }
       return unexpected("create", error);
     }
   }

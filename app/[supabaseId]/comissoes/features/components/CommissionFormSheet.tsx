@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link2 } from "lucide-react";
 import {
   buildInstallmentPlan,
   calculateAdvanceAmounts,
   calculateGrossCommission,
+  isRealCalendarDate,
   monthKeyFromIsoDate,
 } from "@/lib/commissions/commissionSchedule";
 import { Button } from "@/components/ui/button";
@@ -116,10 +117,10 @@ export function validateCommissionForm(
   if (!state.clientName.trim()) errors.clientName = "Informe o cliente.";
   if (!state.operadora.trim()) errors.operadora = "Informe a operadora.";
   if (!state.closerId) errors.closerId = "Escolha o closer do time.";
-  if (!(saleAmount > 0)) errors.saleAmount = "Informe o valor da venda.";
-  if (!(commissionPercent > 0)) errors.commissionPercent = "Informe o percentual da comissão.";
+  if (!(saleAmount >= 0.01)) errors.saleAmount = "Informe o valor da venda.";
+  if (!(commissionPercent >= 0.01)) errors.commissionPercent = "Informe o percentual da comissão.";
   else if (commissionPercent > 1000) errors.commissionPercent = "Percentual acima de 1000%. Confira o valor.";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(state.startDate)) errors.startDate = "Informe a vigência.";
+  if (!isRealCalendarDate(state.startDate)) errors.startDate = "Informe a vigência.";
   if (state.isAdvanced && !(advanceFeePercent >= 0 && advanceFeePercent < 100)) {
     errors.advanceFeePercent = "Informe a taxa, de 0 a 99,99%.";
   }
@@ -166,18 +167,20 @@ export function CommissionFormSheet({
 }: CommissionFormSheetProps) {
   const [state, setState] = useState<FormState | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
+  const membersRef = useRef(members);
+  membersRef.current = members;
 
   useEffect(() => {
-    setState(target ? initialFormState(target, members) : null);
+    setState(target ? initialFormState(target, membersRef.current) : null);
     setErrors({});
-  }, [target, members]);
+  }, [target]);
 
   const preview = useMemo(() => {
     if (!state) return null;
     const saleAmount = parseDecimalInput(state.saleAmount);
     const commissionPercent = parseDecimalInput(state.commissionPercent);
-    if (!(saleAmount > 0) || !(commissionPercent > 0) || commissionPercent > 1000) return null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(state.startDate)) return null;
+    if (!(saleAmount >= 0.01) || !(commissionPercent >= 0.01) || commissionPercent > 1000) return null;
+    if (!isRealCalendarDate(state.startDate)) return null;
     const gross = calculateGrossCommission(saleAmount, commissionPercent);
     const fee = parseDecimalInput(state.advanceFeePercent);
     const { feeAmount, net } =

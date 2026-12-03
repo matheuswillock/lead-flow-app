@@ -70,4 +70,21 @@ describe("formulário de comissão", () => {
       ["advanceFeePercent", "clientName", "closerId", "commissionPercent", "operadora", "saleAmount", "startDate"].sort(),
     );
   });
+
+  it("recusa data inexistente no calendário e valores menores que 0,01", () => {
+    const { payload, errors } = validateCommissionForm({
+      ...initialFormState({ mode: "create" }, members),
+      clientName: "Padaria",
+      operadora: "Amil",
+      closerId: "closer-1",
+      saleAmount: "0,001",
+      commissionPercent: "0,001",
+      startDate: "2026-02-31",
+    });
+
+    expect(payload).toBeNull();
+    expect(errors.saleAmount).toBeDefined();
+    expect(errors.commissionPercent).toBeDefined();
+    expect(errors.startDate).toBeDefined();
+  });
 });

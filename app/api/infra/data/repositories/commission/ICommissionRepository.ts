@@ -1,5 +1,12 @@
 import type { CommissionInstallmentStatusValue, InstallmentPlanItem } from "@/lib/commissions/commissionSchedule";
 
+export class DuplicateCommissionSaleError extends Error {
+  constructor() {
+    super("Esta venda do CRM já tem comissão lançada.");
+    this.name = "DuplicateCommissionSaleError";
+  }
+}
+
 export type CommissionPerson = { id: string; name: string };
 
 export type CommissionInstallmentRecord = {

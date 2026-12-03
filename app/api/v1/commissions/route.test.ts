@@ -89,6 +89,12 @@ describe("POST /api/v1/commissions", () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
+  it("recusa valores menores que 0,01 que zeram em centavos", async () => {
+    expect((await POST(request("POST", { ...validBody, saleAmount: 0.001 }))).status).toBe(400);
+    expect((await POST(request("POST", { ...validBody, commissionPercent: 0.001 }))).status).toBe(400);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
   it("mapeia erro de regra para 422", async () => {
     createMock.mockResolvedValueOnce(new Output(false, [], ["O closer precisa ser um membro deste time."], { errorCode: "invalid" }));
     const response = await POST(request("POST", validBody));

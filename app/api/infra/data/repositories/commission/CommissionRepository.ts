@@ -1,12 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/app/api/infra/data/prisma";
 import type { InstallmentPlanItem } from "@/lib/commissions/commissionSchedule";
-import type {
-  CommissionEntryRecord,
-  CommissionTeamMember,
-  CommissionWriteData,
-  ICommissionRepository,
-  UncommissionedSale,
+import {
+  DuplicateCommissionSaleError,
+  type CommissionEntryRecord,
+  type CommissionTeamMember,
+  type CommissionWriteData,
+  type ICommissionRepository,
+  type UncommissionedSale,
 } from "./ICommissionRepository";
 
 export const UNCOMMISSIONED_SALES_LIMIT = 200;
@@ -180,20 +181,27 @@ export class CommissionRepository implements ICommissionRepository {
     plan: InstallmentPlanItem[];
   }): Promise<CommissionEntryRecord> {
     const receivedAt = input.data.isAdvanced ? new Date() : null;
-    const row = await prisma.commissionEntry.create({
-      data: {
-        ...toWriteColumns(input.data),
-        teamId: input.teamId,
-        leadFinalizedId: input.leadFinalizedId,
-        createdBy: input.profileId,
-        updatedBy: input.profileId,
-        installments: {
-          create: input.plan.map((item) => toInstallmentColumns(item, receivedAt)),
+    try {
+      const row = await prisma.commissionEntry.create({
+        data: {
+          ...toWriteColumns(input.data),
+          teamId: input.teamId,
+          leadFinalizedId: input.leadFinalizedId,
+          createdBy: input.profileId,
+          updatedBy: input.profileId,
+          installments: {
+            create: input.plan.map((item) => toInstallmentColumns(item, receivedAt)),
+          },
         },
-      },
-      select: entrySelect,
-    });
-    return toEntryRecord(row);
+        select: entrySelect,
+      });
+      return toEntryRecord(row);
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new DuplicateCommissionSaleError();
+      }
+      throw error;
+    }
   }
 
   async update(input: {

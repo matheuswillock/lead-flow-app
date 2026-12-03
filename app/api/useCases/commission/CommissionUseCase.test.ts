@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 mock.module("@/app/api/infra/data/prisma", () => ({ prisma: {} }));
 
 const { CommissionUseCase } = await import("./CommissionUseCase");
+const { DuplicateCommissionSaleError } = await import("@/app/api/infra/data/repositories/commission/ICommissionRepository");
 type Repository = import("@/app/api/infra/data/repositories/commission/ICommissionRepository").ICommissionRepository;
 type EntryRecord = import("@/app/api/infra/data/repositories/commission/ICommissionRepository").CommissionEntryRecord;
 
@@ -124,6 +125,23 @@ describe("CommissionUseCase.create", () => {
   it("exige a taxa quando a comissão é antecipada", async () => {
     const output = await useCase.create(scope, { ...writeData, isAdvanced: true, advanceFeePercent: null, leadFinalizedId: null });
     expect(output.errorMessages[0]).toContain("taxa");
+  });
+
+  it("trata corrida de duplicidade da venda do CRM como erro de regra", async () => {
+    repository.findUncommissionedSale.mockResolvedValueOnce({
+      leadFinalizedId: "sale-1",
+      clientName: "Mercado",
+      operadora: "Amil",
+      saleAmount: 900,
+      startDate: "2026-11-01",
+      sdrId: null,
+      closerId: "closer-1",
+    });
+    repository.create.mockRejectedValueOnce(new DuplicateCommissionSaleError());
+
+    const output = await useCase.create(scope, { ...writeData, leadFinalizedId: "sale-1" });
+    expect(output.isValid).toBe(false);
+    expect(output.result).toEqual({ errorCode: "invalid" });
   });
 });
 

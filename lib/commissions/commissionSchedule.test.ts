@@ -6,6 +6,8 @@ import {
   calculateAdvanceAmounts,
   calculateGrossCommission,
   currentMonthKeyIn,
+  currentYearIn,
+  isRealCalendarDate,
   monthKeyFromIsoDate,
   resolveInstallmentState,
   splitCommissionPercent,
@@ -166,9 +168,19 @@ describe("datas", () => {
     expect(() => monthKeyFromIsoDate("12/2026")).toThrow();
   });
 
-  it("usa o fuso para decidir o mês corrente", () => {
+  it("usa o fuso para decidir o mês e o ano correntes", () => {
     const lateNightUtc = new Date("2026-12-01T02:00:00.000Z");
     expect(currentMonthKeyIn("America/Sao_Paulo", lateNightUtc)).toBe("2026-11");
     expect(currentMonthKeyIn("UTC", lateNightUtc)).toBe("2026-12");
+
+    const newYearUtc = new Date("2027-01-01T02:00:00.000Z");
+    expect(currentYearIn("America/Sao_Paulo", newYearUtc)).toBe(2026);
+    expect(currentYearIn("UTC", newYearUtc)).toBe(2027);
+  });
+
+  it("valida data real de calendário", () => {
+    expect(isRealCalendarDate("2026-11-10")).toBe(true);
+    expect(isRealCalendarDate("2026-02-31")).toBe(false);
+    expect(isRealCalendarDate("2026-13-01")).toBe(false);
   });
 });

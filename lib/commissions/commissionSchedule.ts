@@ -52,6 +52,13 @@ export type CommissionSummary = {
 
 const FULL_INSTALLMENT_HUNDREDTHS = 100_00;
 const MONTH_KEY_REGEX = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const ISO_DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** Recusa datas que o calendário não tem (ex.: 2026-02-31), que o `Date` empurraria para o mês seguinte. */
+export function isRealCalendarDate(value: string): boolean {
+  if (!ISO_DATE_REGEX.test(value)) return false;
+  return new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+}
 
 function toCents(value: number): number {
   return Math.round(value * 100);
@@ -258,4 +265,9 @@ export function currentMonthKeyIn(timeZone: string, now: Date = new Date()): str
   const year = parts.find((part) => part.type === "year")?.value;
   const month = parts.find((part) => part.type === "month")?.value;
   return `${year}-${month}`;
+}
+
+/** Ano corrente no fuso informado. */
+export function currentYearIn(timeZone: string, now: Date = new Date()): number {
+  return Number(currentMonthKeyIn(timeZone, now).slice(0, 4));
 }

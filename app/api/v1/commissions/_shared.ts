@@ -1,17 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { Output } from "@/lib/output";
+import { isRealCalendarDate } from "@/lib/commissions/commissionSchedule";
 import { getTeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { isManagerLikeRole } from "@/lib/roles";
 import type { CommissionErrorCode, CommissionScope } from "@/app/api/useCases/commission/ICommissionUseCase";
 
-const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-
-/** Recusa datas que o calendário não tem (ex.: 2026-02-31), que o `Date` empurraria para o mês seguinte. */
-export function isRealCalendarDate(value: string): boolean {
-  if (!ISO_DATE.test(value)) return false;
-  return new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
-}
+export { isRealCalendarDate };
 
 const optionalText = z
   .string()
@@ -29,8 +24,8 @@ export const commissionWriteSchema = z
     closerId: z.string().uuid({ message: "Escolha o closer" }),
     origin: optionalText,
     production: optionalText,
-    saleAmount: z.number().positive("O valor da venda precisa ser maior que zero").max(10_000_000),
-    commissionPercent: z.number().positive("O percentual precisa ser maior que zero").max(1000, "Percentual acima de 1000%"),
+    saleAmount: z.number().min(0.01, "O valor da venda precisa ser maior que zero").max(10_000_000),
+    commissionPercent: z.number().min(0.01, "O percentual precisa ser maior que zero").max(1000, "Percentual acima de 1000%"),
     startDate: z.string().refine(isRealCalendarDate, "Vigência inválida"),
     isAdvanced: z.boolean().default(false),
     advanceFeePercent: z.number().min(0).lt(100, "Taxa precisa ser menor que 100%").nullish().transform((value) => value ?? null),
