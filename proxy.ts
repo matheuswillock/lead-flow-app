@@ -108,7 +108,14 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    if (pathname.startsWith("/api/webhooks")) {
+    if (
+      pathname.startsWith("/api/webhooks") ||
+      pathname === "/api/mcp" ||
+      pathname.startsWith("/api/mcp/") ||
+      (pathname.startsWith("/api/oauth/mcp") && pathname !== "/api/oauth/mcp/consent") ||
+      pathname.startsWith("/.well-known/oauth-") ||
+      pathname === "/llms.txt"
+    ) {
       return NextResponse.next()
     }
 
