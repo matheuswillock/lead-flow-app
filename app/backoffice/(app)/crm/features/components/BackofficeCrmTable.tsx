@@ -99,8 +99,7 @@ import { cn } from "@/lib/utils"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useBackofficeCrm } from "../context/BackofficeCrmHook"
 import { BackofficeLeadScheduleDialog } from "./BackofficeLeadScheduleDialog"
-import { BackofficeGenerateOfferDialog } from "./BackofficeGenerateOfferDialog"
-import { BackofficeLeadOffersSheet } from "./BackofficeLeadOffersSheet"
+import { BackofficeProposalWizardDialog } from "@/app/backoffice/(app)/propostas/features/components/BackofficeProposalWizardDialog"
 import {
   BACKOFFICE_CRM_COLUMNS,
   BACKOFFICE_CRM_STATUS_LABELS,
@@ -417,9 +416,8 @@ export function BackofficeCrmTable() {
   const [pendingStatusLeadId, setPendingStatusLeadId] = useState<string | null>(null)
   const [leadToSchedule, setLeadToSchedule] = useState<BackofficeLeadItem | null>(null)
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
-  const [offerLead, setOfferLead] = useState<BackofficeLeadItem | null>(null)
-  const [generateOfferOpen, setGenerateOfferOpen] = useState(false)
-  const [offersHistoryOpen, setOffersHistoryOpen] = useState(false)
+  const [proposalLead, setProposalLead] = useState<BackofficeLeadItem | null>(null)
+  const [proposalWizardOpen, setProposalWizardOpen] = useState(false)
 
   useEffect(() => {
     setData(filteredLeads)
@@ -644,28 +642,16 @@ export function BackofficeCrmTable() {
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                   {canManage ? (
-                    <>
-                      <DropdownMenuItem
-                        onSelect={(event) => {
-                          event.stopPropagation()
-                          setOfferLead(lead)
-                          setGenerateOfferOpen(true)
-                        }}
-                      >
-                        <Tag data-icon="inline-start" />
-                        Gerar oferta
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={(event) => {
-                          event.stopPropagation()
-                          setOfferLead(lead)
-                          setOffersHistoryOpen(true)
-                        }}
-                      >
-                        <History data-icon="inline-start" />
-                        Histórico de ofertas
-                      </DropdownMenuItem>
-                    </>
+                    <DropdownMenuItem
+                      onSelect={(event) => {
+                        event.stopPropagation()
+                        setProposalLead(lead)
+                        setProposalWizardOpen(true)
+                      }}
+                    >
+                      <Tag data-icon="inline-start" />
+                      Nova proposta
+                    </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
@@ -892,27 +878,22 @@ export function BackofficeCrmTable() {
         }
       />
 
-      <BackofficeGenerateOfferDialog
-        lead={offerLead}
-        open={generateOfferOpen}
+      <BackofficeProposalWizardDialog
+        open={proposalWizardOpen}
         onOpenChange={(open) => {
-          setGenerateOfferOpen(open)
-          if (!open && !offersHistoryOpen) setOfferLead(null)
+          setProposalWizardOpen(open)
+          if (!open) setProposalLead(null)
         }}
-      />
-
-      <BackofficeLeadOffersSheet
-        lead={offerLead}
-        open={offersHistoryOpen}
-        onOpenChange={(open) => {
-          setOffersHistoryOpen(open)
-          if (!open && !generateOfferOpen) setOfferLead(null)
-        }}
-        onGenerateNew={() => {
-          // Open generator first so offerLead is not cleared while history closes.
-          setGenerateOfferOpen(true)
-          setOffersHistoryOpen(false)
-        }}
+        initialLead={
+          proposalLead
+            ? {
+                id: proposalLead.id,
+                name: proposalLead.name,
+                email: proposalLead.email,
+                phone: proposalLead.phone,
+              }
+            : null
+        }
       />
     </div>
   )

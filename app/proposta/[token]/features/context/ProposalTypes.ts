@@ -39,4 +39,6 @@ export interface ProposalView {
   inclusions: string[]
   investment: InvestmentSummary
   whatsappUrl: string
+  expiresAt?: string | null
+  productName?: string | null
 }

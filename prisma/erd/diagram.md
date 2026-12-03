@@ -1145,6 +1145,15 @@ MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
     
 
 
+        backoffice_proposal_status {
+            active active
+accepted accepted
+expired expired
+revoked revoked
+        }
+    
+
+
         AuditEntityType {
             PROFILE PROFILE
 TEAM TEAM
@@ -2366,6 +2375,28 @@ failed failed
     String tokenPlain "❓"
     DateTime shareExpiresAt 
     DateTime shareGeneratedAt 
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "backoffice_proposals" {
+    String id "🗝️"
+    String publicCode 
+    String title 
+    String recipients 
+    Json deliverablesJson 
+    String inclusions 
+    Int termMonths 
+    Int totalCents 
+    Int maxInstallments 
+    String whatsappPhone 
+    String whatsappMessage 
+    BackofficeProposalStatus status 
+    DateTime expiresAt 
+    DateTime sentAt "❓"
+    DateTime viewedAt "❓"
     DateTime revokedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -5588,6 +5619,10 @@ failed failed
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
     "backoffice_lead_offers" }o--|| backoffice_leads : "lead"
     "backoffice_lead_offers" }o--|o corretor_studio_profiles : "shareGeneratedBy"
+    "backoffice_proposals" |o--|| "BackofficeProposalStatus" : "enum:status"
+    "backoffice_proposals" }o--|| backoffice_leads : "lead"
+    "backoffice_proposals" }o--|| backoffice_products : "product"
+    "backoffice_proposals" }o--|o corretor_studio_profiles : "createdBy"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionPlan" : "enum:plan"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionBillingCycle" : "enum:cycle"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionStatus" : "enum:status"
