@@ -129,6 +129,27 @@
       "description": "ID do time ativo para endpoints de integrações e webhook studio"
     },
     {
+      "key": "commissionEntryId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "ID de uma comissão (pasta Comissões)"
+    },
+    {
+      "key": "sdrProfileId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "profileId de um SDR membro do time (pasta Comissões)"
+    },
+    {
+      "key": "closerProfileId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "profileId de um closer membro do time (pasta Comissões)"
+    },
+    {
       "key": "publicFormId",
       "value": "",
       "type": "default",

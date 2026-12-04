@@ -1179,6 +1179,13 @@ BACKOFFICE BACKOFFICE
     
 
 
+        CommissionInstallmentStatus {
+            pending pending
+received received
+        }
+    
+
+
         LeadCustomFieldType {
             text text
 number number
@@ -2866,6 +2873,38 @@ failed failed
     String productName "❓"
     String contractFileUrl "❓"
     String contractStoragePath "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_commission_entry" {
+    String id "🗝️"
+    String clientName 
+    String operadora 
+    String origin "❓"
+    String production "❓"
+    Decimal saleAmount 
+    Decimal commissionPercent 
+    DateTime startDate 
+    Boolean isAdvanced 
+    Decimal advanceFeePercent "❓"
+    String notes "❓"
+    String createdBy "❓"
+    String updatedBy "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_commission_installment" {
+    String id "🗝️"
+    Int number 
+    Decimal percent 
+    Decimal amount 
+    DateTime dueMonth 
+    CommissionInstallmentStatus status 
+    DateTime receivedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -5675,6 +5714,12 @@ failed failed
     "corretor_studio_lead_finalized" |o--|| "ContractType" : "enum:contractType"
     "corretor_studio_lead_finalized" }o--|| corretor_studio_leads : "lead"
     "corretor_studio_lead_finalized" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_entry" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_commission_entry" |o--|o corretor_studio_lead_finalized : "leadFinalized"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "sdr"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_installment" |o--|| "CommissionInstallmentStatus" : "enum:status"
+    "corretor_studio_commission_installment" }o--|| corretor_studio_commission_entry : "entry"
     "corretor_studio_lead_finalized_holders" |o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_finalized_dependents" }o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_portfolio" |o--|| "PortfolioStatus" : "enum:portfolioStatus"
