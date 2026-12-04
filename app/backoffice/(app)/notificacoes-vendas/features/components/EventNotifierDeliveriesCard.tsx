@@ -15,6 +15,7 @@ import {
 import type { BackofficeEventNotifierDeliveryDto } from "../context/BackofficeEventNotifierTypes"
 
 const SALE_ORIGIN_LABELS: Record<string, string> = {
+  test: "Teste manual",
   adhesion: "Adesão",
   self_checkout: "Self-checkout",
   platform_purchase: "Add-on / Plataforma",
@@ -23,6 +24,15 @@ const SALE_ORIGIN_LABELS: Record<string, string> = {
   pending_action: "Ação pendente",
   subscription_change_order: "Alteração de plano",
   standalone_charge: "Cobrança avulsa",
+}
+
+function formatDeliveryDetail(delivery: BackofficeEventNotifierDeliveryDto): string {
+  const errorText = delivery.lastError?.trim() || ""
+  const bodyText = delivery.lastResponseBody?.trim() || ""
+  if (errorText && bodyText && !errorText.includes(bodyText)) {
+    return `${errorText} — ${bodyText}`
+  }
+  return errorText || bodyText || "—"
 }
 
 function StatusBadge({ status }: { status: BackofficeEventNotifierDeliveryDto["status"] }) {
@@ -52,12 +62,14 @@ export function EventNotifierDeliveriesCard({
   deliveries,
   canEdit,
   retryingId,
+  isRefreshing,
   onRetry,
   onRefresh,
 }: {
   deliveries: BackofficeEventNotifierDeliveryDto[]
   canEdit: boolean
   retryingId: string | null
+  isRefreshing: boolean
   onRetry: (deliveryId: string) => void
   onRefresh: () => void
 }) {
@@ -65,13 +77,25 @@ export function EventNotifierDeliveriesCard({
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <CardTitle>Histórico de envios</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Histórico de envios</CardTitle>
+            <Badge variant="outline" className="text-xs font-normal">
+              Tempo real
+            </Badge>
+          </div>
           <CardDescription>
-            Últimos disparos registrados para compras confirmadas do Corretor Studio.
+            Últimos disparos registrados para compras confirmadas e testes do Corretor Studio (atualização automática a cada 5s).
           </CardDescription>
         </div>
-        <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-8" onClick={onRefresh}>
-          <RefreshCw data-icon="inline-start" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 sm:min-h-8"
+          disabled={isRefreshing}
+          onClick={onRefresh}
+        >
+          <RefreshCw data-icon="inline-start" className={isRefreshing ? "animate-spin" : undefined} />
           Atualizar
         </Button>
       </CardHeader>
@@ -97,6 +121,7 @@ export function EventNotifierDeliveriesCard({
               <TableBody>
                 {deliveries.map((delivery) => {
                   const isRetrying = retryingId === delivery.id
+                  const detail = formatDeliveryDetail(delivery)
                   return (
                     <TableRow key={delivery.id}>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
@@ -114,8 +139,8 @@ export function EventNotifierDeliveriesCard({
                       <TableCell className="whitespace-nowrap text-xs">
                         {delivery.attemptCount}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
-                        {delivery.lastError || delivery.lastResponseBody || "—"}
+                      <TableCell className="max-w-xs truncate text-xs text-muted-foreground" title={detail}>
+                        {detail}
                       </TableCell>
                       <TableCell className="text-right">
                         {delivery.status !== "sent" && canEdit ? (

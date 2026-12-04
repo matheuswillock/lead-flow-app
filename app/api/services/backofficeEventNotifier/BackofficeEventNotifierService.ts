@@ -43,6 +43,32 @@ export const DEFAULT_PURCHASE_CONFIRMED_TEMPLATE = JSON.stringify(
   2
 )
 
+export const DISCORD_PURCHASE_CONFIRMED_TEMPLATE = JSON.stringify(
+  {
+    content:
+      "Compra confirmada ({{saleOriginLabel}}): **{{buyerName}}** — {{planName}} ({{amountFormatted}})",
+    embeds: [
+      {
+        title: "Compra confirmada ({{saleOriginLabel}})",
+        color: 15879747,
+        fields: [
+          { name: "Comprador", value: "{{buyerName}}", inline: true },
+          { name: "E-mail", value: "{{buyerEmail}}", inline: true },
+          { name: "Telefone", value: "{{buyerPhone}}", inline: true },
+          { name: "Plano / Produto", value: "{{planName}}", inline: true },
+          { name: "Valor", value: "{{amountFormatted}}", inline: true },
+          { name: "Pagamento", value: "{{paymentMethod}} ({{provider}})", inline: true },
+          { name: "ID da venda", value: "{{saleId}}", inline: true },
+          { name: "ID do pagamento", value: "{{paymentId}}", inline: true },
+        ],
+        timestamp: "{{confirmedAt}}",
+      },
+    ],
+  },
+  null,
+  2
+)
+
 const AVAILABLE_VARIABLES: EventNotifierVariableDescriptor[] = [
   { key: "event", label: "Nome do evento", example: "purchase.confirmed" },
   { key: "saleOrigin", label: "Código da origem da compra", example: "self_checkout" },
@@ -100,6 +126,10 @@ export class BackofficeEventNotifierService implements IBackofficeEventNotifierS
 
   getDefaultBodyTemplate(): string {
     return DEFAULT_PURCHASE_CONFIRMED_TEMPLATE
+  }
+
+  getDiscordBodyTemplate(): string {
+    return DISCORD_PURCHASE_CONFIRMED_TEMPLATE
   }
 
   getAvailableVariables(): EventNotifierVariableDescriptor[] {

@@ -23345,6 +23345,186 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Comissões",
+      "description": "Tela Comissões (somente gestor). Cada 100% da comissão vira uma parcela mensal a partir da vigência. SDR e closer precisam ser membros do time. Erro de regra responde 422; comissão de outro time, 404.",
+      "item": [
+        {
+          "name": "GET Visão geral do ano",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions?year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Comissões com vigência no ano, totais (a receber, recebido, bruta, vendas), resumo mensal, membros do time e vendas do CRM sem comissão."
+          }
+        },
+        {
+          "name": "POST Lançar comissão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leadFinalizedId\": null,\n  \"clientName\": \"Padaria Pão Bom Ltda\",\n  \"operadora\": \"Bradesco\",\n  \"sdrId\": \"{{sdrProfileId}}\",\n  \"closerId\": \"{{closerProfileId}}\",\n  \"origin\": \"Outbound\",\n  \"production\": \"Própria\",\n  \"saleAmount\": 1500,\n  \"commissionPercent\": 280,\n  \"startDate\": \"2026-12-01\",\n  \"isAdvanced\": false,\n  \"advanceFeePercent\": null,\n  \"notes\": null\n}"
+            },
+            "description": "Lançamento manual ou a partir de uma venda do CRM (leadFinalizedId). Sem teto de percentual (trava de digitação em 1000%)."
+          }
+        },
+        {
+          "name": "PATCH Editar comissão",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientName\": \"Padaria Pão Bom Ltda\",\n  \"operadora\": \"Bradesco\",\n  \"sdrId\": \"{{sdrProfileId}}\",\n  \"closerId\": \"{{closerProfileId}}\",\n  \"origin\": \"Outbound\",\n  \"production\": \"Própria\",\n  \"saleAmount\": 1500,\n  \"commissionPercent\": 280,\n  \"startDate\": \"2026-12-01\",\n  \"isAdvanced\": false,\n  \"advanceFeePercent\": null,\n  \"notes\": null\n}"
+            },
+            "description": "Regrava as parcelas; parcela já recebida com o mesmo número continua recebida."
+          }
+        },
+        {
+          "name": "DELETE Excluir comissão",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH Marcar parcela recebida",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}/installments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}",
+                "installments",
+                "1"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"received\": true\n}"
+            },
+            "description": "received=false volta a parcela para pendente. Comissão antecipada não aceita (422)."
+          }
+        }
+      ]
     }
   ]
 }
