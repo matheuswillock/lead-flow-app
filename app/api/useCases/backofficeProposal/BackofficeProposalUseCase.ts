@@ -169,11 +169,16 @@ function ensureDefaultInclusions(inclusions?: string[]): string[] {
   return Array.from(new Set(cleaned))
 }
 
+function buildProposalShareUrl(publicCode: string): string {
+  const path = `/proposta/${publicCode}`
+  return process.env.NEXT_PUBLIC_APP_URL ? getFullUrl(path) : path
+}
+
 function mapProposalDTO(record: BackofficeProposalRecord): BackofficeProposalDTO {
   return {
     id: record.id,
     publicCode: record.publicCode,
-    shareUrl: getFullUrl(`/proposta/${record.publicCode}`),
+    shareUrl: buildProposalShareUrl(record.publicCode),
     leadId: record.leadId,
     leadName: record.lead?.name ?? null,
     leadPhone: record.lead?.phone ?? null,
