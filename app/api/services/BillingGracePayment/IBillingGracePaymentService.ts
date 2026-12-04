@@ -1,5 +1,6 @@
 import type { BillingGracePayment } from "@prisma/client"
-import type { RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
+import type { RenewalAddedUserInput, RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
+import type { ResolvedCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 
 /** Renovação: o master escolhe o prazo; cada prazo traz quem e o que está sendo cobrado. */
 export type BillingGracePaymentQuote = {
@@ -8,6 +9,8 @@ export type BillingGracePaymentQuote = {
   /** A conta tem usuários ilimitados hoje (anual ou concedido pelo time interno). */
   hasUnlimitedUsers: boolean
   expiresAt: string
+  /** Identidade do provider responsável pelo checkout, configurada no backoffice. */
+  paymentProvider?: ResolvedCheckoutProviderBranding | null
   /** Cartão do Abacate na renovação; `null` enquanto a cobrança no cartão não estiver ligada. */
   cardCheckout: {
     publicKey: string
@@ -26,9 +29,23 @@ export interface IBillingGracePaymentService {
     cycle: string
     /** Usuários adicionais que o master mantém; ausente = todos. */
     keptUserIds?: string[]
+    /** Times existentes que o master mantém; ausente = todos. */
+    keptTeamIds?: string[]
+    /** Novos times adicionados na renovação. */
+    addedTeamNames?: string[]
+    /** Novos usuários adicionais incluídos na renovação (planos não anuais). */
+    addedUsers?: RenewalAddedUserInput[]
   }): Promise<BillingGracePayment>
   createCardPayment(input: BillingGraceTermsAcceptance & {
-    supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; cardToken: string; installments: number
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+    cardToken: string
+    installments: number
   }): Promise<BillingGracePayment>
   getPayment(input: { id: string; supabaseId: string }): Promise<BillingGracePayment>
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useParams } from "next/navigation";
-import { AlertTriangle, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, ShieldCheck } from "lucide-react";
 
 import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook";
 import { installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment";
@@ -20,7 +21,11 @@ import { CheckoutTermsNotice } from "@/components/checkout/CheckoutTermsNotice";
 import { isPixExpired } from "@/components/public-checkout/pixExpiry";
 import { Button } from "@/components/ui/button";
 import { useBillingGracePaymentContext } from "../context/BillingGracePaymentContext";
-import type { BillingGracePaymentMethod, BillingGracePaymentQuote } from "../context/BillingGracePaymentTypes";
+import type {
+  BillingGraceAddedUserInput,
+  BillingGracePaymentMethod,
+  BillingGracePaymentQuote,
+} from "../context/BillingGracePaymentTypes";
 import {
   BillingGraceCardAnalysis,
   BillingGraceCardDeclined,
@@ -35,7 +40,10 @@ import {
   formatBRL,
   formatPeriod,
   renewalCycleRadioId,
+  revokedTeamsOf,
   revokedUsersOf,
+  type AddedRenewalTeamDraft,
+  type AddedRenewalUserDraft,
 } from "./BillingGraceRenewalChoice";
 import {
   BILLING_GRACE_PHASE_LABELS,
@@ -131,6 +139,12 @@ export function BillingGracePaymentContainer() {
   const [chosenCycle, setChosenCycle] = useState<string | null>(null);
   const [cycleToFocus, setCycleToFocus] = useState<string | null>(null);
   const [removedUserIds, setRemovedUserIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [addedUsers, setAddedUsers] = useState<AddedRenewalUserDraft[]>([]);
+  const [removedTeamIds, setRemovedTeamIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [addedTeams, setAddedTeams] = useState<AddedRenewalTeamDraft[]>([]);
+  const [teamValidationError, setTeamValidationError] = useState<string | null>(null);
+  const addedTeamSeqRef = useRef(0);
+  const addedUserSeqRef = useRef(0);
 
   useEffect(() => {
     void load();
@@ -151,9 +165,22 @@ export function BillingGracePaymentContainer() {
   const cycleQuote = quote?.cycles.find((item) => item.cycle === cycle) ?? null;
   // Todos começam mantidos; o master desmarca quem não deve continuar.
   const keptUserIds = (cycleQuote?.accountUsers ?? []).map((user) => user.id).filter((id) => !removedUserIds.has(id));
-  const selected = cycleQuote ? applyKeptUsers(cycleQuote, new Set(keptUserIds)) : null;
+  const keptTeamIds = (cycleQuote?.accountTeams ?? []).map((team) => team.id).filter((id) => !removedTeamIds.has(id));
+  const addedTeamNames = addedTeams.map((team) => team.name.trim());
+  const normalizedAddedUsers: BillingGraceAddedUserInput[] = addedUsers.map((user) => ({
+    name: user.name.trim(),
+    email: user.email.trim().toLowerCase(),
+    role: user.role,
+  }));
+  const teamSelection = {
+    keptTeamIds: new Set(keptTeamIds),
+    addedTeamNames,
+    addedUsers: normalizedAddedUsers,
+  };
+  const selected = cycleQuote ? applyKeptUsers(cycleQuote, new Set(keptUserIds), teamSelection) : null;
   const revokedUsers = selected ? revokedUsersOf(selected) : [];
-  const confirmation = useRevokeConfirmation(revokedUsers.length);
+  const revokedTeams = selected ? revokedTeamsOf(selected, teamSelection.keptTeamIds) : [];
+  const confirmation = useRevokeConfirmation(revokedUsers.length + revokedTeams.length);
 
   const canPayByCard = Boolean(quote?.cardCheckout && selected?.cardTotal != null);
   const method = payment?.method ?? resolvePaymentMethod(requestedMethod, canPayByCard);
@@ -161,7 +188,7 @@ export function BillingGracePaymentContainer() {
   const isPaymentPhase = activeIndex === PAYMENT_PHASE;
   const installments = effectiveInstallments(card.installmentsChoice, selected?.maxInstallments ?? 1);
   const isBusy = isLoading || card.isTokenizing;
-  const message = card.cardError ?? error;
+  const message = teamValidationError ?? card.cardError ?? error;
   const submitLabel = paymentSubmitLabel({ method, isBusy: isLoading, isTokenizing: card.isTokenizing });
   const cardTotal = selected?.cardTotal ?? null;
   const total = payment
@@ -190,6 +217,7 @@ export function BillingGracePaymentContainer() {
   if (quote.cycles.length === 0) return <SelfCheckoutUnavailable />;
 
   const toggleUser = (userId: string, kept: boolean) => {
+    setTeamValidationError(null);
     setRemovedUserIds((current) => {
       const next = new Set(current);
       if (kept) next.delete(userId);
@@ -197,11 +225,84 @@ export function BillingGracePaymentContainer() {
       return next;
     });
   };
+  const addUser = () => {
+    setTeamValidationError(null);
+    addedUserSeqRef.current += 1;
+    setAddedUsers((current) => [
+      ...current,
+      { key: `new-user-${addedUserSeqRef.current}`, name: "", email: "", role: "operator" },
+    ]);
+  };
+  const changeAddedUser = (key: string, patch: Partial<BillingGraceAddedUserInput>) => {
+    setTeamValidationError(null);
+    setAddedUsers((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+  };
+  const removeAddedUser = (key: string) => {
+    setTeamValidationError(null);
+    setAddedUsers((current) => current.filter((item) => item.key !== key));
+  };
+  const toggleTeam = (teamId: string, kept: boolean) => {
+    setTeamValidationError(null);
+    setRemovedTeamIds((current) => {
+      const next = new Set(current);
+      if (kept) next.delete(teamId);
+      else next.add(teamId);
+      return next;
+    });
+  };
+  const addTeam = () => {
+    setTeamValidationError(null);
+    addedTeamSeqRef.current += 1;
+    setAddedTeams((current) => [...current, { key: `new-team-${addedTeamSeqRef.current}`, name: "" }]);
+  };
+  const changeAddedTeamName = (key: string, name: string) => {
+    setTeamValidationError(null);
+    setAddedTeams((current) => current.map((item) => (item.key === key ? { ...item, name } : item)));
+  };
+  const removeAddedTeam = (key: string) => {
+    setTeamValidationError(null);
+    setAddedTeams((current) => current.filter((item) => item.key !== key));
+  };
+  const validateSelectionsBeforeContinue = () => {
+    if (addedTeamNames.some((name) => name.length === 0)) {
+      setTeamValidationError("Informe o nome de todos os novos times antes de continuar.");
+      return false;
+    }
+    if ((cycleQuote?.accountTeams ?? []).length > 0 && keptTeamIds.length + addedTeamNames.length < 1) {
+      setTeamValidationError("Pelo menos 1 time precisa continuar ativo na conta.");
+      return false;
+    }
+    if (selected && !selected.unlimitedUsers) {
+      const seenEmails = new Set<string>(
+        [email, ...(selected.accountUsers.map((u) => u.email))]
+          .filter((value): value is string => Boolean(value))
+          .map((value) => value.trim().toLowerCase()),
+      );
+      for (const user of normalizedAddedUsers) {
+        if (!user.name) {
+          setTeamValidationError("Informe o nome de todos os novos usuários antes de continuar.");
+          return false;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) {
+          setTeamValidationError(`Informe um e-mail válido para ${user.name}.`);
+          return false;
+        }
+        if (seenEmails.has(user.email)) {
+          setTeamValidationError(`O e-mail ${user.email} já está na conta ou duplicado na lista.`);
+          return false;
+        }
+        seenEmails.add(user.email);
+      }
+    }
+    setTeamValidationError(null);
+    return true;
+  };
   const usePix = () => {
     resetPayment();
     setRequestedMethod("PIX");
   };
   const goNext = () => {
+    if (!validateSelectionsBeforeContinue()) return;
     if (canOpenPaymentPhase(Boolean(selected))) setPhaseIndex(PAYMENT_PHASE);
   };
   const goBack = () => setPhaseIndex(PLAN_PHASE);
@@ -214,9 +315,12 @@ export function BillingGracePaymentContainer() {
       return;
     }
     if (payment || !selected || isBusy) return;
+    if (!validateSelectionsBeforeContinue()) return;
     if (!(await confirmation.ensureConfirmed())) return;
+    const effectiveAddedUsers = selected.unlimitedUsers ? [] : normalizedAddedUsers;
+    const teamPayload = { keptTeamIds, addedTeamNames, addedUsers: effectiveAddedUsers };
     if (method === "PIX") {
-      await createPayment(cycle, keptUserIds);
+      await createPayment(cycle, keptUserIds, teamPayload);
       return;
     }
     const checkout = quote?.cardCheckout;
@@ -229,7 +333,17 @@ export function BillingGracePaymentContainer() {
       cnpj: payer.taxId,
       phone: payer.cellphone,
     });
-    if (cardToken) await createCardPayment({ cycle, keptUserIds, cardToken, installments });
+    if (cardToken) {
+      await createCardPayment({
+        cycle,
+        keptUserIds,
+        keptTeamIds,
+        addedTeamNames,
+        addedUsers: effectiveAddedUsers,
+        cardToken,
+        installments,
+      });
+    }
   }
 
   // Prazo que mantém usuários ilimitados (o anual): destino do aviso de quem os perde.
@@ -243,7 +357,7 @@ export function BillingGracePaymentContainer() {
   const planPhase = (
     <div className="flex flex-col gap-8">
       <BillingGraceCycleChoice
-        cycles={quote.cycles.map((item) => applyKeptUsers(item, new Set(keptUserIds)))}
+        cycles={quote.cycles.map((item) => applyKeptUsers(item, new Set(keptUserIds), teamSelection))}
         value={cycle}
         disabled={isLoading}
         onChange={setChosenCycle}
@@ -252,8 +366,18 @@ export function BillingGracePaymentContainer() {
         <BillingGraceBilledItems
           quote={selected}
           keptUserIds={new Set(keptUserIds)}
+          addedUsers={addedUsers}
+          keptTeamIds={new Set(keptTeamIds)}
+          addedTeams={addedTeams}
           disabled={isLoading}
           onToggleUser={toggleUser}
+          onAddUser={addUser}
+          onChangeAddedUser={changeAddedUser}
+          onRemoveAddedUser={removeAddedUser}
+          onToggleTeam={toggleTeam}
+          onAddTeam={addTeam}
+          onChangeAddedTeamName={changeAddedTeamName}
+          onRemoveAddedTeam={removeAddedTeam}
           onKeepUnlimited={keepUnlimitedCycle ? () => selectKeepUnlimitedCycle(keepUnlimitedCycle) : undefined}
         />
       ) : null}
@@ -285,7 +409,13 @@ export function BillingGracePaymentContainer() {
           isValidating={false}
           isRegenerating={isLoading}
           onValidate={() => void refreshPayment()}
-          onRegenerate={() => void createPayment(payment.cycle ?? "", keptUserIds)}
+          onRegenerate={() =>
+            void createPayment(payment.cycle ?? "", keptUserIds, {
+              keptTeamIds,
+              addedTeamNames,
+              addedUsers: selected?.unlimitedUsers ? [] : normalizedAddedUsers,
+            })
+          }
         />
       );
     }
@@ -422,12 +552,41 @@ export function BillingGracePaymentContainer() {
 
       <BillingGraceRevokeDialog
         revokedUsers={revokedUsers}
+        revokedTeams={revokedTeams}
         open={confirmation.isOpen}
         onOpenChange={(open) => {
           if (!open) confirmation.cancel();
         }}
         onConfirm={confirmation.confirm}
       />
+
+      <footer className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <ShieldCheck className="size-4 text-primary" aria-hidden />
+            Ambiente seguro
+          </span>
+          {quote.paymentProvider ? (
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Processado por</span>
+              {quote.paymentProvider.logoUrl ? (
+                <Image
+                  src={quote.paymentProvider.logoUrl}
+                  alt={quote.paymentProvider.logoAlt ?? quote.paymentProvider.label}
+                  width={88}
+                  height={20}
+                  className="h-5 w-auto object-contain"
+                  unoptimized
+                />
+              ) : null}
+              <span className="font-medium text-foreground">{quote.paymentProvider.label}</span>
+            </span>
+          ) : null}
+        </div>
+        <span>
+          Cobrado por <span className="font-semibold text-foreground">Corretor Studio</span>
+        </span>
+      </footer>
     </div>
   );
 }

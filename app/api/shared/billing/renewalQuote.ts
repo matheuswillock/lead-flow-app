@@ -5,14 +5,27 @@ import type { SelfCheckoutCycle, SelfCheckoutCycleOption } from "@/lib/self-chec
  * manager (o manager é cobrado como usuário comum).
  */
 export type RenewalBilledUser = { id: string; name: string; email: string; role: string }
-/** Time cobrado como adicional (todos os times da conta, exceto o incluído no plano). */
-export type RenewalBilledTeam = { name: string }
+/** Novo usuário adicional incluído na renovação de planos não anuais. */
+export type RenewalAddedUserInput = { name: string; email: string; role: "operator" | "manager" }
+/** Time ativo na conta do master. */
+export type RenewalAccountTeam = { id: string; name: string }
+/** Time cobrado como adicional (todos os times mantidos ou adicionados, exceto o incluído no plano). */
+export type RenewalBilledTeam = { id?: string; name: string }
+
+export type RenewalTeamSelection = {
+  /** Times existentes que o master mantém; ausente = todos. */
+  keptTeamIds?: readonly string[]
+  /** Novos times que o master adiciona na renovação. */
+  addedTeamNames?: readonly string[]
+  /** Novos usuários adicionais incluídos na renovação (ignorados quando há ilimitado). */
+  addedUsers?: readonly RenewalAddedUserInput[]
+}
 
 export type RenewalAccount = {
   /** Usuários da conta além do master (o master é o usuário incluído no plano). */
   extraUsers: RenewalBilledUser[]
-  /** Times da conta em ordem de criação; o primeiro é o incluído no plano. */
-  teams: RenewalBilledTeam[]
+  /** Times da conta em ordem de criação; o primeiro mantido/adicionado é o incluído no plano. */
+  teams: RenewalAccountTeam[]
   /** Ilimitado concedido pelo time interno (não pelo plano anual). Member PRO não conta. */
   hasManualUnlimitedUsers: boolean
   /** Ciclo atual como gravado no perfil (monthly, annual... ou legados em maiúsculas). */
@@ -35,6 +48,8 @@ export type RenewalCycleQuote = {
   billedUsers: RenewalBilledUser[]
   /** Todos os usuários adicionais da conta, para o master escolher quem manter. */
   accountUsers: RenewalBilledUser[]
+  /** Todos os times ativos da conta, para o master escolher quais manter ou desativar. */
+  accountTeams: RenewalAccountTeam[]
   billedTeams: RenewalBilledTeam[]
   extraUserPrice: number
   extraTeamPrice: number
@@ -75,11 +90,27 @@ export function quoteRenewalCycle(
   now: Date,
   /** Usuários que o master mantém; ausente = todos. Sem efeito quando o prazo tem ilimitado. */
   keptUserIds?: readonly string[],
+  /** Times mantidos e novos times adicionados na renovação. */
+  teamSelection?: RenewalTeamSelection,
 ): RenewalCycleQuote {
   const unlimitedUsers = option.cycle === "annual" || account.hasManualUnlimitedUsers
   const kept = keptUserIds ? new Set(keptUserIds) : null
-  const billedUsers = unlimitedUsers ? [] : account.extraUsers.filter((user) => !kept || kept.has(user.id))
-  const billedTeams = account.teams.slice(1)
+  const keptBilledUsers = unlimitedUsers ? [] : account.extraUsers.filter((user) => !kept || kept.has(user.id))
+  const addedBilledUsers: RenewalBilledUser[] = unlimitedUsers
+    ? []
+    : (teamSelection?.addedUsers ?? []).map((user, index) => ({
+        id: `new-user-${index}`,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      }))
+  const billedUsers = [...keptBilledUsers, ...addedBilledUsers]
+
+  const keptTeamsSet = teamSelection?.keptTeamIds ? new Set(teamSelection.keptTeamIds) : null
+  const keptTeams = account.teams.filter((team) => !keptTeamsSet || keptTeamsSet.has(team.id))
+  const addedTeams: RenewalBilledTeam[] = (teamSelection?.addedTeamNames ?? []).map((name) => ({ name }))
+  const billedTeams: RenewalBilledTeam[] = [...keptTeams, ...addedTeams].slice(1)
+
   const extraUserPrice = option.extraUserMonthlyPrice ?? 0
   const extraTeamPrice = option.extraTeamMonthlyPrice ?? 0
   // Usuário adicional: valor mensal x meses do prazo. Time continua com valor único do período.
@@ -101,6 +132,7 @@ export function quoteRenewalCycle(
     unlimitedUsers,
     billedUsers,
     accountUsers: account.extraUsers,
+    accountTeams: account.teams,
     billedTeams,
     extraUserPrice,
     extraTeamPrice,
@@ -124,6 +156,18 @@ export function resolveRevokedUserIds(
   if (quote.unlimitedUsers || !keptUserIds) return []
   const kept = new Set(keptUserIds)
   return account.extraUsers.filter((user) => !kept.has(user.id)).map((user) => user.id)
+}
+
+/**
+ * Times desativados ao confirmar a renovação: os times ativos que o master não manteve.
+ */
+export function resolveRevokedTeamIds(
+  account: Pick<RenewalAccount, "teams">,
+  keptTeamIds: readonly string[] | undefined,
+): string[] {
+  if (!keptTeamIds) return []
+  const kept = new Set(keptTeamIds)
+  return account.teams.filter((team) => !kept.has(team.id)).map((team) => team.id)
 }
 
 /**

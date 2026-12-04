@@ -246,7 +246,16 @@ async function settleConfirmed(
     paidAt: (deps.now ?? (() => new Date()))(),
   })
   // Pagamento confirmado sem efeito de domínio conhecido não pode passar em silêncio.
-  if (settled === "unsupported") deps.alerts.unknownOwnerType(attempt)
+  if (settled === "unsupported") {
+    deps.alerts.unknownOwnerType(attempt)
+    return
+  }
+  if (settled === "settled" && attempt.ownerType === PAYMENT_PROVIDER_OWNER_TYPES.BILLING_GRACE_PAYMENT) {
+    const { sendRenewalAddedUserInvites } = await import(
+      "@/app/api/useCases/billingGracePayment/sendRenewalAddedUserInvites"
+    )
+    await sendRenewalAddedUserInvites(attempt.ownerId)
+  }
 }
 
 function reportDispute(

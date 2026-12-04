@@ -1190,6 +1190,75 @@ export class EmailService {
     });
   }
 
+  /**
+   * Envia ao master o link direto da tela de renovação (/pagamento/[supabaseId]), disparado pelo backoffice.
+   */
+  async sendRenewalLinkEmail(data: {
+    userName: string;
+    userEmail: string;
+    renewalUrl: string;
+  }) {
+    const subject = "Renove sua assinatura no Corretor Studio";
+    const html = `
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td align="center" style="padding: 40px 20px;">
+              <table role="presentation" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden;">
+                <tr>
+                  <td style="background: linear-gradient(135deg, #ff6900 0%, #e65f00 100%); padding: 40px 32px; text-align: center;">
+                    <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Corretor Studio</h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 48px 32px;">
+                    <h2 style="margin: 0 0 16px 0; color: #171717; font-size: 22px; font-weight: 600; text-align: center;">Renove sua assinatura</h2>
+                    <p style="margin: 0 0 24px 0; color: #525252; font-size: 16px; line-height: 1.6; text-align: center;">
+                      Olá <strong>${data.userName}</strong>, acesse o link abaixo para revisar os times e usuários da sua conta e concluir a renovação da sua assinatura.
+                    </p>
+                    <div style="text-align: center; margin: 32px 0;">
+                      <a href="${data.renewalUrl}"
+                         style="display: inline-block; background: linear-gradient(135deg, #ff6900 0%, #e65f00 100%); color: #ffffff; text-decoration: none; padding: 16px 40px; border-radius: 8px; font-weight: 600; font-size: 16px;">
+                        Acessar renovação
+                      </a>
+                    </div>
+                    <p style="margin: 24px 0 0 0; color: #737373; font-size: 13px; line-height: 1.5; text-align: center; word-break: break-all;">
+                      Se o botão não funcionar, copie e cole este link no navegador:<br />
+                      <a href="${data.renewalUrl}" style="color: #e65f00;">${data.renewalUrl}</a>
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #fafafa; padding: 24px 32px; border-top: 1px solid #e5e5e5;">
+                    <p style="margin: 0 0 8px 0; color: #a3a3a3; font-size: 12px; text-align: center;">
+                      Este é um e-mail automático do Corretor Studio
+                    </p>
+                    <p style="margin: 0; color: #a3a3a3; font-size: 12px; text-align: center;">
+                      © ${new Date().getFullYear()} Corretor Studio. Todos os direitos reservados.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+
+    return this.sendEmailUntracked({
+      to: [data.userEmail],
+      subject,
+      html,
+    });
+  }
+
   async sendAdhesionCompletedEmail(data: AdhesionCompletedEmailData) {
     const html = `
       <!DOCTYPE html>

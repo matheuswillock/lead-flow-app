@@ -77,6 +77,32 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
     return json.result as { actionLink: string; email: string }
   }
 
+  async sendRenewalLinkEmail(masterId: string): Promise<{ renewalUrl: string; email: string }> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/renewal-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliver: "email" }),
+    })
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao enviar link de renovação", res.status)
+    }
+    return json.result as { renewalUrl: string; email: string }
+  }
+
+  async generateRenewalLink(masterId: string): Promise<{ renewalUrl: string; email: string }> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/renewal-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliver: "link" }),
+    })
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao gerar link de renovação", res.status)
+    }
+    return json.result as { renewalUrl: string; email: string }
+  }
+
   async getByMasterId(
     masterId: string,
     options?: {

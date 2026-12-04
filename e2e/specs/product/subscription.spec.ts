@@ -278,6 +278,19 @@ test.describe("app/[supabaseId]/subscription", () => {
     await expect(page.getByRole("button", { name: "Ir para Minha Conta" })).toBeVisible();
   });
 
+  test("créditos de e-mail desligados: a página de assinatura não oferece a aba nem a compra", async ({ page }) => {
+    test.skip(EMAIL_CREDITS_PURCHASE_ENABLED, "só vale enquanto a venda de créditos está desligada");
+    await mockSubscriptionGet(page, buildMockSubscription());
+    await mockInvoices(page, []);
+
+    await page.goto(SUBSCRIPTION_PATH, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Plano Manager + 2 times extras")).toBeVisible({ timeout: 30_000 });
+
+    await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Créditos de e-mail" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Comprar" })).toHaveCount(0);
+  });
+
   test("T-21.5/DA3: 500 em email/credits/status → botão Comprar ausente e card de erro com retry", async ({ page }) => {
     // A aba de créditos some enquanto a venda está desligada (lib/email/email-credits-availability.ts).
     test.skip(!EMAIL_CREDITS_PURCHASE_ENABLED, "venda de créditos de e-mail desligada");
