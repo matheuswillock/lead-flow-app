@@ -117,7 +117,7 @@ export function BackofficeProposalsContainer() {
           </p>
         </div>
         {canManage ? (
-          <Button type="button" onClick={() => setWizardOpen(true)}>
+          <Button type="button" className="min-h-11" onClick={() => setWizardOpen(true)}>
             <Plus className="mr-1.5 size-4" />
             Nova proposta
           </Button>
@@ -134,10 +134,10 @@ export function BackofficeProposalsContainer() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+              <Search className="pointer-events-none absolute top-3.5 left-2.5 size-4 text-muted-foreground sm:top-2.5" />
               <Input
                 placeholder="Buscar lead, produto ou código..."
-                className="pl-8"
+                className="min-h-11 pl-8 sm:min-h-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -146,7 +146,7 @@ export function BackofficeProposalsContainer() {
               value={statusFilter}
               onValueChange={(value) => setStatusFilter(value as BackofficeProposalStatusKey | "all")}
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="min-h-11 w-36 sm:min-h-9">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -175,7 +175,7 @@ export function BackofficeProposalsContainer() {
                 </p>
               </div>
               {canManage ? (
-                <Button type="button" variant="outline" onClick={() => setWizardOpen(true)}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setWizardOpen(true)}>
                   <Plus className="mr-1.5 size-4" />
                   Criar primeira proposta
                 </Button>
@@ -215,6 +215,7 @@ export function BackofficeProposalsContainer() {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
                             title="Copiar link"
                             onClick={() => void handleCopy(proposal.shareUrl)}
                           >
@@ -224,12 +225,20 @@ export function BackofficeProposalsContainer() {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
                             title="Enviar por WhatsApp"
                             onClick={() => void handleSendWhatsApp(proposal)}
                           >
                             <MessageCircle className="size-4" />
                           </Button>
-                          <Button type="button" variant="ghost" size="icon" title="Abrir proposta" asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+                            title="Abrir proposta"
+                            asChild
+                          >
                             <a href={proposal.shareUrl} target="_blank" rel="noopener noreferrer">
                               <ExternalLink className="size-4" />
                             </a>
@@ -239,6 +248,7 @@ export function BackofficeProposalsContainer() {
                               type="button"
                               variant="ghost"
                               size="icon"
+                              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
                               title="Revogar proposta"
                               onClick={() => void handleRevoke(proposal.id)}
                             >
