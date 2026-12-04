@@ -50,16 +50,21 @@ async function grantFeatureBeta(profileId: string, slug: "integration" | "radar"
 
 /**
  * Ruído de ambiente sem relação com a página: Realtime fica desligado no
- * Postgres local "db-only" (`/api/v1/realtime/auth-token` 401), o script de
- * Vercel Analytics não existe fora de um deploy Vercel (`/_vercel/insights`
- * 404), e o tunnelRoute do Sentry (`next.config.ts:114`, `/monitoring`, só
- * ativo em build de produção) devolve 401 com o DSN placeholder do
- * `.env.test`. São as três únicas origens conhecidas de resposta >= 400
- * nesta página — qualquer outra é reprovada (achado de revisão R15-10:
- * filtrar pela mensagem de console genérica "Failed to load resource"
+ * Postgres local "db-only" (`/api/v1/realtime/auth-token` 401), os scripts de
+ * Vercel Analytics e Speed Insights não existem fora de um deploy Vercel
+ * (`/_vercel/insights` e `/_vercel/speed-insights` 404), e o tunnelRoute do Sentry
+ * (`next.config.ts:114`, `/monitoring`, só ativo em build de produção) devolve
+ * 401 com o DSN placeholder do `.env.test`. São as únicas origens conhecidas de
+ * resposta >= 400 nesta página — qualquer outra é reprovada (achado de revisão
+ * R15-10: filtrar pela mensagem de console genérica "Failed to load resource"
  * escondia um 403/500 real vindo da própria página).
  */
-const KNOWN_NOISE_URL_PATTERNS = ["realtime/auth-token", "_vercel/insights", "/monitoring?"];
+const KNOWN_NOISE_URL_PATTERNS = [
+  "realtime/auth-token",
+  "_vercel/insights",
+  "_vercel/speed-insights",
+  "/monitoring?",
+];
 
 function isKnownNoiseUrl(url: string): boolean {
   return KNOWN_NOISE_URL_PATTERNS.some((pattern) => url.includes(pattern));
