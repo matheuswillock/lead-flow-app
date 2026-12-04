@@ -5620,7 +5620,7 @@ failed failed
     "backoffice_lead_offers" }o--|| backoffice_leads : "lead"
     "backoffice_lead_offers" }o--|o corretor_studio_profiles : "shareGeneratedBy"
     "backoffice_proposals" |o--|| "BackofficeProposalStatus" : "enum:status"
-    "backoffice_proposals" }o--|| backoffice_leads : "lead"
+    "backoffice_proposals" }o--|o backoffice_leads : "lead"
     "backoffice_proposals" }o--|| backoffice_products : "product"
     "backoffice_proposals" }o--|o corretor_studio_profiles : "createdBy"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionPlan" : "enum:plan"

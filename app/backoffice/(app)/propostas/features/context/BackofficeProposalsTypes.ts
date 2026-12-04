@@ -12,8 +12,8 @@ export type BackofficeProposalItem = {
   id: string
   publicCode: string
   shareUrl: string
-  leadId: string
-  leadName: string
+  leadId: string | null
+  leadName: string | null
   leadPhone: string | null
   leadEmail: string | null
   productId: string
@@ -50,15 +50,22 @@ export type BackofficeProposalProductOption = {
   description: string | null
   type: "PLAN" | "ADDON"
   isActive: boolean
+  paymentRules?: {
+    paymentMethod: string
+    billingCycle: string
+    canInstallment: boolean
+    maxInstallments: number
+  }[]
 }
 
 export type CreateBackofficeProposalPayload = {
-  leadId: string
+  leadId?: string | null
   productId?: string | null
   newProduct?: {
     name: string
     description?: string | null
     type?: "PLAN" | "ADDON"
+    maxInstallments?: number
   } | null
   title?: string
   recipients: string[]

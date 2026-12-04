@@ -2201,7 +2201,7 @@ enum BackofficeProposalStatus {
 model BackofficeProposal {
   id                 String                   @id @default(uuid()) @db.Uuid
   publicCode         String                   @unique @map("publicCode") @db.VarChar(64)
-  leadId             String                   @map("leadId") @db.Uuid
+  leadId             String?                  @map("leadId") @db.Uuid
   productId          String                   @map("productId") @db.Uuid
   title              String                   @db.Text
   recipients         String[]                 @default([])
@@ -2221,7 +2221,7 @@ model BackofficeProposal {
   createdAt          DateTime                 @default(now()) @map("createdAt") @db.Timestamptz(6)
   updatedAt          DateTime                 @updatedAt @map("updatedAt") @db.Timestamptz(6)
 
-  lead      BackofficeLead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead      BackofficeLead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
   product   BackofficeProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
   createdBy Profile?          @relation("BackofficeProposalCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
 

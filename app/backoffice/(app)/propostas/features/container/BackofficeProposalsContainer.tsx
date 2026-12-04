@@ -198,9 +198,9 @@ export function BackofficeProposalsContainer() {
                   {proposals.map((proposal) => (
                     <TableRow key={proposal.id}>
                       <TableCell>
-                        <div className="font-medium">{proposal.leadName}</div>
+                        <div className="font-medium">{proposal.leadName ?? proposal.recipients.join(", ")}</div>
                         <div className="text-xs text-muted-foreground">
-                          {proposal.recipients.join(", ")}
+                          {proposal.leadName ? proposal.recipients.join(", ") : "Sem lead vinculado"}
                         </div>
                       </TableCell>
                       <TableCell>{proposal.productName}</TableCell>

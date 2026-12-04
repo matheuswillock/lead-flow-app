@@ -57,7 +57,9 @@ function makeFakeDeps() {
         createdByProfileId: data.createdByProfileId,
         createdAt: new Date(),
         updatedAt: new Date(),
-        lead: { id: data.leadId, name: "Corretora Teste", email: "lead@teste.com", phone: "11999998888" },
+        lead: data.leadId
+          ? { id: data.leadId, name: "Corretora Teste", email: "lead@teste.com", phone: "11999998888" }
+          : null,
         product: { id: product.id, name: product.name, description: product.description, type: product.type },
       }
       proposals.push(record)
@@ -102,6 +104,34 @@ function makeFakeDeps() {
   const productRepo = {
     async findById(id: string) {
       return products.find((p) => p.id === id) ?? null
+    },
+    async findByIdWithPaymentRules(id: string) {
+      const found = products.find((p) => p.id === id)
+      if (!found) return null
+      return {
+        ...found,
+        paymentRules:
+          id === "prod-1"
+            ? [
+                {
+                  id: "rule-1",
+                  productId: "prod-1",
+                  paymentMethod: "CREDIT_CARD",
+                  billingCycle: "quarterly",
+                  price: 6000 as unknown as BackofficeProduct["priceMonthly"],
+                  canInstallment: true,
+                  maxInstallments: 4,
+                  installmentSplitMode: "EQUAL",
+                  installmentSchedule: [],
+                  createdAt: new Date(),
+                  updatedAt: new Date(),
+                },
+              ]
+            : [],
+      }
+    },
+    async upsertPaymentRules() {
+      return
     },
     async create(input: { name: string; description?: string | null; type: "PLAN" | "ADDON" }) {
       const created: BackofficeProduct = {
@@ -206,5 +236,52 @@ describe("BackofficeProposalUseCase", () => {
     if (expired?.status === "expired") {
       expect(expired.whatsappUrl).toContain("https://wa.me/")
     }
+  })
+
+  it("permite criar proposta sem lead vinculado quando destinatários são informados", async () => {
+    const { useCase } = makeFakeDeps()
+    const output = await useCase.createProposal("profile-1", {
+      leadId: null,
+      productId: "prod-1",
+      recipients: ["Marino"],
+      deliverables: [
+        { title: "Posição de SDR", volume: "1 posição", description: "SDR", estimate: "3-5/sem", totalCents: 600_000 },
+      ],
+    })
+
+    expect(output.isValid).toBe(true)
+    const created = (output.result as { proposal: { leadId: string | null; leadName: string | null; recipients: string[] } }).proposal
+    expect(created.leadId).toBeNull()
+    expect(created.leadName).toBeNull()
+    expect(created.recipients).toEqual(["Marino"])
+  })
+
+  it("respeita o limite de parcelas definido no produto", async () => {
+    const { useCase } = makeFakeDeps()
+    const rejected = await useCase.createProposal("profile-1", {
+      leadId: null,
+      productId: "prod-1",
+      recipients: ["Marino"],
+      termMonths: 3,
+      maxInstallments: 6,
+      deliverables: [
+        { title: "Posição de SDR", volume: "1", description: "SDR", estimate: "4/sem", totalCents: 600_000 },
+      ],
+    })
+    expect(rejected.isValid).toBe(false)
+    expect(rejected.errorMessages[0]).toContain("até 4x")
+
+    const accepted = await useCase.createProposal("profile-1", {
+      leadId: null,
+      productId: "prod-1",
+      recipients: ["Marino"],
+      termMonths: 3,
+      deliverables: [
+        { title: "Posição de SDR", volume: "1", description: "SDR", estimate: "4/sem", totalCents: 600_000 },
+      ],
+    })
+    expect(accepted.isValid).toBe(true)
+    const created = (accepted.result as { proposal: { maxInstallments: number } }).proposal
+    expect(created.maxInstallments).toBe(4)
   })
 })

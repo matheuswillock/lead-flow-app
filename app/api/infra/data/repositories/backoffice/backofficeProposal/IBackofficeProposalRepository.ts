@@ -11,7 +11,7 @@ export type BackofficeProposalDeliverableSnapshot = {
 export type BackofficeProposalRecord = {
   id: string
   publicCode: string
-  leadId: string
+  leadId: string | null
   productId: string
   title: string
   recipients: string[]
@@ -35,7 +35,7 @@ export type BackofficeProposalRecord = {
     name: string
     email: string | null
     phone: string | null
-  }
+  } | null
   product: {
     id: string
     name: string
@@ -46,7 +46,7 @@ export type BackofficeProposalRecord = {
 
 export type CreateBackofficeProposalInput = {
   publicCode: string
-  leadId: string
+  leadId: string | null
   productId: string
   title: string
   recipients: string[]

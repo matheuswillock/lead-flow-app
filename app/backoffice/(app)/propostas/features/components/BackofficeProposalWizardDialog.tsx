@@ -77,6 +77,37 @@ function buildLeadWhatsAppUrl(phone: string | null | undefined, message: string)
   return `${base}?text=${encodeURIComponent(message)}`
 }
 
+function billingCycleForMonths(months: number): string | null {
+  switch (months) {
+    case 1:
+      return "monthly"
+    case 3:
+      return "quarterly"
+    case 4:
+      return "quadrimester"
+    case 6:
+      return "semiannual"
+    case 12:
+      return "annual"
+    default:
+      return null
+  }
+}
+
+function resolveOptionMaxInstallments(
+  product: BackofficeProposalProductOption | null,
+  termMonths: number
+): number | null {
+  const rules = (product?.paymentRules ?? []).filter((r) => r.paymentMethod === "CREDIT_CARD")
+  if (rules.length === 0) return null
+  const cycle = billingCycleForMonths(termMonths)
+  const matched = cycle ? rules.find((r) => r.billingCycle === cycle) : undefined
+  if (matched) return matched.canInstallment ? Math.max(1, matched.maxInstallments) : 1
+  const installable = rules.filter((r) => r.canInstallment && r.maxInstallments >= 1)
+  if (installable.length === 0) return 1
+  return Math.max(...installable.map((r) => r.maxInstallments))
+}
+
 export function BackofficeProposalWizardDialog({
   open,
   onOpenChange,
@@ -171,6 +202,22 @@ export function BackofficeProposalWizardDialog({
     [initialLead, leads, leadId]
   )
 
+  const selectedProduct = useMemo(
+    () => (productMode === "existing" ? products.find((item) => item.id === productId) ?? null : null),
+    [productMode, products, productId]
+  )
+
+  const productInstallmentLimit = useMemo(() => {
+    const months = Math.max(1, Number.parseInt(termMonths, 10) || 3)
+    return resolveOptionMaxInstallments(selectedProduct, months)
+  }, [selectedProduct, termMonths])
+
+  useEffect(() => {
+    if (productInstallmentLimit !== null) {
+      setMaxInstallments(String(productInstallmentLimit))
+    }
+  }, [productInstallmentLimit])
+
   const deliverablesSumCents = useMemo(
     () => deliverables.reduce((sum, row) => sum + parseReaisToCents(row.amountReais), 0),
     [deliverables]
@@ -182,6 +229,10 @@ export function BackofficeProposalWizardDialog({
   }, [totalOverrideReais, deliverablesSumCents])
 
   function handleSelectLead(nextLeadId: string) {
+    if (nextLeadId === "__none__") {
+      setLeadId("")
+      return
+    }
     setLeadId(nextLeadId)
     const found = leads.find((item) => item.id === nextLeadId)
     if (found && !recipientsText.trim()) {
@@ -202,7 +253,7 @@ export function BackofficeProposalWizardDialog({
   }
 
   function canProceedStep1(): boolean {
-    if (!leadId || !recipientsText.trim()) return false
+    if (!recipientsText.trim()) return false
     if (productMode === "existing") return Boolean(productId)
     return Boolean(newProductName.trim())
   }
@@ -232,7 +283,7 @@ export function BackofficeProposalWizardDialog({
     const days = Math.max(1, Number.parseInt(validityDays, 10) || 7)
 
     const payload: CreateBackofficeProposalPayload = {
-      leadId,
+      leadId: leadId || null,
       productId: productMode === "existing" ? productId : null,
       newProduct:
         productMode === "new"
@@ -240,6 +291,7 @@ export function BackofficeProposalWizardDialog({
               name: newProductName.trim(),
               type: newProductType,
               description: newProductDescription.trim() || null,
+              maxInstallments: Math.max(1, Number.parseInt(maxInstallments, 10) || 6),
             }
           : null,
       title: title.trim() || undefined,
@@ -316,12 +368,13 @@ export function BackofficeProposalWizardDialog({
         {!isLoadingOptions && step === 1 ? (
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
-              <Label htmlFor="proposal-lead">Lead vinculado</Label>
-              <Select value={leadId} onValueChange={handleSelectLead} disabled={Boolean(initialLead)}>
+              <Label htmlFor="proposal-lead">Lead vinculado (opcional)</Label>
+              <Select value={leadId || "__none__"} onValueChange={handleSelectLead} disabled={Boolean(initialLead)}>
                 <SelectTrigger id="proposal-lead">
-                  <SelectValue placeholder="Selecione um lead" />
+                  <SelectValue placeholder="Sem lead vinculado" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">Sem lead vinculado</SelectItem>
                   {leads.map((lead) => (
                     <SelectItem key={lead.id} value={lead.id}>
                       {lead.name} {lead.phone ? `(${lead.phone})` : ""}
@@ -509,13 +562,21 @@ export function BackofficeProposalWizardDialog({
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="proposal-installments">Parcelas no cartão</Label>
+                <Label htmlFor="proposal-installments">
+                  Parcelas no cartão {productInstallmentLimit !== null ? `(máx. ${productInstallmentLimit}x)` : ""}
+                </Label>
                 <Input
                   id="proposal-installments"
                   type="number"
                   min={1}
+                  max={productInstallmentLimit ?? 24}
+                  disabled={productInstallmentLimit === 1}
                   value={maxInstallments}
-                  onChange={(e) => setMaxInstallments(e.target.value)}
+                  onChange={(e) => {
+                    const next = Math.max(1, Number.parseInt(e.target.value, 10) || 1)
+                    const capped = productInstallmentLimit !== null ? Math.min(next, productInstallmentLimit) : next
+                    setMaxInstallments(String(capped))
+                  }}
                 />
               </div>
               <div className="grid gap-1.5">

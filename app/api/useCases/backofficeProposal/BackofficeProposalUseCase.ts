@@ -34,10 +34,11 @@ export type CreateProposalNewProductInput = {
   description?: string | null
   type?: BackofficeProductType
   featureSlugs?: string[]
+  maxInstallments?: number
 }
 
 export type CreateBackofficeProposalUseCaseInput = {
-  leadId: string
+  leadId?: string | null
   productId?: string | null
   newProduct?: CreateProposalNewProductInput | null
   title?: string
@@ -57,8 +58,8 @@ export type BackofficeProposalDTO = {
   id: string
   publicCode: string
   shareUrl: string
-  leadId: string
-  leadName: string
+  leadId: string | null
+  leadName: string | null
   leadPhone: string | null
   leadEmail: string | null
   productId: string
@@ -94,6 +95,48 @@ export type ResolvedPublicProposal =
       status: "expired"
       whatsappUrl: string
     }
+
+type BillingCycleKey = "monthly" | "quarterly" | "quadrimester" | "semiannual" | "annual"
+
+function billingCycleForTermMonths(termMonths: number): BillingCycleKey | null {
+  switch (termMonths) {
+    case 1:
+      return "monthly"
+    case 3:
+      return "quarterly"
+    case 4:
+      return "quadrimester"
+    case 6:
+      return "semiannual"
+    case 12:
+      return "annual"
+    default:
+      return null
+  }
+}
+
+export function resolveProductMaxInstallments(
+  paymentRules: ReadonlyArray<{
+    paymentMethod: string
+    billingCycle: string
+    canInstallment: boolean
+    maxInstallments: number
+  }>,
+  termMonths: number
+): number | null {
+  const cardRules = paymentRules.filter((rule) => rule.paymentMethod === "CREDIT_CARD")
+  if (cardRules.length === 0) return null
+
+  const cycle = billingCycleForTermMonths(termMonths)
+  const matchingRule = cycle ? cardRules.find((rule) => rule.billingCycle === cycle) : undefined
+  if (matchingRule) {
+    return matchingRule.canInstallment ? Math.max(1, matchingRule.maxInstallments) : 1
+  }
+
+  const installable = cardRules.filter((rule) => rule.canInstallment && rule.maxInstallments >= 1)
+  if (installable.length === 0) return 1
+  return Math.max(...installable.map((rule) => rule.maxInstallments))
+}
 
 function generateProposalPublicCode(): string {
   return randomBytes(16).toString("base64url")
@@ -132,9 +175,9 @@ function mapProposalDTO(record: BackofficeProposalRecord): BackofficeProposalDTO
     publicCode: record.publicCode,
     shareUrl: getFullUrl(`/proposta/${record.publicCode}`),
     leadId: record.leadId,
-    leadName: record.lead.name,
-    leadPhone: record.lead.phone,
-    leadEmail: record.lead.email,
+    leadName: record.lead?.name ?? null,
+    leadPhone: record.lead?.phone ?? null,
+    leadEmail: record.lead?.email ?? null,
     productId: record.productId,
     productName: record.product.name,
     productType: record.product.type,
@@ -222,14 +265,18 @@ export class BackofficeProposalUseCase {
     profileId: string,
     input: CreateBackofficeProposalUseCaseInput
   ): Promise<Output> {
-    const lead = await this.leadRepository.findById(input.leadId)
-    if (!lead) {
+    const requestedLeadId = input.leadId?.trim() || null
+    const lead = requestedLeadId ? await this.leadRepository.findById(requestedLeadId) : null
+    if (requestedLeadId && !lead) {
       return new Output(false, [], ["Lead não encontrado"], null)
     }
 
     const recipients = (input.recipients ?? []).map((item) => item.trim()).filter(Boolean)
-    if (recipients.length === 0) {
+    if (recipients.length === 0 && lead) {
       recipients.push(lead.name)
+    }
+    if (recipients.length === 0) {
+      return new Output(false, [], ["Informe para quem é a proposta"], null)
     }
 
     const deliverables = (input.deliverables ?? [])
@@ -247,7 +294,7 @@ export class BackofficeProposalUseCase {
     }
 
     const termMonths = Math.max(1, Math.min(60, Math.floor(input.termMonths ?? 3)))
-    const maxInstallments = Math.max(1, Math.min(24, Math.floor(input.maxInstallments ?? 6)))
+    let maxInstallments = Math.max(1, Math.min(24, Math.floor(input.maxInstallments ?? 6)))
 
     const deliverablesSum = deliverables.reduce((sum, item) => sum + Math.max(0, item.totalCents), 0)
     const totalCents =
@@ -277,11 +324,29 @@ export class BackofficeProposalUseCase {
 
     let resolvedProductId = input.productId?.trim() || ""
     if (resolvedProductId) {
-      const existingProduct = await this.productRepository.findById(resolvedProductId)
+      const existingProduct = await this.productRepository.findByIdWithPaymentRules(resolvedProductId)
       if (!existingProduct || !existingProduct.isActive) {
         return new Output(false, [], ["Produto selecionado não encontrado ou inativo"], null)
       }
+      const productLimit = resolveProductMaxInstallments(existingProduct.paymentRules, termMonths)
+      if (productLimit !== null) {
+        if (input.maxInstallments === undefined) {
+          maxInstallments = productLimit
+        } else if (maxInstallments > productLimit) {
+          return new Output(
+            false,
+            [],
+            [`O produto selecionado permite parcelamento em até ${productLimit}x`],
+            null
+          )
+        }
+      }
     } else if (input.newProduct?.name?.trim()) {
+      const productInstallments = Math.max(
+        1,
+        Math.min(24, Math.floor(input.newProduct.maxInstallments ?? maxInstallments))
+      )
+      maxInstallments = Math.min(maxInstallments, productInstallments)
       const createdProduct = await this.productRepository.create({
         name: input.newProduct.name.trim(),
         description: input.newProduct.description?.trim() || null,
@@ -291,6 +356,18 @@ export class BackofficeProposalUseCase {
         featureSlugs: (input.newProduct.featureSlugs ?? []).map((s) => s.trim()).filter(Boolean),
         isActive: true,
       })
+      const cycle = billingCycleForTermMonths(termMonths) ?? "quarterly"
+      await this.productRepository.upsertPaymentRules(createdProduct.id, [
+        {
+          paymentMethod: "CREDIT_CARD",
+          billingCycle: cycle,
+          price: totalCents / 100,
+          canInstallment: productInstallments > 1,
+          maxInstallments: productInstallments,
+          installmentSplitMode: "EQUAL",
+          installmentSchedule: [],
+        },
+      ])
       resolvedProductId = createdProduct.id
     } else {
       return new Output(false, [], ["Selecione um produto ou crie um novo produto para a proposta"], null)
@@ -302,7 +379,7 @@ export class BackofficeProposalUseCase {
     try {
       const created = await this.proposalRepository.create({
         publicCode: generateProposalPublicCode(),
-        leadId: lead.id,
+        leadId: lead?.id ?? null,
         productId: resolvedProductId,
         title,
         recipients,

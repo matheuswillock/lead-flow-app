@@ -170,7 +170,9 @@ function HeroSummary() {
         </p>
       </div>
       <p className="mt-3 text-sm text-landing-body">
-        ou {investment.installments}x de {formatBRL(investment.installmentCents)} sem juros no cartão
+        {investment.installments > 1
+          ? `ou ${investment.installments}x de ${formatBRL(investment.installmentCents)} sem juros no cartão`
+          : "pagamento à vista no cartão ou PIX"}
       </p>
     </aside>
   )
@@ -432,10 +434,14 @@ function Investment() {
               </Badge>
             </div>
             <p className="mt-8 text-4xl font-extrabold tracking-[-0.03em] tabular-nums text-landing-invert">
-              {investment.installments}x de {formatBRL(investment.installmentCents)}
+              {investment.installments > 1
+                ? `${investment.installments}x de ${formatBRL(investment.installmentCents)}`
+                : formatBRL(investment.totalCents)}
             </p>
             <p className="mt-4 text-base leading-7 text-landing-invert">
-              sem juros, total de {formatBRL(investment.totalCents)}
+              {investment.installments > 1
+                ? `sem juros, total de ${formatBRL(investment.totalCents)}`
+                : "à vista no cartão de crédito ou PIX"}
             </p>
           </div>
         </div>

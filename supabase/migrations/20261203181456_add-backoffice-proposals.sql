@@ -8,7 +8,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS "public"."backoffice_proposals" (
   "id" uuid NOT NULL DEFAULT gen_random_uuid(),
   "publicCode" character varying(64) NOT NULL,
-  "leadId" uuid NOT NULL,
+  "leadId" uuid,
   "productId" uuid NOT NULL,
   "title" text NOT NULL,
   "recipients" text[] NOT NULL DEFAULT ARRAY[]::text[],
@@ -42,7 +42,7 @@ BEGIN
     ALTER TABLE "public"."backoffice_proposals"
       ADD CONSTRAINT "backoffice_proposals_leadId_fkey"
       FOREIGN KEY ("leadId") REFERENCES "public"."backoffice_leads"("id")
-      ON UPDATE CASCADE ON DELETE CASCADE;
+      ON UPDATE CASCADE ON DELETE SET NULL;
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'backoffice_proposals_productId_fkey') THEN
