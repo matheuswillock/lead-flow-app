@@ -34,6 +34,7 @@ export type BackofficeEventNotifierDeliveryDto = {
 export type BackofficeEventNotifierOverviewDto = {
   config: BackofficeEventNotifierConfigDto
   defaultBodyTemplate: string
+  discordBodyTemplate: string
   variables: BackofficeEventNotifierVariableDto[]
   deliveries: BackofficeEventNotifierDeliveryDto[]
 }
@@ -56,4 +57,5 @@ export type TestBackofficeEventNotifierResultDto = {
   ok: boolean
   statusCode: number | null
   responseBody: string | null
+  delivery?: BackofficeEventNotifierDeliveryDto | null
 }

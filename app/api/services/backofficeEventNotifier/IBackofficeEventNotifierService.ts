@@ -48,6 +48,7 @@ export type EventNotifierWebhookDeliverer = {
 
 export interface IBackofficeEventNotifierService {
   getDefaultBodyTemplate(): string
+  getDiscordBodyTemplate(): string
   getAvailableVariables(): EventNotifierVariableDescriptor[]
   getSamplePayloadInput(): PurchaseConfirmedEventInput
   renderBodyTemplate(
