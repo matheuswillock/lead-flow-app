@@ -29,7 +29,7 @@ describe("requiresSessionPage", () => {
   })
 
   it("não afeta rotas públicas nem o app autenticado", () => {
-    expect(requiresSessionPage("/prime")).toBe(false)
+    expect(requiresSessionPage("/recursos")).toBe(false)
     expect(requiresSessionPage("/adquirir/creditos/outra")).toBe(false)
     expect(requiresSessionPage(`/${USER_A}/crm`)).toBe(false)
     expect(requiresSessionPage("/pagamentos")).toBe(false)
@@ -108,7 +108,7 @@ describe("isPublicPageRoute", () => {
   })
 
   it("allows public offer share paths", () => {
-    expect(isPublicPageRoute("/oferta/some-token")).toBe(true)
+    expect(isPublicPageRoute("/proposta/expirada")).toBe(true)
   })
 
   it("allows private commercial proposal links without a session", () => {

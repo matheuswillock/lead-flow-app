@@ -1270,6 +1270,7 @@ model Profile {
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
   sharedBackofficeContractVersions         BackofficeContractVersion[]                  @relation("BackofficeContractVersionShareGenerator")
   generatedBackofficeLeadOffers            BackofficeLeadOffer[]                        @relation("BackofficeLeadOfferShareGenerator")
+  createdBackofficeProposals               BackofficeProposal[]                           @relation("BackofficeProposalCreator")
   receivedNotifications                    Notification[]                               @relation("NotificationRecipient")
   sentNotifications                        Notification[]                               @relation("NotificationActor")
   meetingFollowUpDigestLogs                MeetingFollowUpDigestLog[]                   @relation("MeetingFollowUpDigestRecipient")
@@ -2151,6 +2152,7 @@ model BackofficeLead {
   adhesion             BackofficeAdhesion?
   emailContacts        BackofficeEmailContact[] @relation("BackofficeEmailContactLead")
   offers               BackofficeLeadOffer[]
+  proposals            BackofficeProposal[]
 
   @@index([status], map: "backoffice_leads_status_idx")
   @@index([origin], map: "backoffice_leads_origin_idx")
@@ -2187,6 +2189,49 @@ model BackofficeLeadOffer {
   @@index([leadId], map: "backoffice_lead_offers_lead_id_idx")
   @@index([shareExpiresAt], map: "backoffice_lead_offers_share_expires_at_idx")
   @@map("backoffice_lead_offers")
+}
+
+enum BackofficeProposalStatus {
+  active
+  accepted
+  expired
+  revoked
+
+  @@map("backoffice_proposal_status")
+}
+
+model BackofficeProposal {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  publicCode         String                   @unique @map("publicCode") @db.VarChar(64)
+  leadId             String?                  @map("leadId") @db.Uuid
+  productId          String                   @map("productId") @db.Uuid
+  title              String                   @db.Text
+  recipients         String[]                 @default([])
+  deliverablesJson   Json                     @map("deliverablesJson")
+  inclusions         String[]                 @default(["Acesso ao Corretor Studio"])
+  termMonths         Int                      @default(3) @map("termMonths")
+  totalCents         Int                      @map("totalCents")
+  maxInstallments    Int                      @default(6) @map("maxInstallments")
+  whatsappPhone      String                   @map("whatsappPhone") @db.Text
+  whatsappMessage    String                   @map("whatsappMessage") @db.Text
+  status             BackofficeProposalStatus @default(active)
+  expiresAt          DateTime                 @map("expiresAt") @db.Timestamptz(6)
+  sentAt             DateTime?                @map("sentAt") @db.Timestamptz(6)
+  viewedAt           DateTime?                @map("viewedAt") @db.Timestamptz(6)
+  revokedAt          DateTime?                @map("revokedAt") @db.Timestamptz(6)
+  createdByProfileId String?                  @map("createdByProfileId") @db.Uuid
+  createdAt          DateTime                 @default(now()) @map("createdAt") @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @map("updatedAt") @db.Timestamptz(6)
+
+  lead      BackofficeLead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  product   BackofficeProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy Profile?          @relation("BackofficeProposalCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
+
+  @@index([leadId], map: "backoffice_proposals_lead_id_idx")
+  @@index([productId], map: "backoffice_proposals_product_id_idx")
+  @@index([expiresAt], map: "backoffice_proposals_expires_at_idx")
+  @@index([status], map: "backoffice_proposals_status_idx")
+  @@map("backoffice_proposals")
 }
 
 model BackofficeAdhesion {
@@ -4775,6 +4820,7 @@ model BackofficeProduct {
   userSubscriptions    BackofficeUserSubscription[]
   profileSubscriptions ProfileSubscription[]
   adhesions            BackofficeAdhesion[]
+  proposals            BackofficeProposal[]
 
   subscriptionChangeOrdersAsCurrent BackofficeSubscriptionChangeOrder[] @relation("BackofficeSubscriptionChangeOrderCurrentProduct")
   subscriptionChangeOrdersAsTarget  BackofficeSubscriptionChangeOrder[] @relation("BackofficeSubscriptionChangeOrderTargetProduct")
