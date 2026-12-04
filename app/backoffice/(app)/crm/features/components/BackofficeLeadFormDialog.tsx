@@ -47,6 +47,7 @@ import {
   type BackofficeLeadStatusKey,
 } from "../context/BackofficeCrmTypes"
 import { BackofficeLeadScheduleDialog } from "./BackofficeLeadScheduleDialog"
+import { BackofficeLeadProposalsSection } from "./BackofficeLeadProposalsSection"
 import { formatDocumentInput, maskPhone, normalizeLeadPhoneDigits } from "@/lib/masks"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink"
@@ -333,6 +334,7 @@ export function BackofficeLeadFormDialog() {
     users,
     sdrOptions,
     closerOptions,
+    canManage,
   } = useBackofficeCrm()
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
   const [shareLoading, setShareLoading] = useState(false)
@@ -949,6 +951,16 @@ export function BackofficeLeadFormDialog() {
                       </div>
                     )}
                   </section>
+
+                  {isEdit && selectedLead ? (
+                    <>
+                      <Separator />
+                      <BackofficeLeadProposalsSection
+                        lead={selectedLead}
+                        canManage={canManage}
+                      />
+                    </>
+                  ) : null}
                 </div>
 
                 <DialogFooter className="border-t px-6 py-4">
