@@ -59,6 +59,6 @@ describe("BackofficeExternalPaymentDialog", () => {
     fireEvent.submit(screen.getByLabelText(/Referência/).closest("form") as HTMLFormElement)
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ reference: "PIX-1", proofUrl: null }))
-    expect(toastSuccess).toHaveBeenCalledWith("Fatura baixada.")
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fatura baixada."))
   })
 })
