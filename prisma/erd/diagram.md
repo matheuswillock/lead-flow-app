@@ -1145,6 +1145,15 @@ MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
     
 
 
+        backoffice_proposal_status {
+            active active
+accepted accepted
+expired expired
+revoked revoked
+        }
+    
+
+
         AuditEntityType {
             PROFILE PROFILE
 TEAM TEAM
@@ -2379,6 +2388,28 @@ failed failed
     }
   
 
+  "backoffice_proposals" {
+    String id "🗝️"
+    String publicCode 
+    String title 
+    String recipients 
+    Json deliverablesJson 
+    String inclusions 
+    Int termMonths 
+    Int totalCents 
+    Int maxInstallments 
+    String whatsappPhone 
+    String whatsappMessage 
+    BackofficeProposalStatus status 
+    DateTime expiresAt 
+    DateTime sentAt "❓"
+    DateTime viewedAt "❓"
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "backoffice_adhesions" {
     String id "🗝️"
     String fullName 
@@ -3107,6 +3138,42 @@ failed failed
     Json requestPayload "❓"
     Json responsePayload "❓"
     String errorMessage "❓"
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_clients" {
+    String id "🗝️"
+    String clientId 
+    String clientSecret "❓"
+    String name 
+    String redirectUris 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_team_mcp_oauth_grants" {
+    String id "🗝️"
+    String resource "❓"
+    String scopes 
+    String refreshTokenHash "❓"
+    DateTime revokedAt "❓"
+    DateTime lastUsedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_codes" {
+    String id "🗝️"
+    String codeHash 
+    String redirectUri 
+    String resource "❓"
+    String codeChallenge 
+    String scopes 
+    DateTime expiresAt 
+    DateTime consumedAt "❓"
     DateTime createdAt 
     }
   
@@ -5630,6 +5697,10 @@ failed failed
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
     "backoffice_lead_offers" }o--|| backoffice_leads : "lead"
     "backoffice_lead_offers" }o--|o corretor_studio_profiles : "shareGeneratedBy"
+    "backoffice_proposals" |o--|| "BackofficeProposalStatus" : "enum:status"
+    "backoffice_proposals" }o--|o backoffice_leads : "lead"
+    "backoffice_proposals" }o--|| backoffice_products : "product"
+    "backoffice_proposals" }o--|o corretor_studio_profiles : "createdBy"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionPlan" : "enum:plan"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionBillingCycle" : "enum:cycle"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionStatus" : "enum:status"
@@ -5772,6 +5843,12 @@ failed failed
     "corretor_studio_team_studio_webhook_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_studio_webhook_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_studio_webhook_request_logs" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_mcp_oauth_clients : "client"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_mcp_oauth_clients : "client"
     "corretor_studio_team_radar_pixel_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_radar_pixel_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_radar_pixel_hit_logs" }o--|| corretor_studio_teams : "team"

@@ -1,0 +1,258 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { publicLeadFormUseCase } from "@/app/api/useCases/integrations/PublicLeadFormUseCase"
+import { leadScheduleUseCase } from "@/app/api/useCases/leads/LeadScheduleUseCase"
+import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
+import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
+import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
+import { mcpErrorResult, mcpTextResult, requireMcpPermission } from "./helpers"
+
+export function registerCalendarTools(server: McpServer, context: McpAccessContext) {
+  server.registerTool(
+    "studio_list_available_slots",
+    {
+      description:
+        "Lista os horários disponíveis na agenda de um closer (ou do usuário atual) para uma data específica (YYYY-MM-DD) no time autorizado.",
+      inputSchema: {
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Use o formato YYYY-MM-DD")
+          .describe("Data desejada no formato YYYY-MM-DD"),
+        closerId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do closer (opcional; padrão usa o próprio usuário)"),
+      },
+      annotations: {
+        title: "Consultar horários disponíveis",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ date, closerId }) => {
+      const denied = requireMcpPermission(context, "meetings:read", "read")
+      if (denied) return denied
+
+      const targetCloserId = closerId ?? context.teamAccess.profileId
+      const output = await publicLeadFormUseCase.getCloserAvailability(
+        context.teamAccess.teamId,
+        targetCloserId,
+        date
+      )
+
+      if (!output.isValid) {
+        return mcpErrorResult(
+          output.errorMessages.join(" ") || "Não foi possível consultar a disponibilidade."
+        )
+      }
+
+      return mcpTextResult(output.result)
+    }
+  )
+
+  server.registerTool(
+    "studio_list_meetings",
+    {
+      description:
+        "Lista os agendamentos de leads do time autorizado em um intervalo de datas ISO.",
+      inputSchema: {
+        dateFrom: z.string().datetime().describe("Início do período em ISO-8601"),
+        dateTo: z.string().datetime().describe("Fim do período em ISO-8601"),
+      },
+      annotations: {
+        title: "Listar agendamentos do time",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ dateFrom, dateTo }) => {
+      const denied = requireMcpPermission(context, "meetings:read", "read")
+      if (denied) return denied
+
+      const start = new Date(dateFrom)
+      const end = new Date(dateTo)
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        return mcpErrorResult("Informe dateFrom e dateTo válidos em ISO-8601.")
+      }
+
+      const output = await leadUseCase.getAllLeadsByUserRoleWithCtx(context.teamAccess, {
+        calendarWindowStart: start,
+        calendarWindowEnd: end,
+      })
+
+      if (!output.isValid) {
+        return mcpErrorResult(
+          output.errorMessages.join(" ") || "Não foi possível listar os agendamentos."
+        )
+      }
+
+      const rawResult = output.result as { leads?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>
+      const leads = Array.isArray(rawResult)
+        ? rawResult
+        : Array.isArray(rawResult?.leads)
+          ? rawResult.leads
+          : []
+
+      const meetings = leads
+        .filter((item) => Boolean(item.meetingDate))
+        .map((item) => ({
+          leadId: item.id,
+          leadCode: item.leadCode,
+          leadName: item.name,
+          status: item.status,
+          meetingDate: item.meetingDate,
+          meetingTitle: item.meetingTitle,
+          meetingLink: item.meetingLink,
+          meetingType: item.meetingType,
+          closerId: item.closerId,
+        }))
+
+      return mcpTextResult({ total: meetings.length, meetings })
+    }
+  )
+
+  server.registerTool(
+    "studio_schedule_meeting",
+    {
+      description: "Agenda uma reunião para um lead do time autorizado.",
+      inputSchema: {
+        leadId: z.string().uuid().describe("UUID do lead"),
+        date: z.string().datetime().describe("Data/hora da reunião em ISO-8601"),
+        closerId: z.string().uuid().optional().describe("UUID do closer"),
+        meetingTitle: z.string().trim().max(180).optional().describe("Título da reunião"),
+        notes: z.string().trim().max(2000).optional().describe("Observações da reunião"),
+        meetingLink: z.string().trim().url().optional().describe("Link externo da reunião"),
+        meetingType: z.enum(["online", "call", "whatsapp"]).optional().describe("Tipo de reunião"),
+        extraGuests: z.array(z.string().email()).max(10).optional().describe("E-mails extras"),
+        transitionStatusToScheduled: z.boolean().optional().describe("Mover lead para agendado"),
+      },
+      annotations: {
+        title: "Agendar reunião para lead",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (input) => {
+      const denied = requireMcpPermission(context, "meetings:write", "write")
+      if (denied) return denied
+
+      const output = await leadScheduleUseCase.execute({
+        leadId: input.leadId,
+        access: {
+          teamId: context.teamAccess.teamId,
+          profileId: context.teamAccess.profileId,
+        },
+        date: input.date,
+        closerId: input.closerId,
+        meetingTitle: input.meetingTitle,
+        notes: input.notes,
+        meetingLink: input.meetingLink,
+        meetingType: input.meetingType,
+        extraGuests: input.extraGuests,
+        transitionStatusToScheduled: input.transitionStatusToScheduled,
+      })
+
+      if (!output.isValid) {
+        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível agendar a reunião.")
+      }
+
+      invalidateTeamCalendarCache({ teamId: context.teamAccess.teamId, leadId: input.leadId })
+      return mcpTextResult({
+        message: output.successMessages[0] || "Reunião agendada com sucesso.",
+        schedule: output.result,
+      })
+    }
+  )
+
+  server.registerTool(
+    "studio_update_meeting",
+    {
+      description: "Atualiza ou reagenda uma reunião existente de um lead do time autorizado.",
+      inputSchema: {
+        leadId: z.string().uuid().describe("UUID do lead"),
+        date: z.string().datetime().optional().describe("Nova data/hora em ISO-8601"),
+        closerId: z.string().uuid().optional().describe("Novo closer (UUID)"),
+        meetingTitle: z.string().trim().max(180).optional().describe("Novo título"),
+        notes: z.string().trim().max(2000).optional().describe("Novas observações"),
+        meetingLink: z.string().trim().url().optional().describe("Novo link"),
+        meetingType: z.enum(["online", "call", "whatsapp"]).optional().describe("Novo tipo"),
+        extraGuests: z.array(z.string().email()).max(10).optional().describe("Convidados extras"),
+      },
+      annotations: {
+        title: "Atualizar agendamento",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (input) => {
+      const denied = requireMcpPermission(context, "meetings:write", "write")
+      if (denied) return denied
+
+      const output = await leadScheduleUseCase.execute({
+        leadId: input.leadId,
+        access: {
+          teamId: context.teamAccess.teamId,
+          profileId: context.teamAccess.profileId,
+        },
+        date: input.date,
+        closerId: input.closerId,
+        meetingTitle: input.meetingTitle,
+        notes: input.notes,
+        meetingLink: input.meetingLink,
+        meetingType: input.meetingType,
+        extraGuests: input.extraGuests,
+      })
+
+      if (!output.isValid) {
+        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível atualizar a reunião.")
+      }
+
+      invalidateTeamCalendarCache({ teamId: context.teamAccess.teamId, leadId: input.leadId })
+      return mcpTextResult({
+        message: output.successMessages[0] || "Agendamento atualizado com sucesso.",
+        schedule: output.result,
+      })
+    }
+  )
+
+  server.registerTool(
+    "studio_cancel_meeting",
+    {
+      description: "Cancela o agendamento ativo de um lead do time autorizado.",
+      inputSchema: {
+        leadId: z.string().uuid().describe("UUID do lead"),
+      },
+      annotations: {
+        title: "Cancelar agendamento",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ leadId }) => {
+      const denied = requireMcpPermission(context, "meetings:write", "write")
+      if (denied) return denied
+
+      const output = await leadScheduleUseCase.cancel(leadId, {
+        teamId: context.teamAccess.teamId,
+        profileId: context.teamAccess.profileId,
+      })
+
+      if (!output.isValid) {
+        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível cancelar a reunião.")
+      }
+
+      return mcpTextResult(output.result)
+    }
+  )
+}

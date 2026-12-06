@@ -86,7 +86,17 @@ type NavItem = {
 
 const navigationItems: NavItem[] = [
   { title: "Dashboard", url: "/backoffice", icon: LayoutDashboard },
-  { title: "CRM", url: "/backoffice/crm", icon: Kanban },
+  {
+    title: "CRM",
+    url: "/backoffice/crm",
+    icon: Kanban,
+    match: (pathname) =>
+      pathname.startsWith("/backoffice/crm") || pathname.startsWith("/backoffice/propostas"),
+    children: [
+      { title: "Leads", url: "/backoffice/crm", match: (pathname) => pathname.startsWith("/backoffice/crm") },
+      { title: "Propostas", url: "/backoffice/propostas", match: (pathname) => pathname.startsWith("/backoffice/propostas") },
+    ],
+  },
   { title: "Calendário", url: "/backoffice/calendar", icon: CalendarDays },
   {
     title: "Clientes",

@@ -1,8 +1,9 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import type { LucideIcon } from "lucide-react"
-import { Calculator, MessageCircle, Columns3, FolderHeart, Mail, PhoneCall, Users, Workflow, Contact } from "lucide-react"
+import { Calculator, Clock, MessageCircle, Columns3, FolderHeart, Mail, PhoneCall, Users, Workflow, Contact } from "lucide-react"
 import { LandingFooter } from "@/components/landing/LandingFooter"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
@@ -100,14 +101,51 @@ function ProposalHeader() {
   )
 }
 
+function formatRemainingTime(expiresAtIso: string, nowMs: number): string {
+  const diffMs = Math.max(0, new Date(expiresAtIso).getTime() - nowMs)
+  const totalMinutes = Math.floor(diffMs / 60_000)
+  const days = Math.floor(totalMinutes / (60 * 24))
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60)
+  const minutes = totalMinutes % 60
+  if (days > 0) return `${days}d ${hours}h ${minutes}min`
+  if (hours > 0) return `${hours}h ${minutes}min`
+  return `${minutes}min`
+}
+
+function ProposalCountdownBadge({ expiresAt }: { expiresAt: string }) {
+  const [nowMs, setNowMs] = useState<number | null>(null)
+
+  useEffect(() => {
+    setNowMs(Date.now())
+    const interval = setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => clearInterval(interval)
+  }, [])
+
+  if (nowMs === null) return null
+
+  return (
+    <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-accent px-3.5 py-1.5 text-sm font-semibold text-landing-ink">
+      <Clock className="size-4 text-[var(--landing-cta-bg)]" aria-hidden />
+      <span>Proposta válida por {formatRemainingTime(expiresAt, nowMs)}</span>
+    </div>
+  )
+}
+
 function HeroSummary() {
-  const { investment, inclusions } = useProposal()
+  const { investment, inclusions, productName } = useProposal()
 
   return (
     <aside aria-label="Resumo do investimento" className="landing-surface-card rounded-3xl p-6 sm:p-8">
-      <Badge variant="outline" className="rounded-full border-primary/30 bg-accent px-3 py-1 text-sm font-semibold text-landing-ink">
-        Plano de {investment.termMonths} meses
-      </Badge>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className="rounded-full border-primary/30 bg-accent px-3 py-1 text-sm font-semibold text-landing-ink">
+          Plano de {investment.termMonths} meses
+        </Badge>
+        {productName ? (
+          <Badge variant="outline" className="rounded-full border-border bg-card px-3 py-1 text-sm font-medium text-landing-body">
+            {productName}
+          </Badge>
+        ) : null}
+      </div>
       <dl className="mt-6 flex flex-col gap-4">
         {investment.lines.map((line) => (
           <div key={line.label} className="flex items-baseline justify-between gap-4">
@@ -132,20 +170,23 @@ function HeroSummary() {
         </p>
       </div>
       <p className="mt-3 text-sm text-landing-body">
-        ou {investment.installments}x de {formatBRL(investment.installmentCents)} sem juros no cartão
+        {investment.installments > 1
+          ? `ou ${investment.installments}x de ${formatBRL(investment.installmentCents)} sem juros no cartão`
+          : "pagamento à vista no cartão ou PIX"}
       </p>
     </aside>
   )
 }
 
 function Hero() {
-  const { recipientsLabel, whatsappUrl } = useProposal()
+  const { recipientsLabel, whatsappUrl, expiresAt } = useProposal()
 
   return (
     <section className="landing-hero pt-14 pb-20 md:pt-20 md:pb-28">
       <div className={cn(WRAP, "grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]")}>
         <div>
           <p className="text-sm font-semibold text-[var(--landing-cta-bg)]">Proposta comercial · {recipientsLabel}</p>
+          {expiresAt ? <ProposalCountdownBadge expiresAt={expiresAt} /> : null}
           <h1 className="mt-4 max-w-3xl text-balance text-[clamp(2.25rem,5vw,4.25rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-landing-ink">
             Leads PME na sua agenda e a operação inteira no <Emphasis>Corretor Studio</Emphasis>
           </h1>
@@ -328,7 +369,6 @@ function Platform() {
 
 function Investment() {
   const { investment, inclusions } = useProposal()
-  const [email, sdr] = investment.lines
 
   return (
     <section id="investimento" className={cn(SECTION, "bg-surface-2")} aria-labelledby="investimento-titulo">
@@ -373,12 +413,14 @@ function Investment() {
               </span>
               <span className="text-lg text-landing-body">/mês</span>
             </p>
-            {email && sdr && (
+            {investment.lines.length > 0 ? (
               <p className="mt-4 text-base leading-7 text-landing-body">
-                {investment.termMonths} parcelas: {formatBRL(email.monthlyCents)} de e-mail marketing e{" "}
-                {formatBRL(sdr.monthlyCents)} de SDR
+                {investment.termMonths} parcelas:{" "}
+                {investment.lines
+                  .map((line) => `${formatBRL(line.monthlyCents)} de ${line.label.toLowerCase()}`)
+                  .join(" e ")}
               </p>
-            )}
+            ) : null}
           </div>
 
           <div className="flex flex-col rounded-3xl bg-landing-ink p-6 sm:p-8">
@@ -392,10 +434,14 @@ function Investment() {
               </Badge>
             </div>
             <p className="mt-8 text-4xl font-extrabold tracking-[-0.03em] tabular-nums text-landing-invert">
-              {investment.installments}x de {formatBRL(investment.installmentCents)}
+              {investment.installments > 1
+                ? `${investment.installments}x de ${formatBRL(investment.installmentCents)}`
+                : formatBRL(investment.totalCents)}
             </p>
             <p className="mt-4 text-base leading-7 text-landing-invert">
-              sem juros, total de {formatBRL(investment.totalCents)}
+              {investment.installments > 1
+                ? `sem juros, total de ${formatBRL(investment.totalCents)}`
+                : "à vista no cartão de crédito ou PIX"}
             </p>
           </div>
         </div>

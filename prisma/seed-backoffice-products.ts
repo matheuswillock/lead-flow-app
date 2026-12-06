@@ -210,6 +210,7 @@ const FEATURES: Array<{
   // contas, sem beta e sem depender de Radar/billing — achado de produção
   // (12/11), owner pediu acesso incondicional.
   { slug: "lead-form", name: "Formulário de Captação de Leads", accessMode: BackofficeFeatureAccessMode.PUBLIC, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 203, parentSlug: "integration", productSlug: null },
+  { slug: "studio-mcp", name: "Corretor Studio MCP", accessMode: BackofficeFeatureAccessMode.PUBLIC, defaultAccessLevel: BackofficeFeatureAccessLevel.NONE, betaEnabled: true, inheritParentSettings: false, sortOrder: 204, parentSlug: "integration", productSlug: null },
 
   // ── Pixel (filha do Radar) ─────────────────────────────────────────────────
   { slug: "pixel", name: "Pixel", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 181, parentSlug: "radar", productSlug: "radar" },
@@ -460,6 +461,11 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
   "api-catalog": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
+  ]),
+  "studio-mcp": completeRuleSet([
+    { principal: "MASTER", accessLevel: "FULL" },
+    { principal: "MANAGER", accessLevel: "FULL" },
+    { principal: "OPERATOR", accessLevel: "FULL" },
   ]),
   "lead-form": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },

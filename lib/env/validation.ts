@@ -243,6 +243,10 @@ export const envSchema = z.object({
     .regex(/^\d+$/, { message: 'Must be a positive integer' })
     .optional()
     .describe('TTL in minutes for action tokens (default: 15)'),
+
+  // MCP OAuth 2.1
+  MCP_OAUTH_JWT_SECRET: z.string().optional().describe('HMAC secret for MCP OAuth 2.1 access tokens'),
+  MCP_OAUTH_ISSUER: urlSchema.optional().describe('OAuth 2.1 issuer URL for Corretor Studio MCP'),
 });
 
 // Infer the type from the schema
