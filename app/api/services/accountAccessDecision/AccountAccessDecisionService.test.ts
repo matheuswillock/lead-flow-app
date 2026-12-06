@@ -155,6 +155,32 @@ describe("AccountAccessDecisionService", () => {
         reason: "banned",
       })
     })
+
+    it("past_due com carência vencida mas Member PRO expirado mais recentemente usa o prazo maior do Member PRO", () => {
+      const bothExpiredAccount = {
+        ...lostMemberPro,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: new Date("2026-12-10T12:00:00.000Z"), // carência cobrança até 15/12
+        memberProAccessExpiresAt: new Date("2026-12-14T12:00:00.000Z"), // carência Member PRO até 19/12
+      }
+
+      // Mesmo com ambas ativas (14/12), já anuncia o prazo maior (19/12)
+      expect(service.decide(bothExpiredAccount, new Date("2026-12-14T15:00:00.000Z"))).toMatchObject({
+        state: "allowed",
+        billingGraceUntil: "2026-12-19T12:00:00.000Z",
+      })
+      // Vencida a carência da cobrança (16/12), segue liberado até o fim da carência do Member PRO
+      expect(service.decide(bothExpiredAccount, new Date("2026-12-16T12:00:00.000Z"))).toMatchObject({
+        state: "allowed",
+        billingGraceUntil: "2026-12-19T12:00:00.000Z",
+      })
+      // Passadas as duas carências (20/12), vira somente leitura
+      expect(service.decide(bothExpiredAccount, new Date("2026-12-20T12:00:00.000Z"))).toMatchObject({
+        state: "read_only",
+        reason: "past_due",
+        temporaryAccessUntil: "2026-12-19T12:00:00.000Z",
+      })
+    })
   })
 
   it("bloqueia status de assinatura desconhecido", () => {

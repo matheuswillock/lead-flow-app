@@ -27,6 +27,18 @@ function resolveBillingGraceUntil(account: AccountAccessRecord, now: Date): Date
   )
 }
 
+function resolveMemberProLossGrace(
+  account: AccountAccessRecord,
+  hasValidPaidSubscription: boolean,
+  now: Date
+): Date | null {
+  if (!account.memberProBlocked || hasValidPaidSubscription) return null
+  if (account.subscriptionStatus === "canceled" || account.subscriptionStatus === "suspended") return null
+  const expiresAt = account.memberProAccessExpiresAt
+  if (!expiresAt || expiresAt.getTime() > now.getTime()) return null
+  return resolveMemberProLossGraceUntil(expiresAt, now)
+}
+
 /** Dentro da carência: acesso completo com aviso do prazo. Passada a carência: somente leitura. */
 function decideGracePeriod(graceUntil: Date, now: Date): AccountAccessDecision {
   const temporaryAccessUntil = graceUntil.toISOString()
@@ -63,12 +75,26 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       return { state: "allowed", temporaryAccessGranted: true, temporaryAccessUntil: null }
     }
 
+    const dueDateIsPast =
+      account.subscriptionNextDueDate != null && isDueDateBeforeTodayInSaoPaulo(account.subscriptionNextDueDate, now)
+    const hasValidPaidSubscription =
+      ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "") && !dueDateIsPast
+
     const billingGraceUntil = resolveBillingGraceUntil(account, now)
+    const memberProLossGraceUntil = resolveMemberProLossGrace(account, hasValidPaidSubscription, now)
+
     if (billingGraceUntil) {
-      const temporaryAccessUntil = billingGraceUntil.toISOString()
-      if (billingGraceUntil.getTime() > now.getTime()) {
+      const effectiveGraceUntil =
+        memberProLossGraceUntil && memberProLossGraceUntil.getTime() > billingGraceUntil.getTime()
+          ? memberProLossGraceUntil
+          : billingGraceUntil
+      const temporaryAccessUntil = effectiveGraceUntil.toISOString()
+      if (effectiveGraceUntil.getTime() > now.getTime()) {
         // Carência de cobrança (não uma concessão operacional): a tela avisa o vencimento.
-        const isBillingGrace = account.temporaryAccessGranted !== true && account.subscriptionStatus === "past_due"
+        const fromOperationalGrant =
+          account.temporaryAccessGranted === true && effectiveGraceUntil.getTime() === billingGraceUntil.getTime()
+        const isBillingGrace =
+          !fromOperationalGrant && (account.subscriptionStatus === "past_due" || memberProLossGraceUntil !== null)
         return {
           state: "allowed",
           temporaryAccessGranted: true,
@@ -91,22 +117,15 @@ export class AccountAccessDecisionService implements IAccountAccessDecisionServi
       return { state: "read_only", reason: "suspended" }
     }
 
-    const dueDateIsPast =
-      account.subscriptionNextDueDate != null && isDueDateBeforeTodayInSaoPaulo(account.subscriptionNextDueDate, now)
-    const hasValidPaidSubscription =
-      ALLOWED_SUBSCRIPTION_STATUSES.has(account.subscriptionStatus ?? "") && !dueDateIsPast
-
     // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (carência de 5 dias e
     // depois somente leitura). "Perdeu" é Member PRO que de fato expirou: um que ainda não começou
     // ou sem data de expiração nunca concedeu acesso e segue restrito. Assinatura cancelada também
     // segue restrita (suspensa já saiu acima, em somente leitura).
     if (account.memberProBlocked && !hasValidPaidSubscription) {
-      const expiresAt = account.memberProAccessExpiresAt
-      const memberProExpired = expiresAt != null && expiresAt.getTime() <= now.getTime()
-      if (!memberProExpired || account.subscriptionStatus === "canceled") {
+      if (!memberProLossGraceUntil) {
         return { state: "restricted", reason: "past_due" }
       }
-      return decideGracePeriod(resolveMemberProLossGraceUntil(expiresAt, now), now)
+      return decideGracePeriod(memberProLossGraceUntil, now)
     }
 
     // Assinatura ativa com vencimento já passado que a rotina de atraso ainda não marcou como
