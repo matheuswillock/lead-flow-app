@@ -33,6 +33,7 @@ function quotePayload() {
         unlimitedUsers: false,
         billedUsers: [],
         accountUsers: [],
+        accountTeams: [{ id: "team-1", name: "Time Principal" }],
         billedTeams: [],
         extraUserPrice: 0,
         extraTeamPrice: 0,

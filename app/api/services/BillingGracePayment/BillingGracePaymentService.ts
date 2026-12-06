@@ -9,8 +9,10 @@ import {
   currentlyHasUnlimitedUsers,
   quoteRenewal,
   quoteRenewalCycle,
+  resolveRevokedTeamIds,
   resolveRevokedUserIds,
   type RenewalAccount,
+  type RenewalAddedUserInput,
   type RenewalCycleQuote,
 } from "@/app/api/shared/billing/renewalQuote"
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle"
@@ -19,6 +21,7 @@ import type { Prisma } from "@prisma/client"
 import { readConfiguredAbacatePublicKey } from "@/lib/payment-methods/availability"
 import { assertBillingTypeAllowed } from "@/lib/payment-methods/availability"
 import { resolveCardAvailability } from "@/lib/payment-methods/availability"
+import { resolveCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 import type { BillingGraceTermsAcceptance, BillingGracePaymentQuote, IBillingGracePaymentService } from "./IBillingGracePaymentService"
 
 const QUOTE_TTL_MS = 10 * 60 * 1000
@@ -47,7 +50,10 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     const cycles = quoteRenewal(await this.loadCycleOptions(), account, new Date())
     if (cycles.length === 0) throw new Error("Nenhum prazo de renovação disponível no momento")
 
-    const availability = await resolveCardAvailability()
+    const [availability, paymentProvider] = await Promise.all([
+      resolveCardAvailability(),
+      resolveCheckoutProviderBranding(),
+    ])
     const publicKey = availability.card ? await readConfiguredAbacatePublicKey() : null
     return {
       cycles,
@@ -55,6 +61,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       currentCycle: normalizeRenewalCycle(account.currentCycle),
       hasUnlimitedUsers: currentlyHasUnlimitedUsers(account),
       expiresAt: new Date(Date.now() + QUOTE_TTL_MS).toISOString(),
+      paymentProvider,
       cardCheckout: publicKey ? {
         publicKey,
         payer: { name: account.name, email: account.email, taxId: account.taxId, cellphone: account.cellphone },
@@ -63,7 +70,15 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
   }
 
   /** Valor do prazo escolhido, recalculado no servidor (o navegador só envia o prazo). */
-  private async quoteCycle(account: RenewalAccount, cycle: string, keptUserIds?: readonly string[]): Promise<RenewalCycleQuote> {
+  private async quoteCycle(input: {
+    account: RenewalAccount & { email?: string }
+    cycle: string
+    keptUserIds?: readonly string[]
+    keptTeamIds?: readonly string[]
+    addedTeamNames?: readonly string[]
+    addedUsers?: readonly RenewalAddedUserInput[]
+  }): Promise<{ quote: RenewalCycleQuote; addedTeamNames: string[]; addedUsers: RenewalAddedUserInput[] }> {
+    const { account, cycle, keptUserIds, keptTeamIds, addedTeamNames, addedUsers } = input
     const options = await this.loadCycleOptions()
     const option = options.find((item) => item.cycle === cycle)
     if (!option) throw new Error("Este prazo não está disponível. Escolha outro prazo.")
@@ -73,20 +88,80 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         throw new Error("A lista de usuários mudou. Atualize a página e escolha de novo.")
       }
     }
-    return quoteRenewalCycle(option, account, new Date(), keptUserIds)
+    if (keptTeamIds) {
+      const accountTeamIds = new Set(account.teams.map((team) => team.id))
+      if (keptTeamIds.some((id) => !accountTeamIds.has(id))) {
+        throw new Error("A lista de times mudou. Atualize a página e escolha de novo.")
+      }
+    }
+    const normalizedAddedTeamNames = (addedTeamNames ?? []).map((name) => name.trim())
+    if (normalizedAddedTeamNames.some((name) => name.length === 0)) {
+      throw new Error("Informe o nome de todos os novos times.")
+    }
+    const keptCount = keptTeamIds ? new Set(keptTeamIds).size : account.teams.length
+    if (keptCount + normalizedAddedTeamNames.length < 1) {
+      throw new Error("Pelo menos 1 time precisa continuar ativo na conta.")
+    }
+
+    const unlimitedUsers = option.cycle === "annual" || account.hasManualUnlimitedUsers
+    const normalizedAddedUsers = unlimitedUsers
+      ? []
+      : normalizeAddedUsers(addedUsers ?? [], {
+          masterEmail: account.email,
+          existingEmails: account.extraUsers.map((u) => u.email),
+        })
+
+    return {
+      quote: quoteRenewalCycle(option, account, new Date(), keptUserIds, {
+        keptTeamIds,
+        addedTeamNames: normalizedAddedTeamNames,
+        addedUsers: normalizedAddedUsers,
+      }),
+      addedTeamNames: normalizedAddedTeamNames,
+      addedUsers: normalizedAddedUsers,
+    }
   }
 
-  async createPixPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[] }) {
+  async createPixPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+  }) {
     return this.startPayment({ ...input, method: "PIX" })
   }
 
-  async createCardPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; cardToken: string; installments: number }) {
+  async createCardPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+    cardToken: string
+    installments: number
+  }) {
     if (!input.cardToken.startsWith("ctok_")) throw new Error("Token de cartão inválido")
     await assertBillingTypeAllowed("CREDIT_CARD")
     return this.startPayment({ ...input, method: "CARD" })
   }
 
-  private async startPayment(input: BillingGraceTermsAcceptance & { supabaseId: string; idempotencyKey: string; cycle: string; keptUserIds?: string[]; method: "PIX" | "CARD"; cardToken?: string; installments?: number }) {
+  private async startPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+    method: "PIX" | "CARD"
+    cardToken?: string
+    installments?: number
+  }) {
     // Resolve a conta antes de qualquer consulta: a chave é do cliente e não pode revelar
     // nem devolver o pagamento (e o PIX) de outra conta.
     const account = await billingGracePaymentRepository.findAccountContext(input.supabaseId)
@@ -114,8 +189,16 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     })
 
     if (account.hasPermanentSubscription) throw new Error("Assinatura vitalícia não tem renovação")
-    const quote = await this.quoteCycle(account, input.cycle, input.keptUserIds)
+    const { quote, addedTeamNames, addedUsers } = await this.quoteCycle({
+      account,
+      cycle: input.cycle,
+      keptUserIds: input.keptUserIds,
+      keptTeamIds: input.keptTeamIds,
+      addedTeamNames: input.addedTeamNames,
+      addedUsers: input.addedUsers,
+    })
     const revokedProfileIds = resolveRevokedUserIds(quote, account, input.keptUserIds)
+    const revokedTeamIds = resolveRevokedTeamIds(account, input.keptTeamIds)
     if (input.method === "CARD" && (input.installments ?? 1) > quote.maxInstallments) {
       throw new Error("Parcelamento indisponível para este prazo")
     }
@@ -131,6 +214,9 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       subscriptionId: account.subscriptionId,
       cycle: quote.cycle,
       revokedProfileIds,
+      revokedTeamIds,
+      addedTeamNames,
+      addedUsers,
       amountCents,
       effectivePriceCents: amountCents,
       provider: selected.provider,
@@ -165,7 +251,17 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       now: new Date(),
       attemptNumber: 1,
       idempotencyKey: providerIdempotencyKey,
-      requestFingerprint: JSON.stringify({ amountCents, method: input.method, cycle: quote.cycle, revokedProfileIds, accountId: account.accountId, installments: input.installments ?? 1 }),
+      requestFingerprint: JSON.stringify({
+        amountCents,
+        method: input.method,
+        cycle: quote.cycle,
+        revokedProfileIds,
+        revokedTeamIds,
+        addedTeamNames,
+        addedUsers,
+        accountId: account.accountId,
+        installments: input.installments ?? 1,
+      }),
       provider: selected.provider,
       environment: selected.environment,
       externalAccountContext: selected.externalAccountContext,
@@ -251,4 +347,35 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     if (!payment) throw new Error("Regularização não encontrada")
     return payment
   }
+}
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function normalizeAddedUsers(
+  rawUsers: readonly RenewalAddedUserInput[],
+  context: { masterEmail?: string; existingEmails: string[] },
+): RenewalAddedUserInput[] {
+  const seenEmails = new Set<string>(
+    [context.masterEmail, ...context.existingEmails]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => value.trim().toLowerCase()),
+  )
+  const normalized: RenewalAddedUserInput[] = []
+  for (const user of rawUsers) {
+    const name = user.name.trim()
+    const email = user.email.trim().toLowerCase()
+    const role = user.role === "manager" ? "manager" : "operator"
+    if (!name) {
+      throw new Error("Informe o nome de todos os novos usuários.")
+    }
+    if (!SIMPLE_EMAIL_RE.test(email)) {
+      throw new Error(`Informe um e-mail válido para ${name}.`)
+    }
+    if (seenEmails.has(email)) {
+      throw new Error(`O e-mail ${email} já está na conta ou duplicado na lista.`)
+    }
+    seenEmails.add(email)
+    normalized.push({ name, email, role })
+  }
+  return normalized
 }

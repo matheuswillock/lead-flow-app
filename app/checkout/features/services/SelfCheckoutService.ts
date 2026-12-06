@@ -87,7 +87,20 @@ function parseOptions(result: unknown): SelfCheckoutOptionsDTO {
       .filter(isCycleOption)
       .map((option) => (cardCheckout ? withValidCardFields(option) : withoutCardFields(option))),
     couponsEnabled: candidate.couponsEnabled === true,
+    paymentProvider: parsePaymentProvider(candidate.paymentProvider),
     cardCheckout,
+  }
+}
+
+function parsePaymentProvider(value: unknown): SelfCheckoutOptionsDTO["paymentProvider"] {
+  if (!value || typeof value !== "object") return null
+  const candidate = value as Record<string, unknown>
+  if (typeof candidate.provider !== "string" || typeof candidate.label !== "string") return null
+  return {
+    provider: candidate.provider,
+    label: candidate.label,
+    logoUrl: typeof candidate.logoUrl === "string" ? candidate.logoUrl : null,
+    logoAlt: typeof candidate.logoAlt === "string" ? candidate.logoAlt : null,
   }
 }
 

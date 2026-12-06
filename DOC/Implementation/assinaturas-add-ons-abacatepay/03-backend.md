@@ -19,7 +19,7 @@ Legenda: `[x]` verificado nesta data; `[ ]` pendente. `<ref>` é `origin/feature
 - [x] B1.G1: carência genérica libera slugs contratados.
   - CHECK: `bun test app/api/services/featureAccess/FeatureAccessService.readOnlyWindow.test.ts` (no ref do PR)
   - EVIDENCE: teste "carência genérica" presente (linha 101) e `mode` verificado nos testes (linhas 132 a 171).
-- [x] B1.G2: carência expirada resulta em `read_only`; `suspended` e `canceled` ficam sem acesso.
+- [x] B1.G2: carência expirada resulta em `read_only`; `suspended` vai direto para `read_only` (D30, 2026-12-01) e `canceled` fica sem acesso.
   - EVIDENCE: testes das linhas 135 e 153 do mesmo arquivo.
 - [ ] B1.G3: regressão Member PRO + CRM do PR #1395 coberta.
   - EVIDENCE: não confirmado nesta análise.

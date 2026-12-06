@@ -78,7 +78,11 @@ export const readCardEnabledFromConfig: CardEnabledReader = async (environment) 
       "@/app/api/infra/data/repositories/paymentProviderConfig/PaymentProviderConfigRepository"
     )
     const configs = await paymentProviderConfigRepository.list(environment)
-    const value = configs.find((config) => config.provider === "ABACATE_PAY" && config.isDefault)?.cardEnabled === true
+    const target =
+      configs.find((config) => config.provider === "ABACATE_PAY" && config.isDefault) ??
+      configs.find((config) => config.provider === "ABACATE_PAY" && config.enabled && !config.killSwitch) ??
+      configs.find((config) => config.provider === "ABACATE_PAY")
+    const value = target?.cardEnabled === true
     cardEnabledCache.set(environment, { value, expiresAt: Date.now() + CARD_ENABLED_CACHE_TTL_MS })
     return value
   } catch {
@@ -146,7 +150,10 @@ async function readConfiguredAbacatePublicKeyForEnvironment(environment: Payment
     // não é motivo para derrubar o fallback de env — as duas fontes devem seguir valendo.
     return envFallback()
   }
-  const configuration = configurations.find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
+  const configuration =
+    configurations.find((item) => item.provider === "ABACATE_PAY" && item.isDefault) ??
+    configurations.find((item) => item.provider === "ABACATE_PAY" && item.enabled && !item.killSwitch) ??
+    configurations.find((item) => item.provider === "ABACATE_PAY")
   if (!configuration) return envFallback()
   try {
     const configured = await modules.paymentProviderConfigRepository.readPublicVariable(
