@@ -322,7 +322,7 @@ export function BackofficeEventNotifierContainer() {
                     type="button"
                     variant={isSelected ? "default" : "outline"}
                     size="sm"
-                    className="min-h-10 sm:min-h-8"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => handleSelectEvent(ev.eventKey)}
                   >
                     {ev.label}
@@ -353,7 +353,7 @@ export function BackofficeEventNotifierContainer() {
                       type="button"
                       variant={isCurrent ? "secondary" : "outline"}
                       size="sm"
-                      className="min-h-10 sm:min-h-8"
+                      className="min-h-11 sm:min-h-8"
                       onClick={() => handleSelectConfig(cfg.id)}
                     >
                       <span
@@ -370,7 +370,7 @@ export function BackofficeEventNotifierContainer() {
                     type="button"
                     variant={selectedConfigId === NEW_DRAFT_ID ? "secondary" : "outline"}
                     size="sm"
-                    className="min-h-10 sm:min-h-8"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => handleSelectConfig(NEW_DRAFT_ID)}
                   >
                     <Plus data-icon="inline-start" />
@@ -384,7 +384,7 @@ export function BackofficeEventNotifierContainer() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="min-h-10 text-destructive hover:text-destructive sm:min-h-8"
+                  className="min-h-11 text-destructive hover:text-destructive sm:min-h-8"
                   disabled={isDeleting}
                   onClick={handleDelete}
                 >

@@ -189,7 +189,7 @@ export function EventNotifierDeliveriesCard({
               type="button"
               size="sm"
               variant={eventFilter === "all" ? "default" : "outline"}
-              className="min-h-9 sm:min-h-7"
+              className="min-h-11 sm:min-h-7"
               onClick={() => setEventFilter("all")}
             >
               Todos ({deliveries.length})
@@ -202,7 +202,7 @@ export function EventNotifierDeliveriesCard({
                   type="button"
                   size="sm"
                   variant={eventFilter === ev.eventKey ? "default" : "outline"}
-                  className="min-h-9 sm:min-h-7"
+                  className="min-h-11 sm:min-h-7"
                   onClick={() => setEventFilter(ev.eventKey)}
                 >
                   {ev.label} ({count})
@@ -281,7 +281,7 @@ export function EventNotifierDeliveriesCard({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-10 sm:size-8"
+                                      className="size-11 sm:size-8"
                                       aria-label="Reenviar webhook"
                                       disabled={isRetrying}
                                       onClick={(event) => {
