@@ -21,6 +21,7 @@ export const PUBLIC_PAGE_ROUTES = [
   "/checkout",
   "/sentry-example-page",
   "/documentos",
+  "/llm",
 ] as const
 
 /** Prefixos públicos (match por startsWith). */
@@ -52,6 +53,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/manager-users",
   "/integrations/webhooks",
   "/integrations/api-catalog",
+  "/integrations/mcp",
   "/integrations/pixel",
   "/integrations/lead-form",
   "/integrations",

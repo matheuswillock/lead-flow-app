@@ -21,6 +21,7 @@ export interface IntegrationsHubAccess {
   webhooksLocked: boolean;
   pixelLocked: boolean;
   leadFormLocked: boolean;
+  studioMcpLocked: boolean;
 }
 
 export function resolveIntegrationsHubAccess(params: {
@@ -29,6 +30,7 @@ export function resolveIntegrationsHubAccess(params: {
   hasRadarAccess: boolean;
   hasPixelAccess: boolean;
   hasLeadFormAccess: boolean;
+  hasStudioMcpAccess?: boolean;
 }): IntegrationsHubAccess {
   const hasWebhooksAccess = params.hasWebhooksAccess || params.hasRadarAccess;
 
@@ -37,5 +39,6 @@ export function resolveIntegrationsHubAccess(params: {
     webhooksLocked: !hasWebhooksAccess,
     pixelLocked: !params.hasPixelAccess,
     leadFormLocked: !params.hasLeadFormAccess,
+    studioMcpLocked: !(params.hasStudioMcpAccess ?? false),
   };
 }

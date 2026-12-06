@@ -1,6 +1,6 @@
 "use client";
 
-import { Code2, FileText, Radio, Webhook } from "lucide-react";
+import { Bot, Code2, FileText, Radio, Webhook } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IntegrationEntryCard } from "../components/IntegrationEntryCard";
 import { IntegrationFlowChecklist, buildIntegrationFlowSteps } from "../components/IntegrationFlowChecklist";
@@ -15,19 +15,22 @@ import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 export function IntegrationsContainer() {
   const { isLoading: isTeamLoading } = useTeamContext();
   const { integrationsBootstrapLoading, supabaseId, radarPixelConfig, radarPixelLoading } = useIntegrationsContext();
-  const { hasAccess } = useFeatureAccess();
+  const { hasAccess, showsBetaLabel, isBeta } = useFeatureAccess();
 
   const hasApiCatalogAccess = hasAccess(FEATURE_SLUGS.API_CATALOG);
   const hasWebhooksAccess = hasAccess(FEATURE_SLUGS.WEBHOOKS);
   const hasRadarAccess = hasAccess(FEATURE_SLUGS.RADAR);
   const hasPixelAccess = hasAccess(FEATURE_SLUGS.PIXEL);
   const hasLeadFormAccess = hasAccess(FEATURE_SLUGS.LEAD_FORM);
-  const { apiCatalogLocked, webhooksLocked, pixelLocked, leadFormLocked } = resolveIntegrationsHubAccess({
+  const hasStudioMcpAccess = hasAccess(FEATURE_SLUGS.STUDIO_MCP);
+  const showStudioMcpBeta = showsBetaLabel(FEATURE_SLUGS.STUDIO_MCP) || isBeta(FEATURE_SLUGS.STUDIO_MCP);
+  const { apiCatalogLocked, webhooksLocked, pixelLocked, leadFormLocked, studioMcpLocked } = resolveIntegrationsHubAccess({
     hasApiCatalogAccess,
     hasWebhooksAccess,
     hasRadarAccess,
     hasPixelAccess,
     hasLeadFormAccess,
+    hasStudioMcpAccess,
   });
 
   const webhooksSummary = useIntegrationsHubWebhooksSummary(supabaseId, !webhooksLocked);
@@ -41,6 +44,7 @@ export function IntegrationsContainer() {
   const pixelHref = `/${supabaseId}/integrations/pixel`;
   const apiCatalogHref = `/${supabaseId}/integrations/api-catalog`;
   const leadFormHref = `/${supabaseId}/integrations/lead-form`;
+  const mcpHref = `/${supabaseId}/integrations/mcp`;
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -115,6 +119,17 @@ export function IntegrationsContainer() {
           locked={leadFormLocked}
           lockedHref={subscriptionHref}
           href={leadFormLocked ? undefined : leadFormHref}
+        />
+
+        <IntegrationEntryCard
+          icon={Bot}
+          title="Corretor Studio MCP"
+          description="Conecte Gemini, Claude, ChatGPT e outros assistentes de IA ao seu CRM via OAuth 2.1."
+          badge={{ label: showStudioMcpBeta ? "Beta" : "IA / OAuth 2.1", variant: "secondary" }}
+          state={studioMcpLocked ? "Ver planos disponíveis" : "Conectar IA e gerenciar acessos"}
+          locked={studioMcpLocked}
+          lockedHref={subscriptionHref}
+          href={studioMcpLocked ? undefined : mcpHref}
         />
       </div>
 

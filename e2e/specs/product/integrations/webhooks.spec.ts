@@ -78,7 +78,7 @@ test.describe("app/[supabaseId]/integrations/webhooks", () => {
     await arrangeWebhooks(profile.activeTeamId, profile.id);
     // Evita o dialog de novidades interceptar cliques na primeira carga.
     await context.addInitScript((supabaseId: string) => {
-      window.localStorage.setItem(`whats-new:seen:v1:${supabaseId}`, "true");
+      window.localStorage.setItem(`whats-new:seen:v2:${supabaseId}`, "true");
     }, E2E_MASTER_SUPABASE_ID);
   });
 

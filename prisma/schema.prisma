@@ -1277,6 +1277,8 @@ model Profile {
   webPushSubscriptions                     ProfileWebPushSubscription[]                 @relation("ProfileWebPushSubscriptions")
   webPushConsent                           ProfileWebPushConsent?                       @relation("ProfileWebPushConsents")
   updatedStudioWebhookConfigs              TeamStudioWebhookConfig[]                    @relation("StudioWebhookConfigUpdater")
+  mcpOAuthGrants                           TeamMcpOAuthGrant[]                          @relation("McpOAuthGrantProfile")
+  mcpOAuthCodes                            McpOAuthAuthorizationCode[]                  @relation("McpOAuthCodeProfile")
   updatedRadarPixelConfigs                 TeamRadarPixelConfig[]                       @relation("RadarPixelConfigUpdater")
   updatedTeamWebhooks                      TeamWebhook[]                                @relation("TeamWebhookUpdater")
   createdTeamFilterPresets                 TeamFilterPreset[]                           @relation("TeamFilterPresetCreator")
@@ -3339,6 +3341,8 @@ model Team {
   notifications              Notification[]
   studioWebhookConfig        TeamStudioWebhookConfig?
   studioWebhookRequestLogs   TeamStudioWebhookRequestLog[]
+  mcpOAuthGrants             TeamMcpOAuthGrant[]
+  mcpOAuthCodes              McpOAuthAuthorizationCode[]
   radarPixelConfig           TeamRadarPixelConfig?
   radarPixelHitLogs          TeamRadarPixelHitLog[]
   teamWebhooks               TeamWebhook[]
@@ -3604,6 +3608,68 @@ model TeamStudioWebhookRequestLog {
   @@index([teamId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@map("corretor_studio_team_studio_webhook_request_logs")
+}
+
+model McpOAuthClient {
+  id           String   @id @default(uuid()) @db.Uuid
+  clientId     String   @unique @db.Text
+  clientSecret String?  @db.Text
+  name         String   @db.Text
+  redirectUris String[] @db.Text
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  grants TeamMcpOAuthGrant[]
+  codes  McpOAuthAuthorizationCode[]
+
+  @@map("corretor_studio_mcp_oauth_clients")
+}
+
+model TeamMcpOAuthGrant {
+  id               String    @id @default(uuid()) @db.Uuid
+  teamId           String    @db.Uuid
+  profileId        String    @db.Uuid
+  clientId         String    @db.Text
+  resource         String?   @db.Text
+  scopes           String[]  @db.Text
+  refreshTokenHash String?   @db.Text
+  revokedAt        DateTime? @db.Timestamptz(6)
+  lastUsedAt       DateTime? @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  profile Profile        @relation("McpOAuthGrantProfile", fields: [profileId], references: [id], onDelete: Cascade)
+  client  McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+
+  @@unique([teamId, profileId, clientId])
+  @@index([profileId])
+  @@index([teamId])
+  @@index([refreshTokenHash])
+  @@map("corretor_studio_team_mcp_oauth_grants")
+}
+
+model McpOAuthAuthorizationCode {
+  id            String    @id @default(uuid()) @db.Uuid
+  codeHash      String    @unique @db.Text
+  clientId      String    @db.Text
+  profileId     String    @db.Uuid
+  teamId        String    @db.Uuid
+  redirectUri   String    @db.Text
+  resource      String?   @db.Text
+  codeChallenge String    @db.Text
+  scopes        String[]  @db.Text
+  expiresAt     DateTime  @db.Timestamptz(6)
+  consumedAt    DateTime? @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  team    Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  profile Profile        @relation("McpOAuthCodeProfile", fields: [profileId], references: [id], onDelete: Cascade)
+  client  McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([profileId])
+  @@map("corretor_studio_mcp_oauth_codes")
 }
 
 model TeamRadarPixelConfig {
