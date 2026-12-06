@@ -138,10 +138,11 @@ async function mockInvoices(page: import("@playwright/test").Page, invoices: unk
  *    (`examplePublicKey@o0.ingest.sentry.io/0`); o ingest real do Sentry
  *    rejeita esse DSN com 401. Isso acontece em toda página autenticada
  *    sob `next start`, não é específico desta tela.
- * 2. `GET /_vercel/insights/script.js` — `<Analytics />`
- *    (`@vercel/analytics/next`) é renderizado sem condição em
- *    `app/layout.tsx`; o pacote só serve o script real quando hospedado
- *    na Vercel, então fora da plataforma o pedido sempre 404 (e o 404
+ * 2. `GET /_vercel/insights/script.js` e `GET /_vercel/speed-insights/script.js` —
+ *    `<Analytics />` (`@vercel/analytics/next`) e `<SpeedInsights />`
+ *    (`@vercel/speed-insights/next`) são renderizados sem condição em
+ *    `app/layout.tsx`; os pacotes só servem os scripts reais quando hospedados
+ *    na Vercel, então fora da plataforma os pedidos sempre retornam 404 (e o 404
  *    devolve o HTML de fallback do Next, gerando também o aviso de MIME
  *    type ao tentar executar como `<script>`).
  * 3. `GET .../realtime/auth-token` — `components/app-sidebar.tsx` monta
@@ -167,6 +168,8 @@ function isKnownInfraNoise(msg: import("@playwright/test").ConsoleMessage): bool
   if (url.includes("/monitoring")) return true;
   if (url.includes("/_vercel/insights/script.js")) return true;
   if (msg.text().includes("/_vercel/insights/script.js")) return true;
+  if (url.includes("/_vercel/speed-insights/script.js")) return true;
+  if (msg.text().includes("/_vercel/speed-insights/script.js")) return true;
   if (url.endsWith("/realtime/auth-token")) return true;
   return false;
 }

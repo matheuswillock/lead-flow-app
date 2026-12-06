@@ -1145,6 +1145,15 @@ MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
     
 
 
+        backoffice_proposal_status {
+            active active
+accepted accepted
+expired expired
+revoked revoked
+        }
+    
+
+
         AuditEntityType {
             PROFILE PROFILE
 TEAM TEAM
@@ -1175,6 +1184,13 @@ FAILED FAILED
             LOGIN LOGIN
 ACCOUNT ACCOUNT
 BACKOFFICE BACKOFFICE
+        }
+    
+
+
+        CommissionInstallmentStatus {
+            pending pending
+received received
         }
     
 
@@ -2375,6 +2391,28 @@ failed failed
     }
   
 
+  "backoffice_proposals" {
+    String id "🗝️"
+    String publicCode 
+    String title 
+    String recipients 
+    Json deliverablesJson 
+    String inclusions 
+    Int termMonths 
+    Int totalCents 
+    Int maxInstallments 
+    String whatsappPhone 
+    String whatsappMessage 
+    BackofficeProposalStatus status 
+    DateTime expiresAt 
+    DateTime sentAt "❓"
+    DateTime viewedAt "❓"
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "backoffice_adhesions" {
     String id "🗝️"
     String fullName 
@@ -2874,6 +2912,38 @@ failed failed
     }
   
 
+  "corretor_studio_commission_entry" {
+    String id "🗝️"
+    String clientName 
+    String operadora 
+    String origin "❓"
+    String production "❓"
+    Decimal saleAmount 
+    Decimal commissionPercent 
+    DateTime startDate 
+    Boolean isAdvanced 
+    Decimal advanceFeePercent "❓"
+    String notes "❓"
+    String createdBy "❓"
+    String updatedBy "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_commission_installment" {
+    String id "🗝️"
+    Int number 
+    Decimal percent 
+    Decimal amount 
+    DateTime dueMonth 
+    CommissionInstallmentStatus status 
+    DateTime receivedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "corretor_studio_lead_finalized_holders" {
     String id "🗝️"
     String name 
@@ -3071,6 +3141,42 @@ failed failed
     Json requestPayload "❓"
     Json responsePayload "❓"
     String errorMessage "❓"
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_clients" {
+    String id "🗝️"
+    String clientId 
+    String clientSecret "❓"
+    String name 
+    String redirectUris 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_team_mcp_oauth_grants" {
+    String id "🗝️"
+    String resource "❓"
+    String scopes 
+    String refreshTokenHash "❓"
+    DateTime revokedAt "❓"
+    DateTime lastUsedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_codes" {
+    String id "🗝️"
+    String codeHash 
+    String redirectUri 
+    String resource "❓"
+    String codeChallenge 
+    String scopes 
+    DateTime expiresAt 
+    DateTime consumedAt "❓"
     DateTime createdAt 
     }
   
@@ -5591,6 +5697,10 @@ failed failed
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
     "backoffice_lead_offers" }o--|| backoffice_leads : "lead"
     "backoffice_lead_offers" }o--|o corretor_studio_profiles : "shareGeneratedBy"
+    "backoffice_proposals" |o--|| "BackofficeProposalStatus" : "enum:status"
+    "backoffice_proposals" }o--|o backoffice_leads : "lead"
+    "backoffice_proposals" }o--|| backoffice_products : "product"
+    "backoffice_proposals" }o--|o corretor_studio_profiles : "createdBy"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionPlan" : "enum:plan"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionBillingCycle" : "enum:cycle"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionStatus" : "enum:status"
@@ -5678,6 +5788,12 @@ failed failed
     "corretor_studio_lead_finalized" |o--|| "ContractType" : "enum:contractType"
     "corretor_studio_lead_finalized" }o--|| corretor_studio_leads : "lead"
     "corretor_studio_lead_finalized" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_entry" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_commission_entry" |o--|o corretor_studio_lead_finalized : "leadFinalized"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "sdr"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_installment" |o--|| "CommissionInstallmentStatus" : "enum:status"
+    "corretor_studio_commission_installment" }o--|| corretor_studio_commission_entry : "entry"
     "corretor_studio_lead_finalized_holders" |o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_finalized_dependents" }o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_portfolio" |o--|| "PortfolioStatus" : "enum:portfolioStatus"
@@ -5727,6 +5843,12 @@ failed failed
     "corretor_studio_team_studio_webhook_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_studio_webhook_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_studio_webhook_request_logs" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_mcp_oauth_clients : "client"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_mcp_oauth_clients : "client"
     "corretor_studio_team_radar_pixel_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_radar_pixel_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_radar_pixel_hit_logs" }o--|| corretor_studio_teams : "team"

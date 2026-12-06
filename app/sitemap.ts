@@ -52,6 +52,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.85,
     },
+    {
+      url: getAbsoluteUrl("/llm"),
+      lastModified: HOMEPAGE_MODIFIED,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
   ]
 
   const resourceRoutes: MetadataRoute.Sitemap = getPublicResourceSlugs().map((slug) => {

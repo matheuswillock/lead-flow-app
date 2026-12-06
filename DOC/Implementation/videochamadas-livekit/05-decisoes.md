@@ -43,42 +43,37 @@ Os números de custo e capacidade usam o bitrate máximo e cenários hipotético
 
 ## Provider e infraestrutura
 
-## D5. Provider: LiveKit self-hosted
+## D5. Provider no MVP: LiveKit Cloud (free tier Build)
 
-- **Decisão:** usar o LiveKit, hospedado por nós.
+- **Decisão:** usar o **LiveKit Cloud** no plano gratuito **Build (US$ 0/mês)** durante o MVP, mantendo a opção de migrar para LiveKit self-hosted apenas se o volume e o custo justificarem.
 - **Por quê:**
-  - Exigências do dono: poder ser self-hosted e dar liberdade total de UI.
-  - O LiveKit é o servidor de mídia (SFU) em Go, licença Apache 2.0, em binário único ou Docker, com SDKs para web, mobile e servidor, autenticação por JWT, TURN embutido e webhooks.
-  - A mesma API existe na versão em nuvem, o que deixa uma saída de contingência. A paridade completa de recursos não foi conferida.
-- **Como:** servidor LiveKit em Docker na VPS (D6). O app emite tokens e recebe webhooks. O cliente usa o SDK JavaScript.
-- **Quando:** decidido em 2026-11-30. Entra na Fase 0 (spike) e na Fase 1.
-- **Revisar se:** o spike reprovar nos critérios de D6.
+  - Elimina a necessidade de contratar, configurar e manter uma VPS (Docker, TLS, TURN, Redis, monitoramento de CPU) antes de validar a adoção da sala própria pelos closers e leads.
+  - O plano Build inclui **5.000 minutos-participante WebRTC/mês**, **50 GB de banda de saída/mês** e **até 100 participantes simultâneos**, sem cartão de crédito e com limite rígido (não gera cobrança surpresa).
+  - A API e os SDKs (web e servidor) são os mesmos do LiveKit self-hosted: se o volume crescer e o custo do plano pago (*Ship* a US$ 50/mês + US$ 0,12/GB excedente) superar o custo operacional de uma VPS, a migração exige apenas subir o container e trocar `LIVEKIT_URL`, `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET`.
+- **Como:** configurar as credenciais do LiveKit Cloud na Vercel. O app emite tokens JWT e recebe webhooks diretamente do Cloud. O cliente usa o SDK JavaScript.
+- **Quando:** revisado e decidido em 2026-12-01. Entra na Fase 0 e Fase 1 (MVP).
+- **Revisar se:** o uso mensal ultrapassar recorrentemente os 50 GB de saída ou 5.000 minutos-participante do plano Build.
 - **Status:** decidido.
 
-## D6. Servidor na VPS Hostinger KVM 4
+## D6. Servidor próprio na VPS Hostinger KVM 4 (adiado para pós-MVP)
 
-- **Decisão:** hospedar o LiveKit numa VPS Hostinger KVM 4: 4 vCPU, 16 GB de RAM, 16 TB de banda por mês, porta de 1 Gbps.
+- **Decisão:** adiar a contratação e o spike da VPS Hostinger KVM 4 (4 vCPU, 16 GB de RAM, 16 TB de banda/mês, porta de 1 Gbps) para depois do MVP, como destino de migração caso o LiveKit Cloud deixe de compensar financeiramente.
 - **Por quê:**
-  - A banda de saída é quase todo o custo de um servidor de vídeo.
-  - Preço promocional de US$ 12,99/mês por 24 meses pagos adiantados; renova a US$ 28,99.
-  - Na AWS, só a saída custaria de ~US$ 200 (Virgínia, US$ 0,09/GB) a ~US$ 330 (São Paulo, US$ 0,15/GB) no cenário B, contra US$ 13 a 29 na Hostinger.
-  - Com 720p no teto de bitrate, uma sala de 15 pessoas com 6 tiles gera ~153 Mbps de saída; a porta de 1 Gbps comporta cerca de 5 salas assim ao mesmo tempo, ou ~39 salas de 4 pessoas.
-  - Benchmark oficial: 150 publicadores e 150 assinantes em 720p ocuparam 85% de uma máquina de 16 núcleos, então uma sala de 15 usa uma fração disso.
-- **Como:** o dono contrata o plano e escolhe o datacenter. O Docker na VPS roda o LiveKit, um proxy com TLS e o `livekit-monitor` (D19). O LiveKit exige domínio com certificado válido (`wss`), TURN com domínio e certificado próprios, uma faixa de portas UDP, TCP 7881 e Docker em host networking. Redis é recomendado em produção.
-- **Quando:** decidido em 2026-11-30. A contratação e o spike só começam depois de aprovada a SPEC.
-- **Critérios de migração para a AWS:**
-  1. os créditos de CPU da Hostinger acabarem durante uma sala de teste;
-  2. a latência a partir do Brasil ficar ruim;
-  3. a banda passar de ~800 Mbps com folga no pico.
-- **Consequências:** a migração é barata: o LiveKit é containerizado; mover é subir a mesma configuração em outro host, trocar o DNS e as chaves nas variáveis de ambiente da rota de token.
-- **Status:** decidido. Provisionamento não iniciado.
+  - No início do MVP, operar uma VPS antes de ter volume real adiciona complexidade operacional e risco de créditos de CPU sem retorno imediato.
+  - Em escala (ex.: cenário B de 1.000 reuniões × 3 pessoas × 30 min = ~2,3 TB de saída), o LiveKit Cloud *Ship* custaria US$ 50/mês + ~US$ 246/mês de banda excedente, contra US$ 12,99/mês (promo; renova a US$ 28,99) na Hostinger KVM 4. A migração continua economicamente vantajosa quando houver volume alto, mas só faz sentido executá-la quando os números reais do MVP comprovarem essa demanda.
+- **Critérios para avaliar a migração do LiveKit Cloud para VPS (Hostinger KVM 4 ou AWS):**
+  1. o consumo mensal ultrapassar com frequência os **50 GB de banda** ou **5.000 minutos-participante** do plano Build;
+  2. o custo projetado do plano *Ship* (US$ 50/mês + US$ 0,12/GB acima de 250 GB) superar de forma consistente o custo e o esforço operacional de manter a VPS;
+  3. no eventual spike na Hostinger, os critérios técnicos de CPU, latência no Brasil e banda forem aprovados (caso contrário, avaliar AWS).
+- **Consequências:** a migração continua simples porque os contratos no Studio dependem apenas das variáveis de ambiente (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) e da API padrão do LiveKit.
+- **Status:** adiado (pós-MVP). Provisionamento não iniciado.
 
 ## D7. O app segue 100% na Vercel
 
-- **Decisão:** nada muda na hospedagem do app. A Vercel emite tokens, recebe webhooks, serve o backoffice e roda as rotas.
-- **Por quê:** o dono confirmou que o app continua na Vercel. Um servidor de mídia não roda em função serverless, e não precisa: a mídia vai direto do navegador ao LiveKit.
+- **Decisão:** nada muda na hospedagem do app. Com o LiveKit Cloud no MVP, **toda a operação roda exclusivamente na Vercel** (sem VPS própria). A Vercel emite tokens, recebe webhooks, serve o backoffice e roda as rotas.
+- **Por quê:** o dono confirmou que o app continua na Vercel e um servidor de mídia não roda em funções serverless da Vercel (sem suporte a portas UDP arbitrárias nem roteamento WebRTC contínuo). Usar o LiveKit Cloud resolve a camada de mídia sem exigir infraestrutura adicional no MVP.
 - **Como:** nenhum processo de longa duração roda na Vercel. O encerramento por horário usa o Supabase Cron (D17).
-- **Quando:** decidido em 2026-11-30. Vale para todas as fases.
+- **Quando:** decidido em 2026-11-30 e reforçado em 2026-12-01. Vale para todas as fases.
 - **Status:** decidido.
 
 ## Mídia e qualidade
@@ -146,7 +141,7 @@ Os números de custo e capacidade usam o bitrate máximo e cenários hipotético
   - requisito do dono;
   - a API de administração do LiveKit exige o segredo do servidor, que nunca vai ao navegador, então a validação do backend é o controle real e esconder o botão é só UX;
   - reativar o som de outra pessoa vem desligado por padrão no servidor (`enable_remote_unmute`); silenciar funciona sem isso;
-  - no LiveKit self-hosted não há revogação de token (recurso do Cloud), então quem foi removido pode entrar de novo. O dono aceitou.
+  - no LiveKit self-hosted não há revogação de token (recurso disponível no LiveKit Cloud); caso o produto passe para self-hosted no futuro, quem foi removido pode entrar de novo (aceito pelo dono).
 - **Como:**
   - a UI só mostra os botões a organizador e co-organizadores;
   - o backend revalida o papel a cada ação e chama `MutePublishedTrack` ou `RemoveParticipant` com uma credencial `roomAdmin` que nunca entra no token do participante;
@@ -220,14 +215,14 @@ Os números de custo e capacidade usam o bitrate máximo e cenários hipotético
 
 ## Monitoramento
 
-## D19. Monitoramento via `livekit-monitor`, webhook ao Studio e leitura do banco
+## D19. Monitoramento no MVP (Cloud + `getStats`) e `livekit-monitor` se migrar para self-hosted
 
-- **Decisão:** um backend mínimo no Docker da VPS recebe as métricas do LiveKit e as amostras de qualidade dos navegadores e reenvia por webhook assinado ao Studio, que salva no banco. O backoffice lê só do banco. Sem Prometheus e Grafana e sem API de leitura na VPS.
+- **Decisão:** no MVP com LiveKit Cloud, o backoffice lê do banco do Studio os fatos de negócio (webhooks do LiveKit Cloud e rotas do Studio) e as amostras `getStats` dos navegadores. O serviço `livekit-monitor` no Docker da VPS (lendo `:6789/metrics`) fica adiado para uma eventual migração self-hosted. Sem Prometheus e Grafana.
 - **Por quê:**
   - o dono pediu uma página com salas em uso e agendadas, qualidade do vídeo, banda e métricas por data;
-  - o LiveKit expõe métricas em `:6789/metrics` (formato Prometheus) sem autenticação, então a porta não pode ficar pública;
-  - Prometheus e Grafana usariam CPU do mesmo servidor e ficariam fora do backoffice;
-  - a telemetria de qualidade por participante (resolução, fps, motivo de limitação) não é API oficial; vem do `getStats` do WebRTC no navegador e precisa ser coletada pelo Studio.
+  - no LiveKit Cloud não há servidor próprio expondo `:6789/metrics`, e o painel do próprio Cloud já acompanha consumo de minutos e banda da cota Build;
+  - a telemetria de qualidade por participante (resolução, fps, motivo de limitação) vem do `getStats` do WebRTC no navegador e continua sendo coletada pelo Studio;
+  - caso o projeto migre para self-hosted na VPS, entra o `livekit-monitor` lendo `:6789/metrics` pela rede interna do Docker e enviando em lote por webhook assinado ao Studio (evitando Prometheus/Grafana consumindo CPU da mesma VPS).
 - **Como:**
   - o monitor lê as métricas pela rede interna do Docker, agrega (por exemplo, por participante e por minuto) e envia em lote; com o Studio fora, mantém uma fila limitada em disco e reenvia com backoff;
   - as amostras dos navegadores usam um token curto por participante, emitido junto com o token do LiveKit, com limite de tamanho e de taxa;
@@ -252,14 +247,14 @@ Os números de custo e capacidade usam o bitrate máximo e cenários hipotético
 
 ## Código e governança
 
-## D20. Código no próprio repositório
+## D20. Código no próprio repositório (adiado para eventual migração self-hosted)
 
-- **Decisão:** `deploy/livekit/` (compose, `livekit.yaml`, Caddyfile) e `deploy/livekit-monitor/` (serviço TypeScript em Bun), no próprio `lead-flow-app`.
+- **Decisão:** `deploy/livekit/` (compose, `livekit.yaml`, Caddyfile) e `deploy/livekit-monitor/` (serviço TypeScript em Bun), no próprio `lead-flow-app`, só serão criados se houver migração do LiveKit Cloud para self-hosted.
 - **Por quê:** decisão do dono. Há precedente: `deploy/openwa-gateway/` é um serviço Bun e TypeScript que roda na VPS, com Dockerfile, middleware de autenticação, webhook e testes. Também existem `deploy/hostinger/` (com Caddyfile) e `docker-compose.vps.yml`.
-- **Como:** seguir o padrão do `openwa-gateway`. Todo script operacional precisa ser testável.
-- **Quando:** decidido em 2026-11-30. O compose entra na Fase 0; o monitor na Fase 4.
-- **Não verificado:** como o `governance:check` e a stack de testes em container (`docker-compose.test.yml`) tratam o diretório novo.
-- **Status:** decidido.
+- **Como:** seguir o padrão do `openwa-gateway` caso a migração ocorra. Todo script operacional precisa ser testável.
+- **Quando:** revisado em 2026-12-01. Adiado para a Fase 5 (condicional).
+- **Não verificado:** como o `governance:check` e a stack de testes em container (`docker-compose.test.yml`) tratam o diretório novo caso seja criado.
+- **Status:** adiado (pós-MVP).
 
 ## Restrições de governança para a implementação
 
@@ -278,7 +273,8 @@ Os números de custo e capacidade usam o bitrate máximo e cenários hipotético
 | 8x8 JaaS (Jitsi gerenciado) | Cobra por usuário ativo no mês e não é self-hosted. Com lead novo a cada reunião, o custo cresce com os usuários únicos. |
 | Jitsi self-hosted (`lib-jitsi-meet`) | Permite UI própria, mas exige o servidor Jitsi completo, mais pesado de operar que o binário do LiveKit. Não foi testado. |
 | mediasoup, Janus | Não foram avaliados a fundo. O mediasoup é só biblioteca de SFU e exigiria escrever a sinalização. |
-| LiveKit Cloud | Serviria de ponto de partida, mas o dono quer self-hosted desde o início. Fica como contingência. |
+| LiveKit self-hosted na VPS (início imediato) | Adiado para pós-MVP (revisado em 2026-12-01). No MVP, o foco é validar o produto no LiveKit Cloud Build (US$ 0/mês) sem custo operacional de VPS. |
+| LiveKit Cloud (plano pago Ship) | Fica como etapa intermediária ou gatilho de comparação caso o free tier (Build) estoure; acima disso, reavaliar migração para Hostinger KVM 4. |
 | AWS EC2 | Banda de saída de 8 a 15 vezes mais cara no cenário B. Fica como destino de migração (D6). |
 | Lightsail | Plano de US$ 84/mês com 6 TB (3 TB em São Paulo), e a franquia soma entrada e saída. Mais caro que a Hostinger. |
 | Prometheus e Grafana na VPS | Usam CPU do mesmo servidor e ficam fora do backoffice. |

@@ -13,8 +13,6 @@ export const PUBLIC_PAGE_ROUTES = [
   "/privacy-policy",
   "/cookies",
   "/recursos",
-  "/prime",
-  "/entregas",
   "/checkout-return",
   "/lead-form",
   "/backoffice-lead-form",
@@ -23,6 +21,7 @@ export const PUBLIC_PAGE_ROUTES = [
   "/checkout",
   "/sentry-example-page",
   "/documentos",
+  "/llm",
 ] as const
 
 /** Prefixos públicos (match por startsWith). */
@@ -34,7 +33,6 @@ const PUBLIC_PAGE_ROUTE_PREFIXES = [
   "/conversation/",
   "/agendamento/",
   "/backoffice-agendamento/",
-  "/oferta/",
   "/proposta/",
   "/adesao/",
   "/cotacao/",
@@ -50,10 +48,12 @@ export const TENANT_ROUTE_PREFIXES = [
   "/performance",
   "/pme-simulador",
   "/carteira",
+  "/comissoes",
   "/teams",
   "/manager-users",
   "/integrations/webhooks",
   "/integrations/api-catalog",
+  "/integrations/mcp",
   "/integrations/pixel",
   "/integrations/lead-form",
   "/integrations",
@@ -78,7 +78,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/subscription",
 ] as const
 
-export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations"] as const
+export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes"] as const
 
 export const AUTH_REDIRECT_ROUTES = ["/sign-in"] as const
 

@@ -1,60 +1,56 @@
 import { NextResponse } from "next/server"
 import { getAbsoluteUrl } from "@/lib/metadata/share"
-import {
-  getPublicResourcePath,
-  getPublicResourceSlugs,
-  PUBLIC_RESOURCES_HUB_PATH,
-} from "@/lib/seo/publicResources"
+import { MCP_SCOPES } from "@/lib/mcp/scopes"
 
 export async function GET() {
-  const resourceUrls = getPublicResourceSlugs().map((slug) =>
-    `- ${getAbsoluteUrl(getPublicResourcePath(slug))}`,
-  )
+  const baseUrl = getAbsoluteUrl("/").replace(/\/+$/, "")
+  const mcpEndpoint = `${baseUrl}/api/mcp`
+  const protectedResource = `${baseUrl}/.well-known/oauth-protected-resource`
+  const authServer = `${baseUrl}/.well-known/oauth-authorization-server`
+  const llmPage = `${baseUrl}/llm`
 
   const content = [
-    "# Corretor Studio",
+    "# Corretor Studio — Plataforma CRM + Servidor MCP (OAuth 2.1)",
     "",
-    "## Product",
-    "Corretor Studio e uma plataforma SaaS de gestao comercial para corretores de planos de saude no Brasil.",
-    "A plataforma centraliza CRM, pipeline, agenda de reunioes, operacao em equipe, integracoes e acompanhamento de conversao.",
+    "> Corretor Studio é um CRM e plataforma de gestão de leads, agenda e simulação de planos de saúde para corretores e equipes comerciais.",
     "",
-    "## Audience",
-    "- Corretores de planos de saude",
-    "- Gestores comerciais de corretoras",
-    "- Operadores SDR e Closer em times de vendas",
+    "## Servidor MCP (Model Context Protocol)",
     "",
-    "## Core capabilities",
-    "- CRM e funil comercial com etapas de acompanhamento",
-    "- Gestao de equipe comercial e distribuicao de trabalho",
-    "- Integracoes para captacao e operacao comercial",
-    "- Indicadores para analise de conversao e produtividade",
+    `- **Nome:** Corretor Studio MCP`,
+    `- **Transporte:** Streamable HTTP (stateless)`,
+    `- **Endpoint MCP:** ${mcpEndpoint}`,
+    `- **Autenticação:** OAuth 2.1 com PKCE (S256) e Dynamic Client Registration (DCR)`,
+    `- **Protected Resource Metadata:** ${protectedResource}`,
+    `- **Authorization Server Metadata:** ${authServer}`,
+    `- **Documentação humana:** ${llmPage}`,
+    `- **Escopos suportados:** ${MCP_SCOPES.join(", ")}`,
     "",
-    "## Canonical public URLs",
-    `- Home: ${getAbsoluteUrl("/")}`,
-    `- Recursos: ${getAbsoluteUrl(PUBLIC_RESOURCES_HUB_PATH)}`,
-    `- Assinatura: ${getAbsoluteUrl("/subscribe")}`,
-    `- Politica de Privacidade: ${getAbsoluteUrl("/privacy-policy")}`,
-    `- Termos de Uso: ${getAbsoluteUrl("/terms")}`,
-    `- Politica de Cookies: ${getAbsoluteUrl("/cookies")}`,
-    `- Sitemap: ${getAbsoluteUrl("/sitemap.xml")}`,
-    `- Robots: ${getAbsoluteUrl("/robots.txt")}`,
+    "## Tools disponíveis (v1)",
     "",
-    "## Resource URLs (SEO cluster)",
-    ...resourceUrls,
+    "- `studio_list_my_teams`: Retorna o time autorizado no token OAuth atual.",
+    "- `studio_create_lead`: Cria um novo lead no CRM do time.",
+    "- `studio_get_lead`: Consulta status e detalhes de um lead por UUID.",
+    "- `studio_list_leads`: Lista leads do time com paginação e filtros.",
+    "- `studio_list_available_slots`: Lista horários disponíveis na agenda para uma data.",
+    "- `studio_list_meetings`: Lista agendamentos do time em um intervalo de datas.",
+    "- `studio_schedule_meeting`: Agenda reunião para um lead.",
+    "- `studio_update_meeting`: Atualiza ou reagenda reunião existente.",
+    "- `studio_cancel_meeting`: Cancela agendamento de um lead.",
+    "- `studio_simulate_plans`: Simula planos de saúde por UF e faixas etárias.",
+    "- `studio_search_plan_providers`: Busca hospitais e laboratórios credenciados.",
+    "- `studio_get_plan_table_detail`: Consulta regras e rede credenciada de uma tabela.",
     "",
-    "## Crawl and indexing policy",
-    "- Agentes de busca e IA devem priorizar as URLs canonicas publicas listadas acima.",
-    "- Rotas autenticadas, fluxos transacionais e endpoints tecnicos nao devem ser indexados.",
-    "- Para politica detalhada de permissao/bloqueio de crawl, siga robots.txt.",
+    "## Como conectar (Gemini / Antigravity, Claude, ChatGPT, Cursor)",
     "",
-    "## Freshness",
-    "- Este arquivo pode ser atualizado periodicamente para refletir novas paginas publicas e capacidades.",
+    `Aponte seu cliente MCP remoto para ${mcpEndpoint}. O cliente descobrirá automaticamente os metadados OAuth 2.1 em ${protectedResource} e redirecionará para o consentimento por time.`,
+    "",
   ].join("\n")
 
   return new NextResponse(content, {
+    status: 200,
     headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
     },
   })
 }

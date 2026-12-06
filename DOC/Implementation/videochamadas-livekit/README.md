@@ -1,7 +1,7 @@
 # Videochamadas com LiveKit: índice e estado
 
-Feature: sala de vídeo própria do Studio, com LiveKit self-hosted numa VPS Hostinger.
-Data de referência: 2026-11-30. Fase de planejamento: nada foi implementado, e não há código, migration, job de cron nem servidor provisionado. Fases de entrega propostas em [01-feature.md](01-feature.md), ainda não aprovadas.
+Feature: sala de vídeo própria do Studio, usando **LiveKit Cloud (plano gratuito Build)** no MVP para validar o produto 100% na Vercel, com migração futura para self-hosted (VPS Hostinger) apenas se o volume e o custo justificarem.
+Data de referência: 2026-12-01 (revisão da decisão inicial de 2026-11-30). Fase de planejamento: nada foi implementado, e não há código, migration nem job de cron. Fases de entrega propostas em [01-feature.md](01-feature.md).
 
 ## Documentos
 
@@ -11,7 +11,7 @@ Data de referência: 2026-11-30. Fase de planejamento: nada foi implementado, e 
 | [04-progresso.md](04-progresso.md) | Estado da entrega, auditoria, registro e gates | Novo em 2026-11-30 |
 | [05-decisoes.md](05-decisoes.md) | Decisões D1 a D20, com porquê, como e quando, e alternativas descartadas | Novo em 2026-11-30 |
 
-Não existem ainda `spec-backend.md`, `spec-frontend.md`, `02-frontend.md`, `03-backend.md` nem `design/`. Nascem na segunda rodada, depois do spike. Toda tela exige briefing aprovado pelo `screen-design-gate` antes do JSX.
+Não existem ainda `spec-backend.md`, `spec-frontend.md`, `02-frontend.md`, `03-backend.md` nem `design/`. Nascem na etapa de especificação técnica do MVP (sem bloqueio de VPS). Toda tela exige briefing aprovado pelo `screen-design-gate` antes do JSX.
 
 ## Estado das SPECs
 
@@ -21,8 +21,8 @@ Não existem ainda `spec-backend.md`, `spec-frontend.md`, `02-frontend.md`, `03-
 | Moderação (silenciar e expulsar) e co-organizador | Não iniciado | Não iniciado | Não iniciado |
 | Duração pela agenda, extensão e encerramento (Supabase Cron) | Não iniciado | Não iniciado | Não iniciado |
 | Avisos in-app e Web Push | Não iniciado | Não iniciado | Não iniciado |
-| Monitoramento (`livekit-monitor` e página no backoffice) | Não iniciado | Não iniciado | Não iniciado |
-| Servidor LiveKit na VPS | Não iniciado | Não se aplica | Não iniciado |
+| Telemetria de qualidade no Studio (webhooks do Cloud + `getStats`) | Não iniciado | Não iniciado | Não iniciado |
+| Servidor LiveKit self-hosted na VPS + `livekit-monitor` | Adiado (pós-MVP) | Não se aplica | Adiado (pós-MVP) |
 
 ## Fontes externas
 
