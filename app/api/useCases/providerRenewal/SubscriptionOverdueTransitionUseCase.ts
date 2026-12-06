@@ -1,4 +1,5 @@
 import { isDueDateBeforeTodayInSaoPaulo } from "@/lib/billing/due-date";
+import { GRACE_ROLLOUT_UNTIL, isGraceRolloutActive } from "@/lib/billing/grace-rollout";
 import { Output } from "@/lib/output";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,7 +46,13 @@ export class SubscriptionOverdueTransitionUseCase {
   async execute(now: Date = new Date()): Promise<Output> {
     const summary: SubscriptionOverdueTransitionSummary = { transitioned: 0, skipped: 0, failed: 0 };
     const batchSize = this.deps.batchSize ?? DEFAULT_BATCH_SIZE;
-    const dueSince = new Date(now.getTime() - this.deps.graceDays * DAY_MS);
+    // Durante a virada de 30/11 (até o fim do dia 05/12) toda conta vencida entra na carência, mesmo
+    // a que venceu há meses e ainda não foi marcada; sem o corte por vencimento ela seguiria sem
+    // `past_due` e portanto sem aviso. Fora da virada vale a janela normal.
+    const dueSince =
+      isGraceRolloutActive(now) && now.getTime() < GRACE_ROLLOUT_UNTIL.getTime()
+        ? new Date(0)
+        : new Date(now.getTime() - this.deps.graceDays * DAY_MS);
     let afterProfileId: string | undefined;
 
     for (;;) {

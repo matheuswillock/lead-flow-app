@@ -29,6 +29,10 @@ export interface IBackofficeClientDetailsService {
     accountMasterId: string
   }): Promise<{ actionLink: string; email: string }>
 
+  sendRenewalLinkEmail(masterId: string): Promise<{ renewalUrl: string; email: string }>
+
+  generateRenewalLink(masterId: string): Promise<{ renewalUrl: string; email: string }>
+
   getByMasterId(
     masterId: string,
     options?: {

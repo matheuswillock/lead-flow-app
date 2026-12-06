@@ -125,11 +125,20 @@ export type SelfCheckoutCycleOption = {
   extraTeamMonthlyPrice?: number
 }
 
+export type SelfCheckoutProviderBranding = {
+  provider: string
+  label: string
+  logoUrl: string | null
+  logoAlt: string | null
+}
+
 export type SelfCheckoutOptionsDTO = {
   product: { name: string; description: string | null }
   cycles: SelfCheckoutCycleOption[]
   /** Verdadeiro quando o servidor valida cupons; esconde o campo de cupom caso contrário. */
   couponsEnabled?: boolean
+  /** Identidade do provider responsável pelo checkout, configurada no backoffice. */
+  paymentProvider?: SelfCheckoutProviderBranding | null
   /**
    * Cartão transparente do Abacate pronto para uso (chave pública presente, cartão ligado e sem kill switch);
    * `null` esconde o cartão. Os campos de cartão dos ciclos só aparecem quando isto não é nulo.

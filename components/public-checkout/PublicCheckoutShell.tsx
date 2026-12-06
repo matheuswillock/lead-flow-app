@@ -9,13 +9,14 @@ import { useTheme } from "next-themes"
 import { signout } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { getProviderBranding, type CheckoutPaymentProvider } from "./providerBranding"
+import { getProviderBranding, type CheckoutPaymentProvider, type ProviderBranding } from "./providerBranding"
 
 export function PublicCheckoutShell({
   children,
   issuedLabel,
   issuedValue,
   provider,
+  providerBranding,
   variant = "default",
   showSignOut = false,
 }: {
@@ -24,13 +25,23 @@ export function PublicCheckoutShell({
   issuedValue?: string
   /** `undefined` = padrão legado (Asaas); `null` = provider ainda não resolvido (sem marca). */
   provider?: CheckoutPaymentProvider | null
+  /** Identidade do provider vinda do backoffice (displayName + logoUrl); sobrescreve `provider`. */
+  providerBranding?: { label: string; logoUrl?: string | null; logoAlt?: string | null } | null
   /** `light`: barra de topo discreta com marca e link para o site, no lugar da faixa laranja. */
   variant?: "default" | "light"
   /** Só o checkout logado (add-on) liga: mostra "Sair" no cabeçalho `light`. Os públicos não têm sessão. */
   showSignOut?: boolean
 }) {
   const { theme, setTheme } = useTheme()
-  const branding = provider === null ? null : getProviderBranding(provider)
+  const branding: ProviderBranding | null = providerBranding
+    ? {
+        label: providerBranding.label,
+        logoUrl: providerBranding.logoUrl ?? undefined,
+        logoAlt: providerBranding.logoAlt ?? providerBranding.label,
+      }
+    : provider === null
+      ? null
+      : getProviderBranding(provider)
 
   return (
     <main className="min-h-dvh w-full bg-background font-[Inter,sans-serif]">
@@ -113,10 +124,30 @@ export function PublicCheckoutShell({
 
             {variant === "light" ? (
               <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-sm text-muted-foreground">
-                <span className="flex items-center gap-2 font-medium text-foreground">
-                  <ShieldCheck className="size-4 text-primary" aria-hidden />
-                  Ambiente seguro
-                </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="flex items-center gap-2 font-medium text-foreground">
+                    <ShieldCheck className="size-4 text-primary" aria-hidden />
+                    Ambiente seguro
+                  </span>
+                  {branding ? (
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {!branding.label.toLowerCase().startsWith("pagamento processado") ? (
+                        <span>Processado por</span>
+                      ) : null}
+                      {branding.logoUrl ? (
+                        <Image
+                          src={branding.logoUrl}
+                          alt={branding.logoAlt ?? branding.label}
+                          width={88}
+                          height={20}
+                          className="h-5 w-auto object-contain"
+                          unoptimized
+                        />
+                      ) : null}
+                      <span className="font-medium text-foreground">{branding.label}</span>
+                    </span>
+                  ) : null}
+                </div>
                 <span>
                   {issuedLabel || "Vendido por"}{" "}
                   <span className="font-semibold text-foreground">{issuedValue}</span>

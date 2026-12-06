@@ -10,15 +10,23 @@ import {
   DELINQUENCY_CRM_ONLY_AFTER_DAYS,
   resolveEffectiveNextDueDate,
   resolveGraceNotice,
+  resolveGraceRemainingDays,
   type GraceNotice,
 } from "@/lib/billing/delinquency-tier";
 import { resolveBillingGraceUntil } from "@/app/api/shared/billing/billingGraceWindow";
+import {
+  GRACE_ROLLOUT_UNTIL,
+  applyGraceRolloutStart,
+  isGraceRolloutActive,
+} from "@/lib/billing/grace-rollout";
 
-/** Marca de dedupe de cada aviso da carência: um por aviso por ciclo de atraso. */
-const GRACE_NOTICE_CHANGE_TYPE: Record<GraceNotice, string> = {
-  grace_started: "delinquency_grace_started",
-  grace_last_day: "delinquency_grace_last_day",
-};
+/** Marca de dedupe de cada aviso da carência: um por dia restante no ciclo de atraso. */
+function resolveGraceNoticeChangeType(notice: GraceNotice, remainingDays: number): string {
+  if (notice === "grace_last_day" || remainingDays <= 0) {
+    return "delinquency_grace_last_day";
+  }
+  return `delinquency_grace_days_remaining_${remainingDays}`;
+}
 const GRACE_DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
@@ -93,7 +101,13 @@ export class OverdueReminderUseCase {
   }
 
   private async processGraceNotices(context: DunningRunContext, totals: DunningRunTotals): Promise<void> {
-    const graceStart = new Date(Date.now() - DELINQUENCY_CRM_ONLY_AFTER_DAYS * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    // Durante a virada de 30/11 todo `past_due` está em carência (até o fim do dia 05/12), mesmo o
+    // vencido há meses; sem lote por vencimento. Fora dela vale o corte normal de hoje − 5 dias.
+    const graceStart =
+      isGraceRolloutActive(now) && now.getTime() < GRACE_ROLLOUT_UNTIL.getTime()
+        ? new Date(0)
+        : new Date(now.getTime() - DELINQUENCY_CRM_ONLY_AFTER_DAYS * 24 * 60 * 60 * 1000);
     let afterProfileId: string | undefined;
 
     while (totals.sent + totals.failed < DUNNING_EMAIL_BUDGET) {
@@ -123,10 +137,13 @@ export class OverdueReminderUseCase {
       row.subscriptionNextDueDate,
       row.profile.subscriptionNextDueDate,
     );
+    const remainingDays = effectiveDueDate
+      ? resolveGraceRemainingDays({ subscriptionStatus: "past_due", subscriptionNextDueDate: effectiveDueDate })
+      : null;
     const notice = effectiveDueDate
       ? resolveGraceNotice({ subscriptionStatus: "past_due", subscriptionNextDueDate: effectiveDueDate })
       : null;
-    if (!email || !effectiveDueDate || !notice) {
+    if (!email || !effectiveDueDate || !notice || remainingDays === null) {
       totals.skipped += 1;
       return;
     }
@@ -141,7 +158,9 @@ export class OverdueReminderUseCase {
         email,
         effectiveDueDate,
         notice,
-        graceUntilLabel: graceUntil ? GRACE_DATE_FORMAT.format(graceUntil) : undefined,
+        remainingDays,
+        // O último dia de acesso é o dia do último instante da carência (o fim é 00:00 do dia seguinte).
+        graceUntilLabel: graceUntil ? GRACE_DATE_FORMAT.format(new Date(graceUntil.getTime() - 1)) : undefined,
       },
       context,
       totals,
@@ -155,13 +174,17 @@ export class OverdueReminderUseCase {
       email: string;
       effectiveDueDate: Date;
       notice: GraceNotice;
+      remainingDays: number;
       graceUntilLabel?: string;
     },
     context: DunningRunContext,
     totals: DunningRunTotals,
   ): Promise<void> {
-    const { row, email, effectiveDueDate, notice } = input;
-    const changeType = GRACE_NOTICE_CHANGE_TYPE[notice];
+    const { row, email, notice, remainingDays } = input;
+    // Avisos gravados antes da virada não contam: a data limite mudou, então o master
+    // recebe o aviso de novo, uma vez por dia restante, com o prazo novo.
+    const effectiveDueDate = applyGraceRolloutStart(input.effectiveDueDate, new Date());
+    const changeType = resolveGraceNoticeChangeType(notice, remainingDays);
 
     try {
       // Aviso não é transição de status: sem eventType, para não contar como "overdue" nas métricas.
@@ -186,7 +209,8 @@ export class OverdueReminderUseCase {
         tier: notice,
         manageUrl,
         graceUntilLabel: input.graceUntilLabel,
-        idempotencyKey: `delinquency:${row.profileId}:${notice}:${effectiveDueDate.toISOString()}`,
+        remainingDays,
+        idempotencyKey: `delinquency:${row.profileId}:${notice}:${remainingDays}:${effectiveDueDate.toISOString()}`,
       });
 
       if (!res.success) {
@@ -209,7 +233,7 @@ export class OverdueReminderUseCase {
           eventType: null,
           changeType,
           source: DELINQUENCY_REMINDER_SOURCE,
-          metadata: { tier: notice, subscriptionNextDueDate: effectiveDueDate.toISOString() },
+          metadata: { tier: notice, remainingDays, subscriptionNextDueDate: effectiveDueDate.toISOString() },
         });
       } catch (error) {
         totals.noticeLogFailed += 1;
