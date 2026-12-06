@@ -2,30 +2,31 @@
 
 Referências: [README.md](README.md) · [01-feature.md](01-feature.md) · [05-decisoes.md](05-decisoes.md)
 
-## Estado da entrega (2026-11-30)
+## Estado da entrega (2026-12-01)
 
 Este arquivo é append-only: entradas antigas não são reescritas; correções entram como entrada nova e datada.
 
 | Item | Situação |
 | --- | --- |
-| Código de produto | **Não iniciado.** Esta branch só adiciona documentação em `DOC/Implementation/videochamadas-livekit/`. |
-| Decisões D1 a D20 | **Decidido** em 2026-11-30, em conversa com o dono. Detalhes em [05-decisoes.md](05-decisoes.md). |
-| VPS Hostinger KVM 4 | Não contratada. A contratação é do dono. |
+| Código de produto | **Não iniciado.** Esta pasta contém apenas documentação de planejamento em `DOC/Implementation/videochamadas-livekit/`. |
+| Decisões D1 a D20 | **Decidido** em 2026-11-30 e **revisado em 2026-12-01** (MVP no LiveKit Cloud Build, free tier). Detalhes em [05-decisoes.md](05-decisoes.md). |
+| LiveKit Cloud (Build, US$ 0/mês) | Escolhido para o MVP (conta/chaves ainda a configurar na Vercel). |
+| VPS Hostinger KVM 4 | **Adiada (pós-MVP).** Só será contratada se o volume e o custo do Cloud justificarem a migração. |
 | Migrations, jobs de Supabase Cron, notificações novas | Não criados. Só a pipeline aplica migrations, depois do merge, com autorização do dono. |
-| Spike (Fase 0) | Não iniciado. |
-| Branch | `feature/videochamadas-livekit`, a partir de `origin/develop` em `5afab7799`. |
+| Fase 0 (Validação inicial no Cloud) | Não iniciado. |
+| Branch | `feature/videochamadas-livekit` (mergeada na `develop` via PR #1464); revisão de 2026-12-01 aplicada na documentação. |
 | Commit e push | Ver o registro cronológico abaixo. |
 
 ## Árvore de execução
 
 | Fase | Estado |
 | --- | --- |
-| 0. Spike | Não iniciado |
-| 1. Sala | Não iniciado |
+| 0. Validação inicial (Cloud) | Não iniciado |
+| 1. Sala (MVP) | Não iniciado |
 | 2. Moderação e duração | Não iniciado |
 | 3. Notificações | Não iniciado |
-| 4. Monitoramento | Não iniciado |
-| 5. Endurecimento | Não iniciado |
+| 4. Monitoramento e telemetria | Não iniciado |
+| 5. Migração self-hosted (condicional) | Adiado (pós-MVP) |
 
 ## Auditoria
 
@@ -63,11 +64,17 @@ Este arquivo é append-only: entradas antigas não são reescritas; correções 
 - Checks no momento da leitura: `Validate branch prefix` passou; `CI Light (VPS)`, `Typecheck` e `E2E (Playwright)` em andamento; `Build` e `Supabase Preview` pulados. Resultado final não verificado.
 - O app não vinculou o PR à sessão. A chamada `bind_pr` foi negada pelo classificador do modo automático, então o acompanhamento de CI fica por conta do dono.
 
+### 2026-12-01: revisão de estratégia do MVP para LiveKit Cloud (free tier Build)
+
+- Por decisão do dono, o MVP passa a usar o **LiveKit Cloud no plano gratuito Build** (US$ 0/mês: 5.000 minutos-participante WebRTC, 50 GB de banda de saída e até 100 participantes simultâneos, com limite rígido), rodando a operação inteira apenas na Vercel + LiveKit Cloud.
+- A contratação da VPS Hostinger KVM 4, o spike de infraestrutura e o serviço `deploy/livekit-monitor/` ficam adiados para o pós-MVP (Fase 5 condicional), a serem avaliados conforme o consumo real e o custo do plano pago (*Ship*) no Cloud.
+- Atualizados [README.md](README.md), [01-feature.md](01-feature.md), [05-decisoes.md](05-decisoes.md) (especialmente D5, D6, D7, D13, D19 e D20) e este arquivo.
+
 ## Pendências que bloqueiam
 
-- O dono contratar a VPS e aprovar a SPEC, para a Fase 0 começar.
+- Criar a conta/projeto no LiveKit Cloud (plano Build) e aprovar a SPEC para iniciar a Fase 0 e as SPECs técnicas (`spec-backend.md` e `spec-frontend.md`).
 - Confirmar a regra de tiles no celular (D9).
-- Responder as perguntas em aberto de [01-feature.md](01-feature.md).
+- Responder as perguntas em aberto para o MVP em [01-feature.md](01-feature.md).
 
 ## Gates raiz
 
