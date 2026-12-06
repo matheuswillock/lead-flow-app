@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import type { IBackofficeEventNotifierService } from "../services/IBackofficeEventNotifierService"
 import type {
   BackofficeEventCatalogItemDto,

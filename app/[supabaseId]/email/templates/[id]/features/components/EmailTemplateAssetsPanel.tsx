@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import { Copy, ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import {
   AlertDialog,

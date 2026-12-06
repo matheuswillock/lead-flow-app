@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { comissoesService } from "../services/ComissoesService";

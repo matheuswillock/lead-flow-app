@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import type { LandingPageContent, LandingPageOffer } from "@/lib/landing-pages/types"
 
 const defaultContent = {

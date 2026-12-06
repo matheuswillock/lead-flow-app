@@ -70,7 +70,7 @@ import { GenerateSegmentDialog } from "@/app/[supabaseId]/radar/features/compone
 import { DispatchEmailPreviewDialog } from "./analytics/DispatchEmailPreviewDialog"
 import type { DispatchPreviewData } from "./analytics/AnalyticsTypes"
 import { CampanhasService } from "../services/CampanhasService"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 const detailSheetCampanhasService = new CampanhasService()
 

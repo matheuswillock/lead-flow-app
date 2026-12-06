@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { Copy, Video } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"

@@ -14,7 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import {
   Accordion,
   AccordionContent,

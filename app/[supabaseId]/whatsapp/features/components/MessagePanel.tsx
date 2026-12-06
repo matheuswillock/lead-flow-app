@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Loader2, Phone, RefreshCw, Search, UserSquare2, Wifi, WifiOff, X } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/components/smoothui/toast'
 import { toastUserError } from '@/lib/ui/to-user-toast-message'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'

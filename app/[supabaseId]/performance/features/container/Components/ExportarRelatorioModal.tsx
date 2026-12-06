@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Download, FileSpreadsheet, FileText, Table } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

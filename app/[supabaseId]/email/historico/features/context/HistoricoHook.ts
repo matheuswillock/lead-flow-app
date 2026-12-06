@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { HistoricoService } from "../services/HistoricoService"
 import type { EmailLog, LogDetail } from "./HistoricoTypes"
 import { useOptionalStudioEmailHost } from "@/lib/email/studio-email-host"

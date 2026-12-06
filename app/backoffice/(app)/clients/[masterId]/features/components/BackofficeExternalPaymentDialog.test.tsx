@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const toastError = mock(() => undefined)
 const toastSuccess = mock(() => undefined)
-mock.module("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }))
+mock.module("@/components/smoothui/toast", () => ({ toast: { error: toastError, success: toastSuccess } }))
 
 const { BackofficeExternalPaymentDialog } = await import("./BackofficeExternalPaymentDialog")
 

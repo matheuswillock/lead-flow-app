@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirmDelete } from "@/components/confirm-delete-dialog";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

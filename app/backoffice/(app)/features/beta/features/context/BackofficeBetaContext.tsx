@@ -11,7 +11,7 @@ import type {
   BetaGrantTeamItem,
   BetaTeamScope,
 } from "./BackofficeBetaTypes"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 
 type AddDialogStep = "search" | "teams"

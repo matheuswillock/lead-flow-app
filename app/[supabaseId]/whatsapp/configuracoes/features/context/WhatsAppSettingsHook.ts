@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast } from 'sonner'
+import { toast } from '@/components/smoothui/toast'
 import { toUserToastMessage, toastUserError } from '@/lib/ui/to-user-toast-message'
 import { useTeamContext } from '@/app/context/TeamContext'
 import { isManagerLikeRole } from '@/lib/roles'

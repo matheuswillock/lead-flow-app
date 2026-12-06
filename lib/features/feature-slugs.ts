@@ -22,6 +22,7 @@ export const FEATURE_SLUGS = {
   CONFIGURATION: "integration",
   WEBHOOKS: "webhooks",
   API_CATALOG: "api-catalog",
+  STUDIO_MCP: "studio-mcp",
   LEAD_FORM: "lead-form",
   PUBLIC_FORMS: "public-forms",
   FORM_TEMPLATES: "form-templates",

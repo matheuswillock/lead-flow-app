@@ -1,3 +1,5 @@
+import { cacheLife, cacheTag } from "next/cache"
+import { cacheTags } from "@/lib/cache/cacheTags"
 import { Output } from "@/lib/output"
 import type { IAccountAccessDecisionRepository } from "@/app/api/shared/accountAccessDecision/types"
 import type { IAccountAccessDecisionService } from "@/app/api/services/accountAccessDecision/IAccountAccessDecisionService"
@@ -6,14 +8,44 @@ import { AccountAccessDecisionRepository } from "@/app/api/infra/data/repositori
 
 export type AccountAccessDecisionInput = { profileId: string; teamId?: string | null }
 
+const defaultRepository = new AccountAccessDecisionRepository()
+const defaultService = new AccountAccessDecisionService()
+
+async function resolveCachedAccountAccess(profileId: string, teamId: string | null) {
+  "use cache"
+  cacheTag(cacheTags.accountAccessStatus(profileId))
+  cacheLife({ revalidate: 45 })
+
+  const account = await defaultRepository.resolveAccount({ profileId, teamId })
+  if (!account) {
+    return null
+  }
+  const decision = defaultService.decide(account)
+  if (decision.state === "allowed") {
+    return decision
+  }
+  return {
+    ...decision,
+    isBillingOwner: account.billingOwnerId === profileId,
+  }
+}
+
 export class AccountAccessDecisionUseCase {
   constructor(
     private readonly repository: IAccountAccessDecisionRepository,
-    private readonly service: IAccountAccessDecisionService = new AccountAccessDecisionService()
+    private readonly service: IAccountAccessDecisionService = defaultService
   ) {}
 
   async execute(input: AccountAccessDecisionInput): Promise<Output> {
     try {
+      if (this.repository === defaultRepository && this.service === defaultService) {
+        const cachedDecision = await resolveCachedAccountAccess(input.profileId, input.teamId ?? null)
+        if (!cachedDecision) {
+          return new Output(false, [], ["Conta de assinatura não encontrada"], null)
+        }
+        return new Output(true, [], [], cachedDecision)
+      }
+
       const account = await this.repository.resolveAccount(input)
       if (!account) {
         return new Output(false, [], ["Conta de assinatura não encontrada"], null)
@@ -56,5 +88,6 @@ export class AccountAccessDecisionUseCase {
 }
 
 export const accountAccessDecisionUseCase = new AccountAccessDecisionUseCase(
-  new AccountAccessDecisionRepository()
+  defaultRepository,
+  defaultService
 )

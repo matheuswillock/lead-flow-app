@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { AlertTriangle, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { MonacoCodeEditor } from "@/components/editors/MonacoCodeEditor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

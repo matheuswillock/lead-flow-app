@@ -20,6 +20,7 @@ const PREFIX_TO_FEATURE_SLUGS: Record<string, string | string[]> = {
   "/manager-users": FEATURE_SLUGS.CRM_TIME_MANAGE_USERS,
   "/integrations/webhooks": [FEATURE_SLUGS.WEBHOOKS, FEATURE_SLUGS.RADAR],
   "/integrations/api-catalog": FEATURE_SLUGS.API_CATALOG,
+  "/integrations/mcp": FEATURE_SLUGS.STUDIO_MCP,
   "/integrations/pixel": FEATURE_SLUGS.PIXEL,
   "/integrations/lead-form": FEATURE_SLUGS.LEAD_FORM,
   "/integrations": [FEATURE_SLUGS.CONFIGURATION, FEATURE_SLUGS.RADAR, FEATURE_SLUGS.LEAD_FORM],

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Check, Copy, Loader2, QrCode, RefreshCw } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { toPixImageSrc } from "@/components/public-checkout/pixImage"
 import { Button } from "@/components/ui/button"

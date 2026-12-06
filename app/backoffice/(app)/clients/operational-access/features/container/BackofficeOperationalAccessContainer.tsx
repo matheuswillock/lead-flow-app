@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { MoreHorizontal, Plus, RefreshCw } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import {
   AlertDialog,
   AlertDialogAction,

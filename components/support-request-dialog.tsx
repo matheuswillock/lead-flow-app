@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { LifeBuoy, Loader2, Paperclip, Send, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { z } from "zod";
 import { useUserContext } from "@/app/context/UserContext";
 import {

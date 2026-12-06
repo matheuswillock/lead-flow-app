@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Check, ChevronsUpDown, Copy, Minus, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

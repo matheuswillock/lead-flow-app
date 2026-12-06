@@ -9,6 +9,7 @@ import { createProfileOutput } from "../../v1/profiles/DTO/profileResponseDTO";
 import { createProfileUpdateOutput } from "../../v1/profiles/DTO/profileUpdateResponseDTO";
 import { auditLogService } from "@/app/api/services/audit/AuditLogService";
 import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
+import { invalidateProfileBootstrapCache } from "@/lib/cache/invalidation";
 
 export class RegisterNewUserProfile implements IProfileUseCase {
     constructor(private readonly repo: IProfileRepository = profileRepository) {}
@@ -304,6 +305,8 @@ export class RegisterNewUserProfile implements IProfileUseCase {
                 },
                 metadata: null,
             });
+
+            invalidateProfileBootstrapCache({ supabaseId });
 
             // Usar o novo DTO que retorna apenas email, fullName e phone
             return createProfileUpdateOutput(updatedProfile);
