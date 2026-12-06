@@ -253,9 +253,12 @@ export const ToastViewport = ({
 export const ToastRoot = ({ className, ...props }: ToastRootProps) => {
   const shouldReduceMotion = useReducedMotion();
   const isEnding = props.toast.transitionStatus === "ending";
+  const toastRole =
+    props.toast.type === "error" || props.toast.type === "warning" ? "alert" : "status";
 
   return (
     <ToastPrimitive.Root
+      role={toastRole}
       className={cn(
         "overlay-surface pointer-events-auto relative w-full min-w-0 touch-none select-none rounded-lg border bg-popover p-4 text-popover-foreground outline-none [translate:var(--toast-swipe-movement-x,0px)_var(--toast-swipe-movement-y,0px)]",
         className

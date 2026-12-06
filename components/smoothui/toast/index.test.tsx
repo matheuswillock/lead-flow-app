@@ -18,9 +18,13 @@ describe("SmoothUI Toaster & toast", () => {
 
     toast.error("Falha ao verificar número")
     expect(await screen.findByText("Falha ao verificar número")).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("alert")).toBeTruthy()
 
     toast.success("Código enviado")
     expect(await screen.findByText("Código enviado")).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("status")).toBeTruthy()
   })
 
   it("supports toast.loading updated by id and action button", async () => {
