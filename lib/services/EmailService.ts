@@ -150,6 +150,8 @@ export interface DelinquencyReminderEmailData {
   manageUrl?: string;
   /** Data limite da carência já formatada (dd/mm/aaaa); só usada nos avisos da carência. */
   graceUntilLabel?: string;
+  /** Dias inteiros restantes até o fim da carência (usado na contagem regressiva diária). */
+  remainingDays?: number;
   idempotencyKey?: string;
 }
 
@@ -1129,8 +1131,9 @@ export class EmailService {
     const appUrl = getAppUrl({ removeTrailingSlash: true });
     const manageUrl = data.manageUrl || `${appUrl}/sign-in`;
 
-    const { subject, headline, bodyText } = getDelinquencyReminderCopy(data.tier, {
+    const { subject, headline, bodyText, readOnlyDisclaimer } = getDelinquencyReminderCopy(data.tier, {
       graceUntilLabel: data.graceUntilLabel,
+      remainingDays: data.remainingDays,
     });
 
     const html = `
@@ -1161,6 +1164,11 @@ export class EmailService {
                          style="display: inline-block; background: linear-gradient(135deg, #ff6900 0%, #e65f00 100%); color: #ffffff; text-decoration: none; padding: 16px 40px; border-radius: 8px; font-weight: 600; font-size: 16px;">
                         Regularizar pagamento
                       </a>
+                    </div>
+                    <div style="margin-top: 24px; padding: 16px 20px; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;">
+                      <p style="margin: 0; color: #525252; font-size: 13px; line-height: 1.5; text-align: center;">
+                        ${readOnlyDisclaimer}
+                      </p>
                     </div>
                   </td>
                 </tr>

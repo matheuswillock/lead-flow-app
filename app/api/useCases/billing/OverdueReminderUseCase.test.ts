@@ -96,16 +96,18 @@ describe("OverdueReminderUseCase.processOverdueReminders — avisos da carência
       tier: string
       manageUrl: string
       graceUntilLabel: string
+      remainingDays: number
     }
     expect(sent.userEmail).toBe("cliente@example.com")
     expect(sent.tier).toBe("grace_started")
+    expect(sent.remainingDays).toBe(4)
     expect(sent.manageUrl).toMatch(/\/pagamento\/supabase-1$/)
     expect(sent.graceUntilLabel).toMatch(/^\d{2}\/\d{2}\/\d{4}$/)
-    // Aviso não é transição de status: grava a marca sem eventType, só com o changeType do aviso.
+    // Aviso não é transição de status: grava a marca sem eventType, só com o changeType do dia restante.
     expect(recordDelinquencyNoticeMock.mock.calls[0][0]).toMatchObject({
       profileId: "profile-1",
       eventType: null,
-      changeType: "delinquency_grace_started",
+      changeType: "delinquency_grace_days_remaining_4",
     })
   })
 
@@ -114,7 +116,7 @@ describe("OverdueReminderUseCase.processOverdueReminders — avisos da carência
 
     await new OverdueReminderUseCase().processOverdueReminders()
 
-    expect(sendDelinquencyReminderEmailMock.mock.calls[0][0]).toMatchObject({ tier: "grace_last_day" })
+    expect(sendDelinquencyReminderEmailMock.mock.calls[0][0]).toMatchObject({ tier: "grace_last_day", remainingDays: 0 })
     expect(recordDelinquencyNoticeMock.mock.calls[0][0]).toMatchObject({ changeType: "delinquency_grace_last_day" })
   })
 
@@ -130,14 +132,22 @@ describe("OverdueReminderUseCase.processOverdueReminders — avisos da carência
     expect(output.result).toMatchObject({ sent: 0, skipped: 2 })
   })
 
-  it("aviso já enviado neste ciclo (dedupe) → não reenvia. Cada aviso tem a própria marca", async () => {
+  it("aviso já enviado neste ciclo (dedupe) → não reenvia no mesmo dia, mas envia quando muda a contagem regressiva", async () => {
     findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [makeRow({ subscriptionNextDueDate: daysAgo(1) })])
-    hasDelinquencyNoticeSinceMock.mockImplementation(async (params) => params.changeType === "delinquency_grace_started")
+    hasDelinquencyNoticeSinceMock.mockImplementation(async (params) => params.changeType === "delinquency_grace_days_remaining_4")
 
     const output = await new OverdueReminderUseCase().processOverdueReminders()
 
     expect(sendDelinquencyReminderEmailMock).not.toHaveBeenCalled()
     expect(output.result).toMatchObject({ deduped: 1 })
+
+    // No dia seguinte (remainingDays = 3), a marca é outra e o e-mail sai normalmente.
+    findPastDueSubscriptionsInGraceMock.mockImplementation(async () => [makeRow({ subscriptionNextDueDate: daysAgo(2) })])
+    const nextDayOutput = await new OverdueReminderUseCase().processOverdueReminders()
+
+    expect(sendDelinquencyReminderEmailMock).toHaveBeenCalledTimes(1)
+    expect(sendDelinquencyReminderEmailMock.mock.calls[0][0]).toMatchObject({ tier: "grace_started", remainingDays: 3 })
+    expect(nextDayOutput.result).toMatchObject({ sent: 1 })
   })
 
   it("controle negativo: sem a marca de dedupe o mesmo aviso sai", async () => {
