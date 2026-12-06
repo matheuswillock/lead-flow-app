@@ -8232,22 +8232,27 @@ enum BackofficeEventNotifierDeliveryStatus {
 }
 
 model BackofficeEventNotifierConfig {
-  id                        String   @id @default(uuid()) @db.Uuid
-  eventKey                  String   @unique @map("event_key") @db.Text
-  isEnabled                 Boolean  @default(false) @map("is_enabled")
-  webhookUrl                String?  @map("webhook_url") @db.Text
-  signingSecretCipher       String?  @map("signing_secret_cipher") @db.Text
-  signingSecretPreview      String?  @map("signing_secret_preview") @db.Text
-  bodyTemplate              String   @map("body_template") @db.Text
-  updatedByBackofficeUserId String?  @map("updated_by_backoffice_user_id") @db.Uuid
-  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                        String                           @id @default(uuid()) @db.Uuid
+  eventKey                  String                           @map("event_key") @db.Text
+  name                      String                           @default("Webhook principal") @db.Text
+  isEnabled                 Boolean                          @default(false) @map("is_enabled")
+  webhookUrl                String?                          @map("webhook_url") @db.Text
+  signingSecretCipher       String?                          @map("signing_secret_cipher") @db.Text
+  signingSecretPreview      String?                          @map("signing_secret_preview") @db.Text
+  bodyTemplate              String                           @map("body_template") @db.Text
+  updatedByBackofficeUserId String?                          @map("updated_by_backoffice_user_id") @db.Uuid
+  createdAt                 DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deliveries                BackofficeEventNotifierDelivery[]
 
+  @@index([eventKey], map: "backoffice_event_notifier_configs_event_key_idx")
   @@map("backoffice_event_notifier_configs")
 }
 
 model BackofficeEventNotifierDelivery {
   id               String                                @id @default(uuid()) @db.Uuid
+  configId         String?                               @map("config_id") @db.Uuid
+  configName       String?                               @map("config_name") @db.Text
   eventKey         String                                @map("event_key") @db.Text
   idempotencyKey   String                                @unique @map("idempotency_key") @db.Text
   saleOrigin       String                                @map("sale_origin") @db.Text
@@ -8262,7 +8267,9 @@ model BackofficeEventNotifierDelivery {
   sentAt           DateTime?                             @map("sent_at") @db.Timestamptz(6)
   createdAt        DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime                              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  config           BackofficeEventNotifierConfig?        @relation(fields: [configId], references: [id], onDelete: SetNull)
 
+  @@index([configId], map: "backoffice_event_notifier_deliveries_config_idx")
   @@index([status, nextAttemptAt], map: "backoffice_event_notifier_deliveries_status_next_idx")
   @@index([eventKey, createdAt(sort: Desc)], map: "backoffice_event_notifier_deliveries_event_created_idx")
   @@map("backoffice_event_notifier_deliveries")

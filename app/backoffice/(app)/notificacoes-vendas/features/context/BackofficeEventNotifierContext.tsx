@@ -4,9 +4,12 @@ import { createContext, useCallback, useEffect, useRef, useState, type ReactNode
 import { toast } from "sonner"
 import type { IBackofficeEventNotifierService } from "../services/IBackofficeEventNotifierService"
 import type {
+  BackofficeEventCatalogItemDto,
+  BackofficeEventNotifierConfigDto,
   BackofficeEventNotifierDeliveryDto,
   BackofficeEventNotifierOverviewDto,
   BackofficeEventNotifierVariableDto,
+  CreateBackofficeEventNotifierPayload,
   TestBackofficeEventNotifierPayload,
   UpdateBackofficeEventNotifierPayload,
 } from "./BackofficeEventNotifierTypes"
@@ -18,13 +21,18 @@ export interface BackofficeEventNotifierContextState {
   isRefreshing: boolean
   error: string | null
   isSaving: boolean
+  isDeleting: boolean
   isTesting: boolean
   retryingId: string | null
   overview: BackofficeEventNotifierOverviewDto | null
+  events: BackofficeEventCatalogItemDto[]
+  configs: BackofficeEventNotifierConfigDto[]
   variables: BackofficeEventNotifierVariableDto[]
   deliveries: BackofficeEventNotifierDeliveryDto[]
   refresh: (options?: { silent?: boolean }) => Promise<void>
-  saveConfig: (payload: UpdateBackofficeEventNotifierPayload) => Promise<boolean>
+  createConfig: (payload: CreateBackofficeEventNotifierPayload) => Promise<BackofficeEventNotifierConfigDto | null>
+  saveConfig: (payload: UpdateBackofficeEventNotifierPayload) => Promise<BackofficeEventNotifierConfigDto | null>
+  deleteConfig: (id: string) => Promise<boolean>
   sendTest: (payload: TestBackofficeEventNotifierPayload) => Promise<boolean>
   retryDelivery: (deliveryId: string) => Promise<void>
 }
@@ -44,6 +52,7 @@ export function BackofficeEventNotifierProvider({
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [overview, setOverview] = useState<BackofficeEventNotifierOverviewDto | null>(null)
@@ -69,7 +78,7 @@ export function BackofficeEventNotifierProvider({
         setError(null)
       } catch (err) {
         if (!silent || !hasLoadedRef.current) {
-          setError(err instanceof Error ? err.message : "Erro ao carregar notificador")
+          setError(err instanceof Error ? err.message : "Erro ao carregar central de notificações")
         }
       } finally {
         if (silent) {
@@ -108,23 +117,90 @@ export function BackofficeEventNotifierProvider({
     }
   }, [refresh])
 
-  const saveConfig = useCallback(
-    async (payload: UpdateBackofficeEventNotifierPayload): Promise<boolean> => {
-      if (isSaving) return false
+  const createConfig = useCallback(
+    async (
+      payload: CreateBackofficeEventNotifierPayload
+    ): Promise<BackofficeEventNotifierConfigDto | null> => {
+      if (isSaving) return null
       setIsSaving(true)
       try {
-        const updated = await service.updateConfig(payload)
-        setOverview((prev) => (prev ? { ...prev, config: updated } : prev))
-        toast.success("Configuração do notificador salva")
-        return true
+        const created = await service.createConfig(payload)
+        setOverview((prev) =>
+          prev
+            ? {
+                ...prev,
+                configs: [...(prev.configs ?? []), created],
+              }
+            : prev
+        )
+        toast.success("Webhook adicionado à central")
+        return created
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Erro ao salvar configuração")
-        return false
+        toast.error(err instanceof Error ? err.message : "Erro ao adicionar webhook")
+        return null
       } finally {
         setIsSaving(false)
       }
     },
     [isSaving, service]
+  )
+
+  const saveConfig = useCallback(
+    async (
+      payload: UpdateBackofficeEventNotifierPayload
+    ): Promise<BackofficeEventNotifierConfigDto | null> => {
+      if (isSaving) return null
+      setIsSaving(true)
+      try {
+        const updated = await service.updateConfig(payload)
+        setOverview((prev) => {
+          if (!prev) return prev
+          const exists = (prev.configs ?? []).some((item) => item.id === updated.id)
+          const nextConfigs = exists
+            ? (prev.configs ?? []).map((item) => (item.id === updated.id ? updated : item))
+            : [...(prev.configs ?? []), updated]
+          return {
+            ...prev,
+            config: updated.eventKey === "purchase_confirmed" ? updated : prev.config,
+            configs: nextConfigs,
+          }
+        })
+        toast.success("Configuração do webhook salva")
+        return updated
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erro ao salvar configuração")
+        return null
+      } finally {
+        setIsSaving(false)
+      }
+    },
+    [isSaving, service]
+  )
+
+  const deleteConfig = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (isDeleting) return false
+      setIsDeleting(true)
+      try {
+        await service.deleteConfig(id)
+        setOverview((prev) =>
+          prev
+            ? {
+                ...prev,
+                configs: (prev.configs ?? []).filter((item) => item.id !== id),
+              }
+            : prev
+        )
+        toast.success("Webhook removido")
+        return true
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erro ao remover webhook")
+        return false
+      } finally {
+        setIsDeleting(false)
+      }
+    },
+    [isDeleting, service]
   )
 
   const sendTest = useCallback(
@@ -133,9 +209,7 @@ export function BackofficeEventNotifierProvider({
       setIsTesting(true)
       try {
         const result = await service.sendTest(payload)
-        toast.success(
-          `Webhook de teste enviado (HTTP ${result.statusCode ?? 200})`
-        )
+        toast.success(`Webhook de teste enviado (HTTP ${result.statusCode ?? 200})`)
         return true
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Falha ao enviar webhook de teste")
@@ -166,7 +240,7 @@ export function BackofficeEventNotifierProvider({
         toast.success("Webhook reenviado com sucesso")
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Falha ao reenviar entrega")
-        await refresh()
+        await refresh({ silent: true })
       } finally {
         setRetryingId(null)
       }
@@ -181,13 +255,18 @@ export function BackofficeEventNotifierProvider({
         isRefreshing,
         error,
         isSaving,
+        isDeleting,
         isTesting,
         retryingId,
         overview,
+        events: overview?.events ?? [],
+        configs: overview?.configs ?? [],
         variables: overview?.variables ?? [],
         deliveries: overview?.deliveries ?? [],
         refresh,
+        createConfig,
         saveConfig,
+        deleteConfig,
         sendTest,
         retryDelivery,
       }}

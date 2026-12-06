@@ -3,6 +3,7 @@ import type {
   BackofficeEventNotifierConfigDto,
   BackofficeEventNotifierDeliveryDto,
   BackofficeEventNotifierOverviewDto,
+  CreateBackofficeEventNotifierPayload,
   TestBackofficeEventNotifierPayload,
   TestBackofficeEventNotifierResultDto,
   UpdateBackofficeEventNotifierPayload,
@@ -34,6 +35,17 @@ export class BackofficeEventNotifierService implements IBackofficeEventNotifierS
     return parseOutput<BackofficeEventNotifierOverviewDto>(response)
   }
 
+  async createConfig(
+    payload: CreateBackofficeEventNotifierPayload
+  ): Promise<BackofficeEventNotifierConfigDto> {
+    const response = await fetch(`${API_CLIENT_BASE}/backoffice/event-notifier`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+    return parseOutput<BackofficeEventNotifierConfigDto>(response)
+  }
+
   async updateConfig(
     payload: UpdateBackofficeEventNotifierPayload
   ): Promise<BackofficeEventNotifierConfigDto> {
@@ -43,6 +55,16 @@ export class BackofficeEventNotifierService implements IBackofficeEventNotifierS
       body: JSON.stringify(payload),
     })
     return parseOutput<BackofficeEventNotifierConfigDto>(response)
+  }
+
+  async deleteConfig(id: string): Promise<{ id: string }> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/backoffice/event-notifier?id=${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      }
+    )
+    return parseOutput<{ id: string }>(response)
   }
 
   async sendTest(

@@ -60,6 +60,9 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
   test.afterAll(async () => {
     const prisma = getPrisma()
+    await prisma.backofficeEventNotifierDelivery
+      .deleteMany({ where: { eventKey: "purchase_confirmed" } })
+      .catch(() => null)
     await prisma.backofficeEventNotifierConfig
       .deleteMany({ where: { eventKey: "purchase_confirmed" } })
       .catch(() => null)
@@ -77,7 +80,7 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
     const newsClose = page.getByRole("button", { name: "Close" })
     const promptDismiss = page.getByRole("button", { name: "Agora não" })
-    const heading = page.getByRole("heading", { name: "Notificador de compras confirmadas" })
+    const heading = page.getByRole("heading", { name: "Central de notificações" })
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       if (await heading.isVisible().catch(() => false)) break
@@ -94,7 +97,7 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
     await expect(heading).toBeVisible()
 
-    const enableSwitch = page.getByRole("switch", { name: "Ativar disparo para compra confirmada" })
+    const enableSwitch = page.getByRole("switch", { name: "Ativar disparo do webhook" })
     if ((await enableSwitch.getAttribute("aria-checked")) !== "true") {
       await enableSwitch.click()
     }

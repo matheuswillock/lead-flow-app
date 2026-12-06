@@ -5,8 +5,20 @@ import type {
   Prisma,
 } from "@prisma/client"
 
-export type UpsertBackofficeEventNotifierConfigInput = {
+export type CreateBackofficeEventNotifierConfigInput = {
   eventKey: string
+  name: string
+  isEnabled: boolean
+  webhookUrl: string | null
+  signingSecretCipher?: string | null
+  signingSecretPreview?: string | null
+  bodyTemplate: string
+  updatedByBackofficeUserId: string | null
+}
+
+export type UpdateBackofficeEventNotifierConfigRecordInput = {
+  id: string
+  name: string
   isEnabled: boolean
   webhookUrl: string | null
   signingSecretCipher?: string | null
@@ -16,6 +28,8 @@ export type UpsertBackofficeEventNotifierConfigInput = {
 }
 
 export type CreateBackofficeEventNotifierDeliveryInput = {
+  configId?: string | null
+  configName?: string | null
   eventKey: string
   idempotencyKey: string
   saleOrigin: string
@@ -35,8 +49,18 @@ export type MarkDeliveryAttemptResultInput = {
 }
 
 export interface IBackofficeEventNotifierRepository {
+  findConfigById(id: string): Promise<BackofficeEventNotifierConfig | null>
   findConfigByEventKey(eventKey: string): Promise<BackofficeEventNotifierConfig | null>
-  upsertConfig(input: UpsertBackofficeEventNotifierConfigInput): Promise<BackofficeEventNotifierConfig>
+  listConfigsByEventKey(eventKey: string): Promise<BackofficeEventNotifierConfig[]>
+  listEnabledConfigsByEventKey(eventKey: string): Promise<BackofficeEventNotifierConfig[]>
+  listAllConfigs(): Promise<BackofficeEventNotifierConfig[]>
+  createConfig(
+    input: CreateBackofficeEventNotifierConfigInput
+  ): Promise<BackofficeEventNotifierConfig>
+  updateConfig(
+    input: UpdateBackofficeEventNotifierConfigRecordInput
+  ): Promise<BackofficeEventNotifierConfig>
+  deleteConfig(id: string): Promise<void>
   findDeliveryById(id: string): Promise<BackofficeEventNotifierDelivery | null>
   findDeliveryByIdempotencyKey(idempotencyKey: string): Promise<BackofficeEventNotifierDelivery | null>
   createDeliveryIfAbsent(
@@ -44,6 +68,6 @@ export interface IBackofficeEventNotifierRepository {
   ): Promise<{ delivery: BackofficeEventNotifierDelivery; created: boolean }>
   claimDeliveryForProcessing(id: string): Promise<boolean>
   markDeliveryResult(input: MarkDeliveryAttemptResultInput): Promise<BackofficeEventNotifierDelivery>
-  listDeliveries(eventKey: string, limit: number): Promise<BackofficeEventNotifierDelivery[]>
+  listDeliveries(eventKey: string | null, limit: number): Promise<BackofficeEventNotifierDelivery[]>
   listPendingDeliveries(limit: number): Promise<BackofficeEventNotifierDelivery[]>
 }

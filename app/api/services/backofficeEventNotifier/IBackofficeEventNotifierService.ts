@@ -1,4 +1,16 @@
 export const PURCHASE_CONFIRMED_EVENT_KEY = "purchase_confirmed" as const
+export const NEW_OPPORTUNITY_EVENT_KEY = "new_opportunity" as const
+export const STUDIO_SIGNUP_EVENT_KEY = "studio_signup" as const
+export const CRITICAL_ERROR_EVENT_KEY = "critical_error" as const
+
+export const BACKOFFICE_EVENT_KEYS = [
+  PURCHASE_CONFIRMED_EVENT_KEY,
+  NEW_OPPORTUNITY_EVENT_KEY,
+  STUDIO_SIGNUP_EVENT_KEY,
+  CRITICAL_ERROR_EVENT_KEY,
+] as const
+
+export type BackofficeEventKey = (typeof BACKOFFICE_EVENT_KEYS)[number]
 
 export type PurchaseConfirmedSaleOrigin =
   | "adhesion"
@@ -24,10 +36,64 @@ export type PurchaseConfirmedEventInput = {
   confirmedAt?: Date
 }
 
+export type NewOpportunityEventInput = {
+  leadId: string
+  leadName: string
+  leadEmail: string
+  leadPhone?: string | null
+  origin: string
+  status: string
+  organization?: string | null
+  avgUsers?: string | null
+  profileFit?: string | null
+  notes?: string | null
+  createdAt?: Date
+}
+
+export type StudioSignupEventInput = {
+  profileId: string
+  userName: string
+  userEmail: string
+  userPhone?: string | null
+  role: string
+  planName?: string | null
+  subscriptionStatus?: string | null
+  createdAt?: Date
+}
+
+export type CriticalErrorCategory = "payment_failed" | "delinquency" | "cron_failure" | "system_error"
+
+export type CriticalErrorEventInput = {
+  category: CriticalErrorCategory
+  source: string
+  title: string
+  errorMessage: string
+  referenceId: string
+  customerEmail?: string | null
+  occurredAt?: Date
+}
+
+export type BackofficeEventPayloadByKey = {
+  [PURCHASE_CONFIRMED_EVENT_KEY]: PurchaseConfirmedEventInput
+  [NEW_OPPORTUNITY_EVENT_KEY]: NewOpportunityEventInput
+  [STUDIO_SIGNUP_EVENT_KEY]: StudioSignupEventInput
+  [CRITICAL_ERROR_EVENT_KEY]: CriticalErrorEventInput
+}
+
 export type EventNotifierVariableDescriptor = {
   key: string
   label: string
   example: string
+}
+
+export type BackofficeEventCatalogItem = {
+  eventKey: BackofficeEventKey
+  label: string
+  description: string
+  variables: EventNotifierVariableDescriptor[]
+  defaultBodyTemplate: string
+  discordBodyTemplate: string
+  slackBodyTemplate: string
 }
 
 export type EventNotifierHttpDeliveryResult = {
@@ -47,13 +113,24 @@ export type EventNotifierWebhookDeliverer = {
 }
 
 export interface IBackofficeEventNotifierService {
-  getDefaultBodyTemplate(): string
-  getDiscordBodyTemplate(): string
-  getAvailableVariables(): EventNotifierVariableDescriptor[]
-  getSamplePayloadInput(): PurchaseConfirmedEventInput
+  isSupportedEventKey(value: string): value is BackofficeEventKey
+  getEventCatalog(): BackofficeEventCatalogItem[]
+  getEventCatalogItem(eventKey: BackofficeEventKey): BackofficeEventCatalogItem
+  getDefaultBodyTemplate(eventKey?: BackofficeEventKey): string
+  getDiscordBodyTemplate(eventKey?: BackofficeEventKey): string
+  getSlackBodyTemplate(eventKey?: BackofficeEventKey): string
+  getAvailableVariables(eventKey?: BackofficeEventKey): EventNotifierVariableDescriptor[]
+  getSamplePayloadInput<K extends BackofficeEventKey = typeof PURCHASE_CONFIRMED_EVENT_KEY>(
+    eventKey?: K
+  ): BackofficeEventPayloadByKey[K]
   renderBodyTemplate(
     template: string,
     input: PurchaseConfirmedEventInput
+  ): { ok: true; payload: unknown } | { ok: false; error: string }
+  renderEventBodyTemplate<K extends BackofficeEventKey>(
+    eventKey: K,
+    template: string,
+    input: BackofficeEventPayloadByKey[K]
   ): { ok: true; payload: unknown } | { ok: false; error: string }
   deliverWebhook(args: {
     targetUrl: string

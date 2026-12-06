@@ -9,6 +9,7 @@ function makeConfig(overrides?: Partial<BackofficeEventNotifierConfig>): Backoff
   return {
     id: "cfg-1",
     eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
+    name: "Webhook principal",
     isEnabled: true,
     webhookUrl: "https://hooks.exemplo.com/vendas",
     signingSecretCipher: null,
@@ -28,8 +29,10 @@ function makeConfig(overrides?: Partial<BackofficeEventNotifierConfig>): Backoff
 function makeDelivery(overrides?: Partial<BackofficeEventNotifierDelivery>): BackofficeEventNotifierDelivery {
   return {
     id: "del-1",
+    configId: "cfg-1",
+    configName: "Webhook principal",
     eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
-    idempotencyKey: "purchase_confirmed:adhesion:pay_1",
+    idempotencyKey: "purchase_confirmed:cfg-1:adhesion:pay_1",
     saleOrigin: "adhesion",
     status: "pending",
     targetUrl: "https://hooks.exemplo.com/vendas",
@@ -47,18 +50,55 @@ function makeDelivery(overrides?: Partial<BackofficeEventNotifierDelivery>): Bac
 }
 
 function createRepoMock(initialConfig: BackofficeEventNotifierConfig | null): IBackofficeEventNotifierRepository {
-  let config = initialConfig
+  const configs = new Map<string, BackofficeEventNotifierConfig>()
+  if (initialConfig) {
+    configs.set(initialConfig.id, initialConfig)
+  }
   const deliveries = new Map<string, BackofficeEventNotifierDelivery>()
 
   return {
-    findConfigByEventKey: mock(async () => config),
-    upsertConfig: mock(async (input) => {
-      config = makeConfig({
+    findConfigById: mock(async (id) => configs.get(id) ?? null),
+    findConfigByEventKey: mock(async (eventKey) => {
+      for (const item of configs.values()) {
+        if (item.eventKey === eventKey) return item
+      }
+      return null
+    }),
+    listConfigsByEventKey: mock(async (eventKey) =>
+      Array.from(configs.values()).filter((c) => c.eventKey === eventKey)
+    ),
+    listEnabledConfigsByEventKey: mock(async (eventKey) =>
+      Array.from(configs.values()).filter(
+        (c) => c.eventKey === eventKey && c.isEnabled && Boolean(c.webhookUrl)
+      )
+    ),
+    listAllConfigs: mock(async () => Array.from(configs.values())),
+    createConfig: mock(async (input) => {
+      const created = makeConfig({
+        id: `cfg-${configs.size + 1}`,
+        eventKey: input.eventKey,
+        name: input.name,
         isEnabled: input.isEnabled,
         webhookUrl: input.webhookUrl,
         bodyTemplate: input.bodyTemplate,
       })
-      return config
+      configs.set(created.id, created)
+      return created
+    }),
+    updateConfig: mock(async (input) => {
+      const existing = configs.get(input.id)!
+      const updated = {
+        ...existing,
+        name: input.name,
+        isEnabled: input.isEnabled,
+        webhookUrl: input.webhookUrl,
+        bodyTemplate: input.bodyTemplate,
+      }
+      configs.set(updated.id, updated)
+      return updated
+    }),
+    deleteConfig: mock(async (id) => {
+      configs.delete(id)
     }),
     findDeliveryById: mock(async (id) => deliveries.get(id) ?? null),
     findDeliveryByIdempotencyKey: mock(async (key) => {
@@ -75,6 +115,9 @@ function createRepoMock(initialConfig: BackofficeEventNotifierConfig | null): IB
       }
       const created = makeDelivery({
         id: `del-${deliveries.size + 1}`,
+        configId: input.configId ?? null,
+        configName: input.configName ?? null,
+        eventKey: input.eventKey,
         idempotencyKey: input.idempotencyKey,
         saleOrigin: input.saleOrigin,
         targetUrl: input.targetUrl,
@@ -104,7 +147,9 @@ function createRepoMock(initialConfig: BackofficeEventNotifierConfig | null): IB
       deliveries.set(input.deliveryId, updated)
       return updated
     }),
-    listDeliveries: mock(async () => Array.from(deliveries.values())),
+    listDeliveries: mock(async (eventKey) =>
+      Array.from(deliveries.values()).filter((d) => !eventKey || d.eventKey === eventKey)
+    ),
     listPendingDeliveries: mock(async () =>
       Array.from(deliveries.values()).filter((d) => d.status === "pending" || d.status === "failed")
     ),
@@ -273,8 +318,84 @@ describe("BackofficeEventNotifierUseCase", () => {
 
     const output = await useCase.getOverview()
     expect(output.isValid).toBe(true)
-    const result = output.result as { discordBodyTemplate: string }
+    const result = output.result as { discordBodyTemplate: string; events: unknown[] }
     expect(result.discordBodyTemplate).toContain("\"content\"")
     expect(result.discordBodyTemplate).toContain("\"embeds\"")
+    expect(result.events).toHaveLength(4)
+  })
+
+  it("dispara o mesmo evento para múltiplos webhooks configurados e cria logs independentes", async () => {
+    const repo = createRepoMock(makeConfig({ id: "cfg-1", name: "Discord Vendas" }))
+    const service = new BackofficeEventNotifierService({
+      deliver: mock(async () => ({
+        ok: true,
+        statusCode: 204,
+        responseBody: "",
+        errorMessage: null,
+      })),
+    })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    await useCase.createConfig({
+      eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
+      name: "Slack Vendas",
+      isEnabled: true,
+      webhookUrl: "https://hooks.slack.com/services/T00/B00/XXX",
+      bodyTemplate: service.getSlackBodyTemplate("purchase_confirmed"),
+      updatedByBackofficeUserId: "bo-1",
+    })
+
+    const output = await useCase.notifyPurchaseConfirmed({
+      saleOrigin: "self_checkout",
+      saleId: "sale-multi-1",
+      paymentId: "pay-multi-1",
+      buyerName: "Lucas",
+      buyerEmail: "lucas@teste.com",
+      planName: "Pro",
+      amountCents: 29700,
+      paymentMethod: "PIX",
+      provider: "ASAAS",
+    })
+
+    expect(output.isValid).toBe(true)
+    const deliveries = await repo.listDeliveries(PURCHASE_CONFIRMED_EVENT_KEY, 25)
+    expect(deliveries).toHaveLength(2)
+    expect(deliveries.map((d) => d.configName)).toContain("Discord Vendas")
+    expect(deliveries.map((d) => d.configName)).toContain("Slack Vendas")
+  })
+
+  it("dispara evento new_opportunity para webhooks configurados", async () => {
+    const repo = createRepoMock(null)
+    const deliver = mock(async () => ({
+      ok: true,
+      statusCode: 200,
+      responseBody: { ok: true },
+      errorMessage: null,
+    }))
+    const service = new BackofficeEventNotifierService({ deliver })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    await useCase.createConfig({
+      eventKey: "new_opportunity",
+      name: "Slack Oportunidades",
+      isEnabled: true,
+      webhookUrl: "https://hooks.slack.com/services/T00/B00/OPP",
+      bodyTemplate: service.getSlackBodyTemplate("new_opportunity"),
+      updatedByBackofficeUserId: "bo-1",
+    })
+
+    const output = await useCase.notifyNewOpportunity({
+      leadId: "lead-opp-1",
+      leadName: "Juliana",
+      leadEmail: "juliana@corretora.com",
+      origin: "landing_page",
+      status: "new_opportunity",
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(deliver).toHaveBeenCalledTimes(1)
+    const deliveries = await repo.listDeliveries("new_opportunity", 25)
+    expect(deliveries).toHaveLength(1)
+    expect(deliveries[0]?.configName).toBe("Slack Oportunidades")
   })
 })

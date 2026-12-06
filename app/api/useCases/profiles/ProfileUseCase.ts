@@ -91,6 +91,20 @@ export class RegisterNewUserProfile implements IProfileUseCase {
                 metadata: null,
             });
 
+            const { notifyStudioSignupSafe } = await import(
+                "@/app/api/useCases/backofficeEventNotifier/notifyBackofficeEventSafe"
+            );
+            await notifyStudioSignupSafe({
+                profileId: result.profileId,
+                userName: typedInput.fullname,
+                userEmail: typedInput.email,
+                userPhone: typedInput.phone ?? null,
+                role: String(typedInput.role || UserRole.manager),
+                planName: typedInput.subscriptionPlan ? String(typedInput.subscriptionPlan) : null,
+                subscriptionStatus: typedInput.subscriptionStatus ? String(typedInput.subscriptionStatus) : null,
+                createdAt: new Date(),
+            });
+
             return new Output(true, ["Perfil de usuário registrado com sucesso"], [], {
                 profileId: result.profileId,
                 supabaseId: result.supabaseId
