@@ -17,10 +17,26 @@ import { EventNotifierDeliveriesCard } from "../components/EventNotifierDeliveri
 import { useBackofficeEventNotifier } from "../context/BackofficeEventNotifierHook"
 import { renderTemplatePreview } from "../utils/renderTemplatePreview"
 
+function isDiscordWebhookUrl(url: string): boolean {
+  return /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\//i.test(url.trim())
+}
+
+function hasDiscordMessagePayload(formattedJson: string): boolean {
+  try {
+    const parsed = JSON.parse(formattedJson) as Record<string, unknown>
+    const hasContent = typeof parsed.content === "string" && parsed.content.trim().length > 0
+    const hasEmbeds = Array.isArray(parsed.embeds) && parsed.embeds.length > 0
+    return hasContent || hasEmbeds
+  } catch {
+    return false
+  }
+}
+
 export function BackofficeEventNotifierContainer() {
   const { user } = useBackofficeUser()
   const {
     isLoading,
+    isRefreshing,
     error,
     isSaving,
     isTesting,
@@ -60,6 +76,11 @@ export function BackofficeEventNotifierContainer() {
     () => renderTemplatePreview(bodyTemplate, variables),
     [bodyTemplate, variables]
   )
+
+  const showDiscordPayloadWarning = useMemo(() => {
+    if (!isDiscordWebhookUrl(webhookUrl) || !preview.ok) return false
+    return !hasDiscordMessagePayload(preview.formatted)
+  }, [webhookUrl, preview])
 
   function handleInsertVariable(key: string) {
     const token = `{{${key}}}`
@@ -270,20 +291,58 @@ export function BackofficeEventNotifierContainer() {
               Edite o JSON enviado no webhook e clique nas variáveis para inseri-las no texto.
             </CardDescription>
           </div>
-          {overview?.defaultBodyTemplate && canEdit ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 sm:min-h-8"
-              onClick={() => setBodyTemplate(overview.defaultBodyTemplate)}
-            >
-              <RotateCcw data-icon="inline-start" />
-              Restaurar padrão
-            </Button>
+          {canEdit && (overview?.discordBodyTemplate || overview?.defaultBodyTemplate) ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {overview?.discordBodyTemplate ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(overview.discordBodyTemplate)}
+                >
+                  Modelo Discord
+                </Button>
+              ) : null}
+              {overview?.defaultBodyTemplate ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(overview.defaultBodyTemplate)}
+                >
+                  <RotateCcw data-icon="inline-start" />
+                  Restaurar padrão
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </CardHeader>
         <CardContent className="space-y-4">
+          {showDiscordPayloadWarning ? (
+            <Alert variant="destructive">
+              <ShieldAlert className="size-4" />
+              <AlertTitle>Payload incompatível com Discord (HTTP 400)</AlertTitle>
+              <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Webhooks do Discord exigem os campos <code className="font-mono">content</code> ou{" "}
+                  <code className="font-mono">embeds</code> no JSON. O modelo genérico padrão é rejeitado com HTTP 400.
+                </span>
+                {overview?.discordBodyTemplate && canEdit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 shrink-0 sm:min-h-8"
+                    onClick={() => setBodyTemplate(overview.discordBodyTemplate)}
+                  >
+                    Aplicar modelo Discord
+                  </Button>
+                ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">Variáveis disponíveis</p>
             <div className="flex flex-wrap gap-1.5">
@@ -350,8 +409,11 @@ export function BackofficeEventNotifierContainer() {
         deliveries={deliveries}
         canEdit={canEdit}
         retryingId={retryingId}
+        isRefreshing={isRefreshing}
         onRetry={retryDelivery}
-        onRefresh={refresh}
+        onRefresh={() => {
+          void refresh()
+        }}
       />
     </div>
   )

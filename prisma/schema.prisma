@@ -1270,6 +1270,7 @@ model Profile {
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
   sharedBackofficeContractVersions         BackofficeContractVersion[]                  @relation("BackofficeContractVersionShareGenerator")
   generatedBackofficeLeadOffers            BackofficeLeadOffer[]                        @relation("BackofficeLeadOfferShareGenerator")
+  createdBackofficeProposals               BackofficeProposal[]                           @relation("BackofficeProposalCreator")
   receivedNotifications                    Notification[]                               @relation("NotificationRecipient")
   sentNotifications                        Notification[]                               @relation("NotificationActor")
   meetingFollowUpDigestLogs                MeetingFollowUpDigestLog[]                   @relation("MeetingFollowUpDigestRecipient")
@@ -1293,6 +1294,8 @@ model Profile {
   updatedCrmLeadStatusTransitionGates      BackofficeCrmLeadStatusTransitionGate[]      @relation("BackofficeCrmLeadStatusTransitionGateUpdater")
   updatedRadarOutboxThroughputConfigs      BackofficeRadarOutboxThroughputConfig[]      @relation("BackofficeRadarOutboxThroughputConfigUpdater")
   finalizedContracts                       LeadFinalized[]                              @relation("LeadFinalizedCloser")
+  commissionEntriesAsSdr                   CommissionEntry[]                            @relation("CommissionEntrySdr")
+  commissionEntriesAsCloser                CommissionEntry[]                            @relation("CommissionEntryCloser")
   createdTasks                             Task[]                                       @relation("TaskCreator")
   taskAssignments                          TaskAssignee[]                               @relation("TaskAssigneeProfile")
   backofficeEmailDispatches                BackofficeEmailDispatch[]                    @relation("ProfileBackofficeEmailDispatches")
@@ -2151,6 +2154,7 @@ model BackofficeLead {
   adhesion             BackofficeAdhesion?
   emailContacts        BackofficeEmailContact[] @relation("BackofficeEmailContactLead")
   offers               BackofficeLeadOffer[]
+  proposals            BackofficeProposal[]
 
   @@index([status], map: "backoffice_leads_status_idx")
   @@index([origin], map: "backoffice_leads_origin_idx")
@@ -2187,6 +2191,49 @@ model BackofficeLeadOffer {
   @@index([leadId], map: "backoffice_lead_offers_lead_id_idx")
   @@index([shareExpiresAt], map: "backoffice_lead_offers_share_expires_at_idx")
   @@map("backoffice_lead_offers")
+}
+
+enum BackofficeProposalStatus {
+  active
+  accepted
+  expired
+  revoked
+
+  @@map("backoffice_proposal_status")
+}
+
+model BackofficeProposal {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  publicCode         String                   @unique @map("publicCode") @db.VarChar(64)
+  leadId             String?                  @map("leadId") @db.Uuid
+  productId          String                   @map("productId") @db.Uuid
+  title              String                   @db.Text
+  recipients         String[]                 @default([])
+  deliverablesJson   Json                     @map("deliverablesJson")
+  inclusions         String[]                 @default(["Acesso ao Corretor Studio"])
+  termMonths         Int                      @default(3) @map("termMonths")
+  totalCents         Int                      @map("totalCents")
+  maxInstallments    Int                      @default(6) @map("maxInstallments")
+  whatsappPhone      String                   @map("whatsappPhone") @db.Text
+  whatsappMessage    String                   @map("whatsappMessage") @db.Text
+  status             BackofficeProposalStatus @default(active)
+  expiresAt          DateTime                 @map("expiresAt") @db.Timestamptz(6)
+  sentAt             DateTime?                @map("sentAt") @db.Timestamptz(6)
+  viewedAt           DateTime?                @map("viewedAt") @db.Timestamptz(6)
+  revokedAt          DateTime?                @map("revokedAt") @db.Timestamptz(6)
+  createdByProfileId String?                  @map("createdByProfileId") @db.Uuid
+  createdAt          DateTime                 @default(now()) @map("createdAt") @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @map("updatedAt") @db.Timestamptz(6)
+
+  lead      BackofficeLead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  product   BackofficeProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy Profile?          @relation("BackofficeProposalCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
+
+  @@index([leadId], map: "backoffice_proposals_lead_id_idx")
+  @@index([productId], map: "backoffice_proposals_product_id_idx")
+  @@index([expiresAt], map: "backoffice_proposals_expires_at_idx")
+  @@index([status], map: "backoffice_proposals_status_idx")
+  @@map("backoffice_proposals")
 }
 
 model BackofficeAdhesion {
@@ -3040,9 +3087,70 @@ model LeadFinalized {
   closer     Profile?                 @relation("LeadFinalizedCloser", fields: [closerId], references: [id])
   holder     LeadFinalizedHolder?
   dependents LeadFinalizedDependent[]
+  commissionEntry CommissionEntry?
 
   @@index([leadId])
   @@map("corretor_studio_lead_finalized")
+}
+
+enum CommissionInstallmentStatus {
+  pending
+  received
+}
+
+/// Comissão a receber da operadora por uma venda (tela Comissões). Pode nascer de
+/// uma venda finalizada no CRM (`leadFinalizedId`) ou de lançamento manual.
+/// Cada 100% de `commissionPercent` vira uma parcela mensal a partir de `startDate`.
+model CommissionEntry {
+  id                String   @id @default(uuid()) @db.Uuid
+  teamId            String   @db.Uuid
+  leadFinalizedId   String?  @unique @db.Uuid
+  clientName        String   @db.Text
+  operadora         String   @db.Text
+  sdrId             String?  @db.Uuid
+  /// Obrigatório na API; nulo só se o perfil for apagado depois.
+  closerId          String?  @db.Uuid
+  origin            String?  @db.Text
+  production        String?  @db.Text
+  saleAmount        Decimal  @db.Decimal(12, 2)
+  commissionPercent Decimal  @db.Decimal(7, 2)
+  /// Início da vigência; a 1ª parcela vence neste mês.
+  startDate         DateTime @db.Timestamptz(6)
+  isAdvanced        Boolean  @default(false)
+  advanceFeePercent Decimal? @db.Decimal(5, 2)
+  notes             String?  @db.Text
+  createdBy         String?  @db.Uuid
+  updatedBy         String?  @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  team          Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  leadFinalized LeadFinalized?          @relation(fields: [leadFinalizedId], references: [id], onDelete: SetNull)
+  sdr           Profile?                @relation("CommissionEntrySdr", fields: [sdrId], references: [id], onDelete: SetNull)
+  closer        Profile?                @relation("CommissionEntryCloser", fields: [closerId], references: [id], onDelete: SetNull)
+  installments  CommissionInstallment[]
+
+  @@index([teamId, startDate])
+  @@map("corretor_studio_commission_entry")
+}
+
+model CommissionInstallment {
+  id         String                      @id @default(uuid()) @db.Uuid
+  entryId    String                      @db.Uuid
+  number     Int
+  percent    Decimal                     @db.Decimal(7, 2)
+  amount     Decimal                     @db.Decimal(12, 2)
+  /// Primeiro dia do mês previsto (UTC).
+  dueMonth   DateTime                    @db.Timestamptz(6)
+  status     CommissionInstallmentStatus @default(pending)
+  receivedAt DateTime?                   @db.Timestamptz(6)
+  createdAt  DateTime                    @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime                    @updatedAt @db.Timestamptz(6)
+
+  entry CommissionEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@unique([entryId, number])
+  @@map("corretor_studio_commission_installment")
 }
 
 model LeadFinalizedHolder {
@@ -3260,6 +3368,7 @@ model Team {
   outboundLeadTransfers      LeadTransfer[]                @relation("LeadTransferFromTeam")
   inboundLeadTransfers       LeadTransfer[]                @relation("LeadTransferToTeam")
   portfolioEntries           LeadPortfolio[]
+  commissionEntries          CommissionEntry[]
 
   // Email campaigns relations
   emailTemplates              EmailTemplate[]               @relation("TeamEmailTemplates")
@@ -4777,6 +4886,7 @@ model BackofficeProduct {
   userSubscriptions    BackofficeUserSubscription[]
   profileSubscriptions ProfileSubscription[]
   adhesions            BackofficeAdhesion[]
+  proposals            BackofficeProposal[]
 
   subscriptionChangeOrdersAsCurrent BackofficeSubscriptionChangeOrder[] @relation("BackofficeSubscriptionChangeOrderCurrentProduct")
   subscriptionChangeOrdersAsTarget  BackofficeSubscriptionChangeOrder[] @relation("BackofficeSubscriptionChangeOrderTargetProduct")

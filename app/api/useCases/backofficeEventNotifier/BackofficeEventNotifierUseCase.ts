@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { Output } from "@/lib/output"
 import type { IBackofficeEventNotifierRepository } from "@/app/api/infra/data/repositories/backofficeEventNotifier/IBackofficeEventNotifierRepository"
@@ -26,8 +27,8 @@ import type {
 const MAX_DELIVERY_ATTEMPTS = 5
 const RETRY_DELAY_MINUTES = [1, 5, 15, 60]
 
-function computeNextAttemptAt(attemptCount: number): Date | null {
-  if (attemptCount >= MAX_DELIVERY_ATTEMPTS) {
+function computeNextAttemptAt(attemptCount: number, saleOrigin: string): Date | null {
+  if (saleOrigin === "test" || attemptCount >= MAX_DELIVERY_ATTEMPTS) {
     return null
   }
   const minutes = RETRY_DELAY_MINUTES[Math.min(attemptCount - 1, RETRY_DELAY_MINUTES.length - 1)] ?? 60
@@ -38,6 +39,35 @@ function serializeResponseBody(body: unknown): string | null {
   if (body === null || body === undefined) return null
   const text = typeof body === "string" ? body : JSON.stringify(body)
   return text.length > 2000 ? `${text.slice(0, 1999)}…` : text
+}
+
+function extractResponseErrorDetail(body: unknown): string | null {
+  if (body === null || body === undefined) return null
+  if (typeof body === "object" && !Array.isArray(body)) {
+    const record = body as Record<string, unknown>
+    if (typeof record.message === "string" && record.message.trim()) {
+      return record.message.trim().slice(0, 240)
+    }
+    if (typeof record.error === "string" && record.error.trim()) {
+      return record.error.trim().slice(0, 240)
+    }
+  }
+  const text = typeof body === "string" ? body.trim() : JSON.stringify(body)
+  if (!text) return null
+  return text.length > 240 ? `${text.slice(0, 239)}…` : text
+}
+
+function formatDeliveryError(
+  statusCode: number | null,
+  errorMessage: string | null,
+  responseBody: unknown
+): string {
+  const base = errorMessage ?? `HTTP ${statusCode ?? 0}`
+  const detail = extractResponseErrorDetail(responseBody)
+  if (!detail || base.includes(detail)) {
+    return base
+  }
+  return `${base}: ${detail}`
 }
 
 function serializeDelivery(delivery: {
@@ -100,6 +130,7 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
           updatedAt: config?.updatedAt.toISOString() ?? null,
         },
         defaultBodyTemplate: this.service.getDefaultBodyTemplate(),
+        discordBodyTemplate: this.service.getDiscordBodyTemplate(),
         variables: this.service.getAvailableVariables(),
         deliveries: deliveries.map(serializeDelivery),
       })
@@ -203,29 +234,45 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         ? input.signingSecret.trim()
         : decryptWebhookSigningSecret(savedConfig?.signingSecretCipher)
 
-      const delivery = await this.service.deliverWebhook({
+      const { delivery } = await this.repository.createDeliveryIfAbsent({
+        eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
+        idempotencyKey: `${PURCHASE_CONFIRMED_EVENT_KEY}:test:${randomUUID()}`,
+        saleOrigin: "test",
         targetUrl,
-        payload: rendered.payload,
-        signingSecret,
+        payload: rendered.payload as Prisma.InputJsonValue,
       })
 
-      if (!delivery.ok) {
+      const result = await this.executeDelivery(
+        delivery.id,
+        delivery.targetUrl,
+        delivery.payload,
+        delivery.attemptCount,
+        signingSecret,
+        "test"
+      )
+
+      const updated = await this.repository.findDeliveryById(delivery.id)
+      const serialized = updated ? serializeDelivery(updated) : null
+
+      if (!result.ok) {
         return new Output(
           false,
           [],
-          [delivery.errorMessage ?? `Webhook respondeu com HTTP ${delivery.statusCode ?? 0}`],
+          [result.error ?? `Webhook respondeu com HTTP ${result.statusCode ?? 0}`],
           {
             ok: false,
-            statusCode: delivery.statusCode,
-            responseBody: serializeResponseBody(delivery.responseBody),
+            statusCode: result.statusCode,
+            responseBody: updated?.lastResponseBody ?? null,
+            delivery: serialized,
           }
         )
       }
 
       return new Output(true, ["Webhook de teste enviado com sucesso"], [], {
         ok: true,
-        statusCode: delivery.statusCode,
-        responseBody: serializeResponseBody(delivery.responseBody),
+        statusCode: result.statusCode,
+        responseBody: updated?.lastResponseBody ?? null,
+        delivery: serialized,
       })
     } catch (error) {
       console.error("[BackofficeEventNotifierUseCase][sendTest]", error)
@@ -270,7 +317,8 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         delivery.targetUrl,
         delivery.payload,
         delivery.attemptCount,
-        decryptWebhookSigningSecret(config.signingSecretCipher)
+        decryptWebhookSigningSecret(config.signingSecretCipher),
+        delivery.saleOrigin
       )
 
       return new Output(result.ok, result.ok ? ["Webhook enviado"] : [], result.ok ? [] : [result.error ?? "Falha no envio"], {
@@ -302,7 +350,8 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         targetUrl,
         delivery.payload,
         delivery.attemptCount,
-        signingSecret
+        signingSecret,
+        delivery.saleOrigin
       )
 
       const updated = await this.repository.findDeliveryById(delivery.id)
@@ -333,7 +382,8 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
           config?.webhookUrl?.trim() || delivery.targetUrl,
           delivery.payload,
           delivery.attemptCount,
-          signingSecret
+          signingSecret,
+          delivery.saleOrigin
         )
         if (result.ok) {
           sent += 1
@@ -354,7 +404,8 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     targetUrl: string,
     payload: unknown,
     currentAttempts: number,
-    signingSecret: string | null
+    signingSecret: string | null,
+    saleOrigin: string
   ): Promise<{ ok: boolean; statusCode: number | null; error: string | null }> {
     const claimed = await this.repository.claimDeliveryForProcessing(deliveryId)
     if (!claimed) {
@@ -386,7 +437,11 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
       return { ok: true, statusCode: result.statusCode, error: null }
     }
 
-    const errorMessage = result.errorMessage ?? `HTTP ${result.statusCode ?? 0}`
+    const errorMessage = formatDeliveryError(
+      result.statusCode,
+      result.errorMessage,
+      result.responseBody
+    )
     await this.repository.markDeliveryResult({
       deliveryId,
       status: "failed",
@@ -394,7 +449,7 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
       lastStatusCode: result.statusCode,
       lastResponseBody: serializeResponseBody(result.responseBody),
       lastError: errorMessage,
-      nextAttemptAt: computeNextAttemptAt(attemptCount),
+      nextAttemptAt: computeNextAttemptAt(attemptCount, saleOrigin),
       sentAt: null,
     })
     return { ok: false, statusCode: result.statusCode, error: errorMessage }

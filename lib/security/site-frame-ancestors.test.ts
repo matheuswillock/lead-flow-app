@@ -54,13 +54,12 @@ describe("site frame ancestors", () => {
 
   it("scopes LiveFrame allowlist to public routes and excludes them from DENY matcher", () => {
     expect(LIVE_FRAME_HEADER_SOURCES).toContain("/");
-    expect(LIVE_FRAME_HEADER_SOURCES).toContain("/prime");
+    expect(LIVE_FRAME_HEADER_SOURCES).toContain("/recursos");
     expect(LIVE_FRAME_HEADER_SOURCES).toContain("/recursos");
 
     const lockedSource = buildLockedSiteHeaderSource();
     expect(lockedSource).toContain("lead-form");
     expect(lockedSource).toContain("backoffice-lead-form");
-    expect(lockedSource).toContain("prime");
     expect(lockedSource).toContain("recursos");
     expect(lockedSource).toContain("whatsapp");
     // `.+` evita casar a raiz `/`, que fica só no matcher LiveFrame

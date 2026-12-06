@@ -58,4 +58,23 @@ describe("BackofficeEventNotifierService", () => {
     const arrayRoot = service.renderBodyTemplate("[1, 2, 3]", service.getSamplePayloadInput())
     expect(arrayRoot.ok).toBe(false)
   })
+
+  it("renderiza template do Discord com content e embeds válidos", () => {
+    const rendered = service.renderBodyTemplate(
+      service.getDiscordBodyTemplate(),
+      service.getSamplePayloadInput()
+    )
+
+    expect(rendered.ok).toBe(true)
+    if (!rendered.ok) return
+
+    const payload = rendered.payload as {
+      content: string
+      embeds: Array<{ title: string; fields: Array<{ name: string; value: string }> }>
+    }
+    expect(payload.content).toContain("Maria Silva")
+    expect(Array.isArray(payload.embeds)).toBe(true)
+    expect(payload.embeds.length).toBeGreaterThan(0)
+    expect(payload.embeds[0]?.fields.length).toBeGreaterThan(0)
+  })
 })

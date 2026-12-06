@@ -11,8 +11,11 @@ import type {
   UpdateBackofficeEventNotifierPayload,
 } from "./BackofficeEventNotifierTypes"
 
+const DELIVERIES_POLL_INTERVAL_MS = 5_000
+
 export interface BackofficeEventNotifierContextState {
   isLoading: boolean
+  isRefreshing: boolean
   error: string | null
   isSaving: boolean
   isTesting: boolean
@@ -20,7 +23,7 @@ export interface BackofficeEventNotifierContextState {
   overview: BackofficeEventNotifierOverviewDto | null
   variables: BackofficeEventNotifierVariableDto[]
   deliveries: BackofficeEventNotifierDeliveryDto[]
-  refresh: () => Promise<void>
+  refresh: (options?: { silent?: boolean }) => Promise<void>
   saveConfig: (payload: UpdateBackofficeEventNotifierPayload) => Promise<boolean>
   sendTest: (payload: TestBackofficeEventNotifierPayload) => Promise<boolean>
   retryDelivery: (deliveryId: string) => Promise<void>
@@ -38,6 +41,7 @@ export function BackofficeEventNotifierProvider({
   children: ReactNode
 }) {
   const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
@@ -47,26 +51,60 @@ export function BackofficeEventNotifierProvider({
   const inFlightRef = useRef(false)
   const hasLoadedRef = useRef(false)
 
-  const refresh = useCallback(async () => {
-    if (inFlightRef.current) return
-    inFlightRef.current = true
-    setIsLoading(true)
-    setError(null)
-    try {
-      const data = await service.getOverview()
-      setOverview(data)
-      hasLoadedRef.current = true
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao carregar notificador")
-    } finally {
-      setIsLoading(false)
-      inFlightRef.current = false
-    }
-  }, [service])
+  const refresh = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (inFlightRef.current) return
+      inFlightRef.current = true
+      const silent = options?.silent ?? false
+      if (silent) {
+        setIsRefreshing(true)
+      } else {
+        setIsLoading(true)
+        setError(null)
+      }
+      try {
+        const data = await service.getOverview()
+        setOverview(data)
+        hasLoadedRef.current = true
+        setError(null)
+      } catch (err) {
+        if (!silent || !hasLoadedRef.current) {
+          setError(err instanceof Error ? err.message : "Erro ao carregar notificador")
+        }
+      } finally {
+        if (silent) {
+          setIsRefreshing(false)
+        } else {
+          setIsLoading(false)
+        }
+        inFlightRef.current = false
+      }
+    },
+    [service]
+  )
 
   useEffect(() => {
     if (!hasLoadedRef.current) {
       void refresh()
+    }
+  }, [refresh])
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return
+      void refresh({ silent: true })
+    }, DELIVERIES_POLL_INTERVAL_MS)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refresh({ silent: true })
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      window.clearInterval(intervalId)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
   }, [refresh])
 
@@ -104,9 +142,10 @@ export function BackofficeEventNotifierProvider({
         return false
       } finally {
         setIsTesting(false)
+        await refresh({ silent: true })
       }
     },
-    [isTesting, service]
+    [isTesting, refresh, service]
   )
 
   const retryDelivery = useCallback(
@@ -139,6 +178,7 @@ export function BackofficeEventNotifierProvider({
     <BackofficeEventNotifierContext.Provider
       value={{
         isLoading,
+        isRefreshing,
         error,
         isSaving,
         isTesting,

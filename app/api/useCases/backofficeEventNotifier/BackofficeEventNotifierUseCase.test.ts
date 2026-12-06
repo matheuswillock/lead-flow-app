@@ -237,4 +237,44 @@ describe("BackofficeEventNotifierUseCase", () => {
     expect(output.isValid).toBe(false)
     expect(deliver).not.toHaveBeenCalled()
   })
+
+  it("registra erro HTTP 400 no histórico ao enviar webhook de teste sem agendar retry automático", async () => {
+    const repo = createRepoMock(makeConfig({ isEnabled: true }))
+    const deliver = mock(async () => ({
+      ok: false,
+      statusCode: 400,
+      responseBody: { message: "Cannot send an empty message", code: 50006 },
+      errorMessage: "HTTP 400",
+    }))
+    const service = new BackofficeEventNotifierService({ deliver })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    const output = await useCase.sendTest({
+      webhookUrl: "https://discordapp.com/api/webhooks/123/abc",
+      bodyTemplate: service.getDefaultBodyTemplate(),
+    })
+
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages[0]).toContain("HTTP 400")
+    expect(output.errorMessages[0]).toContain("Cannot send an empty message")
+
+    const deliveries = await repo.listDeliveries(PURCHASE_CONFIRMED_EVENT_KEY, 25)
+    expect(deliveries).toHaveLength(1)
+    expect(deliveries[0]?.saleOrigin).toBe("test")
+    expect(deliveries[0]?.status).toBe("failed")
+    expect(deliveries[0]?.lastStatusCode).toBe(400)
+    expect(deliveries[0]?.nextAttemptAt).toBeNull()
+  })
+
+  it("retorna discordBodyTemplate no overview", async () => {
+    const repo = createRepoMock(makeConfig({ isEnabled: true }))
+    const service = new BackofficeEventNotifierService()
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    const output = await useCase.getOverview()
+    expect(output.isValid).toBe(true)
+    const result = output.result as { discordBodyTemplate: string }
+    expect(result.discordBodyTemplate).toContain("\"content\"")
+    expect(result.discordBodyTemplate).toContain("\"embeds\"")
+  })
 })
