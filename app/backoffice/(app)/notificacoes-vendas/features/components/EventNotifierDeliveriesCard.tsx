@@ -5,7 +5,6 @@ import { CircleAlert, RefreshCw, RotateCcw } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Table,
@@ -157,18 +156,18 @@ export function EventNotifierDeliveriesCard({
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Logs de Webhook</CardTitle>
+            <h2 className="text-lg font-semibold tracking-tight">Logs de Webhook</h2>
             <Badge variant="outline" className="text-xs font-normal">
               Tempo real · {filteredDeliveries.length} registro{filteredDeliveries.length === 1 ? "" : "s"}
             </Badge>
           </div>
-          <CardDescription>
+          <p className="text-sm text-muted-foreground">
             Visualize os últimos disparos com status HTTP, tentativas e payload completo (atualização automática a cada 5s).
-          </CardDescription>
+          </p>
         </div>
         <Button
           type="button"
@@ -181,8 +180,8 @@ export function EventNotifierDeliveriesCard({
           <RefreshCw data-icon="inline-start" className={cn(isRefreshing && "animate-spin motion-reduce:animate-none")} />
           Atualizar logs
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      </div>
+      <div className="space-y-4">
         {events.length > 1 ? (
           <div className="flex flex-wrap gap-1.5">
             <Button
@@ -388,7 +387,7 @@ export function EventNotifierDeliveriesCard({
             </div>
           </div>
         </TooltipProvider>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

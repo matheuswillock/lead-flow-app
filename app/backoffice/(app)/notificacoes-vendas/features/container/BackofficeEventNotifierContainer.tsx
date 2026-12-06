@@ -5,7 +5,6 @@ import { BellRing, Plus, RotateCcw, Save, Send, ShieldAlert, Trash2 } from "luci
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -304,107 +303,106 @@ export function BackofficeEventNotifierContainer() {
       ) : null}
 
       {events.length > 0 ? (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Eventos do Backoffice</CardTitle>
-            <CardDescription>
+        <section className="space-y-4">
+          <Separator />
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold tracking-tight">Eventos do Backoffice</h2>
+            <p className="text-sm text-muted-foreground">
               Selecione o evento para configurar um ou mais webhooks de destino.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {events.map((ev) => {
-                const count = configs.filter((c) => c.eventKey === ev.eventKey && c.isEnabled).length
-                const isSelected = ev.eventKey === selectedEventKey
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {events.map((ev) => {
+              const count = configs.filter((c) => c.eventKey === ev.eventKey && c.isEnabled).length
+              const isSelected = ev.eventKey === selectedEventKey
+              return (
+                <Button
+                  key={ev.eventKey}
+                  type="button"
+                  variant={isSelected ? "default" : "outline"}
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => handleSelectEvent(ev.eventKey)}
+                >
+                  {ev.label}
+                  <Badge
+                    variant={isSelected ? "secondary" : "outline"}
+                    className="ml-2 px-1.5 py-0 text-xs"
+                  >
+                    {count}
+                  </Badge>
+                </Button>
+              )
+            })}
+          </div>
+
+          {selectedEvent ? (
+            <p className="text-xs text-muted-foreground">{selectedEvent.description}</p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 p-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {eventConfigs.map((cfg) => {
+                const isCurrent = selectedConfigId !== NEW_DRAFT_ID && activeConfig?.id === cfg.id
                 return (
                   <Button
-                    key={ev.eventKey}
+                    key={cfg.id ?? cfg.name}
                     type="button"
-                    variant={isSelected ? "default" : "outline"}
+                    variant={isCurrent ? "secondary" : "outline"}
                     size="sm"
                     className="min-h-11 sm:min-h-8"
-                    onClick={() => handleSelectEvent(ev.eventKey)}
+                    onClick={() => handleSelectConfig(cfg.id)}
                   >
-                    {ev.label}
-                    <Badge
-                      variant={isSelected ? "secondary" : "outline"}
-                      className="ml-2 px-1.5 py-0 text-xs"
-                    >
-                      {count}
-                    </Badge>
+                    <span
+                      className={`mr-2 inline-block size-2 rounded-full ${
+                        cfg.isEnabled ? "bg-emerald-500" : "bg-muted-foreground/40"
+                      }`}
+                    />
+                    {cfg.name}
                   </Button>
                 )
               })}
-            </div>
-
-            {selectedEvent ? (
-              <p className="text-xs text-muted-foreground">{selectedEvent.description}</p>
-            ) : null}
-
-            <Separator />
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {eventConfigs.map((cfg) => {
-                  const isCurrent = selectedConfigId !== NEW_DRAFT_ID && activeConfig?.id === cfg.id
-                  return (
-                    <Button
-                      key={cfg.id ?? cfg.name}
-                      type="button"
-                      variant={isCurrent ? "secondary" : "outline"}
-                      size="sm"
-                      className="min-h-11 sm:min-h-8"
-                      onClick={() => handleSelectConfig(cfg.id)}
-                    >
-                      <span
-                        className={`mr-2 inline-block size-2 rounded-full ${
-                          cfg.isEnabled ? "bg-emerald-500" : "bg-muted-foreground/40"
-                        }`}
-                      />
-                      {cfg.name}
-                    </Button>
-                  )
-                })}
-                {canEdit ? (
-                  <Button
-                    type="button"
-                    variant={selectedConfigId === NEW_DRAFT_ID ? "secondary" : "outline"}
-                    size="sm"
-                    className="min-h-11 sm:min-h-8"
-                    onClick={() => handleSelectConfig(NEW_DRAFT_ID)}
-                  >
-                    <Plus data-icon="inline-start" />
-                    Adicionar webhook
-                  </Button>
-                ) : null}
-              </div>
-
-              {canEdit && activeConfig?.id && selectedConfigId !== NEW_DRAFT_ID ? (
+              {canEdit ? (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant={selectedConfigId === NEW_DRAFT_ID ? "secondary" : "outline"}
                   size="sm"
-                  className="min-h-11 text-destructive hover:text-destructive sm:min-h-8"
-                  disabled={isDeleting}
-                  onClick={handleDelete}
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => handleSelectConfig(NEW_DRAFT_ID)}
                 >
-                  <Trash2 data-icon="inline-start" />
-                  {isDeleting ? "Removendo..." : "Remover webhook"}
+                  <Plus data-icon="inline-start" />
+                  Adicionar webhook
                 </Button>
               ) : null}
             </div>
-          </CardContent>
-        </Card>
+
+            {canEdit && activeConfig?.id && selectedConfigId !== NEW_DRAFT_ID ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11 text-destructive hover:text-destructive sm:min-h-8"
+                disabled={isDeleting}
+                onClick={handleDelete}
+              >
+                <Trash2 data-icon="inline-start" />
+                {isDeleting ? "Removendo..." : "Remover webhook"}
+              </Button>
+            ) : null}
+          </div>
+        </section>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Destino do webhook</CardTitle>
-          <CardDescription>
-            Configure a URL que receberá um POST JSON sempre que este evento ocorrer.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Separator />
+
+      <section className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold tracking-tight">Destino do webhook</h2>
+            <p className="text-sm text-muted-foreground">
+              Configure a URL que receberá um POST JSON sempre que este evento ocorrer.
+            </p>
+          </div>
           <FieldGroup>
             <Field orientation="horizontal" className="items-center justify-between gap-4 rounded-lg border p-3">
               <div className="space-y-0.5">
@@ -494,51 +492,50 @@ export function BackofficeEventNotifierContainer() {
               ) : null}
             </Field>
           </FieldGroup>
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle>Corpo da mensagem (JSON)</CardTitle>
-            <CardDescription>
-              Edite o JSON enviado no webhook e clique nas variáveis para inseri-las no texto.
-            </CardDescription>
-          </div>
-          {canEdit && selectedEvent ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-8"
-                onClick={() => setBodyTemplate(selectedEvent.discordBodyTemplate)}
-              >
-                Modelo Discord
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-8"
-                onClick={() => setBodyTemplate(selectedEvent.slackBodyTemplate)}
-              >
-                Modelo Slack
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:min-h-8"
-                onClick={() => setBodyTemplate(selectedEvent.defaultBodyTemplate)}
-              >
-                <RotateCcw data-icon="inline-start" />
-                Restaurar padrão
-              </Button>
+        <div className="min-w-0 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold tracking-tight">Corpo da mensagem (JSON)</h2>
+              <p className="text-sm text-muted-foreground">
+                Edite o JSON enviado no webhook e clique nas variáveis para inseri-las no texto.
+              </p>
             </div>
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-4">
+            {canEdit && selectedEvent ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(selectedEvent.discordBodyTemplate)}
+                >
+                  Modelo Discord
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(selectedEvent.slackBodyTemplate)}
+                >
+                  Modelo Slack
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(selectedEvent.defaultBodyTemplate)}
+                >
+                  <RotateCcw data-icon="inline-start" />
+                  Restaurar padrão
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
           {showDiscordPayloadWarning ? (
             <Alert variant="destructive">
               <ShieldAlert className="size-4" />
@@ -583,8 +580,6 @@ export function BackofficeEventNotifierContainer() {
             </div>
           </div>
 
-          <Separator />
-
           <Tabs defaultValue="editor" className="w-full">
             <TabsList className="h-auto">
               <TabsTrigger value="editor" className="min-h-11 sm:min-h-7">Editor do corpo</TabsTrigger>
@@ -596,7 +591,7 @@ export function BackofficeEventNotifierContainer() {
                 <Textarea
                   ref={textareaRef}
                   id="notifier-body-template"
-                  rows={14}
+                  rows={12}
                   className="font-mono text-xs"
                   value={bodyTemplate}
                   disabled={!canEdit}
@@ -611,7 +606,7 @@ export function BackofficeEventNotifierContainer() {
             </TabsContent>
             <TabsContent value="preview" className="mt-3">
               {preview.ok ? (
-                <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
+                <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
                   {preview.formatted}
                 </pre>
               ) : (
@@ -622,8 +617,10 @@ export function BackofficeEventNotifierContainer() {
               )}
             </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
+
+      <Separator />
 
       <EventNotifierDeliveriesCard
         deliveries={deliveries}
