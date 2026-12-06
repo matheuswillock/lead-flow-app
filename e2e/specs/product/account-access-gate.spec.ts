@@ -8,11 +8,11 @@ import { GRACE_ROLLOUT_UNTIL } from "../../../lib/billing/grace-rollout"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// Virada da carência (D30): até o fim do dia 05/12/2026 em Brasília toda conta vencida está em
+// Virada da carência (D30): até o fim do dia 09/12/2026 em Brasília toda conta vencida está em
 // carência (acesso completo), então "vencido há N dias" não vira somente leitura. Estes testes
 // voltam a rodar sozinhos depois da janela; a regra da virada tem testes de unidade.
 const ROLLOUT_ACTIVE = Date.now() < GRACE_ROLLOUT_UNTIL.getTime()
-const ROLLOUT_SKIP_REASON = "Virada da carência (D30): sem somente leitura por atraso antes de 06/12/2026"
+const ROLLOUT_SKIP_REASON = "Virada da carência (D30): sem somente leitura por atraso antes de 10/12/2026"
 
 function fakeVerifiedPhone(supabaseId: string) {
   const suffix = supabaseId.replace(/\D/g, "").slice(-7).padStart(7, "0")

@@ -128,11 +128,11 @@ describe("FeatureAccessService.resolveAllowedSlugs — carência genérica (allo
     service = new FeatureAccessService(repository)
   })
 
-  describe("virada da carência (2026-11-30) e Member PRO perdido", () => {
+  describe("virada da carência (2026-12-06) e Member PRO perdido", () => {
     afterEach(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
 
-    it("vencido há meses, em 01/12: acesso completo (modo full) até o fim do dia 05/12", async () => {
-      setSystemTime(new Date("2026-12-01T12:00:00.000Z"))
+    it("vencido há meses, em 06/12: acesso completo (modo full) até o fim do dia 09/12", async () => {
+      setSystemTime(new Date("2026-12-06T12:00:00.000Z"))
       repository.subscriptionDueDate = new Date("2026-10-01T12:00:00.000Z")
 
       const access = await resolve()
@@ -141,8 +141,8 @@ describe("FeatureAccessService.resolveAllowedSlugs — carência genérica (allo
       expect(access.mode).toBe("full")
     })
 
-    it("à meia-noite do dia 06/12 vira somente leitura, sem perder o que já tinha", async () => {
-      setSystemTime(new Date("2026-12-06T03:00:00.000Z"))
+    it("à meia-noite do dia 10/12 vira somente leitura, sem perder o que já tinha", async () => {
+      setSystemTime(new Date("2026-12-10T03:00:00.000Z"))
       repository.subscriptionDueDate = new Date("2026-10-01T12:00:00.000Z")
 
       const access = await resolve()

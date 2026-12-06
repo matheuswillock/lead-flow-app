@@ -53,7 +53,7 @@ describe("AccountAccessDecisionService", () => {
     expect(decision).toEqual({ state: "restricted", reason: "banned" })
   })
 
-  it("past_due sem data de vencimento nunca é pausada: carência até o fim do dia 05/12 e depois leitura (virada de 30/11)", () => {
+  it("past_due sem data de vencimento nunca é pausada: carência até o fim do dia 09/12 e depois leitura (virada de 06/12)", () => {
     const service = new AccountAccessDecisionService()
     const account = {
       billingOwnerId: "owner-1",
@@ -62,17 +62,17 @@ describe("AccountAccessDecisionService", () => {
       isBanned: false,
     }
 
-    expect(service.decide(account, new Date("2026-12-01T12:00:00.000Z"))).toMatchObject({
+    expect(service.decide(account, new Date("2026-12-06T12:00:00.000Z"))).toMatchObject({
       state: "allowed",
-      billingGraceUntil: "2026-12-06T03:00:00.000Z",
+      billingGraceUntil: "2026-12-10T03:00:00.000Z",
     })
-    expect(service.decide(account, new Date("2026-12-06T03:00:00.000Z"))).toMatchObject({
+    expect(service.decide(account, new Date("2026-12-10T03:00:00.000Z"))).toMatchObject({
       state: "read_only",
       reason: "past_due",
     })
   })
 
-  describe("virada da carência (2026-11-30): quem já estava vencido ganha até o fim do dia 05/12", () => {
+  describe("virada da carência (2026-12-06): quem já estava vencido ganha até o fim do dia 09/12", () => {
     const service = new AccountAccessDecisionService()
     const overdueSinceOctober = {
       billingOwnerId: "owner-1",
@@ -82,18 +82,18 @@ describe("AccountAccessDecisionService", () => {
       isBanned: false,
     }
 
-    it("vencido há meses, em 30/11: acesso completo com aviso do prazo até o fim do dia 05/12", () => {
-      expect(service.decide(overdueSinceOctober, new Date("2026-11-30T15:00:00.000Z"))).toEqual({
+    it("vencido há meses, em 06/12: acesso completo com aviso do prazo até o fim do dia 09/12", () => {
+      expect(service.decide(overdueSinceOctober, new Date("2026-12-06T15:00:00.000Z"))).toEqual({
         state: "allowed",
         temporaryAccessGranted: true,
-        temporaryAccessUntil: "2026-12-06T03:00:00.000Z",
-        billingGraceUntil: "2026-12-06T03:00:00.000Z",
+        temporaryAccessUntil: "2026-12-10T03:00:00.000Z",
+        billingGraceUntil: "2026-12-10T03:00:00.000Z",
       })
     })
 
-    it("no último dia (05/12 23:59 em Brasília) ainda tem acesso; à meia-noite vira somente leitura", () => {
-      expect(service.decide(overdueSinceOctober, new Date("2026-12-06T02:59:59.999Z"))).toMatchObject({ state: "allowed" })
-      expect(service.decide(overdueSinceOctober, new Date("2026-12-06T03:00:00.000Z"))).toMatchObject({
+    it("no último dia (09/12 23:59 em Brasília) ainda tem acesso; à meia-noite vira somente leitura", () => {
+      expect(service.decide(overdueSinceOctober, new Date("2026-12-10T02:59:59.999Z"))).toMatchObject({ state: "allowed" })
+      expect(service.decide(overdueSinceOctober, new Date("2026-12-10T03:00:00.000Z"))).toMatchObject({
         state: "read_only",
         reason: "past_due",
       })
@@ -119,15 +119,15 @@ describe("AccountAccessDecisionService", () => {
       isBanned: false,
     }
 
-    it("expirou antes da virada: carência até o fim do dia 05/12", () => {
-      expect(service.decide(lostMemberPro, new Date("2026-11-30T15:00:00.000Z"))).toMatchObject({
+    it("expirou antes da virada: carência até o fim do dia 09/12", () => {
+      expect(service.decide(lostMemberPro, new Date("2026-12-06T15:00:00.000Z"))).toMatchObject({
         state: "allowed",
-        billingGraceUntil: "2026-12-06T03:00:00.000Z",
+        billingGraceUntil: "2026-12-10T03:00:00.000Z",
       })
     })
 
     it("passada a carência: somente leitura, não restrito", () => {
-      expect(service.decide(lostMemberPro, new Date("2026-12-06T03:00:00.000Z"))).toMatchObject({
+      expect(service.decide(lostMemberPro, new Date("2026-12-10T03:00:00.000Z"))).toMatchObject({
         state: "read_only",
         reason: "past_due",
       })

@@ -15,15 +15,15 @@ describe("resolveGraceBanner", () => {
     })
   })
 
-  test("virada de 30/11: o fim da carência é 00:00 de 06/12, o último dia de acesso é 05/12", () => {
-    const decision = inGrace("2026-12-06T03:00:00.000Z")
+  test("virada de 06/12: o fim da carência é 00:00 de 10/12, o último dia de acesso é 09/12", () => {
+    const decision = inGrace("2026-12-10T03:00:00.000Z")
 
-    expect(resolveGraceBanner(decision, true, new Date("2026-12-01T15:00:00.000Z"))).toEqual({
-      untilLabel: "05/12/2026",
+    expect(resolveGraceBanner(decision, true, new Date("2026-12-06T15:00:00.000Z"))).toEqual({
+      untilLabel: "09/12/2026",
       isLastDay: false,
     })
-    expect(resolveGraceBanner(decision, true, new Date("2026-12-05T15:00:00.000Z"))).toEqual({
-      untilLabel: "05/12/2026",
+    expect(resolveGraceBanner(decision, true, new Date("2026-12-09T15:00:00.000Z"))).toEqual({
+      untilLabel: "09/12/2026",
       isLastDay: true,
     })
   })

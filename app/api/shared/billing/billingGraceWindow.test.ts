@@ -2,19 +2,19 @@ import { describe, expect, it } from "bun:test"
 import { GRACE_ROLLOUT_UNTIL } from "@/lib/billing/grace-rollout"
 import { resolveBillingGraceUntil, resolveMemberProLossGraceUntil } from "./billingGraceWindow"
 
-const END_OF_DEC_5 = "2026-12-06T03:00:00.000Z" // fim do dia 05/12 em Brasília
+const END_OF_DEC_9 = "2026-12-10T03:00:00.000Z" // fim do dia 09/12 em Brasília
 
-describe("resolveBillingGraceUntil — virada da carência de 2026-11-30", () => {
-  it("quem já estava vencido (vencimento antigo) vai até o fim do dia 05/12", () => {
+describe("resolveBillingGraceUntil — virada da carência de 2026-12-06", () => {
+  it("quem já estava vencido (vencimento antigo) vai até o fim do dia 09/12", () => {
     const until = resolveBillingGraceUntil({ subscriptionStatus: "past_due", subscriptionNextDueDate: new Date("2026-10-01T12:00:00.000Z") })
 
-    expect(until?.toISOString()).toBe(END_OF_DEC_5)
+    expect(until?.toISOString()).toBe(END_OF_DEC_9)
   })
 
-  it("vencimento dentro dos 5 dias antes da virada também vai até o fim do dia 05/12", () => {
-    const until = resolveBillingGraceUntil({ subscriptionStatus: "past_due", subscriptionNextDueDate: new Date("2026-11-28T12:00:00.000Z") })
+  it("vencimento dentro dos 5 dias antes da virada também vai até o fim do dia 09/12", () => {
+    const until = resolveBillingGraceUntil({ subscriptionStatus: "past_due", subscriptionNextDueDate: new Date("2026-12-03T12:00:00.000Z") })
 
-    expect(until?.toISOString()).toBe(END_OF_DEC_5)
+    expect(until?.toISOString()).toBe(END_OF_DEC_9)
   })
 
   it("vencimento depois da virada segue vencimento + 5 dias, sem mudança", () => {
@@ -35,17 +35,17 @@ describe("resolveBillingGraceUntil — virada da carência de 2026-11-30", () =>
 })
 
 describe("resolveMemberProLossGraceUntil", () => {
-  it("expirou antes da virada: vai até o fim do dia 05/12", () => {
-    expect(resolveMemberProLossGraceUntil(new Date("2026-09-01T12:00:00.000Z")).toISOString()).toBe(END_OF_DEC_5)
+  it("expirou antes da virada: vai até o fim do dia 09/12", () => {
+    expect(resolveMemberProLossGraceUntil(new Date("2026-09-01T12:00:00.000Z")).toISOString()).toBe(END_OF_DEC_9)
   })
 
   it("expira depois da virada: 5 dias depois da expiração", () => {
     expect(resolveMemberProLossGraceUntil(new Date("2026-12-20T12:00:00.000Z")).toISOString()).toBe("2026-12-25T12:00:00.000Z")
   })
 
-  it("antes da virada (relógio de 2026-11-29) a regra normal vale: 5 dias depois da expiração", () => {
+  it("antes da virada (relógio de 2026-12-05) a regra normal vale: 5 dias depois da expiração", () => {
     expect(
-      resolveMemberProLossGraceUntil(new Date("2026-09-01T12:00:00.000Z"), new Date("2026-11-29T12:00:00.000Z")).toISOString()
+      resolveMemberProLossGraceUntil(new Date("2026-09-01T12:00:00.000Z"), new Date("2026-12-05T12:00:00.000Z")).toISOString()
     ).toBe("2026-09-06T12:00:00.000Z")
   })
 })
