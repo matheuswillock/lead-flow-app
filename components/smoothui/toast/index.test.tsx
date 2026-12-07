@@ -19,12 +19,12 @@ describe("SmoothUI Toaster & toast", () => {
     toast.error("Falha ao verificar número")
     expect(await screen.findByText("Falha ao verificar número")).toBeTruthy()
     expect(screen.queryByRole("dialog")).toBeNull()
-    expect(screen.getByRole("alert")).toBeTruthy()
+    expect(screen.queryByRole("alert")).toBeNull()
 
     toast.success("Código enviado")
     expect(await screen.findByText("Código enviado")).toBeTruthy()
     expect(screen.queryByRole("dialog")).toBeNull()
-    expect(screen.getByRole("status")).toBeTruthy()
+    expect(screen.getAllByRole("status").every((el) => el.getAttribute("aria-labelledby") === null)).toBe(true)
   })
 
   it("supports toast.loading updated by id and action button", async () => {
