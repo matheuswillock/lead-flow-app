@@ -13,6 +13,7 @@ import { useTeamClosers, useTeamSdrs } from "@/hooks/useTeamMembersByFunction";
 import useCrmContext from "../context/CrmHook";
 import { DEFAULT_CRM_FILTERS, type CrmFiltersState, isCrmFiltersEmpty } from "../context/CrmTypes";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
+import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter";
 import { LeadsSingleFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsSingleFilter";
@@ -114,7 +115,7 @@ const parseDateKey = (value: string): Date | undefined => {
 };
 
 export function CrmFiltersBar() {
-  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters } =
+  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters, draftCount } =
     useCrmContext();
 
   const params = useParams();
@@ -280,6 +281,11 @@ export function CrmFiltersBar() {
         onChange={(e) => setCrmFilter("query", e.target.value)}
         className="h-8 w-[150px] lg:w-[250px]"
       />
+      <DraftsFilterChip
+        active={crmFilters.onlyDraft}
+        count={draftCount}
+        onToggle={(value) => setCrmFilter("onlyDraft", value)}
+      />
       <LeadsStatusFilter
         statusOptions={STATUS_OPTIONS}
         selectedStatuses={crmFilters.statusFilter}
@@ -288,8 +294,6 @@ export function CrmFiltersBar() {
         onToggleMeetingHeld={(value) =>
           setCrmFilter("onlyMeetingsHeld", value)
         }
-        draft={crmFilters.onlyDraft}
-        onToggleDraft={(value) => setCrmFilter("onlyDraft", value)}
         needsReschedule={crmFilters.onlyNeedsReschedule}
         onToggleNeedsReschedule={(value) => setCrmFilter("onlyNeedsReschedule", value)}
       />

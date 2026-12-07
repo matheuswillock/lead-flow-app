@@ -44,6 +44,8 @@ interface ICrmContextState {
     value: CrmFiltersState[K]
   ) => void;
   clearCrmFilters: () => void;
+  draftCount?: number;
+  setDraftCount: (count: number) => void;
 }
 
 export const CrmContext = createContext<ICrmContextState | undefined>(undefined);
@@ -71,6 +73,7 @@ export function CrmProvider({
   const [isReady] = useState(true);
   const [viewMode, setViewModeState] = useState<CrmViewMode>(CRM_DEFAULT_VIEW_MODE);
   const [crmFilters, setCrmFiltersState] = useState<CrmFiltersState>(DEFAULT_CRM_FILTERS);
+  const [draftCount, setDraftCount] = useState<number | undefined>(undefined);
 
   const preferenceScope = useMemo<CrmViewPreferenceScope>(
     () => ({
@@ -147,8 +150,10 @@ export function CrmProvider({
       setCrmFilters,
       setCrmFilter,
       clearCrmFilters,
+      draftCount,
+      setDraftCount,
     }),
-    [isReady, viewMode, setViewMode, crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters]
+    [isReady, viewMode, setViewMode, crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters, draftCount]
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

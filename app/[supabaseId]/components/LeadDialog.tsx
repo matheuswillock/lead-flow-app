@@ -2746,10 +2746,10 @@ export default function LeadDialog({
                       }
                     </DialogDescription>
                     {currentLead && isDraftLead(currentLead) ? (
-                      <div className="mt-3 flex flex-col gap-2 rounded-md bg-muted px-3 py-2">
+                      <div className="mt-3 flex flex-col gap-2 rounded-md border border-border/60 bg-muted/60 px-3 py-2.5">
                         <DraftLeadIndicator />
                         <p className="text-sm text-muted-foreground">
-                          Este lead ainda é um rascunho. Use Salvar para entrar no funil.
+                          Este lead está em rascunho e ainda não aparece no funil. Você pode atualizar os dados como rascunho ou clicar em <span className="font-medium text-foreground">Salvar no funil</span> para ativá-lo.
                         </p>
                       </div>
                     ) : null}
@@ -2993,6 +2993,8 @@ export default function LeadDialog({
                         canMarkNoShow={canMarkNoShow}
                         onMarkNoShow={handleNoShow}
                         isEditMode={!!currentLead}
+                        isDraftMode={Boolean(currentLead && isDraftLead(currentLead))}
+                        saveLabel={currentLead && !isDraftLead(currentLead) ? "Salvar alterações" : "Salvar no funil"}
                         currentProfileId={user.id}
                         currentUserIsSdr={isOperatorSdr}
                         currentUserIsCloser={isCloserOperator}
