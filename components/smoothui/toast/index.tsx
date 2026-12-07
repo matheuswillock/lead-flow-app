@@ -287,6 +287,7 @@ export const ToastTitle = ({ className, ...props }: ToastTitleProps) => (
   <ToastPrimitive.Title
     className={cn("font-medium text-sm leading-5", className)}
     data-slot="toast-title"
+    render={<div />}
     {...props}
   />
 );

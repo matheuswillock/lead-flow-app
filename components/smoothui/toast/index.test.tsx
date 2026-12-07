@@ -24,6 +24,7 @@ describe("SmoothUI Toaster & toast", () => {
     toast.success("Código enviado")
     expect(await screen.findByText("Código enviado")).toBeTruthy()
     expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("heading")).toBeNull()
     expect(screen.getAllByRole("status").every((el) => el.getAttribute("aria-labelledby") === null)).toBe(true)
   })
 
