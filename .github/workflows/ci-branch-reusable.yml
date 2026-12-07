@@ -228,9 +228,8 @@ jobs:
           echo "result=success" >> "$GITHUB_OUTPUT"
 
   e2e:
-    name: E2E (Playwright)
-    # CI Light e E2E usam VMs hospedadas independentes. Eles começam juntos,
-    # e o Quality Gate continua aguardando ambos antes de aprovar a branch.
+    name: E2E (Playwright ${{ matrix.shard }}/4)
+    # CI Light e os 4 shards de E2E usam VMs hospedadas independentes em paralelo.
     needs: validate-branch
     if: >-
       ${{
@@ -239,12 +238,13 @@ jobs:
         (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]'))
       }}
     runs-on: ubuntu-latest
-    # Cada VM tem Docker e porta 55322 próprios, portanto execuções de branches
-    # diferentes podem rodar simultaneamente sem fila global ou colisões.
-    timeout-minutes: 30
-    # Aqui a distinção é a mais crítica dos três: o upload do relatório roda
-    # DEPOIS do teste. Um upload que falha deixa o job vermelho com o E2E tendo
-    # passado, e ler só `needs.e2e.result` reportaria "E2E reprovou".
+    # Cada VM tem Docker e porta 55322 próprios, portanto shards e branches
+    # diferentes rodam simultaneamente sem fila global ou colisões.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     outputs:
       check-result: ${{ steps.resolve-e2e.outputs.result }}
     steps:
@@ -269,6 +269,8 @@ jobs:
         with:
           include-slow: "false"
           asaas-sandbox-api-key: ${{ secrets.ASAAS_SANDBOX_API_KEY }}
+          skip-integration: ${{ matrix.shard != 1 }}
+          playwright-shard: ${{ matrix.shard }}/4
 
       - name: Resolve E2E
         id: resolve-e2e
@@ -278,21 +280,21 @@ jobs:
           outcome="${{ steps.playwright.outcome }}"
           echo "result=${outcome}" >> "$GITHUB_OUTPUT"
           if [[ "$outcome" != "success" ]]; then
-            echo "::error title=E2E failed::The E2E action failed. Check the E2E stage marker above and download the playwright-report artifact."
+            echo "::error title=E2E failed::The E2E action failed on shard ${{ matrix.shard }}/4. Check the E2E stage marker above and download the playwright-report artifact."
             {
-              echo "## E2E result"
+              echo "## E2E result (shard ${{ matrix.shard }}/4)"
               echo "The E2E action finished with outcome: \`$outcome\`."
               echo "The failing stage is reported by the composite action above."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "E2E passed: integration tests, build and Playwright completed successfully."
+          echo "E2E passed (shard ${{ matrix.shard }}/4)."
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 7
@@ -454,7 +456,7 @@ jobs:
           assert_job_check "Typecheck" "$TYPECHECK_RESULT" "$TYPECHECK_CHECK" || failed=1
           # Build é pulado de propósito em rebase pela UI do GitHub.
           assert_job_check "Build" "$BUILD_RESULT" "$BUILD_CHECK" "sim" || failed=1
-          assert_job_check "E2E (Playwright)" "$E2E_RESULT" "$E2E_CHECK" || failed=1
+          assert_job "E2E (Playwright)" "$E2E_RESULT" || failed=1
 
           exit "$failed"
 
