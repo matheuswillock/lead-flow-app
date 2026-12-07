@@ -49,8 +49,9 @@ import { createColumns, PIPELINE_COLUMN_SCREEN_CLASS } from "./PipelineColumns";
 import { useParams } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { DateRange } from "react-day-picker";
-import { X } from "lucide-react";
+import { FilePen, X } from "lucide-react";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
+import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter";
 import { LeadsDateFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsDateFilter";
@@ -79,6 +80,10 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
     errors,
     onlyMeetingsHeld,
     setOnlyMeetingsHeld,
+    onlyDraft,
+    setOnlyDraft,
+    isOnlyDraftActive,
+    draftCount,
     onlyNeedsReschedule,
     setOnlyNeedsReschedule,
     tableColumnVisibility,
@@ -306,6 +311,11 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
             }
             className="h-8 w-[150px] lg:w-[250px]"
           />
+          <DraftsFilterChip
+            active={onlyDraft}
+            count={draftCount}
+            onToggle={setOnlyDraft}
+          />
           {statusColumn && (
             <LeadsStatusFilter
               statusOptions={statusOptions}
@@ -352,6 +362,7 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
               onClick={() => {
                 table.resetColumnFilters();
                 setOnlyMeetingsHeld(false);
+                setOnlyDraft(false);
                 setDateRange(undefined);
               }}
               className="h-8 px-2 lg:px-3"
@@ -361,6 +372,14 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
             </Button>
           )}
         </LeadsFiltersLayout>
+      )}
+      {isOnlyDraftActive && (
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          <FilePen className="size-4 shrink-0 text-foreground" />
+          <span>
+            Exibindo apenas rascunhos fora do funil ({filtered.length}). Clique em uma linha para completar os dados e enviá-la para o funil.
+          </span>
+        </div>
       )}
       <div className="rounded-md border">
         <DndContext

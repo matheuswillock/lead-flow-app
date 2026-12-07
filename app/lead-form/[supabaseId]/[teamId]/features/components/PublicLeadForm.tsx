@@ -586,7 +586,7 @@ function PublicLeadFormReady() {
             </div>
 
             <SaveWithDraftButton
-              className="w-full [&>button:first-child]:flex-1"
+              className="w-full sm:[&>button]:flex-1"
               isLoading={isLoading}
               isSaveDisabled={isSaveDisabled}
               isDraftDisabled={isDraftDisabled}

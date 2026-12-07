@@ -1,9 +1,12 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { FilePen, Mail, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getLeadStatusStageColor } from "@/lib/lead-status";
 import { div as MotionDiv } from "framer-motion/client";
-import { COLUMNS } from "../context/BoardContext";
+import { COLUMNS, formatDate } from "../context/BoardContext";
 import useBoardContext from "../context/BoardHook";
+import { useTimezone } from "@/app/context/TimezoneContext";
+import { DraftLeadIndicator } from "@/app/[supabaseId]/components/DraftLeadIndicator";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { LeadsLoader } from "./LeadsLoader";
 import { LeadsError } from "./LeadsError";
@@ -32,6 +35,8 @@ export default function BoardColumns({
 }: BoardColumnsProps) {
     const {
         filtered,
+        filteredDraftLeads,
+        onlyDraft,
         isLoading,
         errors,
         handleCardMouseDown,
@@ -40,6 +45,7 @@ export default function BoardColumns({
         onDrop,
         onDragOver
     } = useBoardContext();
+    const { tz } = useTimezone();
     const isReadOnlyAccess = useIsReadOnlyAccess();
 
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -122,6 +128,78 @@ export default function BoardColumns({
     if (errors.api) {
         return (
             <LeadsError error={errors.api} />
+        );
+    }
+
+    if (onlyDraft) {
+        return (
+            <div className="flex min-h-0 flex-1 flex-col gap-4">
+                <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                    <FilePen className="size-4 shrink-0 text-foreground" />
+                    <span>
+                        Exibindo rascunhos ({filteredDraftLeads.length}). Clique em um card para completar os dados e enviá-lo para o funil.
+                    </span>
+                </div>
+
+                {filteredDraftLeads.length === 0 ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-card p-10 text-center">
+                        <FilePen className="size-8 text-muted-foreground" />
+                        <p className="text-base font-medium text-foreground">
+                            Nenhum rascunho encontrado
+                        </p>
+                        <p className="max-w-md text-sm text-muted-foreground">
+                            Salve um novo lead como rascunho para retomá-lo aqui antes de enviá-lo ao funil.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="kanban-scrollbar grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-3 overflow-y-auto pb-2 pr-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {filteredDraftLeads.map((lead) => (
+                            <button
+                                key={lead.id}
+                                type="button"
+                                onClick={() => handleCardClick(lead)}
+                                className="flex flex-col gap-2.5 rounded-xl border border-dashed border-border bg-card p-4 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-foreground">
+                                            {lead.name}
+                                        </p>
+                                        {lead.leadCode ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                ID: {lead.leadCode}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <DraftLeadIndicator />
+                                </div>
+
+                                <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                                    {lead.phone ? (
+                                        <span className="flex items-center gap-1.5 truncate">
+                                            <Phone className="size-3.5 shrink-0" />
+                                            {lead.phone}
+                                        </span>
+                                    ) : null}
+                                    {lead.email ? (
+                                        <span className="flex items-center gap-1.5 truncate">
+                                            <Mail className="size-3.5 shrink-0" />
+                                            {lead.email}
+                                        </span>
+                                    ) : null}
+                                    {!lead.phone && !lead.email ? (
+                                        <span>Contato ainda não preenchido</span>
+                                    ) : null}
+                                </div>
+
+                                <p className="text-[11px] text-muted-foreground">
+                                    Atualizado em {formatDate(lead.updatedAt || lead.createdAt, tz)}
+                                </p>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
         );
     }
 

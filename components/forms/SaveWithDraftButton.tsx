@@ -1,14 +1,8 @@
 "use client";
 
-import { ChevronDown, Loader2 } from "lucide-react";
+import { FilePen, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export interface SaveWithDraftButtonProps {
@@ -30,7 +24,7 @@ export function SaveWithDraftButton({
   isDraftDisabled = false,
   showDraftOption = true,
   saveLabel = "Salvar",
-  draftLabel = "Salvar como rascunho",
+  draftLabel = "Salvar rascunho",
   loadingLabel = "Salvando...",
   onSaveFull,
   onSaveDraft,
@@ -43,47 +37,41 @@ export function SaveWithDraftButton({
     return (
       <Button
         type="button"
-        className={className}
+        className={cn("min-h-11 sm:min-h-9", className)}
         disabled={saveDisabled}
         onClick={onSaveFull}
       >
-        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {isLoading && <Loader2 className="animate-spin" data-icon="inline-start" />}
         {isLoading ? loadingLabel : saveLabel}
       </Button>
     );
   }
 
   return (
-    <div className={cn("inline-flex rounded-md", className)}>
+    <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:items-center", className)}>
       <Button
         type="button"
-        className="rounded-r-none"
+        variant="outline"
+        className="min-h-11 sm:min-h-9"
+        disabled={draftDisabled}
+        onClick={onSaveDraft}
+      >
+        {isLoading ? (
+          <Loader2 className="animate-spin" data-icon="inline-start" />
+        ) : (
+          <FilePen data-icon="inline-start" />
+        )}
+        {draftLabel}
+      </Button>
+      <Button
+        type="button"
+        className="min-h-11 sm:min-h-9"
         disabled={saveDisabled}
         onClick={onSaveFull}
       >
-        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {isLoading && <Loader2 className="animate-spin" data-icon="inline-start" />}
         {isLoading ? loadingLabel : saveLabel}
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            className="rounded-l-none border-l border-primary-foreground/20 px-2"
-            disabled={saveDisabled && draftDisabled}
-            aria-label="Mais opções de salvamento"
-          >
-            <ChevronDown />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem disabled={saveDisabled} onClick={onSaveFull}>
-            {saveLabel}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={draftDisabled} onClick={onSaveDraft}>
-            {draftLabel}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   );
 }

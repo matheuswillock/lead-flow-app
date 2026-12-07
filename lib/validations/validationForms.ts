@@ -232,4 +232,16 @@ export const leadFormSchema = z.object({
   referrerPhone: z.string().optional().or(z.literal("")),
 });
 
+export const leadDraftFormSchema = leadFormSchema.extend({
+  phone: z
+    .string()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || value.trim() === "" || (value.length >= 8 && value.length <= 20),
+      "Telefone inválido"
+    ),
+  responsible: z.string().optional().or(z.literal("")),
+});
+
 export type leadFormData = z.infer<typeof leadFormSchema>;

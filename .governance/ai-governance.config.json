@@ -274,7 +274,6 @@
       "app/[supabaseId]/radar/features/services/RadarImportService.ts",
       "app/backoffice/(app)/clients/[masterId]/features/emails/services/BackofficeStudioEmailService.ts",
       "app/backoffice/(app)/extracao-leads/features/services/BackofficeLeadExtractionService.ts",
-      "components/forms/leadForm.tsx",
       "components/forms/referral-dialog.tsx",
       "components/support-request-dialog.tsx",
       "components/task-form-dialog.tsx",

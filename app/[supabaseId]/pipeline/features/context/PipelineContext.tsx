@@ -39,6 +39,7 @@ interface IPipelineProviderProps {
   children: ReactNode;
   pipelineService?: IBoardService;
   externalFilters?: CrmFiltersState;
+  onDraftCountChange?: (count: number) => void;
 }
 
 interface TaskOwner {
@@ -114,6 +115,8 @@ interface IPipelineContextState {
   setOriginFilter: (value: LeadOriginFilterValue | "") => void;
   onlyDraft: boolean;
   setOnlyDraft: (value: boolean) => void;
+  isOnlyDraftActive: boolean;
+  draftCount: number;
   onlyNeedsReschedule: boolean;
   setOnlyNeedsReschedule: (value: boolean) => void;
   allLeads: Lead[]; // Todos os leads em um array flat
@@ -187,6 +190,7 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
   children, 
   pipelineService,
   externalFilters,
+  onDraftCountChange,
 }) => {
   const resolvedPipelineService = useMemo(
     () => pipelineService ?? createBoardService(),
@@ -903,6 +907,18 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
     });
   }, [allLeads, externalFilters, query, assignedUser, onlyMeetingsHeld, onlyTransfer, originFilter, onlyDraft, onlyNeedsReschedule, periodStart, periodEnd, tz]);
 
+  const draftCount = useMemo(
+    () => allLeads.filter((lead) => lead.status === null || lead.status === undefined).length,
+    [allLeads]
+  );
+
+  const isOnlyDraftActive =
+    externalFilters !== undefined ? externalFilters.onlyDraft : onlyDraft;
+
+  useEffect(() => {
+    onDraftCountChange?.(draftCount);
+  }, [draftCount, onDraftCountChange]);
+
   // Extrair lista de responsáveis únicos
   const taskOwners = useMemo(() => {
     return sdrMembers
@@ -926,6 +942,8 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
     setOriginFilter,
     onlyDraft,
     setOnlyDraft,
+    isOnlyDraftActive,
+    draftCount,
     onlyNeedsReschedule,
     setOnlyNeedsReschedule,
     allLeads,
