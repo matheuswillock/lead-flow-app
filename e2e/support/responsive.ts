@@ -52,12 +52,21 @@ async function waitForLayoutSettle(page: Page): Promise<void> {
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    );
+    const pendingAnimations = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === "running" &&
+          animation.effect?.getTiming().iterations !== Infinity,
+      )
+      .map((animation) => animation.finished.catch(() => undefined));
+
+    if (pendingAnimations.length > 0) {
+      await Promise.race([
+        Promise.all(pendingAnimations),
+        new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+      ]);
+    }
   });
 }
 

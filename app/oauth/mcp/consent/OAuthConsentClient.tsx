@@ -295,7 +295,7 @@ export function OAuthConsentClient() {
                             role="option"
                             aria-selected={selected}
                             onClick={() => toggleTeamSelection(team.id)}
-                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                               selected
                                 ? "border-primary bg-primary/10 ring-1 ring-primary/30 shadow-xs"
                                 : "border-border bg-background hover:border-primary/40 hover:bg-muted/40"
