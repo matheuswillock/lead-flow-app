@@ -13,7 +13,12 @@ test.describe("Consentimento OAuth 2.1 do Corretor Studio MCP", () => {
   }) => {
     const teams = Array.from({ length: 20 }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
-      name: i === 0 ? "Time Alfa Corretora" : `Corretora Exemplo ${i + 1}`,
+      name:
+        i === 0
+          ? "Time Alfa Corretora"
+          : i === 1
+            ? "Time Beta Seguros"
+            : `Corretora Exemplo ${i + 1}`,
       role: i === 0 ? "master" : "manager",
     }))
 
@@ -51,7 +56,7 @@ test.describe("Consentimento OAuth 2.1 do Corretor Studio MCP", () => {
 
     // Seleciona dois times e verifica contador + aria-selected
     await page.getByRole("option", { name: /Time Alfa Corretora/i }).click()
-    await page.getByRole("option", { name: /Corretora Exemplo 2/i }).click()
+    await page.getByRole("option", { name: /Time Beta Seguros/i }).click()
 
     await expect(page.getByText("2 selecionados")).toBeVisible()
     await expect(

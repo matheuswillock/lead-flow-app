@@ -295,7 +295,7 @@ export function OAuthConsentClient() {
                             role="option"
                             aria-selected={selected}
                             onClick={() => toggleTeamSelection(team.id)}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                               selected
                                 ? "border-primary bg-primary/10 ring-1 ring-primary/30 shadow-xs"
                                 : "border-border bg-background hover:border-primary/40 hover:bg-muted/40"
@@ -367,7 +367,7 @@ export function OAuthConsentClient() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-10 w-full sm:w-auto"
+            className="min-h-11 w-full sm:w-auto"
             onClick={handleDeny}
             disabled={submitting}
           >
@@ -376,7 +376,7 @@ export function OAuthConsentClient() {
           {!loading && context && context.teams.length > 0 && (
             <Button
               type="button"
-              className="min-h-10 w-full sm:w-auto"
+              className="min-h-11 w-full sm:w-auto"
               onClick={handleAuthorize}
               disabled={submitting || selectedTeamIds.length === 0}
             >
