@@ -3,6 +3,10 @@
 // AccountAccessDecisionService/FeatureAccessService, via a janela de carência
 // (BILLING_GRACE_DAYS, billingGraceWindow.ts).
 
+import { applyGraceRollout } from "./grace-rollout";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Dias de atraso a partir dos quais a conta deixa a carência e entra em modo somente leitura. */
 export const DELINQUENCY_CRM_ONLY_AFTER_DAYS = 5;
 
@@ -42,14 +46,36 @@ export type GraceNoticeInput = {
 };
 
 /**
- * Qual aviso vale hoje para quem está na carência: o do início (dias 0 a 3 de atraso) ou o do
- * último dia (dia 4, antes de virar somente leitura no dia 5). Fora da carência, nenhum.
+ * Fim da carência de quem está `past_due`: vencimento + 5 dias, ao menos até o fim da virada de
+ * 30/11 (`applyGraceRollout`). Mesma conta de `resolveBillingGraceUntil`, que não pode ser
+ * importada aqui (camada de API); os testes travam as duas iguais.
  */
-export function resolveGraceNotice(input: GraceNoticeInput): GraceNotice | null {
+export function resolveGraceEnd(dueDate: Date, now: Date): Date {
+  return applyGraceRollout(new Date(dueDate.getTime() + DELINQUENCY_CRM_ONLY_AFTER_DAYS * DAY_MS), now);
+}
+
+/**
+ * Quantos dias inteiros ainda restam na carência (0 = último dia, últimas 24h). Fora da carência, null.
+ */
+export function resolveGraceRemainingDays(input: GraceNoticeInput): number | null {
   if (input.hasPermanentSubscription === true) return null;
   if (input.subscriptionStatus !== "past_due" || !input.subscriptionNextDueDate) return null;
 
-  const daysLate = daysSince(input.subscriptionNextDueDate, input.now ?? new Date());
-  if (daysLate < 0 || daysLate >= DELINQUENCY_CRM_ONLY_AFTER_DAYS) return null;
-  return daysLate === DELINQUENCY_CRM_ONLY_AFTER_DAYS - 1 ? "grace_last_day" : "grace_started";
+  const now = input.now ?? new Date();
+  if (daysSince(input.subscriptionNextDueDate, now) < 0) return null;
+
+  const remainingMs = resolveGraceEnd(input.subscriptionNextDueDate, now).getTime() - now.getTime();
+  if (remainingMs <= 0) return null;
+  if (remainingMs <= DAY_MS) return 0;
+  return Math.floor(remainingMs / DAY_MS);
+}
+
+/**
+ * Qual aviso vale agora para quem está na carência: o do início/contagem regressiva ou o do
+ * último dia (as últimas 24 horas antes de virar somente leitura). Fora da carência, nenhum.
+ */
+export function resolveGraceNotice(input: GraceNoticeInput): GraceNotice | null {
+  const remainingDays = resolveGraceRemainingDays(input);
+  if (remainingDays === null) return null;
+  return remainingDays === 0 ? "grace_last_day" : "grace_started";
 }

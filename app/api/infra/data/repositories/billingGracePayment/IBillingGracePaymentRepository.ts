@@ -1,5 +1,5 @@
 import type { BillingGracePayment, Prisma } from "@prisma/client"
-import type { RenewalAccount } from "@/app/api/shared/billing/renewalQuote"
+import type { RenewalAccount, RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuote"
 
 export type CreateBillingGracePaymentInput = {
   accountId: string
@@ -14,6 +14,12 @@ export type CreateBillingGracePaymentInput = {
   quoteExpiresAt: Date
   /** Usuários que o master não manteve; saem dos times ao confirmar o pagamento. */
   revokedProfileIds: string[]
+  /** Times que o master desativou na renovação; recebem soft-delete ao confirmar o pagamento. */
+  revokedTeamIds: string[]
+  /** Novos times adicionados na renovação; são criados ao confirmar o pagamento. */
+  addedTeamNames: string[]
+  /** Novos usuários adicionais incluídos na renovação (planos não anuais). */
+  addedUsers: RenewalAddedUserInput[]
   /** Aceite dos documentos legais (ISO), carimbado pela rota de renovação. */
   termsAcceptedAt?: string
   termsVersion?: string

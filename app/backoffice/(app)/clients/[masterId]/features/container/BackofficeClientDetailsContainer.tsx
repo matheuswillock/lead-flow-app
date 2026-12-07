@@ -308,6 +308,7 @@ export function BackofficeClientDetailsContainer() {
   const removeFromTeamInFlight = useRef(false)
   const [memberAccessActionId, setMemberAccessActionId] = useState<string | null>(null)
   const [masterAccessActionId, setMasterAccessActionId] = useState<string | null>(null)
+  const [renewalLinkAction, setRenewalLinkAction] = useState<"email" | "copy" | null>(null)
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [addTeamOpen, setAddTeamOpen] = useState(false)
   const [selectedMemberTeamId, setSelectedMemberTeamId] = useState<string | null>(null)
@@ -588,6 +589,41 @@ export function BackofficeClientDetailsContainer() {
     }
   }
 
+  async function handleSendRenewalLinkEmail() {
+    if (!details || renewalLinkAction) return
+
+    setRenewalLinkAction("email")
+    const toastId = toast.loading("Enviando link de renovação...")
+
+    try {
+      const result = await service.sendRenewalLinkEmail(details.id)
+      toast.success(`Link de renovação enviado para ${result.email}.`, { id: toastId })
+    } catch (error) {
+      console.error("[BackofficeClientDetailsContainer][handleSendRenewalLinkEmail]", error)
+      toastUserError(error, { id: toastId })
+    } finally {
+      setRenewalLinkAction(null)
+    }
+  }
+
+  async function handleCopyRenewalLink() {
+    if (!details || renewalLinkAction) return
+
+    setRenewalLinkAction("copy")
+    const toastId = toast.loading("Gerando link de renovação...")
+
+    try {
+      const result = await service.generateRenewalLink(details.id)
+      await navigator.clipboard.writeText(result.renewalUrl)
+      toast.success("Link de renovação copiado.", { id: toastId })
+    } catch (error) {
+      console.error("[BackofficeClientDetailsContainer][handleCopyRenewalLink]", error)
+      toastUserError(error, { id: toastId })
+    } finally {
+      setRenewalLinkAction(null)
+    }
+  }
+
   async function handleAddMasterToTeam(team: BackofficeClientTeam) {
     if (addingMasterTeamId) return
 
@@ -759,6 +795,30 @@ export function BackofficeClientDetailsContainer() {
                     <KeyRound data-icon="inline-start" />
                     Redefinir senha
                   </Button>
+                ) : null}
+                {details.plan.kind !== "lifetime" ? (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(renewalLinkAction)}
+                      onClick={() => void handleSendRenewalLinkEmail()}
+                      className="shrink-0 max-lg:min-h-11"
+                    >
+                      <Mail data-icon="inline-start" />
+                      Enviar link de renovação
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(renewalLinkAction)}
+                      onClick={() => void handleCopyRenewalLink()}
+                      className="shrink-0 max-lg:min-h-11"
+                    >
+                      <Copy data-icon="inline-start" />
+                      Copiar link de renovação
+                    </Button>
+                  </div>
                 ) : null}
               </div>
             )}

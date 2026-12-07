@@ -72,6 +72,7 @@ export function resolveGraceBanner(
   const until = new Date(decision.billingGraceUntil)
   if (Number.isNaN(until.getTime())) return null
 
-  const untilLabel = GRACE_DATE_FORMAT.format(until)
+  // O último dia de acesso é o dia do último instante da carência (o fim é 00:00 do dia seguinte).
+  const untilLabel = GRACE_DATE_FORMAT.format(new Date(until.getTime() - 1))
   return { untilLabel, isLastDay: untilLabel === GRACE_DATE_FORMAT.format(now) }
 }

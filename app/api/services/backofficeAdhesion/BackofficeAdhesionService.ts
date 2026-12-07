@@ -820,7 +820,12 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       }
     }
 
-    const cardCheckout = await this.resolveCardCheckout()
+    const [cardCheckout, paymentProvider] = await Promise.all([
+      this.resolveCardCheckout(),
+      import("@/app/api/shared/billing/resolveCheckoutProviderBranding").then((m) =>
+        m.resolveCheckoutProviderBranding(),
+      ),
+    ])
     const cardOffered = cardCheckout !== null
     return {
       product: { name: product.name, description: product.description ?? null },
@@ -842,6 +847,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         ...(extraTeamMonthlyPrice != null ? { extraTeamMonthlyPrice } : {}),
       })),
       couponsEnabled: true,
+      paymentProvider,
       cardCheckout,
     }
   }
