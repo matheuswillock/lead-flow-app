@@ -69,6 +69,8 @@ test.describe("Consentimento OAuth 2.1 do Corretor Studio MCP", () => {
     // Filtra times pelo campo SmoothUI FloatInput
     await page.getByLabel("Filtrar times por nome ou perfil").fill("Alfa")
     await expect(page.getByRole("option")).toHaveCount(1)
+    await page.getByRole("button", { name: "Limpar filtro de times" }).click()
+    await expect(page.getByRole("option")).toHaveCount(20)
 
     await runResponsiveChecks(page)
   })

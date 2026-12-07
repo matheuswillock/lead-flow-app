@@ -262,7 +262,7 @@ export function OAuthConsentClient() {
                       type="button"
                       onClick={() => setTeamSearch("")}
                       aria-label="Limpar filtro de times"
-                      className="absolute top-1/2 right-2.5 mt-0.5 -translate-y-1/2 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute top-1/2 right-0 mt-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
