@@ -35,7 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import {
   AlertDialog,

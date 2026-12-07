@@ -1,5 +1,13 @@
+export type BackofficeEventKey =
+  | "purchase_confirmed"
+  | "new_opportunity"
+  | "studio_signup"
+  | "critical_error"
+
 export type BackofficeEventNotifierConfigDto = {
+  id: string | null
   eventKey: string
+  name: string
   isEnabled: boolean
   webhookUrl: string
   hasSigningSecret: boolean
@@ -14,8 +22,20 @@ export type BackofficeEventNotifierVariableDto = {
   example: string
 }
 
+export type BackofficeEventCatalogItemDto = {
+  eventKey: BackofficeEventKey
+  label: string
+  description: string
+  variables: BackofficeEventNotifierVariableDto[]
+  defaultBodyTemplate: string
+  discordBodyTemplate: string
+  slackBodyTemplate: string
+}
+
 export type BackofficeEventNotifierDeliveryDto = {
   id: string
+  configId: string | null
+  configName: string | null
   eventKey: string
   idempotencyKey: string
   saleOrigin: string
@@ -32,6 +52,8 @@ export type BackofficeEventNotifierDeliveryDto = {
 }
 
 export type BackofficeEventNotifierOverviewDto = {
+  events: BackofficeEventCatalogItemDto[]
+  configs: BackofficeEventNotifierConfigDto[]
   config: BackofficeEventNotifierConfigDto
   defaultBodyTemplate: string
   discordBodyTemplate: string
@@ -39,7 +61,19 @@ export type BackofficeEventNotifierOverviewDto = {
   deliveries: BackofficeEventNotifierDeliveryDto[]
 }
 
+export type CreateBackofficeEventNotifierPayload = {
+  eventKey: BackofficeEventKey
+  name: string
+  isEnabled: boolean
+  webhookUrl: string | null
+  bodyTemplate: string
+  signingSecret?: string
+}
+
 export type UpdateBackofficeEventNotifierPayload = {
+  id?: string
+  eventKey?: BackofficeEventKey
+  name?: string
   isEnabled: boolean
   webhookUrl: string | null
   bodyTemplate: string
@@ -48,6 +82,9 @@ export type UpdateBackofficeEventNotifierPayload = {
 }
 
 export type TestBackofficeEventNotifierPayload = {
+  configId?: string
+  eventKey?: BackofficeEventKey
+  configName?: string
   webhookUrl?: string
   bodyTemplate?: string
   signingSecret?: string

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Check, Copy, ExternalLink } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"

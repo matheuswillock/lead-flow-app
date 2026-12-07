@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability";
 import { coerceBillingType, normalizeAvailableBillingTypes } from "@/lib/payment-methods/availability-client";

@@ -117,11 +117,15 @@ jobs:
         uses: ./.github/actions/validate-build-output
 
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright ${{ matrix.shard }}/4)
     if: ${{ github.ref_name == 'develop' && (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]')) }}
     runs-on: ubuntu-latest
-    # VM isolada: E2E pode rodar em paralelo ao CI Light e a outros workflows.
-    timeout-minutes: 30
+    # VM isolada: os 4 shards de E2E rodam em paralelo ao CI Light e a outros workflows.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -139,12 +143,14 @@ jobs:
         with:
           include-slow: "true"
           asaas-sandbox-api-key: ${{ secrets.ASAAS_SANDBOX_API_KEY }}
+          skip-integration: ${{ matrix.shard != 1 }}
+          playwright-shard: ${{ matrix.shard }}/4
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 7

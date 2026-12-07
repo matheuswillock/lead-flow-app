@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { LeadStatusBadge } from "@/components/lead-status-badge";
 import { Loader2, Search } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes";
 import type { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";

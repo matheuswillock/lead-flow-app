@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

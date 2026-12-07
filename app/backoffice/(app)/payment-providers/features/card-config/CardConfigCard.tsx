@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { AlertCircle, CreditCard, Plus, Save, Trash2 } from "lucide-react"
 import {
   AlertDialog,

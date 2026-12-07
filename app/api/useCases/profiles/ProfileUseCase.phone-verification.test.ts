@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test"
 
+mock.module("server-only", () => ({}))
 const logAudit = mock(async () => undefined)
 mock.module("@/app/api/infra/data/repositories/profile/ProfileRepository", () => ({ profileRepository: {} }))
 mock.module("@/app/api/services/audit/AuditLogService", () => ({ auditLogService: { logAudit } }))

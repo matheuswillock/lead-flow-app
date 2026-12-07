@@ -11,7 +11,7 @@ import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/ui/badge";
 import { CopyIcon } from "@/components/ui/copy";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { cn } from "@/lib/utils";

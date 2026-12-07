@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { CheckCircle2, XCircle } from "lucide-react"
 import { API_CLIENT_BASE } from "@/lib/route-map"
+import { toast } from "@/components/smoothui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -55,14 +56,19 @@ export function WhatsAppVerificationPanel({
       })
       const result = await response.json() as { success?: boolean; challengeId?: string; error?: string }
       if (!response.ok || !result.success || !result.challengeId) {
-        setError(result.error || "Não foi possível enviar o código. Confira o número e tente novamente.")
+        const message = result.error || "Não foi possível enviar o código. Confira o número e tente novamente."
+        setError(message)
+        toast.error(message)
         return
       }
       setChallengeId(result.challengeId)
       setChallengePhone(normalizedPhone)
       setCode("")
+      toast.success("Código de verificação enviado para o seu WhatsApp.")
     } catch {
-      setError("Não foi possível enviar o código. Verifique sua conexão e tente novamente.")
+      const message = "Não foi possível enviar o código. Verifique sua conexão e tente novamente."
+      setError(message)
+      toast.error(message)
     } finally {
       setIsRequesting(false)
     }
@@ -80,15 +86,20 @@ export function WhatsAppVerificationPanel({
       })
       const result = await response.json() as { success?: boolean; error?: string }
       if (!response.ok || !result.success) {
-        setError(result.error || "Código inválido ou expirado. Confira e tente novamente.")
+        const message = result.error || "Código inválido ou expirado. Confira e tente novamente."
+        setError(message)
+        toast.error(message)
         return
       }
       setChallengeId(null)
       setChallengePhone(null)
       setCode("")
+      toast.success("WhatsApp verificado com sucesso!")
       onVerified()
     } catch {
-      setError("Não foi possível confirmar o código. Verifique sua conexão e tente novamente.")
+      const message = "Não foi possível confirmar o código. Verifique sua conexão e tente novamente."
+      setError(message)
+      toast.error(message)
     } finally {
       setIsVerifying(false)
     }

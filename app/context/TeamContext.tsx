@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Output } from "@/lib/output";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import type { AccountAccessDecision } from "@/app/api/shared/accountAccessDecision/types";
 import { resolveActiveTeamId } from "@/lib/account/teamAccessDecision";

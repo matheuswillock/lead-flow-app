@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/components/smoothui/toast'
 import { toUserToastMessage } from '@/lib/ui/to-user-toast-message'
 import type { Template, TemplateRankingResult, TemplatesState, TemplateTab } from './TemplatesTypes'
 import { createTemplatesService } from '../services/TemplatesService'

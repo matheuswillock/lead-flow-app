@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 import type { Output } from "@/lib/output";
 import { API_CLIENT_BASE } from "@/lib/route-map";

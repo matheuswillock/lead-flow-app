@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { leadFormData, leadFormSchema } from "@/lib/validations/validationForms";
+import { leadDraftFormSchema, leadFormData, leadFormSchema } from "@/lib/validations/validationForms";
+import { API_CLIENT_BASE } from "@/lib/route-map";
 import { useCallback, useEffect, useRef, useState } from "react";
 import React from "react";
 import { UseFormReturn } from "react-hook-form";
@@ -18,7 +19,7 @@ import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
 import { AttachmentList } from "../ui/attachment-list";
 import { SaveWithDraftButton } from "./SaveWithDraftButton";
 import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, Copy, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { ReferralDialog } from "./referral-dialog";
 import { useIsInView } from "@/hooks/use-is-in-view";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -123,6 +124,8 @@ export interface ILeadFormProps {
     /** Anexos pré-carregados pelo endpoint agregado; evita fetch separado na montagem. */
     initialAttachments?: import("@/components/ui/attachment-list").Attachment[];
     isEditMode?: boolean;
+    isDraftMode?: boolean;
+    saveLabel?: string;
     currentProfileId?: string;
     currentUserIsSdr?: boolean;
     currentUserIsCloser?: boolean;
@@ -163,6 +166,8 @@ export function LeadForm({
     onAttachmentsLoadingChange,
     initialAttachments,
     isEditMode = false,
+    isDraftMode = false,
+    saveLabel,
     currentProfileId,
     currentUserIsSdr = false,
     currentUserIsCloser = false,
@@ -231,6 +236,10 @@ export function LeadForm({
         () => leadFormSchema.safeParse(watchedValues).success,
         [watchedValues]
     );
+    const isDraftSchemaValid = React.useMemo(
+        () => leadDraftFormSchema.safeParse(watchedValues).success,
+        [watchedValues]
+    );
     const hasAssigneeChanges = React.useMemo(() => {
         if (!isEditMode || !initialData) return false;
         return (
@@ -245,7 +254,7 @@ export function LeadForm({
         hasBlockingErrors ||
         isLoading ||
         isUpdating ||
-        (!isSchemaValid && !canSaveAssigneesOnly);
+        !isDraftSchemaValid;
     const isSaveDisabled =
         (!isSchemaValid && !canSaveAssigneesOnly) ||
         hasBlockingErrors ||
@@ -368,7 +377,7 @@ export function LeadForm({
         }
         try {
             const params = new URLSearchParams({ cnpj: cnpjUnmasked.trim() });
-            const res = await fetch(`/api/v1/leads/cnpj-available?${params.toString()}`, {
+            const res = await fetch(`${API_CLIENT_BASE}/leads/cnpj-available?${params.toString()}`, {
                 headers: {
                     "x-supabase-user-id": supabaseId,
                     "x-team-id": activeTeamId,
@@ -415,12 +424,32 @@ export function LeadForm({
     const runSubmit = useCallback(
         (mode: LeadFormSaveMode) => {
             const resolvedMode: LeadFormSaveMode =
-                mode !== "assignees" && !isSchemaValid && canSaveAssigneesOnly
+                mode === "full" && !isSchemaValid && canSaveAssigneesOnly
                     ? "assignees"
                     : mode;
 
             if (resolvedMode === "assignees") {
                 void onSubmit(form.getValues(), "assignees");
+                return;
+            }
+
+            if (resolvedMode === "draft") {
+                const values = form.getValues();
+                const draftCheck = leadDraftFormSchema.safeParse(values);
+                if (!draftCheck.success) {
+                    const firstIssue = draftCheck.error.issues[0];
+                    toast.error(firstIssue?.message || "Preencha pelo menos o nome para salvar como rascunho.");
+                    const firstField = firstIssue?.path?.[0];
+                    if (typeof firstField === "string") {
+                        try {
+                            form.setFocus(firstField as keyof leadFormData);
+                        } catch {
+                            // Ignore focus errors for custom controls.
+                        }
+                    }
+                    return;
+                }
+                void onSubmit(values, "draft");
                 return;
             }
 
@@ -475,15 +504,15 @@ export function LeadForm({
 
     const handleSaveDraft = useCallback(() => {
         if (isDraftDisabled) {
-            if (canSaveAssigneesOnly) {
-                runSubmit("assignees");
-                return;
+            if (!isDraftSchemaValid) {
+                const draftCheck = leadDraftFormSchema.safeParse(form.getValues());
+                const firstIssue = draftCheck.success ? null : draftCheck.error.issues[0];
+                toast.error(firstIssue?.message || "Preencha pelo menos o nome para salvar como rascunho.");
             }
-            void handleInvalidSubmit();
             return;
         }
         runSubmit("draft");
-    }, [canSaveAssigneesOnly, handleInvalidSubmit, isDraftDisabled, runSubmit]);
+    }, [form, isDraftDisabled, isDraftSchemaValid, runSubmit]);
 
     useEffect(() => {
         if (!hasReachedFormEnd) return;
@@ -1176,9 +1205,16 @@ export function LeadForm({
                 />
             </div>
 
-            <div className="sm:col-span-2 flex justify-end gap-2 pt-2 mb-4">
+            {(!isEditMode || isDraftMode) && (
+                <p className="sm:col-span-2 text-xs text-muted-foreground">
+                    Rascunho salva os dados preenchidos fora do funil (apenas o nome é obrigatório). Para enviar ao funil, preencha os campos obrigatórios e clique em{" "}
+                    <span className="font-medium text-foreground">{saveLabel ?? "Salvar no funil"}</span>.
+                </p>
+            )}
+
+            <div className="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 mb-4 sm:flex-row sm:items-center sm:justify-end">
                 <Button 
-                    className="cursor-pointer" 
+                    className="cursor-pointer min-h-11 sm:min-h-9" 
                     type="button" 
                     variant="ghost" 
                     onClick={onCancel}
@@ -1191,7 +1227,8 @@ export function LeadForm({
                     isLoading={isLoading || isUpdating}
                     isSaveDisabled={isSaveDisabled}
                     isDraftDisabled={isDraftDisabled}
-                    showDraftOption={!isEditMode}
+                    showDraftOption={!isEditMode || isDraftMode}
+                    saveLabel={saveLabel}
                     onSaveFull={handleSaveFull}
                     onSaveDraft={handleSaveDraft}
                 />

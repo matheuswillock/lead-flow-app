@@ -1,16 +1,22 @@
 import { randomUUID } from "node:crypto"
-import type { Prisma } from "@prisma/client"
+import type { BackofficeEventNotifierConfig, Prisma } from "@prisma/client"
 import { Output } from "@/lib/output"
 import type { IBackofficeEventNotifierRepository } from "@/app/api/infra/data/repositories/backofficeEventNotifier/IBackofficeEventNotifierRepository"
 import { backofficeEventNotifierRepository } from "@/app/api/infra/data/repositories/backofficeEventNotifier/BackofficeEventNotifierRepository"
-import {
-  BackofficeEventNotifierService,
-} from "@/app/api/services/backofficeEventNotifier/BackofficeEventNotifierService"
+import { BackofficeEventNotifierService } from "@/app/api/services/backofficeEventNotifier/BackofficeEventNotifierService"
 import { WebhookHttpDeliveryService } from "@/app/api/services/teamWebhook/WebhookHttpDeliveryService"
 import {
+  CRITICAL_ERROR_EVENT_KEY,
+  NEW_OPPORTUNITY_EVENT_KEY,
   PURCHASE_CONFIRMED_EVENT_KEY,
+  STUDIO_SIGNUP_EVENT_KEY,
+  type BackofficeEventKey,
+  type BackofficeEventPayloadByKey,
+  type CriticalErrorEventInput,
   type IBackofficeEventNotifierService,
+  type NewOpportunityEventInput,
   type PurchaseConfirmedEventInput,
+  type StudioSignupEventInput,
 } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
 import { assertSafeWebhookTargetUrl } from "@/lib/webhooks/ssrfUrlGuard"
 import {
@@ -19,6 +25,7 @@ import {
   encryptWebhookSigningSecret,
 } from "@/lib/webhooks/webhookSigningSecurity"
 import type {
+  CreateBackofficeEventNotifierConfigUseCaseInput,
   IBackofficeEventNotifierUseCase,
   SendTestBackofficeEventNotifierInput,
   UpdateBackofficeEventNotifierConfigInput,
@@ -70,8 +77,24 @@ function formatDeliveryError(
   return `${base}: ${detail}`
 }
 
+function serializeConfig(config: BackofficeEventNotifierConfig) {
+  return {
+    id: config.id,
+    eventKey: config.eventKey,
+    name: config.name,
+    isEnabled: config.isEnabled,
+    webhookUrl: config.webhookUrl ?? "",
+    hasSigningSecret: Boolean(config.signingSecretCipher),
+    signingSecretPreview: config.signingSecretPreview ?? null,
+    bodyTemplate: config.bodyTemplate,
+    updatedAt: config.updatedAt.toISOString(),
+  }
+}
+
 function serializeDelivery(delivery: {
   id: string
+  configId: string | null
+  configName: string | null
   eventKey: string
   idempotencyKey: string
   saleOrigin: string
@@ -88,6 +111,8 @@ function serializeDelivery(delivery: {
 }) {
   return {
     id: delivery.id,
+    configId: delivery.configId,
+    configName: delivery.configName,
     eventKey: delivery.eventKey,
     idempotencyKey: delivery.idempotencyKey,
     saleOrigin: delivery.saleOrigin,
@@ -112,105 +137,157 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     )
   ) {}
 
-  async getOverview(): Promise<Output> {
+  async getOverview(eventKey?: BackofficeEventKey | null): Promise<Output> {
     try {
-      const [config, deliveries] = await Promise.all([
-        this.repository.findConfigByEventKey(PURCHASE_CONFIRMED_EVENT_KEY),
-        this.repository.listDeliveries(PURCHASE_CONFIRMED_EVENT_KEY, 25),
+      const [allConfigs, deliveries] = await Promise.all([
+        this.repository.listAllConfigs(),
+        this.repository.listDeliveries(eventKey ?? null, 50),
       ])
 
-      return new Output(true, [], [], {
-        config: {
+      const serializedConfigs = allConfigs.map(serializeConfig)
+      const primaryPurchaseConfig =
+        serializedConfigs.find((item) => item.eventKey === PURCHASE_CONFIRMED_EVENT_KEY) ?? {
+          id: null,
           eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
-          isEnabled: config?.isEnabled ?? false,
-          webhookUrl: config?.webhookUrl ?? "",
-          hasSigningSecret: Boolean(config?.signingSecretCipher),
-          signingSecretPreview: config?.signingSecretPreview ?? null,
-          bodyTemplate: config?.bodyTemplate ?? this.service.getDefaultBodyTemplate(),
-          updatedAt: config?.updatedAt.toISOString() ?? null,
-        },
-        defaultBodyTemplate: this.service.getDefaultBodyTemplate(),
-        discordBodyTemplate: this.service.getDiscordBodyTemplate(),
-        variables: this.service.getAvailableVariables(),
+          name: "Webhook principal",
+          isEnabled: false,
+          webhookUrl: "",
+          hasSigningSecret: false,
+          signingSecretPreview: null,
+          bodyTemplate: this.service.getDefaultBodyTemplate(PURCHASE_CONFIRMED_EVENT_KEY),
+          updatedAt: null,
+        }
+
+      return new Output(true, [], [], {
+        events: this.service.getEventCatalog(),
+        configs: serializedConfigs,
+        config: primaryPurchaseConfig,
+        defaultBodyTemplate: this.service.getDefaultBodyTemplate(PURCHASE_CONFIRMED_EVENT_KEY),
+        discordBodyTemplate: this.service.getDiscordBodyTemplate(PURCHASE_CONFIRMED_EVENT_KEY),
+        variables: this.service.getAvailableVariables(PURCHASE_CONFIRMED_EVENT_KEY),
         deliveries: deliveries.map(serializeDelivery),
       })
     } catch (error) {
       console.error("[BackofficeEventNotifierUseCase][getOverview]", error)
-      return new Output(false, [], ["Erro ao carregar configuração do notificador"], null)
+      return new Output(false, [], ["Erro ao carregar configuração da central de notificações"], null)
+    }
+  }
+
+  async createConfig(input: CreateBackofficeEventNotifierConfigUseCaseInput): Promise<Output> {
+    try {
+      const validation = this.validateAndPrepareConfig({
+        eventKey: input.eventKey,
+        name: input.name,
+        isEnabled: input.isEnabled,
+        webhookUrl: input.webhookUrl,
+        bodyTemplate: input.bodyTemplate,
+        signingSecret: input.signingSecret,
+      })
+      if (!validation.ok) {
+        return new Output(false, [], [validation.error], null)
+      }
+
+      const created = await this.repository.createConfig({
+        eventKey: input.eventKey,
+        name: validation.name,
+        isEnabled: input.isEnabled,
+        webhookUrl: validation.normalizedUrl,
+        signingSecretCipher: validation.signingSecretCipher,
+        signingSecretPreview: validation.signingSecretPreview,
+        bodyTemplate: input.bodyTemplate.trim(),
+        updatedByBackofficeUserId: input.updatedByBackofficeUserId,
+      })
+
+      return new Output(true, ["Webhook adicionado à central"], [], serializeConfig(created))
+    } catch (error) {
+      console.error("[BackofficeEventNotifierUseCase][createConfig]", error)
+      return new Output(false, [], ["Erro ao criar webhook da central"], null)
     }
   }
 
   async updateConfig(input: UpdateBackofficeEventNotifierConfigInput): Promise<Output> {
     try {
-      const normalizedUrl = input.webhookUrl?.trim() || null
-      if (input.isEnabled && !normalizedUrl) {
-        return new Output(false, [], ["Informe a URL do webhook para ativar o notificador"], null)
-      }
+      const existing = input.id
+        ? await this.repository.findConfigById(input.id)
+        : await this.repository.findConfigByEventKey(input.eventKey ?? PURCHASE_CONFIRMED_EVENT_KEY)
 
-      if (normalizedUrl) {
-        const guard = assertSafeWebhookTargetUrl(normalizedUrl)
-        if (!guard.ok) {
-          return new Output(false, [], [guard.reason], null)
-        }
-      }
+      const eventKey: BackofficeEventKey =
+        existing && this.service.isSupportedEventKey(existing.eventKey)
+          ? existing.eventKey
+          : input.eventKey ?? PURCHASE_CONFIRMED_EVENT_KEY
 
-      const rendered = this.service.renderBodyTemplate(
-        input.bodyTemplate,
-        this.service.getSamplePayloadInput()
-      )
-      if (!rendered.ok) {
-        return new Output(false, [], [rendered.error], null)
-      }
-
-      let signingSecretCipher: string | null | undefined = undefined
-      let signingSecretPreview: string | null | undefined = undefined
-
-      if (input.clearSigningSecret) {
-        signingSecretCipher = null
-        signingSecretPreview = null
-      } else if (input.signingSecret?.trim()) {
-        const plainSecret = input.signingSecret.trim()
-        const encrypted = encryptWebhookSigningSecret(plainSecret)
-        if (!encrypted) {
-          return new Output(
-            false,
-            [],
-            ["Não foi possível cifrar o segredo de assinatura no ambiente atual"],
-            null
-          )
-        }
-        signingSecretCipher = encrypted
-        signingSecretPreview = buildWebhookSigningSecretPreview(plainSecret)
-      }
-
-      const saved = await this.repository.upsertConfig({
-        eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
+      const validation = this.validateAndPrepareConfig({
+        eventKey,
+        name: input.name ?? existing?.name ?? "Webhook principal",
         isEnabled: input.isEnabled,
-        webhookUrl: normalizedUrl,
-        signingSecretCipher,
-        signingSecretPreview,
+        webhookUrl: input.webhookUrl,
+        bodyTemplate: input.bodyTemplate,
+        signingSecret: input.signingSecret,
+        clearSigningSecret: input.clearSigningSecret,
+      })
+      if (!validation.ok) {
+        return new Output(false, [], [validation.error], null)
+      }
+
+      if (!existing) {
+        const created = await this.repository.createConfig({
+          eventKey,
+          name: validation.name,
+          isEnabled: input.isEnabled,
+          webhookUrl: validation.normalizedUrl,
+          signingSecretCipher: validation.signingSecretCipher,
+          signingSecretPreview: validation.signingSecretPreview,
+          bodyTemplate: input.bodyTemplate.trim(),
+          updatedByBackofficeUserId: input.updatedByBackofficeUserId,
+        })
+        return new Output(true, ["Configuração do notificador salva"], [], serializeConfig(created))
+      }
+
+      const saved = await this.repository.updateConfig({
+        id: existing.id,
+        name: validation.name,
+        isEnabled: input.isEnabled,
+        webhookUrl: validation.normalizedUrl,
+        signingSecretCipher: validation.signingSecretCipher,
+        signingSecretPreview: validation.signingSecretPreview,
         bodyTemplate: input.bodyTemplate.trim(),
         updatedByBackofficeUserId: input.updatedByBackofficeUserId,
       })
 
-      return new Output(true, ["Configuração do notificador salva"], [], {
-        eventKey: saved.eventKey,
-        isEnabled: saved.isEnabled,
-        webhookUrl: saved.webhookUrl ?? "",
-        hasSigningSecret: Boolean(saved.signingSecretCipher),
-        signingSecretPreview: saved.signingSecretPreview ?? null,
-        bodyTemplate: saved.bodyTemplate,
-        updatedAt: saved.updatedAt.toISOString(),
-      })
+      return new Output(true, ["Configuração do notificador salva"], [], serializeConfig(saved))
     } catch (error) {
       console.error("[BackofficeEventNotifierUseCase][updateConfig]", error)
       return new Output(false, [], ["Erro ao salvar configuração do notificador"], null)
     }
   }
 
+  async deleteConfig(id: string): Promise<Output> {
+    try {
+      const existing = await this.repository.findConfigById(id)
+      if (!existing) {
+        return new Output(false, [], ["Webhook não encontrado"], null)
+      }
+      await this.repository.deleteConfig(id)
+      return new Output(true, ["Webhook removido com sucesso"], [], { id })
+    } catch (error) {
+      console.error("[BackofficeEventNotifierUseCase][deleteConfig]", error)
+      return new Output(false, [], ["Erro ao remover webhook"], null)
+    }
+  }
+
   async sendTest(input?: SendTestBackofficeEventNotifierInput): Promise<Output> {
     try {
-      const savedConfig = await this.repository.findConfigByEventKey(PURCHASE_CONFIRMED_EVENT_KEY)
+      const savedConfig = input?.configId
+        ? await this.repository.findConfigById(input.configId)
+        : await this.repository.findConfigByEventKey(input?.eventKey ?? PURCHASE_CONFIRMED_EVENT_KEY)
+
+      const eventKey: BackofficeEventKey =
+        input?.eventKey && this.service.isSupportedEventKey(input.eventKey)
+          ? input.eventKey
+          : savedConfig && this.service.isSupportedEventKey(savedConfig.eventKey)
+            ? savedConfig.eventKey
+            : PURCHASE_CONFIRMED_EVENT_KEY
+
       const targetUrl = (input?.webhookUrl ?? savedConfig?.webhookUrl ?? "").trim()
       if (!targetUrl) {
         return new Output(false, [], ["Configure uma URL de webhook antes de testar"], null)
@@ -221,11 +298,13 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         return new Output(false, [], [guard.reason], null)
       }
 
-      const template = input?.bodyTemplate ?? savedConfig?.bodyTemplate ?? this.service.getDefaultBodyTemplate()
-      const rendered = this.service.renderBodyTemplate(template, {
-        ...this.service.getSamplePayloadInput(),
-        confirmedAt: new Date(),
-      })
+      const template =
+        input?.bodyTemplate ??
+        savedConfig?.bodyTemplate ??
+        this.service.getDefaultBodyTemplate(eventKey)
+
+      const sampleInput = this.buildSampleInputWithNow(eventKey)
+      const rendered = this.service.renderEventBodyTemplate(eventKey, template, sampleInput)
       if (!rendered.ok) {
         return new Output(false, [], [rendered.error], null)
       }
@@ -234,9 +313,13 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         ? input.signingSecret.trim()
         : decryptWebhookSigningSecret(savedConfig?.signingSecretCipher)
 
+      const configName = (input?.configName ?? savedConfig?.name ?? "").trim() || "Teste manual"
+
       const { delivery } = await this.repository.createDeliveryIfAbsent({
-        eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
-        idempotencyKey: `${PURCHASE_CONFIRMED_EVENT_KEY}:test:${randomUUID()}`,
+        configId: savedConfig?.id ?? null,
+        configName,
+        eventKey,
+        idempotencyKey: `${eventKey}:test:${randomUUID()}`,
         saleOrigin: "test",
         targetUrl,
         payload: rendered.payload as Prisma.InputJsonValue,
@@ -281,54 +364,43 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
   }
 
   async notifyPurchaseConfirmed(input: PurchaseConfirmedEventInput): Promise<Output> {
-    try {
-      const config = await this.repository.findConfigByEventKey(PURCHASE_CONFIRMED_EVENT_KEY)
-      if (!config || !config.isEnabled || !config.webhookUrl?.trim()) {
-        return new Output(true, ["Notificador desabilitado ou sem URL"], [], { skipped: true })
-      }
+    return this.dispatchEventToConfigs({
+      eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
+      idempotencySuffix: `${input.saleOrigin}:${input.paymentId}`,
+      originCode: input.saleOrigin,
+      payloadInput: input,
+      emptyMessage: "Notificador desabilitado ou sem URL",
+    })
+  }
 
-      const idempotencyKey = `${PURCHASE_CONFIRMED_EVENT_KEY}:${input.saleOrigin}:${input.paymentId}`
-      const rendered = this.service.renderBodyTemplate(config.bodyTemplate, input)
-      if (!rendered.ok) {
-        console.error("[BackofficeEventNotifierUseCase][notifyPurchaseConfirmed] template inválido", {
-          error: rendered.error,
-          idempotencyKey,
-        })
-        return new Output(false, [], [rendered.error], null)
-      }
+  async notifyNewOpportunity(input: NewOpportunityEventInput): Promise<Output> {
+    return this.dispatchEventToConfigs({
+      eventKey: NEW_OPPORTUNITY_EVENT_KEY,
+      idempotencySuffix: `${input.origin}:${input.leadId}`,
+      originCode: input.origin,
+      payloadInput: input,
+      emptyMessage: "Nenhum webhook ativo para Nova oportunidade",
+    })
+  }
 
-      const { delivery, created } = await this.repository.createDeliveryIfAbsent({
-        eventKey: PURCHASE_CONFIRMED_EVENT_KEY,
-        idempotencyKey,
-        saleOrigin: input.saleOrigin,
-        targetUrl: config.webhookUrl.trim(),
-        payload: rendered.payload as Prisma.InputJsonValue,
-      })
+  async notifyStudioSignup(input: StudioSignupEventInput): Promise<Output> {
+    return this.dispatchEventToConfigs({
+      eventKey: STUDIO_SIGNUP_EVENT_KEY,
+      idempotencySuffix: input.profileId,
+      originCode: input.role,
+      payloadInput: input,
+      emptyMessage: "Nenhum webhook ativo para Novos cadastros",
+    })
+  }
 
-      if (!created && delivery.status === "sent") {
-        return new Output(true, ["Notificação já enviada anteriormente"], [], {
-          deliveryId: delivery.id,
-          deduped: true,
-        })
-      }
-
-      const result = await this.executeDelivery(
-        delivery.id,
-        delivery.targetUrl,
-        delivery.payload,
-        delivery.attemptCount,
-        decryptWebhookSigningSecret(config.signingSecretCipher),
-        delivery.saleOrigin
-      )
-
-      return new Output(result.ok, result.ok ? ["Webhook enviado"] : [], result.ok ? [] : [result.error ?? "Falha no envio"], {
-        deliveryId: delivery.id,
-        statusCode: result.statusCode,
-      })
-    } catch (error) {
-      console.error("[BackofficeEventNotifierUseCase][notifyPurchaseConfirmed]", error)
-      return new Output(false, [], ["Erro ao notificar compra confirmada"], null)
-    }
+  async notifyCriticalError(input: CriticalErrorEventInput): Promise<Output> {
+    return this.dispatchEventToConfigs({
+      eventKey: CRITICAL_ERROR_EVENT_KEY,
+      idempotencySuffix: `${input.category}:${input.referenceId}`,
+      originCode: input.category,
+      payloadInput: input,
+      emptyMessage: "Nenhum webhook ativo para Erros críticos",
+    })
   }
 
   async retryDelivery(deliveryId: string): Promise<Output> {
@@ -341,7 +413,9 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         return new Output(true, ["Entrega já foi concluída"], [], serializeDelivery(delivery))
       }
 
-      const config = await this.repository.findConfigByEventKey(delivery.eventKey)
+      const config = delivery.configId
+        ? await this.repository.findConfigById(delivery.configId)
+        : await this.repository.findConfigByEventKey(delivery.eventKey)
       const signingSecret = decryptWebhookSigningSecret(config?.signingSecretCipher)
       const targetUrl = config?.webhookUrl?.trim() || delivery.targetUrl
 
@@ -369,14 +443,23 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
 
   async dispatchPending(limit = 25): Promise<Output> {
     try {
-      const config = await this.repository.findConfigByEventKey(PURCHASE_CONFIRMED_EVENT_KEY)
-      const signingSecret = decryptWebhookSigningSecret(config?.signingSecretCipher)
       const pending = await this.repository.listPendingDeliveries(limit)
+      const configCache = new Map<string, BackofficeEventNotifierConfig | null>()
 
       let sent = 0
       let failed = 0
 
       for (const delivery of pending) {
+        const cacheKey = delivery.configId ?? `event:${delivery.eventKey}`
+        if (!configCache.has(cacheKey)) {
+          const cfg = delivery.configId
+            ? await this.repository.findConfigById(delivery.configId)
+            : await this.repository.findConfigByEventKey(delivery.eventKey)
+          configCache.set(cacheKey, cfg)
+        }
+        const config = configCache.get(cacheKey) ?? null
+        const signingSecret = decryptWebhookSigningSecret(config?.signingSecretCipher)
+
         const result = await this.executeDelivery(
           delivery.id,
           config?.webhookUrl?.trim() || delivery.targetUrl,
@@ -396,6 +479,176 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     } catch (error) {
       console.error("[BackofficeEventNotifierUseCase][dispatchPending]", error)
       return new Output(false, [], ["Erro ao processar entregas pendentes"], null)
+    }
+  }
+
+  private validateAndPrepareConfig(args: {
+    eventKey: BackofficeEventKey
+    name: string
+    isEnabled: boolean
+    webhookUrl: string | null
+    bodyTemplate: string
+    signingSecret?: string
+    clearSigningSecret?: boolean
+  }):
+    | {
+        ok: true
+        name: string
+        normalizedUrl: string | null
+        signingSecretCipher: string | null | undefined
+        signingSecretPreview: string | null | undefined
+      }
+    | { ok: false; error: string } {
+    const normalizedName = args.name.trim() || "Webhook principal"
+    const normalizedUrl = args.webhookUrl?.trim() || null
+    if (args.isEnabled && !normalizedUrl) {
+      return { ok: false, error: "Informe a URL do webhook para ativar o notificador" }
+    }
+
+    if (normalizedUrl) {
+      const guard = assertSafeWebhookTargetUrl(normalizedUrl)
+      if (!guard.ok) {
+        return { ok: false, error: guard.reason }
+      }
+    }
+
+    const rendered = this.service.renderEventBodyTemplate(
+      args.eventKey,
+      args.bodyTemplate,
+      this.service.getSamplePayloadInput(args.eventKey)
+    )
+    if (!rendered.ok) {
+      return { ok: false, error: rendered.error }
+    }
+
+    let signingSecretCipher: string | null | undefined = undefined
+    let signingSecretPreview: string | null | undefined = undefined
+
+    if (args.clearSigningSecret) {
+      signingSecretCipher = null
+      signingSecretPreview = null
+    } else if (args.signingSecret?.trim()) {
+      const plainSecret = args.signingSecret.trim()
+      const encrypted = encryptWebhookSigningSecret(plainSecret)
+      if (!encrypted) {
+        return {
+          ok: false,
+          error: "Não foi possível cifrar o segredo de assinatura no ambiente atual",
+        }
+      }
+      signingSecretCipher = encrypted
+      signingSecretPreview = buildWebhookSigningSecretPreview(plainSecret)
+    }
+
+    return {
+      ok: true,
+      name: normalizedName,
+      normalizedUrl,
+      signingSecretCipher,
+      signingSecretPreview,
+    }
+  }
+
+  private buildSampleInputWithNow<K extends BackofficeEventKey>(
+    eventKey: K
+  ): BackofficeEventPayloadByKey[K] {
+    const sample = this.service.getSamplePayloadInput(eventKey)
+    const now = new Date()
+    if (eventKey === PURCHASE_CONFIRMED_EVENT_KEY) {
+      return { ...(sample as PurchaseConfirmedEventInput), confirmedAt: now } as BackofficeEventPayloadByKey[K]
+    }
+    if (eventKey === CRITICAL_ERROR_EVENT_KEY) {
+      return { ...(sample as CriticalErrorEventInput), occurredAt: now } as BackofficeEventPayloadByKey[K]
+    }
+    return { ...sample, createdAt: now } as BackofficeEventPayloadByKey[K]
+  }
+
+  private async dispatchEventToConfigs<K extends BackofficeEventKey>(args: {
+    eventKey: K
+    idempotencySuffix: string
+    originCode: string
+    payloadInput: BackofficeEventPayloadByKey[K]
+    emptyMessage: string
+  }): Promise<Output> {
+    try {
+      const configs = await this.repository.listEnabledConfigsByEventKey(args.eventKey)
+      const activeConfigs = configs.filter((cfg) => Boolean(cfg.webhookUrl?.trim()))
+
+      if (activeConfigs.length === 0) {
+        return new Output(true, [args.emptyMessage], [], { skipped: true })
+      }
+
+      const results = await Promise.all(
+        activeConfigs.map(async (config) => {
+          const idempotencyKey = `${args.eventKey}:${config.id}:${args.idempotencySuffix}`
+          const rendered = this.service.renderEventBodyTemplate(
+            args.eventKey,
+            config.bodyTemplate,
+            args.payloadInput
+          )
+          if (!rendered.ok) {
+            console.error("[BackofficeEventNotifierUseCase][dispatchEvent] template inválido", {
+              error: rendered.error,
+              idempotencyKey,
+            })
+            return { ok: false, deliveryId: null, statusCode: null, error: rendered.error, deduped: false }
+          }
+
+          const { delivery, created } = await this.repository.createDeliveryIfAbsent({
+            configId: config.id,
+            configName: config.name,
+            eventKey: args.eventKey,
+            idempotencyKey,
+            saleOrigin: args.originCode,
+            targetUrl: config.webhookUrl!.trim(),
+            payload: rendered.payload as Prisma.InputJsonValue,
+          })
+
+          if (!created && delivery.status === "sent") {
+            return { ok: true, deliveryId: delivery.id, statusCode: delivery.lastStatusCode, error: null, deduped: true }
+          }
+
+          const result = await this.executeDelivery(
+            delivery.id,
+            delivery.targetUrl,
+            delivery.payload,
+            delivery.attemptCount,
+            decryptWebhookSigningSecret(config.signingSecretCipher),
+            delivery.saleOrigin
+          )
+
+          return {
+            ok: result.ok,
+            deliveryId: delivery.id,
+            statusCode: result.statusCode,
+            error: result.error,
+            deduped: false,
+          }
+        })
+      )
+
+      const allOk = results.every((r) => r.ok)
+      const firstResult = results[0]
+      const firstError = results.find((r) => !r.ok)?.error ?? "Falha no envio"
+
+      return new Output(
+        allOk,
+        allOk ? ["Webhook enviado"] : [],
+        allOk ? [] : [firstError],
+        results.length === 1 && firstResult
+          ? {
+              deliveryId: firstResult.deliveryId,
+              statusCode: firstResult.statusCode,
+              ...(firstResult.deduped ? { deduped: true } : {}),
+            }
+          : { deliveries: results }
+      )
+    } catch (error) {
+      console.error("[BackofficeEventNotifierUseCase][dispatchEventToConfigs]", {
+        eventKey: args.eventKey,
+        error,
+      })
+      return new Output(false, [], ["Erro ao notificar evento do backoffice"], null)
     }
   }
 

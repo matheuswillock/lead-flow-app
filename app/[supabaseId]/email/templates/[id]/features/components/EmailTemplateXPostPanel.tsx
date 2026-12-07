@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react"
 import { useParams } from "next/navigation"
 import { AtSign, Copy, Loader2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { Button } from "@/components/ui/button"

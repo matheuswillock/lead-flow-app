@@ -43,7 +43,7 @@ import type { LeadCustomFieldDefinitionDTO } from "@/lib/leadCustomFields/types"
 import { LEAD_FIELD_CATALOG, PORTFOLIO_FIELD_CATALOG, RADAR_SEGMENT_LEAD_STATUSES } from "@/lib/radar/segment-dsl"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useParams } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import type {
   RadarLeadCustomFieldCondition,

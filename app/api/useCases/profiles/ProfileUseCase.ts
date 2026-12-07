@@ -9,6 +9,7 @@ import { createProfileOutput } from "../../v1/profiles/DTO/profileResponseDTO";
 import { createProfileUpdateOutput } from "../../v1/profiles/DTO/profileUpdateResponseDTO";
 import { auditLogService } from "@/app/api/services/audit/AuditLogService";
 import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
+import { invalidateProfileBootstrapCache } from "@/lib/cache/invalidation";
 
 export class RegisterNewUserProfile implements IProfileUseCase {
     constructor(private readonly repo: IProfileRepository = profileRepository) {}
@@ -89,6 +90,20 @@ export class RegisterNewUserProfile implements IProfileUseCase {
                 before: null,
                 after: { profileId: result.profileId, email: typedInput.email, role: typedInput.role || UserRole.manager },
                 metadata: null,
+            });
+
+            const { notifyStudioSignupSafe } = await import(
+                "@/app/api/useCases/backofficeEventNotifier/notifyBackofficeEventSafe"
+            );
+            await notifyStudioSignupSafe({
+                profileId: result.profileId,
+                userName: typedInput.fullname,
+                userEmail: typedInput.email,
+                userPhone: typedInput.phone ?? null,
+                role: String(typedInput.role || UserRole.manager),
+                planName: typedInput.subscriptionPlan ? String(typedInput.subscriptionPlan) : null,
+                subscriptionStatus: typedInput.subscriptionStatus ? String(typedInput.subscriptionStatus) : null,
+                createdAt: new Date(),
             });
 
             return new Output(true, ["Perfil de usuário registrado com sucesso"], [], {
@@ -290,6 +305,8 @@ export class RegisterNewUserProfile implements IProfileUseCase {
                 },
                 metadata: null,
             });
+
+            invalidateProfileBootstrapCache({ supabaseId });
 
             // Usar o novo DTO que retorna apenas email, fullName e phone
             return createProfileUpdateOutput(updatedProfile);

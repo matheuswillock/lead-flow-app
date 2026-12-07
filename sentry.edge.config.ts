@@ -16,9 +16,9 @@ Sentry.init({
   enabled: isSentryEnabled(),
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  tracesSampleRate: 0.1,
 
-  // Enable logs to be sent to Sentry
+  // Enable logs to be sent to Sentry (apenas warn/error para evitar excesso de envelopes)
   enableLogs: true,
 
   // Enable sending user PII (Personally Identifiable Information)
@@ -36,6 +36,6 @@ Sentry.init({
   beforeBreadcrumb: scrubWebhookSecretFromBreadcrumb,
 
   integrations: [
-    Sentry.consoleLoggingIntegration({ levels: ["log", "info", "warn", "error", "debug"] }),
+    Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
   ],
 });

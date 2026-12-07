@@ -77,4 +77,27 @@ describe("BackofficeEventNotifierService", () => {
     expect(payload.embeds.length).toBeGreaterThan(0)
     expect(payload.embeds[0]?.fields.length).toBeGreaterThan(0)
   })
+
+  it("renderiza templates para new_opportunity, studio_signup e critical_error", () => {
+    const opp = service.renderEventBodyTemplate(
+      "new_opportunity",
+      service.getDefaultBodyTemplate("new_opportunity"),
+      service.getSamplePayloadInput("new_opportunity")
+    )
+    expect(opp.ok).toBe(true)
+
+    const signup = service.renderEventBodyTemplate(
+      "studio_signup",
+      service.getDefaultBodyTemplate("studio_signup"),
+      service.getSamplePayloadInput("studio_signup")
+    )
+    expect(signup.ok).toBe(true)
+
+    const err = service.renderEventBodyTemplate(
+      "critical_error",
+      service.getDefaultBodyTemplate("critical_error"),
+      service.getSamplePayloadInput("critical_error")
+    )
+    expect(err.ok).toBe(true)
+  })
 })

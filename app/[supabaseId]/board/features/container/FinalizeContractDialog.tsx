@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { ChevronLeft, Pencil, Plus, Trash2, UploadCloud } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/smoothui/toast';
 import { toUserToastMessage } from '@/lib/ui/to-user-toast-message';
 import { useTimezone } from '@/app/context/TimezoneContext';
 import { useTeamContext } from '@/app/context/TeamContext';

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useMemo, useRef, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { maskCEP, maskPhone } from "@/lib/masks"
 import { CepService } from "@/lib/services/CepService"

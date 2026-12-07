@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react"
 import { Loader2, Lock } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { SelfCheckoutLoadError } from "@/app/checkout/features/components/SelfCheckoutStateMessages"
 import { SelfCheckoutSkeleton } from "@/app/checkout/features/components/SelfCheckoutSkeleton"

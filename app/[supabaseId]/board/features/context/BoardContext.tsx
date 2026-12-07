@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useMemo, useState, useEffect, useRef, useCallback, Dispatch, SetStateAction } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import {
   isAllowedStatusTransitionFromProductGates,
@@ -59,6 +59,7 @@ interface IBoardProviderProps {
   boardService?: IBoardService;
   externalFilters?: CrmFiltersState;
   calendarWindow?: { start: Date; end: Date } | null;
+  onDraftCountChange?: (count: number) => void;
 }
 
 export type LeadCardField = "name" | "entryDate" | "meetingInfo" | "notes" | "id";
@@ -142,6 +143,11 @@ interface IBoardContextState {
   setOnlyTransfer: (value: boolean) => void;
   originFilter: LeadOriginFilterValue | "";
   setOriginFilter: (value: LeadOriginFilterValue | "") => void;
+  onlyDraft: boolean;
+  setOnlyDraft: (value: boolean) => void;
+  draftLeads: Lead[];
+  filteredDraftLeads: Lead[];
+  draftCount: number;
   leadCardDisplay: LeadCardDisplaySettings;
   setLeadCardDisplay: Dispatch<SetStateAction<LeadCardDisplaySettings>>;
   data: Record<ColumnKey, Lead[]>;
@@ -262,6 +268,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
   boardService,
   externalFilters,
   calendarWindow = null,
+  onDraftCountChange,
 }) => {
   const resolvedBoardService = useMemo(
     () => boardService ?? createBoardService(),
@@ -288,6 +295,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
   const [onlyTransfer, setOnlyTransfer] = useState(false);
   const [originFilter, setOriginFilterState] = useState<LeadOriginFilterValue | "">("");
   const [onlyDraft, setOnlyDraft] = useState(false);
+  const [draftLeads, setDraftLeads] = useState<Lead[]>([]);
   const [onlyNeedsReschedule, setOnlyNeedsReschedule] = useState(false);
 
   const setOriginFilter = useCallback((value: LeadOriginFilterValue | "") => {
@@ -538,6 +546,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
             });
             return empty;
           });
+          setDraftLeads([]);
           setErrors({ api: "Acesso negado: função SDR necessária para visualizar leads." });
           if (!accessDeniedShownRef.current) {
             toast.info("Acesso negado: função SDR necessária para visualizar leads.");
@@ -609,8 +618,9 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
             };
           });
 
-          // Organizar leads por status (coluna)
+          // Organizar leads por status (coluna) e separar rascunhos (status === null)
           const leadsGroupedByStatus: Record<ColumnKey, Lead[]> = {} as Record<ColumnKey, Lead[]>;
+          const nextDraftLeads: Lead[] = [];
           
           // Inicializa todas as colunas com arrays vazios
           COLUMNS.forEach(({ key }) => {
@@ -619,13 +629,17 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
           
           // Distribui os leads nas colunas corretas baseado no status
           leadsWithLeadTimeState.forEach((lead: Lead) => {
-            if (!lead.status) return;
+            if (!lead.status) {
+              nextDraftLeads.push(lead);
+              return;
+            }
             if (leadsGroupedByStatus[lead.status]) {
               leadsGroupedByStatus[lead.status].push(lead);
             }
           });
           
           setData(leadsGroupedByStatus);
+          setDraftLeads(nextDraftLeads);
 
           // Se há um lead selecionado, atualizar com os novos dados
           const currentSelected = selectedRef.current;
@@ -830,8 +844,48 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
 
   const patchLead = useCallback((leadId: string, patch: Partial<Lead>) => {
     let reconciledLead: Lead | null = null;
+    let promotedDraftLead: Lead | null = null;
+
+    setDraftLeads((prevDrafts) => {
+      const existingDraft = prevDrafts.find((lead) => lead.id === leadId);
+      if (!existingDraft) return prevDrafts;
+
+      const requestedStatus = patch.status ?? existingDraft.status;
+      if (requestedStatus && COLUMNS.some(({ key }) => key === requestedStatus)) {
+        const toColumn = requestedStatus as ColumnKey;
+        const statusEnteredAt =
+          patch.statusEnteredAt || patch.updatedAt || new Date().toISOString();
+        const leadTimeState = resolveLeadTimeState(
+          toColumn,
+          statusEnteredAt,
+          teamStatusRulesRef.current.leadTimeRules
+        );
+        promotedDraftLead = {
+          ...existingDraft,
+          ...patch,
+          status: toColumn,
+          statusEnteredAt,
+          leadTimeDueAt: leadTimeState.dueAt,
+          isLeadTimeBreached: leadTimeState.isBreached,
+        } as Lead;
+        reconciledLead = promotedDraftLead;
+        return prevDrafts.filter((lead) => lead.id !== leadId);
+      }
+
+      const updatedDraft = { ...existingDraft, ...patch } as Lead;
+      reconciledLead = updatedDraft;
+      return prevDrafts.map((lead) => (lead.id === leadId ? updatedDraft : lead));
+    });
 
     setData((prev) => {
+      if (promotedDraftLead?.status) {
+        const toColumn = promotedDraftLead.status as ColumnKey;
+        return {
+          ...prev,
+          [toColumn]: [promotedDraftLead, ...(prev[toColumn] || []).filter((l) => l.id !== leadId)],
+        };
+      }
+
       let fromColumn: ColumnKey | null = null;
       let currentLead: Lead | null = null;
 
@@ -1563,7 +1617,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
   const updatedStart = externalFilters?.updatedPeriodStart ?? "";
   const updatedEnd = externalFilters?.updatedPeriodEnd ?? "";
 
-  const filtered = useMemo(() => {
+  const { filtered, filteredDraftLeads } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const inQuery = (l: Lead) =>
       leadMatchesSearch(l, q, formatDate(l.createdAt, tz));
@@ -1612,33 +1666,35 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
       const beforeEnd = !scheduledPeriodEnd || meetingDateKey <= scheduledPeriodEnd;
       return afterStart && beforeEnd;
     };
-    
+
+    const matchesCommonFilters = (l: Lead) =>
+      inQuery(l) &&
+      inResponsible(l) &&
+      inCloser(l) &&
+      inMeetingsHeld(l) &&
+      inNeedsReschedule(l) &&
+      inOrigin(l) &&
+      inPeriod(l) &&
+      inUpdatedPeriod(l) &&
+      inScheduledPeriod(l);
+
     const next: Record<ColumnKey, Lead[]> = {} as Record<ColumnKey, Lead[]>;
-    
+
     // Garante que todas as colunas existam no resultado filtrado
     COLUMNS.forEach(({ key }) => {
       const columnData = data[key] || []; // Fallback para array vazio se não existir
       const statusSelected = statusFilter.length === 0 || statusFilter.includes(key);
       next[key] = statusSelected
-        ? columnData.filter(
-            (l) =>
-              inQuery(l) &&
-              inResponsible(l) &&
-              inCloser(l) &&
-              inMeetingsHeld(l) &&
-              inNeedsReschedule(l) &&
-              inOrigin(l) &&
-              inDraft(l) &&
-              inPeriod(l) &&
-              inUpdatedPeriod(l) &&
-              inScheduledPeriod(l)
-          )
+        ? columnData.filter((l) => matchesCommonFilters(l) && inDraft(l))
         : [];
     });
-    
-    return next;
+
+    const nextDrafts = draftLeads.filter((l) => matchesCommonFilters(l));
+
+    return { filtered: next, filteredDraftLeads: nextDrafts };
   }, [
     data,
+    draftLeads,
     query,
     assignedUsers,
     closerFilter,
@@ -1656,6 +1712,12 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
     statusFilter,
     tz,
   ]);
+
+  const draftCount = draftLeads.length;
+
+  useEffect(() => {
+    onDraftCountChange?.(draftCount);
+  }, [draftCount, onDraftCountChange]);
 
   const responsaveis = useMemo(() => {
     return sdrMembers
@@ -1682,6 +1744,10 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
       setOnlyNeedsReschedule,
       onlyTransfer,
       onlyDraft,
+      setOnlyDraft,
+      draftLeads,
+      filteredDraftLeads,
+      draftCount,
       setOnlyTransfer,
       originFilter,
       setOriginFilter,
@@ -1750,6 +1816,9 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
       onlyNeedsReschedule,
       onlyTransfer,
       onlyDraft,
+      draftLeads,
+      filteredDraftLeads,
+      draftCount,
       originFilter,
       setOriginFilter,
       leadCardDisplay,

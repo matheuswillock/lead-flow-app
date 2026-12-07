@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { Copy, Link2, Loader2, Ban, FilePlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
