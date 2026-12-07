@@ -1,23 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { motion, useReducedMotion } from "motion/react";
 import { useId, useRef, useState } from "react";
-
-const EASE_IN_OUT_CUBIC_X1 = 0.4;
-const EASE_IN_OUT_CUBIC_Y1 = 0;
-const EASE_IN_OUT_CUBIC_X2 = 0.2;
-const EASE_IN_OUT_CUBIC_Y2 = 1;
-
-const LABEL_TRANSITION = {
-  duration: 0.28,
-  ease: [
-    EASE_IN_OUT_CUBIC_X1,
-    EASE_IN_OUT_CUBIC_Y1,
-    EASE_IN_OUT_CUBIC_X2,
-    EASE_IN_OUT_CUBIC_Y2,
-  ] as [number, number, number, number], // cubic-bezier tuple
-};
 
 export interface FloatInputProps {
   className?: string;
@@ -50,36 +34,8 @@ export default function FloatInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const isFloating = !!val || isFocused;
-  const shouldReduceMotion = useReducedMotion();
   const reactId = useId();
   const inputId = `float-input-${reactId.replace(/:/g, "")}`;
-
-  const getLabelAnimation = () => {
-    if (shouldReduceMotion) {
-      return {};
-    }
-    if (isFloating) {
-      return {
-        scale: 0.85,
-        y: -24,
-      };
-    }
-    return { scale: 1, y: 0 };
-  };
-
-  const getLabelStyle = () => {
-    if (!shouldReduceMotion) {
-      return {};
-    }
-    if (isFloating) {
-      return {
-        transform: "translateY(-24px) scale(0.85)",
-      };
-    }
-    return {
-      transform: "translateY(0) scale(1)",
-    };
-  };
 
   return (
     <div className={cn("relative flex items-center", className)}>
@@ -113,10 +69,9 @@ export default function FloatInput({
         type="text"
         value={val}
       />
-      <motion.label
-        animate={getLabelAnimation()}
+      <label
         className={cn(
-          "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 rounded-sm border bg-background px-1 transition-colors",
+          "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 rounded-sm border bg-background px-1 transition-[transform,color,border-color] duration-200 ease-out motion-reduce:transition-none",
           isFloating ? "border-primary text-primary" : "border-transparent text-muted-foreground",
           icon ? "left-9" : "left-3",
           labelClassName
@@ -124,12 +79,11 @@ export default function FloatInput({
         htmlFor={inputId}
         style={{
           zIndex: 2,
-          ...getLabelStyle(),
+          transform: isFloating ? "translateY(-24px) scale(0.85)" : "translateY(0) scale(1)",
         }}
-        transition={shouldReduceMotion ? { duration: 0 } : LABEL_TRANSITION}
       >
         {label}
-      </motion.label>
+      </label>
     </div>
   );
 }
