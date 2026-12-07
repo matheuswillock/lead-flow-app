@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { useParams } from "next/navigation"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useUserContext } from "@/app/context/UserContext"

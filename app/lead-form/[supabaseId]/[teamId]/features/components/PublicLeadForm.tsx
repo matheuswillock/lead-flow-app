@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { SaveWithDraftButton } from "@/components/forms/SaveWithDraftButton";
 import { CheckCircle2 } from "lucide-react";
 import Image from "next/image";

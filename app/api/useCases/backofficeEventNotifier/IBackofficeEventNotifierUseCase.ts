@@ -1,26 +1,62 @@
 import type { Output } from "@/lib/output"
-import type { PurchaseConfirmedEventInput } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
+import type {
+  BackofficeEventKey,
+  CriticalErrorEventInput,
+  NewOpportunityEventInput,
+  PurchaseConfirmedEventInput,
+  StudioSignupEventInput,
+} from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
 
-export type UpdateBackofficeEventNotifierConfigInput = {
+export const BACKOFFICE_NOTIFIER_EVENT_KEYS = [
+  "purchase_confirmed",
+  "new_opportunity",
+  "studio_signup",
+  "critical_error",
+] as const
+
+export type { BackofficeEventKey }
+
+export type CreateBackofficeEventNotifierConfigUseCaseInput = {
+  eventKey: BackofficeEventKey
+  name: string
   isEnabled: boolean
   webhookUrl: string | null
   bodyTemplate: string
-  signingSecret?: string | null
+  signingSecret?: string
+  updatedByBackofficeUserId: string | null
+}
+
+export type UpdateBackofficeEventNotifierConfigInput = {
+  id?: string
+  eventKey?: BackofficeEventKey
+  name?: string
+  isEnabled: boolean
+  webhookUrl: string | null
+  bodyTemplate: string
+  signingSecret?: string
   clearSigningSecret?: boolean
   updatedByBackofficeUserId: string | null
 }
 
 export type SendTestBackofficeEventNotifierInput = {
-  webhookUrl?: string | null
-  bodyTemplate?: string | null
-  signingSecret?: string | null
+  configId?: string
+  eventKey?: BackofficeEventKey
+  configName?: string
+  webhookUrl?: string
+  bodyTemplate?: string
+  signingSecret?: string
 }
 
 export interface IBackofficeEventNotifierUseCase {
-  getOverview(): Promise<Output>
+  getOverview(eventKey?: BackofficeEventKey | null): Promise<Output>
+  createConfig(input: CreateBackofficeEventNotifierConfigUseCaseInput): Promise<Output>
   updateConfig(input: UpdateBackofficeEventNotifierConfigInput): Promise<Output>
+  deleteConfig(id: string): Promise<Output>
   sendTest(input?: SendTestBackofficeEventNotifierInput): Promise<Output>
   notifyPurchaseConfirmed(input: PurchaseConfirmedEventInput): Promise<Output>
+  notifyNewOpportunity(input: NewOpportunityEventInput): Promise<Output>
+  notifyStudioSignup(input: StudioSignupEventInput): Promise<Output>
+  notifyCriticalError(input: CriticalErrorEventInput): Promise<Output>
   retryDelivery(deliveryId: string): Promise<Output>
   dispatchPending(limit?: number): Promise<Output>
 }

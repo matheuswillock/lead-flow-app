@@ -24,7 +24,7 @@ import { useLeads } from "@/hooks/useLeads";
 import { useLeadDetails } from "@/hooks/useLeadDetails";
 import { CreateLeadRequest } from "@/app/api/v1/leads/DTO/requestToCreateLead";
 import { UpdateLeadRequest } from "@/app/api/v1/leads/DTO/requestToUpdateLead";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/ui/button";
 import { ArrowRightLeft, CheckCircle, ClipboardList, Copy, Mail, MessageCircle, MessageSquare, Phone, Smile, X } from "lucide-react";

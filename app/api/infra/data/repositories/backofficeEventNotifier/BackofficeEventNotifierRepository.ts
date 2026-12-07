@@ -1,26 +1,58 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import type {
+  CreateBackofficeEventNotifierConfigInput,
   CreateBackofficeEventNotifierDeliveryInput,
   IBackofficeEventNotifierRepository,
   MarkDeliveryAttemptResultInput,
-  UpsertBackofficeEventNotifierConfigInput,
+  UpdateBackofficeEventNotifierConfigRecordInput,
 } from "./IBackofficeEventNotifierRepository"
 
 const PROCESSING_LEASE_MS = 5 * 60_000
 
 export class BackofficeEventNotifierRepository implements IBackofficeEventNotifierRepository {
-  async findConfigByEventKey(eventKey: string) {
+  async findConfigById(id: string) {
     return prisma.backofficeEventNotifierConfig.findUnique({
-      where: { eventKey },
+      where: { id },
     })
   }
 
-  async upsertConfig(input: UpsertBackofficeEventNotifierConfigInput) {
-    return prisma.backofficeEventNotifierConfig.upsert({
-      where: { eventKey: input.eventKey },
-      create: {
+  async findConfigByEventKey(eventKey: string) {
+    return prisma.backofficeEventNotifierConfig.findFirst({
+      where: { eventKey },
+      orderBy: { createdAt: "asc" },
+    })
+  }
+
+  async listConfigsByEventKey(eventKey: string) {
+    return prisma.backofficeEventNotifierConfig.findMany({
+      where: { eventKey },
+      orderBy: { createdAt: "asc" },
+    })
+  }
+
+  async listEnabledConfigsByEventKey(eventKey: string) {
+    return prisma.backofficeEventNotifierConfig.findMany({
+      where: {
+        eventKey,
+        isEnabled: true,
+        webhookUrl: { not: null },
+      },
+      orderBy: { createdAt: "asc" },
+    })
+  }
+
+  async listAllConfigs() {
+    return prisma.backofficeEventNotifierConfig.findMany({
+      orderBy: [{ eventKey: "asc" }, { createdAt: "asc" }],
+    })
+  }
+
+  async createConfig(input: CreateBackofficeEventNotifierConfigInput) {
+    return prisma.backofficeEventNotifierConfig.create({
+      data: {
         eventKey: input.eventKey,
+        name: input.name,
         isEnabled: input.isEnabled,
         webhookUrl: input.webhookUrl,
         signingSecretCipher: input.signingSecretCipher ?? null,
@@ -28,7 +60,14 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
         bodyTemplate: input.bodyTemplate,
         updatedByBackofficeUserId: input.updatedByBackofficeUserId,
       },
-      update: {
+    })
+  }
+
+  async updateConfig(input: UpdateBackofficeEventNotifierConfigRecordInput) {
+    return prisma.backofficeEventNotifierConfig.update({
+      where: { id: input.id },
+      data: {
+        name: input.name,
         isEnabled: input.isEnabled,
         webhookUrl: input.webhookUrl,
         ...(input.signingSecretCipher !== undefined
@@ -40,6 +79,12 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
         bodyTemplate: input.bodyTemplate,
         updatedByBackofficeUserId: input.updatedByBackofficeUserId,
       },
+    })
+  }
+
+  async deleteConfig(id: string) {
+    await prisma.backofficeEventNotifierConfig.delete({
+      where: { id },
     })
   }
 
@@ -59,6 +104,8 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
     try {
       const delivery = await prisma.backofficeEventNotifierDelivery.create({
         data: {
+          configId: input.configId ?? null,
+          configName: input.configName ?? null,
           eventKey: input.eventKey,
           idempotencyKey: input.idempotencyKey,
           saleOrigin: input.saleOrigin,
@@ -114,9 +161,9 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
     })
   }
 
-  async listDeliveries(eventKey: string, limit: number) {
+  async listDeliveries(eventKey: string | null, limit: number) {
     return prisma.backofficeEventNotifierDelivery.findMany({
-      where: { eventKey },
+      where: eventKey ? { eventKey } : undefined,
       orderBy: { createdAt: "desc" },
       take: limit,
     })

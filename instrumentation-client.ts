@@ -10,23 +10,17 @@ if (sentryEnabled) {
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
-    // Amostragem de traces reduzida: 100% gerava volume alto de envelopes
-    // (e 429 no túnel /monitoring) sem ganho proporcional de sinal.
-    tracesSampleRate: 0.1,
+    // Amostragem reduzida para evitar burst e 429 no túnel /monitoring.
+    tracesSampleRate: 0.05,
 
-    replaysSessionSampleRate: 0.05,
-    replaysOnErrorSampleRate: 1.0,
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: 0.25,
 
-    enableLogs: true,
+    enableLogs: false,
     sendDefaultPii: true,
-
-    integrations: [
-      // Apenas warn/error: log/info/debug geravam ruído e tráfego constante.
-      Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
-    ],
   });
 
-  // Replay carregado de forma lazy para tirar ~90KB do bundle inicial.
+  // Replay carregado de forma lazy apenas para erros (replaysOnErrorSampleRate).
   void Sentry.lazyLoadIntegration("replayIntegration")
     .then((replayIntegration) => {
       Sentry.addIntegration(replayIntegration());

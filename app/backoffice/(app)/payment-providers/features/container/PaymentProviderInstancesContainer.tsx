@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useEffect, useMemo, useState } from "react"
 import { Check, CreditCard, KeyRound, Pencil, ShieldCheck, X } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"

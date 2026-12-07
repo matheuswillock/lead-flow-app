@@ -13,7 +13,7 @@ import {
   AttachmentTrigger,
 } from "@/components/ui/attachment";
 import { Upload, X, FileIcon, Image as ImageIcon, File as FileTextIcon, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";

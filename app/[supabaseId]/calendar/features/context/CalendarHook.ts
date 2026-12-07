@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useParams } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import useBoardContext from "@/app/[supabaseId]/board/features/context/BoardHook"
 import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
 import { useTeamContext } from "@/app/context/TeamContext"

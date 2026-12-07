@@ -60,6 +60,9 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
   test.afterAll(async () => {
     const prisma = getPrisma()
+    await prisma.backofficeEventNotifierDelivery
+      .deleteMany({ where: { eventKey: "purchase_confirmed" } })
+      .catch(() => null)
     await prisma.backofficeEventNotifierConfig
       .deleteMany({ where: { eventKey: "purchase_confirmed" } })
       .catch(() => null)
@@ -77,7 +80,7 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
     const newsClose = page.getByRole("button", { name: "Close" })
     const promptDismiss = page.getByRole("button", { name: "Agora não" })
-    const heading = page.getByRole("heading", { name: "Notificador de compras confirmadas" })
+    const heading = page.getByRole("heading", { name: "Central de notificações" })
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       if (await heading.isVisible().catch(() => false)) break
@@ -94,7 +97,7 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
     await expect(heading).toBeVisible()
 
-    const enableSwitch = page.getByRole("switch", { name: "Ativar disparo para compra confirmada" })
+    const enableSwitch = page.getByRole("switch", { name: "Ativar disparo do webhook" })
     if ((await enableSwitch.getAttribute("aria-checked")) !== "true") {
       await enableSwitch.click()
     }
@@ -120,6 +123,55 @@ test.describe("backoffice notificador de compras confirmadas", () => {
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.screenshot({ path: "test-results/notificacoes-vendas-desktop.png", fullPage: true })
+
+    const prisma = getPrisma()
+    const savedConfig = await prisma.backofficeEventNotifierConfig.findFirst({
+      where: { eventKey: "purchase_confirmed" },
+      select: { id: true, name: true },
+    })
+    await prisma.backofficeEventNotifierDelivery.createMany({
+      data: [
+        {
+          configId: savedConfig?.id ?? null,
+          configName: savedConfig?.name ?? "Webhook principal",
+          eventKey: "purchase_confirmed",
+          idempotencyKey: `e2e-log-400-${randomUUID()}`,
+          saleOrigin: "self_checkout",
+          status: "failed",
+          targetUrl: webhookUrl,
+          payload: {
+            event: "purchase.confirmed",
+            buyerName: "Maria Silva",
+            planName: "Corretor Studio Pro",
+          },
+          attemptCount: 1,
+          lastStatusCode: 400,
+          lastResponseBody: '{"message":"Cannot send an empty message","code":50006}',
+          lastError: "HTTP 400: Cannot send an empty message",
+        },
+        {
+          configId: savedConfig?.id ?? null,
+          configName: savedConfig?.name ?? "Webhook principal",
+          eventKey: "purchase_confirmed",
+          idempotencyKey: `e2e-log-204-${randomUUID()}`,
+          saleOrigin: "test",
+          status: "sent",
+          targetUrl: webhookUrl,
+          payload: {
+            content: "Compra confirmada (Self-checkout): **Maria Silva** — Corretor Studio Pro (R$ 297,00)",
+          },
+          attemptCount: 1,
+          lastStatusCode: 204,
+          lastResponseBody: "",
+          sentAt: new Date(),
+        },
+      ],
+    })
+
+    await page.getByRole("button", { name: "Atualizar logs" }).click()
+    await expect(page.getByText("Conteúdo da requisição")).toBeVisible({ timeout: 10000 })
+    await page.getByText("Logs de Webhook").scrollIntoViewIfNeeded()
+    await page.screenshot({ path: "test-results/notificacoes-vendas-logs-desktop.png" })
 
     await page.reload()
     await expect(heading).toBeVisible({ timeout: 10000 })

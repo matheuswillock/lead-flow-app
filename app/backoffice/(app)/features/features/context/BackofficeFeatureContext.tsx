@@ -9,7 +9,7 @@ import {
   applyBetaEnabledChange,
   isChargeDuringBetaSaveBlocked,
 } from "../utils/backofficeFeatureForm"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 

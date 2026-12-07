@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { PublicLeadFormProvider } from "./features/context/PublicLeadFormContext";
 import { PublicLeadFormContainer } from "./features/container/PublicLeadFormContainer";
-import { Toaster } from "@/components/ui/sonner";
 import Loading from "./loading";
 
 interface PageProps {
@@ -12,13 +11,10 @@ export default async function PublicLeadFormPage({ params }: PageProps) {
   const { supabaseId, teamId } = await params;
 
   return (
-    <>
-      <Toaster position="top-center" richColors />
-      <Suspense fallback={<Loading />}>
-        <PublicLeadFormProvider teamId={teamId} legacySupabaseId={supabaseId}>
-          <PublicLeadFormContainer />
-        </PublicLeadFormProvider>
-      </Suspense>
-    </>
+    <Suspense fallback={<Loading />}>
+      <PublicLeadFormProvider teamId={teamId} legacySupabaseId={supabaseId}>
+        <PublicLeadFormContainer />
+      </PublicLeadFormProvider>
+    </Suspense>
   );
 }

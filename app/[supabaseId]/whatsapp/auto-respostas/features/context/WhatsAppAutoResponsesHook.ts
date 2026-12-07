@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/components/smoothui/toast'
 import { toastUserError } from '@/lib/ui/to-user-toast-message'
 import { useTeamContext } from '@/app/context/TeamContext'
 import { whatsAppAutoResponsesService } from '../services/WhatsAppAutoResponsesService'

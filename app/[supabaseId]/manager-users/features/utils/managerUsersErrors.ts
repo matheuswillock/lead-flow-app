@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
 export type ManagerUsersOperation =
@@ -234,7 +234,7 @@ export const notifyManagerUsersError = ({
   const mappedMessage = matchErrorMessage(rawMessage) || OPERATION_FALLBACK[operation];
 
   if (toastId !== undefined) {
-    toast.error(mappedMessage, { id: toastId });
+    toast.error(mappedMessage, { id: String(toastId) });
   } else {
     toast.error(mappedMessage);
   }

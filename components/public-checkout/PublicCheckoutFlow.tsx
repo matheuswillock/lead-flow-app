@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { AlertTriangle, Loader2, Lock } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook"
 import { ForceLightDocument } from "@/app/forms/[publicId]/features/components/ForceLightDocument"

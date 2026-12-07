@@ -8,7 +8,7 @@ import {
   useState,
 } from "react"
 import type { ReactNode } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 import type { IBackofficeWhatsAppInstancesService } from "../services/IBackofficeWhatsAppInstancesService"

@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useMemo, useState, useEffect, useRef, useCallback } from "react";
 import type { VisibilityState } from "@tanstack/react-table";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { Lead, ColumnKey } from "./PipelineTypes";
 import { createBoardService } from "@/app/[supabaseId]/board/features/services/BoardService";
 import { IBoardService } from "@/app/[supabaseId]/board/features/services/IBoardServices";
@@ -500,7 +500,6 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
         if (result.isValid && result.result) {
           const leadsPayload = result.result as { leads: Lead[]; total: number } | Lead[];
           const fetchedLeads: Lead[] = Array.isArray(leadsPayload) ? leadsPayload : leadsPayload.leads;
-          console.info('[PipelineContext] Leads fetched from API:', fetchedLeads.length, 'leads');
           lastLeadsLoadKeyRef.current = loadKey;
           const leadsWithLeadTimeState = fetchedLeads.map((lead: Lead) => {
             if (!lead.status) {

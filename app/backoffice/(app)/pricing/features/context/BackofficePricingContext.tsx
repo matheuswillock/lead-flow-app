@@ -14,7 +14,7 @@ import type {
   InstallmentSplitMode,
 } from "./BackofficePricingTypes"
 import { BILLING_CYCLE_META, EMPTY_PRODUCT_FORM, groupSchedule, isCycleRuleConfigured } from "./BackofficePricingTypes"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 
 interface PricingContextValue {

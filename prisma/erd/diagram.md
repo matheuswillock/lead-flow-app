@@ -5593,6 +5593,7 @@ failed failed
   "backoffice_event_notifier_configs" {
     String id "🗝️"
     String event_key 
+    String name 
     Boolean is_enabled 
     String webhook_url "❓"
     String signing_secret_cipher "❓"
@@ -5606,6 +5607,8 @@ failed failed
 
   "backoffice_event_notifier_deliveries" {
     String id "🗝️"
+    String config_id "❓"
+    String config_name "❓"
     String event_key 
     String idempotency_key 
     String sale_origin 
@@ -6297,4 +6300,5 @@ failed failed
     "corretor_studio_lead_document_request_items" }o--|o corretor_studio_lead_attachments : "attachment"
     "backoffice_coupons" |o--|| "BackofficeCouponDiscountType" : "enum:discountType"
     "backoffice_event_notifier_deliveries" |o--|| "BackofficeEventNotifierDeliveryStatus" : "enum:status"
+    "backoffice_event_notifier_deliveries" }o--|o backoffice_event_notifier_configs : "config"
 ```

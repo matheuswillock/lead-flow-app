@@ -1,11 +1,10 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { BellRing, RotateCcw, Save, Send, ShieldAlert } from "lucide-react"
+import { BellRing, Plus, RotateCcw, Save, Send, ShieldAlert, Trash2 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -15,7 +14,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 import { EventNotifierDeliveriesCard } from "../components/EventNotifierDeliveriesCard"
 import { useBackofficeEventNotifier } from "../context/BackofficeEventNotifierHook"
+import type {
+  BackofficeEventCatalogItemDto,
+  BackofficeEventKey,
+  BackofficeEventNotifierConfigDto,
+} from "../context/BackofficeEventNotifierTypes"
 import { renderTemplatePreview } from "../utils/renderTemplatePreview"
+
+const NEW_DRAFT_ID = "__new__"
 
 function isDiscordWebhookUrl(url: string): boolean {
   return /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\//i.test(url.trim())
@@ -39,48 +45,118 @@ export function BackofficeEventNotifierContainer() {
     isRefreshing,
     error,
     isSaving,
+    isDeleting,
     isTesting,
     retryingId,
     overview,
-    variables,
+    events,
+    configs,
     deliveries,
     refresh,
+    createConfig,
     saveConfig,
+    deleteConfig,
     sendTest,
     retryDelivery,
   } = useBackofficeEventNotifier()
 
   const canEdit = user?.fullAccess ?? false
 
+  const [selectedEventKey, setSelectedEventKey] = useState<BackofficeEventKey>("purchase_confirmed")
+  const [selectedConfigId, setSelectedConfigId] = useState<string | null>(null)
+  const [configName, setConfigName] = useState("Webhook principal")
   const [isEnabled, setIsEnabled] = useState(false)
   const [webhookUrl, setWebhookUrl] = useState("")
   const [bodyTemplate, setBodyTemplate] = useState("")
   const [signingSecret, setSigningSecret] = useState("")
   const [clearSigningSecret, setClearSigningSecret] = useState(false)
-  const syncedUpdatedAtRef = useRef<string | null | undefined>(undefined)
+
+  const syncedKeyRef = useRef<string>("")
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
+  const selectedEvent: BackofficeEventCatalogItemDto | null = useMemo(() => {
+    if (events.length === 0) return null
+    return events.find((item) => item.eventKey === selectedEventKey) ?? events[0] ?? null
+  }, [events, selectedEventKey])
+
+  const eventConfigs = useMemo(
+    () => configs.filter((item) => item.eventKey === selectedEventKey),
+    [configs, selectedEventKey]
+  )
+
+  const activeConfig: BackofficeEventNotifierConfigDto | null = useMemo(() => {
+    if (selectedConfigId === NEW_DRAFT_ID) return null
+    if (selectedConfigId) {
+      const found = eventConfigs.find((item) => item.id === selectedConfigId)
+      if (found) return found
+    }
+    return eventConfigs[0] ?? null
+  }, [eventConfigs, selectedConfigId])
+
   useEffect(() => {
-    if (!overview) return
-    const versionKey = `${overview.config.updatedAt ?? "initial"}:${overview.config.webhookUrl}`
-    if (syncedUpdatedAtRef.current === versionKey) return
-    syncedUpdatedAtRef.current = versionKey
-    setIsEnabled(overview.config.isEnabled)
-    setWebhookUrl(overview.config.webhookUrl)
-    setBodyTemplate(overview.config.bodyTemplate)
+    if (!overview || !selectedEvent) return
+
+    if (selectedConfigId === NEW_DRAFT_ID) {
+      const draftVersion = `new:${selectedEvent.eventKey}`
+      if (syncedKeyRef.current === draftVersion) return
+      syncedKeyRef.current = draftVersion
+      setConfigName(`Webhook ${eventConfigs.length + 1}`)
+      setIsEnabled(true)
+      setWebhookUrl("")
+      setBodyTemplate(selectedEvent.defaultBodyTemplate)
+      setSigningSecret("")
+      setClearSigningSecret(false)
+      return
+    }
+
+    if (activeConfig) {
+      const versionKey = `${activeConfig.id ?? "legacy"}:${activeConfig.updatedAt ?? "initial"}:${activeConfig.webhookUrl}`
+      if (syncedKeyRef.current === versionKey) return
+      syncedKeyRef.current = versionKey
+      setSelectedConfigId(activeConfig.id)
+      setConfigName(activeConfig.name || "Webhook principal")
+      setIsEnabled(activeConfig.isEnabled)
+      setWebhookUrl(activeConfig.webhookUrl)
+      setBodyTemplate(activeConfig.bodyTemplate)
+      setSigningSecret("")
+      setClearSigningSecret(false)
+      return
+    }
+
+    const emptyVersion = `empty:${selectedEvent.eventKey}`
+    if (syncedKeyRef.current === emptyVersion) return
+    syncedKeyRef.current = emptyVersion
+    setSelectedConfigId(null)
+    setConfigName("Webhook principal")
+    setIsEnabled(false)
+    setWebhookUrl("")
+    setBodyTemplate(selectedEvent.defaultBodyTemplate)
     setSigningSecret("")
     setClearSigningSecret(false)
-  }, [overview])
+  }, [overview, selectedEvent, activeConfig, selectedConfigId, eventConfigs.length])
+
+  const activeVariables = selectedEvent?.variables ?? overview?.variables ?? []
 
   const preview = useMemo(
-    () => renderTemplatePreview(bodyTemplate, variables),
-    [bodyTemplate, variables]
+    () => renderTemplatePreview(bodyTemplate, activeVariables),
+    [bodyTemplate, activeVariables]
   )
 
   const showDiscordPayloadWarning = useMemo(() => {
     if (!isDiscordWebhookUrl(webhookUrl) || !preview.ok) return false
     return !hasDiscordMessagePayload(preview.formatted)
   }, [webhookUrl, preview])
+
+  function handleSelectEvent(eventKey: BackofficeEventKey) {
+    setSelectedEventKey(eventKey)
+    setSelectedConfigId(null)
+    syncedKeyRef.current = ""
+  }
+
+  function handleSelectConfig(configId: string | null) {
+    setSelectedConfigId(configId)
+    syncedKeyRef.current = ""
+  }
 
   function handleInsertVariable(key: string) {
     const token = `{{${key}}}`
@@ -102,22 +178,53 @@ export function BackofficeEventNotifierContainer() {
 
   async function handleSave() {
     if (!canEdit) return
-    const ok = await saveConfig({
-      isEnabled,
-      webhookUrl: webhookUrl.trim() || null,
-      bodyTemplate,
-      ...(signingSecret.trim() ? { signingSecret: signingSecret.trim() } : {}),
-      ...(clearSigningSecret ? { clearSigningSecret: true } : {}),
-    })
-    if (ok) {
+    const trimmedUrl = webhookUrl.trim() || null
+    const trimmedSecret = signingSecret.trim() || undefined
+
+    const saved =
+      selectedConfigId === NEW_DRAFT_ID
+        ? await createConfig({
+            eventKey: selectedEventKey,
+            name: configName.trim() || "Webhook principal",
+            isEnabled,
+            webhookUrl: trimmedUrl,
+            bodyTemplate,
+            ...(trimmedSecret ? { signingSecret: trimmedSecret } : {}),
+          })
+        : await saveConfig({
+            ...(activeConfig?.id ? { id: activeConfig.id } : {}),
+            eventKey: selectedEventKey,
+            name: configName.trim() || "Webhook principal",
+            isEnabled,
+            webhookUrl: trimmedUrl,
+            bodyTemplate,
+            ...(trimmedSecret ? { signingSecret: trimmedSecret } : {}),
+            ...(clearSigningSecret ? { clearSigningSecret: true } : {}),
+          })
+
+    if (saved) {
+      syncedKeyRef.current = ""
+      setSelectedConfigId(saved.id)
       setSigningSecret("")
       setClearSigningSecret(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!canEdit || !activeConfig?.id) return
+    const ok = await deleteConfig(activeConfig.id)
+    if (ok) {
+      syncedKeyRef.current = ""
+      setSelectedConfigId(null)
     }
   }
 
   async function handleTest() {
     if (!canEdit) return
     await sendTest({
+      ...(activeConfig?.id ? { configId: activeConfig.id } : {}),
+      eventKey: selectedEventKey,
+      configName: configName.trim() || undefined,
       webhookUrl: webhookUrl.trim() || undefined,
       bodyTemplate,
       ...(signingSecret.trim() ? { signingSecret: signingSecret.trim() } : {}),
@@ -139,7 +246,7 @@ export function BackofficeEventNotifierContainer() {
       <div className="p-4">
         <Alert variant="destructive">
           <ShieldAlert className="size-4" />
-          <AlertTitle>Erro ao carregar notificador</AlertTitle>
+          <AlertTitle>Erro ao carregar central de notificações</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       </div>
@@ -152,15 +259,13 @@ export function BackofficeEventNotifierContainer() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <BellRing className="size-5 text-primary" />
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Notificador de compras confirmadas
-            </h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Central de notificações</h1>
             <Badge variant={isEnabled ? "default" : "secondary"}>
               {isEnabled ? "Ativo" : "Pausado"}
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            Exclusivo para vendas do Corretor Studio (novas vendas, renovações e adesões).
+            Gerencie webhooks de saída para múltiplos eventos do Backoffice (vendas, oportunidades, cadastros e erros).
           </p>
         </div>
 
@@ -192,25 +297,120 @@ export function BackofficeEventNotifierContainer() {
           <ShieldAlert className="size-4" />
           <AlertTitle>Modo somente leitura</AlertTitle>
           <AlertDescription>
-            Apenas administradores com acesso completo podem alterar a URL, o corpo da mensagem ou disparar testes.
+            Apenas administradores com acesso completo podem alterar webhooks, templates ou disparar testes.
           </AlertDescription>
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Destino do webhook</CardTitle>
-          <CardDescription>
-            Configure a URL que receberá um POST JSON sempre que uma venda do Corretor Studio for confirmada.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      {events.length > 0 ? (
+        <section className="space-y-4">
+          <Separator />
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold tracking-tight">Eventos do Backoffice</h2>
+            <p className="text-sm text-muted-foreground">
+              Selecione o evento para configurar um ou mais webhooks de destino.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {events.map((ev) => {
+              const count = configs.filter((c) => c.eventKey === ev.eventKey && c.isEnabled).length
+              const isSelected = ev.eventKey === selectedEventKey
+              return (
+                <Button
+                  key={ev.eventKey}
+                  type="button"
+                  variant={isSelected ? "default" : "outline"}
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => handleSelectEvent(ev.eventKey)}
+                >
+                  {ev.label}
+                  <Badge
+                    variant={isSelected ? "secondary" : "outline"}
+                    className="ml-2 px-1.5 py-0 text-xs"
+                  >
+                    {count}
+                  </Badge>
+                </Button>
+              )
+            })}
+          </div>
+
+          {selectedEvent ? (
+            <p className="text-xs text-muted-foreground">{selectedEvent.description}</p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 p-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {eventConfigs.map((cfg) => {
+                const isCurrent = selectedConfigId !== NEW_DRAFT_ID && activeConfig?.id === cfg.id
+                return (
+                  <Button
+                    key={cfg.id ?? cfg.name}
+                    type="button"
+                    variant={isCurrent ? "secondary" : "outline"}
+                    size="sm"
+                    className="min-h-11 sm:min-h-8"
+                    onClick={() => handleSelectConfig(cfg.id)}
+                  >
+                    <span
+                      className={`mr-2 inline-block size-2 rounded-full ${
+                        cfg.isEnabled ? "bg-emerald-500" : "bg-muted-foreground/40"
+                      }`}
+                    />
+                    {cfg.name}
+                  </Button>
+                )
+              })}
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant={selectedConfigId === NEW_DRAFT_ID ? "secondary" : "outline"}
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => handleSelectConfig(NEW_DRAFT_ID)}
+                >
+                  <Plus data-icon="inline-start" />
+                  Adicionar webhook
+                </Button>
+              ) : null}
+            </div>
+
+            {canEdit && activeConfig?.id && selectedConfigId !== NEW_DRAFT_ID ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11 text-destructive hover:text-destructive sm:min-h-8"
+                disabled={isDeleting}
+                onClick={handleDelete}
+              >
+                <Trash2 data-icon="inline-start" />
+                {isDeleting ? "Removendo..." : "Remover webhook"}
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      <Separator />
+
+      <section className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold tracking-tight">Destino do webhook</h2>
+            <p className="text-sm text-muted-foreground">
+              Configure a URL que receberá um POST JSON sempre que este evento ocorrer.
+            </p>
+          </div>
           <FieldGroup>
             <Field orientation="horizontal" className="items-center justify-between gap-4 rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel htmlFor="notifier-enabled">Ativar disparo para compra confirmada</FieldLabel>
+                <FieldLabel htmlFor="notifier-enabled">
+                  Ativar disparo para {selectedEvent?.label.toLowerCase() ?? "este evento"}
+                </FieldLabel>
                 <FieldDescription>
-                  Quando ativo, novas vendas, renovações de assinatura e adesões pagas disparam o webhook.
+                  Um mesmo evento pode disparar simultaneamente para todos os webhooks ativos.
                 </FieldDescription>
               </div>
               <Button
@@ -218,7 +418,7 @@ export function BackofficeEventNotifierContainer() {
                 type="button"
                 role="switch"
                 aria-checked={isEnabled}
-                aria-label="Ativar disparo para compra confirmada"
+                aria-label="Ativar disparo do webhook"
                 variant={isEnabled ? "default" : "outline"}
                 className="min-h-11 min-w-24 shrink-0 sm:min-h-9"
                 disabled={!canEdit}
@@ -229,11 +429,23 @@ export function BackofficeEventNotifierContainer() {
             </Field>
 
             <Field>
+              <FieldLabel htmlFor="notifier-webhook-name">Nome identificador</FieldLabel>
+              <Input
+                id="notifier-webhook-name"
+                type="text"
+                placeholder="Ex.: Discord Vendas, Slack #oportunidades"
+                value={configName}
+                disabled={!canEdit}
+                onChange={(e) => setConfigName(e.target.value)}
+              />
+            </Field>
+
+            <Field>
               <FieldLabel htmlFor="notifier-webhook-url">URL do webhook</FieldLabel>
               <Input
                 id="notifier-webhook-url"
                 type="url"
-                placeholder="https://seu-servidor.com/webhook/compra-confirmada"
+                placeholder="https://seu-servidor.com/webhook"
                 value={webhookUrl}
                 disabled={!canEdit}
                 onChange={(e) => setWebhookUrl(e.target.value)}
@@ -250,8 +462,8 @@ export function BackofficeEventNotifierContainer() {
                   id="notifier-signing-secret"
                   type="password"
                   placeholder={
-                    overview?.config.hasSigningSecret && !clearSigningSecret
-                      ? `Configurado (${overview.config.signingSecretPreview ?? "****"}) — preencha para substituir`
+                    activeConfig?.hasSigningSecret && !clearSigningSecret
+                      ? `Configurado (${activeConfig.signingSecretPreview ?? "****"}) — preencha para substituir`
                       : "Opcional: usado no cabeçalho X-Corretor-Studio-Signature"
                   }
                   value={signingSecret}
@@ -261,7 +473,7 @@ export function BackofficeEventNotifierContainer() {
                     if (e.target.value) setClearSigningSecret(false)
                   }}
                 />
-                {overview?.config.hasSigningSecret && !clearSigningSecret && canEdit ? (
+                {activeConfig?.hasSigningSecret && !clearSigningSecret && canEdit ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -280,46 +492,50 @@ export function BackofficeEventNotifierContainer() {
               ) : null}
             </Field>
           </FieldGroup>
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle>Corpo da mensagem (JSON)</CardTitle>
-            <CardDescription>
-              Edite o JSON enviado no webhook e clique nas variáveis para inseri-las no texto.
-            </CardDescription>
-          </div>
-          {canEdit && (overview?.discordBodyTemplate || overview?.defaultBodyTemplate) ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {overview?.discordBodyTemplate ? (
+        <div className="min-w-0 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold tracking-tight">Corpo da mensagem (JSON)</h2>
+              <p className="text-sm text-muted-foreground">
+                Edite o JSON enviado no webhook e clique nas variáveis para inseri-las no texto.
+              </p>
+            </div>
+            {canEdit && selectedEvent ? (
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="min-h-11 sm:min-h-8"
-                  onClick={() => setBodyTemplate(overview.discordBodyTemplate)}
+                  onClick={() => setBodyTemplate(selectedEvent.discordBodyTemplate)}
                 >
                   Modelo Discord
                 </Button>
-              ) : null}
-              {overview?.defaultBodyTemplate ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="min-h-11 sm:min-h-8"
-                  onClick={() => setBodyTemplate(overview.defaultBodyTemplate)}
+                  onClick={() => setBodyTemplate(selectedEvent.slackBodyTemplate)}
+                >
+                  Modelo Slack
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-8"
+                  onClick={() => setBodyTemplate(selectedEvent.defaultBodyTemplate)}
                 >
                   <RotateCcw data-icon="inline-start" />
                   Restaurar padrão
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-4">
+              </div>
+            ) : null}
+          </div>
+
           {showDiscordPayloadWarning ? (
             <Alert variant="destructive">
               <ShieldAlert className="size-4" />
@@ -329,13 +545,13 @@ export function BackofficeEventNotifierContainer() {
                   Webhooks do Discord exigem os campos <code className="font-mono">content</code> ou{" "}
                   <code className="font-mono">embeds</code> no JSON. O modelo genérico padrão é rejeitado com HTTP 400.
                 </span>
-                {overview?.discordBodyTemplate && canEdit ? (
+                {selectedEvent?.discordBodyTemplate && canEdit ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     className="min-h-11 shrink-0 sm:min-h-8"
-                    onClick={() => setBodyTemplate(overview.discordBodyTemplate)}
+                    onClick={() => setBodyTemplate(selectedEvent.discordBodyTemplate)}
                   >
                     Aplicar modelo Discord
                   </Button>
@@ -343,10 +559,11 @@ export function BackofficeEventNotifierContainer() {
               </AlertDescription>
             </Alert>
           ) : null}
+
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">Variáveis disponíveis</p>
             <div className="flex flex-wrap gap-1.5">
-              {variables.map((variable) => (
+              {activeVariables.map((variable) => (
                 <Button
                   key={variable.key}
                   type="button"
@@ -363,8 +580,6 @@ export function BackofficeEventNotifierContainer() {
             </div>
           </div>
 
-          <Separator />
-
           <Tabs defaultValue="editor" className="w-full">
             <TabsList className="h-auto">
               <TabsTrigger value="editor" className="min-h-11 sm:min-h-7">Editor do corpo</TabsTrigger>
@@ -376,7 +591,7 @@ export function BackofficeEventNotifierContainer() {
                 <Textarea
                   ref={textareaRef}
                   id="notifier-body-template"
-                  rows={14}
+                  rows={12}
                   className="font-mono text-xs"
                   value={bodyTemplate}
                   disabled={!canEdit}
@@ -391,7 +606,7 @@ export function BackofficeEventNotifierContainer() {
             </TabsContent>
             <TabsContent value="preview" className="mt-3">
               {preview.ok ? (
-                <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
+                <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
                   {preview.formatted}
                 </pre>
               ) : (
@@ -402,11 +617,14 @@ export function BackofficeEventNotifierContainer() {
               )}
             </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
+
+      <Separator />
 
       <EventNotifierDeliveriesCard
         deliveries={deliveries}
+        events={events}
         canEdit={canEdit}
         retryingId={retryingId}
         isRefreshing={isRefreshing}

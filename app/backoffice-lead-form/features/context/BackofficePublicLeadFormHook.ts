@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { backofficePublicLeadFormService } from "../services/BackofficePublicLeadFormService"
 import type { SubmitBackofficePublicLeadPayload } from "../services/IBackofficePublicLeadFormService"

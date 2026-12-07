@@ -58,6 +58,7 @@ import { useFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { useOperationalAccess } from "@/app/context/OperationalAccessContext"
 import { TeamSwitcher } from "@/components/team-switcher"
 import { SupportRequestDialog } from "@/components/support-request-dialog"
+import { SidebarCommandSearch, type SidebarSearchEntry } from "@/components/sidebar-command-search"
 import { useTeamPresence } from "@/hooks/useTeamPresence"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { useWhatsAppUnreadCount } from "@/hooks/useWhatsAppUnreadCount"
@@ -236,6 +237,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
       icon: FileText,
       lockFeatureSlugs: [FEATURE_SLUGS.LEAD_FORM],
     },
+    {
+      title: "Corretor Studio MCP",
+      url: `/${supabaseId}/integrations/mcp`,
+      icon: Bot,
+      featureSlug: FEATURE_SLUGS.STUDIO_MCP,
+    },
   ];
 
   const { members: teamMembersWithPresence, isLoadingMembers } = useTeamPresence({
@@ -372,8 +379,81 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   // grupo só aparece pra quem realmente alcança o hub.
   const canAccessIntegrationsArea =
     (isManager || isTeamMaster) &&
-    (hasAccess(FEATURE_SLUGS.CONFIGURATION) || hasAccess(FEATURE_SLUGS.RADAR) || hasAccess(FEATURE_SLUGS.LEAD_FORM))
+    (hasAccess(FEATURE_SLUGS.CONFIGURATION) ||
+      hasAccess(FEATURE_SLUGS.RADAR) ||
+      hasAccess(FEATURE_SLUGS.LEAD_FORM) ||
+      hasAccess(FEATURE_SLUGS.STUDIO_MCP))
   const visibleIntegrationsItems = canAccessIntegrationsArea ? integrationsItems.filter(canShowItem) : []
+
+  const searchableEntries: SidebarSearchEntry[] = [
+    ...visibleNavigationItems.map((item) => ({
+      id: `nav-${item.url}`,
+      group: "Navegação",
+      title: item.title,
+      url: item.url,
+      icon: item.icon,
+      badgeLabel: getItemBadge(item)?.label,
+    })),
+    ...visibleBackofficeItems.map((item) => ({
+      id: `backoffice-${item.url}`,
+      group: "Backoffice",
+      title: item.title,
+      url: item.url,
+      icon: item.icon,
+    })),
+    ...visibleEmailItems.map((item) => ({
+      id: `email-${item.url}`,
+      group: "Email",
+      title: item.title,
+      url: item.url,
+      icon: item.icon,
+      badgeLabel: getItemBadge(item)?.label,
+    })),
+    ...visibleWhatsAppItems.map((item) => ({
+      id: `whatsapp-${item.url}`,
+      group: "WhatsApp",
+      title: item.title,
+      url: item.url,
+      icon: item.icon,
+      badgeLabel: getItemBadge(item)?.label,
+    })),
+    ...visibleIntegrationsItems.flatMap((item) => {
+      const locked = Boolean(item.lockFeatureSlugs?.length) && !item.lockFeatureSlugs!.some(hasAccess)
+      const badgeLabel = locked ? "Bloqueado" : getItemBadge(item)?.label
+      const parentEntry: SidebarSearchEntry = {
+        id: `integrations-${item.url}`,
+        group: "Integrações",
+        title: item.title,
+        url: item.url,
+        icon: item.icon,
+        badgeLabel,
+      }
+      const childEntries: SidebarSearchEntry[] = !locked && item.children?.length
+        ? item.children.map((child) => ({
+            id: `integrations-child-${child.url}`,
+            group: "Integrações",
+            title: `${item.title} — ${child.title}`,
+            url: child.url,
+            icon: child.icon,
+          }))
+        : []
+      return [parentEntry, ...childEntries]
+    }),
+    ...visibleTeamItems.map((item) => ({
+      id: `team-${item.url}`,
+      group: "Time",
+      title: item.title,
+      url: item.url,
+      icon: item.icon,
+    })),
+    {
+      id: "help-docs",
+      group: "Ajuda & Suporte",
+      title: "Docs",
+      url: `/${supabaseId}/docs`,
+      icon: FileText,
+    },
+  ]
 
   return (
     <Sidebar collapsible="offcanvas" {...sidebarProps}>
@@ -407,6 +487,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
               inline
             />
           ) : null}
+          <SidebarCommandSearch entries={searchableEntries} />
         </div>
       </SidebarHeader>
         <SidebarContent>

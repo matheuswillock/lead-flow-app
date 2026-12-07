@@ -6,7 +6,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { AuthProvider } from "./context/AuthContext"
 import { TimezoneProvider } from "./context/TimezoneContext"
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/smoothui/toast";
 import { ClientErrorReporter } from "@/components/client-error-reporter";
 import {
   getAbsoluteUrl,
@@ -107,22 +107,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Suspense fallback={null}>
             <AuthProvider>
               <TimezoneProvider>
-                {children}
-                <ClientErrorReporter />
-                <Toaster
-                  position="top-center"
-                  richColors
-                  closeButton
-                  expand={true}
-                  toastOptions={{
-                    style: {
-                      zIndex: 9999,
-                    },
-                    classNames: {
-                      actionButton: "btn-primary-accessible",
-                    },
-                  }}
-                />
+                <Toaster position="top-center">
+                  {children}
+                  <ClientErrorReporter />
+                </Toaster>
               </TimezoneProvider>
             </AuthProvider>
           </Suspense>

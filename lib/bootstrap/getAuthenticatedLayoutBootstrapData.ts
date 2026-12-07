@@ -54,9 +54,12 @@ async function fetchTeamsViaRoute(
 ): Promise<{ teams: TeamSummary[]; activeTeamId: string | null } | null> {
   try {
     // Reusa o handler da rota (fonte única da lógica de listagem de times)
-    // sem round-trip HTTP.
+    // sem round-trip HTTP e sem bloquear o SSR em chamadas externas (Asaas).
     const request = new NextRequest(getFullUrl("/api/v1/teams"), {
-      headers: { "x-supabase-user-id": supabaseId },
+      headers: {
+        "x-supabase-user-id": supabaseId,
+        "x-skip-pending-payment-check": "1",
+      },
     });
     const response = await getTeamsRouteHandler(request);
     if (!response.ok) return null;
