@@ -27,7 +27,8 @@ export interface IMcpOAuthUseCase {
   approveConsent(input: {
     supabaseId: string
     clientId: string
-    teamId: string
+    teamId?: string
+    teamIds?: string[]
     redirectUri: string
     codeChallenge: string
     codeChallengeMethod: string

@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
   let body: {
     clientId?: string
     teamId?: string
+    teamIds?: string[]
     redirectUri?: string
     codeChallenge?: string
     codeChallengeMethod?: string
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     supabaseId,
     clientId: body.clientId ?? "",
     teamId: body.teamId ?? "",
+    teamIds: Array.isArray(body.teamIds) ? body.teamIds : undefined,
     redirectUri: body.redirectUri ?? "",
     codeChallenge: body.codeChallenge ?? "",
     codeChallengeMethod: body.codeChallengeMethod ?? "",

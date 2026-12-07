@@ -11,6 +11,7 @@ export type McpOAuthClientRecord = {
 export type TeamMcpOAuthGrantRecord = {
   id: string
   teamId: string
+  teamIds: string[]
   profileId: string
   clientId: string
   resource: string | null
@@ -30,6 +31,7 @@ export type McpOAuthAuthorizationCodeRecord = {
   clientId: string
   profileId: string
   teamId: string
+  teamIds: string[]
   redirectUri: string
   resource: string | null
   codeChallenge: string
@@ -66,6 +68,29 @@ export type McpAccessLookupResult = {
   }
 }
 
+export type McpAuthorizedTeamLookup = {
+  team: {
+    id: string
+    name: string
+    masterId: string
+    deletedAt: Date | null
+  }
+  teamMember: {
+    role: UserRole
+    functions: UserFunction[]
+    canCreateAccountUsers: boolean
+    canManageAccountTeams: boolean
+    canTransferAccountLeads: boolean
+    canViewAllTeams: boolean
+  }
+}
+
+export type McpMultiTeamAccessLookupResult = {
+  grant: TeamMcpOAuthGrantRecord
+  profile: McpAccessLookupResult["profile"]
+  authorizedTeams: McpAuthorizedTeamLookup[]
+}
+
 export interface IMcpOAuthRepository {
   createClient(input: {
     clientId: string
@@ -81,6 +106,7 @@ export interface IMcpOAuthRepository {
     clientId: string
     profileId: string
     teamId: string
+    teamIds: string[]
     redirectUri: string
     resource: string | null
     codeChallenge: string
@@ -92,6 +118,7 @@ export interface IMcpOAuthRepository {
 
   upsertGrant(input: {
     teamId: string
+    teamIds: string[]
     profileId: string
     clientId: string
     resource: string | null
@@ -104,6 +131,12 @@ export interface IMcpOAuthRepository {
   rotateGrantRefreshToken(grantId: string, refreshTokenHash: string): Promise<void>
 
   findAccessContext(grantId: string, teamId: string, profileId: string): Promise<McpAccessLookupResult | null>
+
+  findAccessContexts(
+    grantId: string,
+    teamIds: string[],
+    profileId: string
+  ): Promise<McpMultiTeamAccessLookupResult | null>
 
   touchGrantLastUsed(grantId: string): Promise<void>
 
@@ -119,4 +152,6 @@ export interface IMcpOAuthRepository {
   } | null>
 
   isProfileMemberOfTeam(supabaseId: string, teamId: string): Promise<string | null>
+
+  isProfileMemberOfTeams(supabaseId: string, teamIds: string[]): Promise<string | null>
 }
