@@ -1869,6 +1869,12 @@ model BillingGracePayment {
   termsVersion          String?   @map("terms_version") @db.Text
   /// Usuários que o master não manteve na renovação; saem dos times da conta ao confirmar o pagamento.
   revokedProfileIds     String[]  @default([]) @map("revoked_profile_ids") @db.Uuid
+  /// Times que o master optou por desativar na renovação; recebem soft-delete ao confirmar o pagamento.
+  revokedTeamIds        String[]  @default([]) @map("revoked_team_ids") @db.Uuid
+  /// Novos times que o master adicionou na renovação; são criados ao confirmar o pagamento.
+  addedTeamNames        String[]  @default([]) @map("added_team_names") @db.Text
+  /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
+  addedUsers            Json      @default("[]") @map("added_users")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

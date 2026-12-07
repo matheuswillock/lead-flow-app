@@ -3,6 +3,7 @@ import {
   DELINQUENCY_CRM_ONLY_AFTER_DAYS,
   resolveEffectiveNextDueDate,
   resolveGraceNotice,
+  resolveGraceRemainingDays,
 } from "./delinquency-tier";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
@@ -60,6 +61,14 @@ describe("resolveGraceNotice", () => {
   it("a partir do dia 5 a carência acabou → nenhum aviso de carência", () => {
     expect(resolveGraceNotice(pastDue(DELINQUENCY_CRM_ONLY_AFTER_DAYS))).toBeNull();
     expect(resolveGraceNotice(pastDue(20))).toBeNull();
+  });
+
+  it("resolveGraceRemainingDays devolve a contagem regressiva diária (4..1 e 0 no último dia)", () => {
+    expect(resolveGraceRemainingDays(pastDue(1))).toBe(4);
+    expect(resolveGraceRemainingDays(pastDue(2))).toBe(3);
+    expect(resolveGraceRemainingDays(pastDue(3))).toBe(2);
+    expect(resolveGraceRemainingDays(pastDue(4))).toBe(0);
+    expect(resolveGraceRemainingDays(pastDue(5))).toBeNull();
   });
 
   it("vencimento no futuro, status diferente de past_due, sem data ou vitalício → nenhum aviso", () => {

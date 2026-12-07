@@ -783,6 +783,8 @@ export function resolveBackofficeAccessMode(input: {
 }): "full" | "read_only" | "none" {
   if (resolveBackofficeHasAccess(input)) return "full"
   if (input.isBanned || input.memberProBlocked) return "none"
+  // Suspensa vai direto para leitura, sem carência (decisão do dono, 2026-12-01); cancelada segue sem acesso.
+  if (input.subscriptionStatus === "suspended") return "read_only"
 
   const graceUntil = resolveBillingGraceUntil({
     subscriptionStatus: input.subscriptionStatus,

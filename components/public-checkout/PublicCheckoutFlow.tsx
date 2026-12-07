@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button"
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability"
 import { pickBillingType, resolveCheckoutMethods } from "./checkoutMethods"
 import { isPixExpired } from "./pixExpiry"
-import { getProviderBranding, type CheckoutPaymentProvider } from "./providerBranding"
+import type { CheckoutPaymentProvider } from "./providerBranding"
 import {
   PUBLIC_CHECKOUT_PHASES,
   firstPaymentField,
@@ -372,19 +372,16 @@ export function PublicCheckoutFlow({
   function renderOutcome() {
     if (payment?.pix) {
       return (
-        <div className="flex flex-col gap-3">
-          <CheckoutPixPayment
-            pix={payment.pix}
-            email={payerEmail || null}
-            now={now}
-            isExpired={isPixExpiredNow}
-            isValidating={isValidatingPayment}
-            isRegenerating={isRegeneratingPix}
-            onValidate={() => void validatePayment()}
-            onRegenerate={() => void handleRegeneratePix()}
-          />
-          {provider ? <p className="text-center text-xs text-muted-foreground">{getProviderBranding(provider).label}</p> : null}
-        </div>
+        <CheckoutPixPayment
+          pix={payment.pix}
+          email={payerEmail || null}
+          now={now}
+          isExpired={isPixExpiredNow}
+          isValidating={isValidatingPayment}
+          isRegenerating={isRegeneratingPix}
+          onValidate={() => void validatePayment()}
+          onRegenerate={() => void handleRegeneratePix()}
+        />
       )
     }
     if (payment?.billingType === "CREDIT_CARD" && payment.status === "pending") {

@@ -32,7 +32,7 @@ Arquitetura: `Route → UseCase → Service → Repository/Prisma`. Route só tr
 
 ## 2. Regras de negócio
 
-- **R1, carência.** Conta `past_due` dentro do prazo de carência tem acesso total, com aviso. Depois do prazo, tem `read_only` em tudo que já contratou. Não há lista fixa de módulos. Conta `suspended` ou `canceled` não tem acesso.
+- **R1, carência.** Conta `past_due` dentro do prazo de carência tem acesso total, com aviso. Depois do prazo, tem `read_only` em tudo que já contratou. Não há lista fixa de módulos. Conta `suspended` vai direto para `read_only`, sem carência (D30). Conta `canceled` ou banida não tem acesso.
 - **R2, sem fallback.** Cobrança nova de add-on vai só para o AbacatePay, inclusive em conta legada. Não há fallback automático para o Asaas.
 - **R3, cartão.** O servidor só aceita token `ctok_` emitido no navegador. Número e CVV nunca chegam ao servidor. O `cardToken` permanente devolvido pelo AbacatePay pode ser salvo para cobrança futura.
   - Risco residual: o limite de 60 segundos e o uso único são garantidos pelo AbacatePay. A verificação local usa o horário do servidor no recebimento e não é uma barreira independente. O mesmo vale para a carência, que já funciona assim. Não há como o servidor saber quando o token foi gerado no navegador.

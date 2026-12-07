@@ -34,7 +34,7 @@ function makeAccount(overrides: Partial<CycleUpgradeAccount> = {}): CycleUpgrade
     hasPermanentSubscription: false,
     subscriptionStatus: "active",
     extraUsers: [],
-    teams: [{ name: "Time A" }],
+    teams: [{ id: "team-a", name: "Time A" }],
     hasManualUnlimitedUsers: false,
     currentCycle: "monthly",
     currentDueDate: daysFromNow(15),

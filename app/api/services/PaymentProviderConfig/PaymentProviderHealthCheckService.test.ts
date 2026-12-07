@@ -13,6 +13,7 @@ function setup(options: { provider?: HealthCheckCapability; factoryError?: Error
     list: async () => [],
     readPublicVariable: async () => null,
     readRuntimeVariables: async () => ({}),
+    readBranding: async () => null,
     update: async () => {
       throw new Error("not used")
     },
