@@ -1,7 +1,5 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
-import { cacheTags } from "@/lib/cache/cacheTags";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { resolveE2eUser } from "@/lib/e2e/resolve-e2e-user";
@@ -51,14 +49,6 @@ type SubscriptionCheckResult = {
 
 const profileUseCase = new RegisterNewUserProfile();
 
-async function getCachedProfileBySupabaseId(supabaseId: string) {
-  "use cache";
-  cacheTag(cacheTags.profileBySupabaseId(supabaseId));
-  cacheLife({ revalidate: 60 });
-
-  return profileUseCase.getProfileBySupabaseId(supabaseId);
-}
-
 async function fetchTeamsViaRoute(
   supabaseId: string
 ): Promise<{ teams: TeamSummary[]; activeTeamId: string | null } | null> {
@@ -84,37 +74,19 @@ async function fetchTeamsViaRoute(
   }
 }
 
-async function getCachedSubscriptionCheck(
-  supabaseId: string,
-  email: string,
-  phone?: string,
-  cpfCnpj?: string
-): Promise<SubscriptionCheckResult | null> {
-  "use cache";
-  cacheTag(cacheTags.profileBySupabaseId(supabaseId));
-  cacheLife({ revalidate: 60 });
-
-  const subscriptionRepository = new SubscriptionRepository();
-  const subscriptionCheckService = new SubscriptionCheckService(subscriptionRepository);
-  const checkSubscriptionUseCase = new CheckSubscriptionUseCase(subscriptionCheckService);
-
-  const output = await checkSubscriptionUseCase.execute({
-    email,
-    phone,
-    cpfCnpj,
-  });
-
-  return output.isValid ? (output.result as SubscriptionCheckResult) : null;
-}
-
-async function fetchSubscriptionCheck(user: UserData, supabaseId: string): Promise<SubscriptionCheckResult | null> {
+async function fetchSubscriptionCheck(user: UserData): Promise<SubscriptionCheckResult | null> {
   try {
-    return await getCachedSubscriptionCheck(
-      supabaseId,
-      user.email,
-      user.phone ?? undefined,
-      user.cpfCnpj ?? undefined
-    );
+    const subscriptionRepository = new SubscriptionRepository();
+    const subscriptionCheckService = new SubscriptionCheckService(subscriptionRepository);
+    const checkSubscriptionUseCase = new CheckSubscriptionUseCase(subscriptionCheckService);
+
+    const output = await checkSubscriptionUseCase.execute({
+      email: user.email,
+      phone: user.phone ?? undefined,
+      cpfCnpj: user.cpfCnpj ?? undefined,
+    });
+
+    return output.isValid ? (output.result as SubscriptionCheckResult) : null;
   } catch (error) {
     console.error("[LayoutBootstrap] Erro ao verificar assinatura no servidor:", error);
     return null;
@@ -191,7 +163,7 @@ export async function getAuthenticatedLayoutBootstrapData(
     if (!sessionUserId || sessionUserId !== supabaseId) return null;
 
     const [profileOutput, teamsPayload] = await Promise.all([
-      getCachedProfileBySupabaseId(supabaseId),
+      profileUseCase.getProfileBySupabaseId(supabaseId),
       fetchTeamsViaRoute(supabaseId),
     ]);
 
@@ -203,7 +175,7 @@ export async function getAuthenticatedLayoutBootstrapData(
     const managerId = activeTeam?.masterId ?? user.managerId ?? user.id;
 
     const [subscriptionCheck, featureAccess, operationalAccessResult, accountAccessOutput] = await Promise.all([
-      fetchSubscriptionCheck(user, supabaseId),
+      fetchSubscriptionCheck(user),
       fetchFeatureAccess(user, activeTeamId, managerId),
       meOperationalAccessUseCase.resolve(user.id, activeTeamId).then((output) =>
         output.isValid && output.result
