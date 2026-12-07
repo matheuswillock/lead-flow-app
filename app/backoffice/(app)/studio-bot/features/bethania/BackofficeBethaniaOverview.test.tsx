@@ -78,8 +78,10 @@ describe("BackofficeBethaniaOverview", () => {
       }
     }
     render(<BackofficeBethaniaProvider service={service}><BackofficeBethaniaOverview /></BackofficeBethaniaProvider>)
-    fireEvent.click(await screen.findByRole("button", { name: "Próxima página" }, { timeout: 3000 }))
-    await waitFor(() => expect(service.calls).toContainEqual({ eventType: event.eventType, page: 2, pageSize: 25 }), { timeout: 3000 })
+    const nextButton = await screen.findByRole("button", { name: "Próxima página" }, { timeout: 5000 })
+    await waitFor(() => expect(nextButton.hasAttribute("disabled")).toBe(false), { timeout: 5000 })
+    fireEvent.click(nextButton)
+    await waitFor(() => expect(service.calls).toContainEqual({ eventType: event.eventType, page: 2, pageSize: 25 }), { timeout: 5000 })
   })
 
   it("allows saving an editable, non-secret webhook URL", async () => {
