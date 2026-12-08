@@ -96,6 +96,7 @@ export interface ISubscriptionActions {
   cancelSubscription: () => Promise<void>;
   updatePaymentMethod: (cardData: UpdatePaymentMethodDTO) => Promise<void>;
   retryPayment: (invoiceId: string) => Promise<void>;
+  downloadInvoicePdf: (invoiceId: string) => Promise<{ blob: Blob; fileName: string }>;
 }
 
 export interface ISubscriptionContext extends ISubscriptionState, ISubscriptionActions {}
@@ -137,4 +138,5 @@ export interface ISubscriptionService {
   cancelSubscription(supabaseId: string): Promise<boolean>;
   updatePaymentMethod(supabaseId: string, data: UpdatePaymentMethodDTO): Promise<boolean>;
   retryPayment(supabaseId: string, invoiceId: string): Promise<boolean>;
+  downloadInvoicePdf(supabaseId: string, invoiceId: string): Promise<{ blob: Blob; fileName: string }>;
 }

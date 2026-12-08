@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FileText, Download, Search, CreditCard } from 'lucide-react';
+import { FileText, Download, Search, CreditCard, Loader2 } from 'lucide-react';
+import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import type { SubscriptionInvoice } from '../types/subscription.types';
 import { useTimezone } from '@/app/context/TimezoneContext';
 import { formatIntimezone, parseDateKeyToUtc } from '@/lib/dates';
@@ -17,14 +18,41 @@ interface SubscriptionInvoicesProps {
   /** DA3: falha ao carregar faturas, distinta do array vazio real. */
   error?: string | null;
   onRetry?: () => void;
+  onDownloadInvoicePdf?: (invoiceId: string) => Promise<{ blob: Blob; fileName: string }>;
 }
 
 const PAYABLE_STATUSES = new Set(['OVERDUE', 'PENDING']);
 
-export function SubscriptionInvoices({ invoices, error, onRetry }: SubscriptionInvoicesProps) {
+export function SubscriptionInvoices({
+  invoices,
+  error,
+  onRetry,
+  onDownloadInvoicePdf,
+}: SubscriptionInvoicesProps) {
   const { tz } = useTimezone();
   const [query, setQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState('all');
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
+
+  const handleDownloadPdf = async (invoiceId: string) => {
+    if (!onDownloadInvoicePdf || downloadingInvoiceId) return;
+    setDownloadingInvoiceId(invoiceId);
+    try {
+      const { blob, fileName } = await onDownloadInvoicePdf(invoiceId);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      toastUserError(err);
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
 
   const getStatusInfo = (status: string) => {
     const statusMap = {
@@ -228,21 +256,21 @@ export function SubscriptionInvoices({ invoices, error, onRetry }: SubscriptionI
                     </Button>
                   )}
 
-                  {invoice.bankSlipUrl && (
-                    <Button variant="outline" size="sm" className="max-lg:h-11" asChild>
-                      <a href={invoice.bankSlipUrl} target="_blank" rel="noopener noreferrer">
+                  {onDownloadInvoicePdf && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="max-lg:h-11"
+                      disabled={downloadingInvoiceId === invoice.id}
+                      onClick={() => handleDownloadPdf(invoice.id)}
+                    >
+                      {downloadingInvoiceId === invoice.id ? (
+                        <Loader2 data-icon="inline-start" className="animate-spin" />
+                      ) : (
                         <Download data-icon="inline-start" />
-                        Baixar
-                      </a>
-                    </Button>
-                  )}
-
-                  {!isPayable && !invoice.bankSlipUrl && invoice.invoiceUrl && (
-                    <Button variant="outline" size="sm" className="max-lg:h-11" asChild>
-                      <a href={invoice.invoiceUrl} target="_blank" rel="noopener noreferrer">
-                        <Download data-icon="inline-start" />
-                        Baixar
-                      </a>
+                      )}
+                      {downloadingInvoiceId === invoice.id ? 'Gerando PDF...' : 'Baixar'}
                     </Button>
                   )}
                 </div>

@@ -401,4 +401,39 @@ test.describe("app/[supabaseId]/subscription", () => {
     const ratio = contrastRatio(styles.color, styles.backgroundColor);
     expect(ratio, `contraste do Alert de pagamento atrasado: ${ratio}`).toBeGreaterThanOrEqual(4.5);
   });
+
+  test("fatura: botão Baixar solicita o PDF do Corretor Studio", async ({ page }) => {
+    await mockSubscriptionGet(page, buildMockSubscription());
+    await mockInvoices(page, [
+      {
+        id: "inv-pdf-1",
+        invoiceNumber: "FAT-2026-099",
+        status: "CONFIRMED",
+        value: 139.6,
+        dueDate: "2026-11-05",
+        paymentDate: "2026-11-05",
+        description: "Fatura de Novembro",
+        billingType: "CREDIT_CARD",
+      },
+    ]);
+
+    await page.route("**/subscription-management/invoices/inv-pdf-1/pdf**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        headers: {
+          "content-disposition": 'attachment; filename="fatura-corretor-studio-FAT-2026-099.pdf"',
+        },
+        body: Buffer.from("%PDF-1.7\n"),
+      });
+    });
+
+    await page.goto(SUBSCRIPTION_PATH, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Faturas" }).click();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Baixar" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("fatura-corretor-studio-FAT-2026-099.pdf");
+  });
 });

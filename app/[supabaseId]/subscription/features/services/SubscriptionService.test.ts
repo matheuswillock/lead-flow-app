@@ -77,4 +77,25 @@ describe("SubscriptionService — propagação de errorMessages do body (DA1)", 
 
     await expect(service.getSubscription("supabase-1")).resolves.toBeNull()
   })
+
+  it("downloadInvoicePdf: retorna blob e nome do arquivo do Content-Disposition", async () => {
+    const pdfBytes = new Uint8Array([37, 80, 68, 70])
+    const fetchMock = mock(async () =>
+      new Response(pdfBytes, {
+        status: 200,
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": 'attachment; filename="fatura-corretor-studio-FAT-1.pdf"',
+        },
+      })
+    )
+    ;(globalThis as { fetch: typeof fetch }).fetch = fetchMock as unknown as typeof fetch
+
+    const { SubscriptionService } = await import("./SubscriptionService")
+    const service = new SubscriptionService()
+
+    const result = await service.downloadInvoicePdf("supabase-1", "inv-1")
+    expect(result.fileName).toBe("fatura-corretor-studio-FAT-1.pdf")
+    expect(result.blob.size).toBe(4)
+  })
 })
