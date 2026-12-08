@@ -3634,6 +3634,7 @@ model McpOAuthClient {
 model TeamMcpOAuthGrant {
   id               String    @id @default(uuid()) @db.Uuid
   teamId           String    @db.Uuid
+  teamIds          String[]  @default([]) @db.Uuid
   profileId        String    @db.Uuid
   clientId         String    @db.Text
   resource         String?   @db.Text
@@ -3661,6 +3662,7 @@ model McpOAuthAuthorizationCode {
   clientId      String    @db.Text
   profileId     String    @db.Uuid
   teamId        String    @db.Uuid
+  teamIds       String[]  @default([]) @db.Uuid
   redirectUri   String    @db.Text
   resource      String?   @db.Text
   codeChallenge String    @db.Text

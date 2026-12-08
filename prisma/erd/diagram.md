@@ -3158,6 +3158,7 @@ failed failed
 
   "corretor_studio_team_mcp_oauth_grants" {
     String id "🗝️"
+    String teamIds 
     String resource "❓"
     String scopes 
     String refreshTokenHash "❓"
@@ -3171,6 +3172,7 @@ failed failed
   "corretor_studio_mcp_oauth_codes" {
     String id "🗝️"
     String codeHash 
+    String teamIds 
     String redirectUri 
     String resource "❓"
     String codeChallenge 

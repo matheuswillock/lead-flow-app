@@ -7,6 +7,7 @@ export const MCP_AUTH_CODE_TTL_MS = 5 * 60 * 1000
 export type McpJwtPayload = {
   sub: string
   team_id: string
+  team_ids?: string[]
   client_id: string
   scope: string
   grant_id: string
@@ -49,12 +50,17 @@ export function isValidMcpResource(resource?: string | null): boolean {
 export async function signMcpAccessToken(payload: McpJwtPayload): Promise<string> {
   const issuer = getMcpOAuthIssuer()
   const audience = normalizeMcpResource(payload.resource) ?? getExpectedMcpResourceUrl()
-  return new SignJWT({
+  const claims: Record<string, unknown> = {
     team_id: payload.team_id,
     client_id: payload.client_id,
     scope: payload.scope,
     grant_id: payload.grant_id,
-  })
+  }
+  if (Array.isArray(payload.team_ids) && payload.team_ids.length > 0) {
+    claims.team_ids = Array.from(new Set(payload.team_ids.filter(Boolean)))
+  }
+
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.sub)
     .setIssuer(issuer)
@@ -82,9 +88,14 @@ export async function verifyMcpAccessToken(token: string): Promise<McpJwtPayload
       return null
     }
 
+    const teamIds = Array.isArray(payload.team_ids)
+      ? payload.team_ids.filter((id): id is string => typeof id === "string" && id.length > 0)
+      : undefined
+
     return {
       sub: payload.sub,
       team_id: payload.team_id,
+      ...(teamIds && teamIds.length > 0 ? { team_ids: teamIds } : {}),
       client_id: payload.client_id,
       scope: payload.scope,
       grant_id: payload.grant_id,

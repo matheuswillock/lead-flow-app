@@ -12,11 +12,12 @@ export async function fetchMcpOAuthConsentContext(query: URLSearchParams) {
 
 export async function submitMcpOAuthConsent(payload: {
   clientId: string
-  teamId: string
+  teamIds: string[]
   redirectUri: string
   codeChallenge: string
   codeChallengeMethod: string
   scope: string
+  resource?: string
 }) {
   return fetch("/api/oauth/mcp/consent", {
     method: "POST",

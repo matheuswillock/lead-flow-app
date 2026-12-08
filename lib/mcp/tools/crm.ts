@@ -4,7 +4,7 @@ import { z } from "zod"
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
 import { CreateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToCreateLead"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
-import { mcpErrorResult, mcpTextResult, requireMcpPermission } from "./helpers"
+import { mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
 
 const LEAD_STATUS_VALUES = [
   "new_opportunity",
@@ -30,6 +30,11 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       description:
         "Lista leads do time autorizado com filtros opcionais por status, busca textual ou responsável, respeitando o nível de acesso (master, manager ou operator).",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         status: z.enum(LEAD_STATUS_VALUES).optional().describe("Filtrar por status do funil"),
         search: z.string().trim().max(120).optional().describe("Busca por nome, e-mail, telefone ou código"),
         assignedTo: z.string().uuid().optional().describe("UUID do responsável pelo lead"),
@@ -44,11 +49,15 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         openWorldHint: false,
       },
     },
-    async ({ status, search, assignedTo, limit, offset }) => {
-      const denied = requireMcpPermission(context, "leads:read", "read")
+    async ({ teamId, status, search, assignedTo, limit, offset }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "leads:read", "read", teamAccess)
       if (denied) return denied
 
-      const output = await leadUseCase.getAllLeadsByUserRoleWithCtx(context.teamAccess, {
+      const output = await leadUseCase.getAllLeadsByUserRoleWithCtx(teamAccess, {
         status: status as LeadStatus | undefined,
         search,
         assignedTo,
@@ -81,6 +90,11 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       description:
         "Consulta os detalhes e o status atual de um lead específico do time autorizado pelo seu UUID.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead"),
       },
       annotations: {
@@ -91,14 +105,18 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         openWorldHint: false,
       },
     },
-    async ({ leadId }) => {
-      const denied = requireMcpPermission(context, "leads:read", "read")
+    async ({ teamId, leadId }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "leads:read", "read", teamAccess)
       if (denied) return denied
 
       const output = await leadUseCase.getLeadById(
-        context.teamAccess.supabaseId,
+        teamAccess.supabaseId,
         leadId,
-        context.teamAccess.profileId
+        teamAccess.profileId
       )
 
       if (!output.isValid || !output.result) {
@@ -106,7 +124,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       }
 
       const lead = output.result as { teamId?: string | null; status?: string }
-      if (lead.teamId && lead.teamId !== context.teamAccess.teamId) {
+      if (lead.teamId && lead.teamId !== teamAccess.teamId) {
         return mcpErrorResult("Lead não encontrado no time autorizado.")
       }
 
@@ -119,6 +137,11 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
     {
       description: "Cria um novo lead no CRM do time autorizado.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         name: z.string().trim().min(2).max(160).describe("Nome completo do lead"),
         email: z.string().trim().email().optional().describe("E-mail do lead"),
         phone: z.string().trim().min(8).max(30).optional().describe("Telefone/WhatsApp do lead"),
@@ -139,7 +162,11 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       },
     },
     async (input) => {
-      const denied = requireMcpPermission(context, "leads:write", "write")
+      const teamResolved = requireMcpTeam(context, input.teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess, roleLevel } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "leads:write", "write", teamAccess)
       if (denied) return denied
 
       const parsedLead = CreateLeadRequestSchema.safeParse({
@@ -153,8 +180,8 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         referenceHospital: input.referenceHospital,
         notes: input.notes,
         assignedTo:
-          context.roleLevel === "operator"
-            ? context.teamAccess.profileId
+          roleLevel === "operator"
+            ? teamAccess.profileId
             : input.assignedTo,
       })
 
@@ -165,9 +192,9 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       }
 
       const output = await leadUseCase.createLead(
-        context.teamAccess.supabaseId,
+        teamAccess.supabaseId,
         parsedLead.data,
-        context.teamAccess.teamId,
+        teamAccess.teamId,
         {
           body: "Lead criado via Corretor Studio MCP",
           authorAsStudio: true,
