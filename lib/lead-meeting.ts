@@ -181,3 +181,13 @@ export function getMeetingPresenceBadgeLabel(variant: MeetingPresenceBadgeVarian
 export function getMeetingPresenceAlertLabel(): string {
   return "Confirme a presença do lead";
 }
+
+export const NO_SHOW_REQUIRES_SCHEDULE_MESSAGE =
+  "Só é possível marcar No Show em um lead com agendamento.";
+
+/** No Show só existe para quem teve reunião marcada. */
+export const canEnterNoShow = (params: { hasSchedule: boolean }) => params.hasSchedule;
+
+/** Sem agendamento, "Agendado" e "No Show" perdem o sentido: o lead volta para Nova oportunidade. */
+export const statusAfterScheduleCancel = <T extends string | null | undefined>(status: T) =>
+  status === "scheduled" || status === "no_show" ? "new_opportunity" : status;
