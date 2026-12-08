@@ -11,7 +11,6 @@ mock.module("@/lib/email/email-contact-blocklist", () => ({
 mock.module("@/app/api/services/leadDuplicateCheck/LeadDuplicateCheckService", () => ({
   leadDuplicateCheckService: { findCandidates: mock(async () => []) },
 }))
-mock.module("@/lib/cache/invalidation", () => ({ invalidateTeamLeadsCache: mock(() => undefined) }))
 
 const { ImportMappedLeadsUseCase } = await import("./ImportMappedLeadsUseCase")
 const { Output } = await import("@/lib/output")
