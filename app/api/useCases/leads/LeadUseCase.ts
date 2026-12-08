@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cacheTags } from "@/lib/cache/cacheTags";
+import { canEnterNoShow, NO_SHOW_REQUIRES_SCHEDULE_MESSAGE } from "@/lib/lead-meeting";
 import { publicFormsRepository } from "@/app/api/infra/data/repositories/publicForms/PublicFormsRepository";
 import { leadTransferRepository } from "@/app/api/infra/data/repositories/leadTransfer/LeadTransferRepository";
 import { leadAttachmentService } from "@/app/api/services/LeadAttachment/LeadAttachmentService";
@@ -314,6 +315,14 @@ export class LeadUseCase implements ILeadUseCase {
     // `existingLeadId` na corrida de índice único) também enxergar.
     let managerId: string | undefined;
     try {
+      // No Show exige agendamento: só nasce em no_show quem já chega com closer e data (o agendamento é criado em seguida).
+      if (
+        data.status === LeadStatus.no_show &&
+        !canEnterNoShow({ hasSchedule: !!(data.closerId && data.meetingDate) })
+      ) {
+        return new Output(false, [], [NO_SHOW_REQUIRES_SCHEDULE_MESSAGE], null);
+      }
+
       // Buscar informações do perfil através do ProfileUseCase
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       
@@ -1423,6 +1432,15 @@ export class LeadUseCase implements ILeadUseCase {
         targetStatus: status,
         ...extra,
       });
+
+      if (status === LeadStatus.no_show && existingLead.status !== LeadStatus.no_show) {
+        const schedule = await leadScheduleRepository.findLatestByLeadId(id);
+        if (!canEnterNoShow({ hasSchedule: !!schedule })) {
+          return new Output(false, [], [NO_SHOW_REQUIRES_SCHEDULE_MESSAGE], {
+            transition: createTransition(false, "validation_error"),
+          });
+        }
+      }
 
       if (status === LeadStatus.contract_finalized) {
         const earlyGate = await leadStatusTransitionGateEvaluatorService.evaluate({
