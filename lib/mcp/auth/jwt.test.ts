@@ -67,4 +67,25 @@ describe("lib/mcp/auth/jwt", () => {
 
     expect(await verifyMcpAccessToken(tokenForOtherResource)).toBeNull()
   })
+
+  it("preserves team_ids array when signing multi-team MCP access token", async () => {
+    const token = await signMcpAccessToken({
+      sub: "profile-1",
+      team_id: "team-1",
+      team_ids: ["team-1", "team-2"],
+      client_id: "client-1",
+      scope: "leads:read",
+      grant_id: "grant-1",
+    })
+
+    const decoded = await verifyMcpAccessToken(token)
+    expect(decoded).toEqual({
+      sub: "profile-1",
+      team_id: "team-1",
+      team_ids: ["team-1", "team-2"],
+      client_id: "client-1",
+      scope: "leads:read",
+      grant_id: "grant-1",
+    })
+  })
 })

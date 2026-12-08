@@ -2,10 +2,16 @@ import { prisma } from "@/app/api/infra/data/prisma"
 import type {
   IMcpOAuthRepository,
   McpAccessLookupResult,
+  McpMultiTeamAccessLookupResult,
   McpOAuthAuthorizationCodeRecord,
   McpOAuthClientRecord,
   TeamMcpOAuthGrantRecord,
 } from "./IMcpOAuthRepository"
+
+function resolveNormalizedTeamIds(primaryTeamId: string, teamIds?: string[] | null): string[] {
+  const candidates = Array.isArray(teamIds) && teamIds.length > 0 ? teamIds : [primaryTeamId]
+  return Array.from(new Set(candidates.filter(Boolean)))
+}
 
 export class McpOAuthRepository implements IMcpOAuthRepository {
   async createClient(input: {
@@ -49,18 +55,21 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     clientId: string
     profileId: string
     teamId: string
+    teamIds: string[]
     redirectUri: string
     resource: string | null
     codeChallenge: string
     scopes: string[]
     expiresAt: Date
   }): Promise<void> {
+    const normalizedTeamIds = resolveNormalizedTeamIds(input.teamId, input.teamIds)
     await prisma.mcpOAuthAuthorizationCode.create({
       data: {
         codeHash: input.codeHash,
         clientId: input.clientId,
         profileId: input.profileId,
-        teamId: input.teamId,
+        teamId: normalizedTeamIds[0] ?? input.teamId,
+        teamIds: normalizedTeamIds,
         redirectUri: input.redirectUri,
         resource: input.resource,
         codeChallenge: input.codeChallenge,
@@ -79,6 +88,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         clientId: true,
         profileId: true,
         teamId: true,
+        teamIds: true,
         redirectUri: true,
         resource: true,
         codeChallenge: true,
@@ -101,27 +111,35 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       return null
     }
 
-    return existing
+    return {
+      ...existing,
+      teamIds: resolveNormalizedTeamIds(existing.teamId, existing.teamIds),
+    }
   }
 
   async upsertGrant(input: {
     teamId: string
+    teamIds: string[]
     profileId: string
     clientId: string
     resource: string | null
     scopes: string[]
     refreshTokenHash: string
   }): Promise<TeamMcpOAuthGrantRecord> {
-    return prisma.teamMcpOAuthGrant.upsert({
+    const normalizedTeamIds = resolveNormalizedTeamIds(input.teamId, input.teamIds)
+    const primaryTeamId = normalizedTeamIds[0] ?? input.teamId
+
+    const row = await prisma.teamMcpOAuthGrant.upsert({
       where: {
         teamId_profileId_clientId: {
-          teamId: input.teamId,
+          teamId: primaryTeamId,
           profileId: input.profileId,
           clientId: input.clientId,
         },
       },
       create: {
-        teamId: input.teamId,
+        teamId: primaryTeamId,
+        teamIds: normalizedTeamIds,
         profileId: input.profileId,
         clientId: input.clientId,
         resource: input.resource,
@@ -129,6 +147,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         refreshTokenHash: input.refreshTokenHash,
       },
       update: {
+        teamIds: normalizedTeamIds,
         resource: input.resource,
         scopes: input.scopes,
         refreshTokenHash: input.refreshTokenHash,
@@ -137,6 +156,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       select: {
         id: true,
         teamId: true,
+        teamIds: true,
         profileId: true,
         clientId: true,
         resource: true,
@@ -147,12 +167,17 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         createdAt: true,
       },
     })
+
+    return {
+      ...row,
+      teamIds: resolveNormalizedTeamIds(row.teamId, row.teamIds),
+    }
   }
 
   async findActiveGrantByRefreshTokenHash(
     refreshTokenHash: string
   ): Promise<TeamMcpOAuthGrantRecord | null> {
-    return prisma.teamMcpOAuthGrant.findFirst({
+    const row = await prisma.teamMcpOAuthGrant.findFirst({
       where: {
         refreshTokenHash,
         revokedAt: null,
@@ -160,6 +185,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       select: {
         id: true,
         teamId: true,
+        teamIds: true,
         profileId: true,
         clientId: true,
         resource: true,
@@ -170,6 +196,12 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
         createdAt: true,
       },
     })
+
+    if (!row) return null
+    return {
+      ...row,
+      teamIds: resolveNormalizedTeamIds(row.teamId, row.teamIds),
+    }
   }
 
   async rotateGrantRefreshToken(grantId: string, refreshTokenHash: string): Promise<void> {
@@ -194,6 +226,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       select: {
         id: true,
         teamId: true,
+        teamIds: true,
         profileId: true,
         clientId: true,
         resource: true,
@@ -248,10 +281,13 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       return null
     }
 
+    const grantTeamIds = resolveNormalizedTeamIds(grant.teamId, grant.teamIds)
+
     return {
       grant: {
         id: grant.id,
         teamId: grant.teamId,
+        teamIds: grantTeamIds,
         profileId: grant.profileId,
         clientId: grant.clientId,
         resource: grant.resource,
@@ -270,6 +306,127 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     }
   }
 
+  async findAccessContexts(
+    grantId: string,
+    teamIds: string[],
+    profileId: string
+  ): Promise<McpMultiTeamAccessLookupResult | null> {
+    const requestedTeamIds = Array.from(new Set(teamIds.filter(Boolean)))
+    if (requestedTeamIds.length === 0) return null
+
+    const grant = await prisma.teamMcpOAuthGrant.findFirst({
+      where: {
+        id: grantId,
+        profileId,
+        revokedAt: null,
+      },
+      select: {
+        id: true,
+        teamId: true,
+        teamIds: true,
+        profileId: true,
+        clientId: true,
+        resource: true,
+        scopes: true,
+        refreshTokenHash: true,
+        revokedAt: true,
+        lastUsedAt: true,
+        createdAt: true,
+        profile: {
+          select: {
+            id: true,
+            supabaseId: true,
+            email: true,
+            fullName: true,
+            isMaster: true,
+            managerId: true,
+            timezone: true,
+            deletedAt: true,
+          },
+        },
+      },
+    })
+
+    if (!grant || grant.profile.deletedAt || !grant.profile.supabaseId) {
+      return null
+    }
+
+    const grantTeamIds = resolveNormalizedTeamIds(grant.teamId, grant.teamIds)
+    const allowedTeamIds = requestedTeamIds.filter((id) => grantTeamIds.includes(id))
+    if (allowedTeamIds.length === 0) {
+      return null
+    }
+
+    const memberships = await prisma.teamMember.findMany({
+      where: {
+        profileId,
+        teamId: { in: allowedTeamIds },
+        team: { deletedAt: null },
+      },
+      select: {
+        role: true,
+        functions: true,
+        canCreateAccountUsers: true,
+        canManageAccountTeams: true,
+        canTransferAccountLeads: true,
+        canViewAllTeams: true,
+        team: {
+          select: {
+            id: true,
+            name: true,
+            masterId: true,
+            deletedAt: true,
+          },
+        },
+      },
+    })
+
+    if (memberships.length === 0) {
+      return null
+    }
+
+    const byTeamId = new Map(memberships.map((m) => [m.team.id, m]))
+    const orderedTeams = allowedTeamIds
+      .map((id) => byTeamId.get(id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m))
+      .map((m) => ({
+        team: m.team,
+        teamMember: {
+          role: m.role,
+          functions: m.functions,
+          canCreateAccountUsers: m.canCreateAccountUsers,
+          canManageAccountTeams: m.canManageAccountTeams,
+          canTransferAccountLeads: m.canTransferAccountLeads,
+          canViewAllTeams: m.canViewAllTeams,
+        },
+      }))
+
+    if (orderedTeams.length === 0) {
+      return null
+    }
+
+    return {
+      grant: {
+        id: grant.id,
+        teamId: grant.teamId,
+        teamIds: grantTeamIds,
+        profileId: grant.profileId,
+        clientId: grant.clientId,
+        resource: grant.resource,
+        scopes: grant.scopes,
+        refreshTokenHash: grant.refreshTokenHash,
+        revokedAt: grant.revokedAt,
+        lastUsedAt: grant.lastUsedAt,
+        createdAt: grant.createdAt,
+      },
+      profile: {
+        ...grant.profile,
+        supabaseId: grant.profile.supabaseId,
+      },
+      authorizedTeams: orderedTeams,
+    }
+  }
+
   async touchGrantLastUsed(grantId: string): Promise<void> {
     await prisma.teamMcpOAuthGrant.update({
       where: { id: grantId },
@@ -280,13 +437,14 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
   async listActiveGrantsByTeam(teamId: string): Promise<TeamMcpOAuthGrantRecord[]> {
     const rows = await prisma.teamMcpOAuthGrant.findMany({
       where: {
-        teamId,
         revokedAt: null,
+        OR: [{ teamId }, { teamIds: { has: teamId } }],
       },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
         teamId: true,
+        teamIds: true,
         profileId: true,
         clientId: true,
         resource: true,
@@ -307,6 +465,7 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     return rows.map((row) => ({
       id: row.id,
       teamId: row.teamId,
+      teamIds: resolveNormalizedTeamIds(row.teamId, row.teamIds),
       profileId: row.profileId,
       clientId: row.clientId,
       resource: row.resource,
@@ -325,8 +484,8 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
     const result = await prisma.teamMcpOAuthGrant.updateMany({
       where: {
         id: grantId,
-        teamId,
         revokedAt: null,
+        OR: [{ teamId }, { teamIds: { has: teamId } }],
       },
       data: {
         revokedAt: new Date(),
@@ -381,22 +540,31 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
   }
 
   async isProfileMemberOfTeam(supabaseId: string, teamId: string): Promise<string | null> {
+    return this.isProfileMemberOfTeams(supabaseId, [teamId])
+  }
+
+  async isProfileMemberOfTeams(supabaseId: string, teamIds: string[]): Promise<string | null> {
+    const uniqueTeamIds = Array.from(new Set(teamIds.filter(Boolean)))
+    if (uniqueTeamIds.length === 0) return null
+
     const profile = await prisma.profile.findUnique({
       where: { supabaseId },
       select: { id: true, deletedAt: true },
     })
     if (!profile || profile.deletedAt) return null
 
-    const membership = await prisma.teamMember.findFirst({
+    const memberships = await prisma.teamMember.findMany({
       where: {
-        teamId,
+        teamId: { in: uniqueTeamIds },
         profileId: profile.id,
         team: { deletedAt: null },
       },
-      select: { id: true },
+      select: { teamId: true },
     })
 
-    return membership ? profile.id : null
+    const memberTeamIds = new Set(memberships.map((m) => m.teamId))
+    const hasAll = uniqueTeamIds.every((id) => memberTeamIds.has(id))
+    return hasAll ? profile.id : null
   }
 }
 

@@ -31,7 +31,7 @@ mock.module("@/app/api/useCases/accountAccessDecision/AccountAccessDecisionUseCa
   },
 }))
 
-const { checkMcpToolPermission, getMcpAccess } = await import("./getMcpAccess")
+const { checkMcpToolPermission, getMcpAccess, resolveMcpTeamContext } = await import("./getMcpAccess")
 
 describe("lib/mcp/auth/getMcpAccess", () => {
   beforeEach(() => {
@@ -186,6 +186,35 @@ describe("lib/mcp/auth/getMcpAccess", () => {
       expect(checkMcpToolPermission(res.context, "leads:read", "read").allowed).toBe(true)
       expect(checkMcpToolPermission(res.context, "leads:write", "write").allowed).toBe(false)
       expect(checkMcpToolPermission(res.context, "meetings:read", "read").allowed).toBe(false)
+    }
+  })
+
+  it("instructs agent to ask user for teamId when multiple teams are authorized and teamId is omitted", () => {
+    const context = {
+      teamAccess: { teamId: "team-1" } as never,
+      teamName: "Time Alfa",
+      roleLevel: "master" as const,
+      authorizedTeams: [
+        { teamAccess: { teamId: "team-1" } as never, teamName: "Time Alfa", roleLevel: "master" as const },
+        { teamAccess: { teamId: "team-2" } as never, teamName: "Time Beta", roleLevel: "manager" as const },
+      ],
+      grantId: "grant-1",
+      clientId: "client-1",
+      scopes: ["leads:read"],
+    }
+
+    const missingTeam = resolveMcpTeamContext(context)
+    expect(missingTeam.ok).toBe(false)
+    if (!missingTeam.ok) {
+      expect(missingTeam.message).toContain("Pergunte ao usuário")
+      expect(missingTeam.message).toContain("Time Alfa (team-1)")
+      expect(missingTeam.message).toContain("Time Beta (team-2)")
+    }
+
+    const selectedTeam = resolveMcpTeamContext(context, "team-2")
+    expect(selectedTeam.ok).toBe(true)
+    if (selectedTeam.ok) {
+      expect(selectedTeam.team.teamName).toBe("Time Beta")
     }
   })
 })

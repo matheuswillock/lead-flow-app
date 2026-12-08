@@ -1,13 +1,28 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { CheckCircle2, ShieldCheck, AlertCircle, Building2, Loader2 } from "lucide-react"
+import {
+  AlertCircle,
+  Building2,
+  Check,
+  CheckCircle2,
+  Loader2,
+  Search,
+  ShieldCheck,
+  X,
+} from "lucide-react"
+import FloatInput from "@/components/smoothui/float-input"
+import ScrollArea from "@/components/smoothui/scroll-area"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MCP_SCOPE_DESCRIPTIONS, type McpScope } from "@/lib/mcp/scopes"
+import {
+  fetchMcpOAuthConsentContext,
+  submitMcpOAuthConsent,
+} from "./features/services/mcpOAuthConsentService"
 
 type ConsentTeam = {
   id: string
@@ -50,7 +65,8 @@ export function OAuthConsentClient() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [context, setContext] = useState<ConsentContextResponse | null>(null)
-  const [selectedTeamId, setSelectedTeamId] = useState<string>("")
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([])
+  const [teamSearch, setTeamSearch] = useState("")
 
   useEffect(() => {
     let active = true
@@ -68,9 +84,7 @@ export function OAuthConsentClient() {
           redirect_uri: redirectUri,
           scope,
         })
-        const res = await fetch(`/api/oauth/mcp/consent?${query.toString()}`, {
-          cache: "no-store",
-        })
+        const res = await fetchMcpOAuthConsentContext(query)
 
         if (res.status === 401) {
           const currentPath = `/oauth/mcp/consent?${searchParams.toString()}`
@@ -86,9 +100,7 @@ export function OAuthConsentClient() {
 
         if (active) {
           setContext(data)
-          if (Array.isArray(data.teams) && data.teams.length > 0) {
-            setSelectedTeamId(data.teams[0].id)
-          }
+          setSelectedTeamIds([])
         }
       } catch {
         if (active) setError("Erro de conexão ao carregar autorização MCP.")
@@ -103,24 +115,36 @@ export function OAuthConsentClient() {
     }
   }, [clientId, redirectUri, codeChallenge, codeChallengeMethod, scope, router, searchParams])
 
+  const filteredTeams = useMemo(() => {
+    if (!context) return []
+    const normalized = teamSearch.trim().toLowerCase()
+    if (!normalized) return context.teams
+    return context.teams.filter((team) => {
+      const roleLabel = (ROLE_LABELS[team.role] ?? team.role).toLowerCase()
+      return team.name.toLowerCase().includes(normalized) || roleLabel.includes(normalized)
+    })
+  }, [context, teamSearch])
+
+  function toggleTeamSelection(teamId: string) {
+    setSelectedTeamIds((prev) =>
+      prev.includes(teamId) ? prev.filter((id) => id !== teamId) : [...prev, teamId]
+    )
+  }
+
   async function handleAuthorize() {
-    if (!selectedTeamId) return
+    if (selectedTeamIds.length === 0) return
     setSubmitting(true)
     setError(null)
 
     try {
-      const res = await fetch("/api/oauth/mcp/consent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId,
-          teamId: selectedTeamId,
-          redirectUri,
-          codeChallenge,
-          codeChallengeMethod,
-          scope,
-          resource: resource || undefined,
-        }),
+      const res = await submitMcpOAuthConsent({
+        clientId,
+        teamIds: selectedTeamIds,
+        redirectUri,
+        codeChallenge,
+        codeChallengeMethod,
+        scope,
+        resource: resource || undefined,
       })
 
       const data = await res.json()
@@ -156,34 +180,34 @@ export function OAuthConsentClient() {
   }
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-background px-4 py-10">
-      <Card className="w-full max-w-lg border-border bg-card shadow-sm">
-        <CardHeader className="space-y-2">
+    <main className="flex h-dvh w-full items-center justify-center overflow-hidden bg-background p-3 sm:p-6">
+      <Card className="flex max-h-full w-full max-w-lg flex-col overflow-hidden border-border bg-card shadow-sm">
+        <CardHeader className="shrink-0 space-y-1.5 pb-3">
           <div className="flex items-center gap-2 text-primary">
-            <ShieldCheck className="size-5" aria-hidden="true" />
+            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
             <span className="text-xs font-semibold uppercase tracking-wider">
               Corretor Studio MCP • OAuth 2.1
             </span>
           </div>
-          <CardTitle className="text-xl font-semibold text-foreground">
+          <CardTitle className="text-lg font-semibold text-foreground sm:text-xl">
             {loading
               ? "Validando solicitação..."
               : context
                 ? `Autorizar ${context.clientName}`
                 : "Solicitação de acesso MCP"}
           </CardTitle>
-          <CardDescription>
-            Escolha exatamente um time para conceder acesso ao assistente de IA. Nenhuma informação de
-            outros times será compartilhada.
+          <CardDescription className="text-xs sm:text-sm">
+            Escolha um ou mais times para conceder acesso ao assistente de IA. Nenhuma informação
+            de times não selecionados será compartilhada.
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-5">
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pt-0">
           {loading && (
             <div className="space-y-3" aria-busy="true" aria-label="Carregando autorização">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-20 w-full" />
             </div>
           )}
 
@@ -206,50 +230,129 @@ export function OAuthConsentClient() {
 
           {!loading && context && context.teams.length > 0 && (
             <>
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">Selecione o time autorizado</p>
-                <div className="space-y-2" role="radiogroup" aria-label="Times disponíveis">
-                  {context.teams.map((team) => {
-                    const selected = selectedTeamId === team.id
-                    return (
-                      <button
-                        key={team.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setSelectedTeamId(team.id)}
-                        className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          selected
-                            ? "border-primary bg-primary/5"
-                            : "border-border bg-background hover:bg-muted/40"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          <span className="truncate text-sm font-medium text-foreground">{team.name}</span>
-                        </div>
-                        <Badge variant={selected ? "default" : "secondary"} className="shrink-0">
-                          {ROLE_LABELS[team.role] ?? team.role}
-                        </Badge>
-                      </button>
-                    )
-                  })}
+              <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+                <div className="flex shrink-0 items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Selecione os times autorizados
+                  </p>
+                  <Badge
+                    variant={selectedTeamIds.length > 0 ? "default" : "secondary"}
+                    className="shrink-0 text-xs"
+                  >
+                    {selectedTeamIds.length === 0
+                      ? "Nenhum selecionado"
+                      : selectedTeamIds.length === 1
+                        ? "1 selecionado"
+                        : `${selectedTeamIds.length} selecionados`}
+                  </Badge>
                 </div>
+
+                <div className="relative shrink-0 pt-1">
+                  <FloatInput
+                    label="Filtrar times por nome ou perfil"
+                    placeholder="Digite o nome do time..."
+                    value={teamSearch}
+                    onChange={setTeamSearch}
+                    icon={<Search className="size-4 text-muted-foreground" aria-hidden="true" />}
+                    inputClassName="h-10 rounded-lg border-border pr-9 text-sm"
+                    labelClassName="text-xs"
+                  />
+                  {teamSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setTeamSearch("")}
+                      aria-label="Limpar filtro de times"
+                      className="absolute top-1/2 right-0 mt-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <ScrollArea
+                  scrollFade="y"
+                  horizontal={false}
+                  className="min-h-[140px] flex-1 rounded-lg border border-border/80 bg-muted/15"
+                  viewportClassName="p-2"
+                >
+                  {filteredTeams.length === 0 ? (
+                    <div className="flex h-24 items-center justify-center px-3 text-center text-xs text-muted-foreground">
+                      Nenhum time encontrado para &ldquo;{teamSearch}&rdquo;.
+                    </div>
+                  ) : (
+                    <div
+                      className="space-y-1.5"
+                      role="listbox"
+                      aria-multiselectable="true"
+                      aria-label="Times disponíveis"
+                    >
+                      {filteredTeams.map((team) => {
+                        const selected = selectedTeamIds.includes(team.id)
+                        return (
+                          <button
+                            key={team.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => toggleTeamSelection(team.id)}
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              selected
+                                ? "border-primary bg-primary/10 ring-1 ring-primary/30 shadow-xs"
+                                : "border-border bg-background hover:border-primary/40 hover:bg-muted/40"
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                aria-hidden="true"
+                                className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                  selected
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-muted-foreground/35 bg-background text-transparent"
+                                }`}
+                              >
+                                <Check className="size-3 stroke-[2.5]" />
+                              </span>
+                              <Building2
+                                className={`size-4 shrink-0 ${
+                                  selected ? "text-primary" : "text-muted-foreground"
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span
+                                className={`truncate text-sm ${
+                                  selected
+                                    ? "font-semibold text-foreground"
+                                    : "font-medium text-foreground/90"
+                                }`}
+                              >
+                                {team.name}
+                              </span>
+                            </div>
+                            <Badge variant={selected ? "default" : "secondary"} className="shrink-0">
+                              {ROLE_LABELS[team.role] ?? team.role}
+                            </Badge>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </ScrollArea>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">Permissões solicitadas</p>
-                <ul className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
+              <div className="shrink-0 space-y-1.5">
+                <p className="text-xs font-medium text-foreground sm:text-sm">
+                  Permissões solicitadas
+                </p>
+                <ul className="grid grid-cols-1 gap-1.5 rounded-lg border border-border bg-muted/20 p-2.5 sm:grid-cols-2">
                   {context.scopes.map((scopeKey) => {
                     const info = MCP_SCOPE_DESCRIPTIONS[scopeKey]
                     return (
-                      <li key={scopeKey} className="flex items-start gap-2.5 text-sm">
-                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                        <div>
-                          <p className="font-medium text-foreground">{info?.title ?? scopeKey}</p>
-                          {info?.description && (
-                            <p className="text-xs text-muted-foreground">{info.description}</p>
-                          )}
+                      <li key={scopeKey} className="flex items-start gap-2 text-xs">
+                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="font-medium leading-tight text-foreground">
+                            {info?.title ?? scopeKey}
+                          </p>
                         </div>
                       </li>
                     )
@@ -260,19 +363,27 @@ export function OAuthConsentClient() {
           )}
         </CardContent>
 
-        <CardFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" className="min-h-11" onClick={handleDeny} disabled={submitting}>
+        <CardFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={handleDeny}
+            disabled={submitting}
+          >
             Cancelar
           </Button>
           {!loading && context && context.teams.length > 0 && (
             <Button
               type="button"
-              className="min-h-11"
+              className="min-h-11 w-full sm:w-auto"
               onClick={handleAuthorize}
-              disabled={submitting || !selectedTeamId}
+              disabled={submitting || selectedTeamIds.length === 0}
             >
               {submitting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
-              Autorizar acesso
+              {selectedTeamIds.length > 1
+                ? `Autorizar acesso (${selectedTeamIds.length} times)`
+                : "Autorizar acesso"}
             </Button>
           )}
         </CardFooter>

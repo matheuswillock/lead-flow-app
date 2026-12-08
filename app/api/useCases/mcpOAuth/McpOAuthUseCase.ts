@@ -138,7 +138,8 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
   async approveConsent(input: {
     supabaseId: string
     clientId: string
-    teamId: string
+    teamId?: string
+    teamIds?: string[]
     redirectUri: string
     codeChallenge: string
     codeChallengeMethod: string
@@ -159,9 +160,20 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       return validation
     }
 
-    const profileId = await this.repo.isProfileMemberOfTeam(input.supabaseId, input.teamId)
+    const rawTeamIds = Array.isArray(input.teamIds) && input.teamIds.length > 0
+      ? input.teamIds
+      : input.teamId
+        ? [input.teamId]
+        : []
+    const uniqueTeamIds = Array.from(new Set(rawTeamIds.map((id) => id.trim()).filter(Boolean)))
+
+    if (uniqueTeamIds.length === 0) {
+      return new Output(false, [], ["Selecione pelo menos um time para autorizar."], null)
+    }
+
+    const profileId = await this.repo.isProfileMemberOfTeams(input.supabaseId, uniqueTeamIds)
     if (!profileId) {
-      return new Output(false, [], ["Usuário não pertence ao time selecionado."], null)
+      return new Output(false, [], ["Usuário não pertence a um ou mais times selecionados."], null)
     }
 
     const rawCode = generateOpaqueToken(32)
@@ -172,7 +184,8 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       codeHash: hashOpaqueToken(rawCode),
       clientId: input.clientId,
       profileId,
-      teamId: input.teamId,
+      teamId: uniqueTeamIds[0],
+      teamIds: uniqueTeamIds,
       redirectUri: input.redirectUri,
       resource: resolvedResource,
       codeChallenge: input.codeChallenge,
@@ -213,8 +226,12 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
     }
 
     const rawRefreshToken = generateOpaqueToken(32)
+    const authorizedTeamIds =
+      codeRecord.teamIds && codeRecord.teamIds.length > 0 ? codeRecord.teamIds : [codeRecord.teamId]
+
     const grant = await this.repo.upsertGrant({
-      teamId: codeRecord.teamId,
+      teamId: authorizedTeamIds[0],
+      teamIds: authorizedTeamIds,
       profileId: codeRecord.profileId,
       clientId: codeRecord.clientId,
       resource: expectedResource,
@@ -222,10 +239,12 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
       refreshTokenHash: hashOpaqueToken(rawRefreshToken),
     })
 
+    const grantTeamIds = grant.teamIds && grant.teamIds.length > 0 ? grant.teamIds : [grant.teamId]
     const scopeString = grant.scopes.join(" ")
     const accessToken = await signMcpAccessToken({
       sub: grant.profileId,
-      team_id: grant.teamId,
+      team_id: grantTeamIds[0],
+      team_ids: grantTeamIds,
       client_id: grant.clientId,
       scope: scopeString,
       grant_id: grant.id,
@@ -269,10 +288,12 @@ export class McpOAuthUseCase implements IMcpOAuthUseCase {
     const nextRefreshToken = generateOpaqueToken(32)
     await this.repo.rotateGrantRefreshToken(grant.id, hashOpaqueToken(nextRefreshToken))
 
+    const grantTeamIds = grant.teamIds && grant.teamIds.length > 0 ? grant.teamIds : [grant.teamId]
     const scopeString = grant.scopes.join(" ")
     const accessToken = await signMcpAccessToken({
       sub: grant.profileId,
-      team_id: grant.teamId,
+      team_id: grantTeamIds[0],
+      team_ids: grantTeamIds,
       client_id: grant.clientId,
       scope: scopeString,
       grant_id: grant.id,

@@ -5,7 +5,7 @@ import { leadScheduleUseCase } from "@/app/api/useCases/leads/LeadScheduleUseCas
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
-import { mcpErrorResult, mcpTextResult, requireMcpPermission } from "./helpers"
+import { mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
 
 export function registerCalendarTools(server: McpServer, context: McpAccessContext) {
   server.registerTool(
@@ -14,6 +14,11 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       description:
         "Lista os horários disponíveis na agenda de um closer (ou do usuário atual) para uma data específica (YYYY-MM-DD) no time autorizado.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/, "Use o formato YYYY-MM-DD")
@@ -32,13 +37,17 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         openWorldHint: false,
       },
     },
-    async ({ date, closerId }) => {
-      const denied = requireMcpPermission(context, "meetings:read", "read")
+    async ({ teamId, date, closerId }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "meetings:read", "read", teamAccess)
       if (denied) return denied
 
-      const targetCloserId = closerId ?? context.teamAccess.profileId
+      const targetCloserId = closerId ?? teamAccess.profileId
       const output = await publicLeadFormUseCase.getCloserAvailability(
-        context.teamAccess.teamId,
+        teamAccess.teamId,
         targetCloserId,
         date
       )
@@ -59,6 +68,11 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       description:
         "Lista os agendamentos de leads do time autorizado em um intervalo de datas ISO.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         dateFrom: z.string().datetime().describe("Início do período em ISO-8601"),
         dateTo: z.string().datetime().describe("Fim do período em ISO-8601"),
       },
@@ -70,8 +84,12 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         openWorldHint: false,
       },
     },
-    async ({ dateFrom, dateTo }) => {
-      const denied = requireMcpPermission(context, "meetings:read", "read")
+    async ({ teamId, dateFrom, dateTo }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "meetings:read", "read", teamAccess)
       if (denied) return denied
 
       const start = new Date(dateFrom)
@@ -80,7 +98,7 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         return mcpErrorResult("Informe dateFrom e dateTo válidos em ISO-8601.")
       }
 
-      const output = await leadUseCase.getAllLeadsByUserRoleWithCtx(context.teamAccess, {
+      const output = await leadUseCase.getAllLeadsByUserRoleWithCtx(teamAccess, {
         calendarWindowStart: start,
         calendarWindowEnd: end,
       })
@@ -121,6 +139,11 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
     {
       description: "Agenda uma reunião para um lead do time autorizado.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead"),
         date: z.string().datetime().describe("Data/hora da reunião em ISO-8601"),
         closerId: z.string().uuid().optional().describe("UUID do closer"),
@@ -140,14 +163,18 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       },
     },
     async (input) => {
-      const denied = requireMcpPermission(context, "meetings:write", "write")
+      const teamResolved = requireMcpTeam(context, input.teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "meetings:write", "write", teamAccess)
       if (denied) return denied
 
       const output = await leadScheduleUseCase.execute({
         leadId: input.leadId,
         access: {
-          teamId: context.teamAccess.teamId,
-          profileId: context.teamAccess.profileId,
+          teamId: teamAccess.teamId,
+          profileId: teamAccess.profileId,
         },
         date: input.date,
         closerId: input.closerId,
@@ -163,7 +190,7 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível agendar a reunião.")
       }
 
-      invalidateTeamCalendarCache({ teamId: context.teamAccess.teamId, leadId: input.leadId })
+      invalidateTeamCalendarCache({ teamId: teamAccess.teamId, leadId: input.leadId })
       return mcpTextResult({
         message: output.successMessages[0] || "Reunião agendada com sucesso.",
         schedule: output.result,
@@ -176,6 +203,11 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
     {
       description: "Atualiza ou reagenda uma reunião existente de um lead do time autorizado.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead"),
         date: z.string().datetime().optional().describe("Nova data/hora em ISO-8601"),
         closerId: z.string().uuid().optional().describe("Novo closer (UUID)"),
@@ -194,14 +226,18 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       },
     },
     async (input) => {
-      const denied = requireMcpPermission(context, "meetings:write", "write")
+      const teamResolved = requireMcpTeam(context, input.teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "meetings:write", "write", teamAccess)
       if (denied) return denied
 
       const output = await leadScheduleUseCase.execute({
         leadId: input.leadId,
         access: {
-          teamId: context.teamAccess.teamId,
-          profileId: context.teamAccess.profileId,
+          teamId: teamAccess.teamId,
+          profileId: teamAccess.profileId,
         },
         date: input.date,
         closerId: input.closerId,
@@ -216,7 +252,7 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível atualizar a reunião.")
       }
 
-      invalidateTeamCalendarCache({ teamId: context.teamAccess.teamId, leadId: input.leadId })
+      invalidateTeamCalendarCache({ teamId: teamAccess.teamId, leadId: input.leadId })
       return mcpTextResult({
         message: output.successMessages[0] || "Agendamento atualizado com sucesso.",
         schedule: output.result,
@@ -229,6 +265,11 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
     {
       description: "Cancela o agendamento ativo de um lead do time autorizado.",
       inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead"),
       },
       annotations: {
@@ -239,13 +280,17 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
         openWorldHint: false,
       },
     },
-    async ({ leadId }) => {
-      const denied = requireMcpPermission(context, "meetings:write", "write")
+    async ({ teamId, leadId }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "meetings:write", "write", teamAccess)
       if (denied) return denied
 
       const output = await leadScheduleUseCase.cancel(leadId, {
-        teamId: context.teamAccess.teamId,
-        profileId: context.teamAccess.profileId,
+        teamId: teamAccess.teamId,
+        profileId: teamAccess.profileId,
       })
 
       if (!output.isValid) {
