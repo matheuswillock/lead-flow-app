@@ -49,7 +49,8 @@ export function SubscriptionContainer() {
     fetchSubscription,
     fetchInvoices,
     syncSubscription,
-    updateCredits
+    updateCredits,
+    downloadInvoicePdf
   } = useSubscriptionContext();
 
   const { hasAccess, isBeta, showsBetaLabel, userRole } = useFeatureAccess();
@@ -370,7 +371,12 @@ export function SubscriptionContainer() {
 
         {!isPermanentSubscription ? (
           <TabsContent value="faturas" className="mt-0">
-            <SubscriptionInvoices invoices={invoices} error={invoicesError} onRetry={fetchInvoices} />
+            <SubscriptionInvoices
+              invoices={invoices}
+              error={invoicesError}
+              onRetry={fetchInvoices}
+              onDownloadInvoicePdf={downloadInvoicePdf}
+            />
           </TabsContent>
         ) : null}
       </Tabs>

@@ -1,3 +1,4 @@
+import { LeadStatus } from "@prisma/client";
 import { Output } from "@/lib/output";
 import { invalidateTeamLeadsCache } from "@/lib/cache/invalidation";
 import { healthPlanService } from "@/app/api/services/healthPlans/HealthPlanService";
@@ -106,7 +107,10 @@ export class ImportMappedLeadsUseCase implements IImportMappedLeadsUseCase {
 
       let email = row.email ? normalizeEmail(row.email) : "";
       let cnpj = row.cnpj ? normalizeDigits(row.cnpj) : "";
-      const status = mapStatus(row.status);
+      const mappedStatus = mapStatus(row.status);
+      // A planilha não traz agendamento, e No Show exige um: entra como Nova oportunidade.
+      const noShowWithoutSchedule = mappedStatus === LeadStatus.no_show;
+      const status = noShowWithoutSchedule ? LeadStatus.new_opportunity : mappedStatus;
       const currentHealthPlan = mapHealthPlan(row.currentHealthPlan, healthPlanOptionNameByNormalized);
       const currentValue = row.currentValue ? parseCurrency(row.currentValue) : undefined;
       const ticket = row.ticket ? parseCurrency(row.ticket) : undefined;
@@ -225,9 +229,11 @@ export class ImportMappedLeadsUseCase implements IImportMappedLeadsUseCase {
           line,
           name,
           kind: "default_status",
-          reason: rawStatus
-            ? `Status "${rawStatus}" sem mapeamento; importado como Nova oportunidade`
-            : "Sem status no arquivo; importado como Nova oportunidade",
+          reason: noShowWithoutSchedule
+            ? `Status "${rawStatus}" exige agendamento, que a importação não cria; importado como Nova oportunidade`
+            : rawStatus
+              ? `Status "${rawStatus}" sem mapeamento; importado como Nova oportunidade`
+              : "Sem status no arquivo; importado como Nova oportunidade",
         });
       }
 

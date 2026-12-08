@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Output } from "@/lib/output";
+import { statusAfterScheduleCancel } from "@/lib/lead-meeting";
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository";
 import { prisma } from "@/app/api/infra/data/prisma";
 import { cancelCalendarEvent } from "@/app/api/services/googleCalendar/GoogleCalendarService";
@@ -85,7 +86,7 @@ export async function POST(
         meetingNotes: null,
         meetingLink: null,
         meetingHeald: null,
-        status: lead.status === "scheduled" ? "new_opportunity" : lead.status,
+        status: statusAfterScheduleCancel(lead.status),
       },
     });
 

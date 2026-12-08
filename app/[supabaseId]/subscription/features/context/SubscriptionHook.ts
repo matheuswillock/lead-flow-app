@@ -33,7 +33,8 @@ export function useSubscriptionHook({
     updateCredits: async () => ({}),
     cancelSubscription: async () => {},
     updatePaymentMethod: async () => {},
-    retryPayment: async () => {}
+    retryPayment: async () => {},
+    downloadInvoicePdf: async () => ({ blob: new Blob(), fileName: 'fatura.pdf' })
   });
 
   // Disciplina de effect (E6): chave estável de request + in-flight guard,
@@ -198,6 +199,10 @@ export function useSubscriptionHook({
     }
   }, [service, supabaseId, fetchInvoices]);
 
+  const downloadInvoicePdf = useCallback(async (invoiceId: string) => {
+    return service.downloadInvoicePdf(supabaseId, invoiceId);
+  }, [service, supabaseId]);
+
   return {
     ...state,
     fetchSubscription,
@@ -206,6 +211,7 @@ export function useSubscriptionHook({
     updateCredits,
     cancelSubscription,
     updatePaymentMethod,
-    retryPayment
+    retryPayment,
+    downloadInvoicePdf
   };
 }
