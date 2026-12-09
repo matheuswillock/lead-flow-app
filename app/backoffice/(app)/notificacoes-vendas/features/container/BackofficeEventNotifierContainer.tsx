@@ -128,7 +128,7 @@ export function BackofficeEventNotifierContainer() {
     syncedKeyRef.current = emptyVersion
     setSelectedConfigId(null)
     setConfigName("Webhook principal")
-    setIsEnabled(false)
+    setIsEnabled(true)
     setWebhookUrl("")
     setBodyTemplate(selectedEvent.defaultBodyTemplate)
     setSigningSecret("")
@@ -427,6 +427,18 @@ export function BackofficeEventNotifierContainer() {
                 {isEnabled ? "Ativado" : "Desativado"}
               </Button>
             </Field>
+
+            {webhookUrl.trim() && !isEnabled ? (
+              <Alert>
+                <ShieldAlert className="size-4" />
+                <AlertTitle>Webhook pausado para eventos reais</AlertTitle>
+                <AlertDescription>
+                  O botão &quot;Enviar teste&quot; continua funcionando mesmo pausado, mas compras e
+                  eventos reais só serão disparados quando a chave acima estiver em{" "}
+                  <strong>Ativado</strong> e salva.
+                </AlertDescription>
+              </Alert>
+            ) : null}
 
             <Field>
               <FieldLabel htmlFor="notifier-webhook-name">Nome identificador</FieldLabel>
