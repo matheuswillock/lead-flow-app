@@ -5,7 +5,8 @@ import { leadScheduleUseCase } from "@/app/api/useCases/leads/LeadScheduleUseCas
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
-import { mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
+import { loadMcpTeamLead, mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
+import { getScheduleMeetingBlocker, getUpdateMeetingBlocker } from "./scheduleGuards"
 
 export function registerCalendarTools(server: McpServer, context: McpAccessContext) {
   server.registerTool(
@@ -137,7 +138,8 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
   server.registerTool(
     "studio_schedule_meeting",
     {
-      description: "Agenda uma reunião para um lead do time autorizado.",
+      description:
+        "Agenda uma reunião para um lead do time autorizado. Pré-requisitos: (1) o lead PRECISA ter e-mail — se não tiver, peça o e-mail ao usuário e atualize o lead com studio_update_lead antes; (2) closerId é obrigatório quando o lead ainda não tem closer (os UUIDs vêm em perCloser de studio_list_available_slots; confira o horário nessa tool antes). Para mudar uma reunião já existente use studio_update_meeting.",
       inputSchema: {
         teamId: z
           .string()
@@ -146,7 +148,13 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
           .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead"),
         date: z.string().datetime().describe("Data/hora da reunião em ISO-8601"),
-        closerId: z.string().uuid().optional().describe("UUID do closer"),
+        closerId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe(
+            "UUID do closer. Obrigatório quando o lead ainda não tem closer; se omitido, usa o closer atual do lead"
+          ),
         meetingTitle: z.string().trim().max(180).optional().describe("Título da reunião"),
         notes: z.string().trim().max(2000).optional().describe("Observações da reunião"),
         meetingLink: z.string().trim().url().optional().describe("Link externo da reunião"),
@@ -169,6 +177,12 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
 
       const denied = requireMcpPermission(context, "meetings:write", "write", teamAccess)
       if (denied) return denied
+
+      const lead = await loadMcpTeamLead(teamAccess, input.leadId)
+      if (!lead) return mcpErrorResult("Lead não encontrado no time autorizado.")
+
+      const blocker = getScheduleMeetingBlocker(lead, input)
+      if (blocker) return mcpErrorResult(blocker)
 
       const output = await leadScheduleUseCase.execute({
         leadId: input.leadId,
@@ -201,7 +215,8 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
   server.registerTool(
     "studio_update_meeting",
     {
-      description: "Atualiza ou reagenda uma reunião existente de um lead do time autorizado.",
+      description:
+        "Atualiza ou reagenda uma reunião JÁ EXISTENTE de um lead do time autorizado (data, título, notas, link, tipo, closer, convidados). Informe só o que mudou. Se o lead não tiver agendamento, use studio_schedule_meeting.",
       inputSchema: {
         teamId: z
           .string()
@@ -233,6 +248,16 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       const denied = requireMcpPermission(context, "meetings:write", "write", teamAccess)
       if (denied) return denied
 
+      const existing = await leadScheduleUseCase.get(input.leadId, {
+        teamId: teamAccess.teamId,
+        profileId: teamAccess.profileId,
+      })
+      if (!existing.isValid) {
+        return mcpErrorResult(existing.errorMessages.join(" ") || "Lead não encontrado no time autorizado.")
+      }
+      const blocker = getUpdateMeetingBlocker(existing.result)
+      if (blocker) return mcpErrorResult(blocker)
+
       const output = await leadScheduleUseCase.execute({
         leadId: input.leadId,
         access: {
@@ -253,8 +278,10 @@ export function registerCalendarTools(server: McpServer, context: McpAccessConte
       }
 
       invalidateTeamCalendarCache({ teamId: teamAccess.teamId, leadId: input.leadId })
+      // Não repassa successMessages[0]: o serviço diz "criado" quando não há evento no Google.
       return mcpTextResult({
-        message: output.successMessages[0] || "Agendamento atualizado com sucesso.",
+        message: "Agendamento atualizado com sucesso.",
+        warnings: output.successMessages.slice(1),
         schedule: output.result,
       })
     }
