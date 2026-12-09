@@ -509,6 +509,11 @@ schedule_invite schedule_invite
 welcome welcome
 operator_invite operator_invite
 meeting_invite meeting_invite
+subscription_notification subscription_notification
+delinquency_reminder delinquency_reminder
+adhesion_notification adhesion_notification
+account_deletion account_deletion
+lead_notification lead_notification
 other other
         }
     
@@ -2542,6 +2547,9 @@ failed failed
     BackofficeEmailDispatchProvider provider 
     BackofficeEmailDispatchCategory category 
     String subject 
+    String htmlContent "❓"
+    String textContent "❓"
+    String templateName "❓"
     BackofficeEmailDispatchStatus status 
     String resendEmailId "❓"
     String sourceType "❓"
