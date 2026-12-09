@@ -168,8 +168,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   ];
 
   const whatsAppItems: SidebarItem[] = [
-    { title: "Inbox", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, unreadCount: unreadMessages },
-    { title: "Auto-respostas", url: `/${supabaseId}/whatsapp/auto-respostas`, icon: Bot, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_AUTO_RESPONSES },
+    { title: "Conversas", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, status: "beta", forceStatusBadge: true, unreadCount: unreadMessages },
     { title: "Configurações", url: `/${supabaseId}/whatsapp/configuracoes`, icon: Settings, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_SETTINGS },
   ];
 

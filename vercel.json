@@ -131,17 +131,6 @@
         }
       ]
     },
-    "app/api/queues/whatsapp-radar-events/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "whatsapp-radar-events",
-          "retryAfterSeconds": 60,
-          "initialDelaySeconds": 0,
-          "maxConcurrency": 2
-        }
-      ]
-    },
     "app/api/queues/email-campaign-dispatch/route.ts": {
       "experimentalTriggers": [
         {
@@ -244,22 +233,6 @@
     {
       "path": "/api/v1/notifications/cron/backoffice-event-notifier",
       "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/process-outbox",
-      "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/sync-contacts",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/ingest-media",
-      "schedule": "*/2 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/cleanup-orphan-media",
-      "schedule": "0 */6 * * *"
     },
     {
       "path": "/api/v1/notifications/cron/task-overdue",

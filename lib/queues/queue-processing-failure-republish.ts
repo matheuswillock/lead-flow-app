@@ -42,11 +42,6 @@ import {
   type RadarBulkImportPayload,
 } from "@/lib/queues/radar-bulk-import"
 import {
-  publishWhatsappRadarEvent,
-  WHATSAPP_RADAR_EVENTS_TOPIC,
-  type WhatsappRadarEventPayload,
-} from "@/lib/queues/whatsapp-radar-events"
-import {
   publishEmailCampaignDispatchWake,
   publishEmailCampaignDispatchOverflowWake,
   EMAIL_CAMPAIGN_DISPATCH_TOPIC,
@@ -153,12 +148,6 @@ export const QUEUE_PROCESSING_FAILURE_REPUBLISHERS: Record<string, QueueProcessi
     [RADAR_BULK_IMPORT_TOPIC]: (payload, idempotencyKey) =>
       publishOrThrow(() =>
         publishRadarBulkImportBatch(parseJsonPayload<RadarBulkImportPayload>(payload), {
-          idempotencyKey,
-        }),
-      ),
-    [WHATSAPP_RADAR_EVENTS_TOPIC]: (payload, idempotencyKey) =>
-      publishOrThrow(() =>
-        publishWhatsappRadarEvent(parseJsonPayload<WhatsappRadarEventPayload>(payload), {
           idempotencyKey,
         }),
       ),

@@ -1383,14 +1383,6 @@ export class LeadRepository implements ILeadRepository {
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
       });
-      await tx.whatsAppConversation.updateMany({
-        where: { leadId: sourceLead.id },
-        data: { leadId: targetLead.id },
-      });
-      await tx.whatsAppMessage.updateMany({
-        where: { leadId: sourceLead.id },
-        data: { leadId: targetLead.id },
-      });
       // SetNull na FK: sem este updateMany, o delete do lead de origem zera
       // leadId e a aba Formulários do lead sobrevivente nunca mais mostra a
       // resposta (caso real: submissão 36a72372, ML SERVICOS 02/09).
