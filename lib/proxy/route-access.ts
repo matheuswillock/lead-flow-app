@@ -60,7 +60,6 @@ export const TENANT_ROUTE_PREFIXES = [
   "/forms",
   "/landing-pages",
   "/whatsapp/configuracoes",
-  "/whatsapp/auto-respostas",
   "/whatsapp",
   "/radar",
   "/email/templates",

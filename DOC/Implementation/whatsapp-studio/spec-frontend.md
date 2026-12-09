@@ -25,34 +25,41 @@ Documentos relacionados:
 
 ## Tela 1 — Navegação lateral e acesso (WhatsApp Studio Beta)
 
-- **Onde:** [components/app-sidebar.tsx](file:///home/matheuswillock/develop/lead-flow-app/.claude/worktrees/whatsapp-d-api/components/app-sidebar.tsx)
-- **Objetivo:** Expor o **WhatsApp Studio** em entrada própria na barra lateral, com badge **Beta**, contador de não lidas e acesso condicionado ao add-on pago do time.
+- **Onde:** [components/app-sidebar.tsx](file:///home/matheuswillock/develop/lead-flow-app/.claude/worktrees/whatsapp-d-api/components/app-sidebar.tsx) e [app/[supabaseId]/subscription/page.tsx](file:///home/matheuswillock/develop/lead-flow-app/.claude/worktrees/whatsapp-d-api/app/%5BsupabaseId%5D/subscription/page.tsx)
+- **Objetivo:** Expor o **WhatsApp Studio** em entrada própria na barra lateral, com badge **Beta**, contador de não lidas e fluxo de contratação tanto na própria página (quando usuário está no grupo Beta sem compra) quanto na página de Assinatura.
 - **Regras:**
   - Remover entradas legadas de `Auto-respostas`.
-  - Todos os membros do time veem **WhatsApp Studio** (com badge `Beta`).
-  - Apenas **Master** e **Manager com delegação (`canManageTeamWhatsApp`)** veem o subitem/atalho de **Configurações**.
-  - Se o time não tiver o add-on ativo (nem isenção Beta), exibir estado de bloqueio/upgrade ao abrir a rota.
-- **Wireframe de baixa fidelidade:**
+  - Visibilidade na sidebar para quem está no grupo Beta (`betaSlugs.includes("whatsapp")`) ou já possui o add-on ativo (`hasAccess("whatsapp")`).
+  - Apenas **Master** e **Manager com delegação (`canManageTeamWhatsApp`)** veem o subitem/atalho de **Configurações** (quando o add-on já está ativo).
+  - Se o usuário estiver no grupo Beta mas **não** tiver o add-on comprado (`!hasAccess("whatsapp")`), abrir `/${supabaseId}/whatsapp` exibe o **Paywall Beta** com botão **"Contratar WhatsApp Studio"**, que cria o checkout e redireciona para `/addon-checkout/[pendingActionId]`.
+  - Na página **Assinatura** (`/${supabaseId}/subscription`), exibir também o card do add-on **WhatsApp Studio** com botão para contratar/gerenciar via `/addon-checkout/[pendingActionId]`.
+- **Wireframe de baixa fidelidade (Sidebar + Paywall Beta na própria página):**
 
 ```text
-+-----------------------------------+
-| [Logo] Corretor Studio            |
-| Time: [ Equipe Alfa v ]           |
-+-----------------------------------+
-| CRM                               |
-|   Dashboard                       |
-|   Leads                           |
-|   Agenda                          |
-| ...                               |
-| WHATSAPP STUDIO           [Beta]  |
-|   Conversas                  (3)  |
-|   Configuracoes        (Master/   |
-|                         Manager*) |
-+-----------------------------------+
-* "Configuracoes" visivel apenas para Master ou Manager delegado.
+Sidebar:                              Pagina /{supabaseId}/whatsapp (Beta sem compra):
++---------------------------------+   +--------------------------------------------------+
+| [Logo] Corretor Studio          |   | WhatsApp Studio                           [Beta] |
+| Time: [ Equipe Alfa v ]         |   +--------------------------------------------------+
+| ...                             |   |  +--------------------------------------------+  |
+| WHATSAPP STUDIO         [Beta]  |   |  |  Ative o WhatsApp Studio para o seu time   |  |
+|   Conversas                (3)  |   |  |                                            |  |
+|   Configuracoes      (Master/   |   |  |  Conecte 1 numero via QR Code, converse    |  |
+|                       Manager*) |   |  |  com seus leads e atribua SDR e Closer.    |  |
++---------------------------------+   |  |                                            |  |
+                                      |  |  [ Contratar WhatsApp Studio ]             |  |
+                                      |  +--------------------------------------------+  |
+                                      +--------------------------------------------------+
+
+Card na pagina Assinatura (/{supabaseId}/subscription):
++--------------------------------------------------+
+| Add-on: WhatsApp Studio                   [Beta] |
+| 1 numero de WhatsApp conectado por time          |
+| Status: Nao contratado                           |
+|                  [ Contratar WhatsApp Studio ]   |
++--------------------------------------------------+
 ```
 
-- **Estados:** Com add-on ativo, sem add-on (paywall/CTA), sem conexão ativa (banner informativo no topo do inbox).
+- **Estados:** Fora do grupo Beta (oculto), no grupo Beta sem add-on (paywall na página + card na Assinatura), com add-on ativo e sem conexão (CTA de QR), com add-on ativo e conectado.
 - **Estado de implementação:** Não iniciado.
 - **Pendências:** Aprovação do wireframe e criação de briefing `screen-design-gate`.
 

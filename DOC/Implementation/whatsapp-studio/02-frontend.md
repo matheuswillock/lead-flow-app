@@ -62,14 +62,15 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
     - EXPECT: Exit code 0.
     - EVIDENCE: `bun run typecheck` (`EXIT=0`), `bun run governance:check-responsive` (`OK`), `bun run lint` (`0 errors`) em 2026-12-09.
 
-## F1 — Navegação lateral (`WhatsApp Studio [Beta]`) e Paywall de Add-on
+## F1 — Navegação lateral (`WhatsApp Studio [Beta]`), Paywall Beta e Card em Assinatura
 
 - **Estado:** Não iniciado
-- **Arquivos:** `components/app-sidebar.tsx`, `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts`
+- **Arquivos:** `components/app-sidebar.tsx`, `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts`, `app/[supabaseId]/subscription/**`, `app/[supabaseId]/whatsapp/**`
 - **Detalhes:**
-  - Renomear o grupo na sidebar para **WhatsApp Studio** com `status: "beta"` (badge `Beta`).
-  - Exibir `Conversas` (`/${supabaseId}/whatsapp`) para todos os membros do time e `Configurações` (`/${supabaseId}/whatsapp/configuracoes`) somente para **Master** ou **Manager** com `canManageTeamWhatsApp === true`.
-  - Quando o time não possuir o add-on ativo (nem isenção Beta), exibir tela de paywall/upgrade clara ao acessar a rota.
+  - Renomear o grupo na sidebar para **WhatsApp Studio** com `status: "beta"` (badge `Beta`), visível quando `betaSlugs.includes("whatsapp") || hasAccess("whatsapp")`.
+  - Exibir `Conversas` (`/${supabaseId}/whatsapp`) para membros elegíveis e `Configurações` (`/${supabaseId}/whatsapp/configuracoes`) somente para **Master** ou **Manager** com `canManageTeamWhatsApp === true`.
+  - Quando o usuário está no grupo Beta (`betaSlugs.includes("whatsapp")`) mas ainda não comprou o add-on (`!hasAccess("whatsapp")`), exibir na própria página `/${supabaseId}/whatsapp` o **Paywall Beta** (`glow-hover-card` + `smooth-button`) que chama `POST .../whatsapp-studio/addon-checkout` e redireciona para `/addon-checkout/[pendingActionId]`.
+  - Na página **Assinatura** (`app/[supabaseId]/subscription/`), adicionar o card do add-on **WhatsApp Studio** seguindo o padrão de `EmailCreditsCard.tsx`, também apontando para `/addon-checkout/[pendingActionId]`.
 - **Gates:**
   - [ ] F1.G1: Visibilidade por papel, badge `Beta` e responsividade validados.
     - CHECK: `bun run governance:check-responsive && bun run typecheck`

@@ -17,7 +17,7 @@ Documentação da nova integração de WhatsApp do Corretor Studio utilizando a 
 | Tela ou capacidade | Backend | Frontend | Integração funcional |
 | --- | --- | --- | --- |
 | Remoção da implementação legada (`OpenWaWhatsAppProvider` e derivados) | Implementado | Implementado | Implementado |
-| Controle de acesso (add-on pago, Beta e delegação `canManageTeamWhatsApp`) | Não iniciado | Não iniciado | Não iniciado |
+| Controle de acesso (add-on pago, Beta e delegação `canManageTeamWhatsApp`) | Implementado | Não iniciado | Parcial |
 | Navegação lateral (`WhatsApp Studio [Beta]`) e paywall | Não iniciado | Não iniciado | Não iniciado |
 | Conexão QR Code D-API e configurações do time | Não iniciado | Não iniciado | Não iniciado |
 | Webhook D-API (conexão, mensagens e status com idempotência) | Não iniciado | — | Não iniciado |

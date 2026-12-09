@@ -15,7 +15,7 @@ Documentos relacionados:
 | Capacidade | Estado |
 | --- | --- |
 | Fase 0 — Remoção completa da implementação legada (`OpenWaWhatsAppProvider` e derivados) | Implementado |
-| Fase 1 — Schema Prisma enxuto, add-on pago, flag Beta e delegação (`canManageTeamWhatsApp`) | Não iniciado |
+| Fase 1 — Schema Prisma enxuto, add-on pago, flag Beta e delegação (`canManageTeamWhatsApp`) | Implementado |
 | Fase 2 — Adapter `DApiWhatsAppProvider`, gestão de sessão QR e webhook seguro com idempotência | Não iniciado |
 | Fase 3 — Conversas do time, mensagens simples (texto e mídia), avatar no card do lead, status da pipeline e atribuição SDR/Closer | Não iniciado |
 
@@ -51,7 +51,11 @@ Antes de criar os novos artefatos, remover integralmente o módulo legado basead
 ## Regras de negócio
 
 - **R1 — Exclusividade por time (1 número por time):** Cada `Team` possui no máximo 1 registro em `TeamWhatsAppConnection` (`teamId @unique`). O `sessionId` na D-API é determinístico: `team-${teamId}`.
-- **R2 — Add-on pago em fase Beta:** Todas as rotas do WhatsApp Studio validam acesso ao add-on `whatsapp` no time (via assinatura ativa do add-on ou isenção Beta configurada no sistema de features). Sem acesso, retorna `403` em `Output`.
+- **R2 — Add-on pago em fase Beta (`betaSlugs` + `chargeDuringBeta` + checkout provider-agnostic):**
+  - A feature `whatsapp` é configurada no catálogo com `betaEnabled = true`, **`chargeDuringBeta = true`**, `billedSeparately = true` e `productSlug = "whatsapp"` (já mapeado em `lib/features/feature-product-slug-map.ts`).
+  - **Grupo Beta (`betaSlugs`):** usuários no grupo Beta visualizam o item `WhatsApp Studio [Beta]` na navegação e conseguem abrir a página `/${supabaseId}/whatsapp`.
+  - **Liberação efetiva (`slugs`):** resolvida pelo motor existente `FeatureAccessService` + `FeatureAccessRepository`, que exige compra/assinatura ativa do add-on `whatsapp` liquidada pelo motor provider-agnostic `PaymentProviderPayment` + webhooks de pagamento (`app/api/webhooks/**`).
+  - **Checkout:** reutiliza integralmente `/addon-checkout/[pendingActionId]` (`app/api/v1/addon-checkout/[pendingActionId]/**`). Todas as rotas operacionais do WhatsApp Studio (conexão, conversas, mensagens) exigem `hasTeamFeatureAccess(teamId, "whatsapp")` ativo; sem a compra, retornam `403`.
 - **R3 — Matriz de permissões de configuração e delegação:**
   - **Conectar, gerar QR, ativar/desativar e desconectar o WhatsApp do time:** permitido para **Master** do time ou **Manager** com `canManageTeamWhatsApp === true`.
   - **Conceder ou revogar `canManageTeamWhatsApp`:** permitido exclusivamente para o **Master** do time (via fluxo já existente de **Gerenciar Usuários**).
@@ -121,6 +125,7 @@ Todos retornam o envelope padrão `Output` (`{ isValid, successMessages, errorMe
 | Endpoint | Permissão | Propósito e contrato |
 | --- | --- | --- |
 | `GET /api/v1/teams/[teamId]/whatsapp-studio/connection` | Membro do time (dados sensíveis de QR apenas Master/Manager delegado) | Retorna estado da conexão (`status`, `isEnabled`, `phoneNumber`, `displayName`, `canManage`, `qrCodeImage` quando conectando) |
+| `POST /api/v1/teams/[teamId]/whatsapp-studio/addon-checkout` | Master (ou elegível no grupo Beta para contratação do time) | Cria compra/PendingAction do add-on `whatsapp` (reutilizando motor provider-agnostic) e retorna `{ checkoutUrl: "/addon-checkout/[pendingActionId]" }` |
 | `POST /api/v1/teams/[teamId]/whatsapp-studio/connection/connect` | Master ou Manager (`canManageTeamWhatsApp`) | Cria sessão na D-API (se inexistente) e solicita `GET /qr`, retornando QR Code inicial |
 | `POST /api/v1/teams/[teamId]/whatsapp-studio/connection/disconnect` | Master ou Manager (`canManageTeamWhatsApp`) | Desconecta a sessão na D-API e marca `status = "disconnected"` |
 | `PATCH /api/v1/teams/[teamId]/whatsapp-studio/connection/toggle` | Master ou Manager (`canManageTeamWhatsApp`) | Body `{ isEnabled: boolean }`: ativa/desativa uso do WhatsApp Studio no time |

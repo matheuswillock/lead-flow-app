@@ -1712,6 +1712,43 @@ sent sent
 failed failed
         }
     
+
+
+        whatsapp_studio_connection_status {
+            disconnected disconnected
+connecting connecting
+connected connected
+logged_out logged_out
+qrcode_timeout qrcode_timeout
+        }
+    
+
+
+        whatsapp_studio_message_direction {
+            inbound inbound
+outbound outbound
+        }
+    
+
+
+        whatsapp_studio_message_type {
+            text text
+image image
+audio audio
+video video
+document document
+        }
+    
+
+
+        whatsapp_studio_message_status {
+            pending pending
+sent sent
+delivered delivered
+read read
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -3328,6 +3365,7 @@ failed failed
     Boolean canManageAccountTeams 
     Boolean canTransferAccountLeads 
     Boolean canViewAllTeams 
+    Boolean canManageTeamWhatsApp 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -5170,6 +5208,53 @@ failed failed
     DateTime updated_at 
     }
   
+
+  "team_whatsapp_connections" {
+    String id "🗝️"
+    String sessionId 
+    String webhookToken 
+    WhatsAppStudioConnectionStatus status 
+    Boolean isEnabled 
+    String phoneNumber "❓"
+    String displayName "❓"
+    String qrCode "❓"
+    String qrCodeImage "❓"
+    DateTime connectedAt "❓"
+    String disconnectedReason "❓"
+    String createdByProfileId 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "whatsapp_studio_conversations" {
+    String id "🗝️"
+    String contactPhone 
+    String contactJid "❓"
+    String contactName "❓"
+    String contactAvatarUrl "❓"
+    String lastMessagePreview "❓"
+    DateTime lastMessageAt "❓"
+    Int unreadCount 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "whatsapp_studio_messages" {
+    String id "🗝️"
+    String externalMessageId "❓"
+    WhatsAppStudioMessageDirection direction 
+    WhatsAppStudioMessageType type 
+    String content "❓"
+    String mediaUrl "❓"
+    String mediaMimeType "❓"
+    String mediaFileName "❓"
+    WhatsAppStudioMessageStatus status 
+    DateTime timestamp 
+    DateTime createdAt 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -5767,4 +5852,17 @@ failed failed
     "backoffice_coupons" |o--|| "BackofficeCouponDiscountType" : "enum:discountType"
     "backoffice_event_notifier_deliveries" |o--|| "BackofficeEventNotifierDeliveryStatus" : "enum:status"
     "backoffice_event_notifier_deliveries" }o--|o backoffice_event_notifier_configs : "config"
+    "team_whatsapp_connections" |o--|| "WhatsAppStudioConnectionStatus" : "enum:status"
+    "team_whatsapp_connections" |o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_conversations" }o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_conversations" }o--|| team_whatsapp_connections : "connection"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_leads : "lead"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "sdr"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "closer"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
+    "whatsapp_studio_messages" }o--|| whatsapp_studio_conversations : "conversation"
+    "whatsapp_studio_messages" }o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
 ```

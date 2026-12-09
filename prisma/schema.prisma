@@ -1363,6 +1363,11 @@ model Profile {
   authorizedSponsorsRevoked      BackofficeAuthorizedSponsor[]      @relation("AuthorizedSponsorRevokedBy")
   operationalAccessGrants        BackofficeOperationalAccessGrant[] @relation("OperationalAccessProfile")
   operationalAccessGrantsGranted BackofficeOperationalAccessGrant[] @relation("OperationalAccessGrantedBy")
+
+  // WhatsApp Studio
+  whatsappStudioSdrConversations    WhatsAppStudioConversation[] @relation("WhatsAppStudioSdr")
+  whatsappStudioCloserConversations WhatsAppStudioConversation[] @relation("WhatsAppStudioCloser")
+  whatsappStudioMessagesSent        WhatsAppStudioMessage[]      @relation("WhatsAppStudioSentBy")
   operationalAccessGrantsRevoked BackofficeOperationalAccessGrant[] @relation("OperationalAccessRevokedBy")
   teamEmailLimitGrantsGranted    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitGrantedBy")
   teamEmailLimitGrantsRevoked    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitRevokedBy")
@@ -2829,9 +2834,10 @@ model Lead {
   requiredDocuments LeadRequiredDocument[]
   customFieldValues LeadCustomFieldValue[]
 
-  publicFormSubmissions   PublicFormSubmission[]
-  meetingSlotReservations TeamMeetingSlotReservation[]
-  rescheduleAlerts        LeadRescheduleAlert[]
+  publicFormSubmissions     PublicFormSubmission[]
+  meetingSlotReservations   TeamMeetingSlotReservation[]
+  rescheduleAlerts          LeadRescheduleAlert[]
+  whatsappStudioConversations WhatsAppStudioConversation[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3398,6 +3404,11 @@ model Team {
   backofficeBotSessions BackofficeBotSession[]
 
   backofficeFeatureGrantTeams BackofficeFeatureGrantTeam[]
+
+  // WhatsApp Studio
+  whatsappStudioConnection    TeamWhatsAppConnection?
+  whatsappStudioConversations WhatsAppStudioConversation[]
+  whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
@@ -4171,6 +4182,7 @@ model TeamMember {
   canManageAccountTeams   Boolean        @default(false)
   canTransferAccountLeads Boolean        @default(false)
   canViewAllTeams         Boolean        @default(false) @map("canViewAllTeams")
+  canManageTeamWhatsApp   Boolean        @default(false)
   createdAt               DateTime       @default(now()) @db.Timestamptz(6)
   updatedAt               DateTime       @updatedAt @db.Timestamptz(6)
 
@@ -7677,4 +7689,125 @@ model BackofficeEventNotifierDelivery {
   @@index([status, nextAttemptAt], map: "backoffice_event_notifier_deliveries_status_next_idx")
   @@index([eventKey, createdAt(sort: Desc)], map: "backoffice_event_notifier_deliveries_event_created_idx")
   @@map("backoffice_event_notifier_deliveries")
+}
+
+// ==============================
+// WHATSAPP STUDIO (D-API)
+// ==============================
+
+enum WhatsAppStudioConnectionStatus {
+  disconnected
+  connecting
+  connected
+  logged_out
+  qrcode_timeout
+
+  @@map("whatsapp_studio_connection_status")
+}
+
+enum WhatsAppStudioMessageDirection {
+  inbound
+  outbound
+
+  @@map("whatsapp_studio_message_direction")
+}
+
+enum WhatsAppStudioMessageType {
+  text
+  image
+  audio
+  video
+  document
+
+  @@map("whatsapp_studio_message_type")
+}
+
+enum WhatsAppStudioMessageStatus {
+  pending
+  sent
+  delivered
+  read
+  failed
+
+  @@map("whatsapp_studio_message_status")
+}
+
+model TeamWhatsAppConnection {
+  id                 String                         @id @default(uuid()) @db.Uuid
+  teamId             String                         @unique @db.Uuid
+  sessionId          String                         @unique @db.Text
+  webhookToken       String                         @unique @db.Text
+  status             WhatsAppStudioConnectionStatus @default(disconnected)
+  isEnabled          Boolean                        @default(true)
+  phoneNumber        String?                        @db.Text
+  displayName        String?                        @db.Text
+  qrCode             String?                        @db.Text
+  qrCodeImage        String?                        @db.Text
+  connectedAt        DateTime?                      @db.Timestamptz(6)
+  disconnectedReason String?                        @db.Text
+  createdByProfileId String                         @db.Uuid
+  createdAt          DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                       @updatedAt @db.Timestamptz(6)
+
+  team          Team                         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  conversations WhatsAppStudioConversation[]
+
+  @@map("team_whatsapp_connections")
+}
+
+model WhatsAppStudioConversation {
+  id                 String    @id @default(uuid()) @db.Uuid
+  teamId             String    @db.Uuid
+  connectionId       String    @db.Uuid
+  leadId             String?   @db.Uuid
+  sdrProfileId       String?   @db.Uuid
+  closerProfileId    String?   @db.Uuid
+  contactPhone       String    @db.Text
+  contactJid         String?   @db.Text
+  contactName        String?   @db.Text
+  contactAvatarUrl   String?   @db.Text
+  lastMessagePreview String?   @db.Text
+  lastMessageAt      DateTime? @db.Timestamptz(6)
+  unreadCount        Int       @default(0)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  team       Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  connection TeamWhatsAppConnection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  lead       Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  sdr        Profile?                @relation("WhatsAppStudioSdr", fields: [sdrProfileId], references: [id], onDelete: SetNull)
+  closer     Profile?                @relation("WhatsAppStudioCloser", fields: [closerProfileId], references: [id], onDelete: SetNull)
+  messages   WhatsAppStudioMessage[]
+
+  @@unique([teamId, contactPhone])
+  @@index([teamId, leadId])
+  @@index([teamId, sdrProfileId])
+  @@index([teamId, closerProfileId])
+  @@index([teamId, lastMessageAt(sort: Desc)])
+  @@map("whatsapp_studio_conversations")
+}
+
+model WhatsAppStudioMessage {
+  id                String                         @id @default(uuid()) @db.Uuid
+  conversationId    String                         @db.Uuid
+  teamId            String                         @db.Uuid
+  externalMessageId String?                        @db.Text
+  direction         WhatsAppStudioMessageDirection
+  type              WhatsAppStudioMessageType      @default(text)
+  content           String?                        @db.Text
+  mediaUrl          String?                        @db.Text
+  mediaMimeType     String?                        @db.Text
+  mediaFileName     String?                        @db.Text
+  status            WhatsAppStudioMessageStatus    @default(sent)
+  sentByProfileId   String?                        @db.Uuid
+  timestamp         DateTime                       @db.Timestamptz(6)
+  createdAt         DateTime                       @default(now()) @db.Timestamptz(6)
+
+  conversation WhatsAppStudioConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sentBy       Profile?                   @relation("WhatsAppStudioSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, externalMessageId])
+  @@index([conversationId, timestamp(sort: Asc)])
+  @@map("whatsapp_studio_messages")
 }

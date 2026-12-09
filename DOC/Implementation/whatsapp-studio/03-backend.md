@@ -27,22 +27,24 @@ Documentos relacionados:
 
 ## B1 — Schema Prisma, Add-on e Delegação de Manager
 
-- **Estado:** Não iniciado
+- **Estado:** Implementado
 - **Objetivo:** Criar a base de dados limpa e os guards de autorização.
 - **Arquivos:**
-  - `prisma/schema.prisma` (`TeamMember.canManageTeamWhatsApp`, `TeamWhatsAppConnection`, `WhatsAppStudioConversation`, `WhatsAppStudioMessage`)
+  - `prisma/schema.prisma` (`TeamMember.canManageTeamWhatsApp`, `TeamWhatsAppConnection`, `WhatsAppStudioConversation`, `WhatsAppStudioMessage`) e `supabase/migrations/20261209184000_whatsapp_studio_foundation.sql`
   - `lib/env/validation.ts` (`DAPI_API_KEY`, `DAPI_BASE_URL` opcional com default `https://api.d-api.cloud`)
-  - `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts` (remover slugs de `WHATSAPP_AUTO_RESPONSES` e manter `WHATSAPP` e `WHATSAPP_SETTINGS`)
-  - `app/api/services/whatsappStudio/WhatsAppStudioAccessService.ts` (verifica add-on/Beta, `canManageTeamWhatsApp`, e acesso estrito por `sdrProfileId`/`closerProfileId` para Operators)
+  - `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts` (removidos slugs de `WHATSAPP_AUTO_RESPONSES` e mantidos `WHATSAPP` e `WHATSAPP_SETTINGS` mapeados para `productSlug: "whatsapp"`)
+  - `lib/whatsapp-studio/access.ts` (regras puras de `canManageWhatsAppConnection`, `canViewWhatsAppConversation`, `canAssignWhatsAppConversation` e `resolveOperatorSelfAssignTarget`)
+  - `app/api/v1/utils/teamAccess.ts` (expõe `canManageTeamWhatsApp` em `TeamAccess`)
+  - `app/api/v1/teams/[teamId]/whatsapp-studio/addon-checkout/route.ts` e `CreateWhatsAppStudioAddonCheckoutUseCase.ts` (gera checkout provider-agnostic reutilizando `PlatformCheckoutUseCase` -> `/addon-checkout/[pendingActionId]`)
 - **Gates:**
-  - [ ] B1.G1: Schema validado e migration local gerada sem erros.
+  - [x] B1.G1: Schema validado e migration local gerada sem erros.
     - CHECK: `bunx prisma validate`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
-  - [ ] B1.G2: Guards de acesso (add-on, Beta, delegação de Manager e filtro estrito de Operator) cobertos por testes unitários.
+    - EVIDENCE: `bunx prisma validate` (`The schema at prisma/schema.prisma is valid`) e `supabase/migrations/20261209184000_whatsapp_studio_foundation.sql` criada em 2026-12-09.
+  - [x] B1.G2: Guards de acesso (add-on, Beta, delegação de Manager e filtro estrito de Operator) cobertos por testes unitários.
     - CHECK: `bun test`
     - EXPECT: Todos os casos de autorização passam.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `10 pass, 0 fail, 23 expect() calls` em `lib/whatsapp-studio/access.test.ts` e `CreateWhatsAppStudioAddonCheckoutUseCase.test.ts`, `typecheck` (`EXIT=0`), `governance:check` (`OK`), `governance:check-api-masking` (`OK`) em 2026-12-09.
 
 ## B2 — Provider D-API e Gestão de Conexão QR
 
