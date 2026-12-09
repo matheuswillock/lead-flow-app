@@ -126,9 +126,10 @@ function createRepoMock(initialConfig: BackofficeEventNotifierConfig | null): IB
       deliveries.set(created.id, created)
       return { delivery: created, created: true }
     }),
-    claimDeliveryForProcessing: mock(async (id) => {
+    claimDeliveryForProcessing: mock(async (id, options) => {
       const current = deliveries.get(id)
-      if (!current || (current.status !== "pending" && current.status !== "failed")) return false
+      const allowed = options?.allowSent ? ["pending", "failed", "sent"] : ["pending", "failed"]
+      if (!current || !allowed.includes(current.status)) return false
       deliveries.set(id, { ...current, status: "processing" })
       return true
     }),
@@ -268,6 +269,37 @@ describe("BackofficeEventNotifierUseCase", () => {
 
     expect(retried.isValid).toBe(true)
     expect(deliver).toHaveBeenCalledTimes(2)
+  })
+
+  it("permite reenviar manualmente uma entrega que já teve status sent", async () => {
+    const repo = createRepoMock(makeConfig({ isEnabled: true }))
+    const deliver = mock(async () => ({
+      ok: true,
+      statusCode: 204,
+      responseBody: null,
+      errorMessage: null,
+    }))
+    const service = new BackofficeEventNotifierService({ deliver })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    const initial = await useCase.notifyPurchaseConfirmed({
+      saleOrigin: "self_checkout",
+      saleId: "sale_sent_1",
+      paymentId: "pay_sent_1",
+      buyerName: "Maria Silva",
+      buyerEmail: "maria@corretora.com.br",
+      planName: "Corretor Studio Pro",
+      amountCents: 29700,
+      paymentMethod: "PIX",
+      provider: "ASAAS",
+    })
+    expect(initial.isValid).toBe(true)
+    const deliveryId = (initial.result as { deliveryId: string }).deliveryId
+
+    const resent = await useCase.retryDelivery(deliveryId)
+    expect(resent.isValid).toBe(true)
+    expect(deliver).toHaveBeenCalledTimes(2)
+    expect((resent.result as { attemptCount: number }).attemptCount).toBe(2)
   })
 
   it("não reporta sucesso no retry quando a entrega já está em processamento", async () => {

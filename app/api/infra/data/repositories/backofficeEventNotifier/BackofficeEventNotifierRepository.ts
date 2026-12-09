@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client"
+import { Prisma, type BackofficeEventNotifierDeliveryStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import type {
   CreateBackofficeEventNotifierConfigInput,
@@ -129,13 +129,19 @@ export class BackofficeEventNotifierRepository implements IBackofficeEventNotifi
     }
   }
 
-  async claimDeliveryForProcessing(id: string): Promise<boolean> {
+  async claimDeliveryForProcessing(
+    id: string,
+    options?: { allowSent?: boolean }
+  ): Promise<boolean> {
     const staleBefore = new Date(Date.now() - PROCESSING_LEASE_MS)
+    const claimableStatuses: BackofficeEventNotifierDeliveryStatus[] = options?.allowSent
+      ? ["pending", "failed", "sent"]
+      : ["pending", "failed"]
     const result = await prisma.backofficeEventNotifierDelivery.updateMany({
       where: {
         id,
         OR: [
-          { status: { in: ["pending", "failed"] } },
+          { status: { in: claimableStatuses } },
           { status: "processing", updatedAt: { lte: staleBefore } },
         ],
       },

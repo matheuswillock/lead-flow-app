@@ -1,10 +1,16 @@
 "use client"
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
-import { CircleAlert, RefreshCw, RotateCcw } from "lucide-react"
+import { CircleAlert, MoreHorizontal, RefreshCw, RotateCcw } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Table,
@@ -14,7 +20,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import type {
   BackofficeEventCatalogItemDto,
@@ -211,8 +216,7 @@ export function EventNotifierDeliveriesCard({
           </div>
         ) : null}
 
-        <TooltipProvider delayDuration={100}>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="min-w-0 rounded-md border">
               <div className="border-b px-3 py-2">
                 <p className="text-sm font-semibold">Envios</p>
@@ -239,7 +243,7 @@ export function EventNotifierDeliveriesCard({
                       filteredDeliveries.map((delivery) => {
                         const isSelected = selectedDelivery?.id === delivery.id
                         const isRetrying = retryingId === delivery.id
-                        const canRetry = delivery.status !== "sent" && canEdit
+                        const isActionDisabled = isRetrying || delivery.status === "processing"
                         return (
                           <TableRow
                             key={delivery.id}
@@ -273,31 +277,38 @@ export function EventNotifierDeliveriesCard({
                               />
                             </TableCell>
                             <TableCell className="text-right">
-                              {canRetry ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
+                              {canEdit ? (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
                                     <Button
                                       type="button"
                                       variant="ghost"
                                       size="icon"
                                       className="size-11 sm:size-8"
-                                      aria-label="Reenviar webhook"
-                                      disabled={isRetrying}
-                                      onClick={(event) => {
-                                        event.stopPropagation()
-                                        onRetry(delivery.id)
-                                      }}
+                                      aria-label="Ações do envio"
+                                      disabled={isActionDisabled}
+                                      onClick={(event) => event.stopPropagation()}
                                     >
-                                      <RotateCcw
-                                        className={cn(
-                                          "size-4",
-                                          isRetrying && "animate-spin motion-reduce:animate-none"
-                                        )}
-                                      />
+                                      {isRetrying ? (
+                                        <RotateCcw className="size-4 animate-spin motion-reduce:animate-none" />
+                                      ) : (
+                                        <MoreHorizontal className="size-4" />
+                                      )}
                                     </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>Reenviar webhook</TooltipContent>
-                                </Tooltip>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent
+                                    align="end"
+                                    onClick={(event) => event.stopPropagation()}
+                                  >
+                                    <DropdownMenuItem
+                                      disabled={isActionDisabled}
+                                      onClick={() => onRetry(delivery.id)}
+                                    >
+                                      <RotateCcw className="mr-2 size-4" />
+                                      Reenviar para o webhook
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               ) : (
                                 <span className="text-xs text-muted-foreground">—</span>
                               )}
@@ -386,7 +397,6 @@ export function EventNotifierDeliveriesCard({
               )}
             </div>
           </div>
-        </TooltipProvider>
       </div>
     </section>
   )

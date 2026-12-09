@@ -434,6 +434,30 @@ export class PendingActionUseCase {
         }
       }
 
+      if (!options?.waivedReason) {
+        const { emitPurchaseConfirmedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+        );
+        const totalCharge = Number((action.payload as PendingActionPayload)?.totalCharge ?? 0);
+        const amountCents =
+          Number.isFinite(totalCharge) && totalCharge > 0 ? Math.round(totalCharge * 100) : null;
+        const resolvedPaymentId =
+          paymentId || action.paymentId || action.checkoutId || `pending-action-${action.id}`;
+        await emitPurchaseConfirmedNotification({
+          saleOrigin: "pending_action",
+          saleId: `pending-action-${action.id}`,
+          paymentId: resolvedPaymentId,
+          buyerName: action.master.fullName || action.master.email || "Cliente Corretor Studio",
+          buyerEmail: action.master.email || "",
+          buyerPhone: action.master.phone ?? null,
+          planName: "Ação pendente / Upgrade",
+          amountCents,
+          paymentMethod: options?.externalPayment ? "EXTERNAL" : "PIX",
+          provider: options?.externalPayment ? "EXTERNAL" : "ASAAS",
+          confirmedAt: new Date(),
+        });
+      }
+
       return new Output(true, ["Ação pendente aplicada com sucesso"], [], appliedResult);
     } catch (error: any) {
       console.error("Erro ao aplicar ação pendente:", error);
