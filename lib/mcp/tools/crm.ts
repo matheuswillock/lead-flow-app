@@ -3,8 +3,10 @@ import { LeadStatus } from "@prisma/client"
 import { z } from "zod"
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
 import { CreateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToCreateLead"
+import { UpdateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToUpdateLead"
+import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
-import { mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
+import { loadMcpTeamLead, mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
 
 const LEAD_STATUS_VALUES = [
   "new_opportunity",
@@ -135,7 +137,8 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
   server.registerTool(
     "studio_create_lead",
     {
-      description: "Cria um novo lead no CRM do time autorizado.",
+      description:
+        "Cria um novo lead no CRM do time autorizado. Se a intenção for agendar reunião depois, peça e informe o e-mail do lead já aqui: o agendamento exige e-mail.",
       inputSchema: {
         teamId: z
           .string()
@@ -208,6 +211,112 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       return mcpTextResult({
         message: output.successMessages[0] || "Lead criado com sucesso.",
         lead: output.result,
+      })
+    }
+  )
+
+  server.registerTool(
+    "studio_update_lead",
+    {
+      description:
+        "Atualiza dados de contato de um lead do time autorizado (nome, e-mail, telefone). Use, por exemplo, para registrar o e-mail do lead antes de agendar uma reunião com studio_schedule_meeting. Informe só os campos que mudam.",
+      inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
+        leadId: z.string().uuid().describe("UUID do lead"),
+        name: z.string().trim().min(2).max(160).optional().describe("Novo nome completo do lead"),
+        email: z.string().trim().email().optional().describe("Novo e-mail do lead"),
+        phone: z.string().trim().min(10).max(30).optional().describe("Novo telefone/WhatsApp do lead (mínimo 10 dígitos)"),
+      },
+      annotations: {
+        title: "Atualizar contato do lead",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ teamId, leadId, name, email, phone }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "leads:write", "write", teamAccess)
+      if (denied) return denied
+
+      if (name === undefined && email === undefined && phone === undefined) {
+        return mcpErrorResult("Informe ao menos um campo para atualizar: name, email ou phone.")
+      }
+
+      const lead = await loadMcpTeamLead(teamAccess, leadId)
+      if (!lead) return mcpErrorResult("Lead não encontrado no time autorizado.")
+
+      const parsed = UpdateLeadRequestSchema.safeParse({ name, email, phone })
+      if (!parsed.success) {
+        return mcpErrorResult(
+          parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")
+        )
+      }
+
+      const output = await leadUseCase.updateLead(teamAccess.supabaseId, leadId, parsed.data)
+      if (!output.isValid) {
+        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível atualizar o lead.")
+      }
+
+      return mcpTextResult({
+        message: output.successMessages[0] || "Lead atualizado com sucesso.",
+        lead: output.result,
+      })
+    }
+  )
+
+  server.registerTool(
+    "studio_delete_lead",
+    {
+      description:
+        "Exclui PERMANENTEMENTE um lead do time autorizado, junto com o agendamento (o evento no Google Calendar é cancelado quando possível). Não há como desfazer. Confirme com o usuário, citando nome e código do lead, antes de chamar. Operadores só excluem leads criados por eles.",
+      inputSchema: {
+        teamId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
+        leadId: z.string().uuid().describe("UUID do lead a excluir"),
+      },
+      annotations: {
+        title: "Excluir lead",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ teamId, leadId }) => {
+      const teamResolved = requireMcpTeam(context, teamId)
+      if ("error" in teamResolved) return teamResolved.error
+      const { teamAccess } = teamResolved.team
+
+      const denied = requireMcpPermission(context, "leads:write", "write", teamAccess)
+      if (denied) return denied
+
+      // deleteLead não confere o time: esta checagem impede excluir lead de outro time.
+      const lead = await loadMcpTeamLead(teamAccess, leadId)
+      if (!lead) return mcpErrorResult("Lead não encontrado no time autorizado.")
+
+      const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId)
+      if (!output.isValid) {
+        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível excluir o lead.")
+      }
+
+      invalidateTeamCalendarCache({ teamId: teamAccess.teamId, leadId })
+      return mcpTextResult({
+        message: output.successMessages[0] || "Lead excluído com sucesso.",
+        warnings: output.successMessages.slice(1),
+        leadId,
+        deleted: true,
       })
     }
   )

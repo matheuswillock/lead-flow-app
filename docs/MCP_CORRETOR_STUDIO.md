@@ -72,8 +72,10 @@ sequenceDiagram
 #### Tools do `Corretor Studio MCP` (`studio_*`)
 
 - **Time:** `studio_list_my_teams`
-- **CRM:** `studio_create_lead`, `studio_get_lead` (inclui status), `studio_list_leads`
+- **CRM:** `studio_create_lead`, `studio_get_lead` (inclui status), `studio_list_leads`, `studio_update_lead` (nome, e-mail, telefone), `studio_delete_lead` (exclusão permanente; escopo `leads:write`; valida o time antes de excluir)
 - **Calendário:** `studio_list_available_slots`, `studio_list_meetings`, `studio_schedule_meeting`, `studio_update_meeting`, `studio_cancel_meeting`
+
+**Fluxo de agendamento (para agentes):** `studio_schedule_meeting` só funciona se o lead tiver e-mail e se houver um closer (`closerId`, ou o closer já definido no lead). Sem e-mail, a tool devolve erro: peça o e-mail ao usuário, chame `studio_update_lead` e agende de novo. Os UUIDs dos closers vêm em `perCloser` de `studio_list_available_slots`. `studio_update_meeting` só altera reunião existente; sem agendamento, devolve erro apontando para `studio_schedule_meeting`.
 - **Simulador de planos:** `studio_simulate_plans`, `studio_search_plan_providers`, `studio_get_plan_table_detail`
 
 ### Conectar o `Backoffice Studio MCP` (exclusivo Backoffice)

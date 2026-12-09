@@ -55,6 +55,8 @@ Documentação relacionada: [01-feature.md](./01-feature.md), [spec-frontend.md]
 | `studio_create_lead` | Escrita | `leads:write` | `LeadUseCase` |
 | `studio_get_lead` | Leitura (`readOnlyHint: true`) | `leads:read` | `LeadUseCase` (status e dados do lead) |
 | `studio_list_leads` | Leitura (`readOnlyHint: true`) | `leads:read` | `LeadUseCase` / `getCachedTeamLeads` |
+| `studio_update_lead` | Escrita (nome, e-mail, telefone) | `leads:write` | `LeadUseCase.updateLead` (após checar o time do lead) |
+| `studio_delete_lead` | Escrita destrutiva (`destructiveHint: true`) | `leads:write` | `LeadUseCase.deleteLead` (após checar o time do lead; `deleteLead` não checa time) |
 | `studio_list_available_slots` | Leitura (`readOnlyHint: true`) | `meetings:read` | `TeamScheduleSettingsUseCase` / `LeadScheduleService` |
 | `studio_list_meetings` | Leitura (`readOnlyHint: true`) | `meetings:read` | `LeadScheduleUseCase` / `LeadsSchedule` |
 | `studio_schedule_meeting` | Escrita | `meetings:write` | `LeadScheduleUseCase` / `LeadScheduleService` |

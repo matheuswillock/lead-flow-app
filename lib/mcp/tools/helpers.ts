@@ -1,3 +1,4 @@
+import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { McpAccessContext, McpAuthorizedTeamContext } from "@/lib/mcp/auth/getMcpAccess"
 import { checkMcpToolPermission, resolveMcpTeamContext } from "@/lib/mcp/auth/getMcpAccess"
@@ -32,6 +33,21 @@ export function requireMcpPermission(
     return mcpErrorResult(check.message)
   }
   return null
+}
+
+/** Carrega o lead garantindo que ele pertence ao time autorizado (nunca vaza lead de outro time). */
+export async function loadMcpTeamLead(teamAccess: TeamAccess, leadId: string) {
+  const output = await leadUseCase.getLeadById(teamAccess.supabaseId, leadId, teamAccess.profileId)
+  const lead = output.isValid ? (output.result as McpTeamLead | null) : null
+  if (!lead || lead.teamId !== teamAccess.teamId) return null
+  return lead
+}
+
+type McpTeamLead = {
+  id: string
+  teamId?: string | null
+  email?: string | null
+  closerId?: string | null
 }
 
 export function requireMcpTeam(
