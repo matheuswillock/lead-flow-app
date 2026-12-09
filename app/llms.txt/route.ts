@@ -31,7 +31,7 @@ export async function GET() {
     "- `studio_create_lead`: Cria um novo lead no CRM do time.",
     "- `studio_get_lead`: Consulta status e detalhes de um lead por UUID.",
     "- `studio_update_lead`: Atualiza nome, e-mail ou telefone de um lead (use para registrar o e-mail antes de agendar).",
-    "- `studio_delete_lead`: Exclui permanentemente um lead e o agendamento dele (confirme com o usuário antes).",
+    "- `studio_delete_lead`: Exclui permanentemente um lead e o agendamento dele (exige autorização explícita do usuário: confirmLeadCode igual ao código do lead; fica registrado na auditoria).",
     "- `studio_list_leads`: Lista leads do time com paginação e filtros.",
     "- `studio_list_available_slots`: Lista horários disponíveis na agenda para uma data.",
     "- `studio_list_meetings`: Lista agendamentos do time em um intervalo de datas.",

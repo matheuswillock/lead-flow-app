@@ -72,7 +72,7 @@ sequenceDiagram
 #### Tools do `Corretor Studio MCP` (`studio_*`)
 
 - **Time:** `studio_list_my_teams`
-- **CRM:** `studio_create_lead`, `studio_get_lead` (inclui status), `studio_list_leads`, `studio_update_lead` (nome, e-mail, telefone), `studio_delete_lead` (exclusão permanente; escopo `leads:write`; valida o time antes de excluir)
+- **CRM:** `studio_create_lead`, `studio_get_lead` (inclui status), `studio_list_leads`, `studio_update_lead` (nome, e-mail, telefone), `studio_delete_lead` (exclusão permanente; escopo `leads:write`; mesmas barreiras da rota REST: função do membro e autorização do lead; exige `confirmLeadCode` igual ao código do lead, depois de o agente mostrar nome e código ao usuário e receber autorização explícita; grava `AuditLog` `LEAD`/`DELETE` antes de excluir, e a exclusão é abortada se a auditoria falhar)
 - **Calendário:** `studio_list_available_slots`, `studio_list_meetings`, `studio_schedule_meeting`, `studio_update_meeting`, `studio_cancel_meeting`
 
 **Fluxo de agendamento (para agentes):** `studio_schedule_meeting` só funciona se o lead tiver e-mail e se houver um closer (`closerId`, ou o closer já definido no lead). Sem e-mail, a tool devolve erro: peça o e-mail ao usuário, chame `studio_update_lead` e agende de novo. Os UUIDs dos closers vêm em `perCloser` de `studio_list_available_slots`. `studio_update_meeting` só altera reunião existente; sem agendamento, devolve erro apontando para `studio_schedule_meeting`.

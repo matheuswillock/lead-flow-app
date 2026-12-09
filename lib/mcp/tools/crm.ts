@@ -6,7 +6,18 @@ import { CreateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToCreateL
 import { UpdateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToUpdateLead"
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
-import { loadMcpTeamLead, mcpErrorResult, mcpTextResult, requireMcpPermission, requireMcpTeam } from "./helpers"
+import { AuditLogRepository } from "@/app/api/infra/data/repositories/audit/AuditLogRepository"
+import { buildLeadDeletionAuditEntry, getLeadDeletionConfirmationError } from "./leadDeletionAudit"
+import {
+  loadMcpTeamLead,
+  mcpErrorResult,
+  mcpTextResult,
+  requireMcpLeadWriteAccess,
+  requireMcpPermission,
+  requireMcpTeam,
+} from "./helpers"
+
+const auditLogRepository = new AuditLogRepository()
 
 const LEAD_STATUS_VALUES = [
   "new_opportunity",
@@ -251,8 +262,8 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         return mcpErrorResult("Informe ao menos um campo para atualizar: name, email ou phone.")
       }
 
-      const lead = await loadMcpTeamLead(teamAccess, leadId)
-      if (!lead) return mcpErrorResult("Lead não encontrado no time autorizado.")
+      const accessDenied = await requireMcpLeadWriteAccess(teamAccess, leadId)
+      if (accessDenied) return accessDenied
 
       const parsed = UpdateLeadRequestSchema.safeParse({ name, email, phone })
       if (!parsed.success) {
@@ -277,7 +288,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
     "studio_delete_lead",
     {
       description:
-        "Exclui PERMANENTEMENTE um lead do time autorizado, junto com o agendamento (o evento no Google Calendar é cancelado quando possível). Não há como desfazer. Confirme com o usuário, citando nome e código do lead, antes de chamar. Operadores só excluem leads criados por eles.",
+        "Exclui PERMANENTEMENTE um lead do time autorizado, junto com o agendamento (o evento no Google Calendar é cancelado quando possível). Não há como desfazer. Exige autorização explícita do usuário: mostre nome e código do lead (studio_get_lead), peça a confirmação e só então chame com confirmLeadCode igual ao código. A exclusão é registrada na auditoria (quem, quando, lead e motivo). Operadores só excluem leads criados por eles.",
       inputSchema: {
         teamId: z
           .string()
@@ -285,6 +296,14 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
           .optional()
           .describe("UUID do time autorizado (obrigatório quando houver mais de um time autorizado)"),
         leadId: z.string().uuid().describe("UUID do lead a excluir"),
+        confirmLeadCode: z
+          .string()
+          .trim()
+          .min(1)
+          .describe(
+            "Código do lead (leadCode, ex.: T12069R) exatamente como o usuário autorizou. Só preencha depois de mostrar nome e código ao usuário e receber autorização explícita"
+          ),
+        reason: z.string().trim().max(500).optional().describe("Motivo da exclusão, registrado na auditoria"),
       },
       annotations: {
         title: "Excluir lead",
@@ -294,7 +313,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         openWorldHint: false,
       },
     },
-    async ({ teamId, leadId }) => {
+    async ({ teamId, leadId, confirmLeadCode, reason }) => {
       const teamResolved = requireMcpTeam(context, teamId)
       if ("error" in teamResolved) return teamResolved.error
       const { teamAccess } = teamResolved.team
@@ -302,13 +321,40 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
       const denied = requireMcpPermission(context, "leads:write", "write", teamAccess)
       if (denied) return denied
 
-      // deleteLead não confere o time: esta checagem impede excluir lead de outro time.
+      // deleteLead não confere time nem função: estas checagens espelham a rota REST de exclusão.
+      const accessDenied = await requireMcpLeadWriteAccess(teamAccess, leadId)
+      if (accessDenied) return accessDenied
+
       const lead = await loadMcpTeamLead(teamAccess, leadId)
       if (!lead) return mcpErrorResult("Lead não encontrado no time autorizado.")
 
+      const confirmationError = getLeadDeletionConfirmationError(lead, confirmLeadCode)
+      if (confirmationError) return mcpErrorResult(confirmationError)
+
+      const auditBase = {
+        lead,
+        actorProfileId: teamAccess.profileId,
+        teamId: teamAccess.teamId,
+        grantId: context.grantId,
+        clientId: context.clientId,
+        reason,
+      }
+
+      // Falha fechada: sem o registro de auditoria gravado, o lead não é excluído.
+      try {
+        await auditLogRepository.create(buildLeadDeletionAuditEntry({ ...auditBase, outcome: "authorized" }))
+      } catch (error) {
+        console.error("[MCP][studio_delete_lead] Falha ao gravar auditoria; exclusão abortada:", error)
+        return mcpErrorResult("Não foi possível registrar a auditoria da exclusão. O lead não foi excluído.")
+      }
+
       const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId)
       if (!output.isValid) {
-        return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível excluir o lead.")
+        const failure = output.errorMessages.join(" ") || "Não foi possível excluir o lead."
+        await auditLogRepository
+          .create(buildLeadDeletionAuditEntry({ ...auditBase, outcome: "failed", error: failure }))
+          .catch((error) => console.error("[MCP][studio_delete_lead] Falha ao gravar auditoria da falha:", error))
+        return mcpErrorResult(failure)
       }
 
       invalidateTeamCalendarCache({ teamId: teamAccess.teamId, leadId })
