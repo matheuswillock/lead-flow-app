@@ -325,14 +325,14 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         payload: rendered.payload as Prisma.InputJsonValue,
       })
 
-      const result = await this.executeDelivery(
-        delivery.id,
-        delivery.targetUrl,
-        delivery.payload,
-        delivery.attemptCount,
+      const result = await this.executeDelivery({
+        deliveryId: delivery.id,
+        targetUrl: delivery.targetUrl,
+        payload: delivery.payload,
+        currentAttempts: delivery.attemptCount,
         signingSecret,
-        "test"
-      )
+        saleOrigin: "test",
+      })
 
       const updated = await this.repository.findDeliveryById(delivery.id)
       const serialized = updated ? serializeDelivery(updated) : null
@@ -409,9 +409,6 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
       if (!delivery) {
         return new Output(false, [], ["Entrega não encontrada"], null)
       }
-      if (delivery.status === "sent") {
-        return new Output(true, ["Entrega já foi concluída"], [], serializeDelivery(delivery))
-      }
 
       const config = delivery.configId
         ? await this.repository.findConfigById(delivery.configId)
@@ -419,14 +416,15 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
       const signingSecret = decryptWebhookSigningSecret(config?.signingSecretCipher)
       const targetUrl = config?.webhookUrl?.trim() || delivery.targetUrl
 
-      const result = await this.executeDelivery(
-        delivery.id,
+      const result = await this.executeDelivery({
+        deliveryId: delivery.id,
         targetUrl,
-        delivery.payload,
-        delivery.attemptCount,
+        payload: delivery.payload,
+        currentAttempts: delivery.attemptCount,
         signingSecret,
-        delivery.saleOrigin
-      )
+        saleOrigin: delivery.saleOrigin,
+        allowSent: true,
+      })
 
       const updated = await this.repository.findDeliveryById(delivery.id)
       return new Output(
@@ -460,14 +458,14 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
         const config = configCache.get(cacheKey) ?? null
         const signingSecret = decryptWebhookSigningSecret(config?.signingSecretCipher)
 
-        const result = await this.executeDelivery(
-          delivery.id,
-          config?.webhookUrl?.trim() || delivery.targetUrl,
-          delivery.payload,
-          delivery.attemptCount,
+        const result = await this.executeDelivery({
+          deliveryId: delivery.id,
+          targetUrl: config?.webhookUrl?.trim() || delivery.targetUrl,
+          payload: delivery.payload,
+          currentAttempts: delivery.attemptCount,
           signingSecret,
-          delivery.saleOrigin
-        )
+          saleOrigin: delivery.saleOrigin,
+        })
         if (result.ok) {
           sent += 1
         } else {
@@ -608,14 +606,14 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
             return { ok: true, deliveryId: delivery.id, statusCode: delivery.lastStatusCode, error: null, deduped: true }
           }
 
-          const result = await this.executeDelivery(
-            delivery.id,
-            delivery.targetUrl,
-            delivery.payload,
-            delivery.attemptCount,
-            decryptWebhookSigningSecret(config.signingSecretCipher),
-            delivery.saleOrigin
-          )
+          const result = await this.executeDelivery({
+            deliveryId: delivery.id,
+            targetUrl: delivery.targetUrl,
+            payload: delivery.payload,
+            currentAttempts: delivery.attemptCount,
+            signingSecret: decryptWebhookSigningSecret(config.signingSecretCipher),
+            saleOrigin: delivery.saleOrigin,
+          })
 
           return {
             ok: result.ok,
@@ -652,15 +650,20 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     }
   }
 
-  private async executeDelivery(
-    deliveryId: string,
-    targetUrl: string,
-    payload: unknown,
-    currentAttempts: number,
-    signingSecret: string | null,
+  private async executeDelivery(args: {
+    deliveryId: string
+    targetUrl: string
+    payload: unknown
+    currentAttempts: number
+    signingSecret: string | null
     saleOrigin: string
-  ): Promise<{ ok: boolean; statusCode: number | null; error: string | null }> {
-    const claimed = await this.repository.claimDeliveryForProcessing(deliveryId)
+    allowSent?: boolean
+  }): Promise<{ ok: boolean; statusCode: number | null; error: string | null }> {
+    const { deliveryId, targetUrl, payload, currentAttempts, signingSecret, saleOrigin, allowSent } = args
+    const claimed = await this.repository.claimDeliveryForProcessing(
+      deliveryId,
+      allowSent ? { allowSent } : undefined
+    )
     if (!claimed) {
       return {
         ok: false,
