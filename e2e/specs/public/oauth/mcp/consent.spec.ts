@@ -17,7 +17,7 @@ test.describe("Consentimento OAuth 2.1 do Corretor Studio MCP", () => {
         i === 0
           ? "Time Alfa Corretora"
           : i === 1
-            ? "Time Beta Seguros"
+            ? "Avalanche de Vendas Unipessoal Ltda"
             : `Corretora Exemplo ${i + 1}`,
       role: i === 0 ? "master" : "manager",
     }))
@@ -54,9 +54,31 @@ test.describe("Consentimento OAuth 2.1 do Corretor Studio MCP", () => {
     )
     expect(hasOuterScroll).toBe(false)
 
+    // Verifica que a lista é rolável dentro do ScrollArea e sem vazamento horizontal das opções
+    const scrollMetrics = await page.evaluate(() => {
+      const viewport = document.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement | null
+      const firstOption = document.querySelector('[role="option"]') as HTMLElement | null
+      const longOption = Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent?.includes("Avalanche de Vendas")
+      ) as HTMLElement | undefined
+      if (!viewport || !firstOption || !longOption) return null
+      viewport.scrollTop = 120
+      return {
+        scrollHeight: viewport.scrollHeight,
+        clientHeight: viewport.clientHeight,
+        scrollTopAfter: viewport.scrollTop,
+        viewportRight: viewport.getBoundingClientRect().right,
+        longOptionRight: longOption.getBoundingClientRect().right,
+      }
+    })
+    expect(scrollMetrics).not.toBeNull()
+    expect(scrollMetrics!.scrollHeight).toBeGreaterThan(scrollMetrics!.clientHeight)
+    expect(scrollMetrics!.scrollTopAfter).toBeGreaterThan(0)
+    expect(scrollMetrics!.longOptionRight).toBeLessThanOrEqual(scrollMetrics!.viewportRight + 1)
+
     // Seleciona dois times e verifica contador + aria-selected
     await page.getByRole("option", { name: /Time Alfa Corretora/i }).click()
-    await page.getByRole("option", { name: /Time Beta Seguros/i }).click()
+    await page.getByRole("option", { name: /Avalanche de Vendas Unipessoal Ltda/i }).click()
 
     await expect(page.getByText("2 selecionados")).toBeVisible()
     await expect(
