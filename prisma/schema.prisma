@@ -7811,3 +7811,15 @@ model WhatsAppStudioMessage {
   @@index([conversationId, timestamp(sort: Asc)])
   @@map("whatsapp_studio_messages")
 }
+
+model BackofficeWhatsAppStudioConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  key                String   @unique @default("default") @db.Text
+  apiKey             String?  @db.Text
+  baseUrl            String   @default("https://api.d-api.cloud") @db.Text
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("backoffice_whatsapp_studio_configs")
+}

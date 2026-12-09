@@ -5255,6 +5255,17 @@ failed failed
     DateTime createdAt 
     }
   
+
+  "backoffice_whatsapp_studio_configs" {
+    String id "🗝️"
+    String key 
+    String apiKey "❓"
+    String baseUrl 
+    String updatedByProfileId "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"

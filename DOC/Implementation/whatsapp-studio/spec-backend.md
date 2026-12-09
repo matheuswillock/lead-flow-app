@@ -16,7 +16,7 @@ Documentos relacionados:
 | --- | --- |
 | Fase 0 — Remoção completa da implementação legada (`OpenWaWhatsAppProvider` e derivados) | Implementado |
 | Fase 1 — Schema Prisma enxuto, add-on pago, flag Beta e delegação (`canManageTeamWhatsApp`) | Implementado |
-| Fase 2 — Adapter `DApiWhatsAppProvider`, gestão de sessão QR e webhook seguro com idempotência | Não iniciado |
+| Fase 2 — Adapter `DApiWhatsAppProvider`, gestão de sessão QR e webhook seguro com idempotência | Implementado |
 | Fase 3 — Conversas do time, mensagens simples (texto e mídia), avatar no card do lead, status da pipeline e atribuição SDR/Closer | Não iniciado |
 
 ---
@@ -28,7 +28,7 @@ O backend segue rigorosamente o padrão do Corretor Studio:
 `Route (HTTP + Zod + auth/teamAccess) -> UseCase (orquestração + Output) -> [Service (regras complexas / provider D-API)] -> Repository (Prisma)`
 
 - **Regra de dependência:** `UseCases` dependem apenas de interfaces (`IDApiWhatsAppProvider`, `IWhatsAppStudioRepository`), nunca do `prisma` diretamente.
-- **Segurança de credenciais:** `DAPI_API_KEY` reside exclusivamente em variável de ambiente do servidor (`lib/env/validation.ts`) e nunca é retornada em responses, logs ou bundles client.
+- **Segurança de credenciais:** O token da D-API (`apiKey`) e a `baseUrl` são configuráveis diretamente pelo Backoffice (`/backoffice/whatsapp`, tabela `backoffice_whatsapp_studio_configs`), com fallback opcional para `DAPI_API_KEY`/`DAPI_BASE_URL` em variáveis de ambiente, e nunca são retornados em texto puro para o navegador.
 - **Isolamento de provedor:** Nenhum UseCase ou Repository conhece URLs ou headers da D-API; toda a tradução HTTP/SDK fica encapsulada em `DApiWhatsAppProvider`.
 
 ---

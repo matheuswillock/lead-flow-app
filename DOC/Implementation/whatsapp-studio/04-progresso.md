@@ -11,8 +11,8 @@
 - **Documentação e alinhamento visual** — Em andamento (wireframes aguardando aprovação)
 - **B0 / F0 — Remoção do legado** — Implementado
 - **B1 — Schema, Add-on pago e Delegação de Manager** — Implementado
-- **B2 — Provider D-API e Conexão QR** — Não iniciado
-- **B3 — Webhook D-API** — Não iniciado
+- **B2 — Provider D-API e Conexão QR** — Implementado
+- **B3 — Webhook D-API** — Implementado
 - **B4 — Conversas simples e Vínculo com Lead** — Não iniciado
 - **F1 — Sidebar WhatsApp Studio (Beta) e Paywall** — Não iniciado
 - **F2 — Tela de Configuração e QR Code** — Não iniciado
@@ -40,6 +40,8 @@
 - **2026-12-09 (Fase 0 concluída):** Removida a implementação legada de WhatsApp (`app/api/services/whatsapp`, `app/api/useCases/whatsapp`, `app/api/useCases/backofficeWhatsApp`, `app/api/infra/data/repositories/whatsapp`, `app/api/infra/data/repositories/backoffice/whatsapp`, `app/api/v1/teams/[teamId]/whatsapp`, `app/api/v1/whatsapp`, `app/api/v1/backoffice/whatsapp`, `app/api/v1/radar/sync/whatsapp`, `app/api/webhooks/whatsapp/openwa`, `app/api/queues/whatsapp-radar-events`, `app/[supabaseId]/whatsapp`, `app/backoffice/(app)/whatsapp`, `hooks/useWhatsAppRealtime.ts`, `lib/env/openwa-env.test.ts`, helpers OpenWA de `lib/whatsapp/*`, entradas no `vercel.json`, allowlists em `.governance/ai-governance.config.json` e 19 modelos legados do `prisma/schema.prisma`), preservando `bethania-verification` e helpers compartilhados. Validação: `typecheck` (`EXIT=0`), `governance:check` (`OK`), `governance:check-e2e-pages` (`OK`), `governance:check-responsive` (`OK`), `governance:check-api-masking` (`OK`), `lint:pt-br:strict` (`OK`) e `lint` (`EXIT=0`, `0 errors`).
 - **2026-12-09 (fluxo de contratação add-on + Beta):** Registrado em `spec-backend.md`, `spec-frontend.md`, `02-frontend.md` e `03-backend.md` o uso do motor existente `FeatureAccessService` (`betaSlugs` + `chargeDuringBeta: true`) e do checkout `/addon-checkout/[pendingActionId]`, com pontos de contratação tanto em `/${supabaseId}/subscription` quanto no paywall da própria página `/${supabaseId}/whatsapp`.
 - **2026-12-09 (Fase 1 concluída):** Adicionados `TeamMember.canManageTeamWhatsApp`, `TeamWhatsAppConnection`, `WhatsAppStudioConversation` e `WhatsAppStudioMessage` em `prisma/schema.prisma` + migration local `supabase/migrations/20261209184000_whatsapp_studio_foundation.sql`; adicionadas variáveis `DAPI_API_KEY`/`DAPI_BASE_URL` em `lib/env/validation.ts`; removidas referências de `WHATSAPP_AUTO_RESPONSES`; exposto `canManageTeamWhatsApp` em `TeamAccess`; implementados `lib/whatsapp-studio/access.ts`, `WhatsAppStudioRepository`, `CreateWhatsAppStudioAddonCheckoutUseCase` e `POST /api/v1/teams/[teamId]/whatsapp-studio/addon-checkout`. Validação: `prisma validate` (OK), `bun test` (`10 pass, 0 fail`), `typecheck` (`EXIT=0`), `governance:check` (`OK`), `governance:check-api-masking` (`OK`), `lint:pt-br:strict` (`OK`).
+- **2026-12-09 (Fase 2 concluída):** Implementados `IDApiWhatsAppProvider`/`DApiWhatsAppProvider`, `WhatsAppStudioRepository` (conexão, match único de lead por telefone, conversa, mensagem idempotente, avatar), `WhatsAppStudioConnectionUseCase` + rotas `/connection`, `/connection/connect`, `/connection/disconnect`, `/connection/toggle`, e `ProcessDApiWebhookUseCase` + `POST /api/webhooks/whatsapp/dapi/[webhookToken]`. Validação: `bun test` (`22 pass, 0 fail`), `typecheck` (`EXIT=0`), `governance:check` (`OK`), `governance:check-api-masking` (`OK`), `lint:pt-br:strict` (`OK`).
+- **2026-12-09 (Configuração de tokens D-API no Backoffice):** Criado modelo `BackofficeWhatsAppStudioConfig` (`supabase/migrations/20261209192000_backoffice_whatsapp_studio_config.sql`), `BackofficeWhatsAppStudioConfigUseCase`, rota `GET/PUT /api/v1/backoffice/whatsapp-studio/config`, leitura dinâmica no `DApiWhatsAppProvider` com fallback opcional para env, e página `/backoffice/whatsapp` no menu lateral do Backoffice com SmoothUI.
 
 ## Pendências que bloqueiam
 

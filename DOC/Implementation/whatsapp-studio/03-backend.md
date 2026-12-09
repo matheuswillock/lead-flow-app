@@ -48,40 +48,40 @@ Documentos relacionados:
 
 ## B2 — Provider D-API e Gestão de Conexão QR
 
-- **Estado:** Não iniciado
+- **Estado:** Implementado
 - **Objetivo:** Encapsular chamadas REST à D-API e expor os UseCases/rotas de conexão por time.
 - **Arquivos:**
   - `app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider.ts`
   - `app/api/services/whatsappStudio/provider/DApiWhatsAppProvider.ts`
   - `app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository.ts`
   - `app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository.ts`
-  - `app/api/useCases/whatsappStudio/ConnectTeamWhatsAppUseCase.ts`, `GetTeamWhatsAppConnectionUseCase.ts`, `DisconnectTeamWhatsAppUseCase.ts`, `ToggleTeamWhatsAppUseCase.ts`
-  - `app/api/v1/teams/[teamId]/whatsapp-studio/connection/**`
+  - `app/api/useCases/whatsappStudio/WhatsAppStudioConnectionUseCase.ts`
+  - `app/api/v1/teams/[teamId]/whatsapp-studio/connection/{route,connect,disconnect,toggle}/route.ts`
 - **Detalhes críticos de implementação:**
-  - `ConnectTeamWhatsAppUseCase` gera `webhookToken` seguro se não existir, cria a sessão na D-API (`sessionId: "team-${teamId}"`, `ignoreGroups: true`, `ignoreStatus: true`, `historySync: false`, `receiveCalls: false`) e chama `GET /sessions/{sessionId}/qr`.
-  - Se a sessão já existir na D-API (ex.: retorno `409` ou estado `qrcode_timeout`), apenas chama `GET /sessions/{sessionId}/qr` para despertar/recuperar o QR atual.
+  - `WhatsAppStudioConnectionUseCase.connect` gera `webhookToken` seguro se não existir, cria a sessão na D-API (`sessionId: "team-${teamId}"`, `ignoreGroups: true`, `ignoreStatus: true`, `historySync: false`, `receiveCalls: false`) e chama `GET /sessions/{sessionId}/qr`.
+  - Se a sessão já existir na D-API (retorno `409` ou estado `qrcode_timeout`), apenas chama `GET /sessions/{sessionId}/qr` para despertar/recuperar o QR atual.
 - **Gates:**
-  - [ ] B2.G1: `DApiWhatsAppProvider` e UseCases de conexão cobertos por testes unitários.
+  - [x] B2.G1: `DApiWhatsAppProvider` e UseCases de conexão cobertos por testes unitários.
     - CHECK: `bun test`
     - EXPECT: Payloads, header `Authorization`, tratamento de erro e segurança (sem expor `DAPI_API_KEY`) validados.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `22 pass, 0 fail` (incluindo `DApiWhatsAppProvider.test.ts` e `WhatsAppStudioConnectionUseCase.test.ts`), `typecheck` (`EXIT=0`) em 2026-12-09.
 
 ## B3 — Webhook D-API (`connection.*`, `messages.*`, `message.*`)
 
-- **Estado:** Não iniciado
+- **Estado:** Implementado
 - **Objetivo:** Receber eventos da D-API com segurança por token de rota, idempotência e baixa latência.
 - **Arquivos:**
   - `app/api/webhooks/whatsapp/dapi/[webhookToken]/route.ts`
   - `app/api/useCases/whatsappStudio/ProcessDApiWebhookUseCase.ts`
 - **Detalhes críticos de implementação:**
-  - Buscar `TeamWhatsAppConnection` por `webhookToken`; validar `payload.sessionId === connection.sessionId`. Se inválido, retornar `404` (para encerrar retentativas da D-API em tokens inválidos).
-  - Deduplicar mensagens por `(teamId, externalMessageId)` usando `upsert` ou captura de unique violation.
-  - Em `messages.received` (`fromMe: false`), se for conversa nova, normalizar telefone, tentar match único de `Lead` no `teamId` e disparar busca não bloqueante do avatar (`GET /contacts/{phone}/avatar`).
+  - Busca `TeamWhatsAppConnection` por `webhookToken` e valida `payload.sessionId === connection.sessionId`. Se inválido, retorna `404` (para encerrar retentativas da D-API em tokens inválidos).
+  - Deduplica mensagens por `(teamId, externalMessageId)`.
+  - Em `messages.received` (`fromMe: false`), se for conversa nova, normaliza telefone, tenta match único de `Lead` no `teamId` e dispara busca de avatar (`GET /contacts/{phone}/avatar`).
 - **Gates:**
-  - [ ] B3.G1: Processamento de todos os eventos mapeados (`connection.qrcode`, `connection.status`, `messages.received`, `messages.sent`, `message.delivered`, `message.read`) validado com testes unitários.
+  - [x] B3.G1: Processamento de todos os eventos mapeados (`connection.qrcode`, `connection.status`, `messages.received`, `messages.sent`, `message.delivered`, `message.read`) validado com testes unitários.
     - CHECK: `bun test`
     - EXPECT: Idempotência e transições de status verdes.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `ProcessDApiWebhookUseCase.test.ts` verde (`22 pass, 0 fail`), `governance:check` (`OK`), `typecheck` (`EXIT=0`) em 2026-12-09.
 
 ## B4 — Conversas simples, Mensagens, Avatar, Pipeline Status e Atribuição
 

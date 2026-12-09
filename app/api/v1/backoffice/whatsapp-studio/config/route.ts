@@ -1,0 +1,59 @@
+import { NextResponse, type NextRequest } from "next/server"
+import { z } from "zod"
+import { getBackofficeAccess } from "@/app/api/v1/backoffice/utils/getBackofficeAccess"
+import { backofficeWhatsAppStudioConfigUseCase } from "@/app/api/useCases/whatsappStudio/BackofficeWhatsAppStudioConfigUseCase"
+import { Output } from "@/lib/output"
+import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted"
+
+const updateSchema = z.object({
+  apiKey: z.string().optional(),
+  baseUrl: z.string().url("URL base inválida").optional(),
+})
+
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await getBackofficeAccess(request)
+    if (auth.error) return NextResponse.json(auth.error, { status: auth.status })
+
+    const output = await backofficeWhatsAppStudioConfigUseCase.getConfig()
+    return NextResponse.json(output, { status: 200 })
+  } catch (error) {
+    rethrowIfPrerenderInterrupted(error)
+    console.error("[BackofficeWhatsAppStudioConfig][GET]", error)
+    return NextResponse.json(
+      new Output(false, [], ["Erro ao carregar configuração da D-API"], null),
+      { status: 500 },
+    )
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await getBackofficeAccess(request)
+    if (auth.error) return NextResponse.json(auth.error, { status: auth.status })
+
+    const rawBody = await request.json().catch(() => null)
+    const parsed = updateSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        new Output(false, [], [parsed.error.issues[0]?.message ?? "Payload inválido"], null),
+        { status: 400 },
+      )
+    }
+
+    const output = await backofficeWhatsAppStudioConfigUseCase.updateConfig({
+      apiKey: parsed.data.apiKey,
+      baseUrl: parsed.data.baseUrl,
+      actorProfileId: auth.access.profileId,
+    })
+
+    return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
+  } catch (error) {
+    rethrowIfPrerenderInterrupted(error)
+    console.error("[BackofficeWhatsAppStudioConfig][PUT]", error)
+    return NextResponse.json(
+      new Output(false, [], ["Erro ao salvar configuração da D-API"], null),
+      { status: 500 },
+    )
+  }
+}

@@ -12,7 +12,7 @@ O **WhatsApp Studio** nasce para substituir integralmente essa implementação l
 | --- | --- | --- |
 | Fase 0 — Remoção do legado | Remoção completa de `OpenWaWhatsAppProvider`, rotas, UseCases, crons, filas, telas legadas e modelos Prisma de WhatsApp antigos | Implementado |
 | Fase 1 — Fundação de dados e acesso | Novos modelos enxutos no Prisma, add-on pago (1 número por time), flag Beta e delegação para Manager (`canManageTeamWhatsApp`) | Implementado |
-| Fase 2 — Conexão e webhooks D-API | Provisionamento de sessão não oficial, QR Code em tempo real, desconexão/status e webhook único seguro com deduplicação | Pendente |
+| Fase 2 — Conexão e webhooks D-API | Provisionamento de sessão não oficial, QR Code em tempo real, desconexão/status e webhook único seguro com deduplicação | Implementado |
 | Fase 3 — Chat simples e vínculo com lead | Envio/recebimento de mensagens de texto e mídia básica, criação de conversa, listagem por time e vínculo/desvínculo com lead | Pendente |
 | Fase 4 — Frontend e entrada pelo lead | Menu lateral WhatsApp Studio, inbox simples, tela/seção de conexão QR, modais de nova conversa e atrelar lead, e ação no card do lead | Pendente |
 

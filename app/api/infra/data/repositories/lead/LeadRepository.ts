@@ -40,7 +40,7 @@ const OPEN_UNIQUENESS_WHERE: Prisma.LeadWhereInput[] = [
  * `mergeLeadsInTransaction` MUST re-apontar do lead de origem pro lead alvo
  * antes do `tx.lead.delete(source)` — senão a FK apaga em silêncio
  * (`onDelete: Cascade`, a maioria) ou orfaniza (`onDelete: SetNull`:
- * `PublicFormSubmission`, `WhatsAppConversation`, `WhatsAppMessage`) os dados
+ * `PublicFormSubmission`, `WhatsAppStudioConversation`) os dados
  * do lado de origem. `Lead` aparece na própria lista por causa da
  * auto-relação `referrerLeadId` (lead que indicou outro lead).
  *
@@ -66,8 +66,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "LeadTransfer",
   "LeadAttachment",
   "LeadRequiredDocument",
-  "WhatsAppConversation",
-  "WhatsAppMessage",
+  "WhatsAppStudioConversation",
   "LeadPortfolio",
   "LeadProposalReview",
   "PublicFormSubmission",
