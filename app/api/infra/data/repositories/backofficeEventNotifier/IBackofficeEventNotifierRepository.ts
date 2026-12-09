@@ -66,7 +66,7 @@ export interface IBackofficeEventNotifierRepository {
   createDeliveryIfAbsent(
     input: CreateBackofficeEventNotifierDeliveryInput
   ): Promise<{ delivery: BackofficeEventNotifierDelivery; created: boolean }>
-  claimDeliveryForProcessing(id: string): Promise<boolean>
+  claimDeliveryForProcessing(id: string, options?: { allowSent?: boolean }): Promise<boolean>
   markDeliveryResult(input: MarkDeliveryAttemptResultInput): Promise<BackofficeEventNotifierDelivery>
   listDeliveries(eventKey: string | null, limit: number): Promise<BackofficeEventNotifierDelivery[]>
   listPendingDeliveries(limit: number): Promise<BackofficeEventNotifierDelivery[]>

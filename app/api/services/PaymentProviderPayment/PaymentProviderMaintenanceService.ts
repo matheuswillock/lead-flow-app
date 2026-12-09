@@ -197,7 +197,24 @@ export class PaymentProviderMaintenanceService {
           externalId: attempt.externalId,
           paidAt: this.now(),
         })
-        if (activated) purchasesActivated += 1
+        if (activated) {
+          purchasesActivated += 1
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          )
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "platform_purchase",
+            saleId: purchase.id,
+            paymentId: attempt.externalId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: purchase.description || purchase.productSlug || purchase.purchaseType,
+            amountCents: purchase.amount ? Math.round(Number(purchase.amount) * 100) : null,
+            paymentMethod: "PIX",
+            provider: attempt.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+            confirmedAt: this.now(),
+          })
+        }
       } catch (error) {
         purchaseActivationFailures += 1
         console.error("[PaymentProviderMaintenanceService][activation] Error", {

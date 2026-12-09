@@ -60,7 +60,27 @@ function createBackofficePaymentSettlement(repository: BackofficePaymentReposito
       return payment ? BACKOFFICE_PAYMENT_SETTLED_STATUSES.has(payment.status) : false
     },
     async markPaid(paymentId: string) {
-      await repository.updateStatus(paymentId, "RECEIVED")
+      const updated = await repository.updateStatus(paymentId, "RECEIVED")
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "standalone_charge",
+        saleId: updated.id,
+        paymentId: updated.asaasPaymentId ?? updated.id,
+        buyerName: "Cliente Corretor Studio",
+        buyerEmail: "",
+        planName: updated.description?.trim() || "Cobrança avulsa",
+        amountCents: Math.round(Number(updated.amount) * 100),
+        paymentMethod: updated.billingType || "PIX",
+        provider:
+          updated.provider === "ABACATE_PAY"
+            ? "ABACATE_PAY"
+            : updated.provider === "ASAAS"
+              ? "ASAAS"
+              : "EXTERNAL",
+        confirmedAt: new Date(),
+      })
     },
   }
 }
