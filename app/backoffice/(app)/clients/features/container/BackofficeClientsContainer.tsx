@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { AlertCircle, ChevronDown, Mail, Plus, Users, X } from "lucide-react"
 import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion"
@@ -69,6 +70,7 @@ function renderPlanLabel(plan: { label: string; amount: number | null }) {
 }
 
 export function BackofficeClientsContainer() {
+  const router = useRouter()
   const { tz } = useTimezone()
   const {
     clients,
@@ -276,18 +278,21 @@ export function BackofficeClientsContainer() {
                     </span>
                     <span className="flex items-center justify-center gap-2">
                       <Button
-                        asChild
+                        type="button"
                         size="icon"
                         variant="ghost"
                         className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 sm:size-8"
                         aria-label={`Ver e-mails enviados de ${client.fullName || client.email}`}
                         title="E-mails enviados"
-                        onClick={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          router.push(
+                            `/backoffice/clients/${client.id}?name=${encodeURIComponent(client.fullName || "Usuário")}&tab=sent-emails`
+                          )
+                        }}
                         onKeyDown={(event) => event.stopPropagation()}
                       >
-                        <Link href={`/backoffice/clients/${client.id}?name=${encodeURIComponent(client.fullName || "Usuário")}&tab=sent-emails`}>
-                          <Mail className="h-4 w-4" />
-                        </Link>
+                        <Mail className="h-4 w-4" />
                       </Button>
                       <Button
                         asChild
