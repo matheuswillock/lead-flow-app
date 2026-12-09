@@ -79,7 +79,7 @@ export const ScrollAreaRoot = ({
   ...props
 }: ScrollAreaRootProps) => (
   <ScrollAreaPrimitive.Root
-    className={cn("relative overflow-hidden", className)}
+    className={cn("relative flex flex-col overflow-hidden", className)}
     data-slot="scroll-area"
     {...props}
   />
@@ -91,7 +91,7 @@ export const ScrollAreaViewport = ({
 }: ScrollAreaViewportProps) => (
   <ScrollAreaPrimitive.Viewport
     className={cn(
-      "size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+      "min-h-0 w-full flex-1 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>div]:!block [&>div]:!w-full [&>div]:!min-w-0",
       className
     )}
     data-slot="scroll-area-viewport"
@@ -103,7 +103,7 @@ export const ScrollAreaContent = ({
   className,
   ...props
 }: ScrollAreaContentProps) => (
-  <div className={cn(className)} data-slot="scroll-area-content" {...props} />
+  <div className={cn("w-full min-w-0", className)} data-slot="scroll-area-content" {...props} />
 );
 
 export const ScrollAreaScrollbar = ({
