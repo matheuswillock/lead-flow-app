@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
-import { AlertCircle, ChevronDown, Plus, Users, X } from "lucide-react"
+import { AlertCircle, ChevronDown, Mail, Plus, Users, X } from "lucide-react"
 import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -275,6 +275,20 @@ export function BackofficeClientsContainer() {
                       {client.linkedUsersCount}
                     </span>
                     <span className="flex items-center justify-center gap-2">
+                      <Button
+                        asChild
+                        size="icon"
+                        variant="ghost"
+                        className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 sm:size-8"
+                        aria-label={`Ver e-mails enviados de ${client.fullName || client.email}`}
+                        title="E-mails enviados"
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      >
+                        <Link href={`/backoffice/clients/${client.id}?name=${encodeURIComponent(client.fullName || "Usuário")}&tab=sent-emails`}>
+                          <Mail className="h-4 w-4" />
+                        </Link>
+                      </Button>
                       <Button
                         asChild
                         size="sm"

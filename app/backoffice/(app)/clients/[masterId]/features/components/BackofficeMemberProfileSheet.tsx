@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { CircleCheckBig, CircleX, Clipboard, X } from "lucide-react"
+import { CircleCheckBig, CircleX, Clipboard, Mail, X } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -63,6 +63,7 @@ interface BackofficeMemberProfileSheetProps {
   member: BackofficeClientTeamMember | null
   accountMasterId: string
   service: IBackofficeClientDetailsService
+  onOpenEmailDispatches?: (member: BackofficeClientTeamMember) => void
 }
 
 export function BackofficeMemberProfileSheet({
@@ -71,6 +72,7 @@ export function BackofficeMemberProfileSheet({
   member,
   accountMasterId,
   service,
+  onOpenEmailDispatches,
 }: BackofficeMemberProfileSheetProps) {
   const { tz } = useTimezone()
   const [grantedScopes, setGrantedScopes] = useState<string[]>([])
@@ -298,6 +300,16 @@ export function BackofficeMemberProfileSheet({
                     disabled={accessAction !== null}
                   >
                     Enviar reset de senha
+                  </Button>
+                ) : null}
+                {onOpenEmailDispatches ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onOpenEmailDispatches(member)}
+                  >
+                    <Mail className="size-4" />
+                    Ver e-mails enviados
                   </Button>
                 ) : null}
               </div>
