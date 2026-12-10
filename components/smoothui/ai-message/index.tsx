@@ -1,11 +1,11 @@
 "use client";
 
+import ButtonCopy from "@/components/smoothui/button-copy";
 import SmoothButton from "@/components/smoothui/smooth-button";
 import { cn } from "@/lib/utils";
-import { Check, Copy, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
-const COPIED_RESET_MS = 1600;
 const ACTION_STAGGER_MS = 30;
 
 /**
@@ -30,17 +30,10 @@ const ACTION_STYLES = `
   opacity: 1;
   transform: translateX(0) scale(1);
 }
-.ai-message-pop { animation: ai-message-pop 250ms cubic-bezier(.23, 1, .32, 1); }
-@keyframes ai-message-pop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.25); }
-  100% { transform: scale(1); }
-}
 @media (prefers-reduced-motion: reduce) {
   .ai-message-action { transition-duration: 0ms; transition-delay: 0ms !important; transform: none; }
   .ai-message-root:hover .ai-message-action,
   .ai-message-root:focus-within .ai-message-action { transform: none; }
-  .ai-message-pop { animation: none; }
 }
 `;
 
@@ -89,41 +82,11 @@ const AIMessage = ({
   from = "assistant",
   timestamp,
 }: AIMessageProps) => {
-  const [hasCopied, setHasCopied] = useState(false);
   const [vote, setVote] = useState<"up" | "down" | null>(null);
 
   const isUser = from === "user";
 
-  useEffect(() => {
-    if (!hasCopied) {
-      return;
-    }
-    const timeout = setTimeout(() => setHasCopied(false), COPIED_RESET_MS);
-    return () => clearTimeout(timeout);
-  }, [hasCopied]);
-
-  const copy = async () => {
-    if (!copyText) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(copyText);
-      setHasCopied(true);
-    } catch {
-      // A blocked clipboard is not worth interrupting the conversation over.
-    }
-  };
-
   const actions = [
-    copyText
-      ? {
-          active: hasCopied,
-          icon: hasCopied ? Check : Copy,
-          key: "copy",
-          label: hasCopied ? "Copied" : "Copy",
-          onClick: copy,
-        }
-      : null,
     onRetry
       ? {
           active: false,
@@ -211,6 +174,17 @@ const AIMessage = ({
               thread. The reveal is plain CSS rather than a motion `animate`
               target: the group already knows about hover and focus-within, so no
               state, no listeners, and the row cannot get stuck half-revealed. */}
+          {copyText ? (
+            <ButtonCopy
+              className={cn(
+                "ai-message-action",
+                isUser ? "ai-message-action-user" : "ai-message-action-agent"
+              )}
+              label="Copiar mensagem"
+              onCopy={() => navigator.clipboard.writeText(copyText)}
+              size="compact"
+            />
+          ) : null}
           {actions.map((action, index) => {
             const Icon = action.icon;
             return (
@@ -225,20 +199,13 @@ const AIMessage = ({
                 key={action.key}
                 onClick={action.onClick}
                 size="icon-sm"
-                style={{ transitionDelay: `${index * ACTION_STAGGER_MS}ms` }}
+                style={{
+                  transitionDelay: `${(index + (copyText ? 1 : 0)) * ACTION_STAGGER_MS}ms`,
+                }}
                 type="button"
                 variant="ghost"
               >
-                <Icon
-                  aria-hidden="true"
-                  className={
-                    action.key === "copy" && hasCopied
-                      ? "ai-message-pop"
-                      : undefined
-                  }
-                  key={action.key === "copy" && hasCopied ? "copied" : "idle"}
-                  size={14}
-                />
+                <Icon aria-hidden="true" size={14} />
               </SmoothButton>
             );
           })}

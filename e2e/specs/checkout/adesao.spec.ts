@@ -200,7 +200,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
 
     await expect(page.getByText(PIX_CODE)).toBeVisible()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Gerar novo PIX" })).toHaveCount(0)
     await expect(page.getByText("Pagamento processado pela AbacatePay")).toBeVisible()
     await expect(page.getByAltText("Asaas Pagamentos")).toHaveCount(0)
@@ -284,7 +284,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
 
     await expect(page.getByText(PIX_CODE)).toBeVisible()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
     expect(mock.checkoutRequests).toBe(0)
     expect(mock.pixRequests).toHaveLength(1)
     expect(mock.pixRequests[0].body).toMatchObject({

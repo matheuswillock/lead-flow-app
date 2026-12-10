@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Check, ChevronsUpDown, Copy, Minus, Plus } from "lucide-react"
+import { Check, ChevronsUpDown, Minus, Plus } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
@@ -696,10 +697,7 @@ export function BackofficeAdhesionDialog({
                   <Label>Link público</Label>
                   <div className="mt-2 flex gap-2">
                     <Input value={result.publicUrl} readOnly />
-                    <Button type="button" size="icon" onClick={() => copyLink(result.publicUrl!)}>
-                      <Copy data-icon="inline-start" />
-                      <span className="sr-only">Copiar link</span>
-                    </Button>
+                    <ButtonCopy label="Copiar link" onCopy={() => copyLink(result.publicUrl!)} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Expira em {new Date(result.expiresAt).toLocaleString("pt-BR")}.

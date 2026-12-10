@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { CalendarDays, ChevronDown, Copy, Crown, DollarSign, Eye, ExternalLink, KeyRound, Mail, MoreHorizontal, Pencil, ShieldCheck, ShieldX, Tag, Trash2, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CircleX, CircleCheckBig } from "lucide-react"
@@ -1602,22 +1603,19 @@ export function BackofficeClientDetailsContainer() {
                                             Checkout
                                           </a>
                                         </Button>
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          onClick={() => {
-                                            void navigator.clipboard
-                                              .writeText(action.checkoutUrl!)
-                                              .then(() => toast.success("Link de checkout copiado"))
-                                              .catch(() =>
-                                                toast.error("Não foi possível copiar o link")
-                                              )
+                                        <ButtonCopy
+                                          size="compact"
+                                          label="Copiar link de checkout"
+                                          onCopy={async () => {
+                                            try {
+                                              await navigator.clipboard.writeText(action.checkoutUrl!)
+                                              toast.success("Link de checkout copiado")
+                                            } catch (error) {
+                                              toast.error("Não foi possível copiar o link")
+                                              throw error
+                                            }
                                           }}
-                                        >
-                                          <Copy data-icon="inline-start" />
-                                          Copiar
-                                        </Button>
+                                        />
                                       </>
                                     ) : null}
                                     {canManage && action.canCancel ? (

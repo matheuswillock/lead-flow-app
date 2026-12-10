@@ -1,10 +1,9 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import Link from "next/link";
 import { toast } from "@/components/smoothui/toast";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -37,6 +36,7 @@ async function copyText(value: string, label: string) {
     toast.success(`${label} copiado`);
   } catch {
     toast.error(`Não foi possível copiar ${label.toLowerCase()}`);
+    throw new Error("copy-failed");
   }
 }
 
@@ -52,16 +52,12 @@ function CodeBlock({ id, label, code }: { id: string; label: string; code: strin
       >
         <code>{code}</code>
       </pre>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-fit max-lg:h-11"
-        onClick={() => void copyText(code, label)}
-      >
-        <Copy data-icon="inline-start" />
-        Copiar {label.toLowerCase()}
-      </Button>
+      <ButtonCopy
+        size="compact"
+        label={`Copiar ${label.toLowerCase()}`}
+        onCopy={() => copyText(code, label)}
+        className="self-start"
+      />
     </div>
   );
 }

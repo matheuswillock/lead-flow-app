@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Check, Copy, Loader2, QrCode, RefreshCw } from "lucide-react"
+import { Loader2, QrCode, RefreshCw } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 
 import { toPixImageSrc } from "@/components/public-checkout/pixImage"
@@ -65,24 +65,17 @@ export function AdhesionPixPanel({
   onValidate: () => void
   onRegenerate: () => void
 }) {
-  const [copied, setCopied] = useState(false)
   const imageSrc = toPixImageSrc(pix.encodedImage)
   const expiresAt = pix.expirationDate ? Date.parse(pix.expirationDate) : Number.NaN
   const remaining = Number.isFinite(expiresAt) && expiresAt > now ? formatCountdown(expiresAt - now) : null
 
-  useEffect(() => {
-    if (!copied) return
-    const timeout = setTimeout(() => setCopied(false), 2500)
-    return () => clearTimeout(timeout)
-  }, [copied])
-
   async function copyPayload() {
     try {
       await navigator.clipboard.writeText(pix.payload)
-      setCopied(true)
       toast.success("Código PIX copiado.")
     } catch {
       toast.error("Não foi possível copiar. Selecione o código e copie manualmente.")
+      throw new Error("copy-failed")
     }
   }
 
@@ -149,10 +142,7 @@ export function AdhesionPixPanel({
                 <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5 text-foreground">
                   {pix.payload}
                 </code>
-                <Button type="button" className="shrink-0 max-lg:min-h-11" onClick={copyPayload}>
-                  {copied ? <Check data-icon="inline-start" aria-hidden /> : <Copy data-icon="inline-start" aria-hidden />}
-                  {copied ? "Copiado" : "Copiar"}
-                </Button>
+                <ButtonCopy className="shrink-0" label="Copiar código PIX" onCopy={copyPayload} />
               </div>
             </div>
           </div>

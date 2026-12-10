@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ export function OutboundWebhookCreateContainer({ supabaseId, listPath, buildDeta
       toast.success("Segredo copiado");
     } catch {
       toast.error("Não foi possível copiar o segredo");
+      throw new Error("copy-failed");
     }
   };
 
@@ -113,15 +115,7 @@ export function OutboundWebhookCreateContainer({ supabaseId, listPath, buildDeta
                   value={created.signingSecret}
                   className="font-mono text-sm"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="max-lg:h-11"
-                  onClick={() => void copySecret()}
-                >
-                  <Copy data-icon="inline-start" />
-                  Copiar
-                </Button>
+                <ButtonCopy label="Copiar segredo de assinatura" onCopy={copySecret} />
               </div>
             </Field>
           </FieldGroup>

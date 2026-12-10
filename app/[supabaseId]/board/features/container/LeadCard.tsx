@@ -10,7 +10,7 @@ import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/ui/badge";
-import { CopyIcon } from "@/components/ui/copy";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
@@ -163,14 +163,14 @@ function LeadCardComponent({
     const closerName = lead.closer?.fullName || lead.closer?.email;
     const hasMeetingInfo = Boolean(lead.meetingDate || lead.meetingNotes || closerName);
 
-    const handleCopyLeadCode = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleCopyLeadCode = async () => {
         try {
             await navigator.clipboard.writeText(lead.leadCode);
             toast.success("ID copiado");
         } catch (error) {
             console.error("Erro ao copiar ID do lead:", error);
             toast.error("Não foi possível copiar o ID");
+            throw error;
         }
     };
 
@@ -206,14 +206,10 @@ function LeadCardComponent({
                             {lead.isTransfer && (
                                 <Badge variant="secondary">Transferência ativa</Badge>
                             )}
-                            <button
-                                type="button"
-                                onClick={handleCopyLeadCode}
-                                className="rounded-md p-1 transition-colors hover:bg-accent/60"
-                                aria-label="Copiar ID do lead"
-                            >
-                                <CopyIcon size={16} />
-                            </button>
+                            {/* Evita abrir o lead ao copiar o ID. */}
+                            <span onClick={(e) => e.stopPropagation()}>
+                                <ButtonCopy size="compact" label="Copiar ID do lead" onCopy={handleCopyLeadCode} />
+                            </span>
                         </div>
                     )}
                     {showEntryDate && (

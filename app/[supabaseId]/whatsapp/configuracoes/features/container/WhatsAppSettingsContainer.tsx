@@ -114,9 +114,8 @@ export function WhatsAppSettingsContainer() {
                     {connection?.phoneNumber ? (
                       <ButtonCopy
                         size="compact"
-                        onCopy={() => {
-                          void navigator.clipboard.writeText(`+${connection.phoneNumber}`)
-                        }}
+                        label="Copiar telefone"
+                        onCopy={() => navigator.clipboard.writeText(`+${connection.phoneNumber}`)}
                       />
                     ) : null}
                   </div>

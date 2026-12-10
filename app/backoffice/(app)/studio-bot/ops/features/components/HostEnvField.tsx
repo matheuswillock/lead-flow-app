@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -32,8 +33,6 @@ export function HostEnvField({
   className,
 }: HostEnvFieldProps) {
   const [visible, setVisible] = useState(false)
-  const [copied, setCopied] = useState(false)
-
   const handleCopy = async () => {
     if (!value.trim()) {
       toast.error(
@@ -45,11 +44,10 @@ export function HostEnvField({
     }
     try {
       await navigator.clipboard.writeText(value)
-      setCopied(true)
       toast.success("Copiado")
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
+    } catch (error) {
       toast.error("Não foi possível copiar")
+      throw error
     }
   }
 
@@ -83,15 +81,7 @@ export function HostEnvField({
               {visible ? <EyeOff data-icon="inline-start" /> : <Eye data-icon="inline-start" />}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Copiar valor"
-            onClick={() => void handleCopy()}
-          >
-            {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-          </Button>
+          <ButtonCopy size="compact" label="Copiar valor" onCopy={handleCopy} />
         </div>
       </div>
     </Field>

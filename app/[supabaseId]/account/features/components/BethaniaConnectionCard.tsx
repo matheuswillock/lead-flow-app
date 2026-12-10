@@ -5,6 +5,7 @@ import { AlertTriangle, CircleCheckBig, ExternalLink, Link2, MessageCircle, Unli
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/ui/button";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -220,6 +221,7 @@ export function BethaniaConnectionCard({ supabaseId, teamId }: BethaniaConnectio
       toast.success("Comando copiado.");
     } catch {
       toast.error("Não foi possível copiar o comando.");
+      throw new Error("copy-failed");
     }
   };
 
@@ -472,9 +474,7 @@ export function BethaniaConnectionCard({ supabaseId, teamId }: BethaniaConnectio
               </p>
 
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopyCommand()}>
-                  Copiar comando
-                </Button>
+                <ButtonCopy label="Copiar comando" onCopy={handleCopyCommand} />
                 {whatsappDeepLink ? (
                   <Button type="button" variant="default" size="sm" asChild>
                     <a href={whatsappDeepLink} target="_blank" rel="noopener noreferrer">

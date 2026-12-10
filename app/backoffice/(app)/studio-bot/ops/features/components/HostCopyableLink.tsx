@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Check, Copy, ExternalLink } from "lucide-react"
+import { ExternalLink } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -25,16 +25,13 @@ export function HostCopyableLink({
   openInBrowser = true,
   className,
 }: HostCopyableLinkProps) {
-  const [copied, setCopied] = useState(false)
-
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(href)
-      setCopied(true)
       toast.success("Link copiado")
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
+    } catch (error) {
       toast.error("Não foi possível copiar")
+      throw error
     }
   }
 
@@ -57,15 +54,7 @@ export function HostCopyableLink({
               </a>
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Copiar link"
-            onClick={() => void handleCopy()}
-          >
-            {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-          </Button>
+          <ButtonCopy size="compact" label="Copiar link" onCopy={handleCopy} />
         </div>
       </div>
       {hint ? <FieldDescription>{hint}</FieldDescription> : null}

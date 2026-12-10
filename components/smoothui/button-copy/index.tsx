@@ -21,6 +21,8 @@ export interface ButtonCopyProps {
    */
   size?: "default" | "compact";
   disabled?: boolean;
+  /** Rótulo acessível e tooltip no estado de repouso (ex.: "Copiar link"). */
+  label?: string;
   duration?: number;
   idleIcon?: ReactNode;
   loadingDuration?: number;
@@ -47,6 +49,7 @@ export default function ButtonCopy({
   successIcon = defaultIcons.success,
   className = "",
   size = "default",
+  label = "Copiar",
   duration = 2000,
   loadingDuration = 1000,
   disabled = false,
@@ -96,10 +99,10 @@ export default function ButtonCopy({
   };
 
   const ariaLabels = {
-    error: "Copy failed. Try again",
-    idle: "Copy",
-    loading: "Copying...",
-    success: "Copied",
+    error: "Falha ao copiar. Tente de novo",
+    idle: label,
+    loading: "Copiando...",
+    success: "Copiado",
   };
 
   return (
@@ -107,6 +110,7 @@ export default function ButtonCopy({
       <SmoothButton
         aria-label={ariaLabels[buttonState]}
         aria-live="polite"
+        title={label}
         className={cn(
           "relative overflow-hidden",
           size === "compact"

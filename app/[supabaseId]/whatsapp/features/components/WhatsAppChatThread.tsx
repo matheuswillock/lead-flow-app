@@ -183,9 +183,8 @@ export function WhatsAppChatThread({
               <span className="tabular-nums">+{conversation.contactPhone}</span>
               <ButtonCopy
                 size="compact"
-                onCopy={() => {
-                  void navigator.clipboard.writeText(`+${conversation.contactPhone}`)
-                }}
+                label="Copiar telefone"
+                onCopy={() => navigator.clipboard.writeText(`+${conversation.contactPhone}`)}
               />
               {ownerSummary ? <span>• {ownerSummary}</span> : <span>• Sem dono</span>}
             </div>

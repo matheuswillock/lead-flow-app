@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
-import { Check, Copy, MoreHorizontal, Pencil, Plus, X } from "lucide-react"
+import { Check, MoreHorizontal, Pencil, Plus, X } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -134,6 +135,7 @@ export function BackofficeUsersContainer() {
     } catch (error) {
       console.error("[BackofficeUsersContainer][copyEmail]", error)
       toast.error("Não foi possível copiar o e-mail")
+      throw error
     }
   }
 
@@ -192,16 +194,11 @@ export function BackofficeUsersContainer() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span>{u.email}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-7"
-                          onClick={() => void handleCopyEmail(u.email)}
-                          aria-label={`Copiar e-mail ${u.email}`}
-                        >
-                          <Copy />
-                        </Button>
+                        <ButtonCopy
+                          size="compact"
+                          label={`Copiar e-mail ${u.email}`}
+                          onCopy={() => handleCopyEmail(u.email)}
+                        />
                       </div>
                     </TableCell>
                     <TableCell>

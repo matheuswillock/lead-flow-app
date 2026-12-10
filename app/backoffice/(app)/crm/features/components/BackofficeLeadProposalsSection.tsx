@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Ban, Copy, ExternalLink, FileText, MessageCircle, Plus } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
+import { Ban, ExternalLink, FileText, MessageCircle, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
@@ -150,15 +151,7 @@ export function BackofficeLeadProposalsSection({
                 </p>
               </div>
               <div className="flex flex-wrap gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="Copiar link"
-                  onClick={() => void handleCopy(proposal.shareUrl)}
-                >
-                  <Copy className="size-4" />
-                </Button>
+                <ButtonCopy size="compact" label="Copiar link" onCopy={() => handleCopy(proposal.shareUrl)} />
                 <Button
                   type="button"
                   variant="ghost"

@@ -109,7 +109,7 @@ test.describe("addon-checkout — PIX interno para compra genérica", () => {
 
     await expect(page.getByText(PIX_CODE)).toBeVisible()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Gerar novo PIX" })).toHaveCount(0)
 
     // Rodapé identifica o Corretor Studio como vendedor, sem marca de provedor.

@@ -118,7 +118,7 @@ test.describe("regularização da assinatura", () => {
     await page.getByRole("button", { name: "Gerar QR Code PIX" }).click()
     await expect(page.getByText(PIX_CODE)).toBeAttached()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
 
     expect(state.createRequests).toHaveLength(1)
     expect(state.createRequests[0]).toMatchObject({ cycle: "monthly", termsAccepted: true })
