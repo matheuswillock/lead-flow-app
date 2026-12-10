@@ -1,6 +1,6 @@
 import type { WhatsAppStudioMessageType } from "@prisma/client"
 import { Output } from "@/lib/output"
-import { resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
+import { isArchivedMediaRef, resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
@@ -75,7 +75,10 @@ export class SendMessageUseCase {
     const messages = await Promise.all(
       items.map(async (item) => ({
         ...toMessageDto(item),
-        mediaUrl: await this.resolveMedia(item.mediaUrl),
+        mediaUrl: await this.resolveMedia(item.mediaUrl, {
+          teamId: input.access.teamId,
+          conversationId: visible.conversation.id,
+        }),
       })),
     )
 
@@ -191,6 +194,15 @@ export class SendMessageUseCase {
     if (!input.mediaUrl || !input.mediaUrl.trim()) {
       return {
         output: new Output(false, [], ["Informe a URL da mídia para este tipo de mensagem"], null),
+        status: 400,
+      }
+    }
+
+    // `storage:` é referência interna do arquivador; aceitar do cliente permitiria assinar
+    // arquivo de outro time na listagem.
+    if (isArchivedMediaRef(input.mediaUrl.trim())) {
+      return {
+        output: new Output(false, [], ["URL da mídia inválida"], null),
         status: 400,
       }
     }

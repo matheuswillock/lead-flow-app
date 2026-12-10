@@ -80,7 +80,7 @@
 - **2026-12-10 — Revisão do PR #1525 contra a documentação da D-API:**
   - Corrigido `message.delivered` / `message.read`: o id vem em `data.message_id` (o código lia `data.id`, então o status nunca atualizava). Teste ajustado para o payload real.
   - Atualizados `spec-backend.md` e `01-feature.md`: HMAC `X-DAPI-Signature` é opcional e por conta (decisão de ligar e validar o corpo bruto na rota, ainda a implementar); `User-Agent` real é `Deliverify-WhatsApp-API/1.0` e a "auditoria por User-Agent" nunca existiu.
-  - Mídia recebida arquivada no bucket privado `whatsapp-media` (`lib/whatsapp-studio/media-archive.ts`), com URL assinada na listagem; falha mantém o link da D-API.
+  - Mídia recebida arquivada no bucket privado `whatsapp-media` via fila `whatsapp-studio-media-archive` (download fora do request do webhook), com URL assinada na listagem; falha mantém o link da D-API. Endurecido contra SSRF (host da D-API + redirecionamentos revalidados + IP público), estouro de tamanho (stream, 16 MB) e acesso cross-tenant (`storage:` só do arquivador, assinatura restrita a time/conversa).
   - `externalMessageId` normalizado para maiúsculas na gravação, na deduplicação e nos status (`lib/whatsapp-studio/message-id.ts`).
   - Cabeçalho deste documento sincronizado com o registro (B4 e F1–F4 estavam "Não iniciado").
   - Pendentes: HMAC na rota, validação com payloads reais, E2E 3/4 e Quality Gate do CI, inspeção visual.

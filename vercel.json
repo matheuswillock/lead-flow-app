@@ -98,6 +98,17 @@
         }
       ]
     },
+    "app/api/queues/whatsapp-studio-media-archive/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "whatsapp-studio-media-archive",
+          "retryAfterSeconds": 60,
+          "initialDelaySeconds": 0,
+          "maxConcurrency": 2
+        }
+      ]
+    },
     "app/api/queues/radar-profile-sync/route.ts": {
       "experimentalTriggers": [
         {

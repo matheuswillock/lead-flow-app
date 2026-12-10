@@ -273,6 +273,59 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     expect(provider.sendText).not.toHaveBeenCalled()
   })
 
+  it("SendMessageUseCase rejects the internal storage: media reference from clients", async () => {
+    const provider = makeProviderMock()
+    const useCase = new SendMessageUseCase(makeRepositoryMock(), provider, makeFeatureAccessService(true))
+
+    const result = await useCase.sendMessage({
+      access: makeAccess({ isMaster: true, teamMember: { role: "manager", functions: [] } }),
+      conversationId: "conv-1",
+      type: "image",
+      mediaUrl: "storage:team-2/conv-9/segredo.jpg",
+    })
+
+    expect(result.status).toBe(400)
+    expect(provider.sendImage).not.toHaveBeenCalled()
+  })
+
+  it("SendMessageUseCase.listMessages resolves media only within the team and conversation scope", async () => {
+    const resolveMedia = mock(
+      async (stored: string | null, _scope: { teamId: string; conversationId: string }) => stored,
+    )
+    const repo = makeRepositoryMock({
+      listMessages: mock(async () => ({
+        items: [
+          {
+            id: "m1",
+            conversationId: "conv-1",
+            externalMessageId: "ABC",
+            direction: "inbound",
+            type: "image",
+            content: null,
+            mediaUrl: "storage:team-1/conv-1/x.jpg",
+            mediaMimeType: null,
+            mediaFileName: null,
+            status: "delivered",
+            sentByProfileId: null,
+            timestamp: new Date("2026-12-10T10:00:00Z"),
+          },
+        ],
+        nextCursor: null,
+      })) as never,
+    })
+    const useCase = new SendMessageUseCase(repo, makeProviderMock(), makeFeatureAccessService(true), resolveMedia)
+
+    const result = await useCase.listMessages({
+      access: makeAccess({ isMaster: true, teamMember: { role: "manager", functions: [] } }),
+      conversationId: "conv-1",
+    })
+
+    expect(result.status).toBe(200)
+    expect(resolveMedia).toHaveBeenCalledTimes(1)
+    expect(resolveMedia.mock.calls[0]?.[0]).toBe("storage:team-1/conv-1/x.jpg")
+    expect(resolveMedia.mock.calls[0]?.[1]).toEqual({ teamId: "team-1", conversationId: "conv-1" })
+  })
+
   it("SendMessageUseCase dispatches image media message and updates preview", async () => {
     const updateConversationAfterOutboundMessage = mock(async () => {})
     const repo = makeRepositoryMock({ updateConversationAfterOutboundMessage })

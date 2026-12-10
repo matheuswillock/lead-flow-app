@@ -181,7 +181,7 @@ export interface IWhatsAppStudioRepository {
     status: WhatsAppStudioMessageStatus,
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
-  updateMessageMediaUrl(messageId: string, mediaUrl: string): Promise<void>
+  updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
   listConversations(input: {
     teamId: string
     restrictToProfileId: string | null

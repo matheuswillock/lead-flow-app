@@ -3,7 +3,11 @@ import type {
   WhatsAppStudioMessageType,
 } from "@prisma/client"
 import { Output } from "@/lib/output"
-import { archiveInboundMedia } from "@/lib/whatsapp-studio/media-archive"
+import {
+  publishWhatsAppStudioMediaArchive,
+  type WhatsAppStudioMediaArchivePayload,
+} from "@/lib/queues/whatsapp-studio-media-archive"
+import { isArchivedMediaRef } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -84,10 +88,11 @@ export class ProcessDApiWebhookUseCase {
       | "insertMessageIdempotent"
       | "updateMessageStatusByExternalId"
       | "updateConversationAvatar"
-      | "updateMessageMediaUrl"
     > = whatsAppStudioRepository,
     private readonly provider: Pick<IDApiWhatsAppProvider, "getContactAvatar"> = dApiWhatsAppProvider,
-    private readonly archiveMedia: typeof archiveInboundMedia = archiveInboundMedia,
+    private readonly enqueueMediaArchive: (
+      payload: WhatsAppStudioMediaArchivePayload,
+    ) => Promise<unknown> = publishWhatsAppStudioMediaArchive,
   ) {}
 
   async execute(webhookToken: string, payload: DApiWebhookPayload): Promise<Output> {
@@ -186,7 +191,11 @@ export class ProcessDApiWebhookUseCase {
 
       const externalMessageId =
         typeof data.id === "string" ? normalizeExternalMessageId(data.id) : null
-      const sourceMediaUrl = typeof data.media_url === "string" ? data.media_url : null
+      // `storage:` é referência interna criada só pelo arquivador; nunca vem de fora.
+      const sourceMediaUrl =
+        typeof data.media_url === "string" && !isArchivedMediaRef(data.media_url)
+          ? data.media_url
+          : null
       const mediaMimeType = typeof mediaData.mimetype === "string" ? mediaData.mimetype : null
       const mediaFileName = typeof mediaData.filename === "string" ? mediaData.filename : null
       const inserted = await this.repository.insertMessageIdempotent({
@@ -204,18 +213,19 @@ export class ProcessDApiWebhookUseCase {
         timestamp: messageTimestamp,
       })
 
-      // O link da D-API expira; guardamos a cópia no bucket. Falhou? Mantém o link original.
+      // O link da D-API expira: o download e a cópia para o bucket rodam na fila, fora deste
+      // request. Se publicar falhar, a mensagem segue com o link original.
       if (inserted.created && sourceMediaUrl) {
-        const archivedRef = await this.archiveMedia({
+        await this.enqueueMediaArchive({
           teamId: connection.teamId,
           conversationId: conversation.id,
+          messageId: inserted.id,
           sourceUrl: sourceMediaUrl,
           mimeType: mediaMimeType,
           fileName: mediaFileName,
+        }).catch((error) => {
+          console.error("[ProcessDApiWebhookUseCase] whatsapp_studio_media_archive_publish_failed", error)
         })
-        if (archivedRef) {
-          await this.repository.updateMessageMediaUrl(inserted.id, archivedRef).catch(() => null)
-        }
       }
 
       if (!conversation.contactAvatarUrl) {

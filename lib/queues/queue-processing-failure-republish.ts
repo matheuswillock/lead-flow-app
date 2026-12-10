@@ -55,6 +55,11 @@ import {
 } from "@/lib/queues/resend-webhook-emaillog-events"
 import { ASAAS_WEBHOOK_EVENTS_TOPIC } from "@/lib/queues/asaas-webhook-events"
 import {
+  publishWhatsAppStudioMediaArchive,
+  WHATSAPP_STUDIO_MEDIA_ARCHIVE_TOPIC,
+  type WhatsAppStudioMediaArchivePayload,
+} from "@/lib/queues/whatsapp-studio-media-archive"
+import {
   publishBackofficeEmailCampaignDispatchWake,
   BACKOFFICE_EMAIL_CAMPAIGN_DISPATCH_TOPIC,
   type BackofficeEmailCampaignDispatchWakePayload,
@@ -130,6 +135,13 @@ export const QUEUE_PROCESSING_FAILURE_REPUBLISHERS: Record<string, QueueProcessi
       publishOrThrow(() =>
         publishRadarEmailContactSyncWake(
           parseJsonPayload<RadarEmailContactSyncWakePayload>(payload),
+          { idempotencyKey },
+        ),
+      ),
+    [WHATSAPP_STUDIO_MEDIA_ARCHIVE_TOPIC]: (payload, idempotencyKey) =>
+      publishOrThrow(() =>
+        publishWhatsAppStudioMediaArchive(
+          parseJsonPayload<WhatsAppStudioMediaArchivePayload>(payload),
           { idempotencyKey },
         ),
       ),

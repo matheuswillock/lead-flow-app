@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { ProcessDApiWebhookUseCase } from "./ProcessDApiWebhookUseCase"
 import type { TeamWhatsAppConnectionRecord } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type { WhatsAppStudioMediaArchivePayload } from "@/lib/queues/whatsapp-studio-media-archive"
 
 function makeConnection(
   overrides: Partial<TeamWhatsAppConnectionRecord> = {},
@@ -37,7 +38,6 @@ describe("ProcessDApiWebhookUseCase", () => {
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
-        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => null },
     )
@@ -69,7 +69,6 @@ describe("ProcessDApiWebhookUseCase", () => {
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
-        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => null },
     )
@@ -120,7 +119,6 @@ describe("ProcessDApiWebhookUseCase", () => {
         updateConversationAvatar: async (_cid, url) => {
           savedAvatar = url
         },
-        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => "https://cdn.whatsapp.net/avatar.jpg" },
     )
@@ -157,10 +155,9 @@ describe("ProcessDApiWebhookUseCase", () => {
 
   function makeMediaUseCase(overrides: {
     created: boolean
-    archive: () => Promise<string | null>
-    onInsert?: (externalMessageId: string | null) => void
+    enqueue?: (payload: WhatsAppStudioMediaArchivePayload) => Promise<unknown>
+    onInsert?: (input: { externalMessageId: string | null; mediaUrl: string | null }) => void
     onStatus?: (externalMessageId: string) => void
-    onMedia?: (messageId: string, mediaUrl: string) => void
   }) {
     return new ProcessDApiWebhookUseCase(
       {
@@ -169,19 +166,16 @@ describe("ProcessDApiWebhookUseCase", () => {
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: "x" }),
         insertMessageIdempotent: async (input) => {
-          overrides.onInsert?.(input.externalMessageId)
+          overrides.onInsert?.({ externalMessageId: input.externalMessageId, mediaUrl: input.mediaUrl })
           return { created: overrides.created, id: "msg-1" }
         },
         updateMessageStatusByExternalId: async (_t, externalId) => {
           overrides.onStatus?.(externalId)
         },
         updateConversationAvatar: async () => undefined,
-        updateMessageMediaUrl: async (messageId, mediaUrl) => {
-          overrides.onMedia?.(messageId, mediaUrl)
-        },
       },
       { getContactAvatar: async () => null },
-      overrides.archive,
+      overrides.enqueue ?? (async () => ({ messageId: "q-1" })),
     )
   }
 
@@ -202,17 +196,16 @@ describe("ProcessDApiWebhookUseCase", () => {
     },
   }
 
-  it("arquiva mídia recebida no bucket e troca a referência; id é normalizado", async () => {
+  it("enfileira o arquivamento da mídia recebida e normaliza o id", async () => {
     let insertedId = null as string | null
-    let saved = null as { messageId: string; mediaUrl: string } | null
+    const enqueued: WhatsAppStudioMediaArchivePayload[] = []
     const useCase = makeMediaUseCase({
       created: true,
-      archive: async () => "storage:team-1/conv-1/x.jpg",
-      onInsert: (id) => {
-        insertedId = id
+      enqueue: async (payload) => {
+        enqueued.push(payload)
       },
-      onMedia: (messageId, mediaUrl) => {
-        saved = { messageId, mediaUrl }
+      onInsert: (input) => {
+        insertedId = input.externalMessageId
       },
     })
 
@@ -220,36 +213,64 @@ describe("ProcessDApiWebhookUseCase", () => {
 
     expect(res.isValid).toBe(true)
     expect(insertedId).toBe("AC9831DDA691236BA3CE4909A187B703")
-    expect(saved).toEqual({ messageId: "msg-1", mediaUrl: "storage:team-1/conv-1/x.jpg" })
+    expect(enqueued).toEqual([
+      {
+        teamId: "team-1",
+        conversationId: "conv-1",
+        messageId: "msg-1",
+        sourceUrl: "https://media.d-api.cloud/v1/abc.jpg",
+        mimeType: "image/jpeg",
+        fileName: "foto.jpg",
+      },
+    ])
   })
 
-  it("mantém o link da D-API quando o arquivamento falha ou a mensagem já existia", async () => {
-    let mediaWrites = 0
-    const failing = makeMediaUseCase({
-      created: true,
-      archive: async () => null,
-      onMedia: () => {
-        mediaWrites += 1
-      },
-    })
+  it("não enfileira mensagem duplicada e segue 200 se a fila falhar", async () => {
+    let enqueued = 0
     const duplicate = makeMediaUseCase({
       created: false,
-      archive: async () => "storage:p",
-      onMedia: () => {
-        mediaWrites += 1
+      enqueue: async () => {
+        enqueued += 1
+      },
+    })
+    const queueDown = makeMediaUseCase({
+      created: true,
+      enqueue: async () => {
+        throw new Error("queue unavailable")
       },
     })
 
-    expect((await failing.execute("valid-token", imagePayload)).isValid).toBe(true)
     expect((await duplicate.execute("valid-token", imagePayload)).isValid).toBe(true)
-    expect(mediaWrites).toBe(0)
+    expect(enqueued).toBe(0)
+    expect((await queueDown.execute("valid-token", imagePayload)).isValid).toBe(true)
+  })
+
+  it("descarta media_url com prefixo interno storage: vindo no payload", async () => {
+    let storedMediaUrl: string | null = "unset"
+    let enqueued = 0
+    const useCase = makeMediaUseCase({
+      created: true,
+      enqueue: async () => {
+        enqueued += 1
+      },
+      onInsert: (input) => {
+        storedMediaUrl = input.mediaUrl
+      },
+    })
+
+    await useCase.execute("valid-token", {
+      ...imagePayload,
+      data: { ...imagePayload.data, media_url: "storage:team-2/conv-9/segredo.jpg" },
+    })
+
+    expect(storedMediaUrl as string | null).toBeNull()
+    expect(enqueued).toBe(0)
   })
 
   it("normaliza o id de message.delivered para casar com o id guardado", async () => {
     let statusId = ""
     const useCase = makeMediaUseCase({
       created: true,
-      archive: async () => null,
       onStatus: (id) => {
         statusId = id
       },
