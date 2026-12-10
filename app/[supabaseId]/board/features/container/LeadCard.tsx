@@ -364,17 +364,17 @@ function LeadCardComponent({
                     </div>
                 )}
                 {lead.isLeadTimeBreached && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Lead a vencer: tempo máximo neste status ultrapassado.
                     </div>
                 )}
                 {isFollowUpOverdue && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Confirme a reunião: aguardando há mais de 3 dias.
                     </div>
                 )}
                 {isPresenceConfirmationDue && (
-                    <div className="rounded-md border border-semantic-warning-border bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
+                    <div className="rounded-md bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
                         Confirme com o lead a presença na reunião antes do horário marcado.
                     </div>
                 )}
