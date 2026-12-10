@@ -113,7 +113,7 @@ function PrimaryMetricCard({
         >
           {value}
         </p>
-        <p className="mt-auto text-[10px] text-muted-foreground">{caption}</p>
+        <p className="mt-auto text-xs text-muted-foreground">{caption}</p>
       </CardContent>
     </Card>
   );

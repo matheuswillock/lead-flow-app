@@ -61,34 +61,34 @@ interface TemplateCardProps {
 function StatusBadge({ template }: { template: Template }) {
   if (template.approvalStatus === 'approved' && template.status !== 'published') {
     return (
-      <Badge variant="outline" className="h-5 gap-1 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-[10px] text-semantic-success">
+      <Badge variant="outline" className="h-5 gap-1 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-[11px] text-semantic-success">
         Template aprovado e pronto para publicar
       </Badge>
     )
   }
   if (template.status === 'published') {
     return (
-      <Badge variant="outline" className="h-5 gap-1 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-[10px] text-semantic-success">
+      <Badge variant="outline" className="h-5 gap-1 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-[11px] text-semantic-success">
         Publicado
       </Badge>
     )
   }
   if (template.approvalStatus === 'pending_approval') {
     return (
-      <Badge variant="outline" className="h-5 gap-1 border-warning/30 bg-warning/10 px-1.5 text-[10px] text-warning">
+      <Badge variant="outline" className="h-5 gap-1 border-warning/30 bg-warning/10 px-1.5 text-[11px] text-warning">
         Aguard. aprovação
       </Badge>
     )
   }
   if (template.approvalStatus === 'rejected') {
     return (
-      <Badge variant="outline" className="h-5 gap-1 border-destructive/30 bg-destructive/10 px-1.5 text-[10px] text-destructive">
+      <Badge variant="outline" className="h-5 gap-1 border-destructive/30 bg-destructive/10 px-1.5 text-[11px] text-destructive">
         Recusado
       </Badge>
     )
   }
   return (
-    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+    <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
       Rascunho
     </Badge>
   )

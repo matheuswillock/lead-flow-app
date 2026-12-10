@@ -207,7 +207,7 @@ export function ExportarRelatorioModal({ open, onOpenChange }: ExportarRelatorio
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-snug">{description}</p>
                   {comingSoon && (
-                    <Badge variant="secondary" className="absolute top-1.5 right-1.5 text-[9px] px-1.5 py-0">
+                    <Badge variant="secondary" className="absolute top-1.5 right-1.5 text-[11px] px-1.5 py-0">
                       Em breve
                     </Badge>
                   )}

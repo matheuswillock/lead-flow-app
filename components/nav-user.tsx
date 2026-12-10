@@ -82,7 +82,7 @@ export function NavUser({
               <div className="relative ml-auto">
                 <EllipsisVertical className="size-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-2 -top-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+                  <span className="absolute -right-2 -top-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
                     {unreadLabel}
                   </span>
                 )}

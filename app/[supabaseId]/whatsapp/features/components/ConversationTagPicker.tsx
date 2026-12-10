@@ -54,7 +54,7 @@ export function ConversationTagPicker({ conversation }: ConversationTagPickerPro
           <Tag data-icon="inline-start" />
           Tags
           {selectedIds.size > 0 ? (
-            <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[10px]">
+            <Badge variant="secondary" className="h-5 min-w-5 px-1.5">
               {selectedIds.size}
             </Badge>
           ) : null}

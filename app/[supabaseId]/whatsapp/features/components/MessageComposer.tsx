@@ -699,7 +699,7 @@ export function MessageComposer({ disabled = false }: MessageComposerProps) {
                   {isNearLimit && (
                     <span
                       className={cn(
-                        "pointer-events-none absolute bottom-1 right-0 text-[10px]",
+                        "pointer-events-none absolute bottom-1 right-0 text-[11px]",
                         isAtLimit ? "text-destructive" : "text-muted-foreground"
                       )}
                     >
