@@ -123,11 +123,6 @@ const navigationItems: NavItem[] = [
         match: (pathname) => pathname.startsWith("/backoffice/clients/authorized-sponsors"),
       },
       {
-        title: "Plano Mensal PIX",
-        url: "/backoffice/clients/monthly-pix-offer",
-        match: (pathname) => pathname.startsWith("/backoffice/clients/monthly-pix-offer"),
-      },
-      {
         title: "Acessos operacionais",
         url: "/backoffice/clients/operational-access",
         match: (pathname) => pathname.startsWith("/backoffice/clients/operational-access"),

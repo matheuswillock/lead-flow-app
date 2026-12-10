@@ -290,11 +290,13 @@ export function BackofficeClientDetailsContainer() {
   const [isTogglingLifetime, setIsTogglingLifetime] = useState(false)
   const [isTogglingMultiskill, setIsTogglingMultiskill] = useState(false)
   const [isTogglingUnlimitedUsers, setIsTogglingUnlimitedUsers] = useState(false)
+  const [isTogglingMonthlyPixOffer, setIsTogglingMonthlyPixOffer] = useState(false)
   const [isTogglingMemberPro, setIsTogglingMemberPro] = useState(false)
   const [memberProDisableOpen, setMemberProDisableOpen] = useState(false)
   const lifetimeInFlight = useRef(false)
   const multiskillInFlight = useRef(false)
   const unlimitedUsersInFlight = useRef(false)
+  const monthlyPixOfferInFlight = useRef(false)
   const memberProInFlight = useRef(false)
   const [selectedMember, setSelectedMember] = useState<BackofficeClientTeamMember | null>(null)
   const [memberSheetOpen, setMemberSheetOpen] = useState(false)
@@ -487,6 +489,27 @@ export function BackofficeClientDetailsContainer() {
     } finally {
       setIsTogglingUnlimitedUsers(false)
       unlimitedUsersInFlight.current = false
+    }
+  }
+
+  async function handleToggleMonthlyPixOffer() {
+    if (!details || monthlyPixOfferInFlight.current) return
+    monthlyPixOfferInFlight.current = true
+    setIsTogglingMonthlyPixOffer(true)
+    const nextValue = !details.hasMonthlyPixOffer
+    try {
+      await service.updateClient(masterId, { hasMonthlyPixOffer: nextValue })
+      toast.success(
+        nextValue
+          ? "Plano mensal R$ 69,90 (PIX) liberado para esta conta"
+          : "Plano mensal R$ 69,90 (PIX) desabilitado para esta conta"
+      )
+      await reload()
+    } catch (err) {
+      toastUserError(err)
+    } finally {
+      setIsTogglingMonthlyPixOffer(false)
+      monthlyPixOfferInFlight.current = false
     }
   }
 
@@ -686,6 +709,9 @@ export function BackofficeClientDetailsContainer() {
                   {details.hasUnlimitedUsers ? (
                     <Badge variant="secondary">Usuários ilimitados</Badge>
                   ) : null}
+                  {details.hasMonthlyPixOffer ? (
+                    <Badge variant="secondary">Mensal R$ 69,90 (PIX)</Badge>
+                  ) : null}
                   {details.subscription.accessMode === "full" ? (
                     <Badge className="gap-1 border-transparent bg-semantic-success-surface text-foreground hover:bg-semantic-success-surface">
                       <ShieldCheck className="h-3 w-3 text-semantic-success" />
@@ -734,6 +760,18 @@ export function BackofficeClientDetailsContainer() {
                     checked={details.hasUnlimitedUsers}
                     disabled={isTogglingUnlimitedUsers}
                     onCheckedChange={() => void handleToggleUnlimitedUsers()}
+                  />
+                </div>
+                <div className="flex items-center gap-3 rounded-md border px-3 py-2">
+                  <div className="text-right">
+                    <p className="text-sm font-medium">Plano Mensal PIX</p>
+                    <p className="text-xs text-muted-foreground">Mensal CRM a R$ 69,90 no PIX</p>
+                  </div>
+                  <Switch
+                    checked={details.hasMonthlyPixOffer}
+                    disabled={isTogglingMonthlyPixOffer}
+                    aria-label="Plano Mensal PIX"
+                    onCheckedChange={() => void handleToggleMonthlyPixOffer()}
                   />
                 </div>
                 <div className="flex items-center gap-3 rounded-md border px-3 py-2">

@@ -952,6 +952,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         lastSignInAt: masterAccess.lastSignInAt,
         userType: master.userType,
         hasUnlimitedUsers: master.hasUnlimitedUsers || master.hasPermanentSubscription,
+        hasMonthlyPixOffer: master.hasMonthlyPixOffer,
         multiskillEnabled: master.multiskillEnabled,
         isBanned: Boolean(activeBan),
         allTeams: master.allTeams,
@@ -2132,6 +2133,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<Output> {
