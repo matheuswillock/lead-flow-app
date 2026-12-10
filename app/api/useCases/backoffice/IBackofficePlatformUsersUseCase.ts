@@ -96,6 +96,8 @@ export interface IBackofficePlatformUsersUseCase {
       state?: string | null
       functions?: string[]
       hasPermanentSubscription?: boolean
+      hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<Output>

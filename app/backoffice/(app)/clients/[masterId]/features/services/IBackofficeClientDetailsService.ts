@@ -88,6 +88,7 @@ export interface IBackofficeClientDetailsService {
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<void>
