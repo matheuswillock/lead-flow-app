@@ -3,7 +3,7 @@
 import { Settings2, UserPlus, X, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import type { BetaFeatureItem, BetaGrantItem } from "../context/BackofficeBetaTypes"
@@ -80,11 +80,11 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
               className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-accent/40"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Avatar className="size-7 shrink-0">
+                <AvatarRoot className="size-7 shrink-0">
                   <AvatarFallback className="text-[10px]">
                     {initials(grant.profile.fullName)}
                   </AvatarFallback>
-                </Avatar>
+                </AvatarRoot>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium leading-tight">
                     {grant.profile.fullName ?? "—"}

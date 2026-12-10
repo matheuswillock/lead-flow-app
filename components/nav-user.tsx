@@ -1,10 +1,10 @@
 "use client"
 import Link from "next/link"
 import {
-  Avatar,
   AvatarFallback,
   AvatarImage,
-} from "@/components/ui/avatar"
+  AvatarRoot,
+} from "@/components/smoothui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,10 +71,10 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={userData.avatar} alt={userData.name} />
+              <AvatarRoot className="size-8 rounded-lg">
+                <AvatarImage src={userData.avatar} alt={userData.name} className="rounded-lg" />
                 <AvatarFallback className="rounded-lg">{userData.initials}</AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{userData.name}</span>
                 <span className="text-muted-foreground truncate text-xs">{userData.email}</span>
@@ -97,10 +97,10 @@ export function NavUser({
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={userData.avatar} alt={userData.name} />
+                <AvatarRoot className="size-8 rounded-lg">
+                  <AvatarImage src={userData.avatar} alt={userData.name} className="rounded-lg" />
                   <AvatarFallback className="rounded-lg">{userData.initials}</AvatarFallback>
-                </Avatar>
+                </AvatarRoot>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{userData.name}</span>
                   <span className="text-muted-foreground truncate text-xs">{userData.email}</span>

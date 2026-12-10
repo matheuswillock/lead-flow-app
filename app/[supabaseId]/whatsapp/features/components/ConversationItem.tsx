@@ -2,7 +2,7 @@
 
 import { memo } from "react"
 import { Link2 } from "lucide-react"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { MessagingConversationItem } from "@/components/messaging/MessagingConversationItem"
 import { useWhatsAppInboxContext } from "../context/WhatsAppInboxContext"
@@ -49,11 +49,11 @@ function ConversationItemInner({ conversation }: ConversationItemProps) {
                 Você
               </Badge>
             ) : assignedMember ? (
-              <Avatar className="size-5" title={assignedMember.name}>
+              <AvatarRoot className="size-5" title={assignedMember.name}>
                 <AvatarFallback className="bg-muted text-[8px] font-medium text-muted-foreground">
                   {getAssignedMemberInitials(assignedMember.name)}
                 </AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
             ) : (
               <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                 Atribuída

@@ -19,7 +19,7 @@ import {
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Separator } from "@/components/ui/separator"
 import {
   AlertDialog,
@@ -290,12 +290,12 @@ export function TaskCard({
                     className="flex items-center gap-1.5"
                     title={`${assignee.profile.fullName ?? assignee.profile.email} — ${STATUS_LABELS[assignee.status]}`}
                   >
-                    <Avatar className="size-6">
+                    <AvatarRoot className="size-6">
                       <AvatarImage src={assignee.profile.profileIconUrl ?? undefined} />
                       <AvatarFallback className="text-[10px]">
                         {getInitials(assignee.profile.fullName)}
                       </AvatarFallback>
-                    </Avatar>
+                    </AvatarRoot>
                     <span className="text-xs truncate max-w-[100px]">
                       {assignee.profile.fullName ?? assignee.profile.email.split("@")[0]}
                     </span>

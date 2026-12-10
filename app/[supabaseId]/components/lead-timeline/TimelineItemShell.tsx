@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { LeadActivityResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { cn } from "@/lib/utils"
 import { formatActivityDate, getActivityInitials } from "./timeline-utils"
 
@@ -39,10 +39,10 @@ export function TimelineItemShell({
       )}
     >
       <div className="grid grid-cols-[auto_1fr] items-center-safe gap-x-3 gap-y-2">
-        <Avatar className="size-6 rounded-lg border border-border/60">
-          <AvatarImage src={avatarSrc} />
+        <AvatarRoot className="size-6 rounded-lg border border-border/60">
+          <AvatarImage src={avatarSrc} className="rounded-lg" />
           <AvatarFallback className="rounded-lg text-[10px]">{initials || "LF"}</AvatarFallback>
-        </Avatar>
+        </AvatarRoot>
         <div className="flex items-start justify-between gap-2">
           <span className="text-sm font-medium text-foreground">{authorName}</span>
           <div className="flex items-center gap-2 text-[10px] text-muted-foreground">

@@ -8,7 +8,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,11 +56,11 @@ function MemberCell({ member }: { member: LeadTransferMemberRef | null }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <div className="inline-flex justify-center">
-          <Avatar className="size-7">
+          <AvatarRoot className="size-7">
             <AvatarFallback className="text-xs">
               {getInitials(member.fullName, member.email)}
             </AvatarFallback>
-          </Avatar>
+          </AvatarRoot>
         </div>
       </TooltipTrigger>
       <TooltipContent>{displayName}</TooltipContent>

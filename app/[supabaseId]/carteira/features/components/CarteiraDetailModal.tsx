@@ -9,7 +9,7 @@ import { toast } from '@/components/smoothui/toast';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarRoot } from '@/components/smoothui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -129,9 +129,9 @@ function ProfileBadge({ person }: { person: { id: string; name: string } | null 
   if (!person) return <span className="text-sm text-muted-foreground">—</span>;
   return (
     <div className="flex items-center gap-2">
-      <Avatar className="size-6">
+      <AvatarRoot className="size-6">
         <AvatarFallback className="text-[10px]">{getInitials(person.name)}</AvatarFallback>
-      </Avatar>
+      </AvatarRoot>
       <span className="text-sm font-medium">{person.name}</span>
     </div>
   );

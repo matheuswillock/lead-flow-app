@@ -6,7 +6,7 @@ import { ptBR } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarRoot } from '@/components/smoothui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -163,9 +163,9 @@ function ProfileCell({ person }: { person: { id: string; name: string } | null }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Avatar className="size-7 cursor-default">
+        <AvatarRoot className="size-7 cursor-default">
           <AvatarFallback className="text-[10px]">{getInitials(person.name)}</AvatarFallback>
-        </Avatar>
+        </AvatarRoot>
       </TooltipTrigger>
       <TooltipContent>{person.name}</TooltipContent>
     </Tooltip>

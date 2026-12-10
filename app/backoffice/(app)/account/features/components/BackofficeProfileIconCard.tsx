@@ -4,7 +4,8 @@ import { useRef, useState } from "react"
 import { Camera, Loader2, Upload } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { ImageCropDialog } from "@/components/image-crop-dialog"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
@@ -30,6 +31,8 @@ export function BackofficeProfileIconCard({ account }: Props) {
   const { uploadIcon, removeIcon } = useBackofficeAccount()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null)
+  const [isCropDialogOpen, setIsCropDialogOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [isUploadingIcon, setIsUploadingIcon] = useState(false)
   const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
@@ -42,7 +45,7 @@ export function BackofficeProfileIconCard({ account }: Props) {
     fileInputRef.current?.click()
   }
 
-  async function handleFiles(files: FileList | null) {
+  function handleFiles(files: FileList | null) {
     if (!files || files.length === 0 || isUploadingIcon) return
 
     const file = files[0]
@@ -56,19 +59,24 @@ export function BackofficeProfileIconCard({ account }: Props) {
       return
     }
 
-    const previewUrl = URL.createObjectURL(file)
+    setCropCandidateFile(file)
+    setIsCropDialogOpen(true)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  async function handleConfirmCroppedIcon(croppedFile: File) {
+    const previewUrl = URL.createObjectURL(croppedFile)
     setAvatarPreview(previewUrl)
     setIsUploadingIcon(true)
 
     try {
-      await uploadIcon(file)
+      await uploadIcon(croppedFile)
     } catch (err) {
       console.error("[BackofficeProfileIconCard][upload]", err)
       toastUserError(err)
       setAvatarPreview(null)
     } finally {
       setIsUploadingIcon(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
 
@@ -89,20 +97,29 @@ export function BackofficeProfileIconCard({ account }: Props) {
   return (
     <section aria-labelledby="backoffice-avatar-title" className="flex flex-col gap-4">
       {confirmDeleteDialog}
+      <ImageCropDialog
+        open={isCropDialogOpen}
+        file={cropCandidateFile}
+        onOpenChange={(open) => {
+          setIsCropDialogOpen(open)
+          if (!open) setCropCandidateFile(null)
+        }}
+        onConfirm={handleConfirmCroppedIcon}
+      />
       <h2 id="backoffice-avatar-title" className="text-base font-medium">
         Ícone de perfil
       </h2>
 
       <div className="flex items-center gap-6">
-        <Avatar className="size-24 border border-border">
+        <AvatarRoot className="size-24 border border-border">
           {currentIconUrl ? (
-            <AvatarImage src={currentIconUrl} alt="Ícone de perfil" className="object-cover" />
+            <AvatarImage src={currentIconUrl} alt="Ícone de perfil" />
           ) : null}
           <AvatarFallback className="bg-muted">
             <Camera className="size-7 text-muted-foreground" aria-hidden />
             <span className="sr-only">Sem imagem de perfil</span>
           </AvatarFallback>
-        </Avatar>
+        </AvatarRoot>
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div
