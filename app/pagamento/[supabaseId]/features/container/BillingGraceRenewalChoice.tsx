@@ -59,6 +59,7 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
         {cycles.map((quote) => {
           const selected = quote.cycle === value;
           const labelId = `renewal-cycle-${quote.cycle}`;
+          const displayTotal = quote.planPixTotal;
           return (
             <div
               key={quote.cycle}
@@ -71,12 +72,12 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
               <span className="flex items-baseline justify-between gap-3">
                 <span id={labelId} className="text-sm font-semibold text-foreground">{quote.label}</span>
                 <span className="font-display text-base font-bold tracking-[-0.01em] text-foreground tabular-nums">
-                  {formatBRL(quote.pixTotal)}
+                  {formatBRL(displayTotal)}
                 </span>
               </span>
               <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
                 <span>{formatPeriod(quote)}</span>
-                {quote.months > 1 ? <span className="tabular-nums">{formatBRL(quote.pixTotal / quote.months)}/mês</span> : null}
+                {quote.months > 1 ? <span className="tabular-nums">{formatBRL(displayTotal / quote.months)}/mês</span> : null}
               </span>
               {quote.unlimitedUsers ? (
                 <span className="mt-1 inline-flex w-fit items-center gap-1 text-xs font-semibold text-semantic-success">
@@ -349,6 +350,7 @@ function BillingGraceUnlimitedLossNotice({ notice, disabled, onKeepUnlimited }: 
  */
 export function BillingGraceBilledItems({
   quote,
+  method = "PIX",
   keptUserIds,
   addedUsers,
   keptTeamIds,
@@ -365,6 +367,7 @@ export function BillingGraceBilledItems({
   onKeepUnlimited,
 }: {
   quote: BillingGraceCycleQuote
+  method?: "PIX" | "CREDIT_CARD"
   keptUserIds: ReadonlySet<string>
   addedUsers: AddedRenewalUserDraft[]
   keptTeamIds: ReadonlySet<string>
@@ -400,7 +403,13 @@ export function BillingGraceBilledItems({
 
       <div className="flex items-baseline justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
         <span className="font-semibold text-foreground">Plano {quote.label}</span>
-        <span className="font-semibold text-foreground tabular-nums">{formatBRL(quote.planPixTotal)}</span>
+        <span className="font-semibold text-foreground tabular-nums">
+          {formatBRL(
+            method === "CREDIT_CARD" && quote.planCardTotal != null
+              ? quote.planCardTotal
+              : quote.planPixTotal,
+          )}
+        </span>
       </div>
 
       {quote.unlimitedUsers ? (

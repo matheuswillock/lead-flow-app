@@ -250,6 +250,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
           createdAt: true,
           hasPermanentSubscription: true,
           hasUnlimitedUsers: true,
+          hasMonthlyPixOffer: true,
           multiskillEnabled: true,
           subscriptionPlan: true,
           subscription: { select: PLAN_SUBSCRIPTION_SELECT },
@@ -327,6 +328,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       createdAt: master.createdAt,
       hasPermanentSubscription: master.hasPermanentSubscription,
       hasUnlimitedUsers: master.hasUnlimitedUsers,
+      hasMonthlyPixOffer: master.hasMonthlyPixOffer,
       multiskillEnabled: master.multiskillEnabled,
       subscriptionPlan: master.subscriptionPlan,
       planSubscription: mapPlanSubscription(master.subscription),
@@ -380,6 +382,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         createdAt: true,
         hasPermanentSubscription: true,
         hasUnlimitedUsers: true,
+        hasMonthlyPixOffer: true,
         multiskillEnabled: true,
         subscriptionPlan: true,
         subscriptionStatus: true,
@@ -551,6 +554,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       createdAt: master.createdAt,
       hasPermanentSubscription: master.hasPermanentSubscription,
       hasUnlimitedUsers: master.hasUnlimitedUsers,
+      hasMonthlyPixOffer: master.hasMonthlyPixOffer,
       multiskillEnabled: master.multiskillEnabled,
       subscriptionPlan: master.subscriptionPlan,
       subscriptionStatus: master.subscriptionStatus,
@@ -678,6 +682,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<{ id: string; hasUnlimitedUsers: boolean } | null> {
@@ -706,6 +711,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         }
       }
       if (data.hasUnlimitedUsers !== undefined) updateData.hasUnlimitedUsers = data.hasUnlimitedUsers
+      if (data.hasMonthlyPixOffer !== undefined) updateData.hasMonthlyPixOffer = data.hasMonthlyPixOffer
       if (data.multiskillEnabled !== undefined) updateData.multiskillEnabled = data.multiskillEnabled
 
       if (Object.keys(updateData).length === 0) return null

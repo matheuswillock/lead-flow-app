@@ -1187,6 +1187,7 @@ model Profile {
   isMaster                 Boolean             @default(false) // Indica se é o dono da assinatura
   hasPermanentSubscription Boolean             @default(false) // Indica se tem assinatura permanente (não precisa pagar)
   hasUnlimitedUsers        Boolean             @default(false) // Master com usuários ilimitados (sem cobrança/checkout de usuário)
+  hasMonthlyPixOffer       Boolean             @default(false) // Master liberado para pagar plano mensal de R$ 69,90 no PIX
   multiskillEnabled        Boolean             @default(false) // Master habilitado a receber transferências MultiSkill
   googleConnectionId       String?             @db.Uuid
   managerId                String?             @db.Uuid

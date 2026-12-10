@@ -317,4 +317,50 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
       addedUsers: [{ name: "Duplicado", email: "ana@example.com", role: "operator" }],
     })).rejects.toThrow("já está na conta ou duplicado")
   })
+
+  it("cobra R$ 69,90 no PIX e mantém o preço original no cartão quando hasMonthlyPixOffer está ativo", async () => {
+    findAccountContext.mockResolvedValue({ ...accountA, hasMonthlyPixOffer: true })
+    const service = new BillingGracePaymentService(async () => [
+      {
+        cycle: "monthly",
+        label: "Mensal",
+        months: 1,
+        pixTotal: 99.9,
+        monthlyEquivalent: 99.9,
+        creditCardTotal: 109.9,
+        maxInstallments: 1,
+        extraUserMonthlyPrice: 19.9,
+        extraTeamMonthlyPrice: 29.9,
+      },
+    ])
+
+    await service.createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-monthly-pix-offer",
+      cycle: "monthly",
+      keptUserIds: ["u-ana"],
+    })
+    // 69,90 (plano) + 19,90 (u-ana) = 89,80 -> 8980 centavos
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      amountCents: 8980,
+      cycle: "monthly",
+    }))
+
+    create.mockClear()
+    await service.createCardPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-monthly-card-original",
+      cycle: "monthly",
+      keptUserIds: ["u-ana"],
+      cardToken: "ctok_123",
+      installments: 1,
+    })
+    // Cartão mantém o valor original do catálogo (109,90 + 19,90 = 129,80 -> 12980 centavos)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      amountCents: 12980,
+      cycle: "monthly",
+    }))
+  })
 })

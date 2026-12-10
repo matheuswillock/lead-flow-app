@@ -28,10 +28,15 @@ export type RenewalAccount = {
   teams: RenewalAccountTeam[]
   /** Ilimitado concedido pelo time interno (não pelo plano anual). Member PRO não conta. */
   hasManualUnlimitedUsers: boolean
+  /** Master liberado no backoffice para pagar o plano mensal CRM a R$ 69,90 no PIX. */
+  hasMonthlyPixOffer?: boolean
   /** Ciclo atual como gravado no perfil (monthly, annual... ou legados em maiúsculas). */
   currentCycle: string | null
   currentDueDate: Date | null
 }
+
+/** Valor promocional do plano mensal CRM no PIX para masters liberados no backoffice. */
+export const MONTHLY_PIX_OFFER_PRICE = 69.9
 
 export type RenewalCycleQuote = {
   cycle: SelfCheckoutCycle
@@ -212,6 +217,46 @@ export function resolveRenewedPeriod(input: { cycle: string; currentDueDate: Dat
   }
 }
 
+/**
+ * Aplica o preço mensal de R$ 69,90 exclusivamente no PIX quando o master foi liberado no backoffice.
+ * O cartão de crédito mantém o preço original do catálogo; se o prazo mensal não estiver no catálogo,
+ * ele é incluído apenas para pagamento via PIX preservando os preços de usuários e times adicionais.
+ */
+export function applyMonthlyPixOffer(
+  options: readonly SelfCheckoutCycleOption[],
+  account: Pick<RenewalAccount, "hasMonthlyPixOffer">,
+): SelfCheckoutCycleOption[] {
+  if (!account.hasMonthlyPixOffer) return [...options]
+
+  const existingMonthly = options.find((option) => option.cycle === "monthly")
+  if (existingMonthly) {
+    return options.map((option) =>
+      option.cycle === "monthly"
+        ? {
+            ...option,
+            pixTotal: MONTHLY_PIX_OFFER_PRICE,
+            monthlyEquivalent: MONTHLY_PIX_OFFER_PRICE,
+          }
+        : option,
+    )
+  }
+
+  const fallbackExtraUserPrice = options.find((option) => option.extraUserMonthlyPrice != null)?.extraUserMonthlyPrice
+  const fallbackExtraTeamPrice = options.find((option) => option.extraTeamMonthlyPrice != null)?.extraTeamMonthlyPrice
+
+  const syntheticMonthly: SelfCheckoutCycleOption = {
+    cycle: "monthly",
+    label: "Mensal",
+    months: 1,
+    pixTotal: MONTHLY_PIX_OFFER_PRICE,
+    monthlyEquivalent: MONTHLY_PIX_OFFER_PRICE,
+    ...(fallbackExtraUserPrice != null ? { extraUserMonthlyPrice: fallbackExtraUserPrice } : {}),
+    ...(fallbackExtraTeamPrice != null ? { extraTeamMonthlyPrice: fallbackExtraTeamPrice } : {}),
+  }
+
+  return [syntheticMonthly, ...options]
+}
+
 export function quoteRenewal(options: SelfCheckoutCycleOption[], account: RenewalAccount, now: Date): RenewalCycleQuote[] {
-  return options.map((option) => quoteRenewalCycle(option, account, now))
+  return applyMonthlyPixOffer(options, account).map((option) => quoteRenewalCycle(option, account, now))
 }
