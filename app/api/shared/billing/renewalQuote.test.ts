@@ -266,8 +266,6 @@ describe("oferta mensal de R$ 69,90 no PIX (hasMonthlyPixOffer)", () => {
     // 69,90 (plano) + 39,80 (2 usuários) + 29,90 (1 time extra) = 139,60 no PIX
     expect(quotes[0].planPixTotal).toBe(69.9)
     expect(quotes[0].pixTotal).toBe(139.6)
-    // Valor original de catálogo preservado para o seletor de ciclo (59,90 + 39,80 + 29,90 = 129,60)
-    expect(quotes[0].catalogPixTotal).toBe(129.6)
     // Cartão mantém 62,90 + 39,80 + 29,90 = 132,60
     expect(quotes[0].planCardTotal).toBe(62.9)
     expect(quotes[0].cardTotal).toBe(132.6)

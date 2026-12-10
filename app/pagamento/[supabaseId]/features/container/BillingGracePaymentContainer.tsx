@@ -494,11 +494,11 @@ export function BillingGracePaymentContainer() {
               <CheckoutPaymentMethod
                 methods={PAYMENT_METHODS}
                 value={method}
-                pixTotal={selected.pixTotal}
-                cardTotal={selected.cardTotal ?? selected.pixTotal}
+                pixTotal={selected.planPixTotal}
+                cardTotal={selected.planCardTotal ?? selected.planPixTotal}
                 pixSavings={Math.max(
                   0,
-                  Math.round(((selected.cardTotal ?? selected.pixTotal) - selected.pixTotal) * 100) / 100,
+                  Math.round(((selected.planCardTotal ?? selected.planPixTotal) - selected.planPixTotal) * 100) / 100,
                 )}
                 maxInstallments={selected.maxInstallments}
                 disabled={isBusy || Boolean(payment)}

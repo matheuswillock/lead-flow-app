@@ -61,8 +61,6 @@ export type RenewalCycleQuote = {
   extraUsersTotal: number
   extraTeamsTotal: number
   pixTotal: number
-  /** Valor original de catálogo no PIX com adicionais, preservado para exibição no seletor de ciclo. */
-  catalogPixTotal?: number
   cardTotal: number | null
   /** A conta tem usuários ilimitados hoje e perde ao renovar neste prazo. */
   losesUnlimitedUsers: boolean
@@ -146,7 +144,6 @@ export function quoteRenewalCycle(
     extraUsersTotal,
     extraTeamsTotal,
     pixTotal: roundMoney(option.pixTotal + extras),
-    ...(option.catalogPixTotal != null ? { catalogPixTotal: roundMoney(option.catalogPixTotal + extras) } : {}),
     cardTotal: planCardTotal == null ? null : roundMoney(planCardTotal + extras),
     losesUnlimitedUsers: currentlyHasUnlimitedUsers(account) && !unlimitedUsers,
   }
@@ -237,7 +234,6 @@ export function applyMonthlyPixOffer(
       option.cycle === "monthly"
         ? {
             ...option,
-            catalogPixTotal: option.catalogPixTotal ?? option.pixTotal,
             pixTotal: MONTHLY_PIX_OFFER_PRICE,
             monthlyEquivalent: MONTHLY_PIX_OFFER_PRICE,
           }

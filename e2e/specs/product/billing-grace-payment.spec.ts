@@ -219,7 +219,6 @@ test.describe("acesso ao checkout de regularização", () => {
               extraUsersTotal: 0,
               extraTeamsTotal: 29.9,
               pixTotal: 99.8,
-              catalogPixTotal: 139.8,
               cardTotal: 146.73,
               losesUnlimitedUsers: false,
             },
@@ -313,15 +312,14 @@ test.describe("acesso ao checkout de regularização", () => {
     await expect(page.getByText("R$ 69,90").first()).toBeVisible()
     await expect(page.getByText("LL Corretora")).toBeVisible()
     await expect(page.getByText("Pós Venda")).toBeVisible()
-    await expect(page.getByText("R$ 139,80")).toBeVisible()
-    await expect(page.getByText("R$ 99,80").first()).toBeVisible()
-    await expect(page.getByText("R$ 329,60")).toBeVisible()
-    await expect(page.getByText("R$ 569,30")).toBeVisible()
-    await expect(page.getByText("R$ 988,70")).toBeVisible()
-    await expect(page.getByText("R$ 146,73")).toBeVisible()
+    await expect(page.getByText("R$ 299,70")).toBeVisible()
+    await expect(page.getByText("R$ 539,40")).toBeVisible()
+    await expect(page.getByText("R$ 958,80")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 116,83")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 99,80").last()).toBeVisible()
 
     await page.getByRole("radio", { name: /Cartão de crédito/i }).click()
-    await expect(page.locator("aside").getByText("R$ 116,83")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 116,83").last()).toBeVisible()
     await expect(page.locator("aside").getByText("+ R$ 29,90")).toBeVisible()
     await expect(page.locator("aside").getByText("R$ 146,73").last()).toBeVisible()
     if (process.env.CAPTURE_PRINTS === "1") {
@@ -330,7 +328,7 @@ test.describe("acesso ao checkout de regularização", () => {
     }
 
     await page.getByRole("radio", { name: /PIX/i }).click()
-    await expect(page.locator("aside").getByText("R$ 69,90")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 69,90").last()).toBeVisible()
     await expect(page.locator("aside").getByText("+ R$ 29,90")).toBeVisible()
     await expect(page.locator("aside").getByText("R$ 99,80").last()).toBeVisible()
     if (process.env.CAPTURE_PRINTS === "1") {

@@ -59,7 +59,7 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
         {cycles.map((quote) => {
           const selected = quote.cycle === value;
           const labelId = `renewal-cycle-${quote.cycle}`;
-          const displayTotal = quote.catalogPixTotal ?? quote.pixTotal;
+          const displayTotal = quote.planPixTotal;
           return (
             <div
               key={quote.cycle}
@@ -183,7 +183,6 @@ export function applyKeptUsers(
     extraUsersTotal,
     extraTeamsTotal,
     pixTotal: round(quote.pixTotal + difference),
-    ...(quote.catalogPixTotal != null ? { catalogPixTotal: round(quote.catalogPixTotal + difference) } : {}),
     cardTotal: quote.cardTotal == null ? null : round(quote.cardTotal + difference),
   };
 }
