@@ -134,7 +134,7 @@ export function AssociadosContainer() {
             </p>
           ) : (
             <>
-              <div className="hidden overflow-hidden rounded-xl border border-border/60 md:block">
+              <div className="hidden overflow-hidden md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
