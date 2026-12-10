@@ -48,7 +48,7 @@ const DEFAULT_INVOICE_FILTERS: BackofficeClientInvoiceFilters = {
   period: "all",
 }
 
-type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "emails" | "forms"
+type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "emails" | "sent-emails" | "forms"
 
 interface BackofficeClientDetailsContextValue {
   masterId: string

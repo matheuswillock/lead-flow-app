@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
 import { Output } from "@/lib/output"
 import { getBackofficeAccess } from "@/app/api/v1/backoffice/utils/getBackofficeAccess"
-import { backofficeAllUsersUseCase } from "@/app/api/useCases/backoffice/BackofficeAllUsersUseCase"
+import { backofficeEmailDispatchLogsUseCase } from "@/app/api/useCases/backofficeEmailDispatchLogs/BackofficeEmailDispatchLogsUseCase"
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
 
 function parseListParam(searchParams: URLSearchParams, key: string): string[] {
@@ -43,7 +43,7 @@ export async function GET(
     const dateFrom = dateFromRaw ? new Date(dateFromRaw) : undefined
     const dateTo = dateToRaw ? new Date(dateToRaw) : undefined
 
-    const output = await backofficeAllUsersUseCase.getEmailDispatches(profileId, {
+    const output = await backofficeEmailDispatchLogsUseCase.listByProfile(profileId, {
       page: Number.isFinite(page) ? page : 1,
       pageSize: Number.isFinite(pageSize) ? pageSize : 10,
       filters: {
