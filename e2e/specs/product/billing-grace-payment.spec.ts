@@ -174,4 +174,168 @@ test.describe("acesso ao checkout de regularização", () => {
 
     await expect(page).toHaveURL(new RegExp(`/${E2E_MASTER_SUPABASE_ID}/dashboard`))
   })
+
+  test("cenário Lais Querqui: mensal a R$ 69,90 no PIX com time adicional e preços normais no cartão e demais prazos", async ({
+    context,
+    page,
+  }) => {
+    await injectE2eAuthCookie(context)
+    await context.addInitScript(
+      ({ supabaseId, version }: { supabaseId: string; version: string }) => {
+        window.localStorage.setItem(`whats-new:seen:${version}:${supabaseId}`, "true")
+      },
+      { supabaseId: E2E_MASTER_SUPABASE_ID, version: WHATS_NEW_VERSION },
+    )
+
+    const teams = [
+      { id: "team-ll", name: "LL Corretora" },
+      { id: "team-pv", name: "Pós Venda" },
+    ]
+    const billedTeams = [{ id: "team-pv", name: "Pós Venda" }]
+    const periodStart = "2026-12-04T03:00:00.000Z"
+
+    await page.route("**/api/**/billing-grace-payment**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: envelope({
+          cycles: [
+            {
+              cycle: "monthly",
+              label: "Mensal",
+              months: 1,
+              periodStart,
+              periodEnd: "2027-01-04T03:00:00.000Z",
+              planPixTotal: 69.9,
+              planCardTotal: 116.83,
+              maxInstallments: 1,
+              unlimitedUsers: true,
+              billedUsers: [],
+              accountUsers: [],
+              accountTeams: teams,
+              billedTeams,
+              extraUserPrice: 19.9,
+              extraTeamPrice: 29.9,
+              extraUsersTotal: 0,
+              extraTeamsTotal: 29.9,
+              pixTotal: 99.8,
+              cardTotal: 146.73,
+              losesUnlimitedUsers: false,
+            },
+            {
+              cycle: "quarterly",
+              label: "Trimestral",
+              months: 3,
+              periodStart,
+              periodEnd: "2027-03-04T03:00:00.000Z",
+              planPixTotal: 299.7,
+              planCardTotal: 314.7,
+              maxInstallments: 3,
+              unlimitedUsers: true,
+              billedUsers: [],
+              accountUsers: [],
+              accountTeams: teams,
+              billedTeams,
+              extraUserPrice: 19.9,
+              extraTeamPrice: 29.9,
+              extraUsersTotal: 0,
+              extraTeamsTotal: 29.9,
+              pixTotal: 329.6,
+              cardTotal: 344.6,
+              losesUnlimitedUsers: false,
+            },
+            {
+              cycle: "semiannual",
+              label: "Semestral",
+              months: 6,
+              periodStart,
+              periodEnd: "2027-06-04T03:00:00.000Z",
+              planPixTotal: 539.4,
+              planCardTotal: 566.4,
+              maxInstallments: 6,
+              unlimitedUsers: true,
+              billedUsers: [],
+              accountUsers: [],
+              accountTeams: teams,
+              billedTeams,
+              extraUserPrice: 19.9,
+              extraTeamPrice: 29.9,
+              extraUsersTotal: 0,
+              extraTeamsTotal: 29.9,
+              pixTotal: 569.3,
+              cardTotal: 596.3,
+              losesUnlimitedUsers: false,
+            },
+            {
+              cycle: "annual",
+              label: "Anual",
+              months: 12,
+              periodStart,
+              periodEnd: "2027-12-04T03:00:00.000Z",
+              planPixTotal: 958.8,
+              planCardTotal: 1006.8,
+              maxInstallments: 12,
+              unlimitedUsers: true,
+              billedUsers: [],
+              accountUsers: [],
+              accountTeams: teams,
+              billedTeams,
+              extraUserPrice: 19.9,
+              extraTeamPrice: 29.9,
+              extraUsersTotal: 0,
+              extraTeamsTotal: 29.9,
+              pixTotal: 988.7,
+              cardTotal: 1036.7,
+              losesUnlimitedUsers: false,
+            },
+          ],
+          currentCycle: "monthly",
+          hasUnlimitedUsers: true,
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          cardCheckout: {
+            publicKey: "pk_test_lais",
+            payer: {
+              name: "Lais Querqui",
+              email: "lais@llcorretora.com.br",
+              taxId: "12345678909",
+              cellphone: "11999999999",
+            },
+          },
+        }),
+      })
+    })
+
+    await page.goto(`/pagamento/${E2E_MASTER_SUPABASE_ID}`, { waitUntil: "domcontentloaded" })
+
+    await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible()
+    await expect(page.getByText("Plano Mensal", { exact: true })).toBeVisible()
+    await expect(page.getByText("R$ 69,90").first()).toBeVisible()
+    await expect(page.getByText("LL Corretora")).toBeVisible()
+    await expect(page.getByText("Pós Venda")).toBeVisible()
+    await expect(page.getByText("R$ 299,70")).toBeVisible()
+    await expect(page.getByText("R$ 539,40")).toBeVisible()
+    await expect(page.getByText("R$ 958,80")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 116,83")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 99,80").last()).toBeVisible()
+
+    await page.getByRole("radio", { name: /Cartão de crédito/i }).click()
+    await expect(page.locator("aside").getByText("R$ 116,83").last()).toBeVisible()
+    await expect(page.locator("aside").getByText("+ R$ 29,90")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 146,73").last()).toBeVisible()
+    if (process.env.CAPTURE_PRINTS === "1") {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.screenshot({ path: ".playwright-prints/checkout-lais-cartao.png", fullPage: true })
+    }
+
+    await page.getByRole("radio", { name: /PIX/i }).click()
+    await expect(page.locator("aside").getByText("R$ 69,90").last()).toBeVisible()
+    await expect(page.locator("aside").getByText("+ R$ 29,90")).toBeVisible()
+    await expect(page.locator("aside").getByText("R$ 99,80").last()).toBeVisible()
+    if (process.env.CAPTURE_PRINTS === "1") {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.screenshot({ path: ".playwright-prints/checkout-lais-pix.png", fullPage: true })
+    }
+
+    await runResponsiveChecks(page)
+  })
 })

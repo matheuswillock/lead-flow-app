@@ -67,6 +67,7 @@ export interface BackofficeClientDetails {
     accessExpiresAt: string | null
   }
   hasUnlimitedUsers: boolean
+  hasMonthlyPixOffer: boolean
   multiskillEnabled: boolean
   isBanned?: boolean
   accessStatus: "pending_first_access" | "active"
