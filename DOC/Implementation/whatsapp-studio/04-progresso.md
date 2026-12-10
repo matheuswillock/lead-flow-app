@@ -72,3 +72,8 @@
   - Implementados `ListConversationsUseCase`, `StartOrGetConversationUseCase`, `SendMessageUseCase`, `LinkConversationLeadUseCase` e `AssignConversationUseCase` com helpers compartilhados em `whatsappStudioUseCaseHelpers.ts`.
   - Criadas rotas `/api/v1/teams/[teamId]/whatsapp-studio/conversations` (`GET`/`POST`), `[conversationId]/messages` (`GET`/`POST`), `[conversationId]/link-lead` (`PATCH`), `[conversationId]/assign` (`PATCH`) e `[conversationId]/read` (`POST`).
   - Validados 32 testes unitários em `lib/whatsapp-studio/`, `app/api/services/whatsappStudio/` e `app/api/useCases/whatsappStudio/`.
+- **2026-12-09 — Fase 4 (F1–F4 — Frontend SmoothUI, Sidebar, Assinatura, Delegação e Card do Lead):**
+  - Aprovados os briefings `design/inbox.md` e `design/configuracoes.md` pelo usuário (`screen-design-gate`).
+  - Implementadas telas `/${supabaseId}/whatsapp` (Inbox + Paywall Beta + Modais Nova Conversa / Atrelar Lead / Atribuir) e `/${supabaseId}/whatsapp/configuracoes` (QR Code + `AnimatedStepper` + `MorphToggle`) usando SmoothUI.
+  - Atualizada sidebar (`WhatsApp Studio` `[Beta]` + badge de não lidas em `useWhatsAppUnreadCount`), card na página Assinatura (`WhatsAppStudioAddonCard`), delegação `canManageTeamWhatsApp` no `UserFormDialog` + `ManagerAccountUsersUseCase`, foto de perfil + CTA em `LeadWhatsAppCard.tsx` e specs E2E (`whatsapp.spec.ts` e `whatsapp/configuracoes.spec.ts`).
+  - Validados `design:check`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict`, `typecheck` (`EXIT=0`), `lint` (`0 errors`) e `bun test` (`32 pass`). Limitação: engine CLI `impeccable` e Chrome remote debugging indisponíveis nesta sessão (sem inspeção visual interativa local).

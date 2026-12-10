@@ -1,5 +1,17 @@
 "use client"
 
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { MessageCircle } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
+import SmoothButton from "@/components/smoothui/smooth-button"
+import { whatsAppStudioService } from "@/app/[supabaseId]/whatsapp/features/services/WhatsAppStudioService"
+import type { WhatsAppConversation } from "@/app/[supabaseId]/whatsapp/features/context/WhatsAppStudioTypes"
+import { getLeadStatusBadgeMeta } from "@/app/[supabaseId]/whatsapp/features/components/leadStatusBadge"
+import { cn } from "@/lib/utils"
+
 interface LeadWhatsAppCardProps {
   leadId: string
   supabaseId: string
@@ -7,6 +19,94 @@ interface LeadWhatsAppCardProps {
   enabled?: boolean
 }
 
-export function LeadWhatsAppCard(_props: LeadWhatsAppCardProps) {
-  return null
+export function LeadWhatsAppCard({
+  leadId,
+  supabaseId,
+  teamId,
+  enabled = true,
+}: LeadWhatsAppCardProps) {
+  const [conversation, setConversation] = useState<WhatsAppConversation | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    if (!enabled || !teamId || !leadId) return
+    let cancelled = false
+    setIsLoading(true)
+
+    void whatsAppStudioService
+      .listConversations(teamId, { leadId, limit: 1 })
+      .then((result) => {
+        if (!cancelled) {
+          setConversation(result.conversations[0] ?? null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setConversation(null)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, teamId, leadId])
+
+  if (!enabled) return null
+
+  const title = conversation?.contactName || conversation?.lead?.name || "WhatsApp Studio"
+  const statusMeta = conversation?.lead ? getLeadStatusBadgeMeta(conversation.lead.status) : null
+
+  return (
+    <GlowHoverCard className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar className="h-11 w-11 shrink-0 border">
+            {conversation?.contactAvatarUrl ? (
+              <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
+            ) : null}
+            <AvatarFallback className="bg-primary/10 text-primary">
+              <MessageCircle className="h-5 w-5" />
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold">WhatsApp Studio</p>
+              <Badge variant="secondary" className="text-[10px]">
+                Beta
+              </Badge>
+              {statusMeta ? (
+                <Badge
+                  variant="outline"
+                  className={cn("text-[10px]", statusMeta.className)}
+                >
+                  {statusMeta.label}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {isLoading
+                ? "Buscando conversa vinculada..."
+                : conversation
+                  ? conversation.lastMessagePreview || `+${conversation.contactPhone}`
+                  : "Nenhuma conversa iniciada para este lead ainda."}
+            </p>
+          </div>
+        </div>
+
+        <SmoothButton type="button" asChild className="min-h-11 shrink-0">
+          <Link
+            href={
+              conversation
+                ? `/${supabaseId}/whatsapp?conversationId=${encodeURIComponent(conversation.id)}`
+                : `/${supabaseId}/whatsapp?leadId=${encodeURIComponent(leadId)}`
+            }
+          >
+            {conversation ? "Abrir conversa" : "Iniciar conversa no WhatsApp"}
+          </Link>
+        </SmoothButton>
+      </div>
+    </GlowHoverCard>
+  )
 }

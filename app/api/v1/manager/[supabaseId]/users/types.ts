@@ -22,6 +22,7 @@ export const CreateUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 export const UpdateUserSchema = z.object({
@@ -39,6 +40,7 @@ export const UpdateUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 export const AssociateOperatorSchema = z.object({

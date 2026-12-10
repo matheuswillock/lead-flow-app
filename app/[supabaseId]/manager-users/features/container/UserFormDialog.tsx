@@ -106,6 +106,7 @@ export function UserFormDialog({
           canManageAccountTeams: user?.canManageAccountTeams ?? false,
           canTransferAccountLeads: user?.canTransferAccountLeads ?? false,
           canViewAllTeams: user?.canViewAllTeams ?? false,
+          canManageTeamWhatsApp: user?.canManageTeamWhatsApp ?? false,
         }
       : {
           name: "",
@@ -118,6 +119,7 @@ export function UserFormDialog({
           canManageAccountTeams: false,
           canTransferAccountLeads: false,
           canViewAllTeams: false,
+          canManageTeamWhatsApp: false,
         },
   });
 
@@ -141,6 +143,7 @@ export function UserFormDialog({
           canManageAccountTeams: user.canManageAccountTeams ?? false,
           canTransferAccountLeads: user.canTransferAccountLeads ?? false,
           canViewAllTeams: user.canViewAllTeams ?? false,
+          canManageTeamWhatsApp: user.canManageTeamWhatsApp ?? false,
         });
       } else {
         form.reset({
@@ -154,6 +157,7 @@ export function UserFormDialog({
           canManageAccountTeams: false,
           canTransferAccountLeads: false,
           canViewAllTeams: false,
+          canManageTeamWhatsApp: false,
         });
       }
     }
@@ -274,6 +278,10 @@ export function UserFormDialog({
         canViewAllTeams:
           currentUser?.isMaster && (selectedRole === "manager" || selectedRole === "backoffice")
             ? (data as CreateManagerUserFormData | UpdateManagerUserFormData).canViewAllTeams === true
+            : undefined,
+        canManageTeamWhatsApp:
+          currentUser?.isMaster && selectedRole === "manager"
+            ? (data as CreateManagerUserFormData | UpdateManagerUserFormData).canManageTeamWhatsApp === true
             : undefined,
       };
 
@@ -579,6 +587,27 @@ export function UserFormDialog({
                             <FormLabel className="m-0">Pode gerenciar times</FormLabel>
                             <FormDescription className="m-0">
                               Permite criar, editar e deletar times da conta, sem transferir ownership.
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value === true}
+                              onCheckedChange={field.onChange}
+                              disabled={loading || !canEditDelegatedPermissions}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="canManageTeamWhatsApp"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-md border border-input px-3 py-3">
+                          <div className="space-y-1">
+                            <FormLabel className="m-0">Pode configurar e ativar/desativar o WhatsApp Studio</FormLabel>
+                            <FormDescription className="m-0">
+                              Permite gerar QR Code, conectar, ativar/desativar e desconectar o WhatsApp do time.
                             </FormDescription>
                           </div>
                           <FormControl>

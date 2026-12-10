@@ -66,6 +66,7 @@ export interface CreateAccountUserInput {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
 }
 
 export interface UpdateAccountUserInput {
@@ -78,6 +79,7 @@ export interface UpdateAccountUserInput {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
 }
 
 export interface AssociateAccountUserInput {

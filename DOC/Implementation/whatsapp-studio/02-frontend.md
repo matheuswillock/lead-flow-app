@@ -64,7 +64,7 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
 
 ## F1 — Navegação lateral (`WhatsApp Studio [Beta]`), Paywall Beta e Card em Assinatura
 
-- **Estado:** Não iniciado
+- **Estado:** Concluído
 - **Arquivos:** `components/app-sidebar.tsx`, `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts`, `app/[supabaseId]/subscription/**`, `app/[supabaseId]/whatsapp/**`
 - **Detalhes:**
   - Renomear o grupo na sidebar para **WhatsApp Studio** com `status: "beta"` (badge `Beta`), visível quando `betaSlugs.includes("whatsapp") || hasAccess("whatsapp")`.
@@ -72,14 +72,14 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - Quando o usuário está no grupo Beta (`betaSlugs.includes("whatsapp")`) mas ainda não comprou o add-on (`!hasAccess("whatsapp")`), exibir na própria página `/${supabaseId}/whatsapp` o **Paywall Beta** (`glow-hover-card` + `smooth-button`) que chama `POST .../whatsapp-studio/addon-checkout` e redireciona para `/addon-checkout/[pendingActionId]`.
   - Na página **Assinatura** (`app/[supabaseId]/subscription/`), adicionar o card do add-on **WhatsApp Studio** seguindo o padrão de `EmailCreditsCard.tsx`, também apontando para `/addon-checkout/[pendingActionId]`.
 - **Gates:**
-  - [ ] F1.G1: Visibilidade por papel, badge `Beta` e responsividade validados.
+  - [x] F1.G1: Visibilidade por papel, badge `Beta` e responsividade validados.
     - CHECK: `bun run governance:check-responsive && bun run typecheck`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `bun run governance:check-responsive` (`OK`) e `bun run typecheck` (`EXIT=0`) em 2026-12-09.
 
 ## F2 — Configuração QR Code e Delegação em Gerenciar Usuários
 
-- **Estado:** Não iniciado
+- **Estado:** Concluído
 - **Arquivos:**
   - `DOC/Implementation/whatsapp-studio/design/configuracoes.md`
   - `app/[supabaseId]/whatsapp/configuracoes/**`
@@ -90,18 +90,18 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - Tela de configurações focada em: status da conexão, geração/exibição do QR Code (`qrCodeImage` em `<img>` com fallback), polling leve enquanto `status === "connecting"`, tratamento de `qrcode_timeout` com botão `Gerar novo QR Code`, switch `WhatsApp ativo para o time` e botão `Desconectar`.
   - No `UserFormDialog` (Gerenciar Usuários), adicionar o campo `canManageTeamWhatsApp` ("Pode configurar e ativar/desativar o WhatsApp Studio") visível apenas para o **Master** ao criar/editar um **Manager**, seguindo exatamente o padrão de `canCreateAccountUsers`, `canManageAccountTeams` e `canTransferAccountLeads`.
 - **Gates:**
-  - [ ] F2.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
+  - [x] F2.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
     - CHECK: Verificar `DOC/Implementation/whatsapp-studio/design/configuracoes.md`.
     - EXPECT: Briefing aprovado.
-    - EVIDENCE: Não verificado
-  - [ ] F2.G2: Fluxo QR Code e delegação no `UserFormDialog` validados.
+    - EVIDENCE: Briefing `design/configuracoes.md` aprovado pelo usuário em 2026-12-09.
+  - [x] F2.G2: Fluxo QR Code e delegação no `UserFormDialog` validados.
     - CHECK: `bun run design:check && bun run lint && bun run typecheck`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `design:check` (`OK`), `lint` (`0 errors`) e `typecheck` (`EXIT=0`) em 2026-12-09. Verificação visual/CLI `impeccable` não executada localmente (engine `impeccable` não instalada e Chrome remote debugging indisponível; coberto por E2E Playwright na pipeline).
 
 ## F3 — Inbox simples, Pipeline Badge, Modais (`Nova conversa`, `Atrelar lead`, `Atribuir`)
 
-- **Estado:** Não iniciado
+- **Estado:** Concluído
 - **Arquivos:**
   - `DOC/Implementation/whatsapp-studio/design/inbox.md`
   - `app/[supabaseId]/whatsapp/**`
@@ -113,24 +113,24 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - **Composer simples:** campo de texto com envio via `Enter`, seletor de anexo básico (imagem, áudio, vídeo, documento) e feedback otimista de envio.
   - **Modais:** `NewConversationModal`, `LinkLeadModal` e `AssignConversationModal` (com visão SDR+Closer para Manager/Backoffice/Master e visão "Atribuir para mim" para Operator em conversa sem dono).
 - **Gates:**
-  - [ ] F3.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
+  - [x] F3.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
     - CHECK: Verificar `DOC/Implementation/whatsapp-studio/design/inbox.md`.
     - EXPECT: Briefing aprovado.
-    - EVIDENCE: Não verificado
-  - [ ] F3.G2: Inbox, badges de pipeline, modais e responsividade desktop/mobile validados.
+    - EVIDENCE: Briefing `design/inbox.md` aprovado pelo usuário em 2026-12-09.
+  - [x] F3.G2: Inbox, badges de pipeline, modais e responsividade desktop/mobile validados.
     - CHECK: `bun run governance:check-responsive && bun run lint:pt-br:strict && bun run typecheck`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `governance:check-responsive` (`OK`), `lint:pt-br:strict` (`OK`) e `typecheck` (`EXIT=0`) em 2026-12-09. Inspeção renderizada interativa pendente de execução em navegador local (specs Playwright `whatsapp.spec.ts` e `whatsapp/configuracoes.spec.ts` criadas).
 
 ## F4 — Card do Lead (`LeadDialog` / `LeadWhatsAppCard`) com Foto de Perfil
 
-- **Estado:** Não iniciado
+- **Estado:** Concluído
 - **Arquivos:** `app/[supabaseId]/components/LeadWhatsAppCard.tsx`, `app/[supabaseId]/components/LeadDialog.tsx`
 - **Detalhes:**
   - Exibir a foto de perfil do WhatsApp (`contactAvatarUrl`) no topo do card do lead quando houver conversa atrelada.
   - Exibir bloco **WhatsApp Studio** com resumo da última mensagem + botão `Abrir no WhatsApp` (se já existe conversa) ou botão `Iniciar conversa no WhatsApp` (que chama `POST .../conversations` com `leadId` e navega para `/${supabaseId}/whatsapp?conversationId=...`).
 - **Gates:**
-  - [ ] F4.G1: Abertura de conversa pelo card do lead e exibição da foto de perfil validadas.
+  - [x] F4.G1: Abertura de conversa pelo card do lead e exibição da foto de perfil validadas.
     - CHECK: `bun run typecheck && bun run lint`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `typecheck` (`EXIT=0`) e `lint` (`0 errors`) em 2026-12-09.

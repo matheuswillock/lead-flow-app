@@ -208,6 +208,7 @@ export function useManagerUsers({
           canManageAccountTeams: userData.canManageAccountTeams,
           canTransferAccountLeads: userData.canTransferAccountLeads,
           canViewAllTeams: userData.canViewAllTeams,
+          canManageTeamWhatsApp: userData.canManageTeamWhatsApp,
         }),
       });
 

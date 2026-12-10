@@ -291,6 +291,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     if (item.requiresAssociadosQueue && !operationalAccess.associadosQueue) {
       return false;
     }
+    if (item.featureSlug === FEATURE_SLUGS.WHATSAPP) {
+      if (!hasAccess(FEATURE_SLUGS.WHATSAPP) && !showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) {
+        return false
+      }
+      return true
+    }
     if (item.featureSlug && !hasAccess(item.featureSlug)) {
       return false;
     }
@@ -410,7 +416,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     })),
     ...visibleWhatsAppItems.map((item) => ({
       id: `whatsapp-${item.url}`,
-      group: "WhatsApp",
+      group: "WhatsApp Studio",
       title: item.title,
       url: item.url,
       icon: item.icon,
@@ -612,7 +618,8 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 )}
               </SidebarGroup>
             )}
-            {hasAccess(FEATURE_SLUGS.WHATSAPP) && visibleWhatsAppItems.length > 0 && (
+            {(hasAccess(FEATURE_SLUGS.WHATSAPP) || showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) &&
+              visibleWhatsAppItems.length > 0 && (
               <SidebarGroup>
                 <SidebarGroupLabel
                   className="cursor-pointer select-none hover:text-sidebar-foreground transition-colors"
@@ -620,7 +627,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 >
                   <span className="flex items-center justify-between w-full">
                     <span className="flex items-center gap-2">
-                      WhatsApp
+                      WhatsApp Studio
                       {isWhatsAppCollapsed && unreadMessages > 0 && (
                         <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[10px] font-semibold leading-none text-destructive-foreground">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
