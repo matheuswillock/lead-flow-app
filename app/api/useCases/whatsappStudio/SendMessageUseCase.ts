@@ -1,0 +1,225 @@
+import type { WhatsAppStudioMessageType } from "@prisma/client"
+import { Output } from "@/lib/output"
+import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
+import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
+import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
+import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
+import type {
+  DApiSendMessageResult,
+  IDApiWhatsAppProvider,
+} from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
+import {
+  DApiProviderError,
+  dApiWhatsAppProvider,
+} from "@/app/api/services/whatsappStudio/provider/DApiWhatsAppProvider"
+import {
+  buildMessagePreview,
+  ensureWhatsAppAddonAccess,
+  requireVisibleConversation,
+  toMessageDto,
+  type UseCaseFailure,
+} from "./whatsappStudioUseCaseHelpers"
+
+export interface ListMessagesInput {
+  access: TeamAccess
+  conversationId: string
+  cursor?: string
+  limit?: number
+}
+
+export interface SendMessageInput {
+  access: TeamAccess
+  conversationId: string
+  type: WhatsAppStudioMessageType
+  content?: string | null
+  mediaUrl?: string | null
+  fileName?: string | null
+  mimeType?: string | null
+}
+
+function defaultFeatureAccessService(): IFeatureAccessService {
+  return new FeatureAccessService(new FeatureAccessRepository())
+}
+
+export class SendMessageUseCase {
+  constructor(
+    private readonly repository: IWhatsAppStudioRepository = whatsAppStudioRepository,
+    private readonly provider: IDApiWhatsAppProvider = dApiWhatsAppProvider,
+    private readonly featureAccessService: IFeatureAccessService = defaultFeatureAccessService(),
+  ) {}
+
+  async listMessages(input: ListMessagesInput): Promise<{ output: Output; status: number }> {
+    const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
+    if (accessFailure) return accessFailure
+
+    const visible = await requireVisibleConversation(
+      this.repository,
+      input.access,
+      input.conversationId,
+    )
+    if ("failure" in visible) return visible.failure as UseCaseFailure
+
+    const limit = Math.min(Math.max(input.limit ?? 50, 1), 100)
+    const { items, nextCursor } = await this.repository.listMessages({
+      teamId: input.access.teamId,
+      conversationId: visible.conversation.id,
+      cursor: input.cursor,
+      limit,
+    })
+
+    return {
+      output: new Output(true, [], [], {
+        messages: items.map(toMessageDto),
+        nextCursor,
+      }),
+      status: 200,
+    }
+  }
+
+  async sendMessage(input: SendMessageInput): Promise<{ output: Output; status: number }> {
+    const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
+    if (accessFailure) return accessFailure
+
+    const visible = await requireVisibleConversation(
+      this.repository,
+      input.access,
+      input.conversationId,
+    )
+    if ("failure" in visible) return visible.failure as UseCaseFailure
+
+    const validationError = this.validatePayload(input)
+    if (validationError) return validationError
+
+    const connection = await this.repository.findConnectionByTeamId(input.access.teamId)
+    if (!connection || !connection.isEnabled || connection.status !== "connected") {
+      return {
+        output: new Output(
+          false,
+          [],
+          ["O WhatsApp do time precisa estar conectado e ativado para enviar mensagens"],
+          null,
+        ),
+        status: 409,
+      }
+    }
+
+    let sendResult: DApiSendMessageResult
+    try {
+      sendResult = await this.dispatchToProvider({
+        sessionId: connection.sessionId,
+        to: visible.conversation.contactPhone,
+        input,
+      })
+    } catch (error) {
+      const message =
+        error instanceof DApiProviderError
+          ? error.message
+          : "Falha ao enviar mensagem pelo WhatsApp"
+      return {
+        output: new Output(false, [], [message], null),
+        status: 502,
+      }
+    }
+
+    const now = new Date()
+    const inserted = await this.repository.insertMessageIdempotent({
+      conversationId: visible.conversation.id,
+      teamId: input.access.teamId,
+      externalMessageId: sendResult.messageId,
+      direction: "outbound",
+      type: input.type,
+      content: input.content?.trim() ?? null,
+      mediaUrl: input.mediaUrl?.trim() ?? null,
+      mediaMimeType: input.mimeType?.trim() ?? null,
+      mediaFileName: input.fileName?.trim() ?? null,
+      status: "sent",
+      sentByProfileId: input.access.profileId,
+      timestamp: now,
+    })
+
+    await this.repository.updateConversationAfterOutboundMessage({
+      conversationId: visible.conversation.id,
+      lastMessagePreview: buildMessagePreview(input.type, input.content),
+      lastMessageAt: now,
+    })
+
+    return {
+      output: new Output(true, ["Mensagem enviada"], [], {
+        id: inserted.id,
+        conversationId: visible.conversation.id,
+        externalMessageId: sendResult.messageId,
+        direction: "outbound",
+        type: input.type,
+        content: input.content?.trim() ?? null,
+        mediaUrl: input.mediaUrl?.trim() ?? null,
+        mediaMimeType: input.mimeType?.trim() ?? null,
+        mediaFileName: input.fileName?.trim() ?? null,
+        status: "sent",
+        sentByProfileId: input.access.profileId,
+        timestamp: now.toISOString(),
+      }),
+      status: 201,
+    }
+  }
+
+  private validatePayload(input: SendMessageInput): UseCaseFailure | null {
+    if (input.type === "text") {
+      if (!input.content || !input.content.trim()) {
+        return {
+          output: new Output(false, [], ["Informe o texto da mensagem"], null),
+          status: 400,
+        }
+      }
+      return null
+    }
+
+    if (!input.mediaUrl || !input.mediaUrl.trim()) {
+      return {
+        output: new Output(false, [], ["Informe a URL da mídia para este tipo de mensagem"], null),
+        status: 400,
+      }
+    }
+
+    return null
+  }
+
+  private async dispatchToProvider(params: {
+    sessionId: string
+    to: string
+    input: SendMessageInput
+  }): Promise<DApiSendMessageResult> {
+    const { sessionId, to, input } = params
+    const caption = input.content?.trim() || undefined
+    const mediaUrl = input.mediaUrl?.trim() ?? ""
+
+    switch (input.type) {
+      case "text":
+        return this.provider.sendText({
+          sessionId,
+          to,
+          text: input.content?.trim() ?? "",
+        })
+      case "image":
+        return this.provider.sendImage({ sessionId, to, image: mediaUrl, caption })
+      case "audio":
+        return this.provider.sendAudio({ sessionId, to, audio: mediaUrl, ptt: true })
+      case "video":
+        return this.provider.sendVideo({ sessionId, to, video: mediaUrl, caption })
+      case "document":
+        return this.provider.sendDocument({
+          sessionId,
+          to,
+          document: mediaUrl,
+          fileName: input.fileName?.trim() || undefined,
+          mimetype: input.mimeType?.trim() || undefined,
+          caption,
+        })
+      default:
+        throw new DApiProviderError("Tipo de mensagem não suportado", 400)
+    }
+  }
+}
+
+export const sendMessageUseCase = new SendMessageUseCase()

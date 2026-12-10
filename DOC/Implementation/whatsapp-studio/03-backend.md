@@ -85,9 +85,10 @@ Documentos relacionados:
 
 ## B4 — Conversas simples, Mensagens, Avatar, Pipeline Status e Atribuição
 
-- **Estado:** Não iniciado
+- **Estado:** Concluído
 - **Objetivo:** Implementar a camada de conversa simples com vínculo de Lead, foto no card do lead, badge de status da pipeline e atribuição SDR/Closer.
 - **Arquivos:**
+  - `app/api/useCases/whatsappStudio/whatsappStudioUseCaseHelpers.ts` (helpers compartilhados de acesso, DTOs e avatar)
   - `app/api/useCases/whatsappStudio/ListConversationsUseCase.ts` (aplica filtro estrito para Operator e inclui `lead.status`, `sdr`, `closer`, `contactAvatarUrl`)
   - `app/api/useCases/whatsappStudio/StartOrGetConversationUseCase.ts` (aceita `leadId` ou `phone`, cria conversa, busca avatar e envia `initialMessage` se informada)
   - `app/api/useCases/whatsappStudio/SendMessageUseCase.ts` (valida acesso à conversa, envia via `DApiWhatsAppProvider` e persiste)
@@ -95,7 +96,7 @@ Documentos relacionados:
   - `app/api/useCases/whatsappStudio/AssignConversationUseCase.ts` (aplica regra Operator vs Manager/Backoffice/Master)
   - `app/api/v1/teams/[teamId]/whatsapp-studio/conversations/**`
 - **Gates:**
-  - [ ] B4.G1: Todos os endpoints e regras de negócio validados com typecheck, governance e testes.
+  - [x] B4.G1: Todos os endpoints e regras de negócio validados com typecheck, governance e testes.
     - CHECK: `bun run typecheck && bun run governance:check && bun run governance:check-api-masking && bun test`
     - EXPECT: Exit code 0.
-    - EVIDENCE: Não verificado
+    - EVIDENCE: `bun test` (32 pass, 0 fail), `typecheck`, `governance:check`, `governance:check-api-masking`, `lint` e `lint:pt-br:strict` aprovados com exit code 0.

@@ -17,7 +17,7 @@ Documentos relacionados:
 | Fase 0 — Remoção completa da implementação legada (`OpenWaWhatsAppProvider` e derivados) | Implementado |
 | Fase 1 — Schema Prisma enxuto, add-on pago, flag Beta e delegação (`canManageTeamWhatsApp`) | Implementado |
 | Fase 2 — Adapter `DApiWhatsAppProvider`, gestão de sessão QR e webhook seguro com idempotência | Implementado |
-| Fase 3 — Conversas do time, mensagens simples (texto e mídia), avatar no card do lead, status da pipeline e atribuição SDR/Closer | Não iniciado |
+| Fase 3 — Conversas do time, mensagens simples (texto e mídia), avatar no card do lead, status da pipeline e atribuição SDR/Closer | Implementado |
 
 ---
 

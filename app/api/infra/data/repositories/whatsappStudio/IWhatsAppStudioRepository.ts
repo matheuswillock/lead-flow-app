@@ -1,4 +1,5 @@
 import type {
+  LeadStatus,
   WhatsAppStudioConnectionStatus,
   WhatsAppStudioMessageDirection,
   WhatsAppStudioMessageStatus,
@@ -75,6 +76,67 @@ export interface BackofficeDapiConfigRecord {
   updatedAt: Date | null
 }
 
+export interface ConversationLeadSummary {
+  id: string
+  name: string
+  status: LeadStatus | null
+  phone: string | null
+}
+
+export interface ConversationAssigneeSummary {
+  id: string
+  fullName: string | null
+  profileIconUrl: string | null
+}
+
+export interface ConversationSummaryRecord {
+  id: string
+  teamId: string
+  connectionId: string
+  leadId: string | null
+  sdrProfileId: string | null
+  closerProfileId: string | null
+  contactPhone: string
+  contactJid: string | null
+  contactName: string | null
+  contactAvatarUrl: string | null
+  lastMessagePreview: string | null
+  lastMessageAt: Date | null
+  unreadCount: number
+  createdAt: Date
+  updatedAt: Date
+  lead: ConversationLeadSummary | null
+  sdr: ConversationAssigneeSummary | null
+  closer: ConversationAssigneeSummary | null
+}
+
+export interface ConversationMessageRecord {
+  id: string
+  conversationId: string
+  teamId: string
+  externalMessageId: string | null
+  direction: WhatsAppStudioMessageDirection
+  type: WhatsAppStudioMessageType
+  content: string | null
+  mediaUrl: string | null
+  mediaMimeType: string | null
+  mediaFileName: string | null
+  status: WhatsAppStudioMessageStatus
+  sentByProfileId: string | null
+  timestamp: Date
+  createdAt: Date
+}
+
+export interface TeamLeadForWhatsApp {
+  id: string
+  teamId: string | null
+  name: string
+  phone: string | null
+  status: LeadStatus | null
+  assignedTo: string | null
+  closerId: string | null
+}
+
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   upsertBackofficeDapiConfig(input: {
@@ -119,4 +181,51 @@ export interface IWhatsAppStudioRepository {
     status: WhatsAppStudioMessageStatus,
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
+  listConversations(input: {
+    teamId: string
+    restrictToProfileId: string | null
+    search?: string
+    leadId?: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }>
+  findConversationById(teamId: string, conversationId: string): Promise<ConversationSummaryRecord | null>
+  findConversationByPhone(teamId: string, contactPhone: string): Promise<ConversationSummaryRecord | null>
+  findConversationByLeadId(teamId: string, leadId: string): Promise<ConversationSummaryRecord | null>
+  createConversation(input: {
+    teamId: string
+    connectionId: string
+    leadId: string | null
+    sdrProfileId: string | null
+    closerProfileId: string | null
+    contactPhone: string
+    contactName: string | null
+    contactAvatarUrl: string | null
+  }): Promise<ConversationSummaryRecord>
+  findTeamLeadById(teamId: string, leadId: string): Promise<TeamLeadForWhatsApp | null>
+  listMessages(input: {
+    teamId: string
+    conversationId: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: ConversationMessageRecord[]; nextCursor: string | null }>
+  updateConversationAfterOutboundMessage(input: {
+    conversationId: string
+    lastMessagePreview: string
+    lastMessageAt: Date
+  }): Promise<void>
+  updateConversationLeadLink(input: {
+    conversationId: string
+    leadId: string | null
+    sdrProfileId?: string | null
+    closerProfileId?: string | null
+    contactAvatarUrl?: string | null
+  }): Promise<ConversationSummaryRecord>
+  updateConversationAssignment(input: {
+    conversationId: string
+    sdrProfileId?: string | null
+    closerProfileId?: string | null
+  }): Promise<ConversationSummaryRecord>
+  isTeamOperator(teamId: string, profileId: string): Promise<boolean>
+  markConversationRead(conversationId: string): Promise<void>
 }

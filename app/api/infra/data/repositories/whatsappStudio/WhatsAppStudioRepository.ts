@@ -3,14 +3,74 @@ import { prisma } from "@/app/api/infra/data/prisma"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import type {
   BackofficeDapiConfigRecord,
+  ConversationMessageRecord,
+  ConversationSummaryRecord,
   InsertIdempotentMessageInput,
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
+  TeamLeadForWhatsApp,
   TeamWhatsAppConnectionRecord,
   UpsertWebhookConversationInput,
   UpsertWebhookConversationResult,
   WhatsAppAddonProductCatalogItem,
 } from "./IWhatsAppStudioRepository"
+
+const conversationSelect = {
+  id: true,
+  teamId: true,
+  connectionId: true,
+  leadId: true,
+  sdrProfileId: true,
+  closerProfileId: true,
+  contactPhone: true,
+  contactJid: true,
+  contactName: true,
+  contactAvatarUrl: true,
+  lastMessagePreview: true,
+  lastMessageAt: true,
+  unreadCount: true,
+  createdAt: true,
+  updatedAt: true,
+  lead: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      phone: true,
+    },
+  },
+  sdr: {
+    select: {
+      id: true,
+      fullName: true,
+      profileIconUrl: true,
+    },
+  },
+  closer: {
+    select: {
+      id: true,
+      fullName: true,
+      profileIconUrl: true,
+    },
+  },
+} as const
+
+const messageSelect = {
+  id: true,
+  conversationId: true,
+  teamId: true,
+  externalMessageId: true,
+  direction: true,
+  type: true,
+  content: true,
+  mediaUrl: true,
+  mediaMimeType: true,
+  mediaFileName: true,
+  status: true,
+  sentByProfileId: true,
+  timestamp: true,
+  createdAt: true,
+} as const
 
 const connectionSelect = {
   id: true,
@@ -317,6 +377,221 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     await prisma.whatsAppStudioConversation.update({
       where: { id: conversationId },
       data: { contactAvatarUrl: avatarUrl },
+    })
+  }
+
+  async listConversations(input: {
+    teamId: string
+    restrictToProfileId: string | null
+    search?: string
+    leadId?: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }> {
+    const andFilters: Prisma.WhatsAppStudioConversationWhereInput[] = []
+
+    if (input.restrictToProfileId) {
+      andFilters.push({
+        OR: [
+          { sdrProfileId: input.restrictToProfileId },
+          { closerProfileId: input.restrictToProfileId },
+          { AND: [{ sdrProfileId: null }, { closerProfileId: null }] },
+        ],
+      })
+    }
+
+    const trimmedSearch = input.search?.trim()
+    if (trimmedSearch) {
+      const searchDigits = trimmedSearch.replace(/\D/g, "")
+      const searchOr: Prisma.WhatsAppStudioConversationWhereInput[] = [
+        { contactName: { contains: trimmedSearch, mode: "insensitive" } },
+        { contactPhone: { contains: trimmedSearch } },
+        { lead: { name: { contains: trimmedSearch, mode: "insensitive" } } },
+      ]
+      if (searchDigits.length >= 3) {
+        searchOr.push({ contactPhone: { contains: searchDigits } })
+      }
+      andFilters.push({ OR: searchOr })
+    }
+
+    const where: Prisma.WhatsAppStudioConversationWhereInput = {
+      teamId: input.teamId,
+      ...(input.leadId ? { leadId: input.leadId } : {}),
+      ...(andFilters.length > 0 ? { AND: andFilters } : {}),
+    }
+
+    const rows = await prisma.whatsAppStudioConversation.findMany({
+      where,
+      select: conversationSelect,
+      orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: input.limit + 1,
+      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+    })
+
+    const hasMore = rows.length > input.limit
+    const items = hasMore ? rows.slice(0, input.limit) : rows
+    const nextCursor = hasMore ? (items[items.length - 1]?.id ?? null) : null
+    return { items, nextCursor }
+  }
+
+  async findConversationById(
+    teamId: string,
+    conversationId: string,
+  ): Promise<ConversationSummaryRecord | null> {
+    return prisma.whatsAppStudioConversation.findFirst({
+      where: { id: conversationId, teamId },
+      select: conversationSelect,
+    })
+  }
+
+  async findConversationByPhone(
+    teamId: string,
+    contactPhone: string,
+  ): Promise<ConversationSummaryRecord | null> {
+    return prisma.whatsAppStudioConversation.findUnique({
+      where: {
+        teamId_contactPhone: { teamId, contactPhone },
+      },
+      select: conversationSelect,
+    })
+  }
+
+  async findConversationByLeadId(
+    teamId: string,
+    leadId: string,
+  ): Promise<ConversationSummaryRecord | null> {
+    return prisma.whatsAppStudioConversation.findFirst({
+      where: { teamId, leadId },
+      orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      select: conversationSelect,
+    })
+  }
+
+  async createConversation(input: {
+    teamId: string
+    connectionId: string
+    leadId: string | null
+    sdrProfileId: string | null
+    closerProfileId: string | null
+    contactPhone: string
+    contactName: string | null
+    contactAvatarUrl: string | null
+  }): Promise<ConversationSummaryRecord> {
+    return prisma.whatsAppStudioConversation.create({
+      data: {
+        teamId: input.teamId,
+        connectionId: input.connectionId,
+        leadId: input.leadId,
+        sdrProfileId: input.sdrProfileId,
+        closerProfileId: input.closerProfileId,
+        contactPhone: input.contactPhone,
+        contactName: input.contactName,
+        contactAvatarUrl: input.contactAvatarUrl,
+      },
+      select: conversationSelect,
+    })
+  }
+
+  async findTeamLeadById(teamId: string, leadId: string): Promise<TeamLeadForWhatsApp | null> {
+    return prisma.lead.findFirst({
+      where: { id: leadId, teamId },
+      select: {
+        id: true,
+        teamId: true,
+        name: true,
+        phone: true,
+        status: true,
+        assignedTo: true,
+        closerId: true,
+      },
+    })
+  }
+
+  async listMessages(input: {
+    teamId: string
+    conversationId: string
+    cursor?: string
+    limit: number
+  }): Promise<{ items: ConversationMessageRecord[]; nextCursor: string | null }> {
+    const rows = await prisma.whatsAppStudioMessage.findMany({
+      where: {
+        teamId: input.teamId,
+        conversationId: input.conversationId,
+      },
+      select: messageSelect,
+      orderBy: [{ timestamp: "desc" }, { createdAt: "desc" }],
+      take: input.limit + 1,
+      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+    })
+
+    const hasMore = rows.length > input.limit
+    const page = hasMore ? rows.slice(0, input.limit) : rows
+    const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null
+    return { items: [...page].reverse(), nextCursor }
+  }
+
+  async updateConversationAfterOutboundMessage(input: {
+    conversationId: string
+    lastMessagePreview: string
+    lastMessageAt: Date
+  }): Promise<void> {
+    await prisma.whatsAppStudioConversation.update({
+      where: { id: input.conversationId },
+      data: {
+        lastMessagePreview: input.lastMessagePreview,
+        lastMessageAt: input.lastMessageAt,
+      },
+    })
+  }
+
+  async updateConversationLeadLink(input: {
+    conversationId: string
+    leadId: string | null
+    sdrProfileId?: string | null
+    closerProfileId?: string | null
+    contactAvatarUrl?: string | null
+  }): Promise<ConversationSummaryRecord> {
+    return prisma.whatsAppStudioConversation.update({
+      where: { id: input.conversationId },
+      data: {
+        leadId: input.leadId,
+        ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
+        ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+        ...(input.contactAvatarUrl !== undefined
+          ? { contactAvatarUrl: input.contactAvatarUrl }
+          : {}),
+      },
+      select: conversationSelect,
+    })
+  }
+
+  async updateConversationAssignment(input: {
+    conversationId: string
+    sdrProfileId?: string | null
+    closerProfileId?: string | null
+  }): Promise<ConversationSummaryRecord> {
+    return prisma.whatsAppStudioConversation.update({
+      where: { id: input.conversationId },
+      data: {
+        ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
+        ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+      },
+      select: conversationSelect,
+    })
+  }
+
+  async isTeamOperator(teamId: string, profileId: string): Promise<boolean> {
+    const member = await prisma.teamMember.findFirst({
+      where: { teamId, profileId, role: "operator" },
+      select: { id: true },
+    })
+    return Boolean(member)
+  }
+
+  async markConversationRead(conversationId: string): Promise<void> {
+    await prisma.whatsAppStudioConversation.update({
+      where: { id: conversationId },
+      data: { unreadCount: 0 },
     })
   }
 }

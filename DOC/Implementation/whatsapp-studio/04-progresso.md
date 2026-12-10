@@ -67,3 +67,8 @@
   - CHECK: `bun run test:compose:e2e` e inspeção visual das telas.
   - EXPECT: Fluxos críticos verdes e UI aprovada.
   - EVIDENCE: Não verificado
+
+- **2026-12-09 — Fase 3 (B4 — Conversas, Mensagens, Avatar, Status da Pipeline e Atribuição SDR/Closer):**
+  - Implementados `ListConversationsUseCase`, `StartOrGetConversationUseCase`, `SendMessageUseCase`, `LinkConversationLeadUseCase` e `AssignConversationUseCase` com helpers compartilhados em `whatsappStudioUseCaseHelpers.ts`.
+  - Criadas rotas `/api/v1/teams/[teamId]/whatsapp-studio/conversations` (`GET`/`POST`), `[conversationId]/messages` (`GET`/`POST`), `[conversationId]/link-lead` (`PATCH`), `[conversationId]/assign` (`PATCH`) e `[conversationId]/read` (`POST`).
+  - Validados 32 testes unitários em `lib/whatsapp-studio/`, `app/api/services/whatsappStudio/` e `app/api/useCases/whatsappStudio/`.
