@@ -13,17 +13,17 @@ interface DocsIndexProps {
 }
 
 const DOCS_SECTIONS = [
-  { title: "Inicio", chapterIds: ["inicio", "visao-geral"] },
+  { title: "Início", chapterIds: ["inicio", "visao-geral"] },
   {
     title: "Primeiros Passos",
     chapterIds: ["criar-conta", "login", "alterar-senha", "perfil", "google-calendar"],
   },
   {
-    title: "Modulos",
+    title: "Módulos",
     chapterIds: ["dashboard", "crm-kanban", "leads", "reunioes", "calendar", "carteira", "performance"],
   },
   {
-    title: "Gestao & Config",
+    title: "Gestão & Config",
     chapterIds: ["equipe", "times", "integracoes", "assinatura"],
   },
   {

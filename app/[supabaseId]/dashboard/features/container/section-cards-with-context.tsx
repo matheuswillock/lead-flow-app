@@ -56,7 +56,7 @@ function InfoTooltip({ text }: { text: string }) {
         <button
           type="button"
           className="ml-2 inline-flex size-6 max-lg:size-11 items-center justify-center rounded-full border border-white/10 text-muted-foreground transition hover:bg-muted/20 hover:text-foreground"
-          aria-label="Ver detalhes do calculo"
+          aria-label="Ver detalhes do cálculo"
         >
           <Info className="h-4 w-4" />
         </button>
