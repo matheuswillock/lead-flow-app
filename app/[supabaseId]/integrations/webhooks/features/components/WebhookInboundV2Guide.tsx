@@ -53,7 +53,6 @@ function CodeBlock({ id, label, code }: { id: string; label: string; code: strin
         <code>{code}</code>
       </pre>
       <ButtonCopy
-        size="compact"
         label={`Copiar ${label.toLowerCase()}`}
         onCopy={() => copyText(code, label)}
         className="self-start"
