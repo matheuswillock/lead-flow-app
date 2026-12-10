@@ -83,10 +83,13 @@ Antes de criar os novos artefatos, remover integralmente o módulo legado basead
     - **Manager, Backoffice e Master:** podem atribuir, alterar ou limpar `sdrProfileId` e `closerProfileId` para qualquer Operator ativo do time.
   - Ao atrelar um Lead que já tenha SDR/Closer definidos no CRM, se a conversa ainda estiver sem dono, ela herda esses responsáveis automaticamente.
 - **R9 — Segurança e confiabilidade do webhook D-API:**
-  - A D-API **não** envia assinatura HMAC em webhooks de sessão. A segurança é garantida por:
+  - A assinatura HMAC (`X-DAPI-Signature`, HMAC-SHA256 do corpo bruto) e headers próprios da D-API são opcionais e configurados **por conta** (painel D-API, Integrações > Webhooks), não por sessão. Hoje a segurança implementada é:
     1. Token secreto aleatório por conexão (`webhookToken`, 32+ bytes hex) embutido na URL: `POST /api/webhooks/whatsapp/dapi/[webhookToken]`.
     2. Validação estrita de que `payload.sessionId === connection.sessionId`.
-    3. Log de auditoria caso `User-Agent` divirja de `Deliverify-Webhook/1.0`.
+    - **Decisão (a implementar):** ligar a assinatura HMAC na conta D-API. O segredo (inclui o prefixo `whsec_`, exibido uma única vez) fica na configuração do Backoffice, nunca em texto puro para o navegador.
+    - **Validação na rota:** ler o corpo bruto (`await request.text()`, antes de `JSON.parse`), calcular HMAC-SHA256 com o segredo e comparar em tempo constante (`crypto.timingSafeEqual`) com o header `X-DAPI-Signature` (hex). Responder `401` em caso de divergência. Aceitar segredo atual e anterior durante a rotação. Como a assinatura vale para todas as conexões da conta, ela complementa o `webhookToken` e o `sessionId`, não os substitui.
+    - **User-Agent:** o valor real é `Deliverify-WhatsApp-API/1.0` (a SPEC citava `Deliverify-Webhook/1.0`, incorreto). A "auditoria por User-Agent" que a R9 descrevia nunca foi implementada e foi removida do escopo, pois o header é facilmente forjável e não substitui a assinatura.
+  - `message.delivered` / `message.read` trazem o id em `data.message_id` (não `data.id`).
   - O endpoint responde `200 OK` rapidamente (a D-API aplica timeout de 30s e até 7 retentativas com backoff exponencial de 5s a 160s; `404`/`410` encerram retries permanentemente).
   - Deduplicação idempotente pela chave `externalMessageId` (e `(teamId, externalMessageId)` único no banco).
 - **R10 — Ciclo de eventos D-API (`messages.received`, `messages.sent`, `connection.status`):**
@@ -273,6 +276,11 @@ model WhatsAppStudioMessage {
 
 ## Pendências
 
-- Confirmar estratégia de retenção para mídias recebidas: usar `media_url` direto da D-API ou copiar assincronamente para o bucket `SUPABASE_WHATSAPP_MEDIA_BUCKET` caso a URL tenha expiração curta.
+- Validar em ambiente real (número de teste) o formato dos payloads de `messages.sent` e `message.*`, e o arquivamento de mídia com arquivos reais.
+
+## Decisões resolvidas
+
+- **Retenção de mídia recebida (R11):** `media_url` é um link estável `media.d-api.cloud` (redireciona para URL temporária de 15 min), mas a D-API mantém a mídia por tempo limitado. O webhook baixa a mídia (https, até 16 MB, timeout de 10 s) e grava no bucket privado `SUPABASE_WHATSAPP_MEDIA_BUCKET` (padrão `whatsapp-media`, caminho `<teamId>/<conversationId>/...`), guardando `mediaUrl = "storage:<path>"` na mensagem. Se o download, o tipo ou o upload falharem, a mensagem mantém o link original da D-API. A listagem de mensagens troca `storage:` por URL assinada de 1 h. Implementação em `lib/whatsapp-studio/media-archive.ts`. Limite conhecido: o download roda dentro da requisição do webhook; mover para fila se o volume de mídia pesada crescer.
+- **Deduplicação por id (R12):** a D-API pode devolver o `id` em caixa diferente entre o retorno do envio e o webhook `messages.sent`. Todo `externalMessageId` é normalizado para maiúsculas (`lib/whatsapp-studio/message-id.ts`) ao gravar, ao deduplicar e ao atualizar status. Mensagens gravadas antes dessa mudança com caixa mista não são migradas (fase Beta, volume baixo).
 - Confirmar estratégia de atualização em tempo real no frontend: polling curto (ex.: 4s com conversa aberta) ou Supabase Realtime na tabela `WhatsAppStudioMessage`.
 - Confirmar destino de `SendWhatsAppMessageExecutor` (`app/api/services/teamAutomation/executors/SendWhatsAppMessageExecutor.ts`): adaptar para `DApiWhatsAppProvider` ou desabilitar explicitamente na Fase 0.

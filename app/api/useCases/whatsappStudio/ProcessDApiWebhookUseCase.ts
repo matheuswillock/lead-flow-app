@@ -3,6 +3,8 @@ import type {
   WhatsAppStudioMessageType,
 } from "@prisma/client"
 import { Output } from "@/lib/output"
+import { archiveInboundMedia } from "@/lib/whatsapp-studio/media-archive"
+import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
@@ -82,8 +84,10 @@ export class ProcessDApiWebhookUseCase {
       | "insertMessageIdempotent"
       | "updateMessageStatusByExternalId"
       | "updateConversationAvatar"
+      | "updateMessageMediaUrl"
     > = whatsAppStudioRepository,
     private readonly provider: Pick<IDApiWhatsAppProvider, "getContactAvatar"> = dApiWhatsAppProvider,
+    private readonly archiveMedia: typeof archiveInboundMedia = archiveInboundMedia,
   ) {}
 
   async execute(webhookToken: string, payload: DApiWebhookPayload): Promise<Output> {
@@ -180,21 +184,39 @@ export class ProcessDApiWebhookUseCase {
         incrementUnread: !fromMe,
       })
 
-      const externalMessageId = typeof data.id === "string" ? data.id : null
-      await this.repository.insertMessageIdempotent({
+      const externalMessageId =
+        typeof data.id === "string" ? normalizeExternalMessageId(data.id) : null
+      const sourceMediaUrl = typeof data.media_url === "string" ? data.media_url : null
+      const mediaMimeType = typeof mediaData.mimetype === "string" ? mediaData.mimetype : null
+      const mediaFileName = typeof mediaData.filename === "string" ? mediaData.filename : null
+      const inserted = await this.repository.insertMessageIdempotent({
         conversationId: conversation.id,
         teamId: connection.teamId,
         externalMessageId,
         direction: fromMe ? "outbound" : "inbound",
         type: messageType,
         content,
-        mediaUrl: typeof data.media_url === "string" ? data.media_url : null,
-        mediaMimeType: typeof mediaData.mimetype === "string" ? mediaData.mimetype : null,
-        mediaFileName: typeof mediaData.filename === "string" ? mediaData.filename : null,
+        mediaUrl: sourceMediaUrl,
+        mediaMimeType,
+        mediaFileName,
         status: fromMe ? "sent" : "delivered",
         sentByProfileId: null,
         timestamp: messageTimestamp,
       })
+
+      // O link da D-API expira; guardamos a cópia no bucket. Falhou? Mantém o link original.
+      if (inserted.created && sourceMediaUrl) {
+        const archivedRef = await this.archiveMedia({
+          teamId: connection.teamId,
+          conversationId: conversation.id,
+          sourceUrl: sourceMediaUrl,
+          mimeType: mediaMimeType,
+          fileName: mediaFileName,
+        })
+        if (archivedRef) {
+          await this.repository.updateMessageMediaUrl(inserted.id, archivedRef).catch(() => null)
+        }
+      }
 
       if (!conversation.contactAvatarUrl) {
         const avatarUrl = await this.provider
@@ -209,15 +231,17 @@ export class ProcessDApiWebhookUseCase {
     }
 
     if (event === "message.delivered" || event === "message.read") {
-      const externalMessageId =
+      // D-API envia `message_id` em message.delivered/read; os demais ficam por compatibilidade.
+      const rawMessageId =
+        (typeof data.message_id === "string" && data.message_id) ||
         (typeof data.id === "string" && data.id) ||
         (typeof data.messageId === "string" && data.messageId) ||
         null
 
-      if (externalMessageId) {
+      if (rawMessageId) {
         await this.repository.updateMessageStatusByExternalId(
           connection.teamId,
-          externalMessageId,
+          normalizeExternalMessageId(rawMessageId),
           event === "message.read" ? "read" : "delivered",
         )
       }

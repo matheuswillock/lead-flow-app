@@ -1,5 +1,7 @@
 import type { WhatsAppStudioMessageType } from "@prisma/client"
 import { Output } from "@/lib/output"
+import { resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
+import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -48,6 +50,7 @@ export class SendMessageUseCase {
     private readonly repository: IWhatsAppStudioRepository = whatsAppStudioRepository,
     private readonly provider: IDApiWhatsAppProvider = dApiWhatsAppProvider,
     private readonly featureAccessService: IFeatureAccessService = defaultFeatureAccessService(),
+    private readonly resolveMedia: typeof resolveMediaUrl = resolveMediaUrl,
   ) {}
 
   async listMessages(input: ListMessagesInput): Promise<{ output: Output; status: number }> {
@@ -69,9 +72,16 @@ export class SendMessageUseCase {
       limit,
     })
 
+    const messages = await Promise.all(
+      items.map(async (item) => ({
+        ...toMessageDto(item),
+        mediaUrl: await this.resolveMedia(item.mediaUrl),
+      })),
+    )
+
     return {
       output: new Output(true, [], [], {
-        messages: items.map(toMessageDto),
+        messages,
         nextCursor,
       }),
       status: 200,
@@ -124,10 +134,13 @@ export class SendMessageUseCase {
     }
 
     const now = new Date()
+    const externalMessageId = sendResult.messageId
+      ? normalizeExternalMessageId(sendResult.messageId)
+      : null
     const inserted = await this.repository.insertMessageIdempotent({
       conversationId: visible.conversation.id,
       teamId: input.access.teamId,
-      externalMessageId: sendResult.messageId,
+      externalMessageId: externalMessageId,
       direction: "outbound",
       type: input.type,
       content: input.content?.trim() ?? null,
@@ -149,7 +162,7 @@ export class SendMessageUseCase {
       output: new Output(true, ["Mensagem enviada"], [], {
         id: inserted.id,
         conversationId: visible.conversation.id,
-        externalMessageId: sendResult.messageId,
+        externalMessageId,
         direction: "outbound",
         type: input.type,
         content: input.content?.trim() ?? null,

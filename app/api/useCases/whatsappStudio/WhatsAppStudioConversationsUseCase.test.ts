@@ -147,6 +147,7 @@ function makeRepositoryMock(
     insertMessageIdempotent: mock(async () => ({ created: true, id: "msg-1" })),
     updateMessageStatusByExternalId: mock(async () => {}),
     updateConversationAvatar: mock(async () => {}),
+    updateMessageMediaUrl: mock(async () => {}),
     listConversations: mock(async () => ({ items: [makeConversation()], nextCursor: null })),
     findConversationById: mock(async () => makeConversation()),
     findConversationByPhone: mock(async () => null),

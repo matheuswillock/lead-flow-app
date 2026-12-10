@@ -373,6 +373,13 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  async updateMessageMediaUrl(messageId: string, mediaUrl: string): Promise<void> {
+    await prisma.whatsAppStudioMessage.update({
+      where: { id: messageId },
+      data: { mediaUrl },
+    })
+  }
+
   async updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void> {
     await prisma.whatsAppStudioConversation.update({
       where: { id: conversationId },

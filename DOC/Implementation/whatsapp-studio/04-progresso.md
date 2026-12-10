@@ -3,8 +3,8 @@
 ## Estado da entrega
 
 - **Branch:** `feature/whatsapp-d-api` (worktree `.claude/worktrees/whatsapp-d-api`, baseada em `origin/develop` @ `4eb257e5e`)
-- **Estado geral:** Não iniciado (fase de documentação e aprovação dos wireframes)
-- **Push:** Não aplicável ainda (apenas documentação local em criação)
+- **Estado geral:** B0–B4 e F1–F4 implementados (ver registro cronológico); pendentes a validação visual, o E2E 3/4 e o Quality Gate do CI, e a validação dos payloads contra a D-API real
+- **Push:** PR #1525 aberto contra `develop`
 
 ## Árvore de execução
 
@@ -13,11 +13,11 @@
 - **B1 — Schema, Add-on pago e Delegação de Manager** — Implementado
 - **B2 — Provider D-API e Conexão QR** — Implementado
 - **B3 — Webhook D-API** — Implementado
-- **B4 — Conversas simples e Vínculo com Lead** — Não iniciado
-- **F1 — Sidebar WhatsApp Studio (Beta) e Paywall** — Não iniciado
-- **F2 — Tela de Configuração e QR Code** — Não iniciado
-- **F3 — Inbox simples, Nova conversa e Atrelar lead** — Não iniciado
-- **F4 — Ação no Card do Lead (`LeadDialog`)** — Não iniciado
+- **B4 — Conversas simples e Vínculo com Lead** — Implementado
+- **F1 — Sidebar WhatsApp Studio (Beta) e Paywall** — Implementado
+- **F2 — Tela de Configuração e QR Code** — Implementado
+- **F3 — Inbox simples, Nova conversa e Atrelar lead** — Implementado
+- **F4 — Ação no Card do Lead (`LeadDialog`)** — Implementado
 
 ## Auditoria
 
@@ -77,3 +77,10 @@
   - Implementadas telas `/${supabaseId}/whatsapp` (Inbox + Paywall Beta + Modais Nova Conversa / Atrelar Lead / Atribuir) e `/${supabaseId}/whatsapp/configuracoes` (QR Code + `AnimatedStepper` + `MorphToggle`) usando SmoothUI.
   - Atualizada sidebar (`WhatsApp Studio` `[Beta]` + badge de não lidas em `useWhatsAppUnreadCount`), card na página Assinatura (`WhatsAppStudioAddonCard`), delegação `canManageTeamWhatsApp` no `UserFormDialog` + `ManagerAccountUsersUseCase`, foto de perfil + CTA em `LeadWhatsAppCard.tsx` e specs E2E (`whatsapp.spec.ts` e `whatsapp/configuracoes.spec.ts`).
   - Validados `design:check`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict`, `typecheck` (`EXIT=0`), `lint` (`0 errors`) e `bun test` (`32 pass`). Limitação: engine CLI `impeccable` e Chrome remote debugging indisponíveis nesta sessão (sem inspeção visual interativa local).
+- **2026-12-10 — Revisão do PR #1525 contra a documentação da D-API:**
+  - Corrigido `message.delivered` / `message.read`: o id vem em `data.message_id` (o código lia `data.id`, então o status nunca atualizava). Teste ajustado para o payload real.
+  - Atualizados `spec-backend.md` e `01-feature.md`: HMAC `X-DAPI-Signature` é opcional e por conta (decisão de ligar e validar o corpo bruto na rota, ainda a implementar); `User-Agent` real é `Deliverify-WhatsApp-API/1.0` e a "auditoria por User-Agent" nunca existiu.
+  - Mídia recebida arquivada no bucket privado `whatsapp-media` (`lib/whatsapp-studio/media-archive.ts`), com URL assinada na listagem; falha mantém o link da D-API.
+  - `externalMessageId` normalizado para maiúsculas na gravação, na deduplicação e nos status (`lib/whatsapp-studio/message-id.ts`).
+  - Cabeçalho deste documento sincronizado com o registro (B4 e F1–F4 estavam "Não iniciado").
+  - Pendentes: HMAC na rota, validação com payloads reais, E2E 3/4 e Quality Gate do CI, inspeção visual.

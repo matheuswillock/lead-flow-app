@@ -37,6 +37,7 @@ describe("ProcessDApiWebhookUseCase", () => {
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
+        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => null },
     )
@@ -68,6 +69,7 @@ describe("ProcessDApiWebhookUseCase", () => {
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
+        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => null },
     )
@@ -118,6 +120,7 @@ describe("ProcessDApiWebhookUseCase", () => {
         updateConversationAvatar: async (_cid, url) => {
           savedAvatar = url
         },
+        updateMessageMediaUrl: async () => undefined,
       },
       { getContactAvatar: async () => "https://cdn.whatsapp.net/avatar.jpg" },
     )
@@ -145,9 +148,119 @@ describe("ProcessDApiWebhookUseCase", () => {
     const readRes = await useCase.execute("valid-token", {
       event: "message.read",
       sessionId: "team-team-1",
-      data: { id: "ext-msg-1" },
+      // Formato real da D-API (/whatsapp/webhooks/status-de-mensagens).
+      data: { message_id: "ext-msg-1", remote_jid: "5511999999999@s.whatsapp.net" },
     })
     expect(readRes.isValid).toBe(true)
     expect(updatedStatus).toBe("read")
+  })
+
+  function makeMediaUseCase(overrides: {
+    created: boolean
+    archive: () => Promise<string | null>
+    onInsert?: (externalMessageId: string | null) => void
+    onStatus?: (externalMessageId: string) => void
+    onMedia?: (messageId: string, mediaUrl: string) => void
+  }) {
+    return new ProcessDApiWebhookUseCase(
+      {
+        findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
+        updateConnectionBySessionId: async () => null,
+        findUniqueLeadMatchByPhone: async () => null,
+        upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: "x" }),
+        insertMessageIdempotent: async (input) => {
+          overrides.onInsert?.(input.externalMessageId)
+          return { created: overrides.created, id: "msg-1" }
+        },
+        updateMessageStatusByExternalId: async (_t, externalId) => {
+          overrides.onStatus?.(externalId)
+        },
+        updateConversationAvatar: async () => undefined,
+        updateMessageMediaUrl: async (messageId, mediaUrl) => {
+          overrides.onMedia?.(messageId, mediaUrl)
+        },
+      },
+      { getContactAvatar: async () => null },
+      overrides.archive,
+    )
+  }
+
+  const imagePayload = {
+    event: "messages.received",
+    sessionId: "team-team-1",
+    data: {
+      id: "ac9831dda691236ba3ce4909a187b703",
+      type: "image",
+      message: "",
+      fromMe: false,
+      is_group: false,
+      media_url: "https://media.d-api.cloud/v1/abc.jpg",
+      media_data: { mimetype: "image/jpeg", filename: "foto.jpg" },
+      from: { jid: "5511988887777@s.whatsapp.net", name: "Maria" },
+      to: { jid: "5511999998888@s.whatsapp.net", name: "Alfa" },
+      timestamp: 1769295092000,
+    },
+  }
+
+  it("arquiva mídia recebida no bucket e troca a referência; id é normalizado", async () => {
+    let insertedId = null as string | null
+    let saved = null as { messageId: string; mediaUrl: string } | null
+    const useCase = makeMediaUseCase({
+      created: true,
+      archive: async () => "storage:team-1/conv-1/x.jpg",
+      onInsert: (id) => {
+        insertedId = id
+      },
+      onMedia: (messageId, mediaUrl) => {
+        saved = { messageId, mediaUrl }
+      },
+    })
+
+    const res = await useCase.execute("valid-token", imagePayload)
+
+    expect(res.isValid).toBe(true)
+    expect(insertedId).toBe("AC9831DDA691236BA3CE4909A187B703")
+    expect(saved).toEqual({ messageId: "msg-1", mediaUrl: "storage:team-1/conv-1/x.jpg" })
+  })
+
+  it("mantém o link da D-API quando o arquivamento falha ou a mensagem já existia", async () => {
+    let mediaWrites = 0
+    const failing = makeMediaUseCase({
+      created: true,
+      archive: async () => null,
+      onMedia: () => {
+        mediaWrites += 1
+      },
+    })
+    const duplicate = makeMediaUseCase({
+      created: false,
+      archive: async () => "storage:p",
+      onMedia: () => {
+        mediaWrites += 1
+      },
+    })
+
+    expect((await failing.execute("valid-token", imagePayload)).isValid).toBe(true)
+    expect((await duplicate.execute("valid-token", imagePayload)).isValid).toBe(true)
+    expect(mediaWrites).toBe(0)
+  })
+
+  it("normaliza o id de message.delivered para casar com o id guardado", async () => {
+    let statusId = ""
+    const useCase = makeMediaUseCase({
+      created: true,
+      archive: async () => null,
+      onStatus: (id) => {
+        statusId = id
+      },
+    })
+
+    await useCase.execute("valid-token", {
+      event: "message.delivered",
+      sessionId: "team-team-1",
+      data: { message_id: "ac9831dda691236ba3ce4909a187b703" },
+    })
+
+    expect(statusId).toBe("AC9831DDA691236BA3CE4909A187B703")
   })
 })

@@ -41,7 +41,7 @@ As decisões de produto e arquitetura estão registradas em [05-decisoes.md](./0
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
 | Instabilidade ou desconexão do aparelho na API não oficial | Time perde envio/recebimento até reconectar | Monitorar `connection.status` (`disconnected`, `logged_out`, `qrcode_timeout`) e exibir alerta claro com botão para gerar novo QR |
-| Webhook da D-API não possui assinatura HMAC | Risco de requisições forjadas no endpoint de webhook | Usar URL com token secreto por sessão no path + validar `User-Agent: Deliverify-Webhook/1.0` e `sessionId` esperado |
+| Assinatura HMAC da D-API é opcional e por conta (hoje não validada na rota) | Risco de requisições forjadas no endpoint de webhook | Token secreto por sessão no path + validação de `sessionId`; ligar `X-DAPI-Signature` na conta e validar o corpo bruto |
 | Remoção do legado quebrar referências compartilhadas | Falha de build/typecheck em `SendWhatsAppMessageExecutor`, `LeadWhatsAppCard` ou `app-sidebar` | Mapear todas as referências antes da remoção e substituir/limpar no mesmo PR |
 | Confusão com `bethania-verification` (verificação de telefone no perfil) | Remoção acidental de fluxo não relacionado ao chat do time | Manter `bethania-verification` explicitamente fora do teardown do WhatsApp Studio |
 
