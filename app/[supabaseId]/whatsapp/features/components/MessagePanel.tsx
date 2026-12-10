@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { ArrowLeft, Loader2, Phone, RefreshCw, Search, UserSquare2, Wifi, WifiOff, X } from 'lucide-react'
 import { toast } from '@/components/smoothui/toast'
 import { toastUserError } from '@/lib/ui/to-user-toast-message'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { AvatarFallback, AvatarImage, AvatarRoot } from '@/components/smoothui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -203,12 +203,12 @@ export function MessagePanel() {
           >
             <ArrowLeft />
           </Button>
-          <Avatar className="size-9">
+          <AvatarRoot className="size-9">
             {selectedConversation.contactAvatarUrl ? (
               <AvatarImage src={selectedConversation.contactAvatarUrl} alt={displayName} />
             ) : null}
             <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-          </Avatar>
+          </AvatarRoot>
           <div className="flex flex-1 flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-foreground">{displayName}</span>

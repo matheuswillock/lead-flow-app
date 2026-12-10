@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, CircleCheck, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatIntimezone } from "@/lib/dates";
@@ -58,10 +58,10 @@ function UserCell({ user }: { user: ManagerUserTableRow }) {
   const initials = name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar className="size-8 shrink-0">
+      <AvatarRoot className="size-8 shrink-0">
         <AvatarImage src={avatarSrcOf(user)} alt="" />
         <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-      </Avatar>
+      </AvatarRoot>
       <div className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground [overflow-wrap:anywhere]">{user.name || "Nome não informado"}</span>
         <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{user.email}</span>

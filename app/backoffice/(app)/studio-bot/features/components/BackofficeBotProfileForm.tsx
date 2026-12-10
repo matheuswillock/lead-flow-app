@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { ImageCropDialog } from "@/components/image-crop-dialog"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -22,6 +23,8 @@ export function BackofficeBotProfileForm({ channel, disabled = false }: Props) {
     useBackofficeStudioBot()
   const [displayName, setDisplayName] = useState("Bethânia")
   const [aboutText, setAboutText] = useState("")
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null)
+  const [isCropDialogOpen, setIsCropDialogOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -44,25 +47,39 @@ export function BackofficeBotProfileForm({ channel, disabled = false }: Props) {
     await updateChannelProfile({ displayName, aboutText })
   }
 
-  async function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
     if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
       return
     }
-    await uploadChannelAvatar(file)
+    setCropCandidateFile(file)
+    setIsCropDialogOpen(true)
     event.target.value = ""
+  }
+
+  async function handleConfirmCroppedAvatar(croppedFile: File) {
+    await uploadChannelAvatar(croppedFile)
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <ImageCropDialog
+        open={isCropDialogOpen}
+        file={cropCandidateFile}
+        onOpenChange={(open) => {
+          setIsCropDialogOpen(open)
+          if (!open) setCropCandidateFile(null)
+        }}
+        onConfirm={handleConfirmCroppedAvatar}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Avatar className="size-16">
+        <AvatarRoot className="size-16">
           {channel?.avatarUrl ? (
             <AvatarImage src={channel.avatarUrl} alt={displayName} />
           ) : null}
           <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
+        </AvatarRoot>
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-foreground">Avatar do canal</span>
           <span className="text-xs text-muted-foreground">JPEG, PNG ou WebP.</span>

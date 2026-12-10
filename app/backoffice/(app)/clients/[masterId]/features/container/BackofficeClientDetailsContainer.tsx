@@ -11,7 +11,7 @@ import {
   AccordionItem,
 } from "@/components/ui/accordion"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -697,13 +697,13 @@ export function BackofficeClientDetailsContainer() {
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 py-1 mb-2">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar className="h-16 w-16 rounded-full">
+              <AvatarRoot className="size-16 rounded-full">
                 <AvatarImage
                   src={details.profileIconUrl || undefined}
                   alt={details.fullName || details.email}
                 />
                 <AvatarFallback>{getInitials(details.fullName, details.email)}</AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h1 className="text-xl font-semibold">{details.fullName || "Sem nome"}</h1>
