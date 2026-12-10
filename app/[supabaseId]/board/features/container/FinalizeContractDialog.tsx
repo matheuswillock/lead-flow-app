@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarImage, AvatarRoot } from '@/components/smoothui/avatar';
 import {
   Select,
   SelectContent,
@@ -510,12 +510,12 @@ export function FinalizeContractDialog({
                       <SelectValue placeholder="Selecione o closer">
                         {selectedCloser ? (
                           <div className="flex items-center gap-2">
-                            <Avatar className="size-5">
+                            <AvatarRoot className="size-5">
                               <AvatarImage src={selectedCloser.avatarImageUrl || undefined} alt={selectedCloser.name} />
                               <AvatarFallback className="text-[10px]">
                                 {getInitials(selectedCloser.name)}
                               </AvatarFallback>
-                            </Avatar>
+                            </AvatarRoot>
                             <span className="truncate">{selectedCloser.name}</span>
                           </div>
                         ) : null}
@@ -525,12 +525,12 @@ export function FinalizeContractDialog({
                       {closers.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
                           <div className="flex items-center gap-2">
-                            <Avatar className="size-5">
+                            <AvatarRoot className="size-5">
                               <AvatarImage src={c.avatarImageUrl || undefined} alt={c.name} />
                               <AvatarFallback className="text-[10px]">
                                 {getInitials(c.name)}
                               </AvatarFallback>
-                            </Avatar>
+                            </AvatarRoot>
                             <span>{c.name}</span>
                           </div>
                         </SelectItem>

@@ -2,7 +2,7 @@
 
 import { formatDistanceToNow, parseISO, isToday, isYesterday, format } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { cn } from "@/lib/utils"
 import type { MessagingConversation } from "./types"
 
@@ -62,12 +62,12 @@ export function MessagingConversationItem({
       onClick={() => onSelect?.(conversation.id)}
     >
       <div className="relative shrink-0">
-        <Avatar className="size-10">
+        <AvatarRoot className="size-10">
           {conversation.avatarUrl ? (
             <AvatarImage src={conversation.avatarUrl} alt={conversation.displayName} />
           ) : null}
           <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-        </Avatar>
+        </AvatarRoot>
         {hasUnread ? (
           <span
             className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-semantic-success"

@@ -50,7 +50,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { NavUser } from "./nav-user"
 import { useUserContext } from "@/app/context/UserContext"
 import { useTeamContext } from "@/app/context/TeamContext"
@@ -773,12 +773,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                               key={member.profileId}
                               className="flex items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-sidebar-accent/80"
                             >
-                              <Avatar className="h-8 w-8">
+                              <AvatarRoot className="size-8">
                                 <AvatarImage src={member.profileIconUrl ?? undefined} alt={member.name} />
                                 <AvatarFallback className="text-[11px]">
                                   {formatInitials(member.name)}
                                 </AvatarFallback>
-                              </Avatar>
+                              </AvatarRoot>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium">
                                   {member.name}

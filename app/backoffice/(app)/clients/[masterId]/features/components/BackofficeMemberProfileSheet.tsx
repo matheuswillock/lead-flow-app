@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { CircleCheckBig, CircleX, Clipboard, X } from "lucide-react"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -201,11 +201,11 @@ export function BackofficeMemberProfileSheet({
           <div className="flex flex-col gap-6 py-4">
             {/* Header do perfil */}
             <div className="flex items-center gap-4">
-              <Avatar className="size-14 rounded-full shrink-0">
+              <AvatarRoot className="size-14 rounded-full shrink-0">
                 <AvatarFallback className="text-base">
                   {getInitials(member.fullName, member.email)}
                 </AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
               <div className="min-w-0 space-y-1">
                 <p className="font-semibold text-base leading-tight truncate">
                   {member.fullName || "Sem nome"}

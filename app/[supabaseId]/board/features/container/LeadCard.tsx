@@ -5,7 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
@@ -410,7 +410,7 @@ function LeadCardComponent({
                 {attachmentCount === 0 && (
                     <div className="h-8 w-8" />
                 )}
-                <Avatar className="h-6 w-6">
+                <AvatarRoot className="size-6">
                     <AvatarImage src={lead?.assignee?.avatarUrl || ""} alt={`@${lead?.assignee?.fullName || ""}`} />
                     <AvatarFallback>
                         {lead?.assignee?.fullName
@@ -421,7 +421,7 @@ function LeadCardComponent({
                                 .toUpperCase()
                             : "LF"}
                     </AvatarFallback>
-                </Avatar>
+                </AvatarRoot>
             </CardFooter>
         </Card>
     );

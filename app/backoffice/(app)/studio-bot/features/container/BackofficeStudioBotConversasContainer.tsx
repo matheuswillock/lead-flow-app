@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Search, Phone } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
@@ -127,7 +127,7 @@ export function BackofficeStudioBotConversasContainer() {
               ) : (
                 <>
                   <div className="flex items-center gap-3 px-4 py-3">
-                    <Avatar className="size-9">
+                    <AvatarRoot className="size-9">
                       {selectedConversation.profileIconUrl ? (
                         <AvatarImage
                           src={selectedConversation.profileIconUrl}
@@ -135,7 +135,7 @@ export function BackofficeStudioBotConversasContainer() {
                         />
                       ) : null}
                       <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-                    </Avatar>
+                    </AvatarRoot>
                     <div className="flex flex-1 flex-col gap-0.5">
                       <span className="text-sm font-medium text-foreground">{displayName}</span>
                       <span className="text-xs text-muted-foreground">

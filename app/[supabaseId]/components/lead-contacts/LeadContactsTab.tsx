@@ -16,7 +16,7 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -455,12 +455,12 @@ export function LeadContactsTab({ leadId, teamId, supabaseId }: LeadContactsTabP
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Avatar className="size-6">
+                            <AvatarRoot className="size-6">
                               <AvatarImage src={contact.author?.avatarUrl ?? undefined} alt={authorLabel} />
                               <AvatarFallback className="text-[10px]">
                                 {authorLabel.slice(0, 2).toUpperCase()}
                               </AvatarFallback>
-                            </Avatar>
+                            </AvatarRoot>
                           </TooltipTrigger>
                           <TooltipContent>{authorLabel}</TooltipContent>
                         </Tooltip>
