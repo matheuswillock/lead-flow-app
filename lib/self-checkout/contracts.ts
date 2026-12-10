@@ -110,6 +110,8 @@ export type SelfCheckoutCycleOption = {
   label: string
   /** Total cobrado no PIX à vista para o ciclo inteiro. */
   pixTotal: number
+  /** Preço original de catálogo no PIX antes de ofertas específicas (usado na exibição do seletor). */
+  catalogPixTotal?: number
   /** Total do ciclo dividido pelos meses do ciclo, para comparar planos. */
   monthlyEquivalent: number
   months: number

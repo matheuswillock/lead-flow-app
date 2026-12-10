@@ -219,6 +219,7 @@ test.describe("acesso ao checkout de regularização", () => {
               extraUsersTotal: 0,
               extraTeamsTotal: 29.9,
               pixTotal: 99.8,
+              catalogPixTotal: 139.8,
               cardTotal: 146.73,
               losesUnlimitedUsers: false,
             },
@@ -312,6 +313,7 @@ test.describe("acesso ao checkout de regularização", () => {
     await expect(page.getByText("R$ 69,90").first()).toBeVisible()
     await expect(page.getByText("LL Corretora")).toBeVisible()
     await expect(page.getByText("Pós Venda")).toBeVisible()
+    await expect(page.getByText("R$ 139,80")).toBeVisible()
     await expect(page.getByText("R$ 99,80").first()).toBeVisible()
     await expect(page.getByText("R$ 329,60")).toBeVisible()
     await expect(page.getByText("R$ 569,30")).toBeVisible()

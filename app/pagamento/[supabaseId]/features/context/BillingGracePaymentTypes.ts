@@ -45,6 +45,7 @@ export type BillingGraceCycleQuote = {
   extraUsersTotal: number
   extraTeamsTotal: number
   pixTotal: number
+  catalogPixTotal?: number
   cardTotal: number | null
   /** A conta tem ilimitado hoje e perde ao renovar neste prazo. */
   losesUnlimitedUsers: boolean

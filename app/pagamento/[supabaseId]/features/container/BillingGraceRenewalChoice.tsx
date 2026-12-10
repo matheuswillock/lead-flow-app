@@ -59,6 +59,7 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
         {cycles.map((quote) => {
           const selected = quote.cycle === value;
           const labelId = `renewal-cycle-${quote.cycle}`;
+          const displayTotal = quote.catalogPixTotal ?? quote.pixTotal;
           return (
             <div
               key={quote.cycle}
@@ -71,12 +72,12 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
               <span className="flex items-baseline justify-between gap-3">
                 <span id={labelId} className="text-sm font-semibold text-foreground">{quote.label}</span>
                 <span className="font-display text-base font-bold tracking-[-0.01em] text-foreground tabular-nums">
-                  {formatBRL(quote.pixTotal)}
+                  {formatBRL(displayTotal)}
                 </span>
               </span>
               <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
                 <span>{formatPeriod(quote)}</span>
-                {quote.months > 1 ? <span className="tabular-nums">{formatBRL(quote.pixTotal / quote.months)}/mês</span> : null}
+                {quote.months > 1 ? <span className="tabular-nums">{formatBRL(displayTotal / quote.months)}/mês</span> : null}
               </span>
               {quote.unlimitedUsers ? (
                 <span className="mt-1 inline-flex w-fit items-center gap-1 text-xs font-semibold text-semantic-success">
@@ -182,6 +183,7 @@ export function applyKeptUsers(
     extraUsersTotal,
     extraTeamsTotal,
     pixTotal: round(quote.pixTotal + difference),
+    ...(quote.catalogPixTotal != null ? { catalogPixTotal: round(quote.catalogPixTotal + difference) } : {}),
     cardTotal: quote.cardTotal == null ? null : round(quote.cardTotal + difference),
   };
 }
