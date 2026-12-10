@@ -6,6 +6,7 @@ import {
   resolvePaymentProviderEnvironment,
 } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
 import {
+  applyMonthlyPixOffer,
   currentlyHasUnlimitedUsers,
   quoteRenewal,
   quoteRenewalCycle,
@@ -79,7 +80,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     addedUsers?: readonly RenewalAddedUserInput[]
   }): Promise<{ quote: RenewalCycleQuote; addedTeamNames: string[]; addedUsers: RenewalAddedUserInput[] }> {
     const { account, cycle, keptUserIds, keptTeamIds, addedTeamNames, addedUsers } = input
-    const options = await this.loadCycleOptions()
+    const options = applyMonthlyPixOffer(await this.loadCycleOptions(), account)
     const option = options.find((item) => item.cycle === cycle)
     if (!option) throw new Error("Este prazo não está disponível. Escolha outro prazo.")
     if (keptUserIds) {
