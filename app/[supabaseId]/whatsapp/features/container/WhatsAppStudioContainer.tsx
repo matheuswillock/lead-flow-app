@@ -1,11 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { Settings, Wifi, WifiOff } from "lucide-react"
+import { Settings } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
+import { ConnectionStatusIcon } from "../components/ConnectionStatusIcon"
 import { WhatsAppPaywallCard } from "../components/WhatsAppPaywallCard"
 import { WhatsAppConversationList } from "../components/WhatsAppConversationList"
 import { WhatsAppChatThread } from "../components/WhatsAppChatThread"
@@ -75,35 +77,40 @@ export function WhatsAppStudioContainer() {
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card/60 px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex items-center gap-2.5">
           <h1 className="font-heading text-lg font-bold tracking-tight md:text-xl">
             WhatsApp Studio
           </h1>
           <Badge variant="secondary">Beta</Badge>
-          {isConnectedAndEnabled ? (
-            <Badge
-              variant="outline"
-              className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-            >
-              <Wifi className="h-3 w-3" />
-              {connection?.phoneNumber ? `+${connection.phoneNumber}` : "Conectado"}
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="gap-1 text-muted-foreground">
-              <WifiOff className="h-3 w-3" />
-              Desconectado
-            </Badge>
-          )}
+          <ConnectionStatusIcon
+            isConnected={isConnectedAndEnabled}
+            phoneNumber={connection?.phoneNumber ?? null}
+          />
         </div>
 
         {connectionState.canManage ? (
-          <Button type="button" variant="outline" size="sm" asChild className="min-h-11 gap-1.5">
-            <Link href={`/${supabaseId}/whatsapp/configuracoes`}>
-              <Settings className="h-4 w-4" />
-              Configurar
-            </Link>
-          </Button>
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  asChild
+                  className="min-h-11 min-w-11"
+                >
+                  <Link
+                    href={`/${supabaseId}/whatsapp/configuracoes`}
+                    aria-label="Configurações do WhatsApp Studio"
+                  >
+                    <Settings aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Configurações</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         ) : null}
       </header>
 
@@ -141,6 +148,7 @@ export function WhatsAppStudioContainer() {
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
             onOpenAssign={() => setIsAssignModalOpen(true)}
+            onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
           />
         </div>

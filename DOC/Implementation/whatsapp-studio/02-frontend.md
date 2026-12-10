@@ -134,3 +134,12 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
     - CHECK: `bun run typecheck && bun run lint`
     - EXPECT: Exit code 0.
     - EVIDENCE: `typecheck` (`EXIT=0`) e `lint` (`0 errors`) em 2026-12-09.
+
+## F5 — Ajustes visuais v2 (briefing `design/ajustes-visuais-v2.md`)
+
+- **Estado:** Fase A implementada; Fase B (copy button, `Empty` no CRM/Kanban e limpeza de blocks no app todo) em sessão própria.
+- **Arquivos:** `WhatsAppChatThread.tsx`, `WhatsAppConversationList.tsx`, `WhatsAppStudioContainer.tsx`, `ConnectionStatusIcon.tsx`, `WhatsAppSettingsContainer.tsx`, `components/smoothui/button-copy`, `components/smoothui/ai-prompt-input`, `app/globals.css`, `public/whatsapp-studio/chat-pattern.webp`, `DESIGN.md`.
+- **Gates:**
+  - [x] F5.G1: `design:check`, `typecheck`, `lint`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict` com exit code 0 e 54 testes unitários verdes em 2026-12-10.
+  - [x] F5.G2: Verificação renderizada em 1440 px e 390 px no stack de container (Playwright, app em `next start`), com dados de API simulados: inbox com conversa, estados vazios, modais, configurações com QR neon e backoffice.
+  - [ ] F5.G3: Etapas `impeccable harden/clarify/adapt/typeset/colorize/polish` e `browser-harness`: **não executadas** (CLI `impeccable` e Chrome com depuração remota indisponíveis nesta sessão). Também não verificados: tema escuro, foco visível por teclado, tooltips por hover/foco e opacidade final do fundo do chat (10% claro / 7% escuro, ajustável em `.whatsapp-chat-pattern`).

@@ -1657,3 +1657,47 @@ h1, h2, h3, h4, h5, h6 {
   --smooth-950: oklch(0.85 0 0);
   --smooth-1000: oklch(0.96 0 0);
 }
+/* WhatsApp Studio — fundo do chat (doodles nas cores da marca) e moldura neon do QR Code. */
+.whatsapp-chat-pattern {
+  background-image: url("/whatsapp-studio/chat-pattern.webp");
+  background-size: 360px auto;
+  background-repeat: repeat;
+  opacity: 0.1;
+}
+
+.dark .whatsapp-chat-pattern {
+  opacity: 0.07;
+}
+
+@property --qr-neon-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.whatsapp-qr-neon {
+  border-radius: 1.4rem;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--qr-neon-angle),
+    var(--primary),
+    var(--brand-pink),
+    var(--primary)
+  );
+  box-shadow:
+    0 0 20px color-mix(in oklab, var(--primary) 45%, transparent),
+    0 0 44px color-mix(in oklab, var(--brand-pink) 30%, transparent);
+  animation: whatsapp-qr-neon-spin 6s linear infinite;
+}
+
+@keyframes whatsapp-qr-neon-spin {
+  to {
+    --qr-neon-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-qr-neon {
+    animation: none;
+  }
+}

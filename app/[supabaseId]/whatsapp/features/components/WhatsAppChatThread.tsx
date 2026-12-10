@@ -5,14 +5,24 @@ import Link from "next/link"
 import {
   ArrowLeft,
   ExternalLink,
+  FileText,
   Link2,
-  Paperclip,
+  MessageCircle,
+  Plus,
   UserPlus,
   Users,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import AIConversation from "@/components/smoothui/ai-conversation"
 import AIMessage from "@/components/smoothui/ai-message"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
@@ -39,6 +49,7 @@ interface WhatsAppChatThreadProps {
   onBackMobile: () => void
   onOpenLinkLead: () => void
   onOpenAssign: () => void
+  onStartNewConversation: () => void
   onSendMessage: (payload: SendMessagePayload) => Promise<WhatsAppMessage | null>
 }
 
@@ -67,6 +78,7 @@ export function WhatsAppChatThread({
   onBackMobile,
   onOpenLinkLead,
   onOpenAssign,
+  onStartNewConversation,
   onSendMessage,
 }: WhatsAppChatThreadProps) {
   const [draft, setDraft] = useState("")
@@ -77,14 +89,23 @@ export function WhatsAppChatThread({
 
   if (!conversation) {
     return (
-      <div className="hidden flex-1 flex-col items-center justify-center p-8 text-center md:flex">
-        <p className="font-heading text-lg font-semibold text-foreground">
-          Selecione uma conversa
-        </p>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Escolha um atendimento na coluna à esquerda ou clique em Nova conversa para começar.
-        </p>
-      </div>
+      <Empty className="hidden md:flex">
+        <EmptyHeader>
+          <EmptyMedia variant="icon" className="bg-primary/10 text-primary">
+            <MessageCircle />
+          </EmptyMedia>
+          <EmptyTitle>Selecione uma conversa</EmptyTitle>
+          <EmptyDescription>
+            Escolha um atendimento na coluna à esquerda ou comece uma conversa nova.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <SmoothButton type="button" onClick={onStartNewConversation} className="min-h-11 gap-2">
+            <Plus className="h-4 w-4" />
+            Nova conversa
+          </SmoothButton>
+        </EmptyContent>
+      </Empty>
     )
   }
 
@@ -123,7 +144,7 @@ export function WhatsAppChatThread({
 
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card/50 px-3 py-3 md:px-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-3 md:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Button
             type="button"
@@ -161,6 +182,7 @@ export function WhatsAppChatThread({
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="tabular-nums">+{conversation.contactPhone}</span>
               <ButtonCopy
+                size="compact"
                 onCopy={() => {
                   void navigator.clipboard.writeText(`+${conversation.contactPhone}`)
                 }}
@@ -220,9 +242,11 @@ export function WhatsAppChatThread({
         </div>
       </header>
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div aria-hidden="true" className="whatsapp-chat-pattern pointer-events-none absolute inset-0" />
       <AIConversation
         contentKey={messages.length}
-        className="flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-6"
+        className="relative flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-6"
       >
         {isLoadingMessages && messages.length === 0 ? (
           <div className="space-y-3">
@@ -231,15 +255,22 @@ export function WhatsAppChatThread({
             ))}
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex h-full min-h-[220px] items-center justify-center text-center text-sm text-muted-foreground">
-            Nenhuma mensagem ainda. Envie a primeira mensagem abaixo.
-          </div>
+          <Empty className="min-h-[220px]">
+            <EmptyHeader>
+              <EmptyMedia variant="icon" className="bg-primary/10 text-primary">
+                <MessageCircle />
+              </EmptyMedia>
+              <EmptyTitle>Nenhuma mensagem ainda</EmptyTitle>
+              <EmptyDescription>Envie a primeira mensagem no campo abaixo.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           messages.map((message) => {
             const isOutbound = message.direction === "outbound"
             return (
               <AIMessage
                 key={message.id}
+                bubble={false}
                 from={isOutbound ? "user" : "assistant"}
                 timestamp={formatMessageTime(message.timestamp)}
                 copyText={message.content ?? undefined}
@@ -256,18 +287,26 @@ export function WhatsAppChatThread({
                   ) : undefined
                 }
               >
-                <div className="space-y-1.5 text-sm">
+                <div
+                  className={cn(
+                    "max-w-prose space-y-1.5 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed text-foreground shadow-sm",
+                    isOutbound
+                      ? "rounded-br-md border border-primary/25 bg-[color-mix(in_oklab,var(--primary)_16%,var(--card))]"
+                      : "rounded-bl-md border border-border/70 bg-card",
+                  )}
+                >
                   {message.mediaUrl ? (
-                    <div className="rounded-lg border bg-background/60 p-2 text-xs">
-                      <a
-                        href={message.mediaUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-primary underline"
-                      >
+                    <a
+                      href={message.mediaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1.5 text-xs font-medium text-foreground underline decoration-primary decoration-2 underline-offset-4"
+                    >
+                      <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span className="truncate">
                         {message.mediaFileName || `Abrir ${message.type}`}
-                      </a>
-                    </div>
+                      </span>
+                    </a>
                   ) : null}
                   {message.content ? (
                     <p className="whitespace-pre-wrap break-words">{message.content}</p>
@@ -278,8 +317,9 @@ export function WhatsAppChatThread({
           })
         )}
       </AIConversation>
+      </div>
 
-      <div className="border-t bg-card/40 p-3 md:p-4">
+      <div className="p-3 md:p-4">
         {!isConnectedAndEnabled ? (
           <p className="mb-2 text-xs text-amber-600 dark:text-amber-400">
             WhatsApp do time desconectado ou desativado. Conecte em Configurações para enviar
@@ -288,7 +328,7 @@ export function WhatsAppChatThread({
         ) : null}
 
         {showMediaPanel ? (
-          <div className="mb-3 grid gap-2 rounded-xl border bg-background p-3 sm:grid-cols-3">
+          <div className="mb-3 grid gap-2 sm:grid-cols-3">
             <select
               aria-label="Tipo de mídia"
               value={mediaType}
@@ -323,20 +363,10 @@ export function WhatsAppChatThread({
           onValueChange={setDraft}
           onSubmit={handleSubmit}
           onAttach={() => setShowMediaPanel((prev) => !prev)}
+          attachLabel={showMediaPanel ? "Ocultar anexo" : "Anexar mídia"}
           disabled={!isConnectedAndEnabled || isSending}
           placeholder="Digite uma mensagem simples..."
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowMediaPanel((prev) => !prev)}
-            className="min-h-11 gap-1.5 text-xs text-muted-foreground"
-          >
-            <Paperclip className="h-3.5 w-3.5" />
-            {showMediaPanel ? "Ocultar anexo" : "Anexar mídia"}
-          </Button>
-        </AIPromptInput>
+        />
       </div>
     </section>
   )

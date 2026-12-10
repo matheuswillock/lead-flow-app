@@ -1,8 +1,15 @@
 "use client"
 
-import { Plus, Search, UserCheck } from "lucide-react"
+import { MessageCircle, Plus, Search, UserCheck } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import ScrollArea from "@/components/smoothui/scroll-area"
@@ -48,8 +55,8 @@ export function WhatsAppConversationList({
   onOpenNewConversation,
 }: WhatsAppConversationListProps) {
   return (
-    <aside className="flex h-full w-full flex-col border-b bg-card/40 md:w-[340px] md:shrink-0 md:border-r md:border-b-0">
-      <div className="flex flex-col gap-3 border-b p-3">
+    <aside className="flex h-full w-full flex-col md:w-[340px] md:shrink-0 md:border-r">
+      <div className="flex flex-col gap-3 p-3">
         <FloatInput
           label="Buscar nome, telefone ou lead"
           value={searchQuery}
@@ -74,12 +81,21 @@ export function WhatsAppConversationList({
             ))}
           </div>
         ) : conversations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-            <p className="text-sm font-medium text-foreground">Nenhuma conversa encontrada</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Inicie uma nova conversa ou aguarde mensagens no número do time.
-            </p>
-          </div>
+          <Empty className="px-4 py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="icon" className="bg-primary/10 text-primary">
+                <MessageCircle />
+              </EmptyMedia>
+              <EmptyTitle>
+                {searchQuery.trim() ? "Nenhuma conversa encontrada" : "Nenhuma conversa ainda"}
+              </EmptyTitle>
+              <EmptyDescription>
+                {searchQuery.trim()
+                  ? "Tente outro nome, telefone ou lead."
+                  : "Inicie uma conversa ou aguarde mensagens no número do time."}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <div className="divide-y">
             {conversations.map((conversation) => {

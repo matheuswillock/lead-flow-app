@@ -126,6 +126,12 @@ Anti-patterns:
 - Do not mix more than two accent families in one component.
 - Do not use giant radius for every element.
 - Do not place bright accents on large background fills.
+- Do not stack boxes: no card inside a card, no bordered panel inside a bordered panel, no divider plus border plus tinted fill on the same edge. Use one surface level per region and separate content with spacing, typography and at most one hairline.
+- Icon-only controls (settings, status, attach) need `aria-label` and a tooltip (`components/ui/tooltip`); status that was written text becomes an icon with the text in the tooltip.
+
+Shared interaction components (decision 2026-12-10):
+- Copy actions use `components/smoothui/button-copy` (`size="compact"` next to inline text, default size elsewhere). No hand-rolled `Copy` icon plus `navigator.clipboard` buttons.
+- Empty states use `components/ui/empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) with a single primary action when there is one. A team with zero leads shows `Empty` in the CRM pipeline and in the board instead of empty columns; per-column "drop here" hints stay.
 
 ---
 

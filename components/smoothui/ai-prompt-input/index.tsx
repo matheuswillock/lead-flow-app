@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import SmoothButton from "@/components/smoothui/smooth-button";
 import { cn } from "@/lib/utils";
 import { ArrowUp, Paperclip, Square, X } from "lucide-react";
@@ -67,6 +68,8 @@ export interface AIPromptInputProps {
   /** Shows a counter once the draft passes 80% of the limit. */
   maxLength?: number;
   onAttach?: () => void;
+  /** Rótulo acessível e tooltip do botão de anexo (padrão em inglês do SmoothUI). */
+  attachLabel?: string;
   onRemoveAttachment?: (id: string) => void;
   /** Called when the submit control is pressed while `state` is `streaming`. */
   onStop?: () => void;
@@ -107,6 +110,7 @@ const AIPromptInput = ({
   disabled = false,
   maxLength,
   onAttach,
+  attachLabel = "Attach a file",
   onRemoveAttachment,
   onStop,
   onSubmit,
@@ -304,17 +308,24 @@ const AIPromptInput = ({
       <div className="flex items-center justify-between gap-2 px-2 pb-2">
         <div className="flex min-w-0 items-center gap-1">
           {onAttach ? (
-            <SmoothButton
-              aria-label="Attach a file"
-              className="text-muted-foreground"
-              disabled={disabled}
-              onClick={onAttach}
-              size="icon-sm"
-              type="button"
-              variant="ghost"
-            >
-              <Paperclip aria-hidden="true" size={16} />
-            </SmoothButton>
+            <TooltipProvider delayDuration={200}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SmoothButton
+                    aria-label={attachLabel}
+                    className="text-muted-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                    disabled={disabled}
+                    onClick={onAttach}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Paperclip aria-hidden="true" size={16} />
+                  </SmoothButton>
+                </TooltipTrigger>
+                <TooltipContent>{attachLabel}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ) : null}
           {children}
         </div>

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, QrCode, RefreshCw, ShieldAlert, Unplug, Wifi } from "lucide-react"
+import { ArrowLeft, QrCode, RefreshCw, ShieldAlert, Unplug } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import ButtonCopy from "@/components/smoothui/button-copy"
@@ -12,6 +12,7 @@ import SmoothButton from "@/components/smoothui/smooth-button"
 import AnimatedStepper from "@/components/ui/smoothui/animated-stepper"
 import { useWhatsAppStudioContext } from "../../../features/context/WhatsAppStudioContext"
 import { WhatsAppPaywallCard } from "../../../features/components/WhatsAppPaywallCard"
+import { ConnectionStatusIcon } from "../../../features/components/ConnectionStatusIcon"
 
 const QR_STEPS = [
   { label: "Abra o WhatsApp", description: "No celular do número que atenderá o time" },
@@ -96,24 +97,23 @@ export function WhatsAppSettingsContainer() {
         </Button>
       </div>
 
-      <GlowHoverCard className="rounded-2xl border bg-card p-6">
+      <GlowHoverCard className="rounded-2xl bg-card p-6 shadow-sm">
         {status === "connected" ? (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
-                  <Wifi className="h-5 w-5" />
-                </div>
+                <ConnectionStatusIcon isConnected phoneNumber={connection?.phoneNumber ?? null} />
                 <div>
                   <p className="font-semibold">
                     {connection?.displayName || "WhatsApp conectado"}
                   </p>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
                     <span className="tabular-nums">
                       {connection?.phoneNumber ? `+${connection.phoneNumber}` : "Número ativo"}
                     </span>
                     {connection?.phoneNumber ? (
                       <ButtonCopy
+                        size="compact"
                         onCopy={() => {
                           void navigator.clipboard.writeText(`+${connection.phoneNumber}`)
                         }}
@@ -122,10 +122,6 @@ export function WhatsAppSettingsContainer() {
                   </div>
                 </div>
               </div>
-
-              <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">
-                Conectado
-              </Badge>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -143,7 +139,7 @@ export function WhatsAppSettingsContainer() {
               />
             </div>
 
-            <div className="flex justify-end border-t pt-4">
+            <div className="flex justify-end">
               <Button
                 type="button"
                 variant="destructive"
@@ -158,16 +154,18 @@ export function WhatsAppSettingsContainer() {
           </div>
         ) : status === "connecting" ? (
           <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-            <div className="flex flex-col items-center justify-center rounded-xl border bg-background p-4">
-              {connection?.qrCodeImage ? (
-                <img
-                  src={connection.qrCodeImage}
-                  alt="QR Code para conectar WhatsApp"
-                  className="h-52 w-52 rounded-lg object-contain"
-                />
-              ) : (
-                <ContentSkeleton loading className="h-52 w-52 rounded-lg" />
-              )}
+            <div className="flex flex-col items-center justify-center p-2">
+              <div className="whatsapp-qr-neon">
+                {connection?.qrCodeImage ? (
+                  <img
+                    src={connection.qrCodeImage}
+                    alt="QR Code para conectar WhatsApp"
+                    className="h-52 w-52 rounded-xl bg-white object-contain p-2"
+                  />
+                ) : (
+                  <ContentSkeleton loading className="h-52 w-52 rounded-xl" />
+                )}
+              </div>
               <Button
                 type="button"
                 variant="ghost"
