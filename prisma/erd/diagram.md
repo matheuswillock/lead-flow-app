@@ -1900,6 +1900,7 @@ failed failed
     Boolean isMaster 
     Boolean hasPermanentSubscription 
     Boolean hasUnlimitedUsers 
+    Boolean hasMonthlyPixOffer 
     Boolean multiskillEnabled 
     String asaasCustomerId "❓"
     AsaasAccount asaasCustomerAccount 

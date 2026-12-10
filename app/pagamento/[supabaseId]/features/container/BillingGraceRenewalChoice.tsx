@@ -349,6 +349,7 @@ function BillingGraceUnlimitedLossNotice({ notice, disabled, onKeepUnlimited }: 
  */
 export function BillingGraceBilledItems({
   quote,
+  method = "PIX",
   keptUserIds,
   addedUsers,
   keptTeamIds,
@@ -365,6 +366,7 @@ export function BillingGraceBilledItems({
   onKeepUnlimited,
 }: {
   quote: BillingGraceCycleQuote
+  method?: "PIX" | "CREDIT_CARD"
   keptUserIds: ReadonlySet<string>
   addedUsers: AddedRenewalUserDraft[]
   keptTeamIds: ReadonlySet<string>
@@ -400,7 +402,13 @@ export function BillingGraceBilledItems({
 
       <div className="flex items-baseline justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
         <span className="font-semibold text-foreground">Plano {quote.label}</span>
-        <span className="font-semibold text-foreground tabular-nums">{formatBRL(quote.planPixTotal)}</span>
+        <span className="font-semibold text-foreground tabular-nums">
+          {formatBRL(
+            method === "CREDIT_CARD" && quote.planCardTotal != null
+              ? quote.planCardTotal
+              : quote.planPixTotal,
+          )}
+        </span>
       </div>
 
       {quote.unlimitedUsers ? (

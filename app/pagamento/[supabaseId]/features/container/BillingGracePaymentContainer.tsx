@@ -365,6 +365,7 @@ export function BillingGracePaymentContainer() {
       {selected ? (
         <BillingGraceBilledItems
           quote={selected}
+          method={method}
           keptUserIds={new Set(keptUserIds)}
           addedUsers={addedUsers}
           keptTeamIds={new Set(keptTeamIds)}
@@ -508,16 +509,26 @@ export function BillingGracePaymentContainer() {
             <dl className="flex flex-col gap-2.5 rounded-xl bg-muted/50 p-4 text-sm">
               <SummaryRow label="Plano" value={selected ? selected.label : "—"} />
               {selected ? <SummaryRow label="Período" value={formatPeriod(selected)} /> : null}
+              {selected ? (
+                <SummaryRow
+                  label="Valor do plano"
+                  value={formatBRL(
+                    method === "CREDIT_CARD" && selected.planCardTotal != null
+                      ? selected.planCardTotal
+                      : selected.planPixTotal,
+                  )}
+                />
+              ) : null}
               {selected && selected.extraUsersTotal > 0 ? (
                 <SummaryRow
                   label={`Usuários adicionais (${selected.billedUsers.length})`}
-                  value={formatBRL(selected.extraUsersTotal)}
+                  value={`+ ${formatBRL(selected.extraUsersTotal)}`}
                 />
               ) : null}
               {selected && selected.extraTeamsTotal > 0 ? (
                 <SummaryRow
                   label={`Times adicionais (${selected.billedTeams.length})`}
-                  value={formatBRL(selected.extraTeamsTotal)}
+                  value={`+ ${formatBRL(selected.extraTeamsTotal)}`}
                 />
               ) : null}
               <SummaryRow label="Forma de pagamento" value={METHOD_LABEL[method]} />
