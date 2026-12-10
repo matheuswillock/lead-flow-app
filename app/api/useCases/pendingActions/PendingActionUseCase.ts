@@ -817,11 +817,14 @@ export class PendingActionUseCase {
     const appUrl = getAppUrl({ removeTrailingSlash: true });
     const emailService = getEmailService();
 
-    await emailService.sendEmailUntracked({
-      to: [email],
-      subject: "Corretor Studio - Você foi adicionado a um novo time",
-      html: buildAddedToTeamEmail({ userName, loginUrl: `${appUrl}/sign-in` }),
-    });
+    await emailService.sendEmailWithProfileTracking(
+      {
+        to: [email],
+        subject: "Corretor Studio - Você foi adicionado a um novo time",
+        html: buildAddedToTeamEmail({ userName, loginUrl: `${appUrl}/sign-in` }),
+      },
+      { category: "access_invite", sourceType: "pending_action_added_to_team" }
+    );
   }
 
   private async sendInviteForCreatedUser(

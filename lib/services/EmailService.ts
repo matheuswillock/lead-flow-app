@@ -580,6 +580,44 @@ export class EmailService {
     return this.sendEmailDirect(options);
   }
 
+  /**
+   * Envio transacional direcionado a um usuário/cliente com registro automático
+   * em BackofficeEmailDispatch (resolvendo profileId por e-mail quando omitido)
+   * e snapshot do conteúdo para exibição no Backoffice.
+   */
+  async sendEmailWithProfileTracking(
+    options: UntrackedEmailOptions,
+    meta: {
+      category: BackofficeEmailDispatchCategory;
+      sourceType?: string;
+      sourceId?: string;
+      profileId?: string;
+    }
+  ) {
+    const result = await this.sendEmailDirect(options);
+    const resendEmailId =
+      result.success && result.data && typeof result.data === "object"
+        ? ((result.data as { data?: { id?: string } }).data?.id ?? null)
+        : null;
+
+    await logResendDispatchesForRecipients({
+      recipients: options.to,
+      subject: options.subject,
+      category: meta.category,
+      htmlContent: options.html ?? null,
+      textContent: options.text ?? null,
+      sourceType: meta.sourceType,
+      sourceId: meta.sourceId,
+      resendEmailId,
+      errorMessage: result.success ? null : (result.error ?? "Falha ao enviar e-mail"),
+      profileId: meta.profileId,
+    }).catch((err) => {
+      console.error("[EmailService][sendEmailWithProfileTracking] Falha ao registrar dispatch:", err);
+    });
+
+    return result;
+  }
+
   private async sendEmailWithTeamTrackingPerRecipient(options: TrackedEmailOptions) {
     const recipients = options.to.filter(Boolean);
     const tracking = options.tracking;
@@ -827,6 +865,8 @@ export class EmailService {
         provider: "resend",
         category: dispatch.category,
         subject: options.subject,
+        htmlContent: options.html ?? null,
+        textContent: options.text ?? null,
         sourceType: dispatch.sourceType,
         sourceId: dispatch.sourceId,
       });
@@ -1111,11 +1151,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: 'Corretor Studio — Assinatura confirmada',
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: 'Corretor Studio — Assinatura confirmada',
+        html,
+      },
+      { category: "subscription_notification", sourceType: "subscription_confirmation" }
+    );
   }
 
   /**
@@ -1190,12 +1233,15 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject,
-      html,
-      idempotencyKey: data.idempotencyKey,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject,
+        html,
+        idempotencyKey: data.idempotencyKey,
+      },
+      { category: "delinquency_reminder", sourceType: "delinquency_reminder" }
+    );
   }
 
   /**
@@ -1260,11 +1306,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject,
+        html,
+      },
+      { category: "delinquency_reminder", sourceType: "renewal_link" }
+    );
   }
 
   async sendAdhesionCompletedEmail(data: AdhesionCompletedEmailData) {
@@ -1380,8 +1429,19 @@ export class EmailService {
         recipients: [data.userEmail],
         subject,
         category: "adhesion_invite",
+        htmlContent: html,
         sourceType: "backoffice_adhesion",
         sourceId: data.adhesionId,
+        resendEmailId,
+        errorMessage: result.success ? null : result.error,
+      })
+    } else {
+      await logResendDispatchesForRecipients({
+        recipients: [data.userEmail],
+        subject,
+        category: "adhesion_notification",
+        htmlContent: html,
+        sourceType: "adhesion_completed",
         resendEmailId,
         errorMessage: result.success ? null : result.error,
       })
@@ -1392,11 +1452,12 @@ export class EmailService {
 
   async sendAdhesionPaymentProcessingEmail(data: AdhesionPaymentProcessingEmailData) {
     const safeName = escapeHtml(data.userName)
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Pagamento recebido: estamos concluindo sua adesão",
-      idempotencyKey: `adhesion-payment-processing/${data.adhesionId}`,
-      html: `
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Pagamento recebido: estamos concluindo sua adesão",
+        idempotencyKey: `adhesion-payment-processing/${data.adhesionId}`,
+        html: `
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -1411,7 +1472,9 @@ export class EmailService {
         </body>
         </html>
       `,
-    })
+      },
+      { category: "adhesion_notification", sourceType: "adhesion_payment_processing", sourceId: data.adhesionId }
+    )
   }
 
   // Notificação de novo lead para managers
@@ -1697,11 +1760,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [data.operatorEmail],
-      subject,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.operatorEmail],
+        subject,
+        html,
+      },
+      { category: "operator_invite", sourceType: "operator_invite" }
+    );
   }
 
   async sendPendingAccountUserPaymentEmail(data: PendingAccountUserPaymentEmailData) {
@@ -1800,11 +1866,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: `Pagamento pendente para adicionar ${data.requestedUserName} à conta`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: `Pagamento pendente para adicionar ${data.requestedUserName} à conta`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "pending_account_user_payment" }
+    );
   }
 
   // Email de recuperação de senha
@@ -1921,11 +1990,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [userEmail],
-      subject: "Redefinição de Senha - Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [userEmail],
+        subject: "Redefinição de Senha - Corretor Studio",
+        html,
+      },
+      { category: "access_reset", sourceType: "password_reset" }
+    );
   }
 
   // Email de notificação de remoção de acesso
@@ -2010,11 +2082,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.operatorEmail],
-      subject: "Acesso Removido - Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.operatorEmail],
+        subject: "Acesso Removido - Corretor Studio",
+        html,
+      },
+      { category: "other", sourceType: "operator_access_removed" }
+    );
   }
 
   async sendMeetingInviteEmail(data: MeetingInviteEmailData) {
@@ -2228,11 +2303,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Conta encerrada — Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Conta encerrada — Corretor Studio",
+        html,
+      },
+      { category: "account_deletion", sourceType: "account_deletion_farewell" }
+    );
   }
 
   async sendSubscriptionChangeOrderPaymentEmail(data: SubscriptionChangeOrderPaymentEmailData) {
@@ -2253,11 +2331,14 @@ export class EmailService {
       ],
     });
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: "Alteração de assinatura pendente de pagamento — Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: "Alteração de assinatura pendente de pagamento — Corretor Studio",
+        html,
+      },
+      { category: "subscription_notification", sourceType: "subscription_change_order_payment" }
+    );
   }
 
   async sendAddOnPendingPaymentEmail(data: AddOnPendingPaymentEmailData) {
@@ -2287,11 +2368,14 @@ export class EmailService {
       ],
     });
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: `${data.addonLabel} pendente de pagamento — Corretor Studio`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: `${data.addonLabel} pendente de pagamento — Corretor Studio`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "addon_pending_payment" }
+    );
   }
 
   async sendAddOnConfirmedEmail(data: AddOnConfirmedEmailData) {
@@ -2364,11 +2448,14 @@ export class EmailService {
       recipientsList.push(data.requesterEmail);
     }
 
-    return this.sendEmailUntracked({
-      to: recipientsList,
-      subject: `${data.addonLabel} ativado com sucesso — Corretor Studio`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: recipientsList,
+        subject: `${data.addonLabel} ativado com sucesso — Corretor Studio`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "addon_confirmed" }
+    );
   }
 
   async sendBackofficeAdhesionCheckoutEmail(data: BackofficeAdhesionCheckoutEmailData) {
@@ -2384,13 +2471,16 @@ export class EmailService {
       expiresAtValue: expiresAt,
     })
 
-    await this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Finalize sua adesão no Corretor Studio",
-      html,
-      text: `Olá, ${data.userName}.\n\nSeu link para finalizar a adesão está pronto: ${data.checkoutUrl}\n\nValidade: ${expiresAt}\n`,
-      from: PLATFORM_FROM_HEADER,
-    })
+    await this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Finalize sua adesão no Corretor Studio",
+        html,
+        text: `Olá, ${data.userName}.\n\nSeu link para finalizar a adesão está pronto: ${data.checkoutUrl}\n\nValidade: ${expiresAt}\n`,
+        from: PLATFORM_FROM_HEADER,
+      },
+      { category: "adhesion_invite", sourceType: "backoffice_adhesion_checkout" }
+    )
   }
 
   async sendLeadTransferActivatedEmail(data: LeadTransferActivatedEmailData) {
@@ -2512,11 +2602,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [data.to],
-      subject,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.to],
+        subject,
+        html,
+      },
+      { category: "meeting_invite", sourceType: "meeting_follow_up_digest" }
+    );
   }
 }
 

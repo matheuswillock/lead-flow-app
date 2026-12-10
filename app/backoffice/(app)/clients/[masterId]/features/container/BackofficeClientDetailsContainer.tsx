@@ -69,6 +69,14 @@ import { BackofficeClientEmailsProvider } from "../emails/context/BackofficeClie
 import { BackofficeClientEmailsShell } from "../emails/container/BackofficeClientEmailsShell"
 import type { EmailSection } from "../emails/context/BackofficeClientEmailsTypes"
 import { BackofficeClientPublicFormsPanel } from "../components/BackofficeClientPublicFormsPanel"
+import { BackofficeEmailDispatchesPanel } from "../../../shared/email-dispatches/components/BackofficeEmailDispatchesPanel"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import type {
   BackofficeClientInvoice,
   BackofficeClientPendingAction,
@@ -197,7 +205,7 @@ const EMAIL_SECTIONS: EmailSection[] = [
   "metricas",
 ]
 
-type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "emails" | "forms"
+type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "emails" | "sent-emails" | "forms"
 
 function isClientDetailsTab(value: string | null): value is ClientDetailsTab {
   return (
@@ -205,6 +213,7 @@ function isClientDetailsTab(value: string | null): value is ClientDetailsTab {
     value === "invoices" ||
     value === "pending-actions" ||
     value === "emails" ||
+    value === "sent-emails" ||
     value === "forms"
   )
 }
@@ -287,6 +296,8 @@ export function BackofficeClientDetailsContainer() {
   const [localFilters, setLocalFilters] = useState(filters)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [emailDispatchesMember, setEmailDispatchesMember] =
+    useState<BackofficeClientTeamMember | null>(null)
   const [isTogglingLifetime, setIsTogglingLifetime] = useState(false)
   const [isTogglingMultiskill, setIsTogglingMultiskill] = useState(false)
   const [isTogglingUnlimitedUsers, setIsTogglingUnlimitedUsers] = useState(false)
@@ -896,6 +907,7 @@ export function BackofficeClientDetailsContainer() {
               <TabsTrigger value="invoices">Faturas</TabsTrigger>
               <TabsTrigger value="pending-actions">Ações pendentes</TabsTrigger>
               <TabsTrigger value="emails">E-mails</TabsTrigger>
+              <TabsTrigger value="sent-emails">E-mails enviados</TabsTrigger>
               <TabsTrigger value="forms">Formulários</TabsTrigger>
             </TabsList>
 
@@ -1075,6 +1087,14 @@ export function BackofficeClientDetailsContainer() {
                                           >
                                             <Eye />
                                             Visualizar
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => {
+                                              setEmailDispatchesMember(member)
+                                            }}
+                                          >
+                                            <Mail />
+                                            E-mails enviados
                                           </DropdownMenuItem>
                                           {canManage && (
                                             <DropdownMenuItem
@@ -1639,6 +1659,14 @@ export function BackofficeClientDetailsContainer() {
               </BackofficeClientEmailsProvider>
             </TabsContent>
 
+            <TabsContent value="sent-emails" className="mt-4">
+              <BackofficeEmailDispatchesPanel
+                scope={{ kind: "client", masterId }}
+                enabled={activeSection === "sent-emails"}
+                showRecipientProfile
+              />
+            </TabsContent>
+
             <TabsContent value="forms" className="mt-4">
               <BackofficeClientPublicFormsPanel
                 masterId={masterId}
@@ -1823,8 +1851,38 @@ export function BackofficeClientDetailsContainer() {
           member={selectedMember}
           accountMasterId={details.id}
           service={service}
+          onOpenEmailDispatches={(member) => {
+            setMemberSheetOpen(false)
+            setEmailDispatchesMember(member)
+          }}
         />
       ) : null}
+
+      <Dialog
+        open={Boolean(emailDispatchesMember)}
+        onOpenChange={(open) => (!open ? setEmailDispatchesMember(null) : null)}
+      >
+        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-6xl">
+          <DialogHeader>
+            <DialogTitle>E-mails enviados</DialogTitle>
+            <DialogDescription>
+              {emailDispatchesMember
+                ? `Histórico de e-mails enviados para ${emailDispatchesMember.fullName || emailDispatchesMember.email}.`
+                : "Histórico de e-mails enviados para o usuário."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-1 flex-col overflow-y-auto py-2">
+            <BackofficeEmailDispatchesPanel
+              scope={
+                emailDispatchesMember
+                  ? { kind: "profile", profileId: emailDispatchesMember.id }
+                  : null
+              }
+              enabled={Boolean(emailDispatchesMember)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <BackofficeMemberEditDialog
         open={memberEditOpen}

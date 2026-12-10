@@ -2403,19 +2403,25 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           }),
         })
 
-        await emailService.sendEmailUntracked({
-          to: [email],
-          subject: "Corretor Studio - Você foi adicionado a um novo time",
-          html: buildAddedToTeamEmail({ userName: existingDisplayName, loginUrl: `${appUrl}/sign-in` }),
-        }).catch((err: unknown) => {
+        await emailService.sendEmailWithProfileTracking(
+          {
+            to: [email],
+            subject: "Corretor Studio - Você foi adicionado a um novo time",
+            html: buildAddedToTeamEmail({ userName: existingDisplayName, loginUrl: `${appUrl}/sign-in` }),
+          },
+          { category: "access_invite", sourceType: "backoffice_added_to_team", profileId: existingProfile.id }
+        ).catch((err: unknown) => {
           console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao usuário existente:", err)
         })
 
-        await emailService.sendEmailUntracked({
-          to: [master.email],
-          subject: "Corretor Studio - Novo usuário adicionado",
-          html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: existingDisplayName, userEmail: email, roleLabel }),
-        }).catch((err: unknown) => {
+        await emailService.sendEmailWithProfileTracking(
+          {
+            to: [master.email],
+            subject: "Corretor Studio - Novo usuário adicionado",
+            html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: existingDisplayName, userEmail: email, roleLabel }),
+          },
+          { category: "other", sourceType: "backoffice_master_member_added", profileId: masterProfileId }
+        ).catch((err: unknown) => {
           console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao master:", err)
         })
 
@@ -2551,11 +2557,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         inviteUrl: inviteLink,
       })
 
-      await emailService.sendEmailUntracked({
-        to: [master.email],
-        subject: "Corretor Studio - Novo usuário adicionado",
-        html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: trimmedName, userEmail: email, roleLabel }),
-      }).catch((err: unknown) => {
+      await emailService.sendEmailWithProfileTracking(
+        {
+          to: [master.email],
+          subject: "Corretor Studio - Novo usuário adicionado",
+          html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: trimmedName, userEmail: email, roleLabel }),
+        },
+        { category: "other", sourceType: "backoffice_master_member_added", profileId: masterProfileId }
+      ).catch((err: unknown) => {
         console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao master:", err)
       })
 
@@ -2625,11 +2634,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       const appUrl = getAppUrl({ removeTrailingSlash: true })
       const masterName = master.fullName ?? master.email
 
-      await emailService.sendEmailUntracked({
-        to: [master.email],
-        subject: "Corretor Studio - Você foi adicionado a um novo time",
-        html: buildAddedToTeamEmail({ userName: masterName, loginUrl: `${appUrl}/sign-in` }),
-      }).catch((err: unknown) => {
+      await emailService.sendEmailWithProfileTracking(
+        {
+          to: [master.email],
+          subject: "Corretor Studio - Você foi adicionado a um novo time",
+          html: buildAddedToTeamEmail({ userName: masterName, loginUrl: `${appUrl}/sign-in` }),
+        },
+        { category: "access_invite", sourceType: "backoffice_master_added_to_team", profileId: masterProfileId, sourceId: teamId }
+      ).catch((err: unknown) => {
         console.error("[BackofficePlatformUsersUseCase][addMasterUserToTeam] Erro ao enviar e-mail:", err)
       })
 

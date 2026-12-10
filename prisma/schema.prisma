@@ -514,6 +514,11 @@ enum BackofficeEmailDispatchCategory {
   welcome
   operator_invite
   meeting_invite
+  subscription_notification
+  delinquency_reminder
+  adhesion_notification
+  account_deletion
+  lead_notification
   other
 
   @@map("backoffice_email_dispatch_category")
@@ -2432,6 +2437,9 @@ model BackofficeEmailDispatch {
   provider       BackofficeEmailDispatchProvider
   category       BackofficeEmailDispatchCategory
   subject        String                          @db.Text
+  htmlContent    String?                         @map("htmlContent") @db.Text
+  textContent    String?                         @map("textContent") @db.Text
+  templateName   String?                         @map("templateName") @db.Text
   status         BackofficeEmailDispatchStatus   @default(queued)
   resendEmailId  String?                         @unique @map("resendEmailId") @db.Text
   sourceType     String?                         @map("sourceType") @db.Text
@@ -2710,6 +2718,7 @@ model BackofficeEmailLog {
 
   @@index([campaignId, dispatchId], map: "backoffice_email_logs_campaign_dispatch_idx")
   @@index([contactId], map: "backoffice_email_logs_contact_id_idx")
+  @@index([recipientEmail], map: "backoffice_email_logs_recipient_email_idx")
   @@map("backoffice_email_logs")
 }
 

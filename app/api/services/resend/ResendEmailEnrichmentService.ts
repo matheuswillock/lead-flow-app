@@ -11,6 +11,16 @@ export type ResendEmailMetadata = {
   tags?: ResendTrackingTagsInput
 }
 
+export interface ResendEmailContent {
+  subject: string | null
+  html: string | null
+  text: string | null
+}
+
+export interface IResendEmailContentFetcher {
+  fetchEmailContent(resendEmailId: string): Promise<ResendEmailContent | null>
+}
+
 export interface IResendEmailEnrichmentService {
   fetchEmailMetadata(resendEmailId: string): Promise<ResendEmailMetadata | null>
   createOrphanTeamEmailLogFromResendEmail(
@@ -24,10 +34,32 @@ export type ResendEmailMetadataResult =
   | { ok: true; metadata: ResendEmailMetadata }
   | { ok: false; rateLimited: boolean }
 
-export class ResendEmailEnrichmentService implements IResendEmailEnrichmentService {
+export class ResendEmailEnrichmentService
+  implements IResendEmailEnrichmentService, IResendEmailContentFetcher
+{
   async fetchEmailMetadata(resendEmailId: string): Promise<ResendEmailMetadata | null> {
     const result = await this.fetchEmailMetadataDetailed(resendEmailId)
     return result.ok ? result.metadata : null
+  }
+
+  async fetchEmailContent(resendEmailId: string): Promise<ResendEmailContent | null> {
+    try {
+      const resend = assertResend()
+      const { data, error } = await resend.emails.get(resendEmailId)
+      if (error || !data) {
+        console.error("[ResendEmailEnrichmentService][fetchEmailContent] Falha ao buscar conteúdo:", error)
+        return null
+      }
+
+      return {
+        subject: data.subject ?? null,
+        html: data.html ?? null,
+        text: data.text ?? null,
+      }
+    } catch (error) {
+      console.error("[ResendEmailEnrichmentService][fetchEmailContent] Erro inesperado:", error)
+      return null
+    }
   }
 
   async fetchEmailMetadataDetailed(resendEmailId: string): Promise<ResendEmailMetadataResult> {
