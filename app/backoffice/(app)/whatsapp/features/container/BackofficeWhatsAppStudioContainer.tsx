@@ -90,7 +90,7 @@ export function BackofficeWhatsAppStudioContainer() {
               <KeyRound className="h-3.5 w-3.5" />O token nunca é reexibido em texto puro após salvo.
             </span>
 
-            <SmoothButton type="submit" disabled={isSaving || isLoading}>
+            <SmoothButton type="submit" disabled={isSaving || isLoading} className="min-h-11">
               {isSaving ? "Salvando..." : "Salvar configuração"}
             </SmoothButton>
           </div>
