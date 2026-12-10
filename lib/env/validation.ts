@@ -251,6 +251,14 @@ export const envSchema = z.object({
   // WhatsApp Studio (D-API)
   DAPI_API_KEY: z.string().optional().describe('D-API secret API key for WhatsApp Studio'),
   DAPI_BASE_URL: urlSchema.optional().describe('D-API base URL (default: https://api.d-api.cloud)'),
+  DAPI_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .describe('D-API webhook HMAC secret (whsec_...); when set, X-DAPI-Signature is required'),
+  DAPI_WEBHOOK_SECRET_PREVIOUS: z
+    .string()
+    .optional()
+    .describe('Previous D-API webhook HMAC secret, accepted only during rotation'),
 });
 
 // Infer the type from the schema

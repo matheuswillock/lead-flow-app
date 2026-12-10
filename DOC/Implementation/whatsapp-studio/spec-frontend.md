@@ -60,8 +60,8 @@ Card na pagina Assinatura (/{supabaseId}/subscription):
 ```
 
 - **Estados:** Fora do grupo Beta (oculto), no grupo Beta sem add-on (paywall na página + card na Assinatura), com add-on ativo e sem conexão (CTA de QR), com add-on ativo e conectado.
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe e criação de briefing `screen-design-gate`.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -139,8 +139,8 @@ Lista:                          Conversa aberta (com lead):
 ```
 
 - **Estados:** Loading (skeleton), WhatsApp do time não conectado (empty state com CTA para Master/Manager configurar ou aviso para membro comum pedir ao Master), lista de conversas vazia, conversa selecionada, erro de envio com retry.
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe e criação de briefing `screen-design-gate`.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -175,8 +175,8 @@ Lista:                          Conversa aberta (com lead):
 ```
 
 - **Estados:** Seleção por Lead, digitação manual de telefone, validação de número inválido, loading de criação.
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -207,8 +207,8 @@ Lista:                          Conversa aberta (com lead):
 ```
 
 - **Estados:** Lista carregando, nenhum lead encontrado, salvando vínculo.
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -252,8 +252,8 @@ Lista:                          Conversa aberta (com lead):
 ```
 
 - **Estados:** Visão gestor vs visão operator, salvando atribuição, erro de permissão (`403`).
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -293,8 +293,8 @@ Lista:                          Conversa aberta (com lead):
 ```
 
 - **Estados:** Sem add-on (paywall), desconectado, gerando QR, aguardando leitura do QR, `qrcode_timeout`, conectado (ativo/pausado), `logged_out` (precisa reconectar).
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe e criação de briefing `screen-design-gate`.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -325,8 +325,8 @@ Dentro do modal de Usuario (UserFormDialog — Gerenciar Usuarios):
 ```
 
 - **Estados:** Oculto para não-Master ou não-Manager, ativo/inativo conforme `canManageTeamWhatsApp`.
-- **Estado de implementação:** Não iniciado.
-- **Pendências:** Aprovação do wireframe.
+- **Estado de implementação:** Implementado; sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).
 
 ---
 
@@ -364,5 +364,5 @@ Bloco WhatsApp Studio dentro do Card do Lead:
 ```
 
 - **Estados:** Carregando, sem add-on/sem conexão, sem telefone no lead, sem conversa prévia, com conversa prévia.
-- **Estado de implementação:** Não iniciado (substitui o `LeadWhatsAppCard` legado).
-- **Pendências:** Aprovação do wireframe.
+- **Estado de implementação:** Implementado (substitui o `LeadWhatsAppCard` legado); sem inspeção visual renderizada.
+- **Pendências:** inspeção visual com `impeccable` e `browser-harness` (não executada).

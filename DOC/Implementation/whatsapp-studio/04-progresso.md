@@ -45,9 +45,10 @@
 
 ## Pendências que bloqueiam
 
-- Aprovação dos wireframes de baixa fidelidade em [spec-frontend.md](./spec-frontend.md) pelo responsável do produto.
-- Definição dos pontos em aberto listados em [spec-backend.md](./spec-backend.md#pendências) (tratamento de grupos, retenção de mídia recebida, estratégia de atualização em tempo real e destino de `SendWhatsAppMessageExecutor`).
-- Briefings `screen-design-gate` em `DOC/Implementation/whatsapp-studio/design/` antes da implementação de JSX.
+- Resultado verde do E2E (shard 3/4) e do Quality Gate no CI do PR #1525.
+- Inspeção visual das telas com `impeccable` e `browser-harness` (não executada).
+- Validação com a D-API real (número de teste): payloads de `messages.sent` e `message.*`, arquivamento de mídia pela fila e assinatura HMAC com o segredo da conta.
+- Ligar `DAPI_WEBHOOK_SECRET` no ambiente antes de ativar a assinatura no painel da D-API.
 
 ## Gates raiz
 
@@ -84,3 +85,6 @@
   - `externalMessageId` normalizado para maiúsculas na gravação, na deduplicação e nos status (`lib/whatsapp-studio/message-id.ts`).
   - Cabeçalho deste documento sincronizado com o registro (B4 e F1–F4 estavam "Não iniciado").
   - Pendentes: HMAC na rota, validação com payloads reais, E2E 3/4 e Quality Gate do CI, inspeção visual.
+- **2026-12-10 — HMAC do webhook e sincronização dos docs:**
+  - Implementada a validação de `X-DAPI-Signature` na rota do webhook (`lib/whatsapp-studio/webhook-signature.ts`, `DAPI_WEBHOOK_SECRET` e `DAPI_WEBHOOK_SECRET_PREVIOUS` em `lib/env/validation.ts`), com testes. Desligada enquanto a variável não estiver definida.
+  - `README.md`, `spec-frontend.md` e a tabela de testes do `spec-backend.md` sincronizados com o código; decisões R13 (polling), R14 (executor desativado) e R15 (grupos fora de escopo) registradas.

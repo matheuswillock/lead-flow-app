@@ -86,8 +86,8 @@ Antes de criar os novos artefatos, remover integralmente o módulo legado basead
   - A assinatura HMAC (`X-DAPI-Signature`, HMAC-SHA256 do corpo bruto) e headers próprios da D-API são opcionais e configurados **por conta** (painel D-API, Integrações > Webhooks), não por sessão. Hoje a segurança implementada é:
     1. Token secreto aleatório por conexão (`webhookToken`, 32+ bytes hex) embutido na URL: `POST /api/webhooks/whatsapp/dapi/[webhookToken]`.
     2. Validação estrita de que `payload.sessionId === connection.sessionId`.
-    - **Decisão (a implementar):** ligar a assinatura HMAC na conta D-API. O segredo (inclui o prefixo `whsec_`, exibido uma única vez) fica na configuração do Backoffice, nunca em texto puro para o navegador.
-    - **Validação na rota:** ler o corpo bruto (`await request.text()`, antes de `JSON.parse`), calcular HMAC-SHA256 com o segredo e comparar em tempo constante (`crypto.timingSafeEqual`) com o header `X-DAPI-Signature` (hex). Responder `401` em caso de divergência. Aceitar segredo atual e anterior durante a rotação. Como a assinatura vale para todas as conexões da conta, ela complementa o `webhookToken` e o `sessionId`, não os substitui.
+    - **Implementado:** a assinatura HMAC é validada na rota. O segredo (`whsec_...`, inclui o prefixo, exibido uma única vez no painel da D-API) fica na variável de ambiente `DAPI_WEBHOOK_SECRET`; durante a rotação, o segredo antigo vai em `DAPI_WEBHOOK_SECRET_PREVIOUS`. Se `DAPI_WEBHOOK_SECRET` não estiver definida, a validação fica desligada (a assinatura é opcional na D-API e liga por conta). Para ligar: gerar o segredo no painel (Integrações > Webhooks > Assinar os webhooks), definir a variável no ambiente e só então ativar a opção no painel.
+    - **Validação na rota:** `POST /api/webhooks/whatsapp/dapi/[webhookToken]` lê o corpo bruto (`request.text()`, antes de `JSON.parse`), calcula HMAC-SHA256 e compara em tempo constante com `X-DAPI-Signature` (`lib/whatsapp-studio/webhook-signature.ts`), aceitando segredo atual e anterior. Divergência ou ausência do header com segredo configurado responde `401`. A assinatura vale para todas as conexões da conta e complementa o `webhookToken` e o `sessionId`, não os substitui.
     - **User-Agent:** o valor real é `Deliverify-WhatsApp-API/1.0` (a SPEC citava `Deliverify-Webhook/1.0`, incorreto). A "auditoria por User-Agent" que a R9 descrevia nunca foi implementada e foi removida do escopo, pois o header é facilmente forjável e não substitui a assinatura.
   - `message.delivered` / `message.read` trazem o id em `data.message_id` (não `data.id`).
   - O endpoint responde `200 OK` rapidamente (a D-API aplica timeout de 30s e até 7 retentativas com backoff exponencial de 5s a 160s; `404`/`410` encerram retries permanentemente).
@@ -266,17 +266,19 @@ model WhatsAppStudioMessage {
 
 | Teste | Escopo | Estado |
 | --- | --- | --- |
-| Testes unitários de `DApiWhatsAppProvider` | Headers `Authorization`, criação de sessão (`ignoreGroups`, `ignoreStatus`, `webhookConfig`), envio de texto/mídia e tratamento de erros de avatar (`NO_PROFILE_PICTURE`, `429`) | Não iniciado |
-| Testes unitários de permissões e delegação | Add-on/Beta, Master vs Manager com/sem `canManageTeamWhatsApp`, Operator vs Manager/Backoffice/Master na atribuição e filtro estrito de visibilidade | Não iniciado |
-| Testes unitários de webhook D-API | Validação `webhookToken` + `sessionId`, idempotência por `externalMessageId`, `messages.received` (`fromMe: true/false`), `messages.sent`, `message.delivered`, `message.read`, `connection.qrcode` e `connection.status` | Não iniciado |
-| Testes unitários de vínculo com Lead e Avatar | Busca de avatar ao atrelar lead, herança de SDR/Closer sem sobrescrever dono existente, criação por `leadId` e por `phone` | Não iniciado |
-| Testes de integração / E2E | Fluxo completo de conexão QR (mock D-API), chat simples, atribuição SDR/Closer, atrelar lead e abertura pelo card do lead | Não iniciado |
+| Testes unitários de `DApiWhatsAppProvider` | Headers `Authorization`, criação de sessão (`ignoreGroups`, `ignoreStatus`, `webhookConfig`), envio de texto/mídia e tratamento de erros de avatar (`NO_PROFILE_PICTURE`, `429`) | Implementado |
+| Testes unitários de permissões e delegação | Add-on/Beta, Master vs Manager com/sem `canManageTeamWhatsApp`, Operator vs Manager/Backoffice/Master na atribuição e filtro estrito de visibilidade | Implementado |
+| Testes unitários de webhook D-API | Validação `webhookToken` + `sessionId`, idempotência por `externalMessageId`, `messages.received` (`fromMe: true/false`), `messages.sent`, `message.delivered`, `message.read`, `connection.qrcode` e `connection.status` | Implementado |
+| Testes unitários de vínculo com Lead e Avatar | Busca de avatar ao atrelar lead, herança de SDR/Closer sem sobrescrever dono existente, criação por `leadId` e por `phone` | Implementado |
+| Testes unitários de assinatura HMAC, arquivamento de mídia e normalização de id | Validação de `X-DAPI-Signature` com rotação, SSRF, limite de tamanho, escopo da URL assinada e id em caixa diferente | Implementado |
+| Testes de integração / E2E | Fluxo completo de conexão QR (mock D-API), chat simples, atribuição SDR/Closer, atrelar lead e abertura pelo card do lead | Parcial: specs em `e2e/specs/**/whatsapp*` existem; execução e resultado no CI ainda pendentes |
 
 ---
 
 ## Pendências
 
-- Validar em ambiente real (número de teste) o formato dos payloads de `messages.sent` e `message.*`, e o arquivamento de mídia com arquivos reais.
+- Validar em ambiente real (número de teste) o formato dos payloads de `messages.sent` e `message.*`, o arquivamento de mídia pela fila e a assinatura HMAC com o segredo real da conta.
+- Inspeção visual das telas (`impeccable` e `browser-harness`) e resultado verde do E2E no CI.
 
 ## Decisões resolvidas
 
@@ -288,3 +290,6 @@ model WhatsAppStudioMessage {
 - **Deduplicação por id (R12):** a D-API pode devolver o `id` em caixa diferente entre o retorno do envio e o webhook `messages.sent`. Todo `externalMessageId` é normalizado para maiúsculas (`lib/whatsapp-studio/message-id.ts`) ao gravar, ao deduplicar e ao atualizar status. Mensagens gravadas antes dessa mudança com caixa mista não são migradas (fase Beta, volume baixo).
 - Confirmar estratégia de atualização em tempo real no frontend: polling curto (ex.: 4s com conversa aberta) ou Supabase Realtime na tabela `WhatsAppStudioMessage`.
 - Confirmar destino de `SendWhatsAppMessageExecutor` (`app/api/services/teamAutomation/executors/SendWhatsAppMessageExecutor.ts`): adaptar para `DApiWhatsAppProvider` ou desabilitar explicitamente na Fase 0.
+- **Atualização em tempo real (R13):** polling curto no frontend (`setInterval` em `WhatsAppStudioHook.ts` e `useWhatsAppUnreadCount.ts`). Supabase Realtime fica como evolução se o volume justificar.
+- **`SendWhatsAppMessageExecutor` (R14):** desativado de forma explícita; devolve `skipped` com a mensagem "WhatsApp em migração para WhatsApp Studio (D-API)". Integrar a automação ao novo módulo fica fora desta entrega.
+- **Grupos (R15):** fora de escopo. A sessão é criada com `ignoreGroups: true` e o webhook descarta eventos com `is_group: true`.

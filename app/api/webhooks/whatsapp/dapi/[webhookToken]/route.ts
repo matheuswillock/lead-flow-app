@@ -5,6 +5,15 @@ import {
 } from "@/app/api/useCases/whatsappStudio/ProcessDApiWebhookUseCase"
 import { Output } from "@/lib/output"
 import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted"
+import { isValidDApiWebhookSignature } from "@/lib/whatsapp-studio/webhook-signature"
+
+function parseJsonBody(rawBody: string): DApiWebhookPayload | null {
+  try {
+    return JSON.parse(rawBody) as DApiWebhookPayload
+  } catch {
+    return null
+  }
+}
 
 export async function POST(
   request: NextRequest,
@@ -12,7 +21,17 @@ export async function POST(
 ) {
   try {
     const { webhookToken } = await params
-    const payload = (await request.json().catch(() => null)) as DApiWebhookPayload | null
+
+    // A assinatura é do corpo exatamente como chegou: ler como texto antes de interpretar o JSON.
+    const rawBody = await request.text()
+    if (!isValidDApiWebhookSignature(rawBody, request.headers.get("x-dapi-signature"))) {
+      return NextResponse.json(
+        new Output(false, [], ["Assinatura inválida"], null),
+        { status: 401 },
+      )
+    }
+
+    const payload = parseJsonBody(rawBody)
 
     if (!payload || typeof payload !== "object") {
       return NextResponse.json(

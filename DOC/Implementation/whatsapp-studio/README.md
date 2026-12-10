@@ -17,11 +17,15 @@ Documentação da nova integração de WhatsApp do Corretor Studio utilizando a 
 | Tela ou capacidade | Backend | Frontend | Integração funcional |
 | --- | --- | --- | --- |
 | Remoção da implementação legada (`OpenWaWhatsAppProvider` e derivados) | Implementado | Implementado | Implementado |
-| Controle de acesso (add-on pago, Beta e delegação `canManageTeamWhatsApp`) | Implementado | Não iniciado | Parcial |
-| Navegação lateral (`WhatsApp Studio [Beta]`) e paywall | Não iniciado | Não iniciado | Não iniciado |
-| Conexão QR Code D-API e configurações do time | Implementado | Não iniciado | Parcial |
+| Controle de acesso (add-on pago, Beta e delegação `canManageTeamWhatsApp`) | Implementado | Implementado | Parcial |
+| Navegação lateral (`WhatsApp Studio [Beta]`) e paywall | Implementado | Implementado | Parcial |
+| Conexão QR Code D-API e configurações do time | Implementado | Implementado | Parcial |
 | Webhook D-API (conexão, mensagens e status com idempotência) | Implementado | — | Implementado |
-| Inbox simples (texto e mídia básica) | Não iniciado | Não iniciado | Não iniciado |
-| Modal "Nova conversa" (por Lead ou número) | Não iniciado | Não iniciado | Não iniciado |
-| Vínculo com Lead (badge em tela + modal "Atrelar lead") | Não iniciado | Não iniciado | Não iniciado |
-| Ação no Card do Lead (`LeadDialog` -> WhatsApp Studio) | Não iniciado | Não iniciado | Não iniciado |
+| Inbox simples (texto e mídia básica) | Implementado | Implementado | Parcial |
+| Modal "Nova conversa" (por Lead ou número) | Implementado | Implementado | Parcial |
+| Vínculo com Lead (badge em tela + modal "Atrelar lead") | Implementado | Implementado | Parcial |
+| Ação no Card do Lead (`LeadDialog` -> WhatsApp Studio) | Implementado | Implementado | Parcial |
+| Arquivamento de mídia recebida (fila + bucket privado) | Implementado | — | Parcial |
+| Validação HMAC do webhook (`X-DAPI-Signature`) | Implementado | — | Parcial |
+
+**Integração funcional "Parcial":** os fluxos têm testes unitários e specs E2E, mas ainda não foram exercitados contra a D-API real com um número de teste nem inspecionados visualmente.

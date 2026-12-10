@@ -1,0 +1,40 @@
+import { createHmac } from "node:crypto"
+import { describe, expect, it } from "bun:test"
+import { isValidDApiWebhookSignature, resolveDApiWebhookSecrets } from "./webhook-signature"
+
+const body = JSON.stringify({ event: "messages.received", sessionId: "team-1" })
+const secret = "whsec_abc123"
+const sign = (value: string, key = secret) => createHmac("sha256", key).update(value).digest("hex")
+
+describe("isValidDApiWebhookSignature", () => {
+  it("aceita assinatura correta sobre o corpo bruto", () => {
+    expect(isValidDApiWebhookSignature(body, sign(body), [secret])).toBe(true)
+    expect(isValidDApiWebhookSignature(body, sign(body).toUpperCase(), [secret])).toBe(true)
+  })
+
+  it("recusa assinatura errada, ausente, malformada ou de corpo alterado", () => {
+    expect(isValidDApiWebhookSignature(body, sign(body, "outro"), [secret])).toBe(false)
+    expect(isValidDApiWebhookSignature(body, null, [secret])).toBe(false)
+    expect(isValidDApiWebhookSignature(body, "nao-e-hex", [secret])).toBe(false)
+    expect(isValidDApiWebhookSignature(body, "abc", [secret])).toBe(false)
+    expect(isValidDApiWebhookSignature(`${body} `, sign(body), [secret])).toBe(false)
+  })
+
+  it("aceita o segredo anterior durante a rotação", () => {
+    const previous = "whsec_antigo"
+    expect(isValidDApiWebhookSignature(body, sign(body, previous), [secret, previous])).toBe(true)
+  })
+
+  it("sem segredo configurado a validação fica desligada", () => {
+    expect(isValidDApiWebhookSignature(body, null, [])).toBe(true)
+  })
+})
+
+describe("resolveDApiWebhookSecrets", () => {
+  it("lê atual e anterior, ignorando vazios", () => {
+    expect(
+      resolveDApiWebhookSecrets({ DAPI_WEBHOOK_SECRET: " whsec_a ", DAPI_WEBHOOK_SECRET_PREVIOUS: "  " }),
+    ).toEqual(["whsec_a"])
+    expect(resolveDApiWebhookSecrets({})).toEqual([])
+  })
+})
