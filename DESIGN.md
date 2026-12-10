@@ -624,7 +624,7 @@ Source: `UI-Kit.html`, section "Etapas do pipeline" (`stage-grid`). One hue per 
 
 Only the three negative-closing stages (`disqualified`, `opportunityLost`, `operator_denied`) share a hue, on purpose: they mean the same thing (the lead left the funnel) and the badge label tells them apart. Every other stage keeps a distinct hue so a column or badge is never confused with another by color alone; `lib/lead-status.test.ts` enforces this. `dps_agreement` (`#8fb85a`) and `invoicePayment` (`#d47aa8`) were moved off `pricingRequest` and `pending_documents` for that reason; both keep contrast >= 6:1 for the derived badge text in light and dark, and >= 6:1 for `--stage-solid-foreground` on the column header.
 
-Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#b5a8cc`), which have no `LeadStatus` yet.
+Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#7aa5c9`), which have no `LeadStatus` yet.
 
 ---
 
