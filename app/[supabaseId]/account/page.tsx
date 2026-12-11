@@ -3,8 +3,6 @@
 import * as React from "react";
 import type { SignInWithOAuthCredentials } from "@supabase/supabase-js";
 import {
-  Upload,
-  Camera,
   Eye,
   EyeOff,
   Trash2,
@@ -26,7 +24,7 @@ import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { useUpdateAccountForm } from "@/hooks/useForms";
 import { AccountForm } from "@/components/forms/accountForm";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { updateAccountFormData } from "@/lib/validations/validationForms";
 import {
   AlertDialog,
@@ -59,8 +57,8 @@ import { useTimezone } from "@/app/context/TimezoneContext";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { MemberProCountdownBadge } from "./features/components/MemberProCountdownBadge";
 import { API_CLIENT_BASE } from "@/lib/route-map";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { ProfileIconUpload } from "@/components/reui/c-file-upload-2";
 import { WhatsAppVerificationPanel } from "./features/components/WhatsAppVerificationPanel";
 import { getAccountReturnPath } from "./whatsappVerification.client";
 
@@ -103,7 +101,6 @@ export default function AccountProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
   const [isCropDialogOpen, setIsCropDialogOpen] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -249,16 +246,8 @@ export default function AccountProfilePage() {
     return () => { cancelled = true; };
   }, [user?.googleCalendarConnected]);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  function onFilePickerClick() {
-    fileInputRef.current?.click();
-  }
-
-  function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0 || isUploadingIcon) return;
-
-    const file = files[0];
+  function handleSelectedFile(file: File) {
+    if (isUploadingIcon) return;
 
     // Validar tipo de arquivo
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -275,7 +264,6 @@ export default function AccountProfilePage() {
 
     setCropCandidateFile(file);
     setIsCropDialogOpen(true);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleConfirmCroppedIcon(croppedFile: File) {
@@ -316,25 +304,6 @@ export default function AccountProfilePage() {
     } finally {
       setIsUploadingIcon(false);
     }
-  }
-
-  function onDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    handleFiles(e.dataTransfer.files);
-  }
-
-  function onDragOver(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isDragging) setIsDragging(true);
-  }
-
-  function onDragLeave(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
   }
 
   async function onSubmit(data: updateAccountFormData) {
@@ -742,86 +711,29 @@ export default function AccountProfilePage() {
                       }}
                       onConfirm={handleConfirmCroppedIcon}
                     />
-                    <div className="flex items-center gap-6">
-                      <AvatarRoot className="size-24 border border-border">
-                        {avatarPreview ? (
-                          <AvatarImage src={avatarPreview} alt="Pré-visualização do avatar" />
-                        ) : user?.profileIconId ? (
-                          <AvatarImage
-                            src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-icons/${user.profileIconId}`}
-                            alt="Ícone de perfil atual"
-                          />
-                        ) : null}
-                        <AvatarFallback className="bg-muted">
-                          <Camera className="size-7 text-muted-foreground" aria-hidden />
-                          <span className="sr-only">Sem imagem de perfil</span>
-                        </AvatarFallback>
-                      </AvatarRoot>
+                    <div className="flex min-h-72 flex-col items-center justify-center gap-5 text-center">
+                      <ProfileIconUpload
+                        previewUrl={
+                          avatarPreview ??
+                          (user?.profileIconId
+                            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-icons/${user.profileIconId}`
+                            : null)
+                        }
+                        isUploading={isUploadingIcon}
+                        onFileSelect={handleSelectedFile}
+                      />
 
-                      <div className="grow">
-                        <div
-                          onDrop={onDrop}
-                          onDragOver={onDragOver}
-                          onDragLeave={onDragLeave}
-                          role="button"
-                          tabIndex={0}
-                          onClick={onFilePickerClick}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") onFilePickerClick()
-                          }}
-                          className={[
-                            "group flex min-h-24 w-full cursor-pointer items-center gap-4 rounded-xl border border-dashed p-4 transition",
-                            isDragging
-                              ? "border-primary bg-primary/5"
-                              : "border-border hover:border-primary/60 hover:bg-muted/50",
-                            isUploadingIcon ? "pointer-events-none opacity-50" : "",
-                          ].join(" ")}
-                          aria-label="Área para soltar arquivo do ícone de perfil"
+                      {/* Botão para remover ícone */}
+                      {(user?.profileIconId || avatarPreview) && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteIcon}
+                          disabled={isUploadingIcon}
+                          className="text-xs text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
-                          <div className="grid place-items-center rounded-lg bg-muted p-3">
-                            {isUploadingIcon ? (
-                              <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-                            ) : (
-                              <Upload className="h-5 w-5 text-muted-foreground transition group-hover:scale-110" />
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium">
-                              {isUploadingIcon ? "Enviando..." : "Arraste e solte a imagem aqui"}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              PNG, JPG, WebP, GIF até 5MB. Ou
-                              <button
-                                type="button"
-                                className="ml-1 underline decoration-dotted underline-offset-4 hover:text-primary"
-                                disabled={isUploadingIcon}
-                              >
-                                clique para selecionar
-                              </button>
-                            </p>
-                          </div>
-                        </div>
-
-                        <Input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleFiles(e.target.files)}
-                        />
-
-                        {/* Botão para remover ícone */}
-                        {(user?.profileIconId || avatarPreview) && (
-                          <button
-                            type="button"
-                            onClick={handleDeleteIcon}
-                            disabled={isUploadingIcon}
-                            className="mt-2 text-xs text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                          >
-                            {isUploadingIcon ? "Processando..." : "Remover ícone atual"}
-                          </button>
-                        )}
-                      </div>
+                          {isUploadingIcon ? "Processando..." : "Remover ícone atual"}
+                        </button>
+                      )}
                     </div>
                   </section>
 
