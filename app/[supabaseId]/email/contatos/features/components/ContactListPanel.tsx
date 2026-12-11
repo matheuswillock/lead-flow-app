@@ -79,7 +79,7 @@ function ContactListItem({ list }: { list: ContactList }) {
           {list.activeImport ? (
             <ContactImportStatusBadge activeImport={list.activeImport} compact />
           ) : null}
-          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-5 px-1.5">
             {list.totalContacts.toLocaleString("pt-BR")}
           </Badge>
           {!readOnly && !list.isSystemDefault && !list.isBlocklist ? (

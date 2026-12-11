@@ -1480,7 +1480,7 @@ export default function TeamsPage() {
                           <div className="space-y-1">
                             <p className="text-sm font-medium">Transferir time</p>
                             <p className="text-xs text-muted-foreground">
-                              O novo master assumira a cobranca e a gestao deste time.
+                              O novo master assumirá a cobrança e a gestão deste time.
                             </p>
                           </div>
                           <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]">
@@ -1786,13 +1786,13 @@ export default function TeamsPage() {
           <DialogHeader>
             <DialogTitle>
               {confirmAction === "delete"
-                ? "Confirmar delecao do time"
+                ? "Confirmar deleção do time"
                 : "Confirmar transferência do time"}
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "delete"
                 ? "Esta ação é irreversível e remove o time permanentemente."
-                : "Ao transferir, o novo master assumira a cobranca e o gerenciamento do time."}
+                : "Ao transferir, o novo master assumirá a cobrança e o gerenciamento do time."}
             </DialogDescription>
           </DialogHeader>
           {confirmAction === "delete" ? (

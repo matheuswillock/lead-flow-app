@@ -50,7 +50,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { NavUser } from "./nav-user"
 import { useUserContext } from "@/app/context/UserContext"
 import { useTeamContext } from "@/app/context/TeamContext"
@@ -147,10 +147,11 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   const navigationItems: SidebarItem[] = [
     { title: "Dashboard", url: `/${supabaseId}/dashboard`, icon: LayoutDashboard, featureSlug: FEATURE_SLUGS.CRM_DASHBOARD },
     { title: "CRM", url: `/${supabaseId}/crm`, icon: Users, featureSlug: FEATURE_SLUGS.CRM },
-    { title: "Transferências", url: `/${supabaseId}/lead-transfers`, icon: ArrowRightLeft, managerOnly: true, featureSlug: FEATURE_SLUGS.CRM_LEAD_TRANSFERS, requiresTransferRoutes: true },
-    { title: "Calendario", url: `/${supabaseId}/calendar`, icon: CalendarDays, featureSlug: FEATURE_SLUGS.CRM_CALENDAR },
-    { title: "Performance", url: `/${supabaseId}/performance`, icon: BarChart3, sdrCloserOrManager: true, featureSlug: FEATURE_SLUGS.CRM_PERFORMANCE },
+    // Cotar é uma das quatro ações do dia a dia (PRODUCT.md): fica logo abaixo do CRM.
     { title: "Simulador de Planos", url: `/${supabaseId}/pme-simulador`, icon: Calculator, sdrCloserOrManager: true, featureSlug: FEATURE_SLUGS.CRM_SIMULATOR },
+    { title: "Transferências", url: `/${supabaseId}/lead-transfers`, icon: ArrowRightLeft, managerOnly: true, featureSlug: FEATURE_SLUGS.CRM_LEAD_TRANSFERS, requiresTransferRoutes: true },
+    { title: "Calendário", url: `/${supabaseId}/calendar`, icon: CalendarDays, featureSlug: FEATURE_SLUGS.CRM_CALENDAR },
+    { title: "Performance", url: `/${supabaseId}/performance`, icon: BarChart3, sdrCloserOrManager: true, featureSlug: FEATURE_SLUGS.CRM_PERFORMANCE },
     { title: "Carteira", url: `/${supabaseId}/carteira`, icon: Briefcase, managerOnly: true, featureSlug: FEATURE_SLUGS.CRM_WALLET },
     { title: "Comissões", url: `/${supabaseId}/comissoes`, icon: ReceiptText, managerOnly: true, featureSlug: FEATURE_SLUGS.CRM_WALLET },
     { title: "Automações", url: `/${supabaseId}/automations`, icon: Zap, managerOnly: true, featureSlug: FEATURE_SLUGS.CRM_AUTOMATIONS },
@@ -522,7 +523,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                       <span>{item.title}</span>
                                     </span>
                                     {statusBadge && (
-                                      <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none ${statusBadge.className}`}>
+                                      <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium leading-none ${statusBadge.className}`}>
                                         {statusBadge.label}
                                       </span>
                                     )}
@@ -563,7 +564,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                   <span>{item.title}</span>
                                 </span>
                                 {statusBadge && (
-                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none ${statusBadge.className}`}>
+                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium leading-none ${statusBadge.className}`}>
                                     {statusBadge.label}
                                   </span>
                                 )}
@@ -604,7 +605,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                   <span>{item.title}</span>
                                 </span>
                                 {statusBadge && (
-                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none ${statusBadge.className}`}>
+                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium leading-none ${statusBadge.className}`}>
                                     {statusBadge.label}
                                   </span>
                                 )}
@@ -629,7 +630,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                     <span className="flex items-center gap-2">
                       WhatsApp Studio
                       {isWhatsAppCollapsed && unreadMessages > 0 && (
-                        <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[10px] font-semibold leading-none text-destructive-foreground">
+                        <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[11px] font-semibold leading-none text-destructive-foreground">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
                         </span>
                       )}
@@ -652,11 +653,11 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                   <span>{item.title}</span>
                                 </span>
                                 {hasUnread ? (
-                                  <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[10px] font-semibold leading-none text-destructive-foreground">
+                                  <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[11px] font-semibold leading-none text-destructive-foreground">
                                     {(item.unreadCount ?? 0) > 99 ? "99+" : item.unreadCount}
                                   </span>
                                 ) : statusBadge ? (
-                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none ${statusBadge.className}`}>
+                                  <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium leading-none ${statusBadge.className}`}>
                                     {statusBadge.label}
                                   </span>
                                 ) : null}
@@ -690,7 +691,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                 <span>{item.title}</span>
                               </span>
                               {badge && (
-                                <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none ${badge.className}`}>
+                                <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium leading-none ${badge.className}`}>
                                   {badge.label}
                                 </span>
                               )}
@@ -779,12 +780,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                               key={member.profileId}
                               className="flex items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-sidebar-accent/80"
                             >
-                              <Avatar className="h-8 w-8">
+                              <AvatarRoot className="size-8">
                                 <AvatarImage src={member.profileIconUrl ?? undefined} alt={member.name} />
                                 <AvatarFallback className="text-[11px]">
                                   {formatInitials(member.name)}
                                 </AvatarFallback>
-                              </Avatar>
+                              </AvatarRoot>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium">
                                   {member.name}
@@ -806,13 +807,13 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                                     member.functions.map((functionName) => (
                                       <span
                                         key={`${member.profileId}-${functionName}`}
-                                        className="rounded bg-sidebar-accent px-1.5 py-0.5 text-[10px] font-semibold text-sidebar-accent-foreground"
+                                        className="rounded bg-sidebar-accent px-1.5 py-0.5 text-[11px] font-semibold text-sidebar-accent-foreground"
                                       >
                                         {functionName}
                                       </span>
                                     ))
                                   ) : (
-                                    <span className="text-[10px] text-sidebar-foreground/50">Sem função</span>
+                                    <span className="text-xs text-sidebar-foreground/50">Sem função</span>
                                   )}
                                 </div>
                               </div>

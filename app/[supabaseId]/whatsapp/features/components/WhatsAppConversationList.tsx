@@ -1,7 +1,7 @@
 "use client"
 
 import { MessageCircle, Plus, Search, UserCheck } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
   Empty,
@@ -129,14 +129,14 @@ export function WhatsAppConversationList({
                     variant="count"
                     position="top-right"
                   >
-                    <Avatar className="h-10 w-10 shrink-0 border">
+                    <AvatarRoot className="h-10 w-10 shrink-0 border">
                       {conversation.contactAvatarUrl ? (
                         <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
                       ) : null}
                       <AvatarFallback className="text-xs font-semibold">
                         {getInitials(title, conversation.contactPhone)}
                       </AvatarFallback>
-                    </Avatar>
+                    </AvatarRoot>
                   </CountBadge>
 
                   <div className="min-w-0 flex-1">
@@ -155,17 +155,17 @@ export function WhatsAppConversationList({
                       {conversation.lead && statusMeta ? (
                         <Badge
                           variant="outline"
-                          className={cn("h-5 px-1.5 text-[10px] font-medium", statusMeta.className)}
+                          className={cn("h-5 px-1.5 text-[11px] font-medium", statusMeta.className)}
                         >
                           {statusMeta.label}
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="h-5 px-1.5 text-[10px] text-muted-foreground">
+                        <Badge variant="outline" className="h-5 px-1.5 text-[11px] text-muted-foreground">
                           Sem lead
                         </Badge>
                       )}
 
-                      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                         <UserCheck className="h-3 w-3" />
                         {ownerLabel}
                       </span>
