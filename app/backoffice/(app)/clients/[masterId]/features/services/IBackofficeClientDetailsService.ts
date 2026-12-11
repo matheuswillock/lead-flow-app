@@ -3,6 +3,7 @@ import type {
   BackofficeClientInvoiceFilters,
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
+  BackofficeClientAcceptance,
 } from "../context/BackofficeClientDetailsTypes"
 
 export interface BackofficeMutationPendingPayment {
@@ -54,6 +55,8 @@ export interface IBackofficeClientDetailsService {
   ): Promise<BackofficeClientInvoicesResult>
 
   getPendingActionsByMasterId(masterId: string): Promise<BackofficeClientPendingActionsResult>
+
+  getAcceptancesByMasterId(masterId: string): Promise<BackofficeClientAcceptance[]>
 
   cancelPendingAction(
     masterId: string,

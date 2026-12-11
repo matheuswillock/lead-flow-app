@@ -16,6 +16,7 @@ import type {
   BackofficeClientDetails,
   BackofficeClientDetailsFilters,
   BackofficeClientPendingAction,
+  BackofficeClientAcceptance,
   BackofficePagination,
 } from "./BackofficeClientDetailsTypes"
 import { useTimezone } from "@/app/context/TimezoneContext"
@@ -48,7 +49,7 @@ const DEFAULT_INVOICE_FILTERS: BackofficeClientInvoiceFilters = {
   period: "all",
 }
 
-type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "emails" | "sent-emails" | "forms"
+type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "acceptances" | "emails" | "sent-emails" | "forms"
 
 interface BackofficeClientDetailsContextValue {
   masterId: string
@@ -95,7 +96,11 @@ interface BackofficeClientDetailsContextValue {
   }) => Promise<void>
   setInvoicesPage: (page: number) => Promise<void>
   setInvoicesFilters: (filters: Partial<BackofficeClientInvoiceFilters>) => Promise<void>
+  acceptances: BackofficeClientAcceptance[]
+  isAcceptancesLoading: boolean
+  acceptancesError: string | null
   fetchPendingActions: () => Promise<void>
+  fetchAcceptances: () => Promise<void>
   cancelPendingAction: (pendingActionId: string) => Promise<string>
   cancelInvoice: (invoiceId: string) => Promise<string>
   markInvoicePaidExternally: (
@@ -137,6 +142,9 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
     overdue: 0,
   })
   const [pendingActions, setPendingActions] = useState<BackofficeClientPendingAction[]>([])
+  const [acceptances, setAcceptances] = useState<BackofficeClientAcceptance[]>([])
+  const [isAcceptancesLoading, setIsAcceptancesLoading] = useState(false)
+  const [acceptancesError, setAcceptancesError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isTeamsLoading, setIsTeamsLoading] = useState(false)
   const [isInvoicesLoading, setIsInvoicesLoading] = useState(true)
@@ -336,6 +344,20 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
     await loadPendingActions()
   }, [loadPendingActions])
 
+  const fetchAcceptances = useCallback(async () => {
+    setIsAcceptancesLoading(true)
+    setAcceptancesError(null)
+    try {
+      setAcceptances(await service.getAcceptancesByMasterId(masterId))
+    } catch (err) {
+      console.error("[BackofficeClientDetailsContext][acceptances]", err)
+      setAcceptancesError("Erro ao carregar aceites do cliente")
+      setAcceptances([])
+    } finally {
+      setIsAcceptancesLoading(false)
+    }
+  }, [masterId, service])
+
   const cancelPendingAction = useCallback(async (pendingActionId: string) => {
     if (isCancelingPendingAction) {
       throw new Error("Cancelamento já em andamento")
@@ -483,7 +505,11 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
         fetchInvoices,
         setInvoicesPage,
         setInvoicesFilters,
+        acceptances,
+        isAcceptancesLoading,
+        acceptancesError,
         fetchPendingActions,
+        fetchAcceptances,
         cancelPendingAction,
         cancelInvoice,
         markInvoicePaidExternally,

@@ -212,9 +212,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     const payment = await billingGracePaymentRepository.create({
       accountId: account.accountId,
       teamId: account.teamId,
-      // shortcut: profiles.subscriptionId guarda o id do provedor (texto, ex. external-adhesion-*), não a
-      // linha de corretor_studio_profile_subscriptions que a FK exige; nada lê essa coluna. Vincular à linha certa: follow-up.
-      subscriptionId: null,
+      subscriptionId: account.subscriptionId,
       cycle: quote.cycle,
       revokedProfileIds,
       revokedTeamIds,

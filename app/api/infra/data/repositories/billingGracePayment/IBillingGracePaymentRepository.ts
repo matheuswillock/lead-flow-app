@@ -40,6 +40,8 @@ export interface IBillingGracePaymentRepository {
   create(input: CreateBillingGracePaymentInput): Promise<BillingGracePayment>
   findByIdForAccount(id: string, accountId: string): Promise<BillingGracePayment | null>
   findById(id: string): Promise<BillingGracePayment | null>
+  /** Renovações da conta que carregam aceite dos documentos legais (para a aba Aceite do backoffice). */
+  listTermsAcceptancesByAccountId(accountId: string): Promise<Array<Pick<BillingGracePayment, "id" | "termsAcceptedAt" | "termsVersion">>>
   /** A chave de idempotência é do cliente: só vale dentro da conta que a enviou. */
   findByIdempotencyKey(input: { accountId: string; idempotencyKey: string }): Promise<BillingGracePayment | null>
   attachProviderAttempt(input: {
