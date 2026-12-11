@@ -36,7 +36,7 @@ on:
         type: boolean
         default: true
       skip-build-on-github-rebase:
-        description: Pular build em rebases pela UI do GitHub (noreply@github.com)
+        description: Pular build em rebases pela UI do GitHub (noreply@github.com), exceto sincronização com develop/main
         required: false
         type: boolean
         default: true
@@ -209,6 +209,7 @@ jobs:
         (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]')) &&
         (
           inputs.skip-build-on-github-rebase != true ||
+          needs.validate-branch.outputs['sync-from-base'] == 'true' ||
           github.event.head_commit == null ||
           github.event.head_commit.committer.email != 'noreply@github.com'
         )
