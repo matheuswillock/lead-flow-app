@@ -26,11 +26,7 @@ export function createPaymentOwnerSettlement(): PaymentOwnerSettlement {
     },
     renewalNotifier: {
       async notifyPaid(payment) {
-        const { prisma } = await import("@/app/api/infra/data/prisma")
-        const profile = await prisma.profile.findUnique({
-          where: { id: payment.accountId },
-          select: { fullName: true, email: true, phone: true },
-        })
+        const profile = await billingGracePaymentRepository.findAccountBuyer(payment.accountId)
         const { emitPurchaseConfirmedNotification } = await import(
           "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
         )
