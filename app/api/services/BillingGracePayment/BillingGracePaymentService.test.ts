@@ -100,6 +100,16 @@ beforeEach(() => {
   }))
 })
 
+describe("BillingGracePaymentService — referência da assinatura", () => {
+  it("não grava o id de assinatura do provedor na coluna uuid de billing_grace_payments", async () => {
+    findAccountContext.mockResolvedValue({ ...accountA, subscriptionId: "external-adhesion-e86ba238-5f84-47cc-912a-04aebd6692e4" })
+
+    await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-sub-ref", cycle: "monthly" })
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: null }))
+  })
+})
+
 describe("BillingGracePaymentService — aceite dos termos", () => {
   it("grava o carimbo do aceite no registro da renovação PIX e cartão", async () => {
     await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-terms-pix", cycle: "monthly" })
