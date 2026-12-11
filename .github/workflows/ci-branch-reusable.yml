@@ -59,7 +59,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
+      sync-from-base: ${{ steps.sync.outputs['sync-from-base'] }}
     steps:
+      - name: Checkout (histórico completo para detectar sincronização)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
       - name: Check branch prefix
         id: check
         env:
@@ -83,6 +89,46 @@ jobs:
           done
           echo "allowed=false" >> "$GITHUB_OUTPUT"
           echo "::notice::Branch '${ref}' does not match allowed prefixes (${BRANCH_PREFIXES}). Skipping CI."
+
+      # Sincronização = o push só traz merges de develop/main (ou seja, a branch
+      # recebeu as alterações da base). Commits próprios da branch, ou qualquer
+      # merge de outra origem, mantêm o matrix E2E completo.
+      # Só o histórico da linha principal (--first-parent) conta: os commits
+      # trazidos pelo merge (da develop/main) não podem reprovar a detecção.
+      - name: Detect sync from develop/main
+        id: sync
+        env:
+          ALLOWED: ${{ steps.check.outputs.allowed }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          sync=false
+          if [[ "$ALLOWED" == "true" ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --first-parent "${BEFORE}..${GITHUB_SHA}")
+            if [[ -n "$commits" ]]; then
+              sync=true
+              for commit in $commits; do
+                read -ra parents <<< "$(git rev-list --parents -n 1 "$commit")"
+                # parents[0] é o próprio commit; parents[1] é o pai da linha principal.
+                # Sem um segundo pai, é commit próprio da branch: não é sincronização.
+                if (( ${#parents[@]} < 3 )); then
+                  sync=false
+                  break
+                fi
+                for parent in "${parents[@]:2}"; do
+                  if ! git merge-base --is-ancestor "$parent" origin/develop 2>/dev/null \
+                    && ! git merge-base --is-ancestor "$parent" origin/main 2>/dev/null; then
+                    sync=false
+                    break 2
+                  fi
+                done
+              done
+            fi
+          fi
+          echo "sync-from-base=${sync}" >> "$GITHUB_OUTPUT"
+          if [[ "$sync" == "true" ]]; then
+            echo "::notice::Push só sincroniza a branch com develop/main. Matrix E2E ignorado; CI Light, Typecheck e Build rodam normalmente."
+          fi
 
   ci-light:
     name: CI Light (VPS)
@@ -230,11 +276,13 @@ jobs:
   e2e:
     name: E2E (Playwright ${{ matrix.shard }}/4)
     # CI Light e os 4 shards de E2E usam VMs hospedadas independentes em paralelo.
+    # Pushes que só sincronizam a branch com develop/main não rodam o matrix.
     needs: validate-branch
     if: >-
       ${{
         !cancelled() &&
         needs.validate-branch.outputs.allowed == 'true' &&
+        needs.validate-branch.outputs['sync-from-base'] != 'true' &&
         (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]'))
       }}
     runs-on: ubuntu-latest
@@ -343,6 +391,7 @@ jobs:
           CI_LIGHT_GOV_CHECK: ${{ needs.ci-light.outputs['governance-check'] }}
           CI_LIGHT_API_MASKING: ${{ needs.ci-light.outputs['api-masking-check'] }}
           CI_LIGHT_LINT: ${{ needs.ci-light.outputs.lint }}
+          SYNC_FROM_BASE: ${{ needs.validate-branch.outputs['sync-from-base'] }}
         run: |
           set -uo pipefail
           failed=0
@@ -456,7 +505,13 @@ jobs:
           assert_job_check "Typecheck" "$TYPECHECK_RESULT" "$TYPECHECK_CHECK" || failed=1
           # Build é pulado de propósito em rebase pela UI do GitHub.
           assert_job_check "Build" "$BUILD_RESULT" "$BUILD_CHECK" "sim" || failed=1
-          assert_job "E2E (Playwright)" "$E2E_RESULT" || failed=1
+          # E2E pulado de propósito em sincronização com develop/main: não é falha.
+          e2e_skip_ok=nao
+          if [[ "$SYNC_FROM_BASE" == "true" ]]; then
+            e2e_skip_ok=sim
+            echo "::notice::E2E (Playwright) não rodou: o push só sincroniza a branch com develop/main."
+          fi
+          assert_job "E2E (Playwright)" "$E2E_RESULT" "$e2e_skip_ok" || failed=1
 
           exit "$failed"
 
