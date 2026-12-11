@@ -37,6 +37,8 @@ export interface IBillingGracePaymentRepository {
     hasUnlimitedUsers: boolean
     hasPermanentSubscription: boolean
   } & RenewalAccount | null>
+  /** Dados de contato do dono da conta, para avisar a central de vendas. */
+  findAccountBuyer(accountId: string): Promise<{ fullName: string | null; email: string; phone: string | null } | null>
   create(input: CreateBillingGracePaymentInput): Promise<BillingGracePayment>
   findByIdForAccount(id: string, accountId: string): Promise<BillingGracePayment | null>
   findById(id: string): Promise<BillingGracePayment | null>

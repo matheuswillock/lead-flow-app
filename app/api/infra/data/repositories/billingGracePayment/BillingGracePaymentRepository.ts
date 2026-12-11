@@ -12,6 +12,13 @@ import type {
 } from "./IBillingGracePaymentRepository"
 
 export class BillingGracePaymentRepository implements IBillingGracePaymentRepository {
+  findAccountBuyer(accountId: string) {
+    return prisma.profile.findUnique({
+      where: { id: accountId },
+      select: { fullName: true, email: true, phone: true },
+    })
+  }
+
   async findAccountContext(supabaseId: string) {
     const profile = await prisma.profile.findUnique({
       where: { supabaseId },
