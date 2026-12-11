@@ -23,13 +23,13 @@ export function ConversationTagBadges({ tags, className, maxVisible = 2 }: Conve
         <Badge
           key={tag.id}
           variant="outline"
-          className={cn("h-4 px-1.5 text-[10px] font-normal", whatsAppTagBadgeClassName(tag.color))}
+          className={cn("h-4 px-1.5 text-[11px] font-normal", whatsAppTagBadgeClassName(tag.color))}
         >
           {tag.name}
         </Badge>
       ))}
       {hiddenCount > 0 ? (
-        <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
+        <Badge variant="secondary" className="h-4 px-1.5 text-[11px] font-normal">
           +{hiddenCount}
         </Badge>
       ) : null}

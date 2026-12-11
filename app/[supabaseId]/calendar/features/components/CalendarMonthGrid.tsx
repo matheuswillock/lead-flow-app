@@ -129,7 +129,7 @@ export function CalendarMonthGrid({
                         />
                         <span className="truncate">{item.title}</span>
                       </span>
-                      <span className="shrink-0 text-[10px] tabular-nums opacity-75">
+                      <span className="shrink-0 text-[11px] tabular-nums opacity-75">
                         {item.timeLabel}
                       </span>
                     </button>
@@ -164,7 +164,7 @@ export function CalendarMonthGrid({
                     />
                   ))}
                   {dayItems.length > 3 && (
-                    <span className="text-[10px] font-medium text-muted-foreground">
+                    <span className="text-[11px] font-medium text-muted-foreground">
                       +{dayItems.length - 3}
                     </span>
                   )}

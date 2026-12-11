@@ -102,7 +102,7 @@ export function AssignmentControl({ selectedConversation }: AssignmentControlPro
               >
                 <span className="flex-1 truncate">{member.name}</span>
                 {member.id === selectedConversation.assignedProfileId && (
-                  <Badge variant="default" className="h-4 px-1 text-[10px]">atual</Badge>
+                  <Badge variant="default" className="h-4 px-1 text-[11px]">atual</Badge>
                 )}
               </button>
             ))}

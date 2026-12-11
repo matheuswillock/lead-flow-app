@@ -401,7 +401,7 @@ function LeadCardComponent({
                         <Paperclip animateOnHover className="h-4 w-4" />
                         <Badge 
                             variant="secondary" 
-                            className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-[10px]"
+                            className="absolute -top-1 -right-1 h-[18px] min-w-[18px] p-0 flex items-center justify-center text-[11px]"
                         >
                             {attachmentCount}
                         </Badge>

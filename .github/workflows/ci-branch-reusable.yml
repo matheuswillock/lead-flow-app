@@ -144,6 +144,7 @@ jobs:
       governance-sync: ${{ steps.ci-light-checks.outputs['governance-sync'] }}
       governance-check: ${{ steps.ci-light-checks.outputs['governance-check'] }}
       api-masking-check: ${{ steps.ci-light-checks.outputs['api-masking-check'] }}
+      ui-check: ${{ steps.ci-light-checks.outputs['ui-check'] }}
       lint: ${{ steps.ci-light-checks.outputs.lint }}
       passed: ${{ steps.ci-light-checks.outputs.passed }}
       tests-result: ${{ steps.ci-light-checks.outputs['tests-result'] }}
@@ -390,6 +391,7 @@ jobs:
           CI_LIGHT_GOV_SYNC: ${{ needs.ci-light.outputs['governance-sync'] }}
           CI_LIGHT_GOV_CHECK: ${{ needs.ci-light.outputs['governance-check'] }}
           CI_LIGHT_API_MASKING: ${{ needs.ci-light.outputs['api-masking-check'] }}
+          CI_LIGHT_UI_CHECK: ${{ needs.ci-light.outputs['ui-check'] }}
           CI_LIGHT_LINT: ${{ needs.ci-light.outputs.lint }}
           SYNC_FROM_BASE: ${{ needs.validate-branch.outputs['sync-from-base'] }}
         run: |
@@ -447,6 +449,7 @@ jobs:
                 echo "governance:sync=${CI_LIGHT_GOV_SYNC:-<sem resultado>}"
                 echo "governance:check=${CI_LIGHT_GOV_CHECK:-<sem resultado>}"
                 echo "governance:check-api-masking=${CI_LIGHT_API_MASKING:-<sem resultado>}"
+                echo "governance:check-ui=${CI_LIGHT_UI_CHECK:-<sem resultado>}"
                 echo "lint=${CI_LIGHT_LINT:-<sem resultado>}"
               }
               assert_check "Testes unitários" "$CI_LIGHT_TESTS" "success" || failed=1
@@ -580,6 +583,7 @@ jobs:
               governanceSync: '${{ needs.ci-light.outputs['governance-sync'] }}',
               governanceCheck: '${{ needs.ci-light.outputs['governance-check'] }}',
               apiMaskingCheck: '${{ needs.ci-light.outputs['api-masking-check'] }}',
+              uiCheck: '${{ needs.ci-light.outputs['ui-check'] }}',
               lint: '${{ needs.ci-light.outputs.lint }}',
               typecheck: '${{ needs.typecheck.result }}',
               build: '${{ needs.build.result }}',
@@ -605,6 +609,7 @@ jobs:
               body = replaceChecklistLine(body, '`bun run governance:sync`', checks.governanceSync, '`bun run governance:sync`');
               body = replaceChecklistLine(body, '`bun run governance:check`', checks.governanceCheck, '`bun run governance:check`');
               body = replaceChecklistLine(body, '`bun run governance:check-api-masking`', checks.apiMaskingCheck, '`bun run governance:check-api-masking`');
+              body = replaceChecklistLine(body, '`bun run governance:check-ui`', checks.uiCheck, '`bun run governance:check-ui`');
               body = replaceChecklistLine(body, '`bun run typecheck`', checks.typecheck, '`bun run typecheck`');
               body = replaceChecklistLine(body, '`bun run lint`', checks.lint, '`bun run lint`');
               body = replaceChecklistLine(body, 'Manteve adapters sincronizados (`bun run governance:sync`)?', checks.governanceSync, 'Manteve adapters sincronizados (`bun run governance:sync`)?');
