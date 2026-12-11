@@ -63,10 +63,10 @@ function FeatureRow({ feature, parent, isChild }: FeatureRowProps) {
             {ACCESS_MODE_LABEL[feature.accessMode] ?? feature.accessMode}
           </Badge>
           {inheritsAccess && (
-            <span className="text-[10px] text-muted-foreground/60">herdado</span>
+            <span className="text-xs text-muted-foreground/60">herdado</span>
           )}
           {billingLabel && (
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline">
               {billingLabel}
             </Badge>
           )}

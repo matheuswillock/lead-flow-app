@@ -40,7 +40,7 @@ export function registerSimulatorTools(server: McpServer, context: McpAccessCont
       const denied = requireMcpPermission(context, "simulator:read", "read")
       if (denied) return denied
 
-      const output = await simulatorUseCase.simulate({
+      const request = {
         uf: input.uf.toUpperCase(),
         lives: input.lives,
         filters: {
@@ -53,7 +53,8 @@ export function registerSimulatorTools(server: McpServer, context: McpAccessCont
           valorMin: input.valorMin ?? null,
           valorMax: input.valorMax ?? null,
         },
-      })
+      }
+      const output = await simulatorUseCase.simulate(request)
 
       if (!output.isValid || !output.result) {
         return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível simular os planos.")
@@ -67,11 +68,20 @@ export function registerSimulatorTools(server: McpServer, context: McpAccessCont
         facets: unknown
       }
 
+      // Sem planos: pedido inválido vira erro; pedido válido ganha a explicação em `mensagem`.
+      let mensagem: string | undefined
+      if (data.rows.length === 0) {
+        const diagnosis = await simulatorUseCase.diagnoseEmpty(request, data)
+        if (diagnosis.invalid) return mcpErrorResult(diagnosis.message)
+        mensagem = diagnosis.message
+      }
+
       return mcpTextResult({
         totalPlanos: data.rows.length,
         totalVidas: data.totalVidas,
         ocultosPorVidas: data.ocultosPorVidas,
         ocultosPorValor: data.ocultosPorValor,
+        ...(mensagem ? { mensagem } : {}),
         planos: data.rows.slice(0, input.limit),
         facets: data.facets,
       })

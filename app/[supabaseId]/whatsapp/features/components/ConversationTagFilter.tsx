@@ -30,7 +30,7 @@ export function ConversationTagFilter() {
           <Tag data-icon="inline-start" />
           Tags
           {filterTagIds.length > 0 ? (
-            <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[10px]">
+            <Badge variant="secondary" className="h-5 min-w-5 px-1.5">
               {filterTagIds.length}
             </Badge>
           ) : null}

@@ -211,7 +211,7 @@ export default function ScrollArea({
   if (isTouch) {
     return (
       <div
-        aria-roledescription="scroll area"
+        aria-roledescription="área de rolagem"
         className={cn("relative overflow-hidden", className)}
         data-slot="scroll-area"
         role="group"
