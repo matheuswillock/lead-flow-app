@@ -73,7 +73,7 @@ Product UI scale (UI Kit):
 - Body large: Inter `15px`, `400`
 - Body (default UI): Inter `13px`, `400`
 - Caption / metadata: Inter `12px`, `400`, `--muted-foreground`
-- Group label: Inter `10px`, `600`, `letter-spacing: 0.06em`, uppercase
+- Group label: Inter `11px`, `600`, `letter-spacing: 0.06em`, uppercase (11px is the floor for functional text; the kit used 10px before)
 
 Landing scale:
 - Display XL: `72px`, `font-weight: 800`, `line-height: 0.98`, `letter-spacing: -0.03em`
@@ -304,8 +304,8 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--stage-offer-negotiation": "#b5a8cc",
   "--stage-pending-documents": "#c99530",
   "--stage-offer-submission": "#5bbcb6",
-  "--stage-dps-agreement": "#8ac4e0",
-  "--stage-invoice-payment": "#c99530",
+  "--stage-dps-agreement": "#8fb85a",
+  "--stage-invoice-payment": "#d47aa8",
   "--stage-disqualified": "#c96060",
   "--stage-opportunity-lost": "#c96060",
   "--stage-operator-denied": "#c96060",
@@ -615,14 +615,16 @@ Source: `UI-Kit.html`, section "Etapas do pipeline" (`stage-grid`). One hue per 
 | `offerNegotiation` | Negociação | `--stage-offer-negotiation` | `#b5a8cc` |
 | `pending_documents` | Documentos pendentes | `--stage-pending-documents` | `#c99530` |
 | `offerSubmission` | Proposta | `--stage-offer-submission` | `#5bbcb6` |
-| `dps_agreement` | DPS \| Contrato | `--stage-dps-agreement` | `#8ac4e0` |
-| `invoicePayment` | Boleto | `--stage-invoice-payment` | `#c99530` |
+| `dps_agreement` | DPS \| Contrato | `--stage-dps-agreement` | `#8fb85a` |
+| `invoicePayment` | Boleto | `--stage-invoice-payment` | `#d47aa8` |
 | `disqualified` | Desqualificado | `--stage-disqualified` | `#c96060` |
 | `opportunityLost` | Perdido | `--stage-opportunity-lost` | `#c96060` |
 | `operator_denied` | Negado operadora | `--stage-operator-denied` | `#c96060` |
 | `contract_finalized` | Negócio fechado | `--stage-contract-finalized` | `#3faa8a` |
 
-Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#b5a8cc`), which have no `LeadStatus` yet.
+Only the three negative-closing stages (`disqualified`, `opportunityLost`, `operator_denied`) share a hue, on purpose: they mean the same thing (the lead left the funnel) and the badge label tells them apart. Every other stage keeps a distinct hue so a column or badge is never confused with another by color alone; `lib/lead-status.test.ts` enforces this. `dps_agreement` (`#8fb85a`) and `invoicePayment` (`#d47aa8`) were moved off `pricingRequest` and `pending_documents` for that reason; both keep contrast >= 6:1 for the derived badge text in light and dark, and >= 6:1 for `--stage-solid-foreground` on the column header.
+
+Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#7aa5c9`), which have no `LeadStatus` yet.
 
 ---
 

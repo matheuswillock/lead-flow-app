@@ -112,7 +112,7 @@ export function SectionCards(props: DashboardMetricsData) {
       {/* taxaConversao */}
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>Taxa de Conversao</CardDescription>
+          <CardDescription>Taxa de Conversão</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
             ${props.taxaConversao.toFixed(2)}%
           </CardTitle>

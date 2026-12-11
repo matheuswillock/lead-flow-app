@@ -36,7 +36,7 @@ on:
         type: boolean
         default: true
       skip-build-on-github-rebase:
-        description: Pular build em rebases pela UI do GitHub (noreply@github.com)
+        description: Pular build em rebases pela UI do GitHub (noreply@github.com), exceto sincronização com develop/main
         required: false
         type: boolean
         default: true
@@ -59,7 +59,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
+      sync-from-base: ${{ steps.sync.outputs['sync-from-base'] }}
     steps:
+      - name: Checkout (histórico completo para detectar sincronização)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
       - name: Check branch prefix
         id: check
         env:
@@ -84,6 +90,46 @@ jobs:
           echo "allowed=false" >> "$GITHUB_OUTPUT"
           echo "::notice::Branch '${ref}' does not match allowed prefixes (${BRANCH_PREFIXES}). Skipping CI."
 
+      # Sincronização = o push só traz merges de develop/main (ou seja, a branch
+      # recebeu as alterações da base). Commits próprios da branch, ou qualquer
+      # merge de outra origem, mantêm o matrix E2E completo.
+      # Só o histórico da linha principal (--first-parent) conta: os commits
+      # trazidos pelo merge (da develop/main) não podem reprovar a detecção.
+      - name: Detect sync from develop/main
+        id: sync
+        env:
+          ALLOWED: ${{ steps.check.outputs.allowed }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          sync=false
+          if [[ "$ALLOWED" == "true" ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --first-parent "${BEFORE}..${GITHUB_SHA}")
+            if [[ -n "$commits" ]]; then
+              sync=true
+              for commit in $commits; do
+                read -ra parents <<< "$(git rev-list --parents -n 1 "$commit")"
+                # parents[0] é o próprio commit; parents[1] é o pai da linha principal.
+                # Sem um segundo pai, é commit próprio da branch: não é sincronização.
+                if (( ${#parents[@]} < 3 )); then
+                  sync=false
+                  break
+                fi
+                for parent in "${parents[@]:2}"; do
+                  if ! git merge-base --is-ancestor "$parent" origin/develop 2>/dev/null \
+                    && ! git merge-base --is-ancestor "$parent" origin/main 2>/dev/null; then
+                    sync=false
+                    break 2
+                  fi
+                done
+              done
+            fi
+          fi
+          echo "sync-from-base=${sync}" >> "$GITHUB_OUTPUT"
+          if [[ "$sync" == "true" ]]; then
+            echo "::notice::Push só sincroniza a branch com develop/main. Matrix E2E ignorado; CI Light, Typecheck e Build rodam normalmente."
+          fi
+
   ci-light:
     name: CI Light (VPS)
     needs: validate-branch
@@ -98,6 +144,7 @@ jobs:
       governance-sync: ${{ steps.ci-light-checks.outputs['governance-sync'] }}
       governance-check: ${{ steps.ci-light-checks.outputs['governance-check'] }}
       api-masking-check: ${{ steps.ci-light-checks.outputs['api-masking-check'] }}
+      ui-check: ${{ steps.ci-light-checks.outputs['ui-check'] }}
       lint: ${{ steps.ci-light-checks.outputs.lint }}
       passed: ${{ steps.ci-light-checks.outputs.passed }}
       tests-result: ${{ steps.ci-light-checks.outputs['tests-result'] }}
@@ -162,6 +209,7 @@ jobs:
         (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]')) &&
         (
           inputs.skip-build-on-github-rebase != true ||
+          needs.validate-branch.outputs['sync-from-base'] == 'true' ||
           github.event.head_commit == null ||
           github.event.head_commit.committer.email != 'noreply@github.com'
         )
@@ -230,6 +278,8 @@ jobs:
   e2e:
     name: E2E (Playwright ${{ matrix.shard }}/4)
     # CI Light e os 4 shards de E2E usam VMs hospedadas independentes em paralelo.
+    # Em sincronização com develop/main o job continua rodando (os checks
+    # obrigatórios por shard precisam ser publicados), mas sem os passos pesados.
     needs: validate-branch
     if: >-
       ${{
@@ -249,21 +299,26 @@ jobs:
       check-result: ${{ steps.resolve-e2e.outputs.result }}
     steps:
       - name: Checkout
+        if: needs.validate-branch.outputs['sync-from-base'] != 'true'
         uses: actions/checkout@v5
 
       - name: Contexto do runner
+        if: needs.validate-branch.outputs['sync-from-base'] != 'true'
         run: echo "runner=$(hostname)/$(whoami) nproc=$(nproc) $(free -h | awk '/^Mem:/{print "mem_disp=" $7}') $(df -h / | awk 'NR==2 {print "disco_livre=" $4}')"
 
       - name: Setup Node
+        if: needs.validate-branch.outputs['sync-from-base'] != 'true'
         uses: actions/setup-node@v5
         with:
           node-version-file: ".nvmrc"
 
       - name: Setup Bun & deps
+        if: needs.validate-branch.outputs['sync-from-base'] != 'true'
         uses: ./.github/actions/setup-bun-deps
 
       - name: Playwright E2E
         id: playwright
+        if: needs.validate-branch.outputs['sync-from-base'] != 'true'
         continue-on-error: true
         uses: ./.github/actions/run-e2e-playwright
         with:
@@ -275,8 +330,15 @@ jobs:
       - name: Resolve E2E
         id: resolve-e2e
         if: always()
+        env:
+          SYNC_FROM_BASE: ${{ needs.validate-branch.outputs['sync-from-base'] }}
         run: |
           set -euo pipefail
+          if [[ "$SYNC_FROM_BASE" == "true" ]]; then
+            echo "result=success" >> "$GITHUB_OUTPUT"
+            echo "E2E pulado (shard ${{ matrix.shard }}/4): o push só sincroniza a branch com develop/main." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           outcome="${{ steps.playwright.outcome }}"
           echo "result=${outcome}" >> "$GITHUB_OUTPUT"
           if [[ "$outcome" != "success" ]]; then
@@ -291,7 +353,7 @@ jobs:
           echo "E2E passed (shard ${{ matrix.shard }}/4)."
 
       - name: Upload Playwright report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.validate-branch.outputs['sync-from-base'] != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-shard-${{ matrix.shard }}
@@ -342,6 +404,7 @@ jobs:
           CI_LIGHT_GOV_SYNC: ${{ needs.ci-light.outputs['governance-sync'] }}
           CI_LIGHT_GOV_CHECK: ${{ needs.ci-light.outputs['governance-check'] }}
           CI_LIGHT_API_MASKING: ${{ needs.ci-light.outputs['api-masking-check'] }}
+          CI_LIGHT_UI_CHECK: ${{ needs.ci-light.outputs['ui-check'] }}
           CI_LIGHT_LINT: ${{ needs.ci-light.outputs.lint }}
         run: |
           set -uo pipefail
@@ -398,6 +461,7 @@ jobs:
                 echo "governance:sync=${CI_LIGHT_GOV_SYNC:-<sem resultado>}"
                 echo "governance:check=${CI_LIGHT_GOV_CHECK:-<sem resultado>}"
                 echo "governance:check-api-masking=${CI_LIGHT_API_MASKING:-<sem resultado>}"
+                echo "governance:check-ui=${CI_LIGHT_UI_CHECK:-<sem resultado>}"
                 echo "lint=${CI_LIGHT_LINT:-<sem resultado>}"
               }
               assert_check "Testes unitários" "$CI_LIGHT_TESTS" "success" || failed=1
@@ -525,6 +589,7 @@ jobs:
               governanceSync: '${{ needs.ci-light.outputs['governance-sync'] }}',
               governanceCheck: '${{ needs.ci-light.outputs['governance-check'] }}',
               apiMaskingCheck: '${{ needs.ci-light.outputs['api-masking-check'] }}',
+              uiCheck: '${{ needs.ci-light.outputs['ui-check'] }}',
               lint: '${{ needs.ci-light.outputs.lint }}',
               typecheck: '${{ needs.typecheck.result }}',
               build: '${{ needs.build.result }}',
@@ -550,6 +615,7 @@ jobs:
               body = replaceChecklistLine(body, '`bun run governance:sync`', checks.governanceSync, '`bun run governance:sync`');
               body = replaceChecklistLine(body, '`bun run governance:check`', checks.governanceCheck, '`bun run governance:check`');
               body = replaceChecklistLine(body, '`bun run governance:check-api-masking`', checks.apiMaskingCheck, '`bun run governance:check-api-masking`');
+              body = replaceChecklistLine(body, '`bun run governance:check-ui`', checks.uiCheck, '`bun run governance:check-ui`');
               body = replaceChecklistLine(body, '`bun run typecheck`', checks.typecheck, '`bun run typecheck`');
               body = replaceChecklistLine(body, '`bun run lint`', checks.lint, '`bun run lint`');
               body = replaceChecklistLine(body, 'Manteve adapters sincronizados (`bun run governance:sync`)?', checks.governanceSync, 'Manteve adapters sincronizados (`bun run governance:sync`)?');

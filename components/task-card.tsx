@@ -302,7 +302,7 @@ export function TaskCard({
                     <Badge
                       variant="outline"
                       className={cn(
-                        "text-[10px] px-1.5 py-0",
+                        "px-1.5 py-0",
                         assignee.status === "DONE" && "border-green-500 text-green-600",
                         assignee.status === "OVERDUE" && "border-destructive text-destructive",
                         assignee.status === "IN_PROGRESS" && "border-primary text-primary",

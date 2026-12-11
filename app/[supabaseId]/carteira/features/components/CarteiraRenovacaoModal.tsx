@@ -91,7 +91,7 @@ function DueDateDisplay({ date }: { date: string | null }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className={cn('text-sm font-semibold', colorClass)}>{formatDate(date)}</span>
-      {label && <span className={cn('text-[10px] font-semibold', colorClass)}>{label}</span>}
+      {label && <span className={cn('text-xs font-semibold', colorClass)}>{label}</span>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ function TimelineSection({ status }: { status: RenewalStatus }) {
                 )}
                 <span
                   className={cn(
-                    'relative z-10 flex size-6 items-center justify-center rounded-full border-2 text-[10px] font-bold',
+                    'relative z-10 flex size-6 items-center justify-center rounded-full border-2 text-[11px] font-bold',
                     isDone   && 'border-semantic-success bg-semantic-success text-white',
                     isActive && 'border-primary text-primary bg-background shadow-[0_0_0_4px_color-mix(in_oklab,var(--primary)_18%,transparent)]',
                     isPending && 'border-border bg-card text-muted-foreground',

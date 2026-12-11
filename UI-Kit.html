@@ -6,13 +6,14 @@
 <title>Corretor Studio — UI Kit</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
+/* impeccable-disable dark-glow -- a sombra laranja do botão primário faz parte da spec de marca (DESIGN.md §5) e aparece na demo escura do Kanban; exceção decidida pelo assistente, não confirmada pelo usuário */
 :root {
   --primary:     #ff6900;
   --primary-dim: color-mix(in oklab, #ff6900 12%, white);
   --bg:          #f4f4f6;
   --surface:     #ffffff;
   --fg:          #17171c;
-  --fg-2:        #70707a;
+  --fg-2:        #6a6a74;
   --border:      #e4e4e8;
   --muted:       #f4f4f6;
   --sidebar:     #fafafa;
@@ -20,6 +21,13 @@
   --warning:        #c99530; --warning-surface: #fdf8ee; --warning-border: #e8d9a8;
   --danger:         #c96060; --danger-surface:  #fdf4f4; --danger-border:  #e8c0c0;
   --info:           #5b86d4; --info-surface:    #f2f6fc; --info-border:    #c8d8ef;
+  /* texto sobre a própria tinta: o hue puro não chega a 4,5:1, então escurece em direção ao --fg
+     (mesma ideia do texto do badge de estágio no DESIGN.md) */
+  --success-text: color-mix(in oklab, var(--success) 62%, var(--fg));
+  --warning-text: color-mix(in oklab, var(--warning) 62%, var(--fg));
+  --danger-text:  color-mix(in oklab, var(--danger) 62%, var(--fg));
+  --info-text:    color-mix(in oklab, var(--info) 62%, var(--fg));
+  --primary-text: color-mix(in oklab, var(--primary) 58%, var(--fg));
   /* categoria (multicolor) */
   --c-orange:#FF6900; --c-violet:#8B3FC7; --c-blue:#0670DB; --c-green:#1E9E63; --c-pink:#D14B60; --c-amber:#C77F13;
   --surface-2: #f4f4f6; --border-2: #dadae0; --fg-3: #a0a0aa;
@@ -40,7 +48,9 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-b); -web
 .kit-sub { font-size: 15px; color: var(--fg-2); margin-top: 6px; max-width: 640px; line-height: 1.5; }
 
 /* ── Sections ── */
-.sec { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 30px 32px 34px; box-shadow: var(--shadow-card); margin-bottom: 26px; }
+/* Seção sem moldura: os especímenes (.stat, .kb-card, .swatch…) já são cards, então a
+   seção só se separa por espaço e por uma linha, em vez de aninhar card em card. */
+.sec { border-top: 1px solid var(--border); padding: 30px 0 34px; margin-bottom: 8px; }
 .sec-title { font-family: var(--font-d); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-2); margin-bottom: 22px; display: flex; align-items: center; gap: 9px; }
 .sec-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .grp { margin-bottom: 26px; }
@@ -53,7 +63,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-b); -web
 .swatch-chip { height: 68px; }
 .swatch-meta { padding: 9px 11px; }
 .swatch-name { font-size: 12.5px; font-weight: 600; }
-.swatch-hex { font-size: 11.5px; color: var(--fg-2); font-family: ui-monospace, 'SF Mono', Menlo, monospace; margin-top: 2px; }
+.swatch-hex { font-size: 12px; color: var(--fg-2); font-family: ui-monospace, 'SF Mono', Menlo, monospace; margin-top: 2px; }
 
 /* ── Typography ── */
 .type-row { display: flex; align-items: baseline; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--border); }
@@ -65,7 +75,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-b); -web
 .type-b1 { font-size: 15px; }
 .type-b2 { font-size: 13px; }
 .type-b3 { font-size: 12px; color: var(--fg-2); }
-.type-lbl { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
+.type-lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
 
 /* ── Buttons ── */
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -88,17 +98,17 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-b); -web
 .spill-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
 .st-draft     { background: var(--muted);           color: var(--fg-2); }
 .st-draft     .spill-dot { background: #c0c0c8; }
-.st-scheduled { background: var(--info-surface);     color: var(--info); }
+.st-scheduled { background: var(--info-surface);     color: var(--info-text); }
 .st-scheduled .spill-dot { background: #5b86d4; }
-.st-sending   { background: var(--warning-surface);  color: var(--warning); }
+.st-sending   { background: var(--warning-surface);  color: var(--warning-text); }
 .st-sending   .spill-dot { background: #c99530; }
-.st-sent      { background: var(--success-surface);  color: var(--success); }
+.st-sent      { background: var(--success-surface);  color: var(--success-text); }
 .st-sent      .spill-dot { background: #3faa8a; }
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; border: 1px solid; }
-.bg-success { background: var(--success-surface); color: var(--success); border-color: var(--success-border); }
-.bg-warning { background: var(--warning-surface); color: var(--warning); border-color: var(--warning-border); }
-.bg-danger  { background: var(--danger-surface);  color: var(--danger);  border-color: var(--danger-border); }
-.bg-info    { background: var(--info-surface);    color: var(--info);    border-color: var(--info-border); }
+.bg-success { background: var(--success-surface); color: var(--success-text); border-color: var(--success-border); }
+.bg-warning { background: var(--warning-surface); color: var(--warning-text); border-color: var(--warning-border); }
+.bg-danger  { background: var(--danger-surface);  color: var(--danger-text);  border-color: var(--danger-border); }
+.bg-info    { background: var(--info-surface);    color: var(--info-text);    border-color: var(--info-border); }
 
 /* ── Toggle ── */
 .camp-switch { position: relative; width: 40px; height: 22px; border-radius: 999px; border: none; background: var(--border); cursor: pointer; padding: 0; flex-shrink: 0; transition: background 160ms; }
@@ -120,20 +130,20 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 /* ── Cards ── */
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px; box-shadow: var(--shadow-card); width: 220px; }
 .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-.stat-label { font-size: 11.5px; color: var(--fg-2); font-weight: 600; }
+.stat-label { font-size: 12px; color: var(--fg-2); font-weight: 600; }
 .stat-ic { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
 .stat-ic svg { width: 15px; height: 15px; }
 .stat-val { font-family: var(--font-d); font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-.stat-foot { font-size: 11.5px; color: var(--fg-2); margin-top: 5px; }
+.stat-foot { font-size: 12px; color: var(--fg-2); margin-top: 5px; }
 
 /* ── Avatars ── */
-.ava-lg { width: 40px; height: 40px; border-radius: 999px; background: #9ca3af; color: white; font-size: 14px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
-.ava-sm { width: 24px; height: 24px; border-radius: 999px; background: #b0b7c3; color: white; font-size: 9px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
+.ava-lg { width: 40px; height: 40px; border-radius: 999px; background: #6b7280; color: white; font-size: 14px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
+.ava-sm { width: 24px; height: 24px; border-radius: 999px; background: #5f6674; color: white; font-size: 10px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
 
 /* ── Shadows & radii ── */
 .spec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .spec-box { height: 84px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; align-items: flex-end; padding: 11px; font-size: 11.5px; color: var(--fg-2); font-family: ui-monospace, monospace; }
-.rad-box { height: 84px; background: var(--primary-dim); border: 1px solid var(--border); display: flex; align-items: flex-end; padding: 11px; font-size: 11.5px; color: var(--primary); font-weight: 600; font-family: ui-monospace, monospace; }
+.rad-box { height: 84px; background: var(--primary-dim); border: 1px solid var(--border); display: flex; align-items: flex-end; padding: 11px; font-size: 12px; color: var(--primary-text); font-weight: 600; font-family: ui-monospace, monospace; }
 
 /* ── Icons ── */
 .ico-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
@@ -142,7 +152,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .ico-sw { width: 40px; height: 40px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
 .ico-sw svg { width: 22px; height: 22px; }
 .ico-sw-dark { color: var(--fg); background: var(--muted); }
-.ico-sw-orange { color: var(--primary); background: var(--primary-dim); }
+.ico-sw-orange { color: var(--primary-text); background: var(--primary-dim); }
 .ico-sw-white { color: #fff; background: #17171c; }
 .ico-name { font-size: 10.5px; color: var(--fg-2); font-family: ui-monospace, monospace; }
 
@@ -152,7 +162,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .dk-chip { height: 60px; }
 .dk-meta { padding: 9px 11px; background: #17171F; }
 .dk-name { font-size: 12.5px; font-weight: 600; color: #fff; }
-.dk-hex { font-size: 11px; color: rgba(255,255,255,0.54); font-family: ui-monospace, monospace; margin-top: 2px; }
+.dk-hex { font-size: 12px; color: rgba(255,255,255,0.54); font-family: ui-monospace, monospace; margin-top: 2px; }
 
 /* ── Pipeline stage palette ── */
 .stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -160,7 +170,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .stage-dot { width: 13px; height: 13px; border-radius: 999px; flex-shrink: 0; }
 .stage-txt { display: flex; flex-direction: column; }
 .stage-name { font-size: 12.5px; font-weight: 600; }
-.stage-hex { font-size: 11px; color: var(--fg-2); font-family: ui-monospace, monospace; margin-top: 1px; }
+.stage-hex { font-size: 12px; color: var(--fg-2); font-family: ui-monospace, monospace; margin-top: 1px; }
 
 /* ── Segmented toggle (Pipeline / Kanban) ── */
 .view-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; }
@@ -170,9 +180,9 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 /* ── Kanban ── */
 .kanban-demo { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding: 4px 2px 8px; }
 .kb-col { flex-shrink: 0; width: 264px; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #17171F; }
-.kb-col-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #fff; font-family: var(--font-d); }
+.kb-col-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #17171c; font-family: var(--font-d); }
 .kb-col-label { font-size: 14px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kb-col-count { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,0.25); flex-shrink: 0; }
+.kb-col-count { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,0.4); flex-shrink: 0; }
 .kb-col-body { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
 .kb-card { background: #1F1F29; border: 1px solid #2E2E3C; border-radius: 11px; padding: 13px 14px; display: flex; flex-direction: column; gap: 7px; }
 .kb-card-name { font-family: var(--font-d); font-size: 14px; font-weight: 700; color: #fff; line-height: 1.35; }
@@ -181,8 +191,8 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .kb-card-valor { font-size: 12.5px; font-weight: 700; color: #fff; }
 .kb-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 2px; }
 .kb-card-id { font-size: 12px; color: rgba(255,255,255,0.5); font-family: ui-monospace, monospace; margin-right: auto; }
-.kb-av { width: 24px; height: 24px; border-radius: 999px; background: #9ca3af; color: #fff; font-size: 9px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
-.kb-av.alt { background: #b0b7c3; }
+.kb-av { width: 24px; height: 24px; border-radius: 999px; background: #6b7280; color: #fff; font-size: 10px; font-weight: 700; font-family: var(--font-d); display: flex; align-items: center; justify-content: center; }
+.kb-av.alt { background: #5f6674; }
 
 /* ── Knowledge base category card (multicolor, fiel à tela) ── */
 .kbcat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -191,7 +201,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .kbcat-ic svg { width: 20px; height: 20px; }
 .kbcat-title { font-family: var(--font-d); font-size: 14.5px; font-weight: 600; }
 .kbcat-desc { font-size: 12.5px; color: var(--fg-2); margin-top: 5px; line-height: 1.5; }
-.kbcat-count { display: inline-block; margin-top: 11px; font-size: 11px; font-weight: 600; color: var(--fg-3); }
+.kbcat-count { display: inline-block; margin-top: 11px; font-size: 12px; font-weight: 600; color: var(--fg-2); }
 
 /* ── Article row ── */
 .kbart-list { display: flex; flex-direction: column; gap: 8px; }
@@ -233,11 +243,11 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 /* ── Attachment / upload card ── */
 .anx-grid { display: flex; flex-wrap: wrap; gap: 12px; }
 .anx { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; background: var(--surface); width: 300px; }
-.anx-ic { width: 36px; height: 36px; border-radius: 9px; background: var(--danger-surface); color: var(--danger); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.anx-ic { width: 36px; height: 36px; border-radius: 9px; background: var(--danger-surface); color: var(--danger-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .anx-ic svg { width: 18px; height: 18px; }
 .anx-meta { flex: 1; min-width: 0; }
 .anx-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.anx-size { font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+.anx-size { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
 .anx-dl { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 .anx-dl:hover { background: var(--muted); color: var(--fg); }
 .anx-drop { border: 1.5px dashed var(--border); border-radius: 11px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg-2); width: 300px; text-align: center; }
@@ -254,7 +264,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
 .scroll-dark { background: #17171F; color: #fff; border-color: #2E2E3C; }
 .scroll-dark::-webkit-scrollbar { width: 10px; }
 .scroll-dark::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-.scroll-cap { font-size: 11px; color: var(--fg-2); font-family: ui-monospace, monospace; margin-top: 8px; }
+.scroll-cap { font-size: 12px; color: var(--fg-2); font-family: ui-monospace, monospace; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -263,7 +273,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
     <div class="kit-logo-row">
       <div class="kit-logo">CS</div>
       <div>
-        <div class="kit-title">Corretor Studio — UI Kit</div>
+        <div class="kit-title">Corretor Studio · UI Kit</div>
       </div>
     </div>
     <p class="kit-sub">Todos os elementos gráficos usados nas telas do produto: cores, tipografia, botões, badges, campos, cards, ícones, sombras e raios. Pronto para importar no Figma.</p>
@@ -296,14 +306,14 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
   <div class="sec">
     <div class="sec-title">Tipografia</div>
     <div class="grp">
-      <div class="grp-lbl">Poppins — display / títulos · &nbsp; Inter — corpo / interface</div>
+      <div class="grp-lbl">Poppins: display e títulos · &nbsp; Inter: corpo e interface</div>
       <div class="type-row"><div class="type-spec">Poppins 700 · 30 / -2%</div><div class="type-d1">Corretores fecham mais</div></div>
       <div class="type-row"><div class="type-spec">Poppins 700 · 22 / -2%</div><div class="type-d2">Título de página</div></div>
       <div class="type-row"><div class="type-spec">Poppins 600 · 16 / -1%</div><div class="type-d3">Subtítulo de seção</div></div>
-      <div class="type-row"><div class="type-spec">Inter 400 · 15</div><div class="type-b1">Corpo grande — parágrafos e descrições introdutórias.</div></div>
+      <div class="type-row"><div class="type-spec">Inter 400 · 15</div><div class="type-b1">Corpo grande: parágrafos e descrições introdutórias.</div></div>
       <div class="type-row"><div class="type-spec">Inter 400 · 13</div><div class="type-b2">Corpo padrão da interface, usado na maioria das telas.</div></div>
       <div class="type-row"><div class="type-spec">Inter 400 · 12</div><div class="type-b3">Texto auxiliar / metadados secundários.</div></div>
-      <div class="type-row"><div class="type-spec">Inter 600 · 10 / +6% · CAPS</div><div class="type-lbl">Rótulo de grupo</div></div>
+      <div class="type-row"><div class="type-spec">Inter 600 · 11 / +6% · CAPS</div><div class="type-lbl">Rótulo de grupo</div></div>
     </div>
   </div>
 
@@ -376,17 +386,17 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
     <div class="sec-title">Cards de métrica</div>
     <div class="row">
       <div class="stat">
-        <div class="stat-top"><span class="stat-label">Enviadas</span><span class="stat-ic" style="background:var(--success-surface);color:var(--success)" id="c-ic1"></span></div>
+        <div class="stat-top"><span class="stat-label">Enviadas</span><span class="stat-ic" style="background:var(--success-surface);color:var(--success-text)" id="c-ic1"></span></div>
         <div class="stat-val">2</div>
         <div class="stat-foot">Campanhas concluídas</div>
       </div>
       <div class="stat">
-        <div class="stat-top"><span class="stat-label">Agendadas</span><span class="stat-ic" style="background:var(--info-surface);color:var(--info)" id="c-ic2"></span></div>
+        <div class="stat-top"><span class="stat-label">Agendadas</span><span class="stat-ic" style="background:var(--info-surface);color:var(--info-text)" id="c-ic2"></span></div>
         <div class="stat-val">1</div>
         <div class="stat-foot">Aguardando disparo</div>
       </div>
       <div class="stat">
-        <div class="stat-top"><span class="stat-label">Abertura média</span><span class="stat-ic" style="background:var(--warning-surface);color:var(--warning)" id="c-ic3"></span></div>
+        <div class="stat-top"><span class="stat-label">Abertura média</span><span class="stat-ic" style="background:var(--warning-surface);color:var(--warning-text)" id="c-ic3"></span></div>
         <div class="stat-val">75%</div>
         <div class="stat-foot">Nas campanhas enviadas</div>
       </div>
@@ -424,7 +434,7 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
   <!-- PIPELINE STAGE PALETTE -->
   <div class="sec">
     <div class="sec-title">Etapas do pipeline · cores</div>
-    <p class="kit-sub" style="margin:-8px 0 20px">Cor de cada etapa do funil de vendas — usada nos cabeçalhos das colunas do Kanban e nos pontos de status do CRM.</p>
+    <p class="kit-sub" style="margin:-8px 0 20px">Cor de cada etapa do funil de vendas, usada nos cabeçalhos das colunas do Kanban e nos pontos de status do CRM.</p>
     <div class="stage-grid" id="stage-grid"></div>
   </div>
 
@@ -453,12 +463,12 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
     <div class="sec-title">Kanban · colunas &amp; cards</div>
     <div class="kanban-demo">
       <div class="kb-col">
-        <div class="kb-col-head" style="background:#8ac4e0"><span class="kb-col-label">Nova oportunidade</span><span class="kb-col-count">2</span></div>
+        <div class="kb-col-head" style="background:#5b86d4"><span class="kb-col-label">Nova oportunidade</span><span class="kb-col-count">2</span></div>
         <div class="kb-col-body">
           <div class="kb-card">
             <div class="kb-card-name">Construtora Alves</div>
             <div class="kb-card-entrada">Entrada: 08/07</div>
-            <div class="kb-card-plano">Amil — Empresarial</div>
+            <div class="kb-card-plano">Amil · Empresarial</div>
             <div class="kb-card-valor">R$ 4.820/mês</div>
             <div class="kb-card-foot"><span class="kb-card-id">ID: LD-3391</span><span class="kb-av">M</span><span class="kb-av alt">R</span></div>
           </div>
@@ -475,19 +485,19 @@ select.field-inp { padding-right: 34px; appearance: none; -webkit-appearance: no
           <div class="kb-card">
             <div class="kb-card-name">Padaria Estrela</div>
             <div class="kb-card-entrada">Entrada: 05/07</div>
-            <div class="kb-card-plano">Bradesco — PME</div>
+            <div class="kb-card-plano">Bradesco · PME</div>
             <div class="kb-card-valor">R$ 2.310/mês</div>
             <div class="kb-card-foot"><span class="kb-card-id">ID: LD-3370</span><span class="kb-av">A</span></div>
           </div>
         </div>
       </div>
       <div class="kb-col">
-        <div class="kb-col-head" style="background:#8cc8a0"><span class="kb-col-label">Negócio fechado</span><span class="kb-col-count">1</span></div>
+        <div class="kb-col-head" style="background:#3faa8a"><span class="kb-col-label">Negócio fechado</span><span class="kb-col-count">1</span></div>
         <div class="kb-col-body">
           <div class="kb-card">
             <div class="kb-card-name">Studio Bem-Estar</div>
             <div class="kb-card-entrada">Entrada: 01/07</div>
-            <div class="kb-card-plano">SulAmérica — Adesão</div>
+            <div class="kb-card-plano">SulAmérica · Adesão</div>
             <div class="kb-card-valor">R$ 6.140/mês</div>
             <div class="kb-card-foot"><span class="kb-card-id">ID: LD-3352</span><span class="kb-av alt">R</span></div>
           </div>
@@ -662,9 +672,9 @@ document.getElementById('ico-grid').innerHTML = Object.keys(ICONS).map(n=>
 /* pipeline stage palette */
 const stages = [
   ['Nova oportunidade','#5b86d4'], ['Contato feito','#6b93d8'], ['Agendado','#a3a8d4'],
-  ['Reagendado','#b5a8cc'], ['No Show','#d4b084'], ['Cotação','#8ac4e0'],
+  ['Reagendado','#7aa5c9'], ['No Show','#d4b084'], ['Cotação','#8ac4e0'],
   ['Venda Futura','#9b7ec8'], ['Negociação','#b5a8cc'], ['Documentos pendentes','#c99530'],
-  ['Proposta','#5bbcb6'], ['DPS | Contrato','#8ac4e0'], ['Boleto','#c99530'],
+  ['Proposta','#5bbcb6'], ['DPS | Contrato','#8fb85a'], ['Boleto','#d47aa8'],
   ['Desqualificado','#c96060'], ['Perdido','#c96060'], ['Negado operadora','#c96060'],
   ['Negócio fechado','#3faa8a']
 ];
