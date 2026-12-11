@@ -39,6 +39,7 @@
     "governance:check-api-masking": "bun scripts/ai-governance.ts check-api-masking",
     "governance:check-e2e-pages": "bun scripts/ai-governance.ts check-e2e-pages",
     "governance:check-responsive": "bun scripts/ai-governance.ts check-responsive",
+    "governance:check-ui": "bun scripts/check-ui-implementation.ts",
     "governance:context-report": "bun scripts/ai-governance.ts context-report",
     "governance:warn-allowlist": "bun scripts/ai-governance.ts warn-allowlist",
     "validate:implementation": "bun scripts/validate-implementation.ts",

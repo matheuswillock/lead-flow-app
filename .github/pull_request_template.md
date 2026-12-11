@@ -8,6 +8,7 @@
 - [ ] `bun run governance:sync`
 - [ ] `bun run governance:check`
 - [ ] `bun run governance:check-api-masking`
+- [ ] `bun run governance:check-ui`
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
 

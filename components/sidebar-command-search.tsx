@@ -112,7 +112,7 @@ export function SidebarCommandSearch({ entries }: SidebarCommandSearchProps) {
                       <span>{entry.title}</span>
                     </span>
                     {entry.badgeLabel ? (
-                      <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                         {entry.badgeLabel}
                       </span>
                     ) : null}

@@ -38,13 +38,13 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-sm">{feature.name}</span>
-            <Badge variant="outline" className="text-orange-500 border-orange-500/40 text-[10px]">
+            <Badge variant="outline" className="text-orange-500 border-orange-500/40">
               Beta
             </Badge>
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary">
               {betaBillingLabel(feature.chargeDuringBeta)}
             </Badge>
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary">
               {activeGrants.length}
             </Badge>
           </div>
@@ -81,7 +81,7 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
             >
               <div className="flex items-center gap-2 min-w-0">
                 <AvatarRoot className="size-7 shrink-0">
-                  <AvatarFallback className="text-[10px]">
+                  <AvatarFallback className="text-[11px]">
                     {initials(grant.profile.fullName)}
                   </AvatarFallback>
                 </AvatarRoot>
@@ -92,7 +92,7 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
                   <p className="truncate text-xs text-muted-foreground">
                     {grant.profile.email ?? "—"}
                   </p>
-                  <Badge variant="outline" className="mt-1 text-[10px] font-normal">
+                  <Badge variant="outline" className="mt-1 font-normal">
                     {scopeLabel(grant)}
                   </Badge>
                 </div>
