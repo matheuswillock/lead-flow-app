@@ -125,7 +125,7 @@ export function NewConversationModal({
                         </div>
                         <Badge
                           variant="outline"
-                          className={cn("shrink-0 text-[10px]", statusMeta.className)}
+                          className={cn("shrink-0 text-[11px]", statusMeta.className)}
                         >
                           {statusMeta.label}
                         </Badge>

@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -157,14 +157,14 @@ export function WhatsAppChatThread({
             <ArrowLeft className="h-4 w-4" />
           </Button>
 
-          <Avatar className="h-10 w-10 shrink-0 border">
+          <AvatarRoot className="h-10 w-10 shrink-0 border">
             {conversation.contactAvatarUrl ? (
               <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
             ) : null}
             <AvatarFallback className="text-xs font-semibold">
               {getInitials(title, conversation.contactPhone)}
             </AvatarFallback>
-          </Avatar>
+          </AvatarRoot>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -275,14 +275,14 @@ export function WhatsAppChatThread({
                 copyText={message.content ?? undefined}
                 avatar={
                   !isOutbound ? (
-                    <Avatar className="h-7 w-7 border">
+                    <AvatarRoot className="h-7 w-7 border">
                       {conversation.contactAvatarUrl ? (
                         <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
                       ) : null}
-                      <AvatarFallback className="text-[10px]">
+                      <AvatarFallback className="text-[11px]">
                         {getInitials(title, conversation.contactPhone)}
                       </AvatarFallback>
-                    </Avatar>
+                    </AvatarRoot>
                   ) : undefined
                 }
               >

@@ -6,7 +6,7 @@ import { ptBR } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarRoot } from '@/components/smoothui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -153,7 +153,7 @@ function DueDateCell({ date }: { date: string | null }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className={cn('text-sm font-medium', colorClass)}>{formatDate(date)}</span>
-      {label && <span className={cn('text-[10px] font-semibold', colorClass)}>{label}</span>}
+      {label && <span className={cn('text-xs font-semibold', colorClass)}>{label}</span>}
     </div>
   );
 }
@@ -163,9 +163,9 @@ function ProfileCell({ person }: { person: { id: string; name: string } | null }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Avatar className="size-7 cursor-default">
-          <AvatarFallback className="text-[10px]">{getInitials(person.name)}</AvatarFallback>
-        </Avatar>
+        <AvatarRoot className="size-7 cursor-default">
+          <AvatarFallback className="text-[11px]">{getInitials(person.name)}</AvatarFallback>
+        </AvatarRoot>
       </TooltipTrigger>
       <TooltipContent>{person.name}</TooltipContent>
     </Tooltip>

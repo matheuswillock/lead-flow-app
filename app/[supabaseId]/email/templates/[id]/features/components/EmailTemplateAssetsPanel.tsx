@@ -212,7 +212,7 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="truncate text-xs font-medium">{asset.fileName}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">{asset.publicUrl}</p>
+                    <p className="truncate text-xs text-muted-foreground">{asset.publicUrl}</p>
                     <div className="flex flex-wrap gap-1">
                       <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
                         URL

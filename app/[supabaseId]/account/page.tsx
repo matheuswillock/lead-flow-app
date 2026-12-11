@@ -59,6 +59,8 @@ import { useTimezone } from "@/app/context/TimezoneContext";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { MemberProCountdownBadge } from "./features/components/MemberProCountdownBadge";
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { WhatsAppVerificationPanel } from "./features/components/WhatsAppVerificationPanel";
 import { getAccountReturnPath } from "./whatsappVerification.client";
 
@@ -99,6 +101,8 @@ export default function AccountProfilePage() {
   const memberProExpired = isMemberPro && !memberProActive;
   const memberProBadgeLabel = memberProExpired ? "MEMBER PRO (EXPIRADO)" : "MEMBER PRO";
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
+  const [isCropDialogOpen, setIsCropDialogOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
@@ -251,11 +255,11 @@ export default function AccountProfilePage() {
     fileInputRef.current?.click();
   }
 
-  async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    
+  function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0 || isUploadingIcon) return;
+
     const file = files[0];
-    
+
     // Validar tipo de arquivo
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     if (!validTypes.includes(file.type)) {
@@ -269,14 +273,18 @@ export default function AccountProfilePage() {
       return;
     }
 
-    // Preview local
-    const url = URL.createObjectURL(file);
+    setCropCandidateFile(file);
+    setIsCropDialogOpen(true);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function handleConfirmCroppedIcon(croppedFile: File) {
+    const url = URL.createObjectURL(croppedFile);
     setAvatarPreview(url);
 
-    // Upload para servidor
     setIsUploadingIcon(true);
     try {
-      const result = await uploadProfileIcon(file);
+      const result = await uploadProfileIcon(croppedFile);
       if (result.isValid) {
         toast.success("Ícone de perfil atualizado com sucesso!");
       } else {
@@ -570,7 +578,7 @@ export default function AccountProfilePage() {
       if (error) {
         sessionStorage.removeItem("googleConnectContext");
         if (error.message === "Manual linking is disabled") {
-          toast.error("Vinculacao manual desativada no Supabase. Ative em Auth > Providers.");
+          toast.error("Vinculação manual desativada no Supabase. Ative em Auth > Providers.");
         } else {
           toastUserError(error);
         }
@@ -725,37 +733,30 @@ export default function AccountProfilePage() {
                       Ícone de perfil
                     </h2>
 
+                    <ImageCropDialog
+                      open={isCropDialogOpen}
+                      file={cropCandidateFile}
+                      onOpenChange={(open) => {
+                        setIsCropDialogOpen(open);
+                        if (!open) setCropCandidateFile(null);
+                      }}
+                      onConfirm={handleConfirmCroppedIcon}
+                    />
                     <div className="flex items-center gap-6">
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-border">
+                      <AvatarRoot className="size-24 border border-border">
                         {avatarPreview ? (
-                          <img
-                            src={avatarPreview}
-                            alt="Pré-visualização do avatar"
-                            className="h-full w-full object-cover"
-                          />
+                          <AvatarImage src={avatarPreview} alt="Pré-visualização do avatar" />
                         ) : user?.profileIconId ? (
-                          <img
+                          <AvatarImage
                             src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-icons/${user.profileIconId}`}
                             alt="Ícone de perfil atual"
-                            className="h-full w-full object-cover"
-                            onError={(e) => {
-                              // Fallback se a imagem não carregar
-                              e.currentTarget.style.display = "none"
-                              e.currentTarget.nextElementSibling?.classList.remove("hidden")
-                            }}
                           />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-muted">
-                            <Camera className="h-7 w-7 text-muted-foreground" aria-hidden />
-                            <span className="sr-only">Sem imagem de perfil</span>
-                          </div>
-                        )}
-                        {/* Fallback div - inicialmente oculto */}
-                        <div className="hidden h-full w-full items-center justify-center bg-muted">
-                          <Camera className="h-7 w-7 text-muted-foreground" aria-hidden />
-                          <span className="sr-only">Erro ao carregar imagem</span>
-                        </div>
-                      </div>
+                        ) : null}
+                        <AvatarFallback className="bg-muted">
+                          <Camera className="size-7 text-muted-foreground" aria-hidden />
+                          <span className="sr-only">Sem imagem de perfil</span>
+                        </AvatarFallback>
+                      </AvatarRoot>
 
                       <div className="grow">
                         <div

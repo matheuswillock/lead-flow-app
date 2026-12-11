@@ -9,7 +9,7 @@ O projeto é single-package e usa Turborepo `2.11.10` (`turbo.json` na raiz). O 
 Atualmente estão marcadas:
 
 - `lint`, `typecheck`, `test` e `test:proxy`;
-- `governance:check`, `governance:check-api-masking`, `governance:check-e2e-pages` e `governance:check-responsive`;
+- `governance:check`, `governance:check-api-masking`, `governance:check-e2e-pages`, `governance:check-responsive` e `governance:check-ui`;
 - `design:check`, `lint:pt-br`, `build:ci` e `e2e:ci`.
 
 `build:ci` roda `bun run build` e em seguida `bun run build:verify` ([scripts/validate-build-output.ts](../scripts/validate-build-output.ts)), que reprova um build com exit code zero mas saída incompleta (`.next/BUILD_ID` ausente ou vazio, `.next/server` ou `.next/required-server-files.json` ausentes). A validação roda na mesma tarefa do build para não depender de transferir `.next` entre instâncias do Vercel CI. É o equivalente da action `validate-build-output` (modo `next`) do GitHub Actions; o modo `vercel` (`.vercel/output`) continua só nos workflows de deploy.
@@ -33,7 +33,7 @@ Os placeholders existem apenas para validação de build e não devem ser usados
 Para conferir o plano sem executar as tarefas:
 
 ```bash
-bun run turbo run lint typecheck test test:proxy governance:check governance:check-api-masking governance:check-e2e-pages governance:check-responsive design:check lint:pt-br build:ci --dry
+bun run turbo run lint typecheck test test:proxy governance:check governance:check-api-masking governance:check-e2e-pages governance:check-responsive governance:check-ui design:check lint:pt-br build:ci --dry
 ```
 
 Para executar uma tarefa localmente, remova `--dry` e selecione apenas a tarefa desejada, por exemplo `bun run turbo run typecheck`.

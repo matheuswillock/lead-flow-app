@@ -3,7 +3,7 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { GripVertical, MessageCircle, Phone } from "lucide-react";
 import { Lead } from "../context/PipelineTypes";
@@ -399,7 +399,7 @@ export const createColumns = ({
         <Tooltip>
           <TooltipTrigger asChild>
             <div className="inline-flex cursor-default justify-center w-full">
-              <Avatar className="size-6">
+              <AvatarRoot className="size-6">
                 <AvatarImage src={lead.assignee.avatarUrl || undefined} alt={assigneeLabel} />
                 <AvatarFallback className="text-xs">
                   {assigneeLabel
@@ -409,7 +409,7 @@ export const createColumns = ({
                     .toUpperCase()
                     .slice(0, 2)}
                 </AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
             </div>
           </TooltipTrigger>
           <TooltipContent>
@@ -452,7 +452,7 @@ export const createColumns = ({
         <Tooltip>
           <TooltipTrigger asChild>
             <div className="inline-flex cursor-default justify-center w-full">
-              <Avatar className="size-6">
+              <AvatarRoot className="size-6">
                 <AvatarImage src={lead.closer.avatarUrl || undefined} alt={closerLabel} />
                 <AvatarFallback className="text-xs">
                   {closerLabel
@@ -462,7 +462,7 @@ export const createColumns = ({
                     .toUpperCase()
                     .slice(0, 2)}
                 </AvatarFallback>
-              </Avatar>
+              </AvatarRoot>
             </div>
           </TooltipTrigger>
           <TooltipContent>

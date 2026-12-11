@@ -1891,7 +1891,7 @@ export default function LeadDialog({
         }
       }
     } catch (error) {
-      console.error("Erro na submissao do formulario:", error);
+      console.error("Erro na submissão do formulário:", error);
       const errorMessage = toUserToastMessage(error);
       toast.error(errorMessage, {
         duration: 5000,

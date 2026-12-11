@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { MessageCircle } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import SmoothButton from "@/components/smoothui/smooth-button"
@@ -61,25 +61,25 @@ export function LeadWhatsAppCard({
     <GlowHoverCard className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="h-11 w-11 shrink-0 border">
+          <AvatarRoot className="h-11 w-11 shrink-0 border">
             {conversation?.contactAvatarUrl ? (
               <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
             ) : null}
             <AvatarFallback className="bg-primary/10 text-primary">
               <MessageCircle className="h-5 w-5" />
             </AvatarFallback>
-          </Avatar>
+          </AvatarRoot>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-semibold">WhatsApp Studio</p>
-              <Badge variant="secondary" className="text-[10px]">
+              <Badge variant="secondary" className="text-[11px]">
                 Beta
               </Badge>
               {statusMeta ? (
                 <Badge
                   variant="outline"
-                  className={cn("text-[10px]", statusMeta.className)}
+                  className={cn("text-[11px]", statusMeta.className)}
                 >
                   {statusMeta.label}
                 </Badge>

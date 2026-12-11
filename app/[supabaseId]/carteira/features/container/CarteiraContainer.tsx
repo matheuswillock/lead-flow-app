@@ -142,7 +142,7 @@ export function CarteiraContainer() {
             <TabsTrigger value="renovacoes" className="gap-1.5">
               Renovações
               {renewalCount > 0 && (
-                <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
+                <span className="rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground">
                   {renewalCount}
                 </span>
               )}

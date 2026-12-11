@@ -92,7 +92,7 @@ export function LinkLeadModal({
                           </span>
                           <Badge
                             variant="outline"
-                            className={cn("h-5 text-[10px]", statusMeta.className)}
+                            className={cn("h-5 text-[11px]", statusMeta.className)}
                           >
                             {statusMeta.label}
                           </Badge>

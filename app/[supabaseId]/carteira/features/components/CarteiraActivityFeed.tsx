@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Mail, MessageCircle, MessageSquare, Phone, Smile } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarImage, AvatarRoot } from '@/components/smoothui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -169,16 +169,16 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
               return (
                 <div key={activity.id} className="rounded-lg border border-border/60 bg-background/60 p-3">
                   <div className="grid grid-cols-[auto_1fr] gap-x-3">
-                    <Avatar className="size-6 rounded-lg border border-border/60">
-                      <AvatarImage src={avatarSrc} />
+                    <AvatarRoot className="size-6 rounded-lg border border-border/60">
+                      <AvatarImage src={avatarSrc} className="rounded-lg" />
                       <AvatarFallback className="rounded-lg text-[10px]">{initials || 'LF'}</AvatarFallback>
-                    </Avatar>
+                    </AvatarRoot>
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">{authorName}</span>
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                           <TypeIcon className="size-3" />
-                          <span className="text-[10px]">{formatActivityDate(activity.createdAt)}</span>
+                          <span className="text-xs">{formatActivityDate(activity.createdAt)}</span>
                         </div>
                       </div>
                       {activity.body && <p className="text-sm">{activity.body}</p>}
