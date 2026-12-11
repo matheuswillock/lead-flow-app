@@ -85,7 +85,8 @@ test.describe("app/(auth)/sign-in", () => {
     // O server action já respondeu; a navegação de destino ainda está presa.
     await expect.poll(mocks.actionCalls).toBe(1);
     await expect(submit).toBeDisabled();
-    await expect(submit).toHaveText("Entrando...");
+    await expect(submit).toContainText("Entrando");
+    await expect(submit.getByRole("status", { name: "Carregando" })).toBeVisible();
 
     // Cliques repetidos não podem disparar novos logins.
     await submit.click({ force: true }).catch(() => undefined);
