@@ -72,6 +72,7 @@ export function SiteHeader() {
     'manager-users': 'Gerenciar Usuários',
     teams: 'Gerenciar Times',
     notifications: 'Notificações',
+    whatsapp: 'WhatsApp Studio',
     clients: 'Clientes',
     payments: 'Pagamentos',
     users: 'Usuários',
