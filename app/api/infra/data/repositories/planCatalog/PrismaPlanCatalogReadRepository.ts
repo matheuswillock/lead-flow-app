@@ -1,5 +1,9 @@
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { CatalogTable } from "@/lib/planSimulator/planSimulator"
+import { ACCENTED_CHARS, PLAIN_CHARS, toLikePattern } from "@/lib/planSimulator/providerSearch"
+
+type ProviderSearchRow = { id: number; nome: string; cidade: string | null; uf: string | null; bairro: string | null }
 
 export type CatalogTableRecord = CatalogTable & {
   produto: string
@@ -126,17 +130,16 @@ export class PrismaPlanCatalogReadRepository {
   }
 
   async searchProviders(query: string, uf: string | null, limit: number) {
-    const term = query.trim()
-    if (term.length < 2) return []
-    return prisma.healthPlanProvider.findMany({
-      where: {
-        nome: { contains: term, mode: "insensitive" },
-        ...(uf ? { uf } : {}),
-      },
-      select: { id: true, nome: true, cidade: true, uf: true, bairro: true },
-      orderBy: { nome: "asc" },
-      take: limit,
-    })
+    if (query.trim().length < 2) return []
+    // Prisma `contains` não ignora acento: translate() é nativo do Postgres e dispensa a extensão unaccent.
+    return prisma.$queryRaw<ProviderSearchRow[]>`
+      SELECT id, nome, cidade, uf, bairro
+      FROM corretor_studio_health_plan_providers
+      WHERE lower(translate(nome, ${ACCENTED_CHARS}::text, ${PLAIN_CHARS}::text)) LIKE ${toLikePattern(query)}::text
+      ${uf ? Prisma.sql`AND uf = ${uf}` : Prisma.empty}
+      ORDER BY nome ASC
+      LIMIT ${limit}
+    `
   }
 
   async tablesByChaves(chaves: string[]): Promise<CatalogTableRecord[]> {
