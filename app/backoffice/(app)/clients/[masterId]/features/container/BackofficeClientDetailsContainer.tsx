@@ -205,13 +205,14 @@ const EMAIL_SECTIONS: EmailSection[] = [
   "metricas",
 ]
 
-type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "emails" | "sent-emails" | "forms"
+type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "acceptances" | "emails" | "sent-emails" | "forms"
 
 function isClientDetailsTab(value: string | null): value is ClientDetailsTab {
   return (
     value === "teams" ||
     value === "invoices" ||
     value === "pending-actions" ||
+    value === "acceptances" ||
     value === "emails" ||
     value === "sent-emails" ||
     value === "forms"
@@ -267,6 +268,10 @@ export function BackofficeClientDetailsContainer() {
     invoiceFilters,
     invoicesSummary,
     pendingActions,
+    acceptances,
+    isAcceptancesLoading,
+    acceptancesError,
+    fetchAcceptances,
     isLoading,
     isTeamsLoading,
     isInvoicesLoading,
@@ -380,6 +385,12 @@ export function BackofficeClientDetailsContainer() {
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
   }, [activeSection, details?.fullName, pathname, router, searchParams])
+
+  useEffect(() => {
+    if (activeSection === "acceptances") {
+      void fetchAcceptances()
+    }
+  }, [activeSection, fetchAcceptances])
 
   function handleTabChange(nextSection: ClientDetailsTab) {
     setActiveSection(nextSection)
@@ -906,6 +917,7 @@ export function BackofficeClientDetailsContainer() {
               <TabsTrigger value="teams">Times</TabsTrigger>
               <TabsTrigger value="invoices">Faturas</TabsTrigger>
               <TabsTrigger value="pending-actions">Ações pendentes</TabsTrigger>
+              <TabsTrigger value="acceptances">Aceite</TabsTrigger>
               <TabsTrigger value="emails">E-mails</TabsTrigger>
               <TabsTrigger value="sent-emails">E-mails enviados</TabsTrigger>
               <TabsTrigger value="forms">Formulários</TabsTrigger>
@@ -1657,6 +1669,72 @@ export function BackofficeClientDetailsContainer() {
               >
                 <BackofficeClientEmailsShell />
               </BackofficeClientEmailsProvider>
+            </TabsContent>
+
+            <TabsContent value="acceptances" className="mt-4">
+              <Card>
+                <CardHeader className="gap-1">
+                  <h2 className="text-base font-semibold">Aceite</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Aceites dos documentos legais registrados nas renovações e nas ações de add-on deste cliente.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  {acceptancesError ? (
+                    <p className="text-sm text-destructive">{acceptancesError}</p>
+                  ) : isAcceptancesLoading ? (
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : acceptances.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Nenhum aceite registrado para este cliente.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="px-4">Aceito em</TableHead>
+                            <TableHead className="px-4">Origem</TableHead>
+                            <TableHead className="px-4">Versão dos documentos</TableHead>
+                            <TableHead className="px-4">Documentos</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {acceptances.map((acceptance) => (
+                            <TableRow key={`${acceptance.source}-${acceptance.id}`}>
+                              <TableCell className="px-4 align-middle">
+                                {formatDate(acceptance.acceptedAt, tz)}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle">
+                                {acceptance.source === "renewal"
+                                  ? "Renovação"
+                                  : PENDING_ACTION_TYPE_LABELS[acceptance.actionType ?? ""] ??
+                                    acceptance.actionType ??
+                                    "Ação pendente"}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle font-mono text-xs">
+                                {acceptance.version}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle">
+                                <div className="flex flex-wrap gap-1">
+                                  {acceptance.documents.map((document) => (
+                                    <Badge key={document} variant="outline">
+                                      {document}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </TabsContent>
 
             <TabsContent value="sent-emails" className="mt-4">
