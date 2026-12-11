@@ -45,7 +45,7 @@ function ConversationItemInner({ conversation }: ConversationItemProps) {
           ) : null}
           {conversation.assignedProfileId ? (
             conversation.assignedProfileId === user?.id ? (
-              <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+              <Badge variant="outline" className="h-4 px-1.5 text-[11px]">
                 Você
               </Badge>
             ) : assignedMember ? (
@@ -55,7 +55,7 @@ function ConversationItemInner({ conversation }: ConversationItemProps) {
                 </AvatarFallback>
               </AvatarRoot>
             ) : (
-              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+              <Badge variant="secondary" className="h-4 px-1.5 text-[11px]">
                 Atribuída
               </Badge>
             )

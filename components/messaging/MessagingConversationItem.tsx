@@ -110,7 +110,7 @@ export function MessagingConversationItem({
             {trailing}
             {hasUnread ? (
               <span
-                className="flex size-5 min-w-5 items-center justify-center rounded-full bg-semantic-success px-1 text-[10px] font-semibold text-primary-foreground"
+                className="flex size-5 min-w-5 items-center justify-center rounded-full bg-semantic-success px-1 text-[11px] font-semibold text-primary-foreground"
                 aria-label={`${conversation.unreadCount} não lida(s)`}
               >
                 {(conversation.unreadCount ?? 0) > 99 ? "99+" : conversation.unreadCount}

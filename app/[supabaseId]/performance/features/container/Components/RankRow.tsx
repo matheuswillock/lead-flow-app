@@ -36,12 +36,12 @@ export function RankRow({ rank, name, role, avatar, value, suffix, secondary, pc
           <div className="text-[13px] font-medium truncate">{name}</div>
           <div className="flex items-center gap-2 mt-0.5">
             {role && (
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-foreground/55">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-foreground/55">
                 {role}
               </span>
             )}
             {secondary && (
-              <span className="text-[10.5px] text-foreground/40">
+              <span className="text-[11px] text-foreground/40">
                 {role ? `· ${secondary}` : secondary}
               </span>
             )}

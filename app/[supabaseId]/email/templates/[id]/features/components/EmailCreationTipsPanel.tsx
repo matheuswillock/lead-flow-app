@@ -33,7 +33,7 @@ function TipCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="text-sm font-semibold">{tip.title}</h4>
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline">
               {tip.severity === "warning" ? "Atenção" : "Dica"}
             </Badge>
           </div>
