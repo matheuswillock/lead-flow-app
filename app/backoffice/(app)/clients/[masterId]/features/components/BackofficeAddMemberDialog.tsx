@@ -14,14 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import Combobox from "@/components/smoothui/combobox"
 import { Switch } from "@/components/ui/switch"
 import { maskPhone } from "@/lib/masks"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
@@ -218,25 +211,18 @@ export function BackofficeAddMemberDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>Time *</Label>
-            <Select
+            <Label id="add-member-team-label">Time *</Label>
+            <Combobox
+              aria-labelledby="add-member-team-label"
+              className="max-lg:min-h-11"
               value={values.teamId}
               onValueChange={(v) => setValues((current) => ({ ...current, teamId: v }))}
+              options={teams.map((team) => ({ value: team.id, label: team.name }))}
+              placeholder="Selecione um time"
+              searchPlaceholder="Buscar time..."
+              emptyText="Nenhum time encontrado."
               disabled={isSubmitting}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um time" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {teams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            />
           </div>
 
           <div className="flex flex-col gap-2">
