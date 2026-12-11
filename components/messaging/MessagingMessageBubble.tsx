@@ -126,7 +126,7 @@ function MessagingLinkPreviewCard({
         {href ? (
           <span
             className={cn(
-              "flex items-center gap-1 text-[10px]",
+              "flex items-center gap-1 text-xs",
               isOutbound ? "text-primary-foreground/70" : "text-muted-foreground"
             )}
           >
@@ -226,7 +226,7 @@ export function MessagingMessageBubble({
           <Bubble variant={bubbleVariant} align={align} className="max-w-full">
             <BubbleContent className="flex w-full max-w-full flex-col gap-1">
               {isOutbound && message.isAutoResponse ? (
-                <Badge variant="secondary" className="self-start text-[10px]">
+                <Badge variant="secondary" className="self-start">
                   Automática
                 </Badge>
               ) : null}

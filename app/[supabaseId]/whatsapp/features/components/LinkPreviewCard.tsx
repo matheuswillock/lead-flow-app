@@ -50,7 +50,7 @@ export function LinkPreviewCard({ preview, className, variant = "inbound" }: Lin
         {href && (
           <span
             className={cn(
-              "flex items-center gap-1 text-[10px]",
+              "flex items-center gap-1 text-xs",
               isOutbound ? "text-primary-foreground/70" : "text-muted-foreground"
             )}
           >

@@ -45,7 +45,7 @@ export function TimelineItemShell({
         </AvatarRoot>
         <div className="flex items-start justify-between gap-2">
           <span className="text-sm font-medium text-foreground">{authorName}</span>
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>{formatActivityDate(activity.createdAt, scheduleTimezone)}</span>
             <span className="inline-flex items-center">
               {typeIcon}

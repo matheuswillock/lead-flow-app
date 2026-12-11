@@ -218,7 +218,7 @@ export function EmailCreditsCard() {
                     )}
                   >
                     {isCurrent ? (
-                      <Badge className="absolute right-3 top-3 text-[10px]">Atual</Badge>
+                      <Badge className="absolute right-3 top-3">Atual</Badge>
                     ) : null}
                     <strong className="text-[15px]">{plan.label}</strong>
                     <p className="text-2xl font-bold text-primary">

@@ -178,7 +178,7 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
                         <span className="text-sm font-medium">{authorName}</span>
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                           <TypeIcon className="size-3" />
-                          <span className="text-[10px]">{formatActivityDate(activity.createdAt)}</span>
+                          <span className="text-xs">{formatActivityDate(activity.createdAt)}</span>
                         </div>
                       </div>
                       {activity.body && <p className="text-sm">{activity.body}</p>}

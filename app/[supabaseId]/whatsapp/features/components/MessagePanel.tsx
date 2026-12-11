@@ -214,7 +214,7 @@ export function MessagePanel() {
               <span className="text-sm font-medium text-foreground">{displayName}</span>
               {chatKind !== 'group' && !isReadOnlyAccess && <EditContactNameDialog conversation={selectedConversation} />}
               {chatKind === 'group' && (
-                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Grupo</Badge>
+                <Badge variant="secondary" className="h-4 px-1.5 text-[11px]">Grupo</Badge>
               )}
             </div>
             {subtitle && (
