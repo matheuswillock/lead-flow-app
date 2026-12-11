@@ -98,7 +98,7 @@ export function PerfPersonModal({ open, onOpenChange, person }: PerfPersonModalP
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span
-                  className="text-[10.5px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-md"
+                  className="text-[11px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-md"
                   style={{
                     background: `color-mix(in oklab, ${accent} 18%, transparent)`,
                     color: accent,
@@ -119,7 +119,7 @@ export function PerfPersonModal({ open, onOpenChange, person }: PerfPersonModalP
               </div>
             </div>
             <div className="shrink-0 text-right">
-              <div className="text-[10.5px] text-foreground/45 uppercase tracking-wider">Posição</div>
+              <div className="text-[11px] text-foreground/45 uppercase tracking-wider">Posição</div>
               <div className="font-display text-[20px] font-bold num">#{person.rank}</div>
             </div>
           </div>

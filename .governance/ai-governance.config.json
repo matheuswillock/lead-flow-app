@@ -416,6 +416,23 @@
       "app/set-password/page.tsx",
       "app/terms/page.tsx"
     ],
+    "uiFontFloorAllowlist": [
+      "app/[supabaseId]/board/features/container/FinalizeContractDialog.tsx",
+      "app/[supabaseId]/carteira/features/components/AddPortfolioClientDialog.tsx",
+      "app/[supabaseId]/carteira/features/components/CarteiraActivityFeed.tsx",
+      "app/[supabaseId]/carteira/features/components/CarteiraDetailModal.tsx",
+      "app/[supabaseId]/components/lead-contacts/LeadContactsTab.tsx",
+      "app/[supabaseId]/components/lead-timeline/TimelineItemShell.tsx",
+      "app/[supabaseId]/whatsapp/features/components/ConversationItem.tsx",
+      "components/smoothui/avatar/index.tsx",
+      "components/task-card.tsx",
+      "components/task-form-dialog.tsx"
+    ],
+    "uiLoadingNullAllowlist": [],
+    "uiTouchTargetAllowlist": [
+      "components/ui/input.tsx",
+      "components/ui/toggle.tsx"
+    ],
     "responsiveSpecAllowlist": [
       "e2e/specs/backoffice/campanhas-analytics.spec.ts",
       "e2e/specs/backoffice/clients/adhesions.spec.ts",

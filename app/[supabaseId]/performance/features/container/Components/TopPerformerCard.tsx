@@ -32,7 +32,7 @@ export function TopPerformerCard({ title, subtitle, name, role, avatar, value, s
             {title}
           </span>
         </div>
-        <span className="text-[10.5px] text-foreground/40">{subtitle}</span>
+        <span className="text-[11px] text-foreground/40">{subtitle}</span>
       </div>
       <div className="relative px-4 pb-4 flex items-center gap-3">
         <div

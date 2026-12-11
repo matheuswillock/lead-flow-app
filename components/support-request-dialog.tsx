@@ -89,7 +89,7 @@ export function SupportRequestDialog({ trigger }: SupportRequestDialogProps) {
 
   const handleSubmit = async () => {
     if (!formValidation.success) {
-      toast.error(formValidation.error.issues[0]?.message || "Formulario invalido.");
+      toast.error(formValidation.error.issues[0]?.message || "Formulário inválido.");
       return;
     }
 

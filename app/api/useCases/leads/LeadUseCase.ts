@@ -259,7 +259,7 @@ export class LeadUseCase implements ILeadUseCase {
         startDateAt: new Date(),
         duration: 0,
         amount,
-        notes: "Lead importado como negocio fechado",
+        notes: "Lead importado como negócio fechado",
       });
     }
 

@@ -84,6 +84,7 @@ bun run lint
 bun run governance:check
 bun run governance:check-e2e-pages
 bun run governance:check-responsive
+bun run governance:check-ui
 bun run governance:check-api-masking
 bun run lint:pt-br:strict
 ```

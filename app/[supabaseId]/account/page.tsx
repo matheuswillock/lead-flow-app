@@ -547,7 +547,7 @@ export default function AccountProfilePage() {
       if (error) {
         sessionStorage.removeItem("googleConnectContext");
         if (error.message === "Manual linking is disabled") {
-          toast.error("Vinculacao manual desativada no Supabase. Ative em Auth > Providers.");
+          toast.error("Vinculação manual desativada no Supabase. Ative em Auth > Providers.");
         } else {
           toastUserError(error);
         }

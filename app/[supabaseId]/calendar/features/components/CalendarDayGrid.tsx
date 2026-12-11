@@ -176,7 +176,7 @@ export function CalendarDayGrid({
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                 style={{ top: `${currentTimeTop}px` }}
               >
-                <span className="w-16 pr-1.5 text-right text-[10px] font-semibold tabular-nums text-primary">
+                <span className="w-16 pr-1.5 text-right text-xs font-semibold tabular-nums text-primary">
                   {currentTimeLabel}
                 </span>
                 <div className="relative flex flex-1 items-center">

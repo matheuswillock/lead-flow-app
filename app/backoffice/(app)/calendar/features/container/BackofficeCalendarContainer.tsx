@@ -555,7 +555,7 @@ export function BackofficeCalendarContainer() {
                         {attendeeInfo ? (
                           <div className="mt-1.5 flex flex-col gap-1">
                             {!attendeeInfo.hasGoogleData && (
-                              <span className="text-[10px] italic text-muted-foreground">
+                              <span className="text-xs italic text-muted-foreground">
                                 Confirmações indisponíveis (envio por e-mail)
                               </span>
                             )}
