@@ -167,6 +167,15 @@ export class PendingActionRepository implements IPendingActionRepository {
     });
   }
 
+  async listTermsAcceptancesByMasterId(masterId: string): Promise<Array<{ id: string; actionType: string; payload: unknown }>> {
+    const rows = await prisma.pendingAction.findMany({
+      where: { masterId },
+      select: { id: true, actionType: true, payload: true },
+      orderBy: { createdAt: "desc" },
+    })
+    return rows.map((row) => ({ id: row.id, actionType: row.actionType, payload: row.payload }))
+  }
+
   async listBillingByMasterId(masterId: string): Promise<BillingPendingActionRecord[]> {
     const rows = await prisma.pendingAction.findMany({
       where: {

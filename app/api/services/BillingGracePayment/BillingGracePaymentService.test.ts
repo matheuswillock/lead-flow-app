@@ -100,6 +100,17 @@ beforeEach(() => {
   }))
 })
 
+describe("BillingGracePaymentService — referência da assinatura", () => {
+  it("grava na renovação o id da linha de corretor_studio_profile_subscriptions da conta", async () => {
+    const subscriptionRowId = "53231c17-e006-4f60-b962-42f34bd33ebc"
+    findAccountContext.mockResolvedValue({ ...accountA, subscriptionId: subscriptionRowId })
+
+    await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-sub-ref", cycle: "monthly" })
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: subscriptionRowId }))
+  })
+})
+
 describe("BillingGracePaymentService — aceite dos termos", () => {
   it("grava o carimbo do aceite no registro da renovação PIX e cartão", async () => {
     await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-terms-pix", cycle: "monthly" })

@@ -91,7 +91,7 @@ export const DISCORD_PURCHASE_CONFIRMED_TEMPLATE = JSON.stringify(
     embeds: [
       {
         title: "Compra confirmada ({{saleOriginLabel}})",
-        color: 15879747,
+        color: 10414700,
         fields: [
           { name: "Comprador", value: "{{buyerName}}", inline: true },
           { name: "E-mail", value: "{{buyerEmail}}", inline: true },
