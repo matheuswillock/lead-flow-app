@@ -24,6 +24,27 @@ export function createPaymentOwnerSettlement(): PaymentOwnerSettlement {
         await createLegacyAsaasRenewalCutover().cutOver(profileId, provider)
       },
     },
+    renewalNotifier: {
+      async notifyPaid(payment) {
+        const profile = await billingGracePaymentRepository.findAccountBuyer(payment.accountId)
+        const { emitPurchaseConfirmedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+        )
+        await emitPurchaseConfirmedNotification({
+          saleOrigin: "subscription_renewal",
+          saleId: payment.id,
+          paymentId: payment.providerExternalId,
+          buyerName: profile?.fullName ?? profile?.email ?? "Cliente Corretor Studio",
+          buyerEmail: profile?.email ?? "",
+          buyerPhone: profile?.phone ?? null,
+          planName: "Renovação de assinatura",
+          amountCents: payment.amountCents,
+          paymentMethod: "PIX",
+          provider: payment.provider === "ABACATE_PAY" ? "ABACATE_PAY" : payment.provider === "ASAAS" ? "ASAAS" : "EXTERNAL",
+          confirmedAt: payment.confirmedAt,
+        })
+      },
+    },
     adhesions: {
       async markPaidFromProvider(adhesionId, input) {
         const { backofficeAdhesionService } = await import("../backofficeAdhesion/BackofficeAdhesionService")

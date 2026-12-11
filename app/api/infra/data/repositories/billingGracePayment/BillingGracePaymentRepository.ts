@@ -12,6 +12,13 @@ import type {
 } from "./IBillingGracePaymentRepository"
 
 export class BillingGracePaymentRepository implements IBillingGracePaymentRepository {
+  findAccountBuyer(accountId: string) {
+    return prisma.profile.findUnique({
+      where: { id: accountId },
+      select: { fullName: true, email: true, phone: true },
+    })
+  }
+
   async findAccountContext(supabaseId: string) {
     const profile = await prisma.profile.findUnique({
       where: { supabaseId },
@@ -23,7 +30,6 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         cpfCnpj: true,
         phone: true,
         isMaster: true,
-        subscriptionId: true,
         hasUnlimitedUsers: true,
         hasPermanentSubscription: true,
         hasMonthlyPixOffer: true,
@@ -42,10 +48,15 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     // na renovação esse ilimitado não segue. O concedido pelo time interno segue.
     const isMemberPro = profile.userTypeAssignment?.userType.slug === "member_pro"
     const extraUsers = await this.findAccountExtraUsers(profile.id)
+    // profiles.subscriptionId é o id do provedor (texto); a FK de billing_grace_payments é a linha da assinatura.
+    const subscription = await prisma.profileSubscription.findUnique({
+      where: { profileId: profile.id },
+      select: { id: true },
+    })
     return {
       accountId: profile.id,
       teamId: profile.activeTeamId,
-      subscriptionId: profile.subscriptionId,
+      subscriptionId: subscription?.id ?? null,
       name: profile.fullName ?? profile.email,
       email: profile.email,
       taxId: profile.cpfCnpj ?? "",
@@ -96,6 +107,14 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
 
   findByIdForAccount(id: string, accountId: string): Promise<BillingGracePayment | null> {
     return prisma.billingGracePayment.findFirst({ where: { id, accountId } })
+  }
+
+  listTermsAcceptancesByAccountId(accountId: string): Promise<Array<Pick<BillingGracePayment, "id" | "termsAcceptedAt" | "termsVersion">>> {
+    return prisma.billingGracePayment.findMany({
+      where: { accountId, termsAcceptedAt: { not: null } },
+      select: { id: true, termsAcceptedAt: true, termsVersion: true },
+      orderBy: { termsAcceptedAt: "desc" },
+    })
   }
 
   findById(id: string): Promise<BillingGracePayment | null> {
