@@ -208,7 +208,7 @@ export function WhatsAppAudioPlayer({
         </div>
         <span
           className={cn(
-            "text-[10px] tabular-nums",
+            "text-xs tabular-nums",
             isOutbound ? "text-primary-foreground/70" : "text-muted-foreground"
           )}
         >
@@ -220,7 +220,7 @@ export function WhatsAppAudioPlayer({
         variant="ghost"
         size="sm"
         className={cn(
-          "h-7 shrink-0 px-2 text-[10px] font-medium tabular-nums",
+          "h-7 shrink-0 px-2 text-xs font-medium tabular-nums",
           isOutbound
             ? "text-primary-foreground/80 hover:bg-primary-foreground/20 hover:text-primary-foreground"
             : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground"

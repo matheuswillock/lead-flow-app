@@ -139,7 +139,7 @@ export function CalendarToolbar({ onOpenSchedulePicker }: CalendarToolbarProps) 
             aria-hidden="true"
             className="flex w-11 shrink-0 flex-col items-center overflow-hidden rounded-lg border border-border bg-card"
           >
-            <span className="w-full bg-muted/70 py-0.5 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="w-full bg-muted/70 py-0.5 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {todayMonthShort}
             </span>
             <span className="py-1 text-base font-bold leading-none text-foreground">
@@ -187,7 +187,7 @@ export function CalendarToolbar({ onOpenSchedulePicker }: CalendarToolbarProps) 
             <SlidersHorizontal data-icon="inline-start" />
             <span>Filtros</span>
             {activeFiltersCount > 0 && (
-              <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+              <Badge variant="default" className="px-1.5 py-0">
                 {activeFiltersCount}
               </Badge>
             )}

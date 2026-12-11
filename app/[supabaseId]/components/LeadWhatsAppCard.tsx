@@ -107,14 +107,14 @@ export function LeadWhatsAppCard({ leadId, supabaseId, teamId, enabled = true }:
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-medium">{displayName}</span>
-            {time && <span className="shrink-0 text-[10px] text-muted-foreground">{time}</span>}
+            {time && <span className="shrink-0 text-xs text-muted-foreground">{time}</span>}
           </div>
           {conversation.lastMessagePreview && (
             <p className="truncate text-xs text-muted-foreground">{conversation.lastMessagePreview}</p>
           )}
         </div>
         {conversation.unreadCount > 0 && (
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive text-[11px] font-semibold text-destructive-foreground">
             {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
           </span>
         )}

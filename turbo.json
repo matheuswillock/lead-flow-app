@@ -26,6 +26,9 @@
     "governance:check-responsive": {
       "tags": ["ci"]
     },
+    "governance:check-ui": {
+      "tags": ["ci"]
+    },
     "design:check": {
       "tags": ["ci"]
     },

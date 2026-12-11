@@ -35,7 +35,7 @@ export function ContactImportStatusBadge({
     >
       <Badge
         variant={view.variant}
-        className={cn(compact && "h-5 px-1.5 text-[10px]")}
+        className={cn(compact && "h-5 px-1.5")}
       >
         {view.label}
       </Badge>
