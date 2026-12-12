@@ -9,7 +9,7 @@ const TOKEN_KEY = `public-adhesion-checkout-token:${createHash("sha256").update(
 const IP_KEY = "public-adhesion-checkout:198.51.100.4"
 
 const getPublicDetails = mock(
-  async (_token: string): Promise<Output> => new Output(true, [], [], { pixProvider: "ASAAS" }),
+  async (_token: string): Promise<Output> => new Output(true, [], [], { pixCheckoutMode: "ledger" }),
 )
 const createCheckout = mock(
   async (_token: string, _input: unknown): Promise<Output> => new Output(true, [], [], { paymentId: "pay_1" }),
@@ -44,7 +44,7 @@ beforeEach(() => {
   env.VERCEL = "1"
   env.NODE_ENV = "production"
   getPublicDetails.mockClear()
-  getPublicDetails.mockImplementation(async () => new Output(true, [], [], { pixProvider: "ASAAS" }))
+  getPublicDetails.mockImplementation(async () => new Output(true, [], [], { pixCheckoutMode: "ledger" }))
   createCheckout.mockClear()
   consumeRateLimit.mockClear()
   consumeRateLimit.mockImplementation(async () => ({ allowed: true, retryAfterSeconds: 1 }))
@@ -88,7 +88,7 @@ describe("POST /api/v1/public-adhesions/[token]/checkout — cartão (A5a)", () 
 
 describe("POST /api/v1/public-adhesions/[token]/checkout — PIX do Abacate (A5b)", () => {
   it("adesão cujo PIX segue o Abacate: 409 e NENHUMA cobrança é criada no Asaas", async () => {
-    getPublicDetails.mockImplementation(async () => new Output(true, [], [], { pixProvider: "ABACATE_PAY" }))
+    getPublicDetails.mockImplementation(async () => new Output(true, [], [], { pixCheckoutMode: "provider" }))
 
     const response = await call({ billingType: "PIX" })
 

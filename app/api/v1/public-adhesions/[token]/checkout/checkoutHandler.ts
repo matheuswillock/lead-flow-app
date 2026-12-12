@@ -12,7 +12,7 @@ const IP_RATE_LIMIT: BillingRateLimitOptions = { limit: 20, windowMs: 10 * 60_00
 const TOKEN_RATE_LIMIT: BillingRateLimitOptions = { limit: 10, windowMs: 10 * 60_000 }
 // IP não confiável (cabeçalho forjável) cai num balde compartilhado: falha fechada.
 const UNTRUSTED_IP_BUCKET = "untrusted-shared"
-const ABACATE_PIX_MESSAGE = "Use o pagamento por PIX da página de adesão."
+const PROVIDER_PIX_MESSAGE = "Use o pagamento por PIX da página de adesão."
 
 type CheckoutBillingType = "PIX" | "CREDIT_CARD"
 
@@ -58,13 +58,13 @@ async function consumeBuckets(
   )
 }
 
-/** Adesão sem parcela Asaas pendente tem o PIX no Abacate: este checkout legado não pode cobrá-la. */
-async function followsAbacatePix(
+/** Adesão sem parcela emitida no ledger é cobrada pelo provider roteado: este checkout legado não pode cobrá-la. */
+async function followsProviderCheckout(
   useCase: PublicAdhesionCheckoutDependencies["useCase"],
   token: string,
 ): Promise<boolean> {
   const details = await useCase.getPublicDetails(token)
-  return details.isValid && (details.result as { pixProvider?: string } | null)?.pixProvider === "ABACATE_PAY"
+  return details.isValid && (details.result as { pixCheckoutMode?: string } | null)?.pixCheckoutMode === "provider"
 }
 
 function buildCheckoutInput(data: Record<string, unknown>, billingType: CheckoutBillingType, remoteIp?: string) {
@@ -132,8 +132,8 @@ export function createPublicAdhesionCheckoutHandler(dependencies: PublicAdhesion
       if (billingType === "CREDIT_CARD") {
         const blocked = await dependencies.rejectUnavailableBillingType(billingType)
         if (blocked) return blocked
-      } else if (await followsAbacatePix(dependencies.useCase, token)) {
-        return NextResponse.json(new Output(false, [], [ABACATE_PIX_MESSAGE], null), { status: 409 })
+      } else if (await followsProviderCheckout(dependencies.useCase, token)) {
+        return NextResponse.json(new Output(false, [], [PROVIDER_PIX_MESSAGE], null), { status: 409 })
       }
 
       const output = await dependencies.useCase.createCheckout(

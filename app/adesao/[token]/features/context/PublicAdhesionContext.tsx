@@ -101,7 +101,7 @@ export function PublicAdhesionProvider({
           cpfCnpj: input.cpfCnpj,
         }
         const useProviderPix =
-          details?.pixProvider === "ABACATE_PAY" && input.billingType === "PIX"
+          details?.pixCheckoutMode === "provider" && input.billingType === "PIX"
         const useAbacateCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
         const response = useAbacateCard
           ? await service.createCardPayment(token, {
@@ -124,7 +124,7 @@ export function PublicAdhesionProvider({
         setIsSubmitting(false)
       }
     },
-    [details?.pixProvider, isSubmitting, service, token]
+    [details?.pixCheckoutMode, isSubmitting, service, token]
   )
 
   const refreshPaymentStatus = useCallback(

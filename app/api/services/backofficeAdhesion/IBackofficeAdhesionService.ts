@@ -13,7 +13,8 @@ import type {
   SelfCheckoutResponse,
 } from "@/lib/self-checkout/contracts"
 
-export type AdhesionPixProvider = "ABACATE_PAY" | "ASAAS"
+/** `provider`: o roteador escolhe quem cobra; `ledger`: parcelas já emitidas seguem o checkout legado. */
+export type AdhesionPixCheckoutMode = "provider" | "ledger"
 
 export interface BackofficeAdhesionPixCheckoutInput {
   fullName: string
@@ -202,8 +203,8 @@ export interface BackofficeAdhesionPublicDTO {
   companyName: string | null
   /** Métodos que podem ser oferecidos agora (cartão some enquanto indisponível). */
   availableBillingTypes: BillingType[]
-  /** Provider que cobra o PIX desta adesão: define o endpoint e a marca do checkout. */
-  pixProvider: AdhesionPixProvider
+  /** Quem cobra o PIX desta adesão: define o endpoint do checkout. */
+  pixCheckoutMode: AdhesionPixCheckoutMode
   createdAt: string
   paidAt: string | null
   expiresAt: string
@@ -212,8 +213,8 @@ export interface BackofficeAdhesionPublicDTO {
 export interface BackofficeAdhesionPaymentDTO {
   adhesionId: string
   paymentId: string | null
-  /** Provider que gerou esta cobrança; ausente = Asaas (legado). */
-  provider?: AdhesionPixProvider
+  /** Chave do provider que gerou esta cobrança; ausente = cobrança legada do ledger. */
+  provider?: string
   status: BackofficeAdhesionStatus
   billingType: string | null
   amount: number

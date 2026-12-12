@@ -316,7 +316,7 @@ function SharedPublicAdhesionContainer() {
     />
   ) : null
 
-  const usesProviderPix = details?.pixProvider === "ABACATE_PAY"
+  const usesProviderPix = details?.pixCheckoutMode === "provider"
   const provider: CheckoutPaymentProvider | null = details
     ? usesProviderPix
       ? "ABACATE_PAY"

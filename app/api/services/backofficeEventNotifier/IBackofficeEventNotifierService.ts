@@ -1,3 +1,5 @@
+import type { PaymentProviderKey } from "@/lib/payment-provider/types"
+
 export const PURCHASE_CONFIRMED_EVENT_KEY = "purchase_confirmed" as const
 export const NEW_OPPORTUNITY_EVENT_KEY = "new_opportunity" as const
 export const STUDIO_SIGNUP_EVENT_KEY = "studio_signup" as const
@@ -32,7 +34,7 @@ export type PurchaseConfirmedEventInput = {
   planName: string
   amountCents: number | null
   paymentMethod: string
-  provider: "ASAAS" | "ABACATE_PAY" | "EXTERNAL"
+  provider: PaymentProviderKey | "EXTERNAL"
   confirmedAt?: Date
 }
 

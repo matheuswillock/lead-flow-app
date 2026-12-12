@@ -7,7 +7,7 @@ export type PublicAdhesionStatusKey =
 
 export type PublicAdhesionBillingCycleKey = "monthly" | "quarterly" | "quadrimester" | "semiannual" | "annual"
 export type PublicAdhesionBillingType = "PIX" | "CREDIT_CARD"
-export type PublicAdhesionPixProvider = "ABACATE_PAY" | "ASAAS"
+export type PublicAdhesionPixCheckoutMode = "provider" | "ledger"
 
 export interface PublicAdhesionPixInput {
   fullName: string
@@ -57,8 +57,8 @@ export interface PublicAdhesionDetails {
   chargeAmount: number
   /** Métodos oferecidos agora; o cartão some enquanto indisponível. */
   availableBillingTypes: PublicAdhesionBillingType[]
-  /** Provider que cobra o PIX: define o endpoint e a marca do checkout. */
-  pixProvider: PublicAdhesionPixProvider
+  /** Quem cobra o PIX: o provider roteado ou o ledger legado. Define o endpoint do checkout. */
+  pixCheckoutMode: PublicAdhesionPixCheckoutMode
   /** Valor único dos adicionais no período; `null` nas adesões do cadastro administrativo. */
   extrasTotalAmount?: number | null
   /** Verdadeiro quando a adesão nasceu no auto-checkout público (`/checkout`). */
@@ -109,8 +109,8 @@ export interface PublicAdhesionCardInput {
 export interface PublicAdhesionPayment {
   adhesionId: string
   paymentId: string | null
-  /** Ausente = Asaas (legado). */
-  provider?: PublicAdhesionPixProvider
+  /** Chave do provider; ausente = cobrança legada do ledger. */
+  provider?: string
   status: PublicAdhesionStatusKey
   billingType: string | null
   amount: number

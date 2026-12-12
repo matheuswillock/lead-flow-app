@@ -279,7 +279,7 @@ export function SelfCheckoutPaymentContainer() {
   const [isValidating, setIsValidating] = useState(false)
   const [isRegenerating, setIsRegenerating] = useState(false)
 
-  const usesProviderPix = details?.pixProvider === "ABACATE_PAY"
+  const usesProviderPix = details?.pixCheckoutMode === "provider"
   const isCard = billingType === "CREDIT_CARD"
   // PIX e cartão do Abacate dispensam endereço; só o PIX legado do Asaas ainda exige.
   const needsAddress = !isCard && !usesProviderPix

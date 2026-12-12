@@ -204,7 +204,7 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     const ledger = [{ index: 0, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null }]
     const h = makeHarness(buildAdhesion({ installmentLedger: ledger }))
 
-    await expect(h.service.createPixCheckout("tok", payerInput, "idem-1")).rejects.toThrow("parcelas no Asaas")
+    await expect(h.service.createPixCheckout("tok", payerInput, "idem-1")).rejects.toThrow("parcelas já emitidas")
     expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
   })
 
@@ -215,7 +215,7 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     // sem parcelas pendentes, o saldo do ledger é 0 e o valor mínimo recusa o PIX
     h.pixPayments.createPixPayment.mockImplementation(async () => buildPayment())
     const publicDetails = await h.service.getPublicDetails("tok")
-    expect("pixProvider" in publicDetails && publicDetails.pixProvider).toBe("ABACATE_PAY")
+    expect("pixCheckoutMode" in publicDetails && publicDetails.pixCheckoutMode).toBe("provider")
   })
 
   it("recusa pagador sem CPF/CNPJ válido antes de qualquer escrita", async () => {
@@ -442,7 +442,7 @@ describe("BackofficeAdhesionService — cartão e preset", () => {
     for (const billingType of ["CREDIT_CARD", "EXTERNAL", null]) {
       const h = makeHarness(buildAdhesion({ billingType }))
       const details = await h.service.getPublicDetails("tok")
-      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], pixProvider: "ABACATE_PAY" })
+      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], pixCheckoutMode: "provider" })
       expect((details as { billingType: string | null }).billingType).not.toBe("CREDIT_CARD")
     }
   })

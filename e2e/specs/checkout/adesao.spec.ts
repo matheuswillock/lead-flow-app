@@ -56,7 +56,7 @@ function detailsPayload(overrides: Record<string, unknown> = {}) {
     remainingBalance: 299.9,
     chargeAmount: 299.9,
     availableBillingTypes: ["PIX"],
-    pixProvider: "ABACATE_PAY",
+    pixCheckoutMode: "provider",
     createdAt: new Date().toISOString(),
     paidAt: null,
     expiresAt: FAR_FUTURE,
@@ -304,7 +304,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
   })
 
   test("self-checkout PIX legado: endereço numa fase própria, valida antes de avançar e volta sem perder dados", async ({ page }) => {
-    await mockAdhesionApi(page, [FAR_FUTURE], { isSelfCheckout: true, pixProvider: "ASAAS" })
+    await mockAdhesionApi(page, [FAR_FUTURE], { isSelfCheckout: true, pixCheckoutMode: "ledger" })
 
     await page.goto(`/adesao/${TOKEN}`)
 

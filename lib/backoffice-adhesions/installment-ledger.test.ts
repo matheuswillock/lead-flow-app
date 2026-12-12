@@ -3,6 +3,7 @@ import {
   buildAdhesionExternalInvoiceId,
   buildExternalInvoiceRowsFromAdhesion,
   hasExternalActivation,
+  hasPendingLedgerCharge,
   isAdhesionAccountActivated,
   parseAdhesionExternalInvoiceId,
   readInstallmentLedger,
@@ -115,5 +116,17 @@ describe("installment-ledger", () => {
       index: 0,
     })
     expect(parseAdhesionExternalInvoiceId("pay_123")).toBeNull()
+  })
+})
+
+describe("hasPendingLedgerCharge", () => {
+  it("parcela emitida e em aberto mantém o checkout legado do ledger", () => {
+    expect(hasPendingLedgerCharge(williamLedger)).toBe(true)
+  })
+
+  it("ledger vazio ou só com parcelas pagas por fora não tem cobrança em aberto", () => {
+    expect(hasPendingLedgerCharge([])).toBe(false)
+    expect(hasPendingLedgerCharge(null)).toBe(false)
+    expect(hasPendingLedgerCharge([{ ...williamLedger[0] }])).toBe(false)
   })
 })

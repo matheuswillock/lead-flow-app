@@ -27,7 +27,7 @@ export function useAdhesionAutoPayment(input: PublicAdhesionCheckoutInput, onPai
 
   const isPaid = payment?.status === "paid" || details?.status === "paid"
   const pixExpired = Boolean(
-    details?.pixProvider === "ABACATE_PAY" &&
+    details?.pixCheckoutMode === "provider" &&
       payment?.status === "pending" &&
       isPixExpired(payment.pix?.expirationDate, now),
   )

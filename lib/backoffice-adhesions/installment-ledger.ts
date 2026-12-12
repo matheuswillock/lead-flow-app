@@ -19,6 +19,13 @@ export function hasExternalActivation(ledger: unknown): boolean {
   )
 }
 
+/** Parcela já emitida no ledger (cobrança legada) e ainda em aberto. */
+export function hasPendingLedgerCharge(ledger: unknown): boolean {
+  return readInstallmentLedger(ledger).some(
+    (entry) => entry.paymentSource !== "EXTERNAL" && entry.status === "pending"
+  )
+}
+
 export function isAdhesionAccountActivated(input: {
   createdProfileId?: string | null
   installmentLedger?: unknown

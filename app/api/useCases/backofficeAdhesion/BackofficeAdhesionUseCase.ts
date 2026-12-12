@@ -2,7 +2,7 @@ import type { BackofficeAdhesionStatus } from "@prisma/client"
 import { backofficeShortLinkService } from "@/app/api/services/Backoffice/backofficeShortLink/BackofficeShortLinkService"
 import { Output } from "@/lib/output"
 import {
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE,
   CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE,
   AsaasPaymentCancellationError,
   backofficeAdhesionService,
@@ -141,7 +141,7 @@ const KNOWN_SAFE_PIX_CHECKOUT_ERROR_MESSAGES = new Set([
   "Já existe uma conta cadastrada com este e-mail",
   "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE,
   PIX_UNAVAILABLE_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
@@ -161,7 +161,7 @@ const KNOWN_SAFE_CARD_CHECKOUT_ERROR_MESSAGES = new Set([
   "Já existe uma conta cadastrada com este e-mail",
   "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento.",

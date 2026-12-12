@@ -82,7 +82,8 @@ import * as Sentry from "@sentry/nextjs"
 import type { BackofficeAdhesionPayment } from "@prisma/client"
 import type { IBackofficeAdhesionPixPaymentService } from "./IBackofficeAdhesionPixPaymentService"
 import { createBackofficeAdhesionPixPaymentService } from "./backofficeAdhesionPixPaymentComposition"
-import { isCardProviderPayment, resolvePixProvider, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
+import { PAYMENT_PROVIDER_KEYS, type PaymentProviderKey } from "@/lib/payment-provider/types"
+import { isCardProviderPayment, resolvePixCheckoutMode, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
 import type {
@@ -132,8 +133,8 @@ export class AsaasPaymentCancellationError extends Error {
 export const CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE = "Parcelamento inválido para este pagamento."
 export const PIX_PENDING_SWITCH_BLOCKED_MESSAGE =
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
-export const ASAAS_ADHESION_PIX_MISMATCH_MESSAGE =
-  "Esta adesão possui parcelas no Asaas e deve ser paga pelo checkout padrão."
+export const LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE =
+  "Esta adesão possui parcelas já emitidas e deve ser paga pelo checkout padrão."
 
 const CRM_MODULES = ["crm"]
 const CRM_PRODUCT_SLUG = "crm"
@@ -690,7 +691,7 @@ function mapPublicAdhesion(
     isSelfCheckout: isSelfCheckoutAdhesion(adhesion),
     companyName: adhesion.lead?.qualificationLeadOrganization?.trim() || null,
     availableBillingTypes: context.availableBillingTypes,
-    pixProvider: resolvePixProvider(adhesion),
+    pixCheckoutMode: resolvePixCheckoutMode(adhesion),
     createdAt: adhesion.createdAt.toISOString(),
     paidAt: adhesion.paidAt?.toISOString() ?? null,
     expiresAt: adhesion.expiresAt.toISOString(),
@@ -903,11 +904,15 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
   }
 
-  /** Cartão do Abacate pronto para uso: chave pública presente, cartão ligado e sem kill switch. */
-  private async resolveCardCheckout(): Promise<{ provider: "ABACATE_PAY"; publicKey: string } | null> {
+  /**
+   * Cartão pronto para uso: chave pública presente, cartão ligado e sem kill switch.
+   * A disponibilidade de cartão (`lib/payment-methods/availability`) ainda lê só a chave do provider
+   * atual; trocá-lo exige tornar essa camada neutra.
+   */
+  private async resolveCardCheckout(): Promise<{ provider: PaymentProviderKey; publicKey: string } | null> {
     const availability = await resolveCardAvailability()
     const publicKey = availability.card ? await resolveConfiguredAbacatePublicKey() : null
-    return publicKey ? { provider: "ABACATE_PAY", publicKey } : null
+    return publicKey ? { provider: PAYMENT_PROVIDER_KEYS.ABACATE_PAY, publicKey } : null
   }
 
   private async loadSelfCheckoutAddOns(): Promise<SelfCheckoutAddOns> {
@@ -2002,8 +2007,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento."
       )
     }
-    if (resolvePixProvider(adhesion) !== "ABACATE_PAY") {
-      throw new Error(ASAAS_ADHESION_PIX_MISMATCH_MESSAGE)
+    if (resolvePixCheckoutMode(adhesion) !== "provider") {
+      throw new Error(LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE)
     }
 
     await this.registerTermsAcceptance(adhesion.leadId)
@@ -2029,7 +2034,6 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       productId: adhesion.productId,
       cycle: adhesion.cycle,
       billingType: "PIX",
-      provider: "ABACATE_PAY",
       amount: amountCents / 100,
       createdAt: new Date().toISOString(),
     }
@@ -2075,8 +2079,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
     const cardCheckout = await this.resolveCardCheckout()
     if (!cardCheckout) throw new PaymentMethodUnavailableError()
-    if (resolvePixProvider(adhesion) !== "ABACATE_PAY") {
-      throw new Error(ASAAS_ADHESION_PIX_MISMATCH_MESSAGE)
+    if (resolvePixCheckoutMode(adhesion) !== "provider") {
+      throw new Error(LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE)
     }
 
     await this.registerTermsAcceptance(adhesion.leadId)
@@ -2114,7 +2118,6 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       productId: adhesion.productId,
       cycle: adhesion.cycle,
       billingType: "CREDIT_CARD",
-      provider: "ABACATE_PAY",
       amount: amountCents / 100,
       installments,
       createdAt: new Date().toISOString(),
@@ -2294,7 +2297,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         planName: adhesionPlanName(withPayer),
         amountCents: input.amountInCents ?? payment.amountCents,
         paymentMethod: withPayer.billingType ?? "PIX",
-        provider: "ABACATE_PAY",
+        provider: payment.provider as PaymentProviderKey,
         confirmedAt: input.paidAt,
       })
     } catch (error) {

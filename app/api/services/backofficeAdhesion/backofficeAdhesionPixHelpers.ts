@@ -1,6 +1,6 @@
 import type { BackofficeAdhesionPayment, BackofficeAdhesionStatus } from "@prisma/client"
-import { readInstallmentLedger } from "@/lib/backoffice-adhesions/installment-ledger"
-import type { AdhesionPixProvider, BackofficeAdhesionPaymentDTO } from "./IBackofficeAdhesionService"
+import { hasPendingLedgerCharge } from "@/lib/backoffice-adhesions/installment-ledger"
+import type { AdhesionPixCheckoutMode, BackofficeAdhesionPaymentDTO } from "./IBackofficeAdhesionService"
 
 export type PixPaymentInstructions = {
   brCode: string
@@ -9,15 +9,11 @@ export type PixPaymentInstructions = {
 }
 
 /**
- * Convivência com o Asaas: adesão com parcelas do ledger ainda pendentes continua cobrada pelo
- * Asaas (o ledger guarda o asaasPaymentId de cada parcela). O Abacate atende adesões sem ledger
- * ou cujo ledger não tem parcela pendente do Asaas (pagas por fora).
+ * Adesão com parcela do ledger ainda pendente segue pelo checkout legado do ledger. As demais
+ * (sem ledger, ou com tudo pago por fora) são cobradas pelo provider que o roteador seleciona.
  */
-export function resolvePixProvider(adhesion: { installmentLedger: unknown }): AdhesionPixProvider {
-  const hasPendingAsaasInstallment = readInstallmentLedger(adhesion.installmentLedger).some(
-    (entry) => entry.paymentSource === "ASAAS" && entry.status === "pending"
-  )
-  return hasPendingAsaasInstallment ? "ASAAS" : "ABACATE_PAY"
+export function resolvePixCheckoutMode(adhesion: { installmentLedger: unknown }): AdhesionPixCheckoutMode {
+  return hasPendingLedgerCharge(adhesion.installmentLedger) ? "ledger" : "provider"
 }
 
 export function parsePixPaymentInstructions(value: unknown): PixPaymentInstructions | null {
@@ -51,7 +47,7 @@ export function toAdhesionPixView(
     return {
       adhesionId: adhesion.id,
       paymentId: payment.providerExternalId,
-      provider: "ABACATE_PAY",
+      provider: payment.provider,
       status: adhesion.status,
       billingType: "CREDIT_CARD",
       amount: payment.amountCents / 100,
@@ -63,7 +59,7 @@ export function toAdhesionPixView(
   return {
     adhesionId: adhesion.id,
     paymentId: payment.providerExternalId,
-    provider: "ABACATE_PAY",
+    provider: payment.provider,
     status: adhesion.status,
     billingType: "PIX",
     amount: payment.amountCents / 100,
