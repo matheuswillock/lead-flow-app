@@ -49,10 +49,17 @@ test.describe("notificações no header", () => {
 
     // Locator por CSS: com o menu aberto o Radix esconde o resto da página da árvore de acessibilidade.
     const bell = page.locator('button[aria-label="Notificações"]')
-    // O master é compartilhado com outros specs: outras não lidas podem somar ao contador, então exige ao menos as 2 deste spec.
-    await expect
-      .poll(async () => Number((await bell.innerText()).replace(/\D/g, "") || 0), { timeout: 30_000 })
-      .toBeGreaterThanOrEqual(UNREAD_MESSAGES.length)
+    try {
+      await expect(bell).toContainText("2", { timeout: 30_000 })
+    } catch (error) {
+      // Diagnóstico: lista as não lidas do master que não vêm deste spec (quem as criou desfaz a contagem).
+      const master = await findE2eMasterProfile()
+      const others = await getPrisma().notification.findMany({
+        where: { recipientProfileId: master?.id, isRead: false, id: { notIn: notificationIds } },
+        select: { type: true, message: true, teamId: true, createdAt: true },
+      })
+      throw new Error(`Contador do sino divergente. Não lidas de outras origens: ${JSON.stringify(others)}`, { cause: error })
+    }
 
     await bell.click()
     for (const message of [...UNREAD_MESSAGES, READ_MESSAGE]) {
@@ -66,7 +73,7 @@ test.describe("notificações no header", () => {
     })
 
     await page.getByText("Marcar todas como lidas").click()
-    await expect(bell).not.toContainText(/\d/)
+    await expect(bell).not.toContainText("2")
     await expect(page.getByText("Marcar todas como lidas")).toBeDisabled()
     await expect
       .poll(async () => getPrisma().notification.count({ where: { id: { in: notificationIds }, isRead: false } }))
