@@ -1152,7 +1152,9 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       additionalUsersData: normalized.additionalUsers ?? [],
       additionalTeamsData: normalized.additionalTeams ?? [],
       installmentSchedule: schedule,
-      installmentLedger: ledger,
+      // Cobrança pelo link segue o provider ativo (roteador) e as parcelas do cartão são escolhidas no
+      // pagamento: sem livro por provider. Só pagamento por fora (parcelas já pagas) grava o livro.
+      installmentLedger: anyExternal ? ledger : [],
     })
 
     if (normalized.userType === "guest") {

@@ -384,7 +384,7 @@ describe("achado crítico: ledger e provider do PIX", () => {
     expect(h.repo.createAndMoveLeadToAdhesion).not.toHaveBeenCalled()
   })
 
-  it("âncora do operador: create() em modo checkout grava parcela ASAAS pendente e o PIX Abacate é recusado", async () => {
+  it("create() em modo checkout não grava livro por provider: o PIX segue o provider ativo", async () => {
     const h = createOperatorAdhesion()
 
     await h.service.create(
@@ -392,16 +392,16 @@ describe("achado crítico: ledger e provider do PIX", () => {
       "op-1"
     )
 
-    const ledger = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0].installmentLedger as Array<Record<string, unknown>>
-    expect(ledger.length).toBeGreaterThan(0)
-    expect(ledger[0]).toMatchObject({ paymentSource: "ASAAS", status: "pending" })
-    expect(resolvePixProvider({ installmentLedger: ledger })).toBe("ASAAS")
+    const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
+    expect(created.installmentLedger).toEqual([])
+    expect(resolvePixProvider({ installmentLedger: created.installmentLedger })).toBe("ABACATE_PAY")
 
-    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: ledger }))
-    await expect(h.service.createPixCheckout("tok", { termsAccepted: true, fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")).rejects.toThrow(
-      "parcelas no Asaas"
-    )
-    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: created.installmentLedger }))
+    await h.service
+      .createPixCheckout("tok", { termsAccepted: true, fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")
+      .catch(() => undefined)
+    // Sem parcelas do Asaas pendentes, o checkout não recusa por incompatibilidade de provider.
+    expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
   })
 
   it("create() grava na adesão o e-mail e o CPF/CNPJ informados na nova adesão, para o checkout do lead abrir preenchido", async () => {
