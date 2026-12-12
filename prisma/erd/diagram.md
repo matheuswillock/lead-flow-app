@@ -3703,6 +3703,7 @@ failed failed
     Decimal priceLifetime "❓"
     Boolean isDefault 
     Boolean isActive 
+    Boolean backofficeOnly 
     DateTime createdAt 
     DateTime updatedAt 
     }

@@ -30,6 +30,7 @@ function formToPayload(data: BackofficeProductFormData | Partial<BackofficeProdu
   if (data.billingMode !== undefined) payload.billingMode = data.billingMode
   if (data.isDefault !== undefined) payload.isDefault = data.isDefault
   if (data.isActive !== undefined) payload.isActive = data.isActive
+  if (data.backofficeOnly !== undefined) payload.backofficeOnly = data.backofficeOnly
   if ("priceLifetime" in data) payload.priceLifetime = parsePrice(data.priceLifetime ?? "")
 
   if (data.paymentRules && data.billingMode === "RECURRING") {

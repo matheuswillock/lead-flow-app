@@ -29,6 +29,19 @@ export class PublicAdhesionService implements IPublicAdhesionService {
     )
   }
 
+  async updateExtras(
+    token: string,
+    extras: { extraUsers: number; extraTeams: number }
+  ): Promise<PublicAdhesionDetails> {
+    return parseOutput<PublicAdhesionDetails>(
+      await fetch(`${API_CLIENT_BASE}/public-adhesions/${token}/extras`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(extras),
+      })
+    )
+  }
+
   async createCheckout(
     token: string,
     input: PublicAdhesionCheckoutInput

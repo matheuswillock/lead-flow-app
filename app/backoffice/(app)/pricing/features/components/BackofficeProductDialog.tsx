@@ -273,10 +273,19 @@ export function BackofficeProductDialog() {
               <Switch
                 id="product-default"
                 checked={formData.isDefault}
-                disabled={isSaving}
+                disabled={isSaving || formData.backofficeOnly}
                 onCheckedChange={(checked) => setFormField("isDefault", checked)}
               />
               <Label htmlFor="product-default">Precificação padrão do slug</Label>
+            </div>
+            <div className="flex items-center gap-3">
+              <Switch
+                id="product-backoffice-only"
+                checked={formData.backofficeOnly}
+                disabled={isSaving || formData.isDefault}
+                onCheckedChange={(checked) => setFormField("backofficeOnly", checked)}
+              />
+              <Label htmlFor="product-backoffice-only">Vendido só pelo backoffice</Label>
             </div>
             <div className="flex items-center gap-3">
               <Switch
