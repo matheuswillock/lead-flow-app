@@ -3,11 +3,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
 import {
-  Check,
   ChevronDown,
   CircleAlert,
   Clock,
-  Copy,
   FileText,
   Info,
   KeyRound,
@@ -23,6 +21,7 @@ import {
 } from "@/components/ui/accordion"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -139,7 +138,6 @@ export function BackofficeMetaIntegrationCard() {
     refreshLogs,
     generateMetaToken,
   } = useBackofficeIntegrations()
-  const [copied, setCopied] = useState<"url" | null>(null)
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null)
   const [openedAccordionItem, setOpenedAccordionItem] = useState<string>("meta-token")
 
@@ -163,12 +161,11 @@ export function BackofficeMetaIntegrationCard() {
     if (!value) return
     try {
       await navigator.clipboard.writeText(value)
-      setCopied("url")
       toast.success("URL copiada")
-      setTimeout(() => setCopied((current) => (current === "url" ? null : current)), 1500)
     } catch (err) {
       console.error("[BackofficeMetaIntegrationCard][copy]", err)
       toast.error("Não foi possível copiar")
+      throw err
     }
   }
 
@@ -261,16 +258,11 @@ export function BackofficeMetaIntegrationCard() {
                       className="font-mono text-xs"
                       placeholder="Gere um token para obter a URL final"
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => void handleCopy(metaConfig?.webhookUrl ?? null)}
+                    <ButtonCopy
+                      label="Copiar URL do webhook"
+                      onCopy={() => handleCopy(metaConfig?.webhookUrl ?? null)}
                       disabled={!hasConcreteTokenUrl}
-                      title="Copiar URL do webhook"
-                    >
-                      {copied === "url" ? <Check data-icon /> : <Copy data-icon />}
-                    </Button>
+                    />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Formato:{" "}

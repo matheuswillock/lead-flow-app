@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Bell, CircleAlert, ExternalLink, Mail, RefreshCw, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -135,7 +136,7 @@ export function NotificationsContainer() {
 
   return (
     <Card className="border-border/60 shadow-sm">
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <CardTitle className="flex items-center gap-2">
             <Bell className="h-5 w-5" />
@@ -145,7 +146,7 @@ export function NotificationsContainer() {
             {total > 0 ? `${total} notificação(ões)` : "Sem notificações no momento"}
           </CardDescription>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -184,9 +185,15 @@ export function NotificationsContainer() {
         ) : null}
 
         {!isLoadingList && !error && notifications.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-            Nenhuma notificação para você até o momento.
-          </div>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Bell />
+              </EmptyMedia>
+              <EmptyTitle>Nenhuma notificação</EmptyTitle>
+              <EmptyDescription>Você não tem notificações até o momento.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : null}
 
         {notifications.map((notification) => {

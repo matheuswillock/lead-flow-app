@@ -15,6 +15,7 @@ export interface DelegatedAccountPermissions {
   canManageAccountTeams: boolean;
   canTransferAccountLeads: boolean;
   canViewAllTeams: boolean;
+  canManageTeamWhatsApp?: boolean;
 }
 
 export interface CreateAccountUserRecordsParams {
@@ -47,6 +48,7 @@ export interface CreatedAccountUserRecords {
     canManageAccountTeams: boolean;
     canTransferAccountLeads: boolean;
     canViewAllTeams: boolean;
+    canManageTeamWhatsApp?: boolean;
   };
 }
 
@@ -71,6 +73,7 @@ export interface AccountUserListItem {
   canManageAccountTeams: boolean;
   canTransferAccountLeads: boolean;
   canViewAllTeams: boolean;
+  canManageTeamWhatsApp?: boolean;
   createdAt: Date;
   updatedAt: Date;
   profile: {
@@ -108,6 +111,7 @@ export interface AccountUserWithProfileSummary {
   canManageAccountTeams: boolean;
   canTransferAccountLeads: boolean;
   canViewAllTeams: boolean;
+  canManageTeamWhatsApp?: boolean;
   createdAt: Date;
   updatedAt: Date;
   profile: {
@@ -140,6 +144,7 @@ export interface UpdateTeamMemberByMasterParams {
     canManageAccountTeams?: boolean;
     canTransferAccountLeads?: boolean;
     canViewAllTeams?: boolean;
+    canManageTeamWhatsApp?: boolean;
   };
 }
 

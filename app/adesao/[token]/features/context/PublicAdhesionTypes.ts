@@ -29,6 +29,15 @@ export interface PublicAdhesionDetails {
   cycleLabel: string
   cycleMonths: number
   modules: string[]
+  productName: string | null
+  /** Preço mensal do usuário/time adicional neste ciclo; `null` quando o ciclo não os precifica. */
+  extraUserMonthlyPrice: number | null
+  extraTeamMonthlyPrice: number | null
+  /** Valor do produto sozinho em cada forma de pagamento (sem adicionais). */
+  productPixTotalAmount: number
+  productCardTotalAmount: number
+  /** O lead ainda pode escolher usuários e times adicionais neste checkout. */
+  canEditExtras: boolean
   extraTeams: number
   extraUsers: number
   monthlyBaseAmount: number

@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Ban, Copy, ExternalLink, FileText, MessageCircle, Plus, Search } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
+import { Ban, ExternalLink, FileText, MessageCircle, Plus, Search } from "lucide-react"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
@@ -211,16 +212,7 @@ export function BackofficeProposalsContainer() {
                       <TableCell>{statusBadge(proposal.status)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
-                            title="Copiar link"
-                            onClick={() => void handleCopy(proposal.shareUrl)}
-                          >
-                            <Copy className="size-4" />
-                          </Button>
+                          <ButtonCopy size="compact" label="Copiar link" onCopy={() => handleCopy(proposal.shareUrl)} />
                           <Button
                             type="button"
                             variant="ghost"

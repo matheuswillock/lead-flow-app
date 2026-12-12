@@ -29,7 +29,7 @@ import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-messa
 import { Button } from "@/components/ui/button";
 import { ArrowRightLeft, CheckCircle, ClipboardList, Copy, Mail, MessageCircle, MessageSquare, Phone, Smile, X } from "lucide-react";
 import { TaskFormDialog } from "@/components/task-form-dialog";
-import { CopyIcon } from "@/components/ui/copy";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { FinalizeContractDialog, FinalizeContractData } from "@/app/[supabaseId]/board/features/container/FinalizeContractDialog";
 import {
   ScheduleMeetingDialog,
@@ -960,6 +960,7 @@ export default function LeadDialog({
     } catch (error) {
       console.error("Erro ao copiar ID do lead:", error);
       toast.error("Não foi possível copiar o ID");
+      throw error;
     }
   };
 
@@ -971,6 +972,7 @@ export default function LeadDialog({
     } catch (error) {
       console.error("Erro ao copiar link de compartilhamento:", error);
       toast.error("Não foi possível copiar o link");
+      throw error;
     }
   };
 
@@ -2758,14 +2760,11 @@ export default function LeadDialog({
                         {currentLead?.leadCode && (
                           <div className="flex items-center gap-2">
                             <span>ID: {currentLead.leadCode}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyLeadCode(currentLead.leadCode)}
-                              className="rounded-md p-1 transition-colors hover:bg-accent/60"
-                              aria-label="Copiar ID do lead"
-                            >
-                              <CopyIcon size={16} />
-                            </button>
+                            <ButtonCopy
+                              size="compact"
+                              label="Copiar ID do lead"
+                              onCopy={() => handleCopyLeadCode(currentLead.leadCode)}
+                            />
                           </div>
                         )}
                         {leadOriginBadge && (
@@ -3610,10 +3609,7 @@ export default function LeadDialog({
               <Label>Link para compartilhar</Label>
               <div className="flex items-center gap-2">
                 <Input value={displayShareUrl} readOnly />
-                <Button type="button" variant="secondary" onClick={handleCopyShareLink} disabled={!displayShareUrl}>
-                  <CopyIcon size={16} />
-                  Copiar
-                </Button>
+                <ButtonCopy label="Copiar link" onCopy={handleCopyShareLink} disabled={!displayShareUrl} />
               </div>
             </div>
           </div>
@@ -3680,19 +3676,14 @@ export default function LeadDialog({
               <Label>Link público</Label>
               <div className="flex items-center gap-2">
                 <Input value={scheduleShareUrl} readOnly />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(scheduleShareUrl).then(() =>
-                      toast.success("Link copiado.")
-                    );
+                <ButtonCopy
+                  label="Copiar link"
+                  onCopy={async () => {
+                    await navigator.clipboard.writeText(scheduleShareUrl);
+                    toast.success("Link copiado.");
                   }}
                   disabled={!scheduleShareUrl}
-                >
-                  <CopyIcon size={16} />
-                  Copiar
-                </Button>
+                />
               </div>
             </div>
           </div>

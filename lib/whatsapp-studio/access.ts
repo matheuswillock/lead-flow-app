@@ -1,0 +1,70 @@
+import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+
+export interface ConversationOwnership {
+  sdrProfileId: string | null
+  closerProfileId: string | null
+}
+
+export interface ConversationAssignmentInput {
+  sdrProfileId?: string | null
+  closerProfileId?: string | null
+}
+
+export function canManageWhatsAppConnection(
+  access: Pick<TeamAccess, "isMaster" | "canManageTeamWhatsApp" | "teamMember">,
+): boolean {
+  if (access.isMaster) return true
+  return access.teamMember.role === "manager" && access.canManageTeamWhatsApp === true
+}
+
+export function hasFullWhatsAppConversationVisibility(
+  access: Pick<TeamAccess, "isMaster" | "teamMember">,
+): boolean {
+  if (access.isMaster) return true
+  return access.teamMember.role === "manager" || access.teamMember.role === "backoffice"
+}
+
+export function isWhatsAppConversationUnowned(conversation: ConversationOwnership): boolean {
+  return conversation.sdrProfileId === null && conversation.closerProfileId === null
+}
+
+export function canViewWhatsAppConversation(
+  access: Pick<TeamAccess, "isMaster" | "profileId" | "teamMember">,
+  conversation: ConversationOwnership,
+): boolean {
+  if (hasFullWhatsAppConversationVisibility(access)) return true
+  if (isWhatsAppConversationUnowned(conversation)) return true
+  return (
+    conversation.sdrProfileId === access.profileId ||
+    conversation.closerProfileId === access.profileId
+  )
+}
+
+export function canAssignWhatsAppConversation(
+  access: Pick<TeamAccess, "isMaster" | "profileId" | "teamMember">,
+  conversation: ConversationOwnership,
+  target: ConversationAssignmentInput,
+): boolean {
+  if (hasFullWhatsAppConversationVisibility(access)) return true
+  if (access.teamMember.role !== "operator") return false
+  if (!isWhatsAppConversationUnowned(conversation)) return false
+
+  const sdrTarget = target.sdrProfileId ?? null
+  const closerTarget = target.closerProfileId ?? null
+  const assignsSelf = sdrTarget === access.profileId || closerTarget === access.profileId
+  const assignsOther =
+    (sdrTarget !== null && sdrTarget !== access.profileId) ||
+    (closerTarget !== null && closerTarget !== access.profileId)
+
+  return assignsSelf && !assignsOther
+}
+
+export function resolveOperatorSelfAssignTarget(
+  access: Pick<TeamAccess, "profileId" | "teamMember">,
+): ConversationAssignmentInput {
+  const functions = access.teamMember.functions ?? []
+  const isCloserOnly = functions.includes("CLOSER") && !functions.includes("SDR")
+  return isCloserOnly
+    ? { closerProfileId: access.profileId }
+    : { sdrProfileId: access.profileId }
+}

@@ -36,6 +36,17 @@ export type PaymentOwnerSettlementDependencies = {
   readonly legacyAsaasCutover?: {
     cutOver(profileId: string, provider: string): Promise<void>
   }
+  /** Avisa a central de notificações de vendas quando a regularização/renovação é paga. Opcional e nunca bloqueia a liquidação. */
+  readonly renewalNotifier?: {
+    notifyPaid(payment: {
+      readonly id: string
+      readonly accountId: string
+      readonly providerExternalId: string
+      readonly amountCents: number
+      readonly provider: string
+      readonly confirmedAt: Date
+    }): Promise<void>
+  }
   readonly pendingActions: {
     /** Valor em centavos cobrado para a ação; null quando a ação não existe. */
     expectedAmountInCents(pendingActionId: string): Promise<number | null>
@@ -137,5 +148,18 @@ export class PaymentOwnerSettlementService implements PaymentOwnerSettlement {
     const completed = await gracePayments.completeAndRestoreAccess(payment.id)
     // Falha do corte propaga: o evento é reentregue e o ramo acima tenta de novo.
     await this.dependencies.legacyAsaasCutover?.cutOver(payment.accountId, (completed ?? payment).provider)
+    // A venda já foi liquidada: falha no aviso não pode derrubar o webhook (a reentrega cairia no ramo "completed").
+    try {
+      await this.dependencies.renewalNotifier?.notifyPaid({
+        id: payment.id,
+        accountId: payment.accountId,
+        providerExternalId: input.externalId,
+        amountCents: payment.amountCents,
+        provider: payment.provider,
+        confirmedAt: input.paidAt,
+      })
+    } catch (error) {
+      console.error("[PaymentOwnerSettlementService][renewalNotifier]", { paymentId: payment.id, error })
+    }
   }
 }

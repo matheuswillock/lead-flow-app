@@ -28,7 +28,6 @@ export const FEATURE_SLUGS = {
   FORM_TEMPLATES: "form-templates",
   WHATSAPP: "whatsapp",
   WHATSAPP_SETTINGS: "whatsapp-settings",
-  WHATSAPP_AUTO_RESPONSES: "whatsapp-auto-responses",
   RADAR: "radar",
   PIXEL: "pixel",
   STUDIO_BOT: "studio-bot",

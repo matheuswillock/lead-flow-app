@@ -6,6 +6,8 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { NotificationsDropdown, type NotificationFeedItem } from '@/components/examples/c-dropdown-menu-11'
+import { useNotifications } from '@/app/[supabaseId]/notifications/features/context/NotificationsHook'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -72,6 +74,7 @@ export function SiteHeader() {
     'manager-users': 'Gerenciar Usuários',
     teams: 'Gerenciar Times',
     notifications: 'Notificações',
+    whatsapp: 'WhatsApp Studio',
     clients: 'Clientes',
     payments: 'Pagamentos',
     users: 'Usuários',
@@ -224,6 +227,8 @@ export function SiteHeader() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          {/* O backoffice usa este header fora do NotificationsProvider (que vive em /[supabaseId]). */}
+          {supabaseId && supabaseId !== 'backoffice' && <HeaderNotifications supabaseId={supabaseId} />}
           <ThemeToggle />
         </div>
       </div>
@@ -252,5 +257,35 @@ function PlanSimulatorBreadcrumb() {
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
+  )
+}
+
+const HEADER_NOTIFICATIONS_PREVIEW = 5
+const HEADER_DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'America/Sao_Paulo',
+})
+
+function HeaderNotifications({ supabaseId }: { supabaseId: string }) {
+  const { notifications, unreadCount, markAllAsRead } = useNotifications()
+  const items: NotificationFeedItem[] = notifications
+    .slice(0, HEADER_NOTIFICATIONS_PREVIEW)
+    .map((notification) => ({
+      id: notification.id,
+      message: notification.message,
+      time: HEADER_DATE_FORMAT.format(new Date(notification.createdAt)),
+      unread: !notification.isRead,
+    }))
+
+  return (
+    <NotificationsDropdown
+      items={items}
+      unreadCount={unreadCount}
+      onMarkAllAsRead={() => void markAllAsRead()}
+      viewAllHref={`/${supabaseId}/notifications`}
+    />
   )
 }

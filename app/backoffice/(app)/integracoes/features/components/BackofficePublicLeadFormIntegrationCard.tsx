@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Check, Copy, ExternalLink, FileText } from "lucide-react"
+import { ExternalLink, FileText } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,18 +11,16 @@ import { Label } from "@/components/ui/label"
 import { getFullUrl } from "@/lib/utils/app-url"
 
 export function BackofficePublicLeadFormIntegrationCard() {
-  const [copied, setCopied] = useState(false)
   const url = getFullUrl("/backoffice-lead-form")
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(url)
-      setCopied(true)
       toast.success("URL copiada")
-      setTimeout(() => setCopied(false), 1500)
     } catch (err) {
       console.error("[BackofficePublicLeadFormIntegrationCard][copy]", err)
       toast.error("Não foi possível copiar")
+      throw err
     }
   }
 
@@ -52,15 +50,7 @@ export function BackofficePublicLeadFormIntegrationCard() {
             readOnly
             className="font-mono text-xs"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => void handleCopy()}
-            title="Copiar URL"
-          >
-            {copied ? <Check data-icon /> : <Copy data-icon />}
-          </Button>
+          <ButtonCopy label="Copiar URL" onCopy={handleCopy} />
           <Button type="button" variant="outline" size="icon" asChild title="Abrir formulário">
             <a href={url} target="_blank" rel="noopener noreferrer">
               <ExternalLink data-icon />

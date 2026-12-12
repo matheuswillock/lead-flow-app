@@ -301,6 +301,8 @@ export interface BackofficeAdhesionCheckoutEmailData {
   userEmail: string;
   checkoutUrl: string;
   expiresAt: Date;
+  /** Nome do produto contratado; ausente mantém o texto genérico. */
+  productName?: string | null;
 }
 
 /** G2 de [[50 — Backoffice de Cobrança — Backend]] E6 — nunca notificação do Asaas (DA5/§9 do Diagnóstico). */
@@ -2464,7 +2466,9 @@ export class EmailService {
 
     const html = this.buildCheckoutLinkEmailHtml({
       title: "Seu link para finalizar a adesão está pronto.",
-      subtitle: "Finalize sua adesão no Corretor Studio",
+      subtitle: data.productName
+        ? `Finalize sua adesão ao ${data.productName}`
+        : "Finalize sua adesão no Corretor Studio",
       recipientName: data.userName,
       checkoutUrl: data.checkoutUrl,
       expiresAtLabel: "Validade",

@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
-  Copy,
   Globe,
   LoaderCircle,
   Mail,
@@ -19,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -307,6 +307,7 @@ async function copyToClipboard(value: string, label: string) {
     toast.success(`${label} copiado`)
   } catch {
     toast.error("Não foi possível copiar")
+    throw new Error("copy-failed")
   }
 }
 
@@ -314,16 +315,12 @@ function CopyableCell({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex max-w-xs items-start gap-2">
       <span className="break-all font-mono text-xs text-foreground">{value}</span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-7 max-lg:size-11 shrink-0"
-        onClick={() => void copyToClipboard(value, label)}
-        aria-label={`Copiar ${label}`}
-      >
-        <Copy />
-      </Button>
+      <ButtonCopy
+        size="compact"
+        className="shrink-0"
+        label={`Copiar ${label}`}
+        onCopy={() => copyToClipboard(value, label)}
+      />
     </div>
   )
 }

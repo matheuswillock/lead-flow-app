@@ -8,6 +8,7 @@ import type {
   IBillingGracePaymentState,
 } from "./BillingGracePaymentTypes";
 import { BillingGracePaymentService } from "../services/BillingGracePaymentService";
+import { runWithErrorToast } from "@/lib/errors/run-with-error-toast";
 
 interface UseBillingGracePaymentHookProps {
   supabaseId: string;
@@ -37,35 +38,25 @@ export function useBillingGracePaymentHook({
   }, [service, supabaseId]);
 
   const createPayment = useCallback(async (cycle: string, keptUserIds: string[], teamSelection?: BillingGraceTeamSelection) => {
-    try {
-      setIsLoading(true)
-      setError(null)
-      const created = await service.createPayment(
-        supabaseId,
-        `billing-grace:${supabaseId}:${Date.now()}`,
-        cycle,
-        keptUserIds,
-        teamSelection,
-      )
-      setPayment(created)
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Não foi possível iniciar o pagamento")
-    } finally {
-      setIsLoading(false)
-    }
+    setIsLoading(true)
+    setError(null)
+    const result = await runWithErrorToast(() => service.createPayment(
+      supabaseId,
+      `billing-grace:${supabaseId}:${Date.now()}`,
+      cycle,
+      keptUserIds,
+      teamSelection,
+    ))
+    if (result.ok) setPayment(result.value)
+    setIsLoading(false)
   }, [service, supabaseId])
 
   const createCardPayment = useCallback(async (input: BillingGraceCardInput) => {
-    try {
-      setIsLoading(true)
-      setError(null)
-      const created = await service.createCardPayment(supabaseId, `billing-grace-card:${supabaseId}:${Date.now()}`, input)
-      setPayment(created)
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Não foi possível cobrar o cartão")
-    } finally {
-      setIsLoading(false)
-    }
+    setIsLoading(true)
+    setError(null)
+    const result = await runWithErrorToast(() => service.createCardPayment(supabaseId, `billing-grace-card:${supabaseId}:${Date.now()}`, input))
+    if (result.ok) setPayment(result.value)
+    setIsLoading(false)
   }, [service, supabaseId])
 
   const resetPayment = useCallback(() => {

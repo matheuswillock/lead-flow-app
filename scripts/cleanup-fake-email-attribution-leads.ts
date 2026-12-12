@@ -237,8 +237,6 @@ async function main(): Promise<void> {
           attachments: true,
           requiredDocuments: true,
           customFieldValues: true,
-          whatsappConversations: true,
-          whatsappMessages: true,
           publicFormSubmissions: true,
         },
       },

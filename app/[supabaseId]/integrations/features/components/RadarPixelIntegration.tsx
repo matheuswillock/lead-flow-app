@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import { Code, Copy, Radio, RefreshCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { Code, Radio, RefreshCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -190,16 +191,11 @@ export function RadarPixelIntegration() {
 
                 {radarPixelConfig?.configured && (
                   <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="max-lg:h-11"
-                      onClick={copyRadarPixelSnippet}
+                    <ButtonCopy
+                      label="Copiar snippet"
+                      onCopy={copyRadarPixelSnippet}
                       disabled={radarPixelSaving || radarPixelDeleting}
-                    >
-                      <Copy />
-                      Copiar snippet
-                    </Button>
+                    />
 
                     <AlertDialog>
                       <ReadOnlyActionGuard>

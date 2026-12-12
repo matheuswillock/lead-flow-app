@@ -9,9 +9,7 @@ import {
   LayoutDashboard,
   Users,
   CalendarDays,
-  Users2,
   Activity,
-  LifeBuoy,
   Code2,
   Webhook,
   Radio,
@@ -50,14 +48,14 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { NavUser } from "./nav-user"
 import { useUserContext } from "@/app/context/UserContext"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { useOperationalAccess } from "@/app/context/OperationalAccessContext"
 import { TeamSwitcher } from "@/components/team-switcher"
-import { SupportRequestDialog } from "@/components/support-request-dialog"
+import { buildTeamNavItems, canShowTeamNavItem } from "@/lib/navigation/team-nav-items"
 import { SidebarCommandSearch, type SidebarSearchEntry } from "@/components/sidebar-command-search"
 import { useTeamPresence } from "@/hooks/useTeamPresence"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
@@ -142,7 +140,6 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   const [isWhatsAppCollapsed, setIsWhatsAppCollapsed] = useState(false);
   const [isBackofficeCollapsed, setIsBackofficeCollapsed] = useState(false);
   const { unreadMessages } = useWhatsAppUnreadCount({ enabled: hasAccess(FEATURE_SLUGS.WHATSAPP) });
-  const docsUrl = `/${supabaseId}/docs`;
 
   const navigationItems: SidebarItem[] = [
     { title: "Dashboard", url: `/${supabaseId}/dashboard`, icon: LayoutDashboard, featureSlug: FEATURE_SLUGS.CRM_DASHBOARD },
@@ -169,8 +166,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   ];
 
   const whatsAppItems: SidebarItem[] = [
-    { title: "Inbox", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, unreadCount: unreadMessages },
-    { title: "Auto-respostas", url: `/${supabaseId}/whatsapp/auto-respostas`, icon: Bot, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_AUTO_RESPONSES },
+    { title: "Conversas", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, status: "beta", forceStatusBadge: true, unreadCount: unreadMessages },
     { title: "Configurações", url: `/${supabaseId}/whatsapp/configuracoes`, icon: Settings, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_SETTINGS },
   ];
 
@@ -180,25 +176,6 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
       url: `/${supabaseId}/associados`,
       icon: Handshake,
       requiresAssociadosQueue: true,
-    },
-  ];
-
-  const teamItems: SidebarItem[] = [
-    {
-      title: "Gerenciar Usuários",
-      url: `/${supabaseId}/manager-users`,
-      icon: Users,
-      // Manager também entra: acompanha o acesso da equipe e reenvia e-mails. Criar, editar e
-      // remover continuam limitados pelas permissões de cada ação na própria página.
-      managerOnly: true,
-      featureSlug: FEATURE_SLUGS.CRM_TIME_MANAGE_USERS,
-    },
-    {
-      title: "Gerenciar Times",
-      url: `/${supabaseId}/teams`,
-      icon: Users2,
-      masterOnly: true,
-      featureSlug: FEATURE_SLUGS.CRM_TIME_MANAGE_TEAMS,
     },
   ];
 
@@ -293,6 +270,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     if (item.requiresAssociadosQueue && !operationalAccess.associadosQueue) {
       return false;
     }
+    if (item.featureSlug === FEATURE_SLUGS.WHATSAPP) {
+      if (!hasAccess(FEATURE_SLUGS.WHATSAPP) && !showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) {
+        return false
+      }
+      return true
+    }
     if (item.featureSlug && !hasAccess(item.featureSlug)) {
       return false;
     }
@@ -370,7 +353,16 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   const visibleBackofficeItems = backofficeItems.filter(canShowItem)
   const visibleEmailItems = emailItems.filter(canShowItem)
   const visibleWhatsAppItems = whatsAppItems.filter(canShowItem)
-  const visibleTeamItems = teamItems.filter(canShowItem)
+  // Gestão do time (usuários e times) mora no menu do usuário; aqui só alimenta a busca rápida.
+  const visibleTeamItems = buildTeamNavItems(supabaseId).filter((item) =>
+    canShowTeamNavItem(item, {
+      isManager: activeRole === "manager",
+      isTeamMaster,
+      canCreateAccountUsers: activeTeam?.canCreateAccountUsers,
+      canManageAccountTeams: activeTeam?.canManageAccountTeams,
+      hasAccess,
+    })
+  )
   // R15-19 (revisão): a rota /integrations já é manager-only no proxy
   // (`lib/proxy/route-access.ts` MANAGER_ONLY_ROUTE_PREFIXES) e exige
   // `integration` ou `radar` no gate de feature de rota
@@ -412,7 +404,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     })),
     ...visibleWhatsAppItems.map((item) => ({
       id: `whatsapp-${item.url}`,
-      group: "WhatsApp",
+      group: "WhatsApp Studio",
       title: item.title,
       url: item.url,
       icon: item.icon,
@@ -614,7 +606,8 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 )}
               </SidebarGroup>
             )}
-            {hasAccess(FEATURE_SLUGS.WHATSAPP) && visibleWhatsAppItems.length > 0 && (
+            {(hasAccess(FEATURE_SLUGS.WHATSAPP) || showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) &&
+              visibleWhatsAppItems.length > 0 && (
               <SidebarGroup>
                 <SidebarGroupLabel
                   className="cursor-pointer select-none hover:text-sidebar-foreground transition-colors"
@@ -622,7 +615,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 >
                   <span className="flex items-center justify-between w-full">
                     <span className="flex items-center gap-2">
-                      WhatsApp
+                      WhatsApp Studio
                       {isWhatsAppCollapsed && unreadMessages > 0 && (
                         <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[11px] font-semibold leading-none text-destructive-foreground">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -710,22 +703,9 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
               </SidebarGroup>
             )}
             <SidebarGroup>
-              {visibleTeamItems.length > 0 && <SidebarGroupLabel>Time</SidebarGroupLabel>}
+              <SidebarGroupLabel>Time</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {visibleTeamItems.map((item) => {
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton asChild isActive={isItemActive(item.url)}>
-                          <Link href={item.url}>
-                            <item.icon />
-                            <span>{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       onClick={toggleTeamActivityVisibility}
@@ -774,12 +754,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                               key={member.profileId}
                               className="flex items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-sidebar-accent/80"
                             >
-                              <AvatarRoot className="size-8">
+                              <Avatar className="size-8">
                                 <AvatarImage src={member.profileIconUrl ?? undefined} alt={member.name} />
                                 <AvatarFallback className="text-[11px]">
                                   {formatInitials(member.name)}
                                 </AvatarFallback>
-                              </AvatarRoot>
+                              </Avatar>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium">
                                   {member.name}
@@ -821,26 +801,6 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
             </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isItemActive(docsUrl)}>
-                  <Link href={docsUrl}>
-                    <FileText />
-                    <span>Docs</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SupportRequestDialog
-                  trigger={
-                    <SidebarMenuButton>
-                      <LifeBuoy />
-                      <span>Suporte</span>
-                    </SidebarMenuButton>
-                  }
-                />
-              </SidebarMenuItem>
-            </SidebarMenu>
             <NavUser supabaseId={supabaseId} />
         </SidebarFooter>
     </Sidebar>

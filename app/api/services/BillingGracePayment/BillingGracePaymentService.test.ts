@@ -101,12 +101,13 @@ beforeEach(() => {
 })
 
 describe("BillingGracePaymentService — referência da assinatura", () => {
-  it("não grava o id de assinatura do provedor na coluna uuid de billing_grace_payments", async () => {
-    findAccountContext.mockResolvedValue({ ...accountA, subscriptionId: "external-adhesion-e86ba238-5f84-47cc-912a-04aebd6692e4" })
+  it("grava na renovação o id da linha de corretor_studio_profile_subscriptions da conta", async () => {
+    const subscriptionRowId = "53231c17-e006-4f60-b962-42f34bd33ebc"
+    findAccountContext.mockResolvedValue({ ...accountA, subscriptionId: subscriptionRowId })
 
     await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-sub-ref", cycle: "monthly" })
 
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: null }))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: subscriptionRowId }))
   })
 })
 

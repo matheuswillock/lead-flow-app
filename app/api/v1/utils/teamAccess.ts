@@ -21,6 +21,7 @@ export type TeamAccess = {
   canManageAccountTeams: boolean;
   canTransferAccountLeads: boolean;
   canViewAllTeams: boolean;
+  canManageTeamWhatsApp?: boolean;
   userTimezone: string;
   accountAccessDecision?: AccountAccessDecision;
   accountAccessMode?: "full" | "read_only";
@@ -77,6 +78,7 @@ const resolveTeamMembershipForAccess = cache(async (teamId: string, profileId: s
       canManageAccountTeams: true,
       canTransferAccountLeads: true,
       canViewAllTeams: true,
+      canManageTeamWhatsApp: true,
       team: {
         select: {
           masterId: true,
@@ -225,6 +227,7 @@ export async function getTeamAccess(
         canManageAccountTeams: true,
         canTransferAccountLeads: false,
         canViewAllTeams: false,
+        canManageTeamWhatsApp: false,
         userTimezone: resolveTimezone(profile.timezone),
         accountAccessDecision: accountAccess.decision ?? undefined,
         accountAccessMode: accountAccess.decision?.state === "read_only" ? "read_only" : "full",
@@ -263,6 +266,9 @@ export async function getTeamAccess(
         (teamMember.role === "manager" || teamMember.role === "backoffice") &&
         teamMember.canTransferAccountLeads === true,
       canViewAllTeams: resolvedCanViewAllTeams,
+      canManageTeamWhatsApp:
+        accountMasterId === profile.id ||
+        (teamMember.role === "manager" && teamMember.canManageTeamWhatsApp === true),
       userTimezone: resolveTimezone(profile.timezone),
       accountAccessDecision: accountAccess.decision ?? undefined,
       accountAccessMode: accountAccess.decision?.state === "read_only" ? "read_only" : "full",

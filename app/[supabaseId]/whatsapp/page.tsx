@@ -1,16 +1,12 @@
-import { WhatsAppInboxProvider } from './features/context/WhatsAppInboxContext'
-import { WhatsAppInboxContainer } from './features/container/WhatsAppInboxContainer'
+"use client"
 
-interface PageProps {
-  params: Promise<{ supabaseId: string }>
-}
+import { WhatsAppStudioProvider } from "./features/context/WhatsAppStudioContext"
+import { WhatsAppStudioContainer } from "./features/container/WhatsAppStudioContainer"
 
-export default async function WhatsAppInboxPage({ params }: PageProps) {
-  const { supabaseId } = await params
-
+export default function WhatsAppStudioPage() {
   return (
-    <WhatsAppInboxProvider supabaseId={supabaseId}>
-      <WhatsAppInboxContainer supabaseId={supabaseId} />
-    </WhatsAppInboxProvider>
+    <WhatsAppStudioProvider>
+      <WhatsAppStudioContainer />
+    </WhatsAppStudioProvider>
   )
 }

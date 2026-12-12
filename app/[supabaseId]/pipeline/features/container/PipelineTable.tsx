@@ -51,6 +51,7 @@ import { useTeamContext } from "@/app/context/TeamContext";
 import { DateRange } from "react-day-picker";
 import { FilePen, X } from "lucide-react";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
+import { NoLeadsEmpty } from "@/app/[supabaseId]/components/NoLeadsEmpty";
 import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter";
@@ -70,8 +71,10 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
   const supabaseId = params.supabaseId as string | undefined;
   const { activeTeamId } = useTeamContext();
   const { tz } = useTimezone();
-  const { 
-    filtered, 
+  const {
+    allLeads,
+    openNewLeadDialog,
+    filtered,
     handleRowClick,
     handleOpenContacts,
     handleRowHover,
@@ -297,6 +300,11 @@ export default function PipelineTable({ useExternalFilters = false }: PipelineTa
         </div>
       </div>
     );
+  }
+
+  // Rascunhos também estão em allLeads (status nulo): só vira vazio quando o time não tem nada.
+  if (allLeads.length === 0) {
+    return <NoLeadsEmpty onNewLead={openNewLeadDialog} />;
   }
 
   return (

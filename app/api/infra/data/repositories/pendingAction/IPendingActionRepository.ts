@@ -146,6 +146,8 @@ export interface IPendingActionRepository {
   updateStatus(id: string, status: string): Promise<void>;
   updatePayload(id: string, payload: Record<string, unknown>): Promise<void>;
   listBillingByMasterId(masterId: string): Promise<BillingPendingActionRecord[]>;
+  /** Ações do master com carimbo de aceite no payload (qualquer tipo de add-on). */
+  listTermsAcceptancesByMasterId(masterId: string): Promise<Array<{ id: string; actionType: string; payload: unknown }>>;
 
   // --- Aplicação de ação pendente (checkout pago / dispensa de cobrança) ---
 

@@ -1,28 +1,25 @@
 "use client"
 
-import { useState } from "react"
-import { Check, Copy, UserPlus } from "lucide-react"
+import { UserPlus } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getFullUrl } from "@/lib/utils/app-url"
 
 export function BackofficeLeadQuickEntryIntegrationCard() {
-  const [copied, setCopied] = useState(false)
   const url = getFullUrl("/backoffice/lead-quick-entry")
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(url)
-      setCopied(true)
       toast.success("URL copiada")
-      setTimeout(() => setCopied(false), 1500)
     } catch (err) {
       console.error("[BackofficeLeadQuickEntryIntegrationCard][copy]", err)
       toast.error("Não foi possível copiar")
+      throw err
     }
   }
 
@@ -52,15 +49,7 @@ export function BackofficeLeadQuickEntryIntegrationCard() {
             readOnly
             className="font-mono text-xs"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => void handleCopy()}
-            title="Copiar URL"
-          >
-            {copied ? <Check data-icon /> : <Copy data-icon />}
-          </Button>
+          <ButtonCopy label="Copiar URL" onCopy={handleCopy} />
         </div>
       </CardContent>
     </Card>
