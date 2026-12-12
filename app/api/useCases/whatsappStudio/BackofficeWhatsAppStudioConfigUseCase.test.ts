@@ -162,12 +162,12 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
       expect("webhookSecret" in upserted).toBe(false)
     })
 
-    it("resolves the accepted secrets: database by field, env as fallback", async () => {
-      const useCase = buildUseCase({
-        stored: record({ webhookSecret: "whsec_db" }),
-        env: { webhookSecret: "whsec_env", webhookSecretPrevious: "whsec_env_old" },
-      })
-      expect(await useCase.resolveWebhookSecrets()).toEqual(["whsec_db", "whsec_env_old"])
+    it("resolves the accepted secrets: database wins, env is only a fallback", async () => {
+      const env = { webhookSecret: "whsec_env", webhookSecretPrevious: "whsec_env_old" }
+      expect(
+        await buildUseCase({ stored: record({ webhookSecret: "whsec_db" }), env }).resolveWebhookSecrets(),
+      ).toEqual(["whsec_db"])
+      expect(await buildUseCase({ env }).resolveWebhookSecrets()).toEqual(["whsec_env", "whsec_env_old"])
       expect(await buildUseCase({}).resolveWebhookSecrets()).toEqual([])
     })
 

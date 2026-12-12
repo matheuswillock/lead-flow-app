@@ -6,7 +6,7 @@ export interface StoredDApiWebhookSecrets {
 }
 
 /**
- * Segredos HMAC aceitos nos webhooks da D-API. O configurado no Backoffice vale por campo;
+ * Segredos HMAC aceitos nos webhooks da D-API. O configurado no Backoffice vence;
  * a variável de ambiente é só o fallback. O atual vem primeiro; o anterior só existe
  * durante a rotação (a D-API invalida o antigo ao gerar um novo, então aceitamos os dois
  * até todos os envios em voo terminarem).
@@ -15,10 +15,13 @@ export function resolveDApiWebhookSecrets(
   stored: StoredDApiWebhookSecrets | null,
   env: Record<string, string | undefined> = process.env,
 ): string[] {
-  return [
-    stored?.webhookSecret?.trim() || env.DAPI_WEBHOOK_SECRET,
-    stored?.webhookSecretPrevious?.trim() || env.DAPI_WEBHOOK_SECRET_PREVIOUS,
-  ]
+  const storedCurrent = stored?.webhookSecret?.trim()
+  // Com segredo no Backoffice, a env "anterior" não vale mais: senão "Encerrar rotação"
+  // não revogaria um segredo antigo que continuasse na variável.
+  const previous = storedCurrent
+    ? stored?.webhookSecretPrevious
+    : stored?.webhookSecretPrevious?.trim() || env.DAPI_WEBHOOK_SECRET_PREVIOUS
+  return [storedCurrent || env.DAPI_WEBHOOK_SECRET, previous]
     .map((value) => value?.trim() ?? "")
     .filter((value) => value.length > 0)
 }

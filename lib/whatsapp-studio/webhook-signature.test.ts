@@ -44,10 +44,17 @@ describe("resolveDApiWebhookSecrets", () => {
   it("o Backoffice vale por campo e o ambiente cobre o que faltar", () => {
     const env = { DAPI_WEBHOOK_SECRET: "whsec_env", DAPI_WEBHOOK_SECRET_PREVIOUS: "whsec_env_old" }
     expect(
-      resolveDApiWebhookSecrets({ webhookSecret: " whsec_db ", webhookSecretPrevious: null }, env),
-    ).toEqual(["whsec_db", "whsec_env_old"])
+      resolveDApiWebhookSecrets({ webhookSecret: null, webhookSecretPrevious: null }, env),
+    ).toEqual(["whsec_env", "whsec_env_old"])
     expect(
       resolveDApiWebhookSecrets({ webhookSecret: "whsec_db", webhookSecretPrevious: "whsec_db_old" }, env),
     ).toEqual(["whsec_db", "whsec_db_old"])
+  })
+
+  it("com segredo no Backoffice, a env anterior é ignorada (encerrar rotação revoga)", () => {
+    const env = { DAPI_WEBHOOK_SECRET: "whsec_env", DAPI_WEBHOOK_SECRET_PREVIOUS: "whsec_env_old" }
+    expect(
+      resolveDApiWebhookSecrets({ webhookSecret: " whsec_db ", webhookSecretPrevious: null }, env),
+    ).toEqual(["whsec_db"])
   })
 })
