@@ -503,10 +503,34 @@ function readAdhesionCouponRule(adhesion: {
   return value > 0 ? { type, value } : null
 }
 
+const PUBLIC_EXTRAS_MAX = 50
+
+/** Auto-checkout público: adicionais em valor único e adesão sem operador. O cadastro do backoffice tem operador. */
+function isSelfCheckoutAdhesion(adhesion: {
+  extrasTotalAmount?: unknown
+  createdByBackofficeUserId?: string | null
+}): boolean {
+  return adhesion.extrasTotalAmount != null && !adhesion.createdByBackofficeUserId
+}
+
+function clampPublicExtra(value: number): number {
+  return Math.max(0, Math.min(PUBLIC_EXTRAS_MAX, Math.trunc(Number(value) || 0)))
+}
+
+function adhesionPlanName(adhesion: { plan: string | null; product?: { name: string } | null }): string {
+  return adhesion.product?.name ?? `Adesão ${adhesion.plan ?? ""}`.trim()
+}
+
 function mapPublicAdhesion(
   adhesion: BackofficeAdhesionWithRelations,
   paymentRules?: BackofficeProductPaymentRule[],
-  context: { availableBillingTypes: BillingType[]; cardPublicKey?: string | null } = {
+  context: {
+    availableBillingTypes: BillingType[]
+    cardPublicKey?: string | null
+    productName?: string | null
+    extraUserMonthlyPrice?: number | null
+    extraTeamMonthlyPrice?: number | null
+  } = {
     availableBillingTypes: ["PIX"],
   }
 ): BackofficeAdhesionPublicDTO {
@@ -524,6 +548,8 @@ function mapPublicAdhesion(
   let pixTotalAmount = decimalToNumber(adhesion.totalAmount)
   let creditCardMonthlyTotalAmount = decimalToNumber(adhesion.monthlyTotalAmount)
   let creditCardTotalAmount = decimalToNumber(adhesion.totalAmount)
+  let productPixTotalAmount: number | null = null
+  let productCardTotalAmount: number | null = null
   let maxCardInstallments = cycleMonths
   let installmentSplitMode: "EQUAL" | "CUSTOM" | null = null
   let productInstallmentSchedule: number[] = []
@@ -540,6 +566,7 @@ function mapPublicAdhesion(
         fixedExtrasTotal == null
           ? roundCurrency(pixMonthlyTotalAmount * cycleMonths)
           : roundCurrency(pixPlanMonthly * cycleMonths + fixedExtrasTotal)
+      productPixTotalAmount = roundCurrency(pixPlanMonthly * cycleMonths)
       pixTotalAmount = applyCouponDiscount(couponRule, pixTotalAmount)
       pixMonthlyTotalAmount = roundCurrency(pixTotalAmount / cycleMonths)
     }
@@ -556,6 +583,7 @@ function mapPublicAdhesion(
         fixedExtrasTotal == null
           ? roundCurrency(creditCardMonthlyTotalAmount * cycleMonths)
           : roundCurrency(cardPlanMonthly * cycleMonths + fixedExtrasTotal)
+      productCardTotalAmount = roundCurrency(cardPlanMonthly * cycleMonths)
       creditCardTotalAmount = applyCouponDiscount(couponRule, creditCardTotalAmount)
       creditCardMonthlyTotalAmount = roundCurrency(creditCardTotalAmount / cycleMonths)
       maxCardInstallments = cardRule.maxInstallments
@@ -617,6 +645,19 @@ function mapPublicAdhesion(
     cycleLabel: BACKOFFICE_ADHESION_CYCLE_LABELS[adhesion.cycle],
     cycleMonths,
     modules: adhesion.modules,
+    productName: context.productName ?? null,
+    extraUserMonthlyPrice: context.extraUserMonthlyPrice ?? null,
+    extraTeamMonthlyPrice: context.extraTeamMonthlyPrice ?? null,
+    productPixTotalAmount:
+      productPixTotalAmount ?? roundCurrency(pixTotalAmount - (fixedExtrasTotal ?? monthlyExtras * cycleMonths)),
+    productCardTotalAmount:
+      productCardTotalAmount ??
+      roundCurrency(creditCardTotalAmount - (fixedExtrasTotal ?? monthlyExtras * cycleMonths)),
+    canEditExtras:
+      adhesion.status === "pending" &&
+      !isSelfCheckoutAdhesion(adhesion) &&
+      adhesion.billingType !== "EXTERNAL" &&
+      (context.extraUserMonthlyPrice != null || context.extraTeamMonthlyPrice != null),
     extraTeams: adhesion.extraTeams ?? 0,
     extraUsers: adhesion.extraUsers ?? 0,
     monthlyBaseAmount: roundCurrency(decimalToNumber(adhesion.monthlyBaseAmount)),
@@ -636,7 +677,7 @@ function mapPublicAdhesion(
     chargeAmount,
     cardPublicKey: context.cardPublicKey ?? null,
     extrasTotalAmount: fixedExtrasTotal,
-    isSelfCheckout: fixedExtrasTotal != null,
+    isSelfCheckout: isSelfCheckoutAdhesion(adhesion),
     companyName: adhesion.lead?.qualificationLeadOrganization?.trim() || null,
     availableBillingTypes: context.availableBillingTypes,
     pixProvider: resolvePixProvider(adhesion),
@@ -1077,6 +1118,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       leadId: normalized.leadId,
       fullName: normalized.fullName,
       phone: normalized.phone ?? "",
+      email: normalized.email,
+      cpfCnpj: normalized.cpfCnpj,
       billingType: allExternal ? "EXTERNAL" : resolvedBillingType,
       plan: "crm",
       productId: crmWithRules.id,
@@ -1235,6 +1278,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         userEmail: leadEmail,
         checkoutUrl,
         expiresAt: adhesion.expiresAt,
+        productName: adhesion.product?.name ?? null,
       })
     }
 
@@ -1457,6 +1501,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         userEmail: leadEmail,
         checkoutUrl,
         expiresAt: updated.expiresAt,
+        productName: updated.product?.name ?? null,
       })
     }
 
@@ -1622,10 +1667,85 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const paymentRules = crmProduct?.paymentRules ?? []
 
     const cardCheckout = await this.resolveCardCheckout()
+    const addOnPrices = await this.loadAddOnMonthlyPrices(adhesion.cycle)
     return mapPublicAdhesion(adhesion, paymentRules, {
       availableBillingTypes: cardCheckout ? ["PIX", "CREDIT_CARD"] : ["PIX"],
       cardPublicKey: cardCheckout?.publicKey ?? null,
+      productName: crmProduct?.name ?? null,
+      ...addOnPrices,
     })
+  }
+
+  /** Preço mensal dos adicionais no ciclo; `null` quando o cadastro não os precifica ali. */
+  private async loadAddOnMonthlyPrices(
+    cycle: BackofficeAdhesionBillingCycle
+  ): Promise<{ extraUserMonthlyPrice: number | null; extraTeamMonthlyPrice: number | null }> {
+    const addOns = await this.loadSelfCheckoutAddOns()
+    const priceOf = (product: BackofficeProduct | null): number | null => {
+      const price = product ? resolveProductPriceForCycleOrNull(product, cycle) : null
+      return price != null && price > 0 ? price : null
+    }
+    return { extraUserMonthlyPrice: priceOf(addOns.user), extraTeamMonthlyPrice: priceOf(addOns.team) }
+  }
+
+  async updatePublicExtras(
+    token: string,
+    input: { extraUsers: number; extraTeams: number }
+  ): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError> {
+    const validation = await validateBackofficeAdhesionToken(token)
+    if (validation.status !== "valid") return tokenError(validation.status)
+    if (!validation.adhesionId) return tokenError("not_found")
+
+    const existing = await this.repo.findById(validation.adhesionId)
+    if (!existing) return tokenError("not_found")
+    const ledgerHasPaid = readInstallmentLedger(existing.installmentLedger).some(
+      (entry) => entry.status === "paid"
+    )
+    if (
+      existing.status !== "pending" ||
+      isSelfCheckoutAdhesion(existing) ||
+      existing.billingType === "EXTERNAL" ||
+      ledgerHasPaid
+    ) {
+      throw new Error("Esta adesão não aceita alteração de adicionais.")
+    }
+
+    const extras: SelfCheckoutExtras = {
+      extraUsers: clampPublicExtra(input.extraUsers),
+      extraTeams: clampPublicExtra(input.extraTeams),
+    }
+    // Mesma conta do /checkout: usuário é mensal x meses do ciclo e time é valor único do período.
+    // Os preços vêm do cadastro dos adicionais no servidor, nunca do navegador.
+    const product = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, existing.productId)
+    const addOns = await this.loadSelfCheckoutAddOns()
+    const plan = planSelfCheckoutCycles(product, addOns, extras).find((item) => item.cycle === existing.cycle)
+    if (!plan) throw new Error("Este plano não está disponível no momento.")
+    if (extras.extraUsers > 0 && plan.extraUserMonthlyPrice == null) {
+      throw new Error("Usuários adicionais não estão disponíveis para este plano.")
+    }
+    if (extras.extraTeams > 0 && plan.extraTeamMonthlyPrice == null) {
+      throw new Error("Times adicionais não estão disponíveis para este plano.")
+    }
+
+    const isCard = existing.billingType === "CREDIT_CARD"
+    const total = isCard ? plan.pricing.creditCardTotalAmount : plan.pricing.pixTotalAmount
+    // Sem livro de parcelas por provider: o pagamento segue o provider ativo e as parcelas do cartão
+    // são escolhidas na etapa de pagamento (mesmo desenho do /checkout).
+    const updated = await this.repo.updateIfUnsettled(existing.id, {
+      extraUsers: extras.extraUsers,
+      extraTeams: extras.extraTeams,
+      extrasTotalAmount: extras.extraUsers + extras.extraTeams > 0 ? plan.extrasTotalAmount : null,
+      monthlyExtraUsersAmount: plan.pricing.monthlyExtraUsersAmount,
+      monthlyExtraTeamsAmount: plan.pricing.monthlyExtraTeamsAmount,
+      monthlyTotalAmount: roundCurrency(total / plan.months),
+      totalAmount: total,
+      installmentSchedule: [total],
+      installmentLedger: [],
+    })
+    if (!updated) {
+      throw new Error("O pagamento já foi iniciado. Peça um novo link para alterar os adicionais.")
+    }
+    return this.getPublicDetails(token)
   }
 
   /** Carimba o aceite dos documentos legais nas notas do lead, mesmo lugar do auto-checkout. */
@@ -2158,7 +2278,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         buyerName: withPayer.fullName ?? withPayer.email ?? "Cliente",
         buyerEmail: withPayer.email ?? "",
         buyerPhone: withPayer.phone ?? null,
-        planName: `Adesão ${withPayer.plan ?? ""}`.trim(),
+        planName: adhesionPlanName(withPayer),
         amountCents: input.amountInCents ?? payment.amountCents,
         paymentMethod: withPayer.billingType ?? "PIX",
         provider: "ABACATE_PAY",
@@ -2362,7 +2482,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         buyerName: updated.fullName ?? updated.email ?? "Cliente",
         buyerEmail: updated.email ?? "",
         buyerPhone: updated.phone ?? null,
-        planName: `Adesão ${updated.plan ?? ""}`.trim(),
+        planName: adhesionPlanName(updated),
         amountCents:
           payment.value != null
             ? Math.round(payment.value * 100)
@@ -2490,8 +2610,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
           buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
           buyerEmail: paidAdhesion.email ?? "",
           buyerPhone: paidAdhesion.phone ?? null,
-          planName: `Adesão ${paidAdhesion.plan ?? ""}`.trim(),
-          amountCents:
+          planName: adhesionPlanName(paidAdhesion),
+amountCents:
             payment.value != null
               ? Math.round(payment.value * 100)
               : Math.round(Number(paidAdhesion.totalAmount) * 100),
@@ -2581,7 +2701,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
         buyerEmail: paidAdhesion.email ?? "",
         buyerPhone: paidAdhesion.phone ?? null,
-        planName: `Adesão ${paidAdhesion.plan ?? ""}`.trim(),
+        planName: adhesionPlanName(paidAdhesion),
         amountCents: Math.round(entry.amount * 100),
         paymentMethod: "EXTERNAL",
         provider: "EXTERNAL",

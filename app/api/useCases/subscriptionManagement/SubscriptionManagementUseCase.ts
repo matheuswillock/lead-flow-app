@@ -58,6 +58,7 @@ type ProfileSubscriptionSnapshot = {
   subscriptionCycle: string | null;
   hasPermanentSubscription: boolean;
   subscriptionLastSyncedAt?: Date | null;
+  product?: { name: string } | null;
 };
 
 const SYNC_STALE_MS = 60 * 60 * 1000;
@@ -142,6 +143,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
           hasPermanentSubscription: true,
           subscriptionLastSyncedAt: true,
           asaasSubscriptionAccount: true,
+          product: { select: { name: true } },
         },
       });
     } catch (error) {
@@ -472,8 +474,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
         lastSyncedAt: lastSyncedAt?.toISOString(),
         description: hasPermanentSubscription ? 'Assinatura Vitalícia (Sem Custo)' :
                      subscriptionPlan === 'free_trial' ? 'Período de teste' :
-                     subscriptionPlan === 'manager_base' ? 'Plano Manager Base' :
-                     `Plano Manager Base`,
+                     profileSubscription?.product?.name ?? 'Plano Manager Base',
         billingType: 'CREDIT_CARD',
         hasPermanentSubscription,
         customer: {
@@ -628,7 +629,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
           value: this.normalizeMoney(item.value),
           dueDate: item.dueDate ?? '',
           paymentDate: item.clientPaymentDate ?? item.paymentDate ?? undefined,
-          description: item.description ?? 'Fatura de assinatura',
+          description: item.description ?? profileSubscription?.product?.name ?? 'Fatura de assinatura',
           billingType: item.billingType ?? 'UNDEFINED',
           invoiceUrl: item.invoiceUrl ?? undefined,
           bankSlipUrl: item.bankSlipUrl ?? undefined,

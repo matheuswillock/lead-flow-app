@@ -21,9 +21,20 @@ export type PaymentFieldErrors = Partial<Record<PaymentFieldName, string>>
 
 /** Resumo mostra o plano e não valida campos; Pagamento valida os dados do pagador. */
 export const PUBLIC_CHECKOUT_PHASES: readonly CheckoutPhase[] = [
-  { label: "Resumo", fields: [] },
-  { label: "Pagamento", fields: PAYMENT_FIELDS },
+  { label: "Plano", fields: [] },
+  { label: "Seus dados", fields: PAYMENT_FIELDS },
 ]
+
+/** Cartão separa os dados do pagador (Dados) dos dados do cartão e das parcelas (Pagamento). */
+export const PUBLIC_CHECKOUT_CARD_PHASES: readonly CheckoutPhase[] = [
+  { label: "Plano", fields: [] },
+  { label: "Seus dados", fields: PAYMENT_FIELDS },
+  { label: "Pagamento", fields: [] },
+]
+
+export function publicCheckoutPhases(isCard: boolean): readonly CheckoutPhase[] {
+  return isCard ? PUBLIC_CHECKOUT_CARD_PHASES : PUBLIC_CHECKOUT_PHASES
+}
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "")
 

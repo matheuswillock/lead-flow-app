@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { Building2, Crown, Users } from "lucide-react"
 
 import { formatBRL, installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment"
@@ -13,7 +14,13 @@ function iconFor(icon: PublicCheckoutDetails["invoiceItems"][number]["icon"]) {
 }
 
 /** Fase Resumo: o plano, os itens e as datas. O total e a forma de pagamento ficam na lateral. */
-export function PublicCheckoutSummaryStep({ details }: { details: PublicCheckoutDetails }) {
+export function PublicCheckoutSummaryStep({
+  details,
+  children,
+}: {
+  details: PublicCheckoutDetails
+  children?: ReactNode
+}) {
   return (
     <section aria-labelledby="public-checkout-summary-title" className="flex flex-col gap-6">
       <h2
@@ -57,12 +64,13 @@ export function PublicCheckoutSummaryStep({ details }: { details: PublicCheckout
                   </span>
                   <span className="truncate text-xs text-muted-foreground">{item.description}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    {formatBRL(item.unitAmountMonthly)} &times; {item.quantity} = {formatBRL(item.totalAmountMonthly)}
+                    {item.detail ??
+                      `${formatBRL(item.unitAmountMonthly)} × ${item.quantity} = ${formatBRL(item.totalAmountMonthly)}`}
                   </span>
                 </div>
               </div>
               <span className="shrink-0 text-right text-sm font-semibold text-foreground tabular-nums">
-                {formatBRL(item.totalAmountMonthly)}
+                {item.amountLabel ?? formatBRL(item.totalAmountMonthly)}
               </span>
             </div>
           )
@@ -80,6 +88,7 @@ export function PublicCheckoutSummaryStep({ details }: { details: PublicCheckout
           <dd className="font-medium text-foreground">{details.dueValue}</dd>
         </div>
       </dl>
+      {children}
     </section>
   )
 }

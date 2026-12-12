@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo } from "react"
 
+import { toast } from "@/components/smoothui/toast"
+import { SelfCheckoutAddons } from "@/app/checkout/features/components/SelfCheckoutAddons"
+import type { SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
+
 import { PublicCheckoutFlow } from "@/components/public-checkout/PublicCheckoutFlow"
 import type { CheckoutPaymentProvider } from "@/components/public-checkout/providerBranding"
 import type {
@@ -60,8 +64,18 @@ function PublicAdhesionLoadingScreen() {
 }
 
 function SharedPublicAdhesionContainer() {
-  const { token, details, payment, isLoading, isSubmitting, error, submitCheckout, refreshPaymentStatus } =
-    usePublicAdhesion()
+  const {
+    token,
+    details,
+    payment,
+    isLoading,
+    isSubmitting,
+    isUpdatingExtras,
+    error,
+    submitCheckout,
+    updateExtras,
+    refreshPaymentStatus,
+  } = usePublicAdhesion()
 
   useEffect(() => {
     if (!error) return
@@ -84,14 +98,33 @@ function SharedPublicAdhesionContainer() {
         : details.pixMonthlyTotalAmount ?? details.monthlyTotalAmount ?? 0
     const selectedBaseMonthly = Math.max(0, selectedMonthlyTotal - extrasMonthly)
 
+    const cardOffered = details.availableBillingTypes.includes("CREDIT_CARD")
+    const cardInstallments = Math.max(1, details.maxCardInstallments ?? details.maxInstallments ?? 1)
+    const planPaymentDetail =
+      cardOffered && cardInstallments > 1
+        ? `à vista no PIX, ou ${cardInstallments}x de ${formatCurrency(details.productCardTotalAmount / cardInstallments)} no cartão`
+        : "à vista no PIX"
+    const usersPeriodTotal =
+      details.extraUserMonthlyPrice != null
+        ? details.extraUserMonthlyPrice * details.extraUsers * cycleMonths
+        : (details.monthlyExtraUsersAmount ?? 0) * cycleMonths
+    const teamsPeriodTotal =
+      details.extraTeamMonthlyPrice != null
+        ? details.extraTeamMonthlyPrice * details.extraTeams
+        : (details.monthlyExtraTeamsAmount ?? 0) * cycleMonths
+
     const invoiceItems = [
       {
         icon: "master" as const,
-        title: "Acesso Master",
-        description: "Plano principal do Corretor Studio",
+        title: details.productName ?? "Acesso Master",
+        description: details.productName
+          ? `Plano ${details.cycleLabel}`
+          : "Plano principal do Corretor Studio",
         quantity: 1,
         unitAmountMonthly: selectedBaseMonthly,
         totalAmountMonthly: selectedBaseMonthly,
+        amountLabel: formatCurrency(details.productPixTotalAmount),
+        detail: planPaymentDetail,
       },
       ...(details.extraUsers > 0
         ? [
@@ -105,6 +138,11 @@ function SharedPublicAdhesionContainer() {
                   ? (details.monthlyExtraUsersAmount ?? 0) / details.extraUsers
                   : 0,
               totalAmountMonthly: details.monthlyExtraUsersAmount ?? 0,
+              amountLabel: formatCurrency(usersPeriodTotal),
+              detail:
+                details.extraUserMonthlyPrice != null
+                  ? `${formatCurrency(details.extraUserMonthlyPrice)} por usuário por mês × ${cycleMonths} meses`
+                  : undefined,
             },
           ]
         : []),
@@ -120,6 +158,11 @@ function SharedPublicAdhesionContainer() {
                   ? (details.monthlyExtraTeamsAmount ?? 0) / details.extraTeams
                   : 0,
               totalAmountMonthly: details.monthlyExtraTeamsAmount ?? 0,
+              amountLabel: formatCurrency(teamsPeriodTotal),
+              detail:
+                details.extraTeamMonthlyPrice != null
+                  ? `${formatCurrency(details.extraTeamMonthlyPrice)} por time no período`
+                  : undefined,
             },
           ]
         : []),
@@ -148,11 +191,18 @@ function SharedPublicAdhesionContainer() {
         PIX: { monthly: details.pixMonthlyTotalAmount ?? 0, total: details.pixTotalAmount ?? 0 },
         CREDIT_CARD: { monthly: details.creditCardMonthlyTotalAmount ?? 0, total: details.creditCardTotalAmount ?? 0 },
       },
-      title: details.cycleLabel,
-      subtitle: `Acesso completo a plataforma por ${cycleMonths} mes${cycleMonths === 1 ? "" : "es"}`,
-      includedTitle: `${1 + details.extraUsers} usuários inclusos`,
-      includedSubtitle: "Acesso Master + usuário adicional",
-      includedBadges: details.extraTeams > 0 ? ["Time adicional"] : undefined,
+      productTotals: {
+        PIX: details.productPixTotalAmount ?? 0,
+        CREDIT_CARD: details.productCardTotalAmount ?? 0,
+      },
+      title: `Contrate o ${details.productName ?? "Corretor Studio"}`,
+      subtitle: "Pague por PIX ou cartão e receba o acesso por e-mail.",
+      includedTitle: "Inclui 1 usuário e 1 time",
+      includedSubtitle: `Acesso completo ao CRM por ${cycleMonths} mes${cycleMonths === 1 ? "" : "es"}`,
+      includedBadges: [
+        ...(details.extraUsers > 0 ? [`+${details.extraUsers} ${details.extraUsers === 1 ? "usuário" : "usuários"}`] : []),
+        ...(details.extraTeams > 0 ? [`+${details.extraTeams} ${details.extraTeams === 1 ? "time" : "times"}`] : []),
+      ],
       compositionTitle: "COMPOSIÇÃO DO PLANO",
       compositionRows,
       invoiceItems,
@@ -227,12 +277,44 @@ function SharedPublicAdhesionContainer() {
     }
   }, [details])
 
+  // Teto do cartão, mesmo com PIX pré-selecionado: o lead pode trocar de forma de pagamento e o
+  // fluxo só aplica este teto quando o cartão está escolhido.
   const maxInstallments =
-    mappedDetails?.presetBillingType === "PIX"
-      ? 1
-      : mappedDetails?.installmentSplitMode === "CUSTOM"
-        ? Math.max(1, mappedDetails.installmentSchedule?.length ?? 1)
-        : details?.maxCardInstallments ?? details?.maxInstallments ?? 1
+    mappedDetails?.installmentSplitMode === "CUSTOM"
+      ? Math.max(1, mappedDetails.installmentSchedule?.length ?? 1)
+      : details?.maxCardInstallments ?? details?.maxInstallments ?? 1
+
+  // Usuários e times adicionais: o lead escolhe aqui e o servidor recalcula o valor pelo cadastro.
+  const extrasOption = useMemo<SelfCheckoutCycleOption | null>(() => {
+    if (!details?.canEditExtras) return null
+    return {
+      cycle: details.cycle,
+      label: details.cycleLabel,
+      pixTotal: details.pixTotalAmount,
+      monthlyEquivalent: details.pixMonthlyTotalAmount,
+      months: details.cycleMonths,
+      ...(details.extraUserMonthlyPrice != null ? { extraUserMonthlyPrice: details.extraUserMonthlyPrice } : {}),
+      ...(details.extraTeamMonthlyPrice != null ? { extraTeamMonthlyPrice: details.extraTeamMonthlyPrice } : {}),
+    }
+  }, [details])
+
+  const planExtras = extrasOption ? (
+    <SelfCheckoutAddons
+      option={extrasOption}
+      extraUsers={details?.extraUsers ?? 0}
+      extraTeams={details?.extraTeams ?? 0}
+      disabled={isUpdatingExtras || isSubmitting}
+      onChange={(kind, quantity) => {
+        const next = {
+          extraUsers: kind === "extraUsers" ? quantity : details?.extraUsers ?? 0,
+          extraTeams: kind === "extraTeams" ? quantity : details?.extraTeams ?? 0,
+        }
+        void updateExtras(next).catch((updateError) => {
+          toast.error(updateError instanceof Error ? updateError.message : "Não foi possível atualizar os adicionais.")
+        })
+      }}
+    />
+  ) : null
 
   const usesProviderPix = details?.pixProvider === "ABACATE_PAY"
   const provider: CheckoutPaymentProvider | null = details
@@ -258,6 +340,7 @@ function SharedPublicAdhesionContainer() {
       isSubmitting={isSubmitting}
       error={error}
       maxInstallments={maxInstallments}
+      planExtras={planExtras}
       prefill={prefill}
       onSubmit={async (input) => {
         if (!mappedDetails) return
