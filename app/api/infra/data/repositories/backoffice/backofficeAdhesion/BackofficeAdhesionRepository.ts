@@ -73,6 +73,16 @@ function toDecimal(value: number): Prisma.Decimal {
   return new Prisma.Decimal(value)
 }
 
+/** Parcela já paga ou com cobrança emitida no provider: o livro guarda a referência dela. */
+function ledgerHasIssuedCharge(ledger: unknown): boolean {
+  if (!Array.isArray(ledger)) return false
+  return ledger.some((entry) => {
+    if (!entry || typeof entry !== "object") return false
+    const { status, asaasPaymentId } = entry as { status?: unknown; asaasPaymentId?: unknown }
+    return status === "paid" || Boolean(asaasPaymentId)
+  })
+}
+
 function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.BackofficeAdhesionUpdateInput {
   return {
     ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
@@ -346,10 +356,19 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     return prisma.$transaction(async (tx) => {
       // A trava da linha serializa com quem cria pagamento (a FK da tentativa pega a mesma linha):
       // a checagem e a gravação acontecem sobre o mesmo estado.
-      const locked = await tx.$queryRaw<Array<{ status: string }>>`
-        SELECT status::text AS status FROM backoffice_adhesions WHERE id = ${id}::uuid FOR UPDATE
+      const locked = await tx.$queryRaw<
+        Array<{ status: string; asaasPaymentId: string | null; invoiceUrl: string | null; installmentLedger: unknown }>
+      >`
+        SELECT status::text AS status, "asaasPaymentId", "invoiceUrl", "installmentLedger"
+        FROM backoffice_adhesions
+        WHERE id = ${id}::uuid
+        FOR UPDATE
       `
-      if (locked[0]?.status !== "pending") return null
+      const row = locked[0]
+      if (row?.status !== "pending") return null
+      // Cobrança já emitida (referência na adesão ou parcela paga/com cobrança viva no livro): o
+      // livro não pode ser zerado nem o valor trocado por baixo dela. Falha fechada.
+      if (row.asaasPaymentId || row.invoiceUrl || ledgerHasIssuedCharge(row.installmentLedger)) return null
       // Pagamento já confirmado, concluído ou em revisão (qualquer provider): o valor não pode mais mudar.
       const settled = await tx.backofficeAdhesionPayment.count({
         where: { adhesionId: id, status: { in: ["confirmed", "completed", "review"] } },
