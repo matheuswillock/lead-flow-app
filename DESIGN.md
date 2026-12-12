@@ -487,7 +487,15 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--motion-duration-base": "var(--motion-duration-base)",
   "--motion-duration-slow": "var(--motion-duration-slow)",
   "--motion-ease-standard": "var(--motion-ease-standard)",
-  "--motion-ease-entrance": "var(--motion-ease-entrance)"
+  "--motion-ease-entrance": "var(--motion-ease-entrance)",
+  "--color-chart-5": "var(--chart-5)",
+  "--color-chart-4": "var(--chart-4)",
+  "--color-chart-3": "var(--chart-3)",
+  "--color-chart-2": "var(--chart-2)",
+  "--color-chart-1": "var(--chart-1)",
+  "--radius-2xl": "calc(var(--radius) * 1.8)",
+  "--radius-3xl": "calc(var(--radius) * 2.2)",
+  "--radius-4xl": "calc(var(--radius) * 2.6)"
 }
 ```
 <!-- TOKENS:THEME_INLINE_MAP:END -->
