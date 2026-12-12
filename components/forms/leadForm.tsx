@@ -9,16 +9,18 @@ import { UseFormReturn } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
+import ButtonCopy from "../smoothui/button-copy";
 import { Textarea } from "../ui/textarea";
 import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { getInitials } from "@/lib/initials";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
 import { AttachmentList } from "../ui/attachment-list";
 import { SaveWithDraftButton } from "./SaveWithDraftButton";
-import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, Copy, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
+import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { ReferralDialog } from "./referral-dialog";
 import { useIsInView } from "@/hooks/use-is-in-view";
@@ -737,20 +739,14 @@ export function LeadForm({
                                             value={scheduleSummary.meetingLink}
                                             className="h-8 text-xs bg-transparent cursor-default flex-1"
                                         />
-                                        <Button
-                                            type="button"
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-8 w-8 shrink-0"
-                                            onClick={() =>
-                                                navigator.clipboard
-                                                    .writeText(scheduleSummary.meetingLink!)
-                                                    .then(() => toast.success("Link copiado"))
-                                            }
-                                            aria-label="Copiar link"
-                                        >
-                                            <Copy className="h-4 w-4" />
-                                        </Button>
+                                        <ButtonCopy
+                                            size="compact"
+                                            label="Copiar link"
+                                            onCopy={async () => {
+                                                await navigator.clipboard.writeText(scheduleSummary.meetingLink!)
+                                                toast.success("Link copiado")
+                                            }}
+                                        />
                                         <Button
                                             type="button"
                                             size="icon"
@@ -1163,14 +1159,14 @@ export function LeadForm({
                                             >
                                                 {selectedUser && (
                                                     <div className="flex items-center gap-2">
-                                                        <AvatarRoot className="size-5">
+                                                        <Avatar className="size-5">
                                                             <AvatarImage
                                                                 src={selectedUser.avatarImageUrl || undefined}
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {selectedUser.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(selectedUser.name)}
                                                             </AvatarFallback>
-                                                        </AvatarRoot>
+                                                        </Avatar>
                                                         <span className="truncate">{selectedUser.name}</span>
                                                     </div>
                                                 )}
@@ -1180,14 +1176,14 @@ export function LeadForm({
                                             {responsibleUsers?.map(user => (
                                                 <SelectItem key={user.id} value={user.id}>
                                                     <div className="flex items-center gap-2">
-                                                        <AvatarRoot className="size-6">
+                                                        <Avatar className="size-6">
                                                             <AvatarImage
                                                                 src={user.avatarImageUrl || undefined} 
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(user.name)}
                                                             </AvatarFallback>
-                                                        </AvatarRoot>
+                                                        </Avatar>
                                                         <span>{user.name}</span>
                                                     </div>
                                                 </SelectItem>

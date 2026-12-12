@@ -89,7 +89,7 @@ const PRODUCTS = [
   {
     featureSlugs: ["whatsapp"],
     name: "WhatsApp",
-    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via Evolution API.",
+    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via D-API.",
     type: BackofficeProductType.ADDON,
     billingMode: BackofficeProductBillingMode.RECURRING,
     priceMonthly: 39.9,
@@ -120,7 +120,6 @@ const PRODUCTS = [
 const FEATURES_WITHOUT_PARENT_INHERITANCE = new Set([
   "crm-lead-transfers",
   "email-settings",
-  "whatsapp-auto-responses",
 ])
 
 function resolveInheritParentSettings(slug: string, parentSlug?: string): boolean {
@@ -169,7 +168,6 @@ const FEATURES: Array<{
 
   // ── WhatsApp guarda-chuva ─────────────────────────────────────────────────
   { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
-  { slug: "whatsapp-auto-responses", name: "Auto-respostas",         accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 172, parentSlug: "whatsapp", productSlug: "whatsapp" },
   { slug: "whatsapp-settings",       name: "Configurações WhatsApp", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 175, parentSlug: "whatsapp", productSlug: "whatsapp" },
 
   // ── Radar guarda-chuva ────────────────────────────────────────────────────
@@ -416,10 +414,6 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
     { principal: "CLOSER",    accessLevel: "FULL" },
   ]),
   "whatsapp-settings": completeRuleSet([
-    { principal: "MASTER",  accessLevel: "FULL" },
-    { principal: "MANAGER", accessLevel: "FULL" },
-  ]),
-  "whatsapp-auto-responses": completeRuleSet([
     { principal: "MASTER",  accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
   ]),

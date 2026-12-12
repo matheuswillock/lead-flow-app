@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
-import { Check, Clock, Copy, Loader2, Plus } from "lucide-react";
+import { Check, Clock, Loader2, Plus } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,7 @@ export function LeadDocumentRequestsTab({
       toast.success("Link copiado");
     } catch {
       toast.error("Não foi possível copiar o link");
+      throw new Error("copy-failed");
     }
   };
 
@@ -198,16 +200,11 @@ export function LeadDocumentRequestsTab({
                   <code className="max-w-[180px] truncate rounded-md bg-muted px-2 py-1 text-xs">
                     {url}
                   </code>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    onClick={() => void copyLink(request.publicToken)}
-                    aria-label="Copiar link"
-                  >
-                    <Copy className="size-3.5" />
-                  </Button>
+                  <ButtonCopy
+                    size="compact"
+                    label="Copiar link"
+                    onCopy={() => copyLink(request.publicToken)}
+                  />
                   <Button
                     type="button"
                     size="sm"

@@ -47,6 +47,23 @@ const radarPixelLogsCacheByKey = new Map<string, RadarPixelHitLogItem[]>();
 
 const buildBootstrapKey = (supabaseId: string, teamId: string): string => `${supabaseId}:${teamId}`;
 
+/** Copia e avisa por toast; relança a falha para o ButtonCopy mostrar o estado de erro. */
+async function copyWithFeedback(value: string, successMessage: string, errorMessage: string) {
+  let copied = false;
+  try {
+    copied = await integrationsService.copyToClipboard(value);
+  } catch (error) {
+    console.error("[useIntegrations] Erro inesperado ao copiar:", error);
+  }
+
+  if (!copied) {
+    toast.error(errorMessage);
+    throw new Error("copy-failed");
+  }
+
+  toast.success(successMessage);
+}
+
 export function useIntegrations(supabaseId: string): IntegrationsState & IntegrationsActions {
   const { activeTeamId } = useTeamContext();
   const { hasAccess } = useFeatureAccess();
@@ -306,26 +323,13 @@ export function useIntegrations(supabaseId: string): IntegrationsState & Integra
     void loadStudioWebhookLogs({ force: true });
   }, [activeTeamId, loadStudioWebhookLogs]);
 
-  const copyLeadFormUrl = useCallback(() => {
-    const executeCopy = async () => {
-      if (!leadFormUrl) {
-        toast.error("Selecione um time para gerar a URL");
-        return;
-      }
+  const copyLeadFormUrl = useCallback(async () => {
+    if (!leadFormUrl) {
+      toast.error("Selecione um time para gerar a URL");
+      throw new Error("copy-unavailable");
+    }
 
-      const copied = await integrationsService.copyToClipboard(leadFormUrl);
-      if (copied) {
-        toast.success("URL copiada!");
-        return;
-      }
-
-      toast.error("Não foi possível copiar a URL");
-    };
-
-    executeCopy().catch((error) => {
-      console.error("[useIntegrations] Erro inesperado ao copiar URL:", error);
-      toast.error("Não foi possível copiar a URL");
-    });
+    await copyWithFeedback(leadFormUrl, "URL copiada!", "Não foi possível copiar a URL");
   }, [leadFormUrl]);
 
   const executeStudioWebhookSave = useCallback(
@@ -440,52 +444,31 @@ export function useIntegrations(supabaseId: string): IntegrationsState & Integra
     setStudioWebhookRotationDialogOpen(false);
   }, []);
 
-  const copyStudioWebhookUrl = useCallback(() => {
-    const executeCopy = async () => {
-      const webhookUrlToCopy =
-        studioWebhookGeneratedUrl || studioWebhookConfig?.webhookUrl || studioWebhookConfig?.webhookUrlTemplate || "";
+  const copyStudioWebhookUrl = useCallback(async () => {
+    const webhookUrlToCopy =
+      studioWebhookGeneratedUrl || studioWebhookConfig?.webhookUrl || studioWebhookConfig?.webhookUrlTemplate || "";
 
-      if (!webhookUrlToCopy) {
-        toast.error("Configure o webhook para obter a URL");
-        return;
-      }
+    if (!webhookUrlToCopy) {
+      toast.error("Configure o webhook para obter a URL");
+      throw new Error("copy-unavailable");
+    }
 
-      const copied = await integrationsService.copyToClipboard(webhookUrlToCopy);
-      if (!copied) {
-        toast.error("Não foi possível copiar a URL do webhook");
-        return;
-      }
-
-      if (webhookUrlToCopy.includes("[token]")) {
-        toast.success("URL template copiada!");
-        return;
-      }
-
-      toast.success("URL do webhook copiada!");
-    };
-
-    executeCopy().catch((error) => {
-      console.error("[useIntegrations] Erro inesperado ao copiar URL do webhook:", error);
-      toast.error("Não foi possível copiar a URL do webhook");
-    });
+    await copyWithFeedback(
+      webhookUrlToCopy,
+      webhookUrlToCopy.includes("[token]") ? "URL template copiada!" : "URL do webhook copiada!",
+      "Não foi possível copiar a URL do webhook",
+    );
   }, [studioWebhookGeneratedUrl, studioWebhookConfig?.webhookUrl, studioWebhookConfig?.webhookUrlTemplate]);
 
-  const copyStudioWebhookContract = useCallback(() => {
-    const executeCopy = async () => {
-      const copied = await integrationsService.copyToClipboard(STUDIO_WEBHOOK_CONTRACT_JSON);
-      if (copied) {
-        toast.success("Modelo JSON copiado!");
-        return;
-      }
-
-      toast.error("Não foi possível copiar o modelo JSON");
-    };
-
-    executeCopy().catch((error) => {
-      console.error("[useIntegrations] Erro ao copiar contrato JSON:", error);
-      toast.error("Não foi possível copiar o modelo JSON");
-    });
-  }, []);
+  const copyStudioWebhookContract = useCallback(
+    () =>
+      copyWithFeedback(
+        STUDIO_WEBHOOK_CONTRACT_JSON,
+        "Modelo JSON copiado!",
+        "Não foi possível copiar o modelo JSON",
+      ),
+    [],
+  );
 
   const loadRadarPixelConfig = useCallback(async () => {
     if (!hasRadarAccess || !activeTeamId) {
@@ -724,27 +707,14 @@ export function useIntegrations(supabaseId: string): IntegrationsState & Integra
     });
   }, [activeTeamId, supabaseId]);
 
-  const copyRadarPixelSnippet = useCallback(() => {
-    const executeCopy = async () => {
-      const snippet = radarPixelConfig?.pixelSnippet;
-      if (!snippet) {
-        toast.error("Configure o pixel para obter o snippet");
-        return;
-      }
+  const copyRadarPixelSnippet = useCallback(async () => {
+    const snippet = radarPixelConfig?.pixelSnippet;
+    if (!snippet) {
+      toast.error("Configure o pixel para obter o snippet");
+      throw new Error("copy-unavailable");
+    }
 
-      const copied = await integrationsService.copyToClipboard(snippet);
-      if (copied) {
-        toast.success("Snippet copiado!");
-        return;
-      }
-
-      toast.error("Não foi possível copiar o snippet");
-    };
-
-    executeCopy().catch((error) => {
-      console.error("[useIntegrations] Erro ao copiar snippet do pixel:", error);
-      toast.error("Não foi possível copiar o snippet");
-    });
+    await copyWithFeedback(snippet, "Snippet copiado!", "Não foi possível copiar o snippet");
   }, [radarPixelConfig?.pixelSnippet]);
 
   return {

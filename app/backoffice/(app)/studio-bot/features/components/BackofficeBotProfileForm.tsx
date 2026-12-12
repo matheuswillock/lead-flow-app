@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { ImageCropDialog } from "@/components/image-crop-dialog"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -74,12 +74,12 @@ export function BackofficeBotProfileForm({ channel, disabled = false }: Props) {
         onConfirm={handleConfirmCroppedAvatar}
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <AvatarRoot className="size-16">
+        <Avatar className="size-16">
           {channel?.avatarUrl ? (
             <AvatarImage src={channel.avatarUrl} alt={displayName} />
           ) : null}
           <AvatarFallback>{initials}</AvatarFallback>
-        </AvatarRoot>
+        </Avatar>
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-foreground">Avatar do canal</span>
           <span className="text-xs text-muted-foreground">JPEG, PNG ou WebP.</span>

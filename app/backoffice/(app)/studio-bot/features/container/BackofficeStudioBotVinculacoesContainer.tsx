@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -94,12 +94,12 @@ export function BackofficeStudioBotVinculacoesContainer() {
                   <TableRow key={link.id}>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <AvatarRoot className="size-8">
+                        <Avatar className="size-8">
                           {link.profile.profileIconUrl ? (
                             <AvatarImage src={link.profile.profileIconUrl} alt={name} />
                           ) : null}
                           <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-                        </AvatarRoot>
+                        </Avatar>
                         <div className="flex flex-col">
                           <span className="text-sm font-medium">{name}</span>
                           <span className="text-xs text-muted-foreground">

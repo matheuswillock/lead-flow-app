@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CircleAlert, Copy, FileText, Info, RefreshCcw, Save, Settings2, ShieldAlert, Webhook } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { CircleAlert, FileText, Info, RefreshCcw, Save, Settings2, ShieldAlert, Webhook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -325,15 +326,7 @@ export function StudioWebhookIntegration() {
                 className="font-mono text-xs"
                 placeholder="Salve a configuração para gerar a URL completa"
               />
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={copyStudioWebhookUrl}
-                title="Copiar URL do webhook"
-                disabled={!urlToDisplay}
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
+              <ButtonCopy label="Copiar URL do webhook" onCopy={copyStudioWebhookUrl} disabled={!urlToDisplay} />
             </div>
             {!activeTeamId ? (
               <p className="text-xs text-muted-foreground">
@@ -526,16 +519,13 @@ export function StudioWebhookIntegration() {
               <h4 className="text-sm font-semibold">Contrato JSON do webhook</h4>
               <p className="text-sm text-muted-foreground">Use este para enviar eventos ao webhook do seu corretor studio.</p>
               <div className="group relative overflow-x-auto rounded-md border border-border bg-muted/70 p-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="pointer-events-none absolute right-3 top-3 z-10 h-8 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-                  onClick={copyStudioWebhookContract}
-                >
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copiar modelo
-                </Button>
-                <pre className="pr-24 font-mono text-xs">{renderedContractJson}</pre>
+                <ButtonCopy
+                  size="compact"
+                  className="absolute right-3 top-3 z-10"
+                  label="Copiar modelo"
+                  onCopy={copyStudioWebhookContract}
+                />
+                <pre className="pr-12 font-mono text-xs">{renderedContractJson}</pre>
               </div>
               <Alert>
                 <CircleAlert className="h-4 w-4" />

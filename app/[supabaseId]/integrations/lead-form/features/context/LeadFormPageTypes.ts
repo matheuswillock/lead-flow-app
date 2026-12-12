@@ -6,5 +6,5 @@ export interface LeadFormPageState {
 }
 
 export interface LeadFormPageActions {
-  copyLeadFormUrl: () => void;
+  copyLeadFormUrl: () => Promise<void>;
 }

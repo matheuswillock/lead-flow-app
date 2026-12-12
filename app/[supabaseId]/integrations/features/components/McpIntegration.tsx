@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Bot, Check, Copy, ExternalLink, RefreshCw, ShieldCheck, Trash2 } from "lucide-react"
+import { ArrowLeft, Bot, ExternalLink, RefreshCw, ShieldCheck, Trash2 } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,6 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
   const showBetaBadge = showsBetaLabel(FEATURE_SLUGS.STUDIO_MCP) || isBeta(FEATURE_SLUGS.STUDIO_MCP)
 
   const [origin, setOrigin] = useState("https://app.corretorstudio.com")
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [grants, setGrants] = useState<TeamMcpGrantItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -79,14 +79,13 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
   const mcpEndpoint = `${origin}/api/mcp`
   const wellKnownUrl = `${origin}/.well-known/oauth-protected-resource`
 
-  async function handleCopy(key: string, value: string) {
+  async function handleCopy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      setCopiedKey(key)
       toast.success("Copiado para a área de transferência.")
-      setTimeout(() => setCopiedKey(null), 2000)
     } catch {
       toast.error("Não foi possível copiar automaticamente.")
+      throw new Error("copy-failed")
     }
   }
 
@@ -204,16 +203,10 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
                 </ol>
                 <div className="rounded-md bg-muted/40 p-3.5">
                   <pre className="overflow-x-auto text-xs font-mono text-foreground">{geminiSnippet}</pre>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-2.5"
-                    onClick={() => handleCopy("gemini", geminiSnippet)}
-                  >
-                    {copiedKey === "gemini" ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
-                    Copiar JSON Gemini
-                  </Button>
+                  <span className="mt-2.5 inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                    JSON Gemini
+                    <ButtonCopy size="compact" label="Copiar JSON Gemini" onCopy={() => handleCopy(geminiSnippet)} />
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Ao conectar pela primeira vez, conclua o login OAuth 2.1 e selecione o time desejado.
@@ -242,16 +235,10 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
                 </p>
                 <div className="rounded-md bg-muted/40 p-3.5">
                   <pre className="overflow-x-auto text-xs font-mono text-foreground">{cursorSnippet}</pre>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-2.5"
-                    onClick={() => handleCopy("cursor", cursorSnippet)}
-                  >
-                    {copiedKey === "cursor" ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
-                    Copiar mcp.json
-                  </Button>
+                  <span className="mt-2.5 inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                    mcp.json
+                    <ButtonCopy size="compact" label="Copiar mcp.json" onCopy={() => handleCopy(cursorSnippet)} />
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Para testes locais via CLI: <code>npx @modelcontextprotocol/inspector</code>
@@ -355,15 +342,7 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
                   <p className="text-xs font-medium text-muted-foreground">Servidor MCP (Streamable HTTP)</p>
                   <code className="block truncate text-sm font-mono text-foreground">{mcpEndpoint}</code>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleCopy("endpoint", mcpEndpoint)}
-                >
-                  {copiedKey === "endpoint" ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
-                  Copiar URL
-                </Button>
+                <ButtonCopy size="compact" label="Copiar URL" onCopy={() => handleCopy(mcpEndpoint)} />
               </div>
 
               <div className="flex items-center justify-between gap-3 py-3">
@@ -371,15 +350,7 @@ export function McpIntegration({ supabaseId }: McpIntegrationProps) {
                   <p className="text-xs font-medium text-muted-foreground">OAuth Protected Resource</p>
                   <code className="block truncate text-xs font-mono text-muted-foreground">{wellKnownUrl}</code>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleCopy("wellknown", wellKnownUrl)}
-                >
-                  {copiedKey === "wellknown" ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
-                  Copiar
-                </Button>
+                <ButtonCopy size="compact" label="Copiar URL do recurso protegido" onCopy={() => handleCopy(wellKnownUrl)} />
               </div>
             </div>
           </section>

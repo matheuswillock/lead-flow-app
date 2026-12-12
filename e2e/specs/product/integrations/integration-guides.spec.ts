@@ -110,11 +110,11 @@ test.describe("guias de integração no app", () => {
 
     const guide = page.getByTestId("inbound-v2-guide");
     await expect(guide).toBeVisible();
-    const createExample = guide.getByLabel("Exemplo sem agendamento");
+    const createExample = guide.getByLabel("Exemplo sem agendamento", { exact: true });
     await expect(createExample).toContainText(`/api/webhooks/studio/v2/${ctx.teamId}`);
     await expect(createExample).toContainText("Bearer SEU_TOKEN_DO_WEBHOOK");
     await expect(createExample).not.toContainText(body.token);
-    await expect(guide.getByLabel("Exemplo com agendamento")).not.toContainText("duration_minutes");
+    await expect(guide.getByLabel("Exemplo com agendamento", { exact: true })).not.toContainText("duration_minutes");
     await expect(guide.getByText(/configurada no time/)).toBeVisible();
     await expect(guide.getByRole("link", { name: "Catálogo de API" }).first()).toHaveAttribute(
       "href",
@@ -190,7 +190,7 @@ test.describe("guias de integração no app", () => {
   test("catálogo de API: o guia mostra a ordem de uso, o exemplo de resposta e as respostas", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/integrations/api-catalog`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Como usar" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel("Exemplo de resposta")).toContainText("slot_minutes");
+    await expect(page.getByLabel("Exemplo de resposta", { exact: true })).toContainText("slot_minutes");
     await expect(page.getByText("date_out_of_range")).toBeVisible();
     await expect(page.getByRole("link", { name: "webhook v2" })).toHaveAttribute(
       "href",

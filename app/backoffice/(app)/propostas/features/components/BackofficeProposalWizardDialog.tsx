@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Check, Copy, ExternalLink, Loader2, MessageCircle, Plus, Trash2 } from "lucide-react"
+import { ExternalLink, Loader2, MessageCircle, Plus, Trash2 } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
@@ -152,7 +153,6 @@ export function BackofficeProposalWizardDialog({
   // Etapa 4 — Resultado
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createdProposal, setCreatedProposal] = useState<BackofficeProposalItem | null>(null)
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -174,7 +174,6 @@ export function BackofficeProposalWizardDialog({
     setWhatsappPhone("11939534668")
     setWhatsappMessage("")
     setCreatedProposal(null)
-    setCopied(false)
 
     if (externalLeads) setLeads(externalLeads)
     if (externalProducts) setProducts(externalProducts)
@@ -324,9 +323,7 @@ export function BackofficeProposalWizardDialog({
   async function handleCopyLink() {
     if (!createdProposal) return
     await navigator.clipboard.writeText(createdProposal.shareUrl)
-    setCopied(true)
     toast.success("Link da proposta copiado")
-    setTimeout(() => setCopied(false), 2000)
   }
 
   async function handleSendWhatsApp() {
@@ -649,10 +646,7 @@ export function BackofficeProposalWizardDialog({
               <Label>Link privado da proposta</Label>
               <div className="flex items-center gap-2">
                 <Input readOnly value={createdProposal.shareUrl} />
-                <Button type="button" variant="outline" onClick={() => void handleCopyLink()}>
-                  {copied ? <Check className="mr-1 size-4" /> : <Copy className="mr-1 size-4" />}
-                  {copied ? "Copiado" : "Copiar"}
-                </Button>
+                <ButtonCopy label="Copiar link da proposta" onCopy={handleCopyLink} />
               </div>
             </div>
 

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useState } from "react"
 import { CalendarRange, CircleCheckBig, CircleX, Crown, ExternalLink, KeyRound, Mail, Send, ShieldBan } from "lucide-react"
-import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -146,11 +146,11 @@ export function BackofficeAllUsersDetailSheet() {
         ) : !selectedDetail ? null : (
           <div className="flex flex-col gap-6 py-4">
             <div className="flex items-center gap-4">
-              <AvatarRoot className="size-14 rounded-full shrink-0">
+              <Avatar className="size-14 rounded-full shrink-0">
                 <AvatarFallback className="text-base">
                   {getInitials(selectedDetail.fullName, selectedDetail.email)}
                 </AvatarFallback>
-              </AvatarRoot>
+              </Avatar>
               <div className="min-w-0 space-y-1">
                 <p className="font-semibold text-base leading-tight truncate">
                   {selectedDetail.fullName || "Sem nome"}

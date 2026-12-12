@@ -1,15 +1,10 @@
-"use client"
+import { BackofficeWhatsAppStudioProvider } from "./features/context/BackofficeWhatsAppStudioContext"
+import { BackofficeWhatsAppStudioContainer } from "./features/container/BackofficeWhatsAppStudioContainer"
 
-import { BackofficeWhatsAppInstancesProvider } from "./features/context/BackofficeWhatsAppInstancesContext"
-import { BackofficeWhatsAppInstancesContainer } from "./features/container/BackofficeWhatsAppInstancesContainer"
-import { BackofficeWhatsAppInstancesService } from "./features/services/BackofficeWhatsAppInstancesService"
-
-const instancesService = new BackofficeWhatsAppInstancesService()
-
-export default function BackofficeWhatsAppPage() {
+export default function BackofficeWhatsAppStudioPage() {
   return (
-    <BackofficeWhatsAppInstancesProvider instancesService={instancesService}>
-      <BackofficeWhatsAppInstancesContainer />
-    </BackofficeWhatsAppInstancesProvider>
+    <BackofficeWhatsAppStudioProvider>
+      <BackofficeWhatsAppStudioContainer />
+    </BackofficeWhatsAppStudioProvider>
   )
 }

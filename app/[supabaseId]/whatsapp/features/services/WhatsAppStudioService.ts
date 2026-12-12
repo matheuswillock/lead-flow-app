@@ -1,0 +1,238 @@
+import { API_CLIENT_BASE } from "@/lib/route-map"
+import type {
+  AssignConversationPayload,
+  IWhatsAppStudioService,
+  SendMessagePayload,
+  StartConversationPayload,
+} from "./IWhatsAppStudioService"
+import type {
+  WhatsAppConnectionStateResponse,
+  WhatsAppConversation,
+  WhatsAppMessage,
+  WhatsAppTeamLeadOption,
+  WhatsAppTeamOperatorOption,
+} from "../context/WhatsAppStudioTypes"
+
+interface ApiOutput<T> {
+  isValid?: boolean
+  errorMessages?: string[]
+  result?: T
+}
+
+async function parseOutput<T>(response: Response, fallbackMessage: string): Promise<T> {
+  const data = (await response.json().catch(() => null)) as ApiOutput<T> | null
+  if (!response.ok || !data?.isValid) {
+    const message = data?.errorMessages?.[0] || fallbackMessage
+    throw new Error(message)
+  }
+  return data.result as T
+}
+
+export class WhatsAppStudioService implements IWhatsAppStudioService {
+  async getConnectionState(teamId: string): Promise<WhatsAppConnectionStateResponse> {
+    const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection`, {
+      cache: "no-store",
+    })
+    return parseOutput<WhatsAppConnectionStateResponse>(response, "Erro ao carregar conexão WhatsApp")
+  }
+
+  async connect(teamId: string): Promise<WhatsAppConnectionStateResponse> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection/connect`,
+      { method: "POST" },
+    )
+    return parseOutput<WhatsAppConnectionStateResponse>(response, "Erro ao iniciar pareamento QR")
+  }
+
+  async disconnect(teamId: string): Promise<WhatsAppConnectionStateResponse> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection/disconnect`,
+      { method: "POST" },
+    )
+    return parseOutput<WhatsAppConnectionStateResponse>(response, "Erro ao desconectar WhatsApp")
+  }
+
+  async toggleEnabled(
+    teamId: string,
+    isEnabled: boolean,
+  ): Promise<WhatsAppConnectionStateResponse> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection/toggle`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isEnabled }),
+      },
+    )
+    return parseOutput<WhatsAppConnectionStateResponse>(response, "Erro ao atualizar status")
+  }
+
+  async createAddonCheckout(teamId: string): Promise<{ checkoutUrl: string }> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/addon-checkout`,
+      { method: "POST" },
+    )
+    return parseOutput<{ checkoutUrl: string }>(response, "Erro ao iniciar contratação do add-on")
+  }
+
+  async listConversations(
+    teamId: string,
+    params?: { search?: string; leadId?: string; cursor?: string; limit?: number },
+  ): Promise<{ conversations: WhatsAppConversation[]; nextCursor: string | null }> {
+    const query = new URLSearchParams()
+    if (params?.search) query.set("search", params.search)
+    if (params?.leadId) query.set("leadId", params.leadId)
+    if (params?.cursor) query.set("cursor", params.cursor)
+    if (params?.limit) query.set("limit", String(params.limit))
+    const suffix = query.toString() ? `?${query.toString()}` : ""
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations${suffix}`,
+      { cache: "no-store" },
+    )
+    return parseOutput(response, "Erro ao carregar conversas")
+  }
+
+  async startOrGetConversation(
+    teamId: string,
+    payload: StartConversationPayload,
+  ): Promise<{ conversation: WhatsAppConversation; initialMessage: WhatsAppMessage | null }> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    )
+    return parseOutput(response, "Erro ao iniciar conversa")
+  }
+
+  async listMessages(
+    teamId: string,
+    conversationId: string,
+    params?: { cursor?: string; limit?: number },
+  ): Promise<{ messages: WhatsAppMessage[]; nextCursor: string | null }> {
+    const query = new URLSearchParams()
+    if (params?.cursor) query.set("cursor", params.cursor)
+    if (params?.limit) query.set("limit", String(params.limit))
+    const suffix = query.toString() ? `?${query.toString()}` : ""
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages${suffix}`,
+      { cache: "no-store" },
+    )
+    return parseOutput(response, "Erro ao carregar mensagens")
+  }
+
+  async sendMessage(
+    teamId: string,
+    conversationId: string,
+    payload: SendMessagePayload,
+  ): Promise<WhatsAppMessage> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    )
+    return parseOutput<WhatsAppMessage>(response, "Erro ao enviar mensagem")
+  }
+
+  async linkLead(
+    teamId: string,
+    conversationId: string,
+    leadId: string | null,
+  ): Promise<WhatsAppConversation> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/link-lead`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId }),
+      },
+    )
+    return parseOutput<WhatsAppConversation>(response, "Erro ao vincular lead")
+  }
+
+  async assignConversation(
+    teamId: string,
+    conversationId: string,
+    payload: AssignConversationPayload,
+  ): Promise<WhatsAppConversation> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/assign`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    )
+    return parseOutput<WhatsAppConversation>(response, "Erro ao atribuir conversa")
+  }
+
+  async markAsRead(teamId: string, conversationId: string): Promise<void> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/read`,
+      { method: "POST" },
+    )
+    await parseOutput(response, "Erro ao marcar conversa como lida")
+  }
+
+  async searchTeamLeads(
+    supabaseId: string,
+    teamId: string,
+    search?: string,
+  ): Promise<WhatsAppTeamLeadOption[]> {
+    const query = new URLSearchParams({ limit: "30" })
+    if (search?.trim()) query.set("search", search.trim())
+    const response = await fetch(`${API_CLIENT_BASE}/leads?${query.toString()}`, {
+      headers: {
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      cache: "no-store",
+    })
+    const result = await parseOutput<{ leads?: WhatsAppTeamLeadOption[] } | WhatsAppTeamLeadOption[]>(
+      response,
+      "Erro ao buscar leads do time",
+    )
+    if (Array.isArray(result)) return result
+    return result?.leads ?? []
+  }
+
+  async listTeamOperators(
+    supabaseId: string,
+    teamId: string,
+  ): Promise<WhatsAppTeamOperatorOption[]> {
+    const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/members`, {
+      headers: {
+        "x-supabase-user-id": supabaseId,
+      },
+      cache: "no-store",
+    })
+    const data = (await response.json().catch(() => null)) as
+      | ApiOutput<{
+          members?: Array<{
+            profileId: string
+            role: string
+            functions?: string[]
+            profile?: { fullName?: string | null; email?: string; profileIconUrl?: string | null }
+          }>
+        }>
+      | null
+    if (!response.ok || !data?.isValid) return []
+    const members = data.result?.members ?? []
+    return members
+      .filter((member) => member.role === "operator")
+      .map((member) => ({
+        profileId: member.profileId,
+        fullName: member.profile?.fullName ?? null,
+        email: member.profile?.email ?? "",
+        profileIconUrl: member.profile?.profileIconUrl ?? null,
+        functions: member.functions ?? [],
+      }))
+  }
+}
+
+export const whatsAppStudioService = new WhatsAppStudioService()

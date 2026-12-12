@@ -298,7 +298,7 @@ test.describe("app/checkout", () => {
     expect(mocks.createBodies).toHaveLength(0);
     await payButton(page).click();
 
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible();
     expect(mocks.pixBodies).toHaveLength(1);
     expect(mocks.createBodies).toEqual([
       {
@@ -339,7 +339,7 @@ test.describe("app/checkout", () => {
     expect(mocks.createBodies).toHaveLength(1);
 
     release();
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible();
     expect(mocks.createBodies).toHaveLength(1);
     expect(mocks.pixBodies).toHaveLength(1);
   });

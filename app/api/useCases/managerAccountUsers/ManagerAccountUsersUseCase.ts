@@ -68,6 +68,7 @@ function resolveDelegatedPermissions(
     canManageAccountTeams?: boolean;
     canTransferAccountLeads?: boolean;
     canViewAllTeams?: boolean;
+    canManageTeamWhatsApp?: boolean;
   },
   options: {
     canManageDelegation: boolean;
@@ -79,6 +80,7 @@ function resolveDelegatedPermissions(
       canManageAccountTeams: false,
       canTransferAccountLeads: false,
       canViewAllTeams: false,
+      canManageTeamWhatsApp: false,
     };
   }
 
@@ -89,6 +91,7 @@ function resolveDelegatedPermissions(
     canManageAccountTeams: role === "manager" && requestedPermissions.canManageAccountTeams === true,
     canTransferAccountLeads: isManagerLike && requestedPermissions.canTransferAccountLeads === true,
     canViewAllTeams: isManagerLike && requestedPermissions.canViewAllTeams === true,
+    canManageTeamWhatsApp: role === "manager" && requestedPermissions.canManageTeamWhatsApp === true,
   };
 }
 
@@ -374,7 +377,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
 
     if (
       !isMaster &&
-      (validatedData.canCreateAccountUsers || validatedData.canManageAccountTeams || validatedData.canTransferAccountLeads || validatedData.canViewAllTeams)
+      (validatedData.canCreateAccountUsers || validatedData.canManageAccountTeams || validatedData.canTransferAccountLeads || validatedData.canViewAllTeams || validatedData.canManageTeamWhatsApp)
     ) {
       return {
         output: new Output(
@@ -639,6 +642,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         canManageAccountTeams: member.canManageAccountTeams,
         canTransferAccountLeads: member.canTransferAccountLeads,
         canViewAllTeams: member.canViewAllTeams,
+        canManageTeamWhatsApp: member.canManageTeamWhatsApp ?? false,
         leadsCount: member.profile._count?.leadsAsAssignee ?? 0,
         meetingsCount: member.profile._count?.leadsAsCloser ?? 0,
         createdAt: member.createdAt,
@@ -890,7 +894,8 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined
       )
     ) {
       return {
@@ -910,7 +915,8 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined
       )
     ) {
       return {
@@ -940,13 +946,15 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
       validatedData.canCreateAccountUsers !== undefined ||
       validatedData.canManageAccountTeams !== undefined ||
       validatedData.canTransferAccountLeads !== undefined ||
-      validatedData.canViewAllTeams !== undefined
+      validatedData.canViewAllTeams !== undefined ||
+      validatedData.canManageTeamWhatsApp !== undefined
     ) {
       const hasDelegationFieldUpdate =
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined;
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined;
 
       if (validatedData.role || validatedData.functions) {
         await this.repository.updateTeamMembersByMaster({
@@ -966,10 +974,11 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
           canManageAccountTeams?: boolean;
           canTransferAccountLeads?: boolean;
           canViewAllTeams?: boolean;
+          canManageTeamWhatsApp?: boolean;
         } = {};
 
         const assignDelegation = (
-          field: "canCreateAccountUsers" | "canManageAccountTeams" | "canTransferAccountLeads" | "canViewAllTeams",
+          field: "canCreateAccountUsers" | "canManageAccountTeams" | "canTransferAccountLeads" | "canViewAllTeams" | "canManageTeamWhatsApp",
           requestedValue: boolean | undefined,
           allowed: boolean,
           currentValue: boolean
@@ -1007,6 +1016,12 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
           effectiveRole === "manager" || effectiveRole === "backoffice",
           targetMember.canViewAllTeams
         );
+        assignDelegation(
+          "canManageTeamWhatsApp",
+          validatedData.canManageTeamWhatsApp,
+          effectiveRole === "manager",
+          targetMember.canManageTeamWhatsApp ?? false
+        );
 
         if (Object.keys(delegationData).length > 0) {
           await this.repository.updateTeamMembersByMaster({
@@ -1034,6 +1049,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         canManageAccountTeams: updatedMember?.canManageAccountTeams ?? false,
         canTransferAccountLeads: updatedMember?.canTransferAccountLeads ?? false,
         canViewAllTeams: updatedMember?.canViewAllTeams ?? false,
+        canManageTeamWhatsApp: updatedMember?.canManageTeamWhatsApp ?? false,
       }),
       status: 200,
     };

@@ -247,6 +247,18 @@ export const envSchema = z.object({
   // MCP OAuth 2.1
   MCP_OAUTH_JWT_SECRET: z.string().optional().describe('HMAC secret for MCP OAuth 2.1 access tokens'),
   MCP_OAUTH_ISSUER: urlSchema.optional().describe('OAuth 2.1 issuer URL for Corretor Studio MCP'),
+
+  // WhatsApp Studio (D-API)
+  DAPI_API_KEY: z.string().optional().describe('D-API secret API key for WhatsApp Studio'),
+  DAPI_BASE_URL: urlSchema.optional().describe('D-API base URL (default: https://api.d-api.cloud)'),
+  DAPI_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .describe('Fallback do segredo HMAC (whsec_...) do webhook da D-API; o salvo no Backoffice vence'),
+  DAPI_WEBHOOK_SECRET_PREVIOUS: z
+    .string()
+    .optional()
+    .describe('Fallback do segredo HMAC anterior, aceito só durante a rotação; ignorado se houver segredo no Backoffice'),
 });
 
 // Infer the type from the schema

@@ -1,21 +1,16 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { format, parseISO } from 'date-fns'
-import { ArrowRight, MessageCircle } from 'lucide-react'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
-import { API_CLIENT_BASE } from "@/lib/route-map";
-
-interface LinkedConversation {
-  id: string
-  contactName: string | null
-  contactPhone: string
-  lastMessagePreview: string | null
-  lastMessageAt: string | null
-  unreadCount: number
-}
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { MessageCircle } from "lucide-react"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
+import SmoothButton from "@/components/smoothui/smooth-button"
+import { whatsAppStudioService } from "@/app/[supabaseId]/whatsapp/features/services/WhatsAppStudioService"
+import type { WhatsAppConversation } from "@/app/[supabaseId]/whatsapp/features/context/WhatsAppStudioTypes"
+import { getLeadStatusBadgeMeta } from "@/app/[supabaseId]/whatsapp/features/components/leadStatusBadge"
+import { cn } from "@/lib/utils"
 
 interface LeadWhatsAppCardProps {
   leadId: string
@@ -24,102 +19,94 @@ interface LeadWhatsAppCardProps {
   enabled?: boolean
 }
 
-function formatPreviewTime(dateStr: string | null): string {
-  if (!dateStr) return ''
-  try {
-    return format(parseISO(dateStr), 'HH:mm')
-  } catch {
-    return ''
-  }
-}
-
-export function LeadWhatsAppCard({ leadId, supabaseId, teamId, enabled = true }: LeadWhatsAppCardProps) {
-  const [conversation, setConversation] = useState<LinkedConversation | null>(null)
+export function LeadWhatsAppCard({
+  leadId,
+  supabaseId,
+  teamId,
+  enabled = true,
+}: LeadWhatsAppCardProps) {
+  const [conversation, setConversation] = useState<WhatsAppConversation | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const inFlightRef = useRef(false)
-  const lastLeadIdRef = useRef<string | null>(null)
-
-  const fetchLinkedConversation = useCallback(async () => {
-    if (inFlightRef.current || lastLeadIdRef.current === leadId) return
-
-    inFlightRef.current = true
-    setIsLoading(true)
-
-    try {
-      const params = new URLSearchParams({ leadId, limit: '1' })
-      const res = await fetch(
-        `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp/conversations?${params.toString()}`,
-        { headers: { 'x-supabase-user-id': supabaseId } }
-      )
-      if (!res.ok) return
-      const data = await res.json() as Record<string, unknown>
-      if (!data?.isValid) return
-
-      const result = data.result as { conversations: LinkedConversation[]; total: number } | undefined
-      const first = result?.conversations?.[0] ?? null
-      setConversation(first)
-      lastLeadIdRef.current = leadId
-    } catch {
-      // silently ignore – card simply won't appear
-    } finally {
-      setIsLoading(false)
-      inFlightRef.current = false
-    }
-  }, [leadId, teamId, supabaseId])
 
   useEffect(() => {
-    if (!enabled) {
-      setConversation(null)
-      setIsLoading(false)
-      lastLeadIdRef.current = null
-      return
+    if (!enabled || !teamId || !leadId) return
+    let cancelled = false
+    setIsLoading(true)
+
+    void whatsAppStudioService
+      .listConversations(teamId, { leadId, limit: 1 })
+      .then((result) => {
+        if (!cancelled) {
+          setConversation(result.conversations[0] ?? null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setConversation(null)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
-    lastLeadIdRef.current = null
-    void fetchLinkedConversation()
-  }, [enabled, fetchLinkedConversation])
+  }, [enabled, teamId, leadId])
 
-  if (isLoading) {
-    return (
-      <div className="space-y-2 pt-1">
-        <Separator />
-        <p className="text-xs font-medium text-muted-foreground">WhatsApp</p>
-        <Skeleton className="h-12 w-full rounded-lg" />
-      </div>
-    )
-  }
+  if (!enabled) return null
 
-  if (!conversation) return null
-
-  const displayName = conversation.contactName ?? conversation.contactPhone
-  const time = formatPreviewTime(conversation.lastMessageAt)
+  const title = conversation?.contactName || conversation?.lead?.name || "WhatsApp Studio"
+  const statusMeta = conversation?.lead ? getLeadStatusBadgeMeta(conversation.lead.status) : null
 
   return (
-    <div className="space-y-2 pt-1">
-      <Separator />
-      <p className="text-xs font-medium text-muted-foreground">WhatsApp</p>
-      <Link
-        href={`/${supabaseId}/whatsapp`}
-        className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:bg-muted/60"
-      >
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-          <MessageCircle className="size-4 text-primary" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-medium">{displayName}</span>
-            {time && <span className="shrink-0 text-xs text-muted-foreground">{time}</span>}
+    <GlowHoverCard className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar size="lg" className="shrink-0">
+            {conversation?.contactAvatarUrl ? (
+              <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
+            ) : null}
+            <AvatarFallback className="bg-primary/10 text-primary">
+              <MessageCircle className="h-5 w-5" />
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold">WhatsApp Studio</p>
+              <Badge variant="secondary" className="text-[11px]">
+                Beta
+              </Badge>
+              {statusMeta ? (
+                <Badge
+                  variant="outline"
+                  className={cn("text-[11px]", statusMeta.className)}
+                >
+                  {statusMeta.label}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {isLoading
+                ? "Buscando conversa vinculada..."
+                : conversation
+                  ? conversation.lastMessagePreview || `+${conversation.contactPhone}`
+                  : "Nenhuma conversa iniciada para este lead ainda."}
+            </p>
           </div>
-          {conversation.lastMessagePreview && (
-            <p className="truncate text-xs text-muted-foreground">{conversation.lastMessagePreview}</p>
-          )}
         </div>
-        {conversation.unreadCount > 0 && (
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive text-[11px] font-semibold text-destructive-foreground">
-            {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
-          </span>
-        )}
-        <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-      </Link>
-    </div>
+
+        <SmoothButton type="button" asChild className="min-h-11 shrink-0">
+          <Link
+            href={
+              conversation
+                ? `/${supabaseId}/whatsapp?conversationId=${encodeURIComponent(conversation.id)}`
+                : `/${supabaseId}/whatsapp?leadId=${encodeURIComponent(leadId)}`
+            }
+          >
+            {conversation ? "Abrir conversa" : "Iniciar conversa no WhatsApp"}
+          </Link>
+        </SmoothButton>
+      </div>
+    </GlowHoverCard>
   )
 }

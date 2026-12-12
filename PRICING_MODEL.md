@@ -106,7 +106,7 @@ Todos os slugs de `FEATURE_SLUGS` (`lib/features/feature-slugs.ts`) e o produto 
 
 ### 3.3 Guarda-chuva WhatsApp (produto `whatsapp`)
 
-`whatsapp` (raiz, beta — acesso todos os papéis), `whatsapp-auto-responses` (não herda — só MASTER/MANAGER), `whatsapp-settings` (herda — só MASTER/MANAGER).
+`whatsapp` (raiz, beta — acesso todos os papéis), `whatsapp-settings` (herda — só MASTER/MANAGER).
 
 ### 3.4 Sem produto pago
 

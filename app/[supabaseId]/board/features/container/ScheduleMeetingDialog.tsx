@@ -39,7 +39,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Copy, Loader2, Mail, Share2, X } from "lucide-react";
+import { Loader2, Mail, Share2, X } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -511,6 +512,7 @@ export function ScheduleMeetingDialog({
     } catch (error) {
       console.error("Erro ao copiar link público do agendamento:", error);
       toast.error("Não foi possível copiar o link.");
+      throw error;
     }
   }, [shareUrl]);
 
@@ -1121,10 +1123,7 @@ export function ScheduleMeetingDialog({
               <Label htmlFor="public-share-url">Link público</Label>
               <div className="flex items-center gap-2">
                 <Input id="public-share-url" value={shareUrl} readOnly />
-                <Button type="button" variant="secondary" onClick={() => void handleCopyShareLink()} disabled={!shareUrl}>
-                  <Copy />
-                  Copiar
-                </Button>
+                <ButtonCopy label="Copiar link" onCopy={handleCopyShareLink} disabled={!shareUrl} />
               </div>
             </div>
           </div>

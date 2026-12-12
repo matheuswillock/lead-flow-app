@@ -17,6 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { EmailCreditsCard } from './EmailCreditsCard';
+import { WhatsAppStudioAddonCard } from './WhatsAppStudioAddonCard';
 import { useSubscriptionUpgrade } from '../context/SubscriptionUpgradeHook';
 import { SubscriptionUpgradeService } from '../services/SubscriptionUpgradeService';
 import { normalizeRenewalCycle } from '@/lib/payment-provider/renewal-cycle';
@@ -361,6 +362,7 @@ export function SubscriptionContainer() {
             onOpenDetails={() => setDetailsOpen(true)}
             onOpenCredits={() => setCreditsOpen(true)}
           />
+          <WhatsAppStudioAddonCard />
         </TabsContent>
 
         {showEmailCreditsTab ? (

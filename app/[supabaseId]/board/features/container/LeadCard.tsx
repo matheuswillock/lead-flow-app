@@ -5,12 +5,12 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/ui/badge";
-import { CopyIcon } from "@/components/ui/copy";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/lead-meeting";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
+import { getInitials } from "@/lib/initials"
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -163,14 +164,14 @@ function LeadCardComponent({
     const closerName = lead.closer?.fullName || lead.closer?.email;
     const hasMeetingInfo = Boolean(lead.meetingDate || lead.meetingNotes || closerName);
 
-    const handleCopyLeadCode = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleCopyLeadCode = async () => {
         try {
             await navigator.clipboard.writeText(lead.leadCode);
             toast.success("ID copiado");
         } catch (error) {
             console.error("Erro ao copiar ID do lead:", error);
             toast.error("Não foi possível copiar o ID");
+            throw error;
         }
     };
 
@@ -206,14 +207,10 @@ function LeadCardComponent({
                             {lead.isTransfer && (
                                 <Badge variant="secondary">Transferência ativa</Badge>
                             )}
-                            <button
-                                type="button"
-                                onClick={handleCopyLeadCode}
-                                className="rounded-md p-1 transition-colors hover:bg-accent/60"
-                                aria-label="Copiar ID do lead"
-                            >
-                                <CopyIcon size={16} />
-                            </button>
+                            {/* Evita abrir o lead ao copiar o ID. */}
+                            <span onClick={(e) => e.stopPropagation()}>
+                                <ButtonCopy size="compact" label="Copiar ID do lead" onCopy={handleCopyLeadCode} />
+                            </span>
                         </div>
                     )}
                     {showEntryDate && (
@@ -368,17 +365,17 @@ function LeadCardComponent({
                     </div>
                 )}
                 {lead.isLeadTimeBreached && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Lead a vencer: tempo máximo neste status ultrapassado.
                     </div>
                 )}
                 {isFollowUpOverdue && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Confirme a reunião: aguardando há mais de 3 dias.
                     </div>
                 )}
                 {isPresenceConfirmationDue && (
-                    <div className="rounded-md border border-semantic-warning-border bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
+                    <div className="rounded-md bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
                         Confirme com o lead a presença na reunião antes do horário marcado.
                     </div>
                 )}
@@ -410,18 +407,12 @@ function LeadCardComponent({
                 {attachmentCount === 0 && (
                     <div className="h-8 w-8" />
                 )}
-                <AvatarRoot className="size-6">
+                <Avatar className="size-6">
                     <AvatarImage src={lead?.assignee?.avatarUrl || ""} alt={`@${lead?.assignee?.fullName || ""}`} />
                     <AvatarFallback>
-                        {lead?.assignee?.fullName
-                            ? lead.assignee.fullName
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")
-                                .toUpperCase()
-                            : "LF"}
+                        {getInitials(lead?.assignee?.fullName)}
                     </AvatarFallback>
-                </AvatarRoot>
+                </Avatar>
             </CardFooter>
         </Card>
     );

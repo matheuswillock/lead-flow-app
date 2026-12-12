@@ -1,0 +1,187 @@
+import type {
+  LeadStatus,
+  WhatsAppStudioMessageDirection,
+  WhatsAppStudioMessageStatus,
+  WhatsAppStudioMessageType,
+} from "@prisma/client"
+import { Output } from "@/lib/output"
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
+import { canViewWhatsAppConversation } from "@/lib/whatsapp-studio/access"
+import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
+import type {
+  ConversationMessageRecord,
+  ConversationSummaryRecord,
+  IWhatsAppStudioRepository,
+} from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
+
+export interface WhatsAppConversationDto {
+  id: string
+  teamId: string
+  connectionId: string
+  leadId: string | null
+  sdrProfileId: string | null
+  closerProfileId: string | null
+  contactPhone: string
+  contactName: string | null
+  contactAvatarUrl: string | null
+  lastMessagePreview: string | null
+  lastMessageAt: string | null
+  unreadCount: number
+  createdAt: string
+  updatedAt: string
+  lead: {
+    id: string
+    name: string
+    status: LeadStatus | null
+    phone: string | null
+  } | null
+  sdr: {
+    id: string
+    fullName: string | null
+    profileIconUrl: string | null
+  } | null
+  closer: {
+    id: string
+    fullName: string | null
+    profileIconUrl: string | null
+  } | null
+}
+
+export interface WhatsAppMessageDto {
+  id: string
+  conversationId: string
+  externalMessageId: string | null
+  direction: WhatsAppStudioMessageDirection
+  type: WhatsAppStudioMessageType
+  content: string | null
+  mediaUrl: string | null
+  mediaMimeType: string | null
+  mediaFileName: string | null
+  status: WhatsAppStudioMessageStatus
+  sentByProfileId: string | null
+  timestamp: string
+}
+
+export interface UseCaseFailure {
+  output: Output
+  status: number
+}
+
+export function toConversationDto(record: ConversationSummaryRecord): WhatsAppConversationDto {
+  return {
+    id: record.id,
+    teamId: record.teamId,
+    connectionId: record.connectionId,
+    leadId: record.leadId,
+    sdrProfileId: record.sdrProfileId,
+    closerProfileId: record.closerProfileId,
+    contactPhone: record.contactPhone,
+    contactName: record.contactName,
+    contactAvatarUrl: record.contactAvatarUrl,
+    lastMessagePreview: record.lastMessagePreview,
+    lastMessageAt: record.lastMessageAt ? record.lastMessageAt.toISOString() : null,
+    unreadCount: record.unreadCount,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+    lead: record.lead,
+    sdr: record.sdr,
+    closer: record.closer,
+  }
+}
+
+export function toMessageDto(record: ConversationMessageRecord): WhatsAppMessageDto {
+  return {
+    id: record.id,
+    conversationId: record.conversationId,
+    externalMessageId: record.externalMessageId,
+    direction: record.direction,
+    type: record.type,
+    content: record.content,
+    mediaUrl: record.mediaUrl,
+    mediaMimeType: record.mediaMimeType,
+    mediaFileName: record.mediaFileName,
+    status: record.status,
+    sentByProfileId: record.sentByProfileId,
+    timestamp: record.timestamp.toISOString(),
+  }
+}
+
+export function buildMessagePreview(
+  type: WhatsAppStudioMessageType,
+  content: string | null | undefined,
+): string {
+  const trimmed = content?.trim()
+  if (trimmed) return trimmed.slice(0, 140)
+  switch (type) {
+    case "image":
+      return "[Imagem]"
+    case "audio":
+      return "[Áudio]"
+    case "video":
+      return "[Vídeo]"
+    case "document":
+      return "[Documento]"
+    default:
+      return "[Mensagem]"
+  }
+}
+
+export async function ensureWhatsAppAddonAccess(
+  access: TeamAccess,
+  featureAccessService: IFeatureAccessService,
+): Promise<UseCaseFailure | null> {
+  const hasAccess = await featureAccessService.hasTeamFeatureAccess({
+    teamId: access.teamId,
+    featureSlug: FEATURE_SLUGS.WHATSAPP,
+  })
+
+  if (!hasAccess) {
+    return {
+      output: new Output(false, [], ["Add-on WhatsApp Studio não habilitado para este time"], null),
+      status: 403,
+    }
+  }
+
+  return null
+}
+
+export async function requireVisibleConversation(
+  repository: IWhatsAppStudioRepository,
+  access: TeamAccess,
+  conversationId: string,
+): Promise<{ conversation: ConversationSummaryRecord } | { failure: UseCaseFailure }> {
+  const conversation = await repository.findConversationById(access.teamId, conversationId)
+  if (!conversation) {
+    return {
+      failure: {
+        output: new Output(false, [], ["Conversa não encontrada"], null),
+        status: 404,
+      },
+    }
+  }
+
+  if (!canViewWhatsAppConversation(access, conversation)) {
+    return {
+      failure: {
+        output: new Output(false, [], ["Sem permissão para acessar esta conversa"], null),
+        status: 403,
+      },
+    }
+  }
+
+  return { conversation }
+}
+
+export async function resolveContactAvatarSafe(
+  provider: IDApiWhatsAppProvider,
+  sessionId: string,
+  phone: string,
+): Promise<string | null> {
+  try {
+    return await provider.getContactAvatar({ sessionId, phone })
+  } catch {
+    return null
+  }
+}

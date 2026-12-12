@@ -27,7 +27,6 @@ const PREFIX_TO_FEATURE_SLUGS: Record<string, string | string[]> = {
   "/forms": FEATURE_SLUGS.PUBLIC_FORMS,
   "/landing-pages": FEATURE_SLUGS.EMAIL_LANDING_PAGES,
   "/whatsapp/configuracoes": FEATURE_SLUGS.WHATSAPP_SETTINGS,
-  "/whatsapp/auto-respostas": FEATURE_SLUGS.WHATSAPP_AUTO_RESPONSES,
   "/whatsapp": FEATURE_SLUGS.WHATSAPP,
   "/radar": FEATURE_SLUGS.RADAR,
   "/email/templates": FEATURE_SLUGS.EMAIL_TEMPLATES,

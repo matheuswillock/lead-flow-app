@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { AlertCircle, CheckCircle2, Clock, Copy, Globe2, Info, RefreshCw } from "lucide-react"
+import { AlertCircle, CheckCircle2, Clock, Globe2, Info, RefreshCw } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -199,19 +200,15 @@ function CopyRecordButton({
 }: {
   value: string
   label: string
-  onCopy: (value: string, label: string) => void
+  onCopy: (value: string, label: string) => Promise<void> | void
 }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="size-11 shrink-0 sm:size-8"
-      aria-label={`Copiar ${label} ${value}`}
-      onClick={() => onCopy(value, label)}
-    >
-      <Copy />
-    </Button>
+    <ButtonCopy
+      size="compact"
+      className="shrink-0"
+      label={`Copiar ${label} ${value}`}
+      onCopy={() => onCopy(value, label)}
+    />
   )
 }
 
@@ -269,6 +266,7 @@ export function StudioDomainCard() {
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }
 
@@ -326,16 +324,11 @@ export function StudioDomainCard() {
                     {domain.recommendedCNAME}
                   </code>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 shrink-0 sm:min-h-9"
-                  aria-label="Copiar CNAME recomendado"
-                  onClick={() => void copyValue(domain.recommendedCNAME!, "CNAME recomendado")}
-                >
-                  <Copy data-icon="inline-start" />
-                  Copiar CNAME
-                </Button>
+                <ButtonCopy
+                  className="shrink-0"
+                  label="Copiar CNAME recomendado"
+                  onCopy={() => copyValue(domain.recommendedCNAME!, "CNAME recomendado")}
+                />
               </div>
             ) : null}
             {domain ? <AuditDetails domain={domain} /> : null}
