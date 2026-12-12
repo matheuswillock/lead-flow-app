@@ -4898,6 +4898,8 @@ model BackofficeProduct {
   priceLifetime     Decimal?                     @db.Decimal(10, 2)
   isDefault         Boolean                      @default(false)
   isActive          Boolean                      @default(true)
+  /// Vendido só por adesão criada no backoffice: fora do self-checkout público e da eleição de default.
+  backofficeOnly    Boolean                      @default(false)
   createdAt         DateTime                     @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime                     @updatedAt @db.Timestamptz(6)
 

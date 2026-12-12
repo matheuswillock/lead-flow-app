@@ -10493,6 +10493,36 @@
               }
             },
             {
+              "name": "PATCH Public Adhesion Extras",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"extraUsers\": 2,\n  \"extraTeams\": 1\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public-adhesions/{{backofficeAdhesionToken}}/extras",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public-adhesions",
+                    "{{backofficeAdhesionToken}}",
+                    "extras"
+                  ]
+                },
+                "description": "O lead escolhe usuários e times adicionais no checkout. O token define a adesão; o corpo só traz as quantidades (0 a 50) e o valor é recalculado no servidor pelo cadastro dos adicionais no ciclo da adesão, refazendo o cronograma de parcelas e substituindo PIX em aberto. Só vale para adesão pendente do backoffice, sem parcela paga e que não seja do auto-checkout. Resposta: os mesmos detalhes públicos do GET, com canEditExtras e os preços mensais dos adicionais. Limitado por IP e por token (429)."
+              }
+            },
+            {
               "name": "POST Public Adhesion Pix (Abacate)",
               "request": {
                 "method": "POST",

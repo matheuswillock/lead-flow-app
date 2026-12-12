@@ -15,6 +15,9 @@ import type {
 import { BackofficeFeatureRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeFeature/BackofficeFeatureRepository"
 import type { IBackofficeFeatureRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeFeature/IBackofficeFeatureRepository"
 
+const BACKOFFICE_ONLY_DEFAULT_ERROR =
+  "Produto exclusivo do backoffice não pode ser o padrão do slug"
+
 export interface BackofficeProductPaymentRuleDTO {
   paymentMethod: BackofficePaymentMethod
   billingCycle: string
@@ -40,6 +43,7 @@ export interface BackofficeProductDTO {
   priceLifetime: number | null
   isDefault: boolean
   isActive: boolean
+  backofficeOnly: boolean
   createdAt: string
   updatedAt: string
   paymentRules: BackofficeProductPaymentRuleDTO[]
@@ -59,6 +63,7 @@ export interface CreateBackofficeProductUseCaseInput {
   priceLifetime?: number | null
   isDefault?: boolean
   isActive?: boolean
+  backofficeOnly?: boolean
   paymentRules?: UpsertPaymentRuleInput[]
 }
 
@@ -76,6 +81,7 @@ export interface UpdateBackofficeProductUseCaseInput {
   priceLifetime?: number | null
   isDefault?: boolean
   isActive?: boolean
+  backofficeOnly?: boolean
   paymentRules?: UpsertPaymentRuleInput[]
 }
 
@@ -140,7 +146,14 @@ export class BackofficeProductUseCase {
 
       const primarySlug = featureSlugs[0]
       const existingCount = await this.productRepo.countByFeatureSlug(primarySlug)
-      const isDefault = existingCount === 0 ? true : (input.isDefault ?? false)
+      if (input.backofficeOnly && input.isDefault) {
+        return new Output(false, [], [BACKOFFICE_ONLY_DEFAULT_ERROR], null)
+      }
+      const isDefault = input.backofficeOnly
+        ? false
+        : existingCount === 0
+          ? true
+          : (input.isDefault ?? false)
 
       if (isDefault) {
         for (const slug of featureSlugs) {
@@ -233,6 +246,10 @@ export class BackofficeProductUseCase {
         : existing.featureSlugs
       const primarySlug = targetFeatureSlugs[0]
       const willBeDefault = input.isDefault === true
+      const willBeBackofficeOnly = input.backofficeOnly ?? existing.backofficeOnly
+      if (willBeBackofficeOnly && (willBeDefault || (existing.isDefault && input.isDefault !== false))) {
+        return new Output(false, [], [BACKOFFICE_ONLY_DEFAULT_ERROR], null)
+      }
 
       if (willBeDefault) {
         for (const slug of targetFeatureSlugs) {
@@ -340,7 +357,7 @@ export class BackofficeProductUseCase {
         const primarySlug = existing.featureSlugs[0]
         if (primarySlug) {
           const siblings = await this.productRepo.findByFeatureSlug(primarySlug)
-          const nextDefault = siblings.find((s) => s.isActive)
+          const nextDefault = siblings.find((s) => s.isActive && !s.backofficeOnly)
           if (nextDefault) {
             await this.productRepo.clearDefaultForFeatureSlug(primarySlug)
             await this.productRepo.update(nextDefault.id, { isDefault: true })
@@ -437,6 +454,7 @@ export function mapProductDTO(product: BackofficeProduct): BackofficeProductDTO 
     priceLifetime: decimalToNumber(product.priceLifetime),
     isDefault: product.isDefault,
     isActive: product.isActive,
+    backofficeOnly: product.backofficeOnly,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
     paymentRules: [],

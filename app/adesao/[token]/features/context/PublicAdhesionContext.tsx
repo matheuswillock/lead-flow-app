@@ -26,6 +26,8 @@ interface PublicAdhesionContextValue {
   isLoading: boolean
   isSubmitting: boolean
   error: string | null
+  isUpdatingExtras: boolean
+  updateExtras: (extras: { extraUsers: number; extraTeams: number }) => Promise<void>
   submitCheckout: (input: PublicAdhesionCheckoutInput) => Promise<void>
   refreshPaymentStatus: (options?: { sync?: boolean }) => Promise<void>
 }
@@ -44,6 +46,7 @@ export function PublicAdhesionProvider({
   const [payment, setPayment] = useState<PublicAdhesionPayment | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isUpdatingExtras, setIsUpdatingExtras] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlightKey = useRef<string | null>(null)
   const paymentRefreshInFlightKey = useRef<string | null>(null)
@@ -68,6 +71,22 @@ export function PublicAdhesionProvider({
       inFlightKey.current = null
     }
   }, [service, token])
+
+  const updateExtras = useCallback(
+    async (extras: { extraUsers: number; extraTeams: number }) => {
+      if (isUpdatingExtras) return
+      setIsUpdatingExtras(true)
+      try {
+        setDetails(await service.updateExtras(token, extras))
+      } catch (err) {
+        console.error("[PublicAdhesionContext][updateExtras]", err)
+        throw new Error(toUserToastMessage(err))
+      } finally {
+        setIsUpdatingExtras(false)
+      }
+    },
+    [isUpdatingExtras, service, token]
+  )
 
   const submitCheckout = useCallback(
     async (input: PublicAdhesionCheckoutInput) => {
@@ -140,6 +159,8 @@ export function PublicAdhesionProvider({
         isLoading,
         isSubmitting,
         error,
+        isUpdatingExtras,
+        updateExtras,
         submitCheckout,
         refreshPaymentStatus,
       }}
