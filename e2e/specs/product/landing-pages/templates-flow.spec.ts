@@ -22,7 +22,8 @@ async function submitLeadThroughLanding(context: BrowserContext, page: Page, fix
     { waitUntil: "domcontentloaded" },
   )
 
-  await expect(page.locator("main#top")).toBeVisible()
+  // :visible ignora a cópia oculta que o streaming do Next deixa no DOM até trocar o fallback pelo conteúdo.
+  await expect(page.locator("main#top:visible")).toBeVisible()
   await expect(page.getByText(fixture.brandName).first()).toBeVisible()
   await page.getByRole("link").filter({ hasText: /comparar|analisar|começar|entender/i }).first().click()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

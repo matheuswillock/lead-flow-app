@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
-import { ClipboardList, Copy, Loader2 } from "lucide-react"
+import { ClipboardList, Loader2 } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   Select,
@@ -93,6 +93,7 @@ export function EmailTemplateFormsPanel({ embedded = false }: { embedded?: boole
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -150,34 +151,30 @@ export function EmailTemplateFormsPanel({ embedded = false }: { embedded?: boole
               </div>
               <p className="break-all text-xs text-muted-foreground">{formUrl}</p>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={() => void copyToClipboard(formUrl, "Link")}
-                >
-                  <Copy data-icon="inline-start" />
-                  Copiar link
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={() =>
-                    void copyToClipboard(
-                      buildPublicFormLinkEmailSnippet({
-                        formName: selected.name,
-                        formUrl,
-                      }),
-                      "HTML",
-                    )
-                  }
-                >
-                  <Copy data-icon="inline-start" />
-                  Copiar HTML
-                </Button>
+                <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                  Link
+                  <ButtonCopy
+                    size="compact"
+                    label="Copiar link"
+                    onCopy={() => copyToClipboard(formUrl, "Link")}
+                  />
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                  HTML
+                  <ButtonCopy
+                    size="compact"
+                    label="Copiar HTML"
+                    onCopy={() =>
+                      copyToClipboard(
+                        buildPublicFormLinkEmailSnippet({
+                          formName: selected.name,
+                          formUrl,
+                        }),
+                        "HTML",
+                      )
+                    }
+                  />
+                </span>
               </div>
             </div>
           ) : null}

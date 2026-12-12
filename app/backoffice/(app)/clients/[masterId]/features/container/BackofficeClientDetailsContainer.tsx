@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { CalendarDays, ChevronDown, Copy, Crown, DollarSign, Eye, ExternalLink, KeyRound, Mail, MoreHorizontal, Pencil, ShieldCheck, ShieldX, Tag, Trash2, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CircleX, CircleCheckBig } from "lucide-react"
@@ -11,7 +12,7 @@ import {
   AccordionItem,
 } from "@/components/ui/accordion"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -708,13 +709,13 @@ export function BackofficeClientDetailsContainer() {
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 py-1 mb-2">
             <div className="flex flex-wrap items-center gap-4">
-              <AvatarRoot className="size-16 rounded-full">
+              <Avatar className="size-16 rounded-full">
                 <AvatarImage
                   src={details.profileIconUrl || undefined}
                   alt={details.fullName || details.email}
                 />
                 <AvatarFallback>{getInitials(details.fullName, details.email)}</AvatarFallback>
-              </AvatarRoot>
+              </Avatar>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h1 className="text-xl font-semibold">{details.fullName || "Sem nome"}</h1>
@@ -1614,22 +1615,19 @@ export function BackofficeClientDetailsContainer() {
                                             Checkout
                                           </a>
                                         </Button>
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          onClick={() => {
-                                            void navigator.clipboard
-                                              .writeText(action.checkoutUrl!)
-                                              .then(() => toast.success("Link de checkout copiado"))
-                                              .catch(() =>
-                                                toast.error("Não foi possível copiar o link")
-                                              )
+                                        <ButtonCopy
+                                          size="compact"
+                                          label="Copiar link de checkout"
+                                          onCopy={async () => {
+                                            try {
+                                              await navigator.clipboard.writeText(action.checkoutUrl!)
+                                              toast.success("Link de checkout copiado")
+                                            } catch (error) {
+                                              toast.error("Não foi possível copiar o link")
+                                              throw error
+                                            }
                                           }}
-                                        >
-                                          <Copy data-icon="inline-start" />
-                                          Copiar
-                                        </Button>
+                                        />
                                       </>
                                     ) : null}
                                     {canManage && action.canCancel ? (

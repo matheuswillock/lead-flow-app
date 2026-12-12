@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Copy, KeyRound, RefreshCcw, TriangleAlert } from "lucide-react";
+import { AlertCircle, ArrowLeft, KeyRound, RefreshCcw, TriangleAlert } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -469,6 +470,7 @@ export function WebhookDetailContainer({
       toast.success("Copiado");
     } catch {
       toast.error("Não foi possível copiar");
+      throw new Error("copy-failed");
     }
   };
 
@@ -601,7 +603,7 @@ export function WebhookDetailContainer({
                   showUrl
                   webhookUrl={webhook.webhookUrl}
                   tokenPreview={webhook.tokenPreview}
-                  onCopyUrl={(value) => void copyValue(value)}
+                  onCopyUrl={copyValue}
                 />
               </ReadOnlyFieldset>
             ) : null}
@@ -732,14 +734,11 @@ export function WebhookDetailContainer({
               <Label htmlFor="rotated-url">URL do webhook</Label>
               <div className="flex gap-2">
                 <Input id="rotated-url" readOnly value={rotatedToken?.url ?? ""} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => rotatedToken?.url && void copyValue(rotatedToken.url)}
-                >
-                  <Copy />
-                </Button>
+                <ButtonCopy
+                  label="Copiar URL do webhook"
+                  disabled={!rotatedToken?.url}
+                  onCopy={() => (rotatedToken?.url ? copyValue(rotatedToken.url) : undefined)}
+                />
               </div>
             </div>
             {rotatedToken?.token ? (
@@ -747,14 +746,7 @@ export function WebhookDetailContainer({
                 <Label htmlFor="rotated-token">Token</Label>
                 <div className="flex gap-2">
                   <Input id="rotated-token" readOnly value={rotatedToken.token} />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => void copyValue(rotatedToken.token!)}
-                  >
-                    <Copy />
-                  </Button>
+                  <ButtonCopy label="Copiar token" onCopy={() => copyValue(rotatedToken.token!)} />
                 </div>
               </div>
             ) : null}
@@ -788,16 +780,11 @@ export function WebhookDetailContainer({
                   value={revealedSigningSecret ?? ""}
                   className="font-mono text-sm"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="max-lg:size-11"
-                  aria-label="Copiar segredo de assinatura"
-                  onClick={() => revealedSigningSecret && void copyValue(revealedSigningSecret)}
-                >
-                  <Copy />
-                </Button>
+                <ButtonCopy
+                  label="Copiar segredo de assinatura"
+                  disabled={!revealedSigningSecret}
+                  onCopy={() => (revealedSigningSecret ? copyValue(revealedSigningSecret) : undefined)}
+                />
               </div>
             </div>
             <WebhookSignatureVerificationGuide />

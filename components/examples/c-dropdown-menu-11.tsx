@@ -6,7 +6,7 @@
 import Link from "next/link"
 import { BellIcon } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
-import { Avatar, AvatarFallback } from "@/components/reui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
