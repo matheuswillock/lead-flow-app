@@ -227,7 +227,8 @@ export function SiteHeader() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          {supabaseId && <HeaderNotifications supabaseId={supabaseId} />}
+          {/* O backoffice usa este header fora do NotificationsProvider (que vive em /[supabaseId]). */}
+          {supabaseId && supabaseId !== 'backoffice' && <HeaderNotifications supabaseId={supabaseId} />}
           <ThemeToggle />
         </div>
       </div>
