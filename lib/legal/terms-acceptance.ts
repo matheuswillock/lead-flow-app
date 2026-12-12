@@ -15,3 +15,10 @@ export function buildTermsAcceptanceNote(
 ): string {
   return `Aceite dos Termos de Uso, da Política de Privacidade e da Política de Cookies da contratação (versão ${version}) em ${acceptedAt}`
 }
+
+/** Documentos que o aceite da contratação cobre, na ordem exibida ao cliente. */
+export const ACCEPTED_LEGAL_DOCUMENTS = [
+  "Termos de Uso",
+  "Política de Privacidade",
+  "Política de Cookies",
+] as const
