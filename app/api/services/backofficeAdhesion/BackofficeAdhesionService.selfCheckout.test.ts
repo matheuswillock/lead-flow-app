@@ -134,6 +134,7 @@ function makeHarness(options: { product?: ReturnType<typeof buildCrmProduct> | n
       buildAdhesion({ ...data, id: "adhesion-new", leadId: data.leadId, monthlyBaseAmount: String(data.monthlyBaseAmount), totalAmount: String(data.totalAmount) })
     ),
     update: mock(async (_id: string, data: CreatedInput) => buildAdhesion({ ...data })),
+    updateIfUnsettled: mock(async (_id: string, data: CreatedInput): Promise<BackofficeAdhesionWithRelations | null> => buildAdhesion({ ...data })),
     getOptions: mock(async () => ({ leads: [buildLead({ id: "lead-op", email: "op@example.com" })], users: [], sponsorOptions: [] })),
     findById: mock(async (_id: string): Promise<BackofficeAdhesionWithRelations | null> => null),
     updateCheckoutData: mock(async (_id: string, data: CreatedInput) => buildAdhesion({ ...data })),
@@ -450,35 +451,32 @@ describe("achado crítico: ledger e provider do PIX", () => {
 })
 
 describe("BackofficeAdhesionService.updatePublicExtras", () => {
-  it("usa a conta do /checkout: usuário mensal x meses, time uma vez no período, e refaz o livro de parcelas", async () => {
+  const operatorAdhesion = () => buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" })
+
+  it("usa a conta do /checkout: usuário mensal x meses, time uma vez no período, sem livro de parcelas de provider", async () => {
     const h = makeHarness()
-    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" }))
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
 
     await h.service.updatePublicExtras("tok", { extraUsers: 2, extraTeams: 1 })
 
-    const [, edited] = h.repo.update.mock.calls[0] as unknown as [
-      string,
-      Record<string, unknown> & { installmentLedger: Array<Record<string, unknown>> },
-    ]
+    const [id, edited] = h.repo.updateIfUnsettled.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(id).toBe("adhesion-1")
     // Adicional do ciclo trimestral custa R$ 30: 2 usuários x R$ 30 x 3 meses = 180; 1 time = 30 uma vez.
-    expect(edited).toMatchObject({ extraUsers: 2, extraTeams: 1, extrasTotalAmount: 210 })
-    expect(edited.installmentLedger.length).toBeGreaterThan(0)
-    expect(edited.installmentLedger[0]).toMatchObject({ paymentSource: "ASAAS", status: "pending" })
-    expect(h.pixPayments.supersedePending).toHaveBeenCalledWith("adhesion-1")
+    expect(edited).toMatchObject({ extraUsers: 2, extraTeams: 1, extrasTotalAmount: 210, installmentLedger: [] })
   })
 
   it("sem adicionais zera o valor único e limita as quantidades", async () => {
     const h = makeHarness()
-    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" }))
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
 
     await h.service.updatePublicExtras("tok", { extraUsers: -5, extraTeams: 0 })
-    expect(h.repo.update.mock.calls[0][1]).toMatchObject({ extraUsers: 0, extraTeams: 0, extrasTotalAmount: null })
+    expect(h.repo.updateIfUnsettled.mock.calls[0][1]).toMatchObject({ extraUsers: 0, extraTeams: 0, extrasTotalAmount: null })
 
     await h.service.updatePublicExtras("tok", { extraUsers: 0, extraTeams: 9999 })
-    expect(h.repo.update.mock.calls[1][1]).toMatchObject({ extraTeams: 50 })
+    expect(h.repo.updateIfUnsettled.mock.calls[1][1]).toMatchObject({ extraTeams: 50 })
   })
 
-  it("recusa adesão paga, do auto-checkout ou com pagamento já gerado, sem gravar nada", async () => {
+  it("recusa adesão paga ou do auto-checkout antes de gravar", async () => {
     const h = makeHarness()
     const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
 
@@ -487,11 +485,16 @@ describe("BackofficeAdhesionService.updatePublicExtras", () => {
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", extrasTotalAmount: "30" }))
     await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
+  })
 
-    h.repo.findById.mockResolvedValue(
-      buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1", asaasPaymentId: "pay_1" })
+  it("se o pagamento foi iniciado entre a leitura e a gravação, a gravação protegida recusa e nada muda", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
+    h.repo.updateIfUnsettled.mockResolvedValue(null)
+
+    await expect(h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })).rejects.toThrow(
+      "pagamento já foi iniciado"
     )
-    await expect(attempt()).rejects.toThrow("pagamento já foi gerado")
-    expect(h.repo.update).not.toHaveBeenCalled()
   })
 })

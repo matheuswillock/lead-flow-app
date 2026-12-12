@@ -1709,9 +1709,6 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     ) {
       throw new Error("Esta adesão não aceita alteração de adicionais.")
     }
-    if (existing.asaasPaymentId || existing.invoiceUrl) {
-      throw new Error("O pagamento já foi gerado. Peça um novo link para alterar os adicionais.")
-    }
 
     const extras: SelfCheckoutExtras = {
       extraUsers: clampPublicExtra(input.extraUsers),
@@ -1732,12 +1729,9 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
 
     const isCard = existing.billingType === "CREDIT_CARD"
     const total = isCard ? plan.pricing.creditCardTotalAmount : plan.pricing.pixTotalAmount
-    const schedule = buildAdhesionInstallmentSchedule({
-      cardRule: plan.cardRule,
-      cycleTotal: total,
-      maxInstallments: plan.pricing.maxCardInstallments,
-    })
-    await this.repo.update(existing.id, {
+    // Sem livro de parcelas por provider: o pagamento segue o provider ativo e as parcelas do cartão
+    // são escolhidas na etapa de pagamento (mesmo desenho do /checkout).
+    const updated = await this.repo.updateIfUnsettled(existing.id, {
       extraUsers: extras.extraUsers,
       extraTeams: extras.extraTeams,
       extrasTotalAmount: extras.extraUsers + extras.extraTeams > 0 ? plan.extrasTotalAmount : null,
@@ -1745,19 +1739,12 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       monthlyExtraTeamsAmount: plan.pricing.monthlyExtraTeamsAmount,
       monthlyTotalAmount: roundCurrency(total / plan.months),
       totalAmount: total,
-      // O cronograma e o livro de parcelas acompanham o novo total: o pagamento usa os dois.
-      installmentSchedule: schedule,
-      installmentLedger: schedule.map((amount, index) => ({
-        index,
-        amount,
-        paymentSource: "ASAAS" as const,
-        status: "pending" as const,
-        asaasPaymentId: null as string | null,
-        paidAt: null as string | null,
-      })),
+      installmentSchedule: [total],
+      installmentLedger: [],
     })
-    // A recotação invalida PIX do provider em aberto: pagamento tardio dele não ativa com valor antigo.
-    await this.pixPayments.supersedePending(existing.id)
+    if (!updated) {
+      throw new Error("O pagamento já foi iniciado. Peça um novo link para alterar os adicionais.")
+    }
     return this.getPublicDetails(token)
   }
 

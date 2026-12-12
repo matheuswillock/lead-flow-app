@@ -73,6 +73,59 @@ function toDecimal(value: number): Prisma.Decimal {
   return new Prisma.Decimal(value)
 }
 
+function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.BackofficeAdhesionUpdateInput {
+  return {
+    ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+    ...(data.phone !== undefined ? { phone: data.phone } : {}),
+    ...(data.email !== undefined ? { email: data.email } : {}),
+    ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
+    ...(data.productId !== undefined ? { productId: data.productId } : {}),
+    ...(data.cycle !== undefined ? { cycle: data.cycle } : {}),
+    ...(data.modules !== undefined ? { modules: data.modules } : {}),
+    ...(data.extraTeams !== undefined ? { extraTeams: data.extraTeams } : {}),
+    ...(data.extraUsers !== undefined ? { extraUsers: data.extraUsers } : {}),
+    ...(data.monthlyBaseAmount !== undefined
+      ? { monthlyBaseAmount: toDecimal(data.monthlyBaseAmount) }
+      : {}),
+    ...(data.monthlyExtraTeamsAmount !== undefined
+      ? { monthlyExtraTeamsAmount: toDecimal(data.monthlyExtraTeamsAmount) }
+      : {}),
+    ...(data.monthlyExtraUsersAmount !== undefined
+      ? { monthlyExtraUsersAmount: toDecimal(data.monthlyExtraUsersAmount) }
+      : {}),
+    ...(data.monthlyTotalAmount !== undefined
+      ? { monthlyTotalAmount: toDecimal(data.monthlyTotalAmount) }
+      : {}),
+    ...(data.totalAmount !== undefined ? { totalAmount: toDecimal(data.totalAmount) } : {}),
+    ...(data.sdrBackofficeUserId !== undefined
+      ? { sdrBackofficeUserId: data.sdrBackofficeUserId }
+      : {}),
+    ...(data.closerBackofficeUserId !== undefined
+      ? { closerBackofficeUserId: data.closerBackofficeUserId }
+      : {}),
+    ...(data.billingType !== undefined ? { billingType: data.billingType } : {}),
+    ...(data.status !== undefined ? { status: data.status } : {}),
+    ...(data.hasUnlimitedUsers !== undefined
+      ? { hasUnlimitedUsers: data.hasUnlimitedUsers }
+      : {}),
+    ...(data.tokenHash !== undefined ? { tokenHash: data.tokenHash } : {}),
+    ...(data.tokenPreview !== undefined ? { tokenPreview: data.tokenPreview } : {}),
+    ...(data.tokenPlain !== undefined ? ({ tokenPlain: data.tokenPlain } as object) : {}),
+    ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
+    ...(data.installmentLedger !== undefined
+      ? { installmentLedger: data.installmentLedger as Prisma.InputJsonValue }
+      : {}),
+    ...(data.installmentSchedule !== undefined
+      ? { installmentSchedule: data.installmentSchedule as Prisma.InputJsonValue }
+      : {}),
+    ...(data.asaasCustomerId !== undefined ? { asaasCustomerId: data.asaasCustomerId } : {}),
+    ...(data.paidAt !== undefined ? { paidAt: data.paidAt } : {}),
+    ...(data.extrasTotalAmount !== undefined
+      ? { extrasTotalAmount: data.extrasTotalAmount == null ? null : toDecimal(data.extrasTotalAmount) }
+      : {}),
+  }
+}
+
 export class BackofficeAdhesionRepository implements IBackofficeAdhesionRepository {
   async createAndMoveLeadToAdhesion(
     data: CreateBackofficeAdhesionInput
@@ -281,57 +334,37 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
   ): Promise<BackofficeAdhesionWithRelations> {
     return prisma.backofficeAdhesion.update({
       where: { id },
-      data: {
-        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
-        ...(data.phone !== undefined ? { phone: data.phone } : {}),
-        ...(data.email !== undefined ? { email: data.email } : {}),
-        ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
-        ...(data.productId !== undefined ? { productId: data.productId } : {}),
-        ...(data.cycle !== undefined ? { cycle: data.cycle } : {}),
-        ...(data.modules !== undefined ? { modules: data.modules } : {}),
-        ...(data.extraTeams !== undefined ? { extraTeams: data.extraTeams } : {}),
-        ...(data.extraUsers !== undefined ? { extraUsers: data.extraUsers } : {}),
-        ...(data.monthlyBaseAmount !== undefined
-          ? { monthlyBaseAmount: toDecimal(data.monthlyBaseAmount) }
-          : {}),
-        ...(data.monthlyExtraTeamsAmount !== undefined
-          ? { monthlyExtraTeamsAmount: toDecimal(data.monthlyExtraTeamsAmount) }
-          : {}),
-        ...(data.monthlyExtraUsersAmount !== undefined
-          ? { monthlyExtraUsersAmount: toDecimal(data.monthlyExtraUsersAmount) }
-          : {}),
-        ...(data.monthlyTotalAmount !== undefined
-          ? { monthlyTotalAmount: toDecimal(data.monthlyTotalAmount) }
-          : {}),
-        ...(data.totalAmount !== undefined ? { totalAmount: toDecimal(data.totalAmount) } : {}),
-        ...(data.sdrBackofficeUserId !== undefined
-          ? { sdrBackofficeUserId: data.sdrBackofficeUserId }
-          : {}),
-        ...(data.closerBackofficeUserId !== undefined
-          ? { closerBackofficeUserId: data.closerBackofficeUserId }
-          : {}),
-        ...(data.billingType !== undefined ? { billingType: data.billingType } : {}),
-        ...(data.status !== undefined ? { status: data.status } : {}),
-        ...(data.hasUnlimitedUsers !== undefined
-          ? { hasUnlimitedUsers: data.hasUnlimitedUsers }
-          : {}),
-        ...(data.tokenHash !== undefined ? { tokenHash: data.tokenHash } : {}),
-        ...(data.tokenPreview !== undefined ? { tokenPreview: data.tokenPreview } : {}),
-        ...(data.tokenPlain !== undefined ? ({ tokenPlain: data.tokenPlain } as object) : {}),
-        ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
-        ...(data.installmentLedger !== undefined
-          ? { installmentLedger: data.installmentLedger as Prisma.InputJsonValue }
-          : {}),
-        ...(data.installmentSchedule !== undefined
-          ? { installmentSchedule: data.installmentSchedule as Prisma.InputJsonValue }
-          : {}),
-        ...(data.asaasCustomerId !== undefined ? { asaasCustomerId: data.asaasCustomerId } : {}),
-        ...(data.paidAt !== undefined ? { paidAt: data.paidAt } : {}),
-        ...(data.extrasTotalAmount !== undefined
-          ? { extrasTotalAmount: data.extrasTotalAmount == null ? null : toDecimal(data.extrasTotalAmount) }
-          : {}),
-      },
+      data: buildAdhesionUpdateData(data),
       include: backofficeAdhesionInclude,
+    })
+  }
+
+  async updateIfUnsettled(
+    id: string,
+    data: UpdateBackofficeAdhesionInput
+  ): Promise<BackofficeAdhesionWithRelations | null> {
+    return prisma.$transaction(async (tx) => {
+      // A trava da linha serializa com quem cria pagamento (a FK da tentativa pega a mesma linha):
+      // a checagem e a gravação acontecem sobre o mesmo estado.
+      const locked = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status::text AS status FROM backoffice_adhesions WHERE id = ${id}::uuid FOR UPDATE
+      `
+      if (locked[0]?.status !== "pending") return null
+      // Pagamento já confirmado, concluído ou em revisão (qualquer provider): o valor não pode mais mudar.
+      const settled = await tx.backofficeAdhesionPayment.count({
+        where: { adhesionId: id, status: { in: ["confirmed", "completed", "review"] } },
+      })
+      if (settled > 0) return null
+      // Cobranças em aberto deixam de valer com o novo valor.
+      await tx.backofficeAdhesionPayment.updateMany({
+        where: { adhesionId: id, status: "pending" },
+        data: { status: "superseded", failureReason: "superseded_by_adhesion_change" },
+      })
+      return tx.backofficeAdhesion.update({
+        where: { id },
+        data: buildAdhesionUpdateData(data),
+        include: backofficeAdhesionInclude,
+      })
     })
   }
 

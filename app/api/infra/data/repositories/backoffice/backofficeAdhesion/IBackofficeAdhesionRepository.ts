@@ -257,6 +257,14 @@ export interface IBackofficeAdhesionRepository {
     id: string,
     data: UpdateBackofficeAdhesionInput
   ): Promise<BackofficeAdhesionWithRelations>
+  /**
+   * Grava só se a adesão segue pendente e sem pagamento confirmado, tudo sob trava da linha.
+   * `null` quando já não dá para alterar. Cobranças em aberto são invalidadas na mesma transação.
+   */
+  updateIfUnsettled(
+    id: string,
+    data: UpdateBackofficeAdhesionInput
+  ): Promise<BackofficeAdhesionWithRelations | null>
   updateCheckoutData(
     id: string,
     data: UpdateBackofficeAdhesionCheckoutInput
