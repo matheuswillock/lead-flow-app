@@ -36,12 +36,14 @@ export type BackofficeAdhesionWithRelations = BackofficeAdhesion & {
   lead: BackofficeAdhesionLeadRelation
   sdrBackofficeUser: BackofficeAdhesionUserRelation | null
   closerBackofficeUser: BackofficeAdhesionUserRelation | null
+  product: { name: string } | null
 }
 
 export interface CreateBackofficeAdhesionInput {
   leadId: string
   fullName: string
   phone: string
+  email?: string | null
   cpfCnpj?: string | null
   billingType?: string | null
   plan: BackofficeAdhesionPlan
@@ -109,6 +111,8 @@ export interface UpdateBackofficeAdhesionInput {
   installmentSchedule?: number[]
   asaasCustomerId?: string | null
   paidAt?: Date | null
+  /** Valor único dos adicionais no período (usuário mensal x meses + time); `null` zera. */
+  extrasTotalAmount?: number | null
 }
 
 export interface UpdateBackofficeAdhesionCheckoutInput {

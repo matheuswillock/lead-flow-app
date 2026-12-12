@@ -311,7 +311,13 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--stage-operator-denied": "#c96060",
   "--stage-contract-finalized": "#3faa8a",
   "--stage-foreground-mix": "55%",
-  "--stage-solid-foreground": "#17171c"
+  "--stage-solid-foreground": "#17171c",
+  "--success-foreground": "var(--color-emerald-900)",
+  "--info-foreground": "var(--color-violet-900)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-900)",
+  "--invert": "var(--color-zinc-900)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:LIGHT:END -->
@@ -414,7 +420,13 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--sidebar-ring": "oklch(0.646 0.222 41.116)",
   "--btn-primary-bg": "#ff6900",
   "--btn-primary-foreground": "#ffffff",
-  "--stage-foreground-mix": "60%"
+  "--stage-foreground-mix": "60%",
+  "--success-foreground": "var(--color-emerald-600)",
+  "--info-foreground": "var(--color-violet-600)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-600)",
+  "--invert": "var(--color-zinc-700)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:DARK:END -->
@@ -487,7 +499,15 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--motion-duration-base": "var(--motion-duration-base)",
   "--motion-duration-slow": "var(--motion-duration-slow)",
   "--motion-ease-standard": "var(--motion-ease-standard)",
-  "--motion-ease-entrance": "var(--motion-ease-entrance)"
+  "--motion-ease-entrance": "var(--motion-ease-entrance)",
+  "--color-invert-foreground": "var(--invert-foreground)",
+  "--color-invert": "var(--invert)",
+  "--color-warning-foreground": "var(--warning-foreground)",
+  "--color-warning": "var(--warning)",
+  "--color-info-foreground": "var(--info-foreground)",
+  "--color-info": "var(--info)",
+  "--color-success-foreground": "var(--success-foreground)",
+  "--color-success": "var(--success)"
 }
 ```
 <!-- TOKENS:THEME_INLINE_MAP:END -->

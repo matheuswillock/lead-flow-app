@@ -389,6 +389,27 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
+  async updatePublicExtras(
+    token: string,
+    input: { extraUsers: number; extraTeams: number }
+  ): Promise<Output> {
+    try {
+      const result = await this.service.updatePublicExtras(token, input)
+      if ("tokenStatus" in result) {
+        return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
+      }
+      return new Output(true, [], [], result)
+    } catch (error) {
+      console.error("[BackofficeAdhesionUseCase][updatePublicExtras]", error)
+      return new Output(
+        false,
+        [],
+        [error instanceof Error ? error.message : "Erro ao atualizar os adicionais"],
+        null
+      )
+    }
+  }
+
   async createCheckout(
     token: string,
     input: BackofficeAdhesionCheckoutInput

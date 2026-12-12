@@ -104,6 +104,7 @@ function productToFormData(product: BackofficeProductItem): BackofficeProductFor
     priceLifetime: product.priceLifetime != null ? String(product.priceLifetime) : "",
     isDefault: product.isDefault,
     isActive: product.isActive,
+    backofficeOnly: product.backofficeOnly,
     activeCycles,
     paymentRules,
   }

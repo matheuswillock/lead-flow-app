@@ -60,7 +60,7 @@ export class BackofficeProductRepository implements IBackofficeProductRepository
 
   async findDefaultByFeatureSlug(featureSlug: string): Promise<BackofficeProduct | null> {
     return prisma.backofficeProduct.findFirst({
-      where: { featureSlugs: { has: featureSlug }, isDefault: true, isActive: true },
+      where: { featureSlugs: { has: featureSlug }, isDefault: true, isActive: true, backofficeOnly: false },
     })
   }
 
@@ -68,7 +68,7 @@ export class BackofficeProductRepository implements IBackofficeProductRepository
     featureSlug: string
   ): Promise<BackofficeProductWithPaymentRules | null> {
     return prisma.backofficeProduct.findFirst({
-      where: { featureSlugs: { has: featureSlug }, isDefault: true, isActive: true },
+      where: { featureSlugs: { has: featureSlug }, isDefault: true, isActive: true, backofficeOnly: false },
       include: paymentRulesInclude,
     })
   }
@@ -93,6 +93,7 @@ export class BackofficeProductRepository implements IBackofficeProductRepository
         priceLifetime: toDecimalOrNull(data.priceLifetime),
         isDefault: data.isDefault ?? false,
         isActive: data.isActive ?? true,
+        backofficeOnly: data.backofficeOnly ?? false,
       },
     })
   }
@@ -128,6 +129,7 @@ export class BackofficeProductRepository implements IBackofficeProductRepository
         }),
         ...(data.isDefault !== undefined && { isDefault: data.isDefault }),
         ...(data.isActive !== undefined && { isActive: data.isActive }),
+        ...(data.backofficeOnly !== undefined && { backofficeOnly: data.backofficeOnly }),
       },
     })
   }
@@ -188,6 +190,7 @@ export class BackofficeProductRepository implements IBackofficeProductRepository
         featureSlugs: { has: featureSlug },
         isActive: true,
         isDefault: false,
+        backofficeOnly: false,
         ...(exceptId ? { id: { not: exceptId } } : {}),
       },
       select: { id: true, featureSlugs: true, name: true },

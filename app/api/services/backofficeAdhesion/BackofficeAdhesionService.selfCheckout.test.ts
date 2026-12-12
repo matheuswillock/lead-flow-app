@@ -403,6 +403,20 @@ describe("achado crítico: ledger e provider do PIX", () => {
     expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
   })
 
+  it("create() grava na adesão o e-mail e o CPF/CNPJ informados na nova adesão, para o checkout do lead abrir preenchido", async () => {
+    const h = createOperatorAdhesion()
+
+    await h.service.create(
+      { leadId: "lead-op", fullName: "Cliente Operador", phone: "11988887777", email: "Op@Example.com", cpfCnpj: "529.982.247-25", cycle: "monthly", extraTeams: 0, extraUsers: 0 },
+      "op-1"
+    )
+
+    expect(h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]).toMatchObject({
+      email: "op@example.com",
+      cpfCnpj: "52998224725",
+    })
+  })
+
   it("auto-checkout: ledger vazio resolve ABACATE_PAY e createPixCheckout não lança o erro de incompatibilidade", async () => {
     const h = makeHarness()
     await h.service.createSelfCheckout(request)
@@ -432,5 +446,52 @@ describe("achado crítico: ledger e provider do PIX", () => {
     const [pixInput] = (h.pixPayments.createPixPayment.mock.calls as unknown[][])[0]
     expect(pixInput).toMatchObject({ adhesionId: "adhesion-1", amountCents: 26970 })
     expect(view).toMatchObject({ provider: "ABACATE_PAY", billingType: "PIX", amount: 269.7 })
+  })
+})
+
+describe("BackofficeAdhesionService.updatePublicExtras", () => {
+  it("usa a conta do /checkout: usuário mensal x meses, time uma vez no período, e refaz o livro de parcelas", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" }))
+
+    await h.service.updatePublicExtras("tok", { extraUsers: 2, extraTeams: 1 })
+
+    const [, edited] = h.repo.update.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown> & { installmentLedger: Array<Record<string, unknown>> },
+    ]
+    // Adicional do ciclo trimestral custa R$ 30: 2 usuários x R$ 30 x 3 meses = 180; 1 time = 30 uma vez.
+    expect(edited).toMatchObject({ extraUsers: 2, extraTeams: 1, extrasTotalAmount: 210 })
+    expect(edited.installmentLedger.length).toBeGreaterThan(0)
+    expect(edited.installmentLedger[0]).toMatchObject({ paymentSource: "ASAAS", status: "pending" })
+    expect(h.pixPayments.supersedePending).toHaveBeenCalledWith("adhesion-1")
+  })
+
+  it("sem adicionais zera o valor único e limita as quantidades", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" }))
+
+    await h.service.updatePublicExtras("tok", { extraUsers: -5, extraTeams: 0 })
+    expect(h.repo.update.mock.calls[0][1]).toMatchObject({ extraUsers: 0, extraTeams: 0, extrasTotalAmount: null })
+
+    await h.service.updatePublicExtras("tok", { extraUsers: 0, extraTeams: 9999 })
+    expect(h.repo.update.mock.calls[1][1]).toMatchObject({ extraTeams: 50 })
+  })
+
+  it("recusa adesão paga, do auto-checkout ou com pagamento já gerado, sem gravar nada", async () => {
+    const h = makeHarness()
+    const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
+
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", status: "paid", createdByBackofficeUserId: "op-1" }))
+    await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", extrasTotalAmount: "30" }))
+    await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+
+    h.repo.findById.mockResolvedValue(
+      buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1", asaasPaymentId: "pay_1" })
+    )
+    await expect(attempt()).rejects.toThrow("pagamento já foi gerado")
+    expect(h.repo.update).not.toHaveBeenCalled()
   })
 })

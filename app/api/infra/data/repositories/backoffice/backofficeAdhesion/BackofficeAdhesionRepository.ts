@@ -57,6 +57,9 @@ const backofficeAdhesionInclude = {
   closerBackofficeUser: {
     select: backofficeAdhesionUserSelect,
   },
+  product: {
+    select: { name: true },
+  },
 } satisfies Prisma.BackofficeAdhesionInclude
 
 const MAX_TEAM_NAME_LENGTH = 120
@@ -80,6 +83,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
           leadId: data.leadId,
           fullName: data.fullName,
           phone: data.phone,
+          email: data.email ?? null,
           cpfCnpj: data.cpfCnpj,
           billingType: data.billingType ?? null,
           plan: data.plan,
@@ -323,6 +327,9 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
           : {}),
         ...(data.asaasCustomerId !== undefined ? { asaasCustomerId: data.asaasCustomerId } : {}),
         ...(data.paidAt !== undefined ? { paidAt: data.paidAt } : {}),
+        ...(data.extrasTotalAmount !== undefined
+          ? { extrasTotalAmount: data.extrasTotalAmount == null ? null : toDecimal(data.extrasTotalAmount) }
+          : {}),
       },
       include: backofficeAdhesionInclude,
     })

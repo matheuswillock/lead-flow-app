@@ -23,6 +23,7 @@ export interface CreateBackofficeProductInput {
   priceLifetime?: number | null
   isDefault?: boolean
   isActive?: boolean
+  backofficeOnly?: boolean
 }
 
 export interface UpdateBackofficeProductInput {
@@ -39,6 +40,7 @@ export interface UpdateBackofficeProductInput {
   priceLifetime?: number | null
   isDefault?: boolean
   isActive?: boolean
+  backofficeOnly?: boolean
 }
 
 export interface IBackofficeProductRepository {
