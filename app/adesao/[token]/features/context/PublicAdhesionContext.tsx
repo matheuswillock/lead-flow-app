@@ -102,8 +102,8 @@ export function PublicAdhesionProvider({
         }
         const useProviderPix =
           details?.pixCheckoutMode === "provider" && input.billingType === "PIX"
-        const useAbacateCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
-        const response = useAbacateCard
+        const payByCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
+        const response = payByCard
           ? await service.createCardPayment(token, {
               cardToken: input.cardToken!,
               installments: input.installments ?? 1,

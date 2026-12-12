@@ -4,7 +4,7 @@ import type {
 } from "@prisma/client"
 import type { BackofficeAdhesionTokenValidationStatus } from "@/lib/backoffice-adhesions/adhesion-token-validation"
 import type { AsaasAccountId } from "@/lib/asaas"
-import type { BillingType } from "@/lib/payment-methods/availability"
+import type { BillingType, CardCheckoutProvider } from "@/lib/payment-methods/availability"
 import type {
   SelfCheckoutCouponQuote,
   SelfCheckoutCouponQuoteRequest,
@@ -193,8 +193,8 @@ export interface BackofficeAdhesionPublicDTO {
   installmentSchedule: number[]
   remainingBalance: number
   chargeAmount: number
-  /** Chave pública do Abacate para o abacatepay.js; `null` esconde o cartão (loja sem "Checkout próprio"). */
-  cardPublicKey: string | null
+  /** Provedor e chave pública que montam o campo de cartão; `null` esconde o cartão. */
+  cardCheckout: CardCheckoutProvider | null
   /** Valor único dos adicionais no período inteiro; `null` nas adesões do cadastro administrativo. */
   extrasTotalAmount: number | null
   /** Adesão criada pelo auto-checkout público (`extrasTotalAmount` preenchido). */

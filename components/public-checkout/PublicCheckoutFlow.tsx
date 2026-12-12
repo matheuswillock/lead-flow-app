@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { AlertTriangle, Loader2, Lock } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 
-import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook"
+import { useCardCheckout } from "@/components/payments/useCardCheckout"
 import { ForceLightDocument } from "@/app/forms/[publicId]/features/components/ForceLightDocument"
 import { SelfCheckoutSkeleton } from "@/app/checkout/features/components/SelfCheckoutSkeleton"
 import {
@@ -104,7 +104,7 @@ export function PublicCheckoutFlow({
   showSignOut = false,
   provider,
   canRegeneratePix = false,
-  abacatePublicKey,
+  cardCheckout,
   skipAddress = false,
   planExtras,
   onRetry,
@@ -118,8 +118,8 @@ export function PublicCheckoutFlow({
   provider?: CheckoutPaymentProvider | null
   /** Quando true, PIX/tentativa expirados oferecem "Gerar novo PIX" reaproveitando os dados do pagador. */
   canRegeneratePix?: boolean
-  /** Chave pública do Abacate Pay. Sem ela o cartão não é oferecido. */
-  abacatePublicKey?: string | null
+  /** Provedor e chave pública que montam o campo de cartão. Sem eles o cartão não é oferecido. */
+  cardCheckout?: { provider: string; publicKey: string } | null
   skipAddress?: boolean
   /** Bloco da etapa do plano abaixo do resumo (ex.: usuários e times adicionais). */
   planExtras?: ReactNode
@@ -156,7 +156,7 @@ export function PublicCheckoutFlow({
   const lastInputRef = useRef<PublicCheckoutPaymentInput | null>(null)
 
   const payer = usePublicCheckoutPayer({ prefill, ready: details !== null })
-  const card = useAbacateCard()
+  const card = useCardCheckout(cardCheckout?.provider ?? null)
 
   const methods = useMemo(
     () => resolveCheckoutMethods({ availableMethods, pixOnly }),
@@ -165,7 +165,7 @@ export function PublicCheckoutFlow({
   )
   // O cartão só é oferecido com o formulário seguro configurado; sem chave, só PIX.
   const offeredMethods: AvailableBillingTypes = methods.filter(
-    (method) => method === "PIX" || (method === "CREDIT_CARD" && Boolean(abacatePublicKey)),
+    (method) => method === "PIX" || (method === "CREDIT_CARD" && Boolean(cardCheckout)),
   )
   const billingType = pickBillingType(chosenBillingType ?? details?.presetBillingType, offeredMethods)
   const isCard = billingType === "CREDIT_CARD"
@@ -352,10 +352,11 @@ export function PublicCheckoutFlow({
   function renderPhase(index: number) {
     if (!details) return null
     if (index === 0) return <PublicCheckoutSummaryStep details={details}>{planExtras}</PublicCheckoutSummaryStep>
-    if (isCard && abacatePublicKey && index === lastPhase) {
+    if (isCard && cardCheckout && index === lastPhase) {
       return (
         <PublicCheckoutCardSection
-          publicKey={abacatePublicKey}
+          provider={cardCheckout.provider}
+          publicKey={cardCheckout.publicKey}
           amountInCents={Math.round(cardTotal * 100)}
           cardFieldRef={card.cardFieldRef}
           error={card.cardError}

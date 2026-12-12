@@ -73,7 +73,7 @@ import type { IBackofficeUserRepository } from "@/app/api/infra/data/repositorie
 import { BackofficeUserRepository } from "@/app/api/infra/data/repositories/backoffice/UserRepository/BackofficeUserRepository"
 import {
   PaymentMethodUnavailableError,
-  resolveConfiguredAbacatePublicKey,
+  readCardCheckoutProvider,
   assertBillingTypeAllowed,
   resolveCardAvailability,
   type BillingType,
@@ -82,7 +82,8 @@ import * as Sentry from "@sentry/nextjs"
 import type { BackofficeAdhesionPayment } from "@prisma/client"
 import type { IBackofficeAdhesionPixPaymentService } from "./IBackofficeAdhesionPixPaymentService"
 import { createBackofficeAdhesionPixPaymentService } from "./backofficeAdhesionPixPaymentComposition"
-import { PAYMENT_PROVIDER_KEYS, type PaymentProviderKey } from "@/lib/payment-provider/types"
+import type { PaymentProviderKey } from "@/lib/payment-provider/types"
+import type { CardCheckoutProvider } from "@/lib/payment-methods/availability"
 import { isCardProviderPayment, resolvePixCheckoutMode, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
@@ -536,7 +537,7 @@ function mapPublicAdhesion(
   paymentRules?: BackofficeProductPaymentRule[],
   context: {
     availableBillingTypes: BillingType[]
-    cardPublicKey?: string | null
+    cardCheckout?: CardCheckoutProvider | null
     productName?: string | null
     extraUserMonthlyPrice?: number | null
     extraTeamMonthlyPrice?: number | null
@@ -686,7 +687,7 @@ function mapPublicAdhesion(
     installmentSchedule,
     remainingBalance,
     chargeAmount,
-    cardPublicKey: context.cardPublicKey ?? null,
+    cardCheckout: context.cardCheckout ?? null,
     extrasTotalAmount: fixedExtrasTotal,
     isSelfCheckout: isSelfCheckoutAdhesion(adhesion),
     companyName: adhesion.lead?.qualificationLeadOrganization?.trim() || null,
@@ -904,15 +905,10 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
   }
 
-  /**
-   * Cartão pronto para uso: chave pública presente, cartão ligado e sem kill switch.
-   * A disponibilidade de cartão (`lib/payment-methods/availability`) ainda lê só a chave do provider
-   * atual; trocá-lo exige tornar essa camada neutra.
-   */
-  private async resolveCardCheckout(): Promise<{ provider: PaymentProviderKey; publicKey: string } | null> {
+  /** Cartão pronto para uso: ligado, sem kill switch e com a chave do provedor que cobra agora. */
+  private async resolveCardCheckout(): Promise<CardCheckoutProvider | null> {
     const availability = await resolveCardAvailability()
-    const publicKey = availability.card ? await resolveConfiguredAbacatePublicKey() : null
-    return publicKey ? { provider: PAYMENT_PROVIDER_KEYS.ABACATE_PAY, publicKey } : null
+    return availability.card ? readCardCheckoutProvider() : null
   }
 
   private async loadSelfCheckoutAddOns(): Promise<SelfCheckoutAddOns> {
@@ -1687,7 +1683,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const addOnPrices = await this.loadAddOnMonthlyPrices(adhesion.cycle)
     return mapPublicAdhesion(adhesion, paymentRules, {
       availableBillingTypes: cardCheckout ? ["PIX", "CREDIT_CARD"] : ["PIX"],
-      cardPublicKey: cardCheckout?.publicKey ?? null,
+      cardCheckout,
       productName: crmProduct?.name ?? null,
       ...addOnPrices,
     })
@@ -2093,7 +2089,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, adhesion.productId)
     const publicDetails = mapPublicAdhesion(adhesion, crmProduct?.paymentRules ?? [], {
       availableBillingTypes: ["PIX", "CREDIT_CARD"],
-      cardPublicKey: cardCheckout.publicKey,
+      cardCheckout,
     })
     // O valor vem sempre da adesão (total de cartão com cupom e adicionais), nunca do navegador.
     const amountCents = Math.round(resolveCheckoutChargeAmount(publicDetails, "CREDIT_CARD") * 100)

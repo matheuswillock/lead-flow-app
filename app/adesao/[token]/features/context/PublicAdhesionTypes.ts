@@ -65,8 +65,8 @@ export interface PublicAdhesionDetails {
   isSelfCheckout?: boolean
   /** Empresa contratante (nome fantasia ou razão social) informada no auto-checkout. */
   companyName?: string | null
-  /** Chave pública do Abacate Pay para o formulário seguro do cartão; `null` sem cartão. */
-  cardPublicKey?: string | null
+  /** Provedor e chave pública que montam o campo de cartão; `null` esconde o cartão. */
+  cardCheckout?: { provider: string; publicKey: string } | null
   createdAt: string
   paidAt: string | null
   expiresAt: string

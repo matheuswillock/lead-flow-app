@@ -270,7 +270,7 @@ describe("auto-checkout: opções com cartão e cupom", () => {
     expect(options.cycles.every((cycle) => cycle.creditCardTotal === undefined && cycle.maxInstallments === undefined)).toBe(true)
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ totalAmount: "269.70", monthlyBaseAmount: "89.90", monthlyTotalAmount: "89.90" }))
-    expect(await h.service.getPublicDetails("tok")).toMatchObject({ cardPublicKey: null, availableBillingTypes: ["PIX"] })
+    expect(await h.service.getPublicDetails("tok")).toMatchObject({ cardCheckout: null, availableBillingTypes: ["PIX"] })
 
     await expect(h.service.createSelfCheckout({ ...request, billingType: "CREDIT_CARD" })).rejects.toMatchObject({ code: "CYCLE_UNAVAILABLE" })
     await expect(h.service.createCardCheckout("tok", cardInput(1), "idem-k")).rejects.toThrow("temporariamente indisponível")
@@ -313,7 +313,7 @@ describe("auto-checkout: cartão sem regra de cartão no produto (mesmo valor do
     expect(details).toMatchObject({
       billingType: "CREDIT_CARD",
       availableBillingTypes: ["PIX", "CREDIT_CARD"],
-      cardPublicKey: "abc_pk_test_123",
+      cardCheckout: { provider: "ABACATE_PAY", publicKey: "abc_pk_test_123" },
       creditCardTotalAmount: 432,
       pixTotalAmount: 432,
       maxCardInstallments: 6,

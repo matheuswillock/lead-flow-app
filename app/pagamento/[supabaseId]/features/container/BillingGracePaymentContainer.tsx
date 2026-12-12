@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { AlertTriangle, Loader2, Lock, ShieldCheck } from "lucide-react";
 
-import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook";
+import { useCardCheckout } from "@/components/payments/useCardCheckout";
 import { installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment";
 import { useOptionalUser } from "@/app/context/UserContext";
 import { SelfCheckoutSkeleton } from "@/app/checkout/features/components/SelfCheckoutSkeleton";
@@ -130,7 +130,7 @@ function useRevokeConfirmation(revokedCount: number) {
 export function BillingGracePaymentContainer() {
   const state = useBillingGracePaymentContext();
   const { isLoading, error, quote, payment, load, createPayment, createCardPayment, refreshPayment, resetPayment } = state;
-  const card = useAbacateCard();
+  const card = useCardCheckout(quote?.cardCheckout?.provider ?? null);
   const params = useParams<{ supabaseId: string }>();
   const email = useOptionalUser()?.user?.email ?? null;
   const [now, setNow] = useState(() => Date.now());
@@ -424,6 +424,7 @@ export function BillingGracePaymentContainer() {
       return (
         <BillingGraceCardForm
           cardFieldRef={card.cardFieldRef}
+          provider={quote.cardCheckout.provider}
           publicKey={quote.cardCheckout.publicKey}
           amount={selected.cardTotal}
           maxInstallments={selected.maxInstallments}

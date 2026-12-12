@@ -332,7 +332,7 @@ function SharedPublicAdhesionContainer() {
       // 4xx (assertBillingTypeAllowed). Sem o campo, a falha é fechada em PIX.
       pixOnly={usesProviderPix}
       availableMethods={details?.availableBillingTypes}
-      abacatePublicKey={details?.cardPublicKey ?? null}
+      cardCheckout={details?.cardCheckout ?? null}
       attemptStorageKey={getAttemptStorageKey(token)}
       details={mappedDetails}
       payment={mappedPayment}

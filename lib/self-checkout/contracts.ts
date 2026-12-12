@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { isValidCNPJ } from "@/lib/masks"
-import type { PaymentProviderKey } from "@/lib/payment-provider/types"
+import type { CardCheckoutProvider } from "@/lib/payment-methods/availability"
 
 /**
  * Contrato do auto-checkout público do CRM. Fonte única para a rota, o serviço e a página
@@ -144,7 +144,7 @@ export type SelfCheckoutOptionsDTO = {
    * Cartão transparente do Abacate pronto para uso (chave pública presente, cartão ligado e sem kill switch);
    * `null` esconde o cartão. Os campos de cartão dos ciclos só aparecem quando isto não é nulo.
    */
-  cardCheckout?: { provider: PaymentProviderKey; publicKey: string } | null
+  cardCheckout?: CardCheckoutProvider | null
 }
 
 export const selfCheckoutCouponQuoteRequestSchema = z.object({
