@@ -20,6 +20,7 @@ Leia este arquivo somente para páginas, componentes, formulários, estilos ou i
 ## Componentes e estilo
 
 - Pesquise, inspecione e instale o componente shadcn com Bun antes de criar markup próprio.
+- O style do shadcn é `radix-vega` (`components.json`). Registries: `@shadcn`, `@reui` e `@smoothui` seguem o style; `@animate-ui` não. Antes de qualquer `shadcn add`, rode `--dry-run`: dependências do shadcn sobrescrevem `components/ui/*` existentes. Nunca use `--yes` nem `--overwrite`; recuse os overwrites e revise o diff de `app/globals.css`.
 - Formulários usam `FieldGroup` e `Field`; layout usa `gap-*`; dimensões iguais usam `size-*`.
 - Use tokens semânticos, `cn()`, Lucide, `Skeleton`, `Badge`, `Separator` e `sonner`.
 - Não use cores raw, override manual `dark:`, z-index em overlays, dialogs nativos ou `animate-pulse` artesanal.
