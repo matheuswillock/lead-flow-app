@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -114,10 +114,10 @@ export function BackofficeBetaAddDialog() {
                       className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-accent/50"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <AvatarRoot className="size-8 shrink-0">
+                        <Avatar className="size-8 shrink-0">
                           <AvatarImage src={client.profileIconUrl ?? undefined} alt={client.fullName} />
                           <AvatarFallback className="text-xs">{initials(client.fullName)}</AvatarFallback>
-                        </AvatarRoot>
+                        </Avatar>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{client.fullName}</p>
                           <p className="truncate text-xs text-muted-foreground">{client.email}</p>
@@ -190,13 +190,13 @@ export function BackofficeBetaAddDialog() {
             )}
 
             <div className="flex shrink-0 items-center gap-2 rounded-md border bg-muted/30 p-3">
-              <AvatarRoot className="size-8 shrink-0">
+              <Avatar className="size-8 shrink-0">
                 <AvatarImage
                   src={selectedMaster.profileIconUrl ?? undefined}
                   alt={selectedMaster.fullName}
                 />
                 <AvatarFallback className="text-xs">{initials(selectedMaster.fullName)}</AvatarFallback>
-              </AvatarRoot>
+              </Avatar>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{selectedMaster.fullName}</p>
                 <p className="truncate text-xs text-muted-foreground">{selectedMaster.email}</p>

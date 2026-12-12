@@ -3,8 +3,8 @@ import { useState, useTransition } from "react"
 import {
   AvatarFallback,
   AvatarImage,
-  AvatarRoot,
-} from "@/components/smoothui/avatar"
+  Avatar,
+} from "@/components/ui/avatar"
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -104,10 +104,10 @@ export function NavUser({
                 size="lg"
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
-                <AvatarRoot className="size-8 rounded-lg">
-                  <AvatarImage src={userData.avatar} alt={userData.name} className="rounded-lg" />
-                  <AvatarFallback className="rounded-lg">{userData.initials}</AvatarFallback>
-                </AvatarRoot>
+                <Avatar>
+                  <AvatarImage src={userData.avatar} alt={userData.name} />
+                  <AvatarFallback>{userData.initials}</AvatarFallback>
+                </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{userData.name}</span>
                   <span className="text-muted-foreground truncate text-xs">{userData.email}</span>

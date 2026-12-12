@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { normalizeLeadPhoneDigits, unmask } from "@/lib/masks";
 import { parseCurrencyValue } from "@/lib/lead-form-utils";
 import { useIsInView } from "@/hooks/use-is-in-view";
@@ -537,7 +537,7 @@ function PublicLeadFormReady() {
                             >
                               {selectedSdr && (
                                 <div className="flex items-center gap-2">
-                                  <AvatarRoot className="size-5">
+                                  <Avatar className="size-5">
                                     <AvatarImage src={selectedSdr.avatarImageUrl || undefined} />
                                     <AvatarFallback className="text-xs">
                                       {selectedSdr.name
@@ -546,7 +546,7 @@ function PublicLeadFormReady() {
                                         .join("")
                                         .toUpperCase()}
                                     </AvatarFallback>
-                                  </AvatarRoot>
+                                  </Avatar>
                                   <span className="truncate">{selectedSdr.name}</span>
                                 </div>
                               )}
@@ -557,7 +557,7 @@ function PublicLeadFormReady() {
                           {sdrs.map((sdr) => (
                             <SelectItem key={sdr.id} value={sdr.id}>
                               <div className="flex items-center gap-2">
-                                <AvatarRoot className="size-6">
+                                <Avatar className="size-6">
                                   <AvatarImage src={sdr.avatarImageUrl || undefined} />
                                   <AvatarFallback className="text-xs">
                                     {sdr.name
@@ -566,7 +566,7 @@ function PublicLeadFormReady() {
                                       .join("")
                                       .toUpperCase()}
                                   </AvatarFallback>
-                                </AvatarRoot>
+                                </Avatar>
                                 <span>{sdr.name}</span>
                               </div>
                             </SelectItem>

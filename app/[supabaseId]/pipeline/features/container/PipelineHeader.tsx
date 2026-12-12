@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { Filter, Table2, User, Plus } from "lucide-react";
 import usePipelineContext from "../context/PipelineHook";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
@@ -95,12 +95,12 @@ export default function PipelineHeader({
               {taskOwners.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
                   <div className="flex items-center gap-2">
-                    <AvatarRoot className="size-6">
+                    <Avatar className="size-6">
                       <AvatarImage src={r.avatarUrl || undefined} alt={r.name} />
                       <AvatarFallback className="text-xs">
                         {r.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
                       </AvatarFallback>
-                    </AvatarRoot>
+                    </Avatar>
                     <span>{r.name}</span>
                   </div>
                 </SelectItem>

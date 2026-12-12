@@ -1,7 +1,8 @@
 "use client"
 
 import { MessageCircle, Plus, Search, UserCheck } from "lucide-react"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarMessageCount } from "@/components/avatar-message-count"
 import { Badge } from "@/components/ui/badge"
 import {
   Empty,
@@ -13,7 +14,6 @@ import {
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import ScrollArea from "@/components/smoothui/scroll-area"
-import CountBadge from "@/components/smoothui/count-badge"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import { cn } from "@/lib/utils"
 import type { WhatsAppConversation } from "../context/WhatsAppStudioTypes"
@@ -123,21 +123,15 @@ export function WhatsAppConversationList({
                     isSelected && "bg-primary/5",
                   )}
                 >
-                  <CountBadge
-                    count={conversation.unreadCount}
-                    showZero={false}
-                    variant="count"
-                    position="top-right"
-                  >
-                    <AvatarRoot className="h-10 w-10 shrink-0 border">
-                      {conversation.contactAvatarUrl ? (
-                        <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
-                      ) : null}
-                      <AvatarFallback className="text-xs font-semibold">
-                        {getInitials(title, conversation.contactPhone)}
-                      </AvatarFallback>
-                    </AvatarRoot>
-                  </CountBadge>
+                  <Avatar size="lg" className="relative shrink-0">
+                    {conversation.contactAvatarUrl ? (
+                      <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
+                    ) : null}
+                    <AvatarFallback className="text-xs font-semibold">
+                      {getInitials(title, conversation.contactPhone)}
+                    </AvatarFallback>
+                    <AvatarMessageCount count={conversation.unreadCount} />
+                  </Avatar>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { MessageCircle } from "lucide-react"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import SmoothButton from "@/components/smoothui/smooth-button"
@@ -61,14 +61,14 @@ export function LeadWhatsAppCard({
     <GlowHoverCard className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <AvatarRoot className="h-11 w-11 shrink-0 border">
+          <Avatar size="lg" className="shrink-0">
             {conversation?.contactAvatarUrl ? (
               <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
             ) : null}
             <AvatarFallback className="bg-primary/10 text-primary">
               <MessageCircle className="h-5 w-5" />
             </AvatarFallback>
-          </AvatarRoot>
+          </Avatar>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

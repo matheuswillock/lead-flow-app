@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AvatarFallback, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { cn } from "@/lib/utils"
@@ -351,21 +351,21 @@ export function UpcomingMeetings({ supabaseId }: UpcomingMeetingsProps) {
                     ) : null}
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <AvatarRoot className="size-8">
+                        <Avatar className="size-8">
                           <AvatarFallback className="text-xs">
                             {getInitials(schedule.responsible)}
                           </AvatarFallback>
-                        </AvatarRoot>
+                        </Avatar>
                         <span className="text-sm">{schedule.responsible}</span>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <AvatarRoot className="size-8">
+                        <Avatar className="size-8">
                           <AvatarFallback className="text-xs">
                             {getInitials(schedule.closerName)}
                           </AvatarFallback>
-                        </AvatarRoot>
+                        </Avatar>
                         <span className="text-sm">{schedule.closerName}</span>
                       </div>
                     </TableCell>

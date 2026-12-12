@@ -56,7 +56,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -367,10 +367,10 @@ export function BackofficeSidebar(props: React.ComponentProps<typeof Sidebar>) {
                   size="lg"
                   className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
-                  <AvatarRoot className="size-8 rounded-lg">
-                    <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} className="rounded-lg" />
-                    <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                  </AvatarRoot>
+                  <Avatar>
+                    <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} />
+                    <AvatarFallback>{initials}</AvatarFallback>
+                  </Avatar>
                   <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user?.fullName ?? "Backoffice"}</span>
                     <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
@@ -386,10 +386,10 @@ export function BackofficeSidebar(props: React.ComponentProps<typeof Sidebar>) {
               >
                 <DropdownMenuLabel className="p-0 font-normal">
                   <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                    <AvatarRoot className="size-8 rounded-lg">
-                      <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} className="rounded-lg" />
-                      <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                    </AvatarRoot>
+                    <Avatar>
+                      <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} />
+                      <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{user?.fullName ?? "Backoffice"}</span>
                       <span className="truncate text-xs text-muted-foreground">{user?.email}</span>

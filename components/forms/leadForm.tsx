@@ -14,7 +14,7 @@ import { Textarea } from "../ui/textarea";
 import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
 import { AttachmentList } from "../ui/attachment-list";
@@ -1158,14 +1158,14 @@ export function LeadForm({
                                             >
                                                 {selectedUser && (
                                                     <div className="flex items-center gap-2">
-                                                        <AvatarRoot className="size-5">
+                                                        <Avatar className="size-5">
                                                             <AvatarImage
                                                                 src={selectedUser.avatarImageUrl || undefined}
                                                             />
                                                             <AvatarFallback className="text-xs">
                                                                 {selectedUser.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                                                             </AvatarFallback>
-                                                        </AvatarRoot>
+                                                        </Avatar>
                                                         <span className="truncate">{selectedUser.name}</span>
                                                     </div>
                                                 )}
@@ -1175,14 +1175,14 @@ export function LeadForm({
                                             {responsibleUsers?.map(user => (
                                                 <SelectItem key={user.id} value={user.id}>
                                                     <div className="flex items-center gap-2">
-                                                        <AvatarRoot className="size-6">
+                                                        <Avatar className="size-6">
                                                             <AvatarImage
                                                                 src={user.avatarImageUrl || undefined} 
                                                             />
                                                             <AvatarFallback className="text-xs">
                                                                 {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                                                             </AvatarFallback>
-                                                        </AvatarRoot>
+                                                        </Avatar>
                                                         <span>{user.name}</span>
                                                     </div>
                                                 </SelectItem>

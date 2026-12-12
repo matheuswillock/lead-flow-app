@@ -132,6 +132,7 @@ Anti-patterns:
 Shared interaction components (decision 2026-12-10):
 - Copy actions use `components/smoothui/button-copy` (`size="compact"` next to inline text, default size elsewhere). No hand-rolled `Copy` icon plus `navigator.clipboard` buttons.
 - Empty states use `components/ui/empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) with a single primary action when there is one. A team with zero leads shows `Empty` in the CRM pipeline and in the board instead of empty columns; per-column "drop here" hints stay.
+- Avatars use `components/ui/avatar` (ReUI: `Avatar` with `size` sm/default/lg, `AvatarImage`, `AvatarFallback`, `AvatarBadge`), always circular. Do not put `border`, `rounded-*` or a square background on `Avatar`/`AvatarImage`/`AvatarFallback`; the component draws its own hairline ring. Unread messages on a contact use `components/avatar-message-count` (ReUI c-avatar-34 pattern: count bubble at the avatar's top-right, `semantic-danger`). `components/smoothui/avatar` and `components/reui/avatar` were removed.
 
 ---
 
