@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { ArrowRight, Loader2, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { Button } from '@/components/ui/button';
-import { AvatarFallback, AvatarImage, AvatarRoot } from '@/components/smoothui/avatar';
+import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
   Dialog,
@@ -99,10 +99,10 @@ function HealthPlanOption({
 function CloserOption({ name, avatarImageUrl }: { name: string; avatarImageUrl?: string | null }) {
   return (
     <div className="flex items-center gap-2">
-      <AvatarRoot className="size-5">
+      <Avatar className="size-5">
         <AvatarImage src={avatarImageUrl || undefined} alt="" />
         <AvatarFallback className="text-[10px]">{getInitials(name)}</AvatarFallback>
-      </AvatarRoot>
+      </Avatar>
       <span>{name}</span>
     </div>
   );

@@ -2,7 +2,8 @@
 
 import { formatDistanceToNow, parseISO, isToday, isYesterday, format } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarMessageCount } from "@/components/avatar-message-count"
 import { cn } from "@/lib/utils"
 import type { MessagingConversation } from "./types"
 
@@ -61,20 +62,13 @@ export function MessagingConversationItem({
       )}
       onClick={() => onSelect?.(conversation.id)}
     >
-      <div className="relative shrink-0">
-        <AvatarRoot className="size-10">
-          {conversation.avatarUrl ? (
-            <AvatarImage src={conversation.avatarUrl} alt={conversation.displayName} />
-          ) : null}
-          <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
-        </AvatarRoot>
-        {hasUnread ? (
-          <span
-            className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-semantic-success"
-            aria-hidden
-          />
+      <Avatar size="lg" className="relative shrink-0">
+        {conversation.avatarUrl ? (
+          <AvatarImage src={conversation.avatarUrl} alt={conversation.displayName} />
         ) : null}
-      </div>
+        <AvatarFallback className="text-xs font-medium">{initials}</AvatarFallback>
+        <AvatarMessageCount count={conversation.unreadCount ?? 0} />
+      </Avatar>
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center justify-between gap-2">
@@ -108,14 +102,6 @@ export function MessagingConversationItem({
           </span>
           <div className="flex shrink-0 items-center gap-1">
             {trailing}
-            {hasUnread ? (
-              <span
-                className="flex size-5 min-w-5 items-center justify-center rounded-full bg-semantic-success px-1 text-[11px] font-semibold text-primary-foreground"
-                aria-label={`${conversation.unreadCount} não lida(s)`}
-              >
-                {(conversation.unreadCount ?? 0) > 99 ? "99+" : conversation.unreadCount}
-              </span>
-            ) : null}
           </div>
         </div>
       </div>

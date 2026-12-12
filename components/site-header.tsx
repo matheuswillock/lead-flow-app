@@ -74,6 +74,7 @@ export function SiteHeader() {
     'manager-users': 'Gerenciar Usuários',
     teams: 'Gerenciar Times',
     notifications: 'Notificações',
+    whatsapp: 'WhatsApp Studio',
     clients: 'Clientes',
     payments: 'Pagamentos',
     users: 'Usuários',
@@ -226,7 +227,8 @@ export function SiteHeader() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          {supabaseId && <HeaderNotifications supabaseId={supabaseId} />}
+          {/* O backoffice usa este header fora do NotificationsProvider (que vive em /[supabaseId]). */}
+          {supabaseId && supabaseId !== 'backoffice' && <HeaderNotifications supabaseId={supabaseId} />}
           <ThemeToggle />
         </div>
       </div>

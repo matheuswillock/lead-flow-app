@@ -141,6 +141,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: params.delegatedPermissions.canManageAccountTeams,
         canTransferAccountLeads: params.delegatedPermissions.canTransferAccountLeads,
         canViewAllTeams: params.delegatedPermissions.canViewAllTeams,
+        canManageTeamWhatsApp: params.delegatedPermissions.canManageTeamWhatsApp ?? false,
       },
       select: {
         id: true,
@@ -152,6 +153,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
       },
     });
 
@@ -225,6 +227,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
         createdAt: true,
         updatedAt: true,
         profile: {
@@ -313,6 +316,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
         createdAt: true,
         updatedAt: true,
         profile: {

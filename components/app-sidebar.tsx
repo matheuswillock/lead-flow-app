@@ -48,7 +48,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { NavUser } from "./nav-user"
 import { useUserContext } from "@/app/context/UserContext"
 import { useTeamContext } from "@/app/context/TeamContext"
@@ -166,8 +166,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
   ];
 
   const whatsAppItems: SidebarItem[] = [
-    { title: "Inbox", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, unreadCount: unreadMessages },
-    { title: "Auto-respostas", url: `/${supabaseId}/whatsapp/auto-respostas`, icon: Bot, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_AUTO_RESPONSES },
+    { title: "Conversas", url: `/${supabaseId}/whatsapp`, icon: MessageCircle, featureSlug: FEATURE_SLUGS.WHATSAPP, status: "beta", forceStatusBadge: true, unreadCount: unreadMessages },
     { title: "Configurações", url: `/${supabaseId}/whatsapp/configuracoes`, icon: Settings, managerOnly: true, featureSlug: FEATURE_SLUGS.WHATSAPP_SETTINGS },
   ];
 
@@ -270,6 +269,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     }
     if (item.requiresAssociadosQueue && !operationalAccess.associadosQueue) {
       return false;
+    }
+    if (item.featureSlug === FEATURE_SLUGS.WHATSAPP) {
+      if (!hasAccess(FEATURE_SLUGS.WHATSAPP) && !showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) {
+        return false
+      }
+      return true
     }
     if (item.featureSlug && !hasAccess(item.featureSlug)) {
       return false;
@@ -399,7 +404,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
     })),
     ...visibleWhatsAppItems.map((item) => ({
       id: `whatsapp-${item.url}`,
-      group: "WhatsApp",
+      group: "WhatsApp Studio",
       title: item.title,
       url: item.url,
       icon: item.icon,
@@ -601,7 +606,8 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 )}
               </SidebarGroup>
             )}
-            {hasAccess(FEATURE_SLUGS.WHATSAPP) && visibleWhatsAppItems.length > 0 && (
+            {(hasAccess(FEATURE_SLUGS.WHATSAPP) || showsBetaLabel(FEATURE_SLUGS.WHATSAPP)) &&
+              visibleWhatsAppItems.length > 0 && (
               <SidebarGroup>
                 <SidebarGroupLabel
                   className="cursor-pointer select-none hover:text-sidebar-foreground transition-colors"
@@ -609,7 +615,7 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                 >
                   <span className="flex items-center justify-between w-full">
                     <span className="flex items-center gap-2">
-                      WhatsApp
+                      WhatsApp Studio
                       {isWhatsAppCollapsed && unreadMessages > 0 && (
                         <span className="flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 h-4 text-[11px] font-semibold leading-none text-destructive-foreground">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -748,12 +754,12 @@ export function AppSidebar({ supabaseId, ...sidebarProps }: React.ComponentProps
                               key={member.profileId}
                               className="flex items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-sidebar-accent/80"
                             >
-                              <AvatarRoot className="size-8">
+                              <Avatar className="size-8">
                                 <AvatarImage src={member.profileIconUrl ?? undefined} alt={member.name} />
                                 <AvatarFallback className="text-[11px]">
                                   {formatInitials(member.name)}
                                 </AvatarFallback>
-                              </AvatarRoot>
+                              </Avatar>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium">
                                   {member.name}

@@ -14,7 +14,15 @@ import {
 
 export interface ButtonCopyProps {
   className?: string;
+  /**
+   * `compact` é um botão fantasma discreto para ficar ao lado de um texto (telefone, link,
+   * código); `default` mantém o botão de 44 px com contorno. Em toque (pointer: coarse) o
+   * compacto também chega a 44 px.
+   */
+  size?: "default" | "compact";
   disabled?: boolean;
+  /** Rótulo acessível e tooltip no estado de repouso (ex.: "Copiar link"). */
+  label?: string;
   duration?: number;
   idleIcon?: ReactNode;
   loadingDuration?: number;
@@ -40,6 +48,8 @@ export default function ButtonCopy({
   loadingIcon = defaultIcons.loading,
   successIcon = defaultIcons.success,
   className = "",
+  size = "default",
+  label = "Copiar",
   duration = 2000,
   loadingDuration = 1000,
   disabled = false,
@@ -89,10 +99,10 @@ export default function ButtonCopy({
   };
 
   const ariaLabels = {
-    error: "Copy failed. Try again",
-    idle: "Copy",
-    loading: "Copying...",
-    success: "Copied",
+    error: "Falha ao copiar. Tente de novo",
+    idle: label,
+    loading: "Copiando...",
+    success: "Copiado",
   };
 
   return (
@@ -100,8 +110,12 @@ export default function ButtonCopy({
       <SmoothButton
         aria-label={ariaLabels[buttonState]}
         aria-live="polite"
+        title={label}
         className={cn(
-          "relative min-h-11 min-w-11 overflow-hidden bg-background p-3",
+          "relative overflow-hidden",
+          size === "compact"
+            ? "min-h-8 min-w-8 p-1.5 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+            : "min-h-11 min-w-11 bg-background p-3",
           className
         )}
         disabled={
@@ -111,7 +125,7 @@ export default function ButtonCopy({
         shape="pill"
         size="icon"
         type="button"
-        variant="outline"
+        variant={size === "compact" ? "ghost" : "outline"}
       >
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span

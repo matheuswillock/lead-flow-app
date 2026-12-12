@@ -1354,20 +1354,6 @@ model Profile {
   userTypeAssignment      ProfileUserTypeAssignment?  @relation("ProfileUserTypeAssignment")
   assignedUserTypeChanges ProfileUserTypeAssignment[] @relation("ProfileUserTypeAssignmentAssignedBy")
 
-  // WhatsApp relations
-  whatsappConfigsCreated        TeamWhatsAppConfig[]           @relation("WhatsAppConfigCreatedBy")
-  whatsappConfigsUpdated        TeamWhatsAppConfig[]           @relation("WhatsAppConfigUpdatedBy")
-  whatsappConversations         WhatsAppConversation[]         @relation("WhatsAppConversationAssignee")
-  whatsappConversationsCreated  WhatsAppConversation[]         @relation("WhatsAppConversationCreator")
-  whatsappMessagesSent          WhatsAppMessage[]              @relation("WhatsAppMessageSentBy")
-  whatsappMessagesDeleted       WhatsAppMessage[]              @relation("WhatsAppMessageDeletedBy")
-  whatsappMessageReactions      WhatsAppMessageReaction[]      @relation("WhatsAppMessageReactionProfile")
-  whatsappMessageFavorites      WhatsAppMessageFavorite[]      @relation("WhatsAppMessageFavoriteProfile")
-  whatsappMessagePins           WhatsAppMessagePin[]           @relation("WhatsAppMessagePinProfile")
-  whatsappMessageVisibility     WhatsAppMessageVisibility[]    @relation("WhatsAppMessageVisibilityProfile")
-  whatsappMessageActionCommands WhatsAppMessageActionCommand[] @relation("WhatsAppMessageActionCommandProfile")
-  whatsappAuditEvents           WhatsAppAuditEvent[]           @relation("WhatsAppAuditActor")
-
   proposalReviewsReviewed     LeadProposalReview[]   @relation("LeadProposalReviewReviewer")
   requiredDocumentsReviewed   LeadRequiredDocument[] @relation("LeadRequiredDocumentReviewer")
   leadDocumentRequestsCreated LeadDocumentRequest[]  @relation("LeadDocumentRequestCreator")
@@ -1378,6 +1364,11 @@ model Profile {
   authorizedSponsorsRevoked      BackofficeAuthorizedSponsor[]      @relation("AuthorizedSponsorRevokedBy")
   operationalAccessGrants        BackofficeOperationalAccessGrant[] @relation("OperationalAccessProfile")
   operationalAccessGrantsGranted BackofficeOperationalAccessGrant[] @relation("OperationalAccessGrantedBy")
+
+  // WhatsApp Studio
+  whatsappStudioSdrConversations    WhatsAppStudioConversation[] @relation("WhatsAppStudioSdr")
+  whatsappStudioCloserConversations WhatsAppStudioConversation[] @relation("WhatsAppStudioCloser")
+  whatsappStudioMessagesSent        WhatsAppStudioMessage[]      @relation("WhatsAppStudioSentBy")
   operationalAccessGrantsRevoked BackofficeOperationalAccessGrant[] @relation("OperationalAccessRevokedBy")
   teamEmailLimitGrantsGranted    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitGrantedBy")
   teamEmailLimitGrantsRevoked    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitRevokedBy")
@@ -2844,12 +2835,10 @@ model Lead {
   requiredDocuments LeadRequiredDocument[]
   customFieldValues LeadCustomFieldValue[]
 
-  publicFormSubmissions   PublicFormSubmission[]
-  meetingSlotReservations TeamMeetingSlotReservation[]
-  rescheduleAlerts        LeadRescheduleAlert[]
-  // WhatsApp relations
-  whatsappConversations   WhatsAppConversation[]
-  whatsappMessages        WhatsAppMessage[]
+  publicFormSubmissions     PublicFormSubmission[]
+  meetingSlotReservations   TeamMeetingSlotReservation[]
+  rescheduleAlerts          LeadRescheduleAlert[]
+  whatsappStudioConversations WhatsAppStudioConversation[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3404,25 +3393,6 @@ model Team {
   emailTemplateHistory        EmailTemplateHistory[]
   emailCreditSubscription     EmailCreditSubscription?      @relation("TeamEmailCreditSubscription")
 
-  // WhatsApp relations
-  whatsappConfig                TeamWhatsAppConfig?
-  whatsappConversations         WhatsAppConversation[]
-  whatsappMessages              WhatsAppMessage[]
-  whatsappUsageEvents           WhatsAppUsageEvent[]
-  whatsappContacts              TeamWhatsAppContact[]
-  whatsappContactIdentities     WhatsAppContactIdentity[]
-  whatsappConversationTags      WhatsAppConversationTag[]
-  whatsappOutboundCommands      WhatsAppOutboundCommand[]
-  whatsappMessageReactions      WhatsAppMessageReaction[]
-  whatsappMessageFavorites      WhatsAppMessageFavorite[]
-  whatsappMessagePins           WhatsAppMessagePin[]
-  whatsappMessageVisibility     WhatsAppMessageVisibility[]
-  whatsappMessageActionCommands WhatsAppMessageActionCommand[]
-  whatsappWebhookEvents         WhatsAppWebhookEvent[]
-  whatsappSyncJobs              WhatsAppSyncJob[]
-  whatsappAuditEvents           WhatsAppAuditEvent[]
-  whatsappSendRateLimitWindows  WhatsAppSendRateLimitWindow[]
-
   // Radar relations
   radarProfiles         RadarProfile[]
   radarIdentities       RadarIdentity[]
@@ -3435,6 +3405,11 @@ model Team {
   backofficeBotSessions BackofficeBotSession[]
 
   backofficeFeatureGrantTeams BackofficeFeatureGrantTeam[]
+
+  // WhatsApp Studio
+  whatsappStudioConnection    TeamWhatsAppConnection?
+  whatsappStudioConversations WhatsAppStudioConversation[]
+  whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
@@ -4208,6 +4183,7 @@ model TeamMember {
   canManageAccountTeams   Boolean        @default(false)
   canTransferAccountLeads Boolean        @default(false)
   canViewAllTeams         Boolean        @default(false) @map("canViewAllTeams")
+  canManageTeamWhatsApp   Boolean        @default(false)
   createdAt               DateTime       @default(now()) @db.Timestamptz(6)
   updatedAt               DateTime       @updatedAt @db.Timestamptz(6)
 
@@ -5765,624 +5741,6 @@ model ProfileUserTypeAssignment {
   @@map("profile_user_type_assignments")
 }
 
-// ==============================
-// WHATSAPP MODULE
-// ==============================
-
-enum WhatsAppProvider {
-  EVOLUTION
-}
-
-enum WhatsAppEngine {
-  OPENWA
-  META
-}
-
-enum WhatsAppConnectionStatus {
-  PENDING
-  INITIALIZING
-  QR_READY
-  CONNECTED
-  DISCONNECTED
-  ERROR
-  BANNED
-}
-
-enum WhatsAppMessageDirection {
-  INBOUND
-  OUTBOUND
-}
-
-enum WhatsAppMessageType {
-  TEXT
-  IMAGE
-  AUDIO
-  VIDEO
-  DOCUMENT
-  STICKER
-  LOCATION
-  CONTACT
-  UNKNOWN
-}
-
-enum WhatsAppMessageStatus {
-  PENDING
-  SENT
-  DELIVERED
-  READ
-  PLAYED
-  UNKNOWN
-  FAILED
-  RECEIVED
-}
-
-enum WhatsAppMediaStatus {
-  PROCESSING
-  AVAILABLE
-  EXPIRED
-  FAILED
-}
-
-enum WhatsAppMessageActionCommandKind {
-  REACT
-  UNREACT
-  DELETE_FOR_EVERYONE
-}
-
-enum WhatsAppMessageActionCommandStatus {
-  PENDING
-  APPLIED
-  UNKNOWN
-  FAILED
-}
-
-enum WhatsAppOutboundCommandStatus {
-  PENDING
-  SENT
-  UNKNOWN
-  FAILED
-}
-
-enum WhatsAppWebhookEventStatus {
-  PENDING
-  PROCESSING
-  PROCESSED
-  DEAD_LETTER
-}
-
-enum WhatsAppUsageEventType {
-  OUTBOUND_MESSAGE
-  INBOUND_MESSAGE
-  CONNECTION_EVENT
-  RECONNECTION_EVENT
-}
-
-enum WhatsAppHistorySyncStatus {
-  IDLE
-  RUNNING
-  COMPLETED
-  FAILED
-}
-
-enum WhatsAppHandoffMode {
-  BOT
-  HUMAN
-}
-
-enum WhatsAppContactNameSource {
-  MANUAL
-  LEAD
-  PHONE_BOOK
-  PUSH_NAME
-  PHONE_NUMBER
-}
-
-enum WhatsAppAutoResponseRuleType {
-  WELCOME
-  OFF_HOURS
-  KEYWORD
-}
-
-enum WhatsAppAutoResponseMatchMode {
-  CONTAINS
-  EXACT
-  STARTS_WITH
-}
-
-enum TeamWhatsAppContactSource {
-  PHONE_CONTACTS
-  GROUP_PARTICIPANT
-}
-
-enum WhatsAppContactSyncState {
-  FRESH
-  STALE
-  UNRESOLVED
-  CONFLICT
-}
-
-model TeamWhatsAppContact {
-  id           String                    @id @default(uuid()) @db.Uuid
-  teamId       String                    @db.Uuid
-  remoteJid    String                    @db.Text
-  opaqueId     String                    @db.Text
-  phoneNumber  String?                   @db.Text
-  displayName  String?                   @db.Text
-  pushName     String?                   @db.Text
-  source       TeamWhatsAppContactSource
-  // V3 canonical directory. Legacy JID fields above are retained for the
-  // additive backfill and are not exposed to the browser.
-  phoneE164    String?                   @db.Text
-  name         String?                   @db.Text
-  nameSource   WhatsAppContactNameSource @default(PHONE_NUMBER)
-  searchText   String?                   @db.Text
-  syncState    WhatsAppContactSyncState  @default(FRESH)
-  lastSeenAt   DateTime?                 @db.Timestamptz(6)
-  lastSyncedAt DateTime                  @default(now()) @db.Timestamptz(6)
-  createdAt    DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team          Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  identities    WhatsAppContactIdentity[]
-  conversations WhatsAppConversation[]
-
-  @@unique([teamId, remoteJid])
-  @@unique([teamId, phoneE164])
-  @@index([teamId, opaqueId])
-  @@index([teamId, searchText])
-  @@index([teamId, syncState, lastSyncedAt])
-  @@map("team_whatsapp_contacts")
-}
-
-model WhatsAppContactIdentity {
-  id            String    @id @default(uuid()) @db.Uuid
-  teamId        String    @db.Uuid
-  configId      String?   @db.Uuid
-  contactId     String    @db.Uuid
-  remoteJid     String    @db.Text
-  identityType  String    @db.Text
-  phoneE164     String?   @db.Text
-  mappingSource String    @default("CONTACT_SYNC") @db.Text
-  verifiedAt    DateTime? @db.Timestamptz(6)
-  sendable      Boolean   @default(false)
-  firstSeenAt   DateTime  @default(now()) @db.Timestamptz(6)
-  lastSeenAt    DateTime  @default(now()) @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
-
-  team    Team                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config  TeamWhatsAppConfig? @relation(fields: [configId], references: [id], onDelete: Cascade)
-  contact TeamWhatsAppContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, configId, remoteJid])
-  @@index([teamId, contactId])
-  @@index([configId, identityType, lastSeenAt])
-  @@index([contactId])
-  @@map("whatsapp_contact_identities")
-}
-
-model TeamWhatsAppConfig {
-  id                           String                    @id @default(uuid()) @db.Uuid
-  teamId                       String                    @unique @db.Uuid
-  provider                     WhatsAppProvider          @default(EVOLUTION)
-  engine                       WhatsAppEngine            @default(OPENWA)
-  instanceName                 String                    @db.Text
-  instanceId                   String?                   @db.Text
-  phoneNumber                  String?                   @db.Text
-  normalizedPhone              String?                   @db.Text
-  lastConnectedNormalizedPhone String?                   @db.Text
-  primaryConfigId              String?                   @db.Uuid
-  displayName                  String?                   @db.Text
-  status                       WhatsAppConnectionStatus  @default(PENDING)
-  qrCodeText                   String?                   @db.Text
-  qrCodeImageUrl               String?                   @db.Text
-  webhookSecret                String                    @unique @db.Text
-  lastConnectedAt              DateTime?                 @db.Timestamptz(6)
-  lastDisconnectedAt           DateTime?                 @db.Timestamptz(6)
-  lastSyncAt                   DateTime?                 @db.Timestamptz(6)
-  historySyncStatus            WhatsAppHistorySyncStatus @default(IDLE)
-  historySyncStartedAt         DateTime?                 @db.Timestamptz(6)
-  historySyncCompletedAt       DateTime?                 @db.Timestamptz(6)
-  historySyncError             String?                   @db.Text
-  usageLimitMonthly            Int                       @default(2000)
-  billingEnabled               Boolean                   @default(true)
-  webhookConsecutiveFailures   Int                       @default(0)
-  createdByProfileId           String                    @db.Uuid
-  updatedByProfileId           String                    @db.Uuid
-  createdAt                    DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt                    DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team              Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  createdBy         Profile                    @relation("WhatsAppConfigCreatedBy", fields: [createdByProfileId], references: [id])
-  updatedBy         Profile                    @relation("WhatsAppConfigUpdatedBy", fields: [updatedByProfileId], references: [id])
-  primaryConfig     TeamWhatsAppConfig?        @relation("WhatsAppConfigPrimary", fields: [primaryConfigId], references: [id], onDelete: SetNull)
-  mirroredConfigs   TeamWhatsAppConfig[]       @relation("WhatsAppConfigPrimary")
-  conversations     WhatsAppConversation[]
-  usageEvents       WhatsAppUsageEvent[]
-  messages          WhatsAppMessage[]
-  autoResponseRules WhatsAppAutoResponseRule[]
-  webhookEvents     WhatsAppWebhookEvent[]
-  contactIdentities WhatsAppContactIdentity[]
-  syncJobs          WhatsAppSyncJob[]
-
-  @@index([normalizedPhone])
-  @@index([primaryConfigId])
-  @@index([instanceName])
-  @@index([createdByProfileId])
-  @@index([updatedByProfileId])
-  @@map("team_whatsapp_configs")
-}
-
-model WhatsAppConversation {
-  id                 String                    @id @default(uuid()) @db.Uuid
-  teamId             String                    @db.Uuid
-  configId           String                    @db.Uuid
-  leadId             String?                   @db.Uuid
-  externalChatId     String?                   @db.Text
-  contactId          String?                   @db.Uuid
-  contactPhone       String                    @db.Text
-  contactName        String?                   @db.Text
-  contactNameSource  WhatsAppContactNameSource @default(PUSH_NAME)
-  contactAvatarUrl   String?                   @db.Text
-  normalizedPhone    String                    @db.Text
-  assignedProfileId  String?                   @db.Uuid
-  createdByProfileId String?                   @db.Uuid
-  lastMessageAt      DateTime?                 @db.Timestamptz(6)
-  lastInboundAt      DateTime?                 @db.Timestamptz(6)
-  lastOutboundAt     DateTime?                 @db.Timestamptz(6)
-  lastMessagePreview String?                   @db.Text
-  unreadCount        Int                       @default(0)
-  isArchived         Boolean                   @default(false)
-  handoffMode        WhatsAppHandoffMode       @default(BOT)
-  welcomeSentAt      DateTime?                 @db.Timestamptz(6)
-  deletedAt          DateTime?                 @db.Timestamptz(6)
-  createdAt          DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team             Team                                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config           TeamWhatsAppConfig                  @relation(fields: [configId], references: [id], onDelete: Cascade)
-  contact          TeamWhatsAppContact?                @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  lead             Lead?                               @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  assignedProfile  Profile?                            @relation("WhatsAppConversationAssignee", fields: [assignedProfileId], references: [id], onDelete: SetNull)
-  createdByProfile Profile?                            @relation("WhatsAppConversationCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
-  messages         WhatsAppMessage[]
-  autoResponseLogs WhatsAppAutoResponseLog[]
-  tagAssignments   WhatsAppConversationTagAssignment[]
-  outboundCommands WhatsAppOutboundCommand[]
-  messagePins      WhatsAppMessagePin[]
-  auditEvents      WhatsAppAuditEvent[]
-
-  @@unique([configId, externalChatId])
-  @@index([teamId, lastMessageAt(sort: Desc)])
-  @@index([deletedAt])
-  @@index([teamId, isArchived, lastMessageAt(sort: Desc)])
-  @@index([teamId, normalizedPhone])
-  @@index([teamId, contactId])
-  @@index([leadId])
-  @@index([assignedProfileId])
-  @@index([createdByProfileId])
-  @@index([contactId])
-  @@map("whatsapp_conversations")
-}
-
-model WhatsAppMessage {
-  id                      String                   @id @default(uuid()) @db.Uuid
-  conversationId          String                   @db.Uuid
-  teamId                  String                   @db.Uuid
-  configId                String                   @db.Uuid
-  leadId                  String?                  @db.Uuid
-  providerMessageId       String?                  @db.Text
-  providerEventId         String?                  @db.Text
-  clientMessageId         String?                  @db.Text
-  direction               WhatsAppMessageDirection
-  messageType             WhatsAppMessageType      @default(TEXT)
-  status                  WhatsAppMessageStatus    @default(PENDING)
-  contentText             String?                  @db.Text
-  mediaUrl                String?                  @db.Text
-  mediaMimeType           String?                  @db.Text
-  mediaFileName           String?                  @db.Text
-  linkPreview             Json?
-  caption                 String?                  @db.Text
-  senderDisplayName       String?                  @db.Text
-  sentByProfileId         String?                  @db.Uuid
-  senderPhone             String?                  @db.Text
-  recipientPhone          String?                  @db.Text
-  sentAt                  DateTime?                @db.Timestamptz(6)
-  deliveredAt             DateTime?                @db.Timestamptz(6)
-  readAt                  DateTime?                @db.Timestamptz(6)
-  playedAt                DateTime?                @db.Timestamptz(6)
-  failedAt                DateTime?                @db.Timestamptz(6)
-  isAutoResponse          Boolean                  @default(false)
-  autoResponseRuleId      String?                  @db.Uuid
-  providerTimestamp       BigInt?
-  rawPayload              Json                     @default("{}")
-  storagePath             String?                  @db.Text
-  mediaSha256             String?                  @db.Text
-  mediaSizeBytes          Int?
-  mediaDurationMs         Int?
-  mediaStatus             WhatsAppMediaStatus?
-  mediaAttemptCount       Int                      @default(0)
-  mediaLastErrorCode      String?                  @db.Text
-  mediaRetrievedAt        DateTime?                @db.Timestamptz(6)
-  quotedMessageId         String?                  @db.Uuid
-  quotedProviderMessageId String?                  @db.Text
-  deletedForEveryoneAt    DateTime?                @db.Timestamptz(6)
-  deletedByProfileId      String?                  @db.Uuid
-  deletedAt               DateTime?                @db.Timestamptz(6)
-  createdAt               DateTime                 @default(now()) @db.Timestamptz(6)
-  updatedAt               DateTime                 @updatedAt @db.Timestamptz(6)
-
-  conversation     WhatsAppConversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  team             Team                           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config           TeamWhatsAppConfig             @relation(fields: [configId], references: [id], onDelete: Cascade)
-  lead             Lead?                          @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  sentByProfile    Profile?                       @relation("WhatsAppMessageSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
-  deletedByProfile Profile?                       @relation("WhatsAppMessageDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
-  autoResponseRule WhatsAppAutoResponseRule?      @relation(fields: [autoResponseRuleId], references: [id], onDelete: SetNull)
-  quotedMessage    WhatsAppMessage?               @relation("WhatsAppMessageQuote", fields: [quotedMessageId], references: [id], onDelete: SetNull)
-  quoteReplies     WhatsAppMessage[]              @relation("WhatsAppMessageQuote")
-  reactions        WhatsAppMessageReaction[]
-  favorites        WhatsAppMessageFavorite[]
-  pins             WhatsAppMessagePin[]
-  visibility       WhatsAppMessageVisibility[]
-  actionCommands   WhatsAppMessageActionCommand[]
-
-  @@unique([teamId, providerMessageId])
-  @@unique([teamId, providerEventId])
-  @@unique([teamId, clientMessageId])
-  @@index([conversationId, providerTimestamp(sort: Asc), createdAt(sort: Asc)])
-  @@index([sentByProfileId])
-  @@index([deletedAt])
-  @@index([quotedMessageId])
-  @@index([mediaStatus, mediaAttemptCount, updatedAt])
-  @@index([configId])
-  @@index([leadId])
-  @@index([deletedByProfileId])
-  @@index([autoResponseRuleId])
-  @@map("whatsapp_messages")
-}
-
-model WhatsAppMessageReaction {
-  id                 String    @id @default(uuid()) @db.Uuid
-  teamId             String    @db.Uuid
-  messageId          String    @db.Uuid
-  profileId          String?   @db.Uuid
-  actorPhone         String?   @db.Text
-  emoji              String    @db.Text
-  providerReactionId String?   @db.Text
-  removedAt          DateTime? @db.Timestamptz(6)
-  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile?        @relation("WhatsAppMessageReactionProfile", fields: [profileId], references: [id], onDelete: SetNull)
-
-  @@index([messageId, removedAt])
-  @@index([teamId, createdAt])
-  @@index([profileId])
-  @@map("whatsapp_message_reactions")
-}
-
-model WhatsAppMessageFavorite {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  messageId String   @db.Uuid
-  profileId String   @db.Uuid
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageFavoriteProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([messageId, profileId])
-  @@index([teamId, profileId])
-  @@index([profileId])
-  @@map("whatsapp_message_favorites")
-}
-
-model WhatsAppMessagePin {
-  id                String    @id @default(uuid()) @db.Uuid
-  teamId            String    @db.Uuid
-  conversationId    String    @db.Uuid
-  messageId         String    @db.Uuid
-  pinnedByProfileId String    @db.Uuid
-  pinnedAt          DateTime  @default(now()) @db.Timestamptz(6)
-  expiresAt         DateTime? @db.Timestamptz(6)
-  removedAt         DateTime? @db.Timestamptz(6)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
-
-  message      WhatsAppMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team         Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  pinnedBy     Profile              @relation("WhatsAppMessagePinProfile", fields: [pinnedByProfileId], references: [id], onDelete: Cascade)
-
-  @@index([conversationId, removedAt])
-  @@index([messageId, removedAt])
-  @@index([pinnedByProfileId])
-  @@index([teamId])
-  @@map("whatsapp_message_pins")
-}
-
-model WhatsAppMessageVisibility {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  messageId String   @db.Uuid
-  profileId String   @db.Uuid
-  hiddenAt  DateTime @default(now()) @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageVisibilityProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([messageId, profileId])
-  @@index([teamId, profileId])
-  @@index([profileId])
-  @@map("whatsapp_message_visibility")
-}
-
-model WhatsAppMessageActionCommand {
-  id             String                             @id @default(uuid()) @db.Uuid
-  teamId         String                             @db.Uuid
-  messageId      String                             @db.Uuid
-  profileId      String                             @db.Uuid
-  clientActionId String                             @db.Text
-  kind           WhatsAppMessageActionCommandKind
-  status         WhatsAppMessageActionCommandStatus @default(PENDING)
-  requestHash    String?                            @db.Text
-  emoji          String?                            @db.Text
-  attemptCount   Int                                @default(0)
-  claimedAt      DateTime?                          @db.Timestamptz(6)
-  lastError      String?                            @db.Text
-  reconciledAt   DateTime?                          @db.Timestamptz(6)
-  createdAt      DateTime                           @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime                           @updatedAt @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageActionCommandProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, clientActionId])
-  @@index([messageId, kind, status])
-  @@index([profileId])
-  @@map("whatsapp_message_action_commands")
-}
-
-model WhatsAppOutboundCommand {
-  id              String                        @id @default(uuid()) @db.Uuid
-  teamId          String                        @db.Uuid
-  conversationId  String                        @db.Uuid
-  clientMessageId String                        @db.Text
-  messageId       String?                       @db.Uuid
-  status          WhatsAppOutboundCommandStatus @default(PENDING)
-  attemptCount    Int                           @default(0)
-  requestHash     String?                       @db.Text
-  claimedAt       DateTime?                     @db.Timestamptz(6)
-  nextReconcileAt DateTime?                     @db.Timestamptz(6)
-  lastError       String?                       @db.Text
-  reconciledAt    DateTime?                     @db.Timestamptz(6)
-  createdAt       DateTime                      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime                      @updatedAt @db.Timestamptz(6)
-
-  team         Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, clientMessageId])
-  @@index([status, updatedAt])
-  @@index([conversationId])
-  @@index([status, nextReconcileAt], map: "whatsapp_outbound_commands_reconcile_idx")
-  @@map("whatsapp_outbound_commands")
-}
-
-model WhatsAppSyncJob {
-  id             String    @id @default(uuid()) @db.Uuid
-  teamId         String    @db.Uuid
-  configId       String    @db.Uuid
-  status         String    @default("PENDING") @db.Text
-  checkpoint     Json      @default("{}")
-  leaseOwner     String?   @db.Text
-  leaseExpiresAt DateTime? @db.Timestamptz(6)
-  startedAt      DateTime? @db.Timestamptz(6)
-  completedAt    DateTime? @db.Timestamptz(6)
-  lastError      String?   @db.Text
-  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
-
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-
-  @@index([status, leaseExpiresAt, createdAt])
-  @@index([teamId, configId, status])
-  @@index([configId])
-  @@map("whatsapp_sync_jobs")
-}
-
-model WhatsAppWebhookEvent {
-  id                  String                     @id @default(uuid()) @db.Uuid
-  configId            String                     @db.Uuid
-  teamId              String                     @db.Uuid
-  providerEventId     String?                    @db.Text
-  eventType           String                     @db.Text
-  payload             Json
-  status              WhatsAppWebhookEventStatus @default(PENDING)
-  attemptCount        Int                        @default(0)
-  lastError           String?                    @db.Text
-  nextAttemptAt       DateTime?                  @db.Timestamptz(6)
-  processingStartedAt DateTime?                  @db.Timestamptz(6)
-  processedAt         DateTime?                  @db.Timestamptz(6)
-  createdAt           DateTime                   @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime                   @updatedAt @db.Timestamptz(6)
-
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@unique([configId, providerEventId])
-  @@index([status, nextAttemptAt, createdAt], map: "whatsapp_webhook_events_retry_idx")
-  @@index([teamId])
-  @@index([status, createdAt], map: "whatsapp_webhook_events_status_created_at_idx")
-  @@map("whatsapp_webhook_events")
-}
-
-model WhatsAppAuditEvent {
-  id             String   @id @default(uuid()) @db.Uuid
-  teamId         String   @db.Uuid
-  conversationId String?  @db.Uuid
-  actorProfileId String?  @db.Uuid
-  action         String   @db.Text
-  metadata       Json     @default("{}")
-  createdAt      DateTime @default(now()) @db.Timestamptz(6)
-
-  team         Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
-  actorProfile Profile?              @relation("WhatsAppAuditActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
-
-  @@index([teamId, createdAt(sort: Desc)])
-  @@index([conversationId])
-  @@index([actorProfileId])
-  @@map("whatsapp_audit_events")
-}
-
-model WhatsAppUsageEvent {
-  id                  String                    @id @default(uuid()) @db.Uuid
-  teamId              String                    @db.Uuid
-  configId            String                    @db.Uuid
-  conversationId      String?                   @db.Uuid
-  messageId           String?                   @db.Uuid
-  providerMessageId   String?                   @db.Text
-  periodKey           String                    @db.Text
-  provider            WhatsAppProvider          @default(EVOLUTION)
-  eventType           WhatsAppUsageEventType
-  direction           WhatsAppMessageDirection?
-  billable            Boolean                   @default(false)
-  countedTowardsQuota Boolean                   @default(true)
-  quantity            Int                       @default(1)
-  rawPayload          Json?
-  createdAt           DateTime                  @default(now()) @db.Timestamptz(6)
-
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, providerMessageId, eventType])
-  @@index([teamId, periodKey])
-  @@index([configId, periodKey])
-  @@index([teamId, eventType, createdAt(sort: Desc)])
-  @@map("whatsapp_usage_events")
-}
-
-model WhatsAppSendRateLimitWindow {
-  teamId      String   @db.Uuid
-  windowStart DateTime @db.Timestamptz(6)
-  count       Int      @default(0)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@id([teamId, windowStart])
-  @@map("whatsapp_send_rate_limit_windows")
-}
-
 /// Rate limit atômico de billing (S2, lib/billing/billing-rate-limit.ts) —
 /// chave livre (IP, profileId, backofficeUserId), sem FK.
 model BillingRateLimitWindow {
@@ -6411,78 +5769,6 @@ model InboundWebhookRateLimitWindow {
   @@id([key, windowStart])
   @@index([windowStart])
   @@map("webhooks_inbound_rate_limit_windows")
-}
-
-model WhatsAppAutoResponseRule {
-  id               String                        @id @default(uuid()) @db.Uuid
-  configId         String                        @db.Uuid
-  type             WhatsAppAutoResponseRuleType
-  replyMessage     String                        @db.Text
-  triggerKeywords  String[]                      @default([])
-  matchMode        WhatsAppAutoResponseMatchMode @default(CONTAINS)
-  offHoursSchedule Json?
-  isActive         Boolean                       @default(false)
-  priority         Int                           @default(0)
-  createdAt        DateTime                      @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime                      @updatedAt @db.Timestamptz(6)
-
-  config   TeamWhatsAppConfig        @relation(fields: [configId], references: [id], onDelete: Cascade)
-  messages WhatsAppMessage[]
-  logs     WhatsAppAutoResponseLog[]
-
-  @@index([configId, type, isActive])
-  @@map("whatsapp_auto_response_rules")
-}
-
-model WhatsAppAutoResponseLog {
-  id                String                       @id @default(uuid()) @db.Uuid
-  conversationId    String                       @db.Uuid
-  ruleId            String?                      @db.Uuid
-  ruleType          WhatsAppAutoResponseRuleType
-  inboundMessageId  String?                      @db.Uuid
-  outboundMessageId String?                      @db.Uuid
-  triggerText       String?                      @db.Text
-  sentText          String                       @db.Text
-  createdAt         DateTime                     @default(now()) @db.Timestamptz(6)
-
-  conversation WhatsAppConversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  rule         WhatsAppAutoResponseRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
-
-  @@unique([conversationId, ruleType, inboundMessageId], map: "whatsapp_auto_response_logs_conv_rule_inbound_key")
-  @@index([conversationId, ruleType, createdAt])
-  @@index([ruleId])
-  @@map("whatsapp_auto_response_logs")
-}
-
-model WhatsAppConversationTag {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  name      String   @db.Text
-  color     String   @db.Text
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
-
-  team        Team                                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  assignments WhatsAppConversationTagAssignment[]
-
-  @@unique([teamId, name])
-  @@index([teamId, sortOrder])
-  @@map("whatsapp_conversation_tags")
-}
-
-model WhatsAppConversationTagAssignment {
-  id             String   @id @default(uuid()) @db.Uuid
-  conversationId String   @db.Uuid
-  tagId          String   @db.Uuid
-  createdAt      DateTime @default(now()) @db.Timestamptz(6)
-
-  conversation WhatsAppConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  tag          WhatsAppConversationTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
-
-  @@unique([conversationId, tagId])
-  @@index([tagId])
-  @@map("whatsapp_conversation_tag_assignments")
 }
 
 // ==============================
@@ -8406,4 +7692,139 @@ model BackofficeEventNotifierDelivery {
   @@index([status, nextAttemptAt], map: "backoffice_event_notifier_deliveries_status_next_idx")
   @@index([eventKey, createdAt(sort: Desc)], map: "backoffice_event_notifier_deliveries_event_created_idx")
   @@map("backoffice_event_notifier_deliveries")
+}
+
+// ==============================
+// WHATSAPP STUDIO (D-API)
+// ==============================
+
+enum WhatsAppStudioConnectionStatus {
+  disconnected
+  connecting
+  connected
+  logged_out
+  qrcode_timeout
+
+  @@map("whatsapp_studio_connection_status")
+}
+
+enum WhatsAppStudioMessageDirection {
+  inbound
+  outbound
+
+  @@map("whatsapp_studio_message_direction")
+}
+
+enum WhatsAppStudioMessageType {
+  text
+  image
+  audio
+  video
+  document
+
+  @@map("whatsapp_studio_message_type")
+}
+
+enum WhatsAppStudioMessageStatus {
+  pending
+  sent
+  delivered
+  read
+  failed
+
+  @@map("whatsapp_studio_message_status")
+}
+
+model TeamWhatsAppConnection {
+  id                 String                         @id @default(uuid()) @db.Uuid
+  teamId             String                         @unique @db.Uuid
+  sessionId          String                         @unique @db.Text
+  webhookToken       String                         @unique @db.Text
+  status             WhatsAppStudioConnectionStatus @default(disconnected)
+  isEnabled          Boolean                        @default(true)
+  phoneNumber        String?                        @db.Text
+  displayName        String?                        @db.Text
+  qrCode             String?                        @db.Text
+  qrCodeImage        String?                        @db.Text
+  connectedAt        DateTime?                      @db.Timestamptz(6)
+  disconnectedReason String?                        @db.Text
+  createdByProfileId String                         @db.Uuid
+  createdAt          DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                       @updatedAt @db.Timestamptz(6)
+
+  team          Team                         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  conversations WhatsAppStudioConversation[]
+
+  @@map("team_whatsapp_connections")
+}
+
+model WhatsAppStudioConversation {
+  id                 String    @id @default(uuid()) @db.Uuid
+  teamId             String    @db.Uuid
+  connectionId       String    @db.Uuid
+  leadId             String?   @db.Uuid
+  sdrProfileId       String?   @db.Uuid
+  closerProfileId    String?   @db.Uuid
+  contactPhone       String    @db.Text
+  contactJid         String?   @db.Text
+  contactName        String?   @db.Text
+  contactAvatarUrl   String?   @db.Text
+  lastMessagePreview String?   @db.Text
+  lastMessageAt      DateTime? @db.Timestamptz(6)
+  unreadCount        Int       @default(0)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  team       Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  connection TeamWhatsAppConnection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  lead       Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  sdr        Profile?                @relation("WhatsAppStudioSdr", fields: [sdrProfileId], references: [id], onDelete: SetNull)
+  closer     Profile?                @relation("WhatsAppStudioCloser", fields: [closerProfileId], references: [id], onDelete: SetNull)
+  messages   WhatsAppStudioMessage[]
+
+  @@unique([teamId, contactPhone])
+  @@index([teamId, leadId])
+  @@index([teamId, sdrProfileId])
+  @@index([teamId, closerProfileId])
+  @@index([teamId, lastMessageAt(sort: Desc)])
+  @@map("whatsapp_studio_conversations")
+}
+
+model WhatsAppStudioMessage {
+  id                String                         @id @default(uuid()) @db.Uuid
+  conversationId    String                         @db.Uuid
+  teamId            String                         @db.Uuid
+  externalMessageId String?                        @db.Text
+  direction         WhatsAppStudioMessageDirection
+  type              WhatsAppStudioMessageType      @default(text)
+  content           String?                        @db.Text
+  mediaUrl          String?                        @db.Text
+  mediaMimeType     String?                        @db.Text
+  mediaFileName     String?                        @db.Text
+  status            WhatsAppStudioMessageStatus    @default(sent)
+  sentByProfileId   String?                        @db.Uuid
+  timestamp         DateTime                       @db.Timestamptz(6)
+  createdAt         DateTime                       @default(now()) @db.Timestamptz(6)
+
+  conversation WhatsAppStudioConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sentBy       Profile?                   @relation("WhatsAppStudioSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, externalMessageId])
+  @@index([conversationId, timestamp(sort: Asc)])
+  @@map("whatsapp_studio_messages")
+}
+
+model BackofficeWhatsAppStudioConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  key                String   @unique @default("default") @db.Text
+  apiKey             String?  @db.Text
+  baseUrl            String   @default("https://api.d-api.cloud") @db.Text
+  webhookSecret      String?  @db.Text
+  webhookSecretPrevious String? @db.Text
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("backoffice_whatsapp_studio_configs")
 }

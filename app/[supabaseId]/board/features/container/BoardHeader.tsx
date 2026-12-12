@@ -259,7 +259,7 @@ export default function BoardHeader({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <ScrollText className="size-6" />
           <div>
@@ -271,7 +271,7 @@ export default function BoardHeader({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {viewModeToggle}
           <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
             <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">

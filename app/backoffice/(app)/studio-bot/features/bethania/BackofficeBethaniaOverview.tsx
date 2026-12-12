@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CircleOff, Clock3, Copy, KeyRound, Link2, MessageSquare, Radio, ScrollText, Server, ServerCog, ShieldCheck, Webhook, XCircle } from "lucide-react"
+import { Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CircleOff, Clock3, KeyRound, Link2, MessageSquare, Radio, ScrollText, Server, ServerCog, ShieldCheck, Webhook, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -34,7 +35,6 @@ const STUDIO_BOT_LINKS = [
 export function BackofficeBethaniaOverview() {
   const { overview, events, logs, selectedEventType, logsPage, logsPageSize, logsTotal, isLoading, isSaving, isVerifying, error, generatedSenderSecret, setSelectedEventType, setLogsPage, togglePause, setSenderUrl, generateSenderSecret, verifySenderHealth } = useBackofficeBethania()
   const [webhookUrl, setWebhookUrl] = useState("")
-  const [copiedSecret, setCopiedSecret] = useState(false)
   const [isRotationDialogOpen, setIsRotationDialogOpen] = useState(false)
   useEffect(() => setWebhookUrl(overview?.sender.webhookUrl ?? ""), [overview?.sender.webhookUrl])
   const selectedEvent = events.find((event) => event.eventType === selectedEventType)
@@ -46,7 +46,6 @@ export function BackofficeBethaniaOverview() {
       setIsRotationDialogOpen(true)
       return
     }
-    setCopiedSecret(false)
     void generateSenderSecret(false).catch(() => undefined)
   }
 
@@ -157,19 +156,10 @@ export function BackofficeBethaniaOverview() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="break-all rounded bg-background px-2 py-1 text-xs">{generatedSenderSecret}</code>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(generatedSenderSecret)
-                      setCopiedSecret(true)
-                    }}
-                  >
-                    <Copy className="size-4" data-icon="inline-start" />
-                    {copiedSecret ? "Copiada" : "Copiar chave"}
-                  </Button>
+                  <ButtonCopy
+                    label="Copiar chave"
+                    onCopy={() => navigator.clipboard.writeText(generatedSenderSecret)}
+                  />
                 </div>
               </div>
             ) : null}
@@ -279,7 +269,6 @@ export function BackofficeBethaniaOverview() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => {
-              setCopiedSecret(false)
               void generateSenderSecret(true).catch(() => undefined)
             }}>
               Invalidar e gerar nova chave

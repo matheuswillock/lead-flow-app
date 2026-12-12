@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
-import { Copy, Link2, Loader2, Ban, FilePlus } from "lucide-react"
+import { Link2, Loader2, Ban, FilePlus } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -190,15 +191,7 @@ export function ContractVersionsSheet({
                           {generatedLink && (
                             <div className="flex gap-2">
                               <Input value={generatedLink} readOnly className="text-xs" />
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="outline"
-                                onClick={() => copyLink(generatedLink)}
-                              >
-                                <Copy data-icon="inline-start" />
-                                <span className="sr-only">Copiar link</span>
-                              </Button>
+                              <ButtonCopy label="Copiar link" onCopy={() => copyLink(generatedLink)} />
                             </div>
                           )}
 
