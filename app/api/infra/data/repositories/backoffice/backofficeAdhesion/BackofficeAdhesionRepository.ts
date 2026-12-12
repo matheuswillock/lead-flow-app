@@ -374,14 +374,16 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
         where: { adhesionId: id, status: { in: ["confirmed", "completed", "review"] } },
       })
       if (settled > 0) return null
-      // Cobranças em aberto deixam de valer com o novo valor.
+      // Cobranças em aberto ou que falharam deixam de valer com o novo valor: uma confirmação tardia
+      // de qualquer uma delas cai em revisão manual em vez de ativar com o valor antigo.
       await tx.backofficeAdhesionPayment.updateMany({
-        where: { adhesionId: id, status: "pending" },
+        where: { adhesionId: id, status: { in: ["pending", "failed"] } },
         data: { status: "superseded", failureReason: "superseded_by_adhesion_change" },
       })
       return tx.backofficeAdhesion.update({
         where: { id },
-        data: buildAdhesionUpdateData(data),
+        // A cotação gravada era do valor antigo: sem ela nenhum pagamento anterior casa com a adesão.
+        data: { ...buildAdhesionUpdateData(data), quoteSnapshot: Prisma.DbNull, quoteHash: null },
         include: backofficeAdhesionInclude,
       })
     })

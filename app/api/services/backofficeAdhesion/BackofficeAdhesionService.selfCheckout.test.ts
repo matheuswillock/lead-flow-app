@@ -488,6 +488,17 @@ describe("BackofficeAdhesionService.updatePublicExtras", () => {
     expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
   })
 
+  it("não reprecifica adesão com condição negociada (cupom, desconto ou valor fechado)", async () => {
+    const h = makeHarness()
+    const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
+
+    for (const negotiated of [{ couponId: "cp-1" }, { discountPercent: "10" }, { negotiatedTotalAmount: "5500" }]) {
+      h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1", ...negotiated }))
+      await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    }
+    expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
+  })
+
   it("se o pagamento foi iniciado entre a leitura e a gravação, a gravação protegida recusa e nada muda", async () => {
     const h = makeHarness()
     h.repo.findById.mockResolvedValue(operatorAdhesion())

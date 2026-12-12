@@ -505,6 +505,15 @@ function readAdhesionCouponRule(adhesion: {
 
 const PUBLIC_EXTRAS_MAX = 50
 
+/** Condição comercial negociada (cupom, desconto, valor fechado): o lead não reprecifica por cima dela. */
+function hasNegotiatedTerms(adhesion: {
+  couponId?: string | null
+  discountPercent?: unknown
+  negotiatedTotalAmount?: unknown
+}): boolean {
+  return Boolean(adhesion.couponId) || adhesion.discountPercent != null || adhesion.negotiatedTotalAmount != null
+}
+
 /** Auto-checkout público: adicionais em valor único e adesão sem operador. O cadastro do backoffice tem operador. */
 function isSelfCheckoutAdhesion(adhesion: {
   extrasTotalAmount?: unknown
@@ -656,6 +665,7 @@ function mapPublicAdhesion(
     canEditExtras:
       adhesion.status === "pending" &&
       !isSelfCheckoutAdhesion(adhesion) &&
+      !hasNegotiatedTerms(adhesion) &&
       adhesion.billingType !== "EXTERNAL" &&
       (context.extraUserMonthlyPrice != null || context.extraTeamMonthlyPrice != null),
     extraTeams: adhesion.extraTeams ?? 0,
@@ -1706,6 +1716,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     if (
       existing.status !== "pending" ||
       isSelfCheckoutAdhesion(existing) ||
+      hasNegotiatedTerms(existing) ||
       existing.billingType === "EXTERNAL" ||
       ledgerHasPaid
     ) {
