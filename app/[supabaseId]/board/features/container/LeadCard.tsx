@@ -26,6 +26,7 @@ import {
 } from "@/lib/lead-meeting";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
+import { getInitials } from "@/lib/initials"
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -409,13 +410,7 @@ function LeadCardComponent({
                 <Avatar className="size-6">
                     <AvatarImage src={lead?.assignee?.avatarUrl || ""} alt={`@${lead?.assignee?.fullName || ""}`} />
                     <AvatarFallback>
-                        {lead?.assignee?.fullName
-                            ? lead.assignee.fullName
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")
-                                .toUpperCase()
-                            : "LF"}
+                        {getInitials(lead?.assignee?.fullName)}
                     </AvatarFallback>
                 </Avatar>
             </CardFooter>

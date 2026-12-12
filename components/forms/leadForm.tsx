@@ -15,6 +15,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { getInitials } from "@/lib/initials";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
 import { AttachmentList } from "../ui/attachment-list";
@@ -1163,7 +1164,7 @@ export function LeadForm({
                                                                 src={selectedUser.avatarImageUrl || undefined}
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {selectedUser.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(selectedUser.name)}
                                                             </AvatarFallback>
                                                         </Avatar>
                                                         <span className="truncate">{selectedUser.name}</span>
@@ -1180,7 +1181,7 @@ export function LeadForm({
                                                                 src={user.avatarImageUrl || undefined} 
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(user.name)}
                                                             </AvatarFallback>
                                                         </Avatar>
                                                         <span>{user.name}</span>
