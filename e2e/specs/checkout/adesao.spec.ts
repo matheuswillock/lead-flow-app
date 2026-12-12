@@ -270,7 +270,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
     await page.goto(`/adesao/${TOKEN}`)
 
     await expect(page.getByRole("heading", { name: "Contrate o Corretor Studio" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Seus dados", level: 2 })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Forma de pagamento" })).toBeVisible()
     await expect(page.getByText("Cartão de crédito")).toHaveCount(0)
     await expect(page.getByText("CEP")).toHaveCount(0)
@@ -312,15 +312,15 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
     await name.fill("")
     await page.getByRole("button", { name: "Continuar" }).click()
     await expect(page.getByText("Informe o nome completo.")).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Seus dados", level: 2 })).toBeVisible()
 
     await name.fill("Maria Souza")
     await page.getByRole("button", { name: "Continuar" }).click()
-    await expect(page.getByRole("heading", { name: "Endereço de cobrança" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Endereço de cobrança", level: 2 })).toBeVisible()
     await expect(page.getByLabel(/CEP/)).toBeVisible()
 
     await page.getByRole("button", { name: "Voltar" }).click()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Seus dados", level: 2 })).toBeVisible()
     await expect(name).toHaveValue("Maria Souza")
   })
 })
