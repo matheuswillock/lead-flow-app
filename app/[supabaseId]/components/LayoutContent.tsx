@@ -20,6 +20,7 @@ import { ReadOnlyAccessBanner } from "./ReadOnlyAccessBanner";
 import { FeatureBlockedPanel } from "./FeatureBlockedPanel";
 import { canOfferPaymentFromBlockedFeature, resolveGraceBanner } from "./accountAccessRecovery";
 import { GraceAccessBanner } from "./GraceAccessBanner";
+import { BillingAlertDialog } from "./BillingAlertDialog";
 import { shouldContainLayoutContent } from "@/lib/layout/layout-content-overflow";
 
 
@@ -165,6 +166,7 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
           <ReadOnlyAccessBanner supabaseId={supabaseId} isBillingOwner={isTeamMaster} />
         ) : null}
         {graceBanner ? <GraceAccessBanner supabaseId={supabaseId} {...graceBanner} /> : null}
+        {graceBanner ? <BillingAlertDialog supabaseId={supabaseId} {...graceBanner} /> : null}
         <WhatsNewModal supabaseId={supabaseId} enabled={canShowWhatsNewModal && !isReadOnlyAccess} />
 
         <CampaignDispatchIndicator />
