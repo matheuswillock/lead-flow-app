@@ -43,6 +43,8 @@ import { ProportionalChargeError } from "@/app/api/services/billing/proportional
 import { backofficeIncrementalBillingCoordinator } from "./BackofficeIncrementalBillingCoordinator"
 import { backofficeBannedUsersRepository } from "../../infra/data/repositories/backoffice/BannedUsersRepository/BackofficeBannedUsersRepository"
 import { pendingActionRepository } from "@/app/api/infra/data/repositories/pendingAction/PendingActionRepository"
+import { billingGracePaymentRepository } from "@/app/api/infra/data/repositories/billingGracePayment/BillingGracePaymentRepository"
+import { buildMasterAcceptances } from "./masterAcceptances"
 import { BackofficeAdhesionRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/BackofficeAdhesionRepository"
 import type { BackofficeAdhesionInvoiceSource } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/IBackofficeAdhesionRepository"
 import {
@@ -1294,6 +1296,25 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     } catch (error) {
       console.error("[BackofficePlatformUsersUseCase][listMasterUserPendingActions]", error)
       return new Output(false, [], ["Erro ao carregar ações pendentes do cliente"], null)
+    }
+  }
+
+  async listMasterUserAcceptances(masterProfileId: string): Promise<Output> {
+    try {
+      const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
+      if (!master) {
+        return new Output(false, [], ["Usuário master não encontrado"], null)
+      }
+
+      const [renewals, pendingActions] = await Promise.all([
+        billingGracePaymentRepository.listTermsAcceptancesByAccountId(masterProfileId),
+        pendingActionRepository.listTermsAcceptancesByMasterId(masterProfileId),
+      ])
+      const items = buildMasterAcceptances(renewals, pendingActions)
+      return new Output(true, [], [], { items, totalItems: items.length })
+    } catch (error) {
+      console.error("[BackofficePlatformUsersUseCase][listMasterUserAcceptances]", error)
+      return new Output(false, [], ["Erro ao carregar aceites do cliente"], null)
     }
   }
 

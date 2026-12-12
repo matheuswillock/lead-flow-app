@@ -15,10 +15,11 @@ function makeHarness(
   const findAdhesionPayment = mock(async (_id: string) =>
     "adhesionPayment" in overrides ? overrides.adhesionPayment : { id: "pay-1", adhesionId: "adh-1" },
   )
-  const graceOwner = { accountId: "account-1", provider: "ROUTED_KEY" }
+  const graceOwner = { accountId: "account-1", provider: "ROUTED_KEY", amountCents: 95880 }
   const graseFind = mock(async (_id: string) => ({ id: "grace-1", ...graceOwner, ...(overrides.gracePayment ?? { status: "pending" }) }))
   const markConfirmed = mock(async (_input: unknown) => ({ id: "grace-1", status: "confirmed", ...graceOwner }))
   const completeAndRestoreAccess = mock(async (_id: string) => ({ id: "grace-1", status: "completed", ...graceOwner }))
+  const notifyPaid = mock(async (_payment: unknown) => undefined)
   const cutOver = mock(async (_profileId: string, _provider: string) => undefined)
   const expectedAmountInCents = mock(async (_id: string) =>
     "expectedAmountInCents" in overrides ? overrides.expectedAmountInCents ?? null : 29990,
@@ -32,6 +33,7 @@ function makeHarness(
     adhesions: { markPaidFromProvider },
     gracePayments: { findById: graseFind, markConfirmed, completeAndRestoreAccess } as never,
     legacyAsaasCutover: { cutOver },
+    renewalNotifier: { notifyPaid },
     pendingActions: { expectedAmountInCents, applyById },
     backofficePayments: {
       expectedAmountInCents: mock(async () => null),
@@ -39,7 +41,7 @@ function makeHarness(
       markPaid: mock(async () => undefined),
     },
   })
-  return { service, markPaidFromProvider, markConfirmed, completeAndRestoreAccess, cutOver, graseFind, expectedAmountInCents, applyById }
+  return { service, notifyPaid, markPaidFromProvider, markConfirmed, completeAndRestoreAccess, cutOver, graseFind, expectedAmountInCents, applyById }
 }
 
 describe("PaymentOwnerSettlementService — PENDING_ACTION_ADDON", () => {
@@ -162,5 +164,32 @@ describe("PaymentOwnerSettlementService", () => {
     expect(
       await service.settleConfirmed({ ownerType: "PLATFORM_PURCHASE", ownerId: "p", externalId: "e", amountInCents: null, paidAt: PAID_AT }),
     ).toBe("unsupported")
+  })
+})
+
+describe("PaymentOwnerSettlementService — notificação de venda da regularização", () => {
+  const event = { ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT }
+
+  it("avisa a central de vendas quando a regularização é paga", async () => {
+    const { service, notifyPaid } = makeHarness()
+
+    await service.settleConfirmed(event)
+
+    expect(notifyPaid).toHaveBeenCalledWith({
+      id: "grace-1",
+      accountId: "account-1",
+      providerExternalId: "pix_2",
+      amountCents: 95880,
+      provider: "ROUTED_KEY",
+      confirmedAt: PAID_AT,
+    })
+  })
+
+  it("não reavisa na reentrega de um pagamento já concluído", async () => {
+    const { service, notifyPaid } = makeHarness({ gracePayment: { status: "completed" } })
+
+    await service.settleConfirmed(event)
+
+    expect(notifyPaid).not.toHaveBeenCalled()
   })
 })
