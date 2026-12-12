@@ -135,6 +135,8 @@ function makeRepositoryMock(
     upsertBackofficeDapiConfig: mock(async () => ({
       apiKey: null,
       baseUrl: "https://api.d-api.cloud",
+      webhookSecret: null,
+      webhookSecretPrevious: null,
       updatedAt: null,
     })),
     findActiveWhatsAppAddonProduct: mock(async () => null),

@@ -1,14 +1,24 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 
+export interface StoredDApiWebhookSecrets {
+  webhookSecret?: string | null
+  webhookSecretPrevious?: string | null
+}
+
 /**
- * Segredos HMAC aceitos nos webhooks da D-API. O atual vem primeiro; o anterior só existe
+ * Segredos HMAC aceitos nos webhooks da D-API. O configurado no Backoffice vale por campo;
+ * a variável de ambiente é só o fallback. O atual vem primeiro; o anterior só existe
  * durante a rotação (a D-API invalida o antigo ao gerar um novo, então aceitamos os dois
  * até todos os envios em voo terminarem).
  */
 export function resolveDApiWebhookSecrets(
+  stored: StoredDApiWebhookSecrets | null,
   env: Record<string, string | undefined> = process.env,
 ): string[] {
-  return [env.DAPI_WEBHOOK_SECRET, env.DAPI_WEBHOOK_SECRET_PREVIOUS]
+  return [
+    stored?.webhookSecret?.trim() || env.DAPI_WEBHOOK_SECRET,
+    stored?.webhookSecretPrevious?.trim() || env.DAPI_WEBHOOK_SECRET_PREVIOUS,
+  ]
     .map((value) => value?.trim() ?? "")
     .filter((value) => value.length > 0)
 }
@@ -27,7 +37,7 @@ function matchesSignature(rawBody: string, signatureHex: string, secret: string)
 export function isValidDApiWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,
-  secrets: string[] = resolveDApiWebhookSecrets(),
+  secrets: string[],
 ): boolean {
   if (secrets.length === 0) return true
   if (!signatureHeader) return false

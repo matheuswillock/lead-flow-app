@@ -1,5 +1,8 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
-import type { BackofficeDapiConfig } from "../context/BackofficeWhatsAppStudioTypes"
+import type {
+  BackofficeDapiConfig,
+  SaveBackofficeDapiConfigInput,
+} from "../context/BackofficeWhatsAppStudioTypes"
 import type { IBackofficeWhatsAppStudioService } from "./IBackofficeWhatsAppStudioService"
 
 type OutputEnvelope<T> = {
@@ -21,7 +24,7 @@ export class BackofficeWhatsAppStudioService implements IBackofficeWhatsAppStudi
     return payload.result
   }
 
-  async saveConfig(input: { apiKey?: string; baseUrl: string }): Promise<BackofficeDapiConfig> {
+  async saveConfig(input: SaveBackofficeDapiConfigInput): Promise<BackofficeDapiConfig> {
     const response = await fetch(`${API_CLIENT_BASE}/backoffice/whatsapp-studio/config`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

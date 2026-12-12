@@ -48,7 +48,7 @@
 - Resultado verde do E2E (shard 3/4) e do Quality Gate no CI do PR #1525.
 - Inspeção visual das telas com `impeccable` e `browser-harness` (não executada).
 - Validação com a D-API real (número de teste): payloads de `messages.sent` e `message.*`, arquivamento de mídia pela fila e assinatura HMAC com o segredo da conta.
-- Ligar `DAPI_WEBHOOK_SECRET` no ambiente antes de ativar a assinatura no painel da D-API.
+- Aplicar a migration `20261212002017_whatsapp-studio-webhook-secret` (só pelo pipeline pós-merge) e, então, salvar o segredo em Backoffice > WhatsApp Studio antes de ativar a assinatura no painel da D-API.
 
 ## Gates raiz
 
@@ -88,3 +88,7 @@
 - **2026-12-10 — HMAC do webhook e sincronização dos docs:**
   - Implementada a validação de `X-DAPI-Signature` na rota do webhook (`lib/whatsapp-studio/webhook-signature.ts`, `DAPI_WEBHOOK_SECRET` e `DAPI_WEBHOOK_SECRET_PREVIOUS` em `lib/env/validation.ts`), com testes. Desligada enquanto a variável não estiver definida.
   - `README.md`, `spec-frontend.md` e a tabela de testes do `spec-backend.md` sincronizados com o código; decisões R13 (polling), R14 (executor desativado) e R15 (grupos fora de escopo) registradas.
+
+- **2026-12-11 — Segredo do webhook configurável pelo Backoffice e seed:**
+  - O segredo HMAC (`whsec_...`) e o anterior (rotação) passam a ser salvos em `backoffice_whatsapp_studio_configs` (`webhookSecret`, `webhookSecretPrevious`), editáveis em Backoffice > WhatsApp Studio. Valem por campo; `DAPI_WEBHOOK_SECRET(_PREVIOUS)` ficam só como fallback. Gravar um segredo novo move o atual para "anterior"; "Encerrar rotação" limpa o anterior. Falha ao ler o banco responde 500 (a D-API retenta) em vez de desligar a validação.
+  - Seed do backoffice sem a feature legada `whatsapp-auto-responses` e com a descrição do produto citando a D-API. Linhas já existentes no banco não são removidas pelo seed.

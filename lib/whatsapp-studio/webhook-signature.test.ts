@@ -31,10 +31,23 @@ describe("isValidDApiWebhookSignature", () => {
 })
 
 describe("resolveDApiWebhookSecrets", () => {
-  it("lê atual e anterior, ignorando vazios", () => {
+  it("lê atual e anterior do ambiente, ignorando vazios", () => {
     expect(
-      resolveDApiWebhookSecrets({ DAPI_WEBHOOK_SECRET: " whsec_a ", DAPI_WEBHOOK_SECRET_PREVIOUS: "  " }),
+      resolveDApiWebhookSecrets(null, {
+        DAPI_WEBHOOK_SECRET: " whsec_a ",
+        DAPI_WEBHOOK_SECRET_PREVIOUS: "  ",
+      }),
     ).toEqual(["whsec_a"])
-    expect(resolveDApiWebhookSecrets({})).toEqual([])
+    expect(resolveDApiWebhookSecrets(null, {})).toEqual([])
+  })
+
+  it("o Backoffice vale por campo e o ambiente cobre o que faltar", () => {
+    const env = { DAPI_WEBHOOK_SECRET: "whsec_env", DAPI_WEBHOOK_SECRET_PREVIOUS: "whsec_env_old" }
+    expect(
+      resolveDApiWebhookSecrets({ webhookSecret: " whsec_db ", webhookSecretPrevious: null }, env),
+    ).toEqual(["whsec_db", "whsec_env_old"])
+    expect(
+      resolveDApiWebhookSecrets({ webhookSecret: "whsec_db", webhookSecretPrevious: "whsec_db_old" }, env),
+    ).toEqual(["whsec_db", "whsec_db_old"])
   })
 })

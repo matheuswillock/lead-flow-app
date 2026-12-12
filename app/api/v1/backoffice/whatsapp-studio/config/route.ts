@@ -8,6 +8,8 @@ import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-i
 const updateSchema = z.object({
   apiKey: z.string().optional(),
   baseUrl: z.string().url("URL base inválida").optional(),
+  webhookSecret: z.string().optional(),
+  clearPreviousWebhookSecret: z.boolean().optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -44,6 +46,8 @@ export async function PUT(request: NextRequest) {
     const output = await backofficeWhatsAppStudioConfigUseCase.updateConfig({
       apiKey: parsed.data.apiKey,
       baseUrl: parsed.data.baseUrl,
+      webhookSecret: parsed.data.webhookSecret,
+      clearPreviousWebhookSecret: parsed.data.clearPreviousWebhookSecret,
       actorProfileId: auth.access.profileId,
     })
 

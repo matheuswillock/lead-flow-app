@@ -1,25 +1,60 @@
 import { describe, expect, it } from "bun:test"
+import type { BackofficeDapiConfigRecord } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { BackofficeWhatsAppStudioConfigUseCase } from "./BackofficeWhatsAppStudioConfigUseCase"
+
+type TestEnv = {
+  apiKey: string | null
+  baseUrl: string | null
+  webhookSecret: string | null
+  webhookSecretPrevious: string | null
+}
+
+const NO_ENV: TestEnv = { apiKey: null, baseUrl: null, webhookSecret: null, webhookSecretPrevious: null }
+
+function record(overrides: Partial<BackofficeDapiConfigRecord> = {}): BackofficeDapiConfigRecord {
+  return {
+    apiKey: null,
+    baseUrl: "https://api.d-api.cloud",
+    webhookSecret: null,
+    webhookSecretPrevious: null,
+    updatedAt: new Date("2026-12-09T12:00:00Z"),
+    ...overrides,
+  }
+}
+
+function buildUseCase(options: {
+  stored?: BackofficeDapiConfigRecord | null
+  env?: Partial<TestEnv>
+  onUpsert?: (input: Record<string, unknown>) => void
+}) {
+  const stored = options.stored === undefined ? null : options.stored
+  return new BackofficeWhatsAppStudioConfigUseCase(
+    {
+      getBackofficeDapiConfig: async () => stored,
+      upsertBackofficeDapiConfig: async (input) => {
+        options.onUpsert?.(input)
+        return record({
+          apiKey: input.apiKey ?? stored?.apiKey ?? null,
+          baseUrl: input.baseUrl,
+          webhookSecret: input.webhookSecret ?? stored?.webhookSecret ?? null,
+          webhookSecretPrevious:
+            input.webhookSecretPrevious !== undefined
+              ? input.webhookSecretPrevious
+              : (stored?.webhookSecretPrevious ?? null),
+          updatedAt: new Date("2026-12-09T13:00:00Z"),
+        })
+      },
+    },
+    () => ({ ...NO_ENV, ...options.env }),
+  )
+}
 
 describe("BackofficeWhatsAppStudioConfigUseCase", () => {
   it("masks database apiKey and reports source=database", async () => {
-    const useCase = new BackofficeWhatsAppStudioConfigUseCase(
-      {
-        getBackofficeDapiConfig: async () => ({
-          apiKey: "dapi_super_secret_token_9876",
-          baseUrl: "https://api.d-api.cloud",
-          updatedAt: new Date("2026-12-09T12:00:00Z"),
-        }),
-        upsertBackofficeDapiConfig: async () => ({
-          apiKey: "dapi_super_secret_token_9876",
-          baseUrl: "https://api.d-api.cloud",
-          updatedAt: new Date("2026-12-09T12:00:00Z"),
-        }),
-      },
-      () => ({ apiKey: null, baseUrl: null }),
-    )
+    const output = await buildUseCase({
+      stored: record({ apiKey: "dapi_super_secret_token_9876" }),
+    }).getConfig()
 
-    const output = await useCase.getConfig()
     expect(output.isValid).toBe(true)
     const dto = output.result as Record<string, unknown>
     expect(dto.hasApiKey).toBe(true)
@@ -29,19 +64,7 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
   })
 
   it("falls back to env when database has no key", async () => {
-    const useCase = new BackofficeWhatsAppStudioConfigUseCase(
-      {
-        getBackofficeDapiConfig: async () => null,
-        upsertBackofficeDapiConfig: async () => ({
-          apiKey: null,
-          baseUrl: "https://api.d-api.cloud",
-          updatedAt: null,
-        }),
-      },
-      () => ({ apiKey: "env_token_abcd1234", baseUrl: null }),
-    )
-
-    const output = await useCase.getConfig()
+    const output = await buildUseCase({ env: { apiKey: "env_token_abcd1234" } }).getConfig()
     const dto = output.result as Record<string, unknown>
     expect(dto.hasApiKey).toBe(true)
     expect(dto.source).toBe("env")
@@ -49,32 +72,116 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
   })
 
   it("saves new token and normalized baseUrl via updateConfig", async () => {
-    let savedKey: string | null | undefined
-    let savedBase = ""
-    const useCase = new BackofficeWhatsAppStudioConfigUseCase(
-      {
-        getBackofficeDapiConfig: async () => null,
-        upsertBackofficeDapiConfig: async (input) => {
-          savedKey = input.apiKey
-          savedBase = input.baseUrl
-          return {
-            apiKey: input.apiKey ?? null,
-            baseUrl: input.baseUrl,
-            updatedAt: new Date("2026-12-09T13:00:00Z"),
-          }
-        },
-      },
-      () => ({ apiKey: null, baseUrl: null }),
-    )
-
-    const output = await useCase.updateConfig({
+    let upserted: Record<string, unknown> = {}
+    const output = await buildUseCase({ onUpsert: (input) => (upserted = input) }).updateConfig({
       apiKey: "dapi_new_key_4321",
       baseUrl: "https://api.d-api.cloud/",
       actorProfileId: "bo-1",
     })
 
     expect(output.isValid).toBe(true)
-    expect(savedKey).toBe("dapi_new_key_4321")
-    expect(savedBase).toBe("https://api.d-api.cloud")
+    expect(upserted.apiKey).toBe("dapi_new_key_4321")
+    expect(upserted.baseUrl).toBe("https://api.d-api.cloud")
+    expect("webhookSecret" in upserted).toBe(false)
+  })
+
+  describe("webhook secret", () => {
+    it("masks the stored secret and never returns it", async () => {
+      const output = await buildUseCase({
+        stored: record({ webhookSecret: "whsec_supersecretvalue_wxyz" }),
+      }).getConfig()
+      const dto = output.result as Record<string, unknown>
+      expect(dto.hasWebhookSecret).toBe(true)
+      expect(dto.webhookSecretSource).toBe("database")
+      expect(dto.maskedWebhookSecret).toBe("whse••••wxyz")
+      expect(JSON.stringify(dto)).not.toContain("supersecretvalue")
+    })
+
+    it("reports env as the source when only the variable is set", async () => {
+      const output = await buildUseCase({ env: { webhookSecret: "whsec_from_env_1234" } }).getConfig()
+      const dto = output.result as Record<string, unknown>
+      expect(dto.webhookSecretSource).toBe("env")
+      expect(dto.hasWebhookSecret).toBe(true)
+    })
+
+    it("reports no secret when nothing is configured", async () => {
+      const dto = (await buildUseCase({}).getConfig()).result as Record<string, unknown>
+      expect(dto.hasWebhookSecret).toBe(false)
+      expect(dto.webhookSecretSource).toBe("none")
+      expect(dto.hasPreviousWebhookSecret).toBe(false)
+    })
+
+    it("saves the first secret without creating a previous one", async () => {
+      let upserted: Record<string, unknown> = {}
+      await buildUseCase({ onUpsert: (input) => (upserted = input) }).updateConfig({
+        webhookSecret: "  whsec_first  ",
+        actorProfileId: "bo-1",
+      })
+      expect(upserted.webhookSecret).toBe("whsec_first")
+      expect("webhookSecretPrevious" in upserted).toBe(false)
+    })
+
+    it("rotates: the stored secret becomes the previous one", async () => {
+      let upserted: Record<string, unknown> = {}
+      const output = await buildUseCase({
+        stored: record({ webhookSecret: "whsec_old" }),
+        onUpsert: (input) => (upserted = input),
+      }).updateConfig({ webhookSecret: "whsec_new", actorProfileId: "bo-1" })
+
+      expect(upserted.webhookSecret).toBe("whsec_new")
+      expect(upserted.webhookSecretPrevious).toBe("whsec_old")
+      expect((output.result as Record<string, unknown>).hasPreviousWebhookSecret).toBe(true)
+    })
+
+    it("rotates from the env secret when nothing is stored yet", async () => {
+      let upserted: Record<string, unknown> = {}
+      await buildUseCase({
+        env: { webhookSecret: "whsec_env" },
+        onUpsert: (input) => (upserted = input),
+      }).updateConfig({ webhookSecret: "whsec_new", actorProfileId: "bo-1" })
+      expect(upserted.webhookSecretPrevious).toBe("whsec_env")
+    })
+
+    it("does not rotate when the same secret is sent again", async () => {
+      let upserted: Record<string, unknown> = {}
+      await buildUseCase({
+        stored: record({ webhookSecret: "whsec_same" }),
+        onUpsert: (input) => (upserted = input),
+      }).updateConfig({ webhookSecret: "whsec_same", actorProfileId: "bo-1" })
+      expect("webhookSecret" in upserted).toBe(false)
+      expect("webhookSecretPrevious" in upserted).toBe(false)
+    })
+
+    it("ends the rotation by clearing only the previous secret", async () => {
+      let upserted: Record<string, unknown> = {}
+      await buildUseCase({
+        stored: record({ webhookSecret: "whsec_new", webhookSecretPrevious: "whsec_old" }),
+        onUpsert: (input) => (upserted = input),
+      }).updateConfig({ clearPreviousWebhookSecret: true, actorProfileId: "bo-1" })
+      expect(upserted.webhookSecretPrevious).toBeNull()
+      expect("webhookSecret" in upserted).toBe(false)
+    })
+
+    it("resolves the accepted secrets: database by field, env as fallback", async () => {
+      const useCase = buildUseCase({
+        stored: record({ webhookSecret: "whsec_db" }),
+        env: { webhookSecret: "whsec_env", webhookSecretPrevious: "whsec_env_old" },
+      })
+      expect(await useCase.resolveWebhookSecrets()).toEqual(["whsec_db", "whsec_env_old"])
+      expect(await buildUseCase({}).resolveWebhookSecrets()).toEqual([])
+    })
+
+    it("fails closed when the database cannot be read", async () => {
+      const useCase = new BackofficeWhatsAppStudioConfigUseCase(
+        {
+          getBackofficeDapiConfig: async () => {
+            throw new Error("db down")
+          },
+          upsertBackofficeDapiConfig: async () => record(),
+        },
+        () => NO_ENV,
+      )
+      await expect(useCase.resolveWebhookSecrets()).rejects.toThrow("db down")
+    })
   })
 })

@@ -1,15 +1,32 @@
 import { Output } from "@/lib/output"
-import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type {
+  BackofficeDapiConfigRecord,
+  IWhatsAppStudioRepository,
+} from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
+import { resolveDApiWebhookSecrets } from "@/lib/whatsapp-studio/webhook-signature"
 
 const DEFAULT_BASE_URL = "https://api.d-api.cloud"
+
+type ConfigSource = "database" | "env" | "none"
 
 export interface BackofficeDapiConfigDto {
   hasApiKey: boolean
   maskedApiKey: string | null
   baseUrl: string
-  source: "database" | "env" | "none"
+  source: ConfigSource
+  hasWebhookSecret: boolean
+  maskedWebhookSecret: string | null
+  webhookSecretSource: ConfigSource
+  hasPreviousWebhookSecret: boolean
   updatedAt: string | null
+}
+
+interface DapiEnv {
+  apiKey: string | null
+  baseUrl: string | null
+  webhookSecret: string | null
+  webhookSecretPrevious: string | null
 }
 
 function maskToken(token: string): string {
@@ -18,72 +35,107 @@ function maskToken(token: string): string {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`
 }
 
+function readProcessEnv(): DapiEnv {
+  return {
+    apiKey: process.env.DAPI_API_KEY?.trim() || null,
+    baseUrl: process.env.DAPI_BASE_URL?.trim() || null,
+    webhookSecret: process.env.DAPI_WEBHOOK_SECRET?.trim() || null,
+    webhookSecretPrevious: process.env.DAPI_WEBHOOK_SECRET_PREVIOUS?.trim() || null,
+  }
+}
+
+function resolveSource(dbValue: string | null, envValue: string | null): ConfigSource {
+  if (dbValue) return "database"
+  return envValue ? "env" : "none"
+}
+
 export class BackofficeWhatsAppStudioConfigUseCase {
   constructor(
     private readonly repository: Pick<
       IWhatsAppStudioRepository,
       "getBackofficeDapiConfig" | "upsertBackofficeDapiConfig"
     > = whatsAppStudioRepository,
-    private readonly readEnv: () => { apiKey: string | null; baseUrl: string | null } = () => ({
-      apiKey: process.env.DAPI_API_KEY?.trim() || null,
-      baseUrl: process.env.DAPI_BASE_URL?.trim() || null,
-    }),
+    private readonly readEnv: () => DapiEnv = readProcessEnv,
   ) {}
 
   async getConfig(): Promise<Output> {
-    const dbConfig = await this.repository.getBackofficeDapiConfig()
-    const envConfig = this.readEnv()
+    const record = await this.repository.getBackofficeDapiConfig()
+    return new Output(true, [], [], this.toDto(record))
+  }
 
-    const dbKey = dbConfig?.apiKey?.trim() || null
-    const effectiveKey = dbKey ?? envConfig.apiKey
-    const source: BackofficeDapiConfigDto["source"] = dbKey
-      ? "database"
-      : envConfig.apiKey
-        ? "env"
-        : "none"
-
-    const dto: BackofficeDapiConfigDto = {
-      hasApiKey: Boolean(effectiveKey),
-      maskedApiKey: effectiveKey ? maskToken(effectiveKey) : null,
-      baseUrl: dbConfig?.baseUrl || envConfig.baseUrl || DEFAULT_BASE_URL,
-      source,
-      updatedAt: dbConfig?.updatedAt ? dbConfig.updatedAt.toISOString() : null,
-    }
-
-    return new Output(true, [], [], dto)
+  /**
+   * Segredos HMAC aceitos no webhook: o do Backoffice vale por campo e a env cobre o que faltar.
+   * Erros de leitura propagam de propósito: falhar aberto desligaria a validação da assinatura.
+   */
+  async resolveWebhookSecrets(): Promise<string[]> {
+    const record = await this.repository.getBackofficeDapiConfig()
+    const env = this.readEnv()
+    return resolveDApiWebhookSecrets(record, {
+      DAPI_WEBHOOK_SECRET: env.webhookSecret ?? undefined,
+      DAPI_WEBHOOK_SECRET_PREVIOUS: env.webhookSecretPrevious ?? undefined,
+    })
   }
 
   async updateConfig(input: {
     apiKey?: string | null
     baseUrl?: string | null
+    webhookSecret?: string | null
+    clearPreviousWebhookSecret?: boolean
     actorProfileId: string
   }): Promise<Output> {
     const baseUrl = (input.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "")
     const trimmedKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined
+    const secretChange = await this.resolveWebhookSecretChange(input)
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
       ...(trimmedKey !== undefined ? { apiKey: trimmedKey || null } : {}),
+      ...secretChange,
       baseUrl,
       updatedByProfileId: input.actorProfileId,
     })
 
-    const envConfig = this.readEnv()
-    const effectiveKey = saved.apiKey?.trim() || envConfig.apiKey
-    const source: BackofficeDapiConfigDto["source"] = saved.apiKey?.trim()
-      ? "database"
-      : envConfig.apiKey
-        ? "env"
-        : "none"
+    return new Output(true, ["Configuração da D-API salva com sucesso"], [], this.toDto(saved))
+  }
 
-    const dto: BackofficeDapiConfigDto = {
+  /**
+   * Gravar um segredo novo rotaciona: o atual (do Backoffice ou, na falta dele, da env) vira o
+   * "anterior" e continua aceito até alguém encerrar a rotação, porque a D-API invalida o antigo
+   * ao gerar o novo e ainda pode haver envios em voo assinados com ele.
+   */
+  private async resolveWebhookSecretChange(input: {
+    webhookSecret?: string | null
+    clearPreviousWebhookSecret?: boolean
+  }): Promise<{ webhookSecret?: string; webhookSecretPrevious?: string | null }> {
+    const newSecret = input.webhookSecret?.trim()
+    if (newSecret) {
+      const stored = await this.repository.getBackofficeDapiConfig()
+      const current = stored?.webhookSecret?.trim() || this.readEnv().webhookSecret
+      if (current === newSecret) return {}
+      return { webhookSecret: newSecret, ...(current ? { webhookSecretPrevious: current } : {}) }
+    }
+    return input.clearPreviousWebhookSecret ? { webhookSecretPrevious: null } : {}
+  }
+
+  private toDto(record: BackofficeDapiConfigRecord | null): BackofficeDapiConfigDto {
+    const env = this.readEnv()
+    const dbKey = record?.apiKey?.trim() || null
+    const effectiveKey = dbKey ?? env.apiKey
+    const dbSecret = record?.webhookSecret?.trim() || null
+    const effectiveSecret = dbSecret ?? env.webhookSecret
+
+    return {
       hasApiKey: Boolean(effectiveKey),
       maskedApiKey: effectiveKey ? maskToken(effectiveKey) : null,
-      baseUrl: saved.baseUrl,
-      source,
-      updatedAt: saved.updatedAt ? saved.updatedAt.toISOString() : null,
+      baseUrl: record?.baseUrl || env.baseUrl || DEFAULT_BASE_URL,
+      source: resolveSource(dbKey, env.apiKey),
+      hasWebhookSecret: Boolean(effectiveSecret),
+      maskedWebhookSecret: effectiveSecret ? maskToken(effectiveSecret) : null,
+      webhookSecretSource: resolveSource(dbSecret, env.webhookSecret),
+      hasPreviousWebhookSecret: Boolean(
+        record?.webhookSecretPrevious?.trim() || env.webhookSecretPrevious,
+      ),
+      updatedAt: record?.updatedAt ? record.updatedAt.toISOString() : null,
     }
-
-    return new Output(true, ["Configuração da D-API salva com sucesso"], [], dto)
   }
 }
 

@@ -254,11 +254,11 @@ export const envSchema = z.object({
   DAPI_WEBHOOK_SECRET: z
     .string()
     .optional()
-    .describe('D-API webhook HMAC secret (whsec_...); when set, X-DAPI-Signature is required'),
+    .describe('Fallback do segredo HMAC (whsec_...) do webhook da D-API; o valor salvo no Backoffice tem prioridade'),
   DAPI_WEBHOOK_SECRET_PREVIOUS: z
     .string()
     .optional()
-    .describe('Previous D-API webhook HMAC secret, accepted only during rotation'),
+    .describe('Fallback do segredo HMAC anterior, aceito só durante a rotação; o do Backoffice tem prioridade'),
 });
 
 // Infer the type from the schema

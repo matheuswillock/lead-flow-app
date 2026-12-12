@@ -90,45 +90,52 @@ const connectionSelect = {
   updatedAt: true,
 } as const
 
+const BACKOFFICE_DAPI_CONFIG_SELECT = {
+  apiKey: true,
+  baseUrl: true,
+  webhookSecret: true,
+  webhookSecretPrevious: true,
+  updatedAt: true,
+} as const
+
 export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
   async getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null> {
     const row = await prisma.backofficeWhatsAppStudioConfig.findUnique({
       where: { key: "default" },
-      select: { apiKey: true, baseUrl: true, updatedAt: true },
+      select: BACKOFFICE_DAPI_CONFIG_SELECT,
     })
-    if (!row) return null
-    return {
-      apiKey: row.apiKey,
-      baseUrl: row.baseUrl,
-      updatedAt: row.updatedAt,
-    }
+    return row ?? null
   }
 
   async upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
+    webhookSecret?: string | null
+    webhookSecretPrevious?: string | null
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord> {
-    const row = await prisma.backofficeWhatsAppStudioConfig.upsert({
+    const optionalFields = {
+      ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+      ...(input.webhookSecret !== undefined ? { webhookSecret: input.webhookSecret } : {}),
+      ...(input.webhookSecretPrevious !== undefined
+        ? { webhookSecretPrevious: input.webhookSecretPrevious }
+        : {}),
+    }
+    return prisma.backofficeWhatsAppStudioConfig.upsert({
       where: { key: "default" },
       create: {
         key: "default",
-        apiKey: input.apiKey ?? null,
         baseUrl: input.baseUrl,
         updatedByProfileId: input.updatedByProfileId,
+        ...optionalFields,
       },
       update: {
         baseUrl: input.baseUrl,
         updatedByProfileId: input.updatedByProfileId,
-        ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+        ...optionalFields,
       },
-      select: { apiKey: true, baseUrl: true, updatedAt: true },
+      select: BACKOFFICE_DAPI_CONFIG_SELECT,
     })
-    return {
-      apiKey: row.apiKey,
-      baseUrl: row.baseUrl,
-      updatedAt: row.updatedAt,
-    }
   }
 
   async findActiveWhatsAppAddonProduct(): Promise<WhatsAppAddonProductCatalogItem | null> {

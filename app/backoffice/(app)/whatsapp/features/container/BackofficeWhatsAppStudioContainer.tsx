@@ -6,25 +6,31 @@ import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { useBackofficeWhatsAppStudioContext } from "../context/BackofficeWhatsAppStudioContext"
+import type { BackofficeConfigSource } from "../context/BackofficeWhatsAppStudioTypes"
+
+function describeSource(source: BackofficeConfigSource | undefined): string {
+  if (source === "database") return "Salvo no Backoffice"
+  if (source === "env") return "Fallback via variável de ambiente"
+  return "Não configurado"
+}
 
 export function BackofficeWhatsAppStudioContainer() {
   const {
     config,
     apiKeyInput,
     setApiKeyInput,
+    webhookSecretInput,
+    setWebhookSecretInput,
     baseUrlInput,
     setBaseUrlInput,
     isLoading,
     isSaving,
     handleSave,
+    handleEndSecretRotation,
   } = useBackofficeWhatsAppStudioContext()
 
-  const sourceLabel =
-    config?.source === "database"
-      ? "Salvo no Backoffice"
-      : config?.source === "env"
-        ? "Fallback via variável de ambiente"
-        : "Não configurado"
+  const sourceLabel = describeSource(config?.source)
+  const webhookSourceLabel = describeSource(config?.webhookSecretSource)
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
@@ -84,6 +90,54 @@ export function BackofficeWhatsAppStudioContainer() {
             onChange={setBaseUrlInput}
             placeholder="https://api.d-api.cloud"
           />
+
+          <div className="flex flex-col gap-3 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium">Assinatura dos webhooks (HMAC)</p>
+                <p className="text-xs text-muted-foreground">
+                  {config?.hasWebhookSecret
+                    ? `Validação ligada • Origem: ${webhookSourceLabel} • Segredo atual: ${config.maskedWebhookSecret}`
+                    : "Validação desligada: sem segredo, os webhooks são aceitos sem assinatura."}
+                </p>
+              </div>
+              <Badge variant={config?.hasWebhookSecret ? "default" : "outline"}>
+                {config?.hasWebhookSecret ? "Ligada" : "Desligada"}
+              </Badge>
+            </div>
+
+            <FloatInput
+              label="Segredo do webhook (whsec_...)"
+              value={webhookSecretInput}
+              onChange={setWebhookSecretInput}
+              placeholder={
+                config?.hasWebhookSecret
+                  ? "Deixe em branco para manter o segredo atual"
+                  : "Cole o segredo exibido ao ativar a assinatura na D-API"
+              }
+            />
+
+            <p className="text-xs text-muted-foreground">
+              Salve o segredo aqui antes de ativar a assinatura no painel da D-API. Ao trocar por um
+              novo, o anterior continua aceito até você encerrar a rotação.
+            </p>
+
+            {config?.hasPreviousWebhookSecret ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Rotação em andamento: o segredo anterior ainda é aceito.
+                </span>
+                <SmoothButton
+                  type="button"
+                  disabled={isSaving || isLoading}
+                  onClick={() => void handleEndSecretRotation()}
+                  className="min-h-11"
+                >
+                  Encerrar rotação
+                </SmoothButton>
+              </div>
+            ) : null}
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">

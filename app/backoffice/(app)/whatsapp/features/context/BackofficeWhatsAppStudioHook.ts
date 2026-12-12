@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { backofficeWhatsAppStudioService } from "../services/BackofficeWhatsAppStudioService"
-import type { BackofficeDapiConfig } from "./BackofficeWhatsAppStudioTypes"
+import type {
+  BackofficeDapiConfig,
+  SaveBackofficeDapiConfigInput,
+} from "./BackofficeWhatsAppStudioTypes"
+
+const DEFAULT_BASE_URL = "https://api.d-api.cloud"
 
 export function useBackofficeWhatsAppStudioHook() {
   const [config, setConfig] = useState<BackofficeDapiConfig | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState("")
-  const [baseUrlInput, setBaseUrlInput] = useState("https://api.d-api.cloud")
+  const [webhookSecretInput, setWebhookSecretInput] = useState("")
+  const [baseUrlInput, setBaseUrlInput] = useState(DEFAULT_BASE_URL)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -29,36 +35,61 @@ export function useBackofficeWhatsAppStudioHook() {
     void loadConfig()
   }, [loadConfig])
 
-  const handleSave = useCallback(
-    async (event: React.FormEvent) => {
-      event.preventDefault()
+  const save = useCallback(
+    async (input: SaveBackofficeDapiConfigInput, successMessage: string) => {
       setIsSaving(true)
       try {
-        const trimmedKey = apiKeyInput.trim()
-        const updated = await backofficeWhatsAppStudioService.saveConfig({
-          baseUrl: baseUrlInput.trim() || "https://api.d-api.cloud",
-          ...(trimmedKey ? { apiKey: trimmedKey } : {}),
-        })
+        const updated = await backofficeWhatsAppStudioService.saveConfig(input)
         setConfig(updated)
         setApiKeyInput("")
-        toast.success("Credenciais da D-API salvas com sucesso")
+        setWebhookSecretInput("")
+        toast.success(successMessage)
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Erro ao salvar configuração D-API")
       } finally {
         setIsSaving(false)
       }
     },
-    [apiKeyInput, baseUrlInput],
+    [],
+  )
+
+  const handleSave = useCallback(
+    async (event: React.FormEvent) => {
+      event.preventDefault()
+      const trimmedKey = apiKeyInput.trim()
+      const trimmedSecret = webhookSecretInput.trim()
+      await save(
+        {
+          baseUrl: baseUrlInput.trim() || DEFAULT_BASE_URL,
+          ...(trimmedKey ? { apiKey: trimmedKey } : {}),
+          ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
+        },
+        "Credenciais da D-API salvas com sucesso",
+      )
+    },
+    [apiKeyInput, baseUrlInput, save, webhookSecretInput],
+  )
+
+  const handleEndSecretRotation = useCallback(
+    () =>
+      save(
+        { baseUrl: baseUrlInput.trim() || DEFAULT_BASE_URL, clearPreviousWebhookSecret: true },
+        "Rotação encerrada: só o segredo atual é aceito",
+      ),
+    [baseUrlInput, save],
   )
 
   return {
     config,
     apiKeyInput,
     setApiKeyInput,
+    webhookSecretInput,
+    setWebhookSecretInput,
     baseUrlInput,
     setBaseUrlInput,
     isLoading,
     isSaving,
     handleSave,
+    handleEndSecretRotation,
   }
 }

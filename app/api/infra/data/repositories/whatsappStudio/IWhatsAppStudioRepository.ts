@@ -73,6 +73,8 @@ export interface InsertIdempotentMessageInput {
 export interface BackofficeDapiConfigRecord {
   apiKey: string | null
   baseUrl: string
+  webhookSecret: string | null
+  webhookSecretPrevious: string | null
   updatedAt: Date | null
 }
 
@@ -141,6 +143,8 @@ export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
+    webhookSecret?: string | null
+    webhookSecretPrevious?: string | null
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>

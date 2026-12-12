@@ -5262,6 +5262,8 @@ failed failed
     String key 
     String apiKey "❓"
     String baseUrl 
+    String webhookSecret "❓"
+    String webhookSecretPrevious "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
