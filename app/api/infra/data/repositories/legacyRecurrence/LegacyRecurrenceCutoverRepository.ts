@@ -1,6 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
-import { invalidateAccountAccessStatusCache } from "@/lib/cache/invalidation"
 import { hasRealSubscriptionId } from "@/lib/payment-methods/existing-card-subscriber"
 import type {
   LegacyRecurrenceCandidate,
@@ -34,8 +33,14 @@ const cutoverSelect = {
 
 /** Lê e grava o repasse da recorrência antiga de cada conta (tabela `legacy_recurrence_cutovers`). */
 export class LegacyRecurrenceCutoverRepository implements LegacyRecurrenceCutoverStore {
-  /** `provider` é a chave do provedor dono das recorrências antigas, vinda do registro. */
-  constructor(private readonly provider: string) {}
+  /**
+   * `provider` é a chave do provedor dono das recorrências antigas, vinda do registro.
+   * `onAccountChanged` roda depois que o acesso da conta mudou (a composição invalida o cache).
+   */
+  constructor(
+    private readonly provider: string,
+    private readonly onAccountChanged: (profileId: string) => void = () => {},
+  ) {}
 
   /**
    * Contas master com recorrência antiga real, renovável e ainda não acompanhada, mais as já
@@ -217,7 +222,7 @@ export class LegacyRecurrenceCutoverRepository implements LegacyRecurrenceCutove
       return current
     })
 
-    invalidateAccountAccessStatusCache({ accountMasterId: profileId })
+    this.onAccountChanged(profileId)
     if (previousStatus === "active") {
       await logSubscriptionChange({
         profileId,

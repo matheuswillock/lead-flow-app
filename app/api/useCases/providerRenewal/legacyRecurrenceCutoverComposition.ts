@@ -10,10 +10,14 @@ import {
   createPaymentProviderRouter,
   resolvePaymentProviderEnvironment,
 } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
+import { invalidateAccountAccessStatusCache } from "@/lib/cache/invalidation"
 import { isProviderRenewalEnabled } from "@/lib/payment-provider/renewal-kill-switch"
 import { LegacyRecurrenceCutoverUseCase } from "./LegacyRecurrenceCutoverUseCase"
 
-export const legacyRecurrenceCutoverRepository = new LegacyRecurrenceCutoverRepository(LEGACY_RECURRENCE_PROVIDER)
+export const legacyRecurrenceCutoverRepository = new LegacyRecurrenceCutoverRepository(
+  LEGACY_RECURRENCE_PROVIDER,
+  (profileId) => invalidateAccountAccessStatusCache({ accountMasterId: profileId }),
+)
 
 /** Repasse real da carteira antiga no vencimento, atrás de PAYMENT_PROVIDER_RENEWAL_ENABLED. */
 export function createLegacyRecurrenceCutoverUseCase(): LegacyRecurrenceCutoverUseCase {
