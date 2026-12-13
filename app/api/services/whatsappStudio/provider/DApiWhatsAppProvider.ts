@@ -172,6 +172,12 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     }
   }
 
+  async reconnectSession(sessionId: string): Promise<void> {
+    await this.request(`/api/v1/sessions/${encodeURIComponent(sessionId)}/connect`, {
+      method: "GET",
+    })
+  }
+
   async getSession(sessionId: string): Promise<DApiSessionResult | null> {
     try {
       const data = await this.request<Record<string, unknown>>(

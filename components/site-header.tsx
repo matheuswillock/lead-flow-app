@@ -98,7 +98,17 @@ export function SiteHeader() {
           className="mx-2 data-[orientation=vertical]:h-4"
         />
 
-        {isEmailSection ? (
+        {section === 'whatsapp' && subsection === 'configuracoes' ? (
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem className="hidden md:block">
+                <BreadcrumbLink asChild><Link href={`/${supabaseId}/whatsapp`}>WhatsApp Studio</Link></BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden md:block" />
+              <BreadcrumbItem><BreadcrumbPage>Configurações</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        ) : isEmailSection ? (
           <Breadcrumb>
             <BreadcrumbList>
               {subsection && EMAIL_SECTION_LABELS[subsection] ? (

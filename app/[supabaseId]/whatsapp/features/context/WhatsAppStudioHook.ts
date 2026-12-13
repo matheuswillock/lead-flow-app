@@ -39,6 +39,7 @@ export function useWhatsAppStudioHook() {
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
+  const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
   const [isSendingMessage, setIsSendingMessage] = useState(false)
   const [isStartingCheckout, setIsStartingCheckout] = useState(false)
 
@@ -47,6 +48,8 @@ export function useWhatsAppStudioHook() {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
 
   const deepLinkHandledRef = useRef(false)
+  const connectionMutationRef = useRef(false)
+  const connectionRequestIdRef = useRef(0)
 
   const selectedConversation = useMemo(
     () => conversations.find((item) => item.id === selectedConversationId) ?? null,
@@ -65,13 +68,18 @@ export function useWhatsAppStudioHook() {
   }, [user])
 
   const loadConnectionState = useCallback(async () => {
-    if (!activeTeamId) return null
+    if (!activeTeamId || connectionMutationRef.current) return null
+    const requestId = ++connectionRequestIdRef.current
     try {
       const state = await whatsAppStudioService.getConnectionState(activeTeamId)
-      setConnectionState(state)
+      if (requestId === connectionRequestIdRef.current && !connectionMutationRef.current) {
+        setConnectionState(state)
+      }
       return state
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Erro ao carregar conexão")
+      if (requestId === connectionRequestIdRef.current && !connectionMutationRef.current) {
+        toast.error(error instanceof Error ? error.message : "Erro ao carregar conexão")
+      }
       return null
     } finally {
       setIsLoadingConnection(false)
@@ -192,21 +200,29 @@ export function useWhatsAppStudioHook() {
   }, [activeTeamId, router])
 
   const handleConnect = useCallback(async () => {
-    if (!activeTeamId) return
+    if (!activeTeamId || connectionMutationRef.current) return
+    connectionMutationRef.current = true
+    connectionRequestIdRef.current += 1
     setIsMutatingConnection(true)
+    setPendingConnectionAction("connect")
     try {
       const next = await whatsAppStudioService.connect(activeTeamId)
       setConnectionState(next)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Erro ao gerar QR Code")
+    } catch {
+      toast.error("Não foi possível gerar um QR Code no momento. Tente novamente em instantes.")
     } finally {
+      connectionMutationRef.current = false
+      setPendingConnectionAction(null)
       setIsMutatingConnection(false)
     }
   }, [activeTeamId])
 
   const handleDisconnect = useCallback(async () => {
-    if (!activeTeamId) return
+    if (!activeTeamId || connectionMutationRef.current) return
+    connectionMutationRef.current = true
+    connectionRequestIdRef.current += 1
     setIsMutatingConnection(true)
+    setPendingConnectionAction("disconnect")
     try {
       const next = await whatsAppStudioService.disconnect(activeTeamId)
       setConnectionState(next)
@@ -214,14 +230,19 @@ export function useWhatsAppStudioHook() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao desconectar")
     } finally {
+      connectionMutationRef.current = false
+      setPendingConnectionAction(null)
       setIsMutatingConnection(false)
     }
   }, [activeTeamId])
 
   const handleToggleEnabled = useCallback(
     async (isEnabled: boolean) => {
-      if (!activeTeamId) return
+      if (!activeTeamId || connectionMutationRef.current) return
+      connectionMutationRef.current = true
+      connectionRequestIdRef.current += 1
       setIsMutatingConnection(true)
+      setPendingConnectionAction("toggle")
       try {
         const next = await whatsAppStudioService.toggleEnabled(activeTeamId, isEnabled)
         setConnectionState(next)
@@ -229,6 +250,8 @@ export function useWhatsAppStudioHook() {
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Erro ao alterar estado")
       } finally {
+        connectionMutationRef.current = false
+        setPendingConnectionAction(null)
         setIsMutatingConnection(false)
       }
     },
@@ -357,6 +380,7 @@ export function useWhatsAppStudioHook() {
     isLoadingConversations,
     isLoadingMessages,
     isMutatingConnection,
+    pendingConnectionAction,
     isSendingMessage,
     isStartingCheckout,
     isNewConversationOpen,

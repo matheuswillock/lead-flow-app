@@ -31,4 +31,9 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 })
     await runResponsiveChecks(page)
   })
+
+  test("não oferece configurações como subitem lateral do WhatsApp", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(page.getByRole("link", { name: "Configurações", exact: true })).toHaveCount(0)
+  })
 })

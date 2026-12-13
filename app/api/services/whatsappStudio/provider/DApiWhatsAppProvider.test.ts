@@ -49,6 +49,20 @@ describe("DApiWhatsAppProvider", () => {
     ).resolves.toBeUndefined()
   })
 
+  it("reconnects the retained session through the documented connect endpoint", async () => {
+    let requestedUrl = ""
+    const provider = new DApiWhatsAppProvider({
+      apiKey: "test-key",
+      fetchFn: async (url) => {
+        requestedUrl = String(url)
+        return new Response(JSON.stringify({ success: true }))
+      },
+    })
+
+    await provider.reconnectSession("team-1")
+    expect(requestedUrl).toBe("https://api.d-api.cloud/api/v1/sessions/team-1/connect")
+  })
+
   it("returns null gracefully when avatar is hidden or rate-limited", async () => {
     const provider = new DApiWhatsAppProvider({
       apiKey: "dapi_secret_123",

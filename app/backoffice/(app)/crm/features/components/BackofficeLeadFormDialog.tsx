@@ -49,6 +49,7 @@ import {
 import { BackofficeLeadScheduleDialog } from "./BackofficeLeadScheduleDialog"
 import { BackofficeLeadProposalsSection } from "./BackofficeLeadProposalsSection"
 import { formatDocumentInput, maskPhone, normalizeLeadPhoneDigits } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink"
 
@@ -629,14 +630,12 @@ export function BackofficeLeadFormDialog() {
                           <FormItem>
                             <FormLabel>Telefone</FormLabel>
                             <FormControl>
-                              <Input
-                                {...field}
+                              <BrazilianPhoneInput
+                                name={field.name}
+                                onBlur={field.onBlur}
                                 placeholder="(00) 00000-0000"
-                                onChange={(event) =>
-                                  field.onChange(
-                                    maskPhone(normalizeLeadPhoneDigits(event.target.value)),
-                                  )
-                                }
+                                value={field.value}
+                                onChange={(digits) => field.onChange(maskPhone(digits))}
                                 disabled={isSubmitting}
                               />
                             </FormControl>

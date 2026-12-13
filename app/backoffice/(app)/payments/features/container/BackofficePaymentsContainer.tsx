@@ -46,7 +46,8 @@ import { useCardTokenization } from "@/components/payments/useCardTokenization"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { applyPhoneInput, maskPhone, registrationPhoneError } from "@/lib/masks"
+import { registrationPhoneError } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 
 const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   PENDING: { label: "Pendente", variant: "outline" },
@@ -457,25 +458,15 @@ export function BackofficePaymentsContainer() {
             {needsPhone && (
               <div className="space-y-2">
                 <Label htmlFor="phone">Telefone do cliente *</Label>
-                <Input
-                  ref={phoneInputRef}
+                <BrazilianPhoneInput
+                  inputRef={phoneInputRef}
                   id="phone"
-                  type="tel"
                   inputMode="tel"
                   // É o telefone de outra pessoa: o autopreenchimento colocaria o de quem está logado.
                   autoComplete="off"
                   className="max-lg:h-11"
-                  value={maskPhone(form.phone ?? "")}
-                  onChange={(e) =>
-                    handleChange(
-                      "phone",
-                      applyPhoneInput(
-                        form.phone ?? "",
-                        e.target.value,
-                        (e.nativeEvent as InputEvent).inputType === "insertText"
-                      )
-                    )
-                  }
+                  value={form.phone ?? ""}
+                  onChange={(digits) => handleChange("phone", digits)}
                   onBlur={() => setPhoneAttempted(true)}
                   placeholder="(11) 99999-9999"
                   aria-invalid={Boolean(phoneError)}

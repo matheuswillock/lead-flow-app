@@ -1,12 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, QrCode, RefreshCw, ShieldAlert, Unplug } from "lucide-react"
+import { ArrowLeft, LoaderCircle, QrCode, RefreshCw, ShieldAlert, Unplug } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
-import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import MorphToggle from "@/components/smoothui/morph-toggle"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import AnimatedStepper from "@/components/ui/smoothui/animated-stepper"
@@ -27,6 +26,7 @@ export function WhatsAppSettingsContainer() {
     connectionState,
     isLoadingConnection,
     isMutatingConnection,
+    pendingConnectionAction,
     isStartingCheckout,
     handleStartAddonCheckout,
     handleConnect,
@@ -45,18 +45,23 @@ export function WhatsAppSettingsContainer() {
 
   if (!connectionState?.hasAddonAccess) {
     return (
-      <WhatsAppPaywallCard
-        isMaster={Boolean(currentUser?.isMaster)}
-        isStartingCheckout={isStartingCheckout}
-        onStartCheckout={handleStartAddonCheckout}
-      />
+      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-4 md:p-6">
+        <Button type="button" variant="outline" asChild className="min-h-11 self-start">
+          <Link href={`/${supabaseId}/whatsapp`}><ArrowLeft className="size-4" />Ir para conversas</Link>
+        </Button>
+        <WhatsAppPaywallCard
+          isMaster={Boolean(currentUser?.isMaster)}
+          isStartingCheckout={isStartingCheckout}
+          onStartCheckout={handleStartAddonCheckout}
+        />
+      </div>
     )
   }
 
   if (!connectionState.canManage) {
     return (
       <div className="mx-auto max-w-xl p-4 md:p-8">
-        <GlowHoverCard className="rounded-2xl border bg-card p-6 text-center">
+        <div className="rounded-2xl border bg-card p-6 text-center">
           <ShieldAlert className="mx-auto h-8 w-8 text-amber-500" />
           <h1 className="mt-3 font-heading text-lg font-semibold">Acesso restrito</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -66,7 +71,7 @@ export function WhatsAppSettingsContainer() {
           <Button type="button" variant="outline" asChild className="mt-4 min-h-11">
             <Link href={`/${supabaseId}/whatsapp`}>Voltar para conversas</Link>
           </Button>
-        </GlowHoverCard>
+        </div>
       </div>
     )
   }
@@ -76,7 +81,13 @@ export function WhatsAppSettingsContainer() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start gap-4">
+        <Button type="button" variant="outline" asChild className="min-h-11 gap-1.5">
+          <Link href={`/${supabaseId}/whatsapp`}>
+            <ArrowLeft className="h-4 w-4" />
+            Ir para conversas
+          </Link>
+        </Button>
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-heading text-2xl font-bold tracking-tight">
@@ -89,18 +100,26 @@ export function WhatsAppSettingsContainer() {
           </p>
         </div>
 
-        <Button type="button" variant="outline" asChild className="min-h-11 gap-1.5">
-          <Link href={`/${supabaseId}/whatsapp`}>
-            <ArrowLeft className="h-4 w-4" />
-            Ir para conversas
-          </Link>
-        </Button>
       </div>
 
-      <GlowHoverCard className="rounded-2xl bg-card p-6 shadow-sm">
+      <div className="space-y-8">
         {status === "connected" ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-8">
+            <section className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">WhatsApp ativo para o time</p>
+                <p className="text-xs text-muted-foreground">
+                  Desative temporariamente para pausar envios sem perder o pareamento.
+                </p>
+              </div>
+              <MorphToggle
+                checked={Boolean(connection?.isEnabled)}
+                disabled={isMutatingConnection}
+                label="WhatsApp ativo para o time"
+                onChange={(checked) => void handleToggleEnabled(checked)}
+              />
+            </section>
+            <section className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <ConnectionStatusIcon isConnected phoneNumber={connection?.phoneNumber ?? null} />
                 <div>
@@ -121,22 +140,7 @@ export function WhatsAppSettingsContainer() {
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">WhatsApp ativo para o time</p>
-                <p className="text-xs text-muted-foreground">
-                  Desative temporariamente para pausar envios sem perder o pareamento.
-                </p>
-              </div>
-              <MorphToggle
-                checked={Boolean(connection?.isEnabled)}
-                disabled={isMutatingConnection}
-                label="WhatsApp ativo para o time"
-                onChange={(checked) => void handleToggleEnabled(checked)}
-              />
-            </div>
+            </section>
 
             <div className="flex justify-end">
               <Button
@@ -146,7 +150,7 @@ export function WhatsAppSettingsContainer() {
                 onClick={() => void handleDisconnect()}
                 className="min-h-11 gap-1.5"
               >
-                <Unplug className="h-4 w-4" />
+                {pendingConnectionAction === "disconnect" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Unplug className="size-4" />}
                 Desconectar número
               </Button>
             </div>
@@ -173,7 +177,7 @@ export function WhatsAppSettingsContainer() {
                 onClick={() => void handleConnect()}
                 className="mt-3 min-h-11 gap-1.5"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                {pendingConnectionAction === "connect" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="size-4" />}
                 Atualizar QR Code
               </Button>
             </div>
@@ -212,11 +216,11 @@ export function WhatsAppSettingsContainer() {
               onClick={() => void handleConnect()}
               className="min-h-11 w-full shrink-0 sm:w-auto"
             >
-              {status === "qrcode_timeout" ? "Gerar novo QR Code" : "Conectar via QR Code"}
+              {pendingConnectionAction === "connect" ? <><LoaderCircle className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> Conectando...</> : status === "qrcode_timeout" ? "Gerar novo QR Code" : "Conectar via QR Code"}
             </SmoothButton>
           </div>
         )}
-      </GlowHoverCard>
+      </div>
     </div>
   )
 }

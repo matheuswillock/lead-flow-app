@@ -8,7 +8,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Eye, EyeOff } from "lucide-react";
 import { useState, useEffect } from "react";
 import { updateAccountFormData } from "@/lib/validations/validationForms";
-import { maskPhone, maskCEP, unmask, formatDocumentInput } from "@/lib/masks";
+import { maskCEP, unmask, formatDocumentInput } from "@/lib/masks";
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput";
 
 interface AccountFormProps {
   form: UseFormReturn<updateAccountFormData>;
@@ -121,19 +122,15 @@ export function AccountForm({
               <FormItem className="space-y-2">
                 <FormLabel>Telefone</FormLabel>
                 <FormControl>
-                  <Input
-                    type="tel"
+                  <BrazilianPhoneInput
                     placeholder="(11) 99999-9999"
                     autoComplete="tel"
                     className="h-11"
                     disabled={isLoading || isUpdating}
-                    {...field}
-                    value={maskPhone(field.value)}
-                    onChange={(e) => {
-                      const masked = maskPhone(e.target.value);
-                      const unmasked = unmask(masked);
-                      field.onChange(unmasked);
-                    }}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
                   />
                 </FormControl>
                 <FormMessage />

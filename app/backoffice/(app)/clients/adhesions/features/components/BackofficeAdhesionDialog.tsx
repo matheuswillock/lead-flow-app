@@ -44,7 +44,8 @@ import {
   type BackofficeAdhesionItem,
   type BackofficeAdhesionOptions,
 } from "../context/BackofficeAdhesionsTypes"
-import { formatDocumentInput, maskPhone } from "@/lib/masks"
+import { formatDocumentInput } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import { scaleInstallmentScheduleToTotal } from "@/lib/backoffice-adhesions/adhesion-pricing"
 
 const NO_SELECTION_VALUE = "__none__"
@@ -1046,11 +1047,11 @@ export function BackofficeAdhesionDialog({
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="adhesion-phone">Telefone{mode === "create" ? " *" : ""}</Label>
-                <Input
+                <BrazilianPhoneInput
                   id="adhesion-phone"
                   placeholder="(99) 99999-9999"
-                  value={maskPhone(values.phone)}
-                  onChange={(event) => updateValue("phone", sanitizePhone(event.target.value))}
+                  value={values.phone}
+                  onChange={(digits) => updateValue("phone", sanitizePhone(digits))}
                   disabled={isSubmitting}
                   required={mode === "create"}
                 />

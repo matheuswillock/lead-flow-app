@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Combobox from "@/components/smoothui/combobox"
 import { Switch } from "@/components/ui/switch"
-import { maskPhone } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 
 type MemberRole = "manager" | "backoffice" | "operator"
@@ -182,12 +182,12 @@ export function BackofficeAddMemberDialog({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="add-member-phone">Telefone</Label>
-              <Input
+              <BrazilianPhoneInput
                 id="add-member-phone"
                 placeholder="(99) 99999-9999"
-                value={maskPhone(values.phone)}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, phone: sanitizePhone(e.target.value) }))
+                value={values.phone}
+                onChange={(digits) =>
+                  setValues((v) => ({ ...v, phone: sanitizePhone(digits) }))
                 }
                 disabled={isSubmitting}
               />
