@@ -19,7 +19,7 @@ export type RecurrenceHandoverReader = {
 const defaultHandoverReader: RecurrenceHandoverReader = {
   async isHandedOver(recurrenceId, accountContext) {
     const { legacyRecurrenceCutoverRepository } = await import(
-      "@/app/api/useCases/providerRenewal/legacyRecurrenceCutoverComposition"
+      "@/app/api/useCases/providerRenewal/legacyRecurrenceCutoverStore"
     );
     return legacyRecurrenceCutoverRepository.isHandedOver(recurrenceId, accountContext);
   },

@@ -3,7 +3,7 @@ import { providerRenewalRepository } from "@/app/api/infra/data/repositories/pro
 import { resolveLegacyRecurrenceBilling } from "@/app/api/infra/providers/legacyRecurrenceRegistry";
 import { isProviderRenewalEnabled } from "@/lib/payment-provider/renewal-kill-switch";
 import { LegacyAsaasRenewalCutover } from "./LegacyAsaasRenewalCutover";
-import { legacyRecurrenceCutoverRepository } from "./legacyRecurrenceCutoverComposition";
+import { legacyRecurrenceCutoverRepository } from "./legacyRecurrenceCutoverStore";
 
 /** Corte legado real na regularização: o provedor antigo só é acessado pelo adapter (decisão 28). */
 export function createLegacyAsaasRenewalCutover(): LegacyAsaasRenewalCutover {

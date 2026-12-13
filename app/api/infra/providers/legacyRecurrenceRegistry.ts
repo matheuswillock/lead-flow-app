@@ -1,4 +1,5 @@
-import { resolveAsaasAccount, type AsaasAccountId } from "@/lib/asaas"
+import type { AsaasAccountId } from "@/lib/asaas"
+import { resolveAsaasAccount } from "@/lib/asaas/asaas-account"
 import type { RecurringBillingCapability } from "@/lib/payment-provider/contracts"
 import { AsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"
 import { AsaasPaymentProvider } from "./AsaasPaymentProvider"

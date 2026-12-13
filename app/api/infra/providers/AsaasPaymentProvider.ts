@@ -1,4 +1,5 @@
-import { createAsaasClient, resolveAsaasAccount, type AsaasAccountId, type AsaasClient } from "@/lib/asaas"
+import { createAsaasClient, type AsaasAccountId, type AsaasClient } from "@/lib/asaas"
+import { resolveAsaasAccount } from "@/lib/asaas/asaas-account"
 import type { IAsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/IAsaasMigrationGateway"
 import type {
   PaymentProviderMetadata,
