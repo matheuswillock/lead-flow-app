@@ -132,7 +132,7 @@ function makeHarness(
   }
   const cancelCharge = mock(cancel)
   const resolveChargeCancellation = mock((_selection: { provider: string; externalAccountContext: string }) => ({
-    cancelCharge: ({ externalId }: { externalId: string }) => cancelCharge(externalId),
+    closeIssuedCharge: ({ externalId }: { externalId: string }) => cancelCharge(externalId),
   }))
   const service = new BackofficeAdhesionService(
     repo as never,
@@ -160,7 +160,7 @@ describe("corte das parcelas do ledger no vencimento", () => {
     await harness.service.cutoverDueLedgerCharges("adh-1", new Date("2026-10-30T12:00:00.000Z"))
 
     expect(harness.cancelCharge).not.toHaveBeenCalled()
-    expect(harness.state.adhesion.installmentLedger).toEqual([externalPaid, legacyCharge(1, "pay_1")])
+    expect(harness.state.adhesion.installmentLedger as unknown).toEqual([externalPaid, legacyCharge(1, "pay_1")])
   })
 
   it("no vencimento cancela pelo adapter da conta de origem e libera a parcela para o provider ativo", async () => {
@@ -175,6 +175,15 @@ describe("corte das parcelas do ledger no vencimento", () => {
     const [, first, second] = harness.state.adhesion.installmentLedger as Entry[]
     expect(first).toMatchObject({ status: "pending", provider: null, externalId: null })
     expect(second).toMatchObject({ status: "pending", provider: "ASAAS", externalId: "pay_2" })
+  })
+
+  it("cancela na conta em que a adesão nasceu (C33), nunca numa conta fixa", async () => {
+    const harness = makeHarness([externalPaid, legacyCharge(1, "pay_1")], canceled)
+    harness.state.adhesion = { ...harness.state.adhesion, asaasAccount: "legacy" } as typeof harness.state.adhesion
+
+    await harness.service.cutoverDueLedgerCharges("adh-1", new Date("2026-11-02T12:00:00.000Z"))
+
+    expect(harness.resolveChargeCancellation).toHaveBeenCalledWith({ provider: "ASAAS", externalAccountContext: "legacy" })
   })
 
   it("cobrança paga no provider de origem não é cancelada nem liberada para nova cobrança", async () => {
@@ -264,7 +273,7 @@ describe("webhook da cobrança de origem depois do corte", () => {
 
     const result = await harness.service.processPaymentWebhook(
       "PAYMENT_DELETED",
-      { id: "pay_old", status: "DELETED", externalReference: "backoffice-adhesion-adh-1-installment-0" } as never,
+      { id: "pay_old", status: "DELETED", externalReference: "backoffice-adhesion-42de0089-2109-405c-b413-4c133132b490-installment-0" } as never,
       "primary",
     )
 

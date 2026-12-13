@@ -86,7 +86,7 @@ export type ChargeCancellationResult =
  * cobrança paga nunca é cancelada (ALREADY_PAID) e qualquer dúvida lança, para não cobrar duas vezes.
  */
 export interface ChargeCancellationCapability {
-  cancelCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult>
+  closeIssuedCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult>
 }
 
 export type RawWebhookRequest = {

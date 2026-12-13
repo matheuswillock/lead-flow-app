@@ -43,7 +43,7 @@ export function resolveExternalPaymentOrigin(input: {
   if (input.paymentId) {
     const adhesion = input.adhesions.find((item) =>
       readInstallmentLedger(item.installmentLedger).some(
-        (entry) => entry.asaasPaymentId === input.paymentId
+        (entry) => entry.externalId === input.paymentId
       )
     )
     if (adhesion) return { origin: "adhesion_installment", ownerId: adhesion.id }

@@ -135,7 +135,7 @@ export const PIX_PENDING_SWITCH_BLOCKED_MESSAGE =
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
 export const NO_DUE_INSTALLMENT_MESSAGE =
   "Não há parcela vencida para pagar agora. A próxima cobrança fica disponível no vencimento."
-const ALREADY_PAID_CHARGE_MESSAGE =
+export const ALREADY_PAID_CHARGE_MESSAGE =
   "O pagamento anterior desta adesão já foi recebido e está sendo confirmado. Aguarde alguns minutos."
 
 /** Resolve quem encerra uma cobrança emitida, pela chave e conta gravadas com ela. */
@@ -3088,7 +3088,7 @@ amountCents:
     return this.resolveChargeCancellation({
       provider: charge.provider,
       externalAccountContext: adhesion.asaasAccount,
-    }).cancelCharge({ externalId: charge.externalId })
+    }).closeIssuedCharge({ externalId: charge.externalId })
   }
 
   /** Parcelas pendentes cujas cobranças foram encerradas voltam a ser cobráveis pelo provider ativo. */

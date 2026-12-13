@@ -127,7 +127,7 @@ describe("AsaasPaymentProvider", () => {
   })
 })
 
-describe("AsaasPaymentProvider.cancelCharge", () => {
+describe("AsaasPaymentProvider.closeIssuedCharge", () => {
   const config: AsaasProviderRuntimeConfig = {
     baseUrl: "https://sandbox.asaas.com",
     account: "primary",
@@ -157,7 +157,7 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
       { status: 200, body: { id: "pay_1", deleted: true } },
     ])
 
-    await expect(provider.cancelCharge({ externalId: "pay_1" })).resolves.toEqual({ outcome: "CANCELED" })
+    await expect(provider.closeIssuedCharge({ externalId: "pay_1" })).resolves.toEqual({ outcome: "CANCELED" })
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       "GET https://sandbox.asaas.com/api/v3/payments/pay_1",
       "DELETE https://sandbox.asaas.com/api/v3/payments/pay_1",
@@ -170,7 +170,7 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
       { status: 200, body: { id: "pay_1", status: "RECEIVED", value: 99.9, paymentDate: "2026-12-10" } },
     ])
 
-    await expect(provider.cancelCharge({ externalId: "pay_1" })).resolves.toEqual({
+    await expect(provider.closeIssuedCharge({ externalId: "pay_1" })).resolves.toEqual({
       outcome: "ALREADY_PAID",
       amountInCents: 9990,
       paidAt: "2026-12-10",
@@ -183,21 +183,21 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
       { status: 200, body: { id: "pay_1", status: "AWAITING_RISK_ANALYSIS", value: 10 } },
     ])
 
-    await expect(provider.cancelCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
+    await expect(provider.closeIssuedCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
     expect(calls.map((call) => call.method)).toEqual(["GET"])
   })
 
   it("treats a charge already removed in this account as canceled", async () => {
     const { provider, calls } = providerWith([{ status: 200, body: { id: "pay_1", deleted: true } }])
 
-    await expect(provider.cancelCharge({ externalId: "pay_1" })).resolves.toEqual({ outcome: "CANCELED" })
+    await expect(provider.closeIssuedCharge({ externalId: "pay_1" })).resolves.toEqual({ outcome: "CANCELED" })
     expect(calls).toHaveLength(1)
   })
 
   it("refuses to confirm when the charge is not found in this account (could still be payable elsewhere)", async () => {
     const { provider } = providerWith([{ status: 404, body: { errors: [] } }])
 
-    await expect(provider.cancelCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
+    await expect(provider.closeIssuedCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
   })
 
   it("re-reads the charge when the removal fails: paid in between is ALREADY_PAID, anything else blocks", async () => {
@@ -206,7 +206,7 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
       { status: 400, body: { errors: [{ code: "invalid_action" }] } },
       { status: 200, body: { id: "pay_1", status: "CONFIRMED", value: 10, paymentDate: null } },
     ])
-    await expect(paidInBetween.provider.cancelCharge({ externalId: "pay_1" })).resolves.toEqual({
+    await expect(paidInBetween.provider.closeIssuedCharge({ externalId: "pay_1" })).resolves.toEqual({
       outcome: "ALREADY_PAID",
       amountInCents: 1000,
       paidAt: null,
@@ -217,6 +217,6 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
       { status: 500, body: {} },
       { status: 200, body: { id: "pay_1", status: "PENDING", value: 10 } },
     ])
-    await expect(stillPending.provider.cancelCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
+    await expect(stillPending.provider.closeIssuedCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
   })
 })

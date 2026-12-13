@@ -793,13 +793,17 @@ describe("cartão transparente do Abacate na /adesao", () => {
     expect(h.pixPayments.createCardPayment).not.toHaveBeenCalled()
   })
 
-  it("adesão com parcela pendente do Asaas não passa pelo cartão do Abacate", async () => {
+  it("parcela do ledger de adesão já ativada é cobrada à vista no cartão: parcelamento é recusado", async () => {
     const h = makeHarness()
     await prepareCardAdhesion(h, {
-      installmentLedger: [{ index: 0, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null }],
+      installmentLedger: [
+        { index: 0, amount: 100, paymentSource: "EXTERNAL", status: "paid", asaasPaymentId: null, paidAt: "2026-10-01T00:00:00.000Z" },
+        { index: 1, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null },
+      ],
     })
 
-    await expect(h.service.createCardCheckout("tok", cardInput(3), "k4")).rejects.toThrow("parcelas já emitidas")
+    await expect(h.service.createCardCheckout("tok", cardInput(3), "k4")).rejects.toThrow("Parcelamento inválido")
+    expect(h.pixPayments.createCardPayment).not.toHaveBeenCalled()
   })
 
   it("polling com sync: cartão pendente confirmado no provider ativa a adesão; divergência de valor não ativa", async () => {

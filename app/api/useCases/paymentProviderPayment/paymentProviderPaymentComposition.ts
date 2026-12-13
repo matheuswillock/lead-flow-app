@@ -9,8 +9,6 @@ import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import { PaymentProviderRegistry } from "@/lib/payment-provider/registry"
 import { PaymentProviderRouter } from "@/lib/payment-provider/router"
 import { createChargeCancellationResolver, createProviderResolver } from "@/lib/payment-provider/provider-resolver"
-import { createAsaasPaymentProviderForAccount } from "@/app/api/infra/providers/AsaasPaymentProvider"
-import { asaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import { PaymentProviderPaymentService } from "@/app/api/services/PaymentProviderPayment/PaymentProviderPaymentService"
 import { PaymentProviderPaymentUseCase } from "./PaymentProviderPaymentUseCase"
@@ -172,8 +170,16 @@ export const resolvePaymentProvider = createProviderResolver({
  * com ela. Provider sem a capacidade não está aqui: a cobrança dele não é cancelada automaticamente.
  */
 export const resolveChargeCancellation = createChargeCancellationResolver({
-  ASAAS: (externalAccountContext) =>
-    createAsaasPaymentProviderForAccount(asaasMigrationGateway, externalAccountContext),
+  ASAAS: (externalAccountContext) => ({
+    // Import tardio: o gateway de migração só carrega quando há uma cobrança legada a encerrar.
+    async closeIssuedCharge(input) {
+      const [{ asaasMigrationGateway }, { createAsaasPaymentProviderForAccount }] = await Promise.all([
+        import("@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"),
+        import("@/app/api/infra/providers/AsaasPaymentProvider"),
+      ])
+      return createAsaasPaymentProviderForAccount(asaasMigrationGateway, externalAccountContext).closeIssuedCharge(input)
+    },
+  }),
 })
 
 async function createUseCase() {

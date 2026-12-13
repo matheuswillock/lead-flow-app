@@ -28,7 +28,7 @@ describe("createProviderResolver", () => {
 })
 
 describe("createChargeCancellationResolver", () => {
-  const cancellation = { cancelCharge: mock() } as never
+  const cancellation = { closeIssuedCharge: mock() } as never
 
   it("resolve quem encerra a cobrança pela chave e conta gravadas nela", () => {
     const factory = mock(() => cancellation)

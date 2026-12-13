@@ -5,7 +5,6 @@ import { hashBackofficeAdhesionToken } from "@/lib/backoffice-adhesions/adhesion
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { SelfCheckoutError } from "@/lib/self-checkout/contracts"
 import { createEmailService } from "@/lib/email/create-email-service"
-import { resolvePixCheckoutMode } from "./backofficeAdhesionPixHelpers"
 
 const actualTokenValidation = await import("@/lib/backoffice-adhesions/adhesion-token-validation")
 let tokenValidation: { status: string; adhesionId: string | null; adhesionStatus: string | null } = {
@@ -394,7 +393,6 @@ describe("achado crítico: ledger e provider do PIX", () => {
 
     const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
     expect(created.installmentLedger).toEqual([])
-    expect(resolvePixCheckoutMode({ installmentLedger: created.installmentLedger })).toBe("provider")
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: created.installmentLedger }))
     await h.service
@@ -418,12 +416,11 @@ describe("achado crítico: ledger e provider do PIX", () => {
     })
   })
 
-  it("auto-checkout: ledger vazio resolve ABACATE_PAY e createPixCheckout não lança o erro de incompatibilidade", async () => {
+  it("auto-checkout: ledger vazio e createPixCheckout cobra pelo provider ativo", async () => {
     const h = makeHarness()
     await h.service.createSelfCheckout(request)
     const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
 
-    expect(resolvePixCheckoutMode({ installmentLedger: created.installmentLedger })).toBe("provider")
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ ...created, id: "adhesion-1", monthlyBaseAmount: String(created.monthlyBaseAmount), totalAmount: String(created.totalAmount) }))
     h.pixPayments.createPixPayment.mockResolvedValue({

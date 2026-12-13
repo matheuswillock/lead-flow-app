@@ -1,4 +1,5 @@
-import { resolveAsaasAccount, type AsaasAccountId } from "@/lib/asaas"
+import type { AsaasAccountId } from "@/lib/asaas"
+import { resolveAsaasAccount } from "@/lib/asaas/asaas-account"
 import type { IAsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/IAsaasMigrationGateway"
 import type {
   ChargeCancellationCapability,
@@ -53,6 +54,16 @@ export type AsaasProviderOptions = {
   readonly dependencies?: PaymentProviderDependencies
 }
 
+function defaultAsaasConfig(): AsaasProviderRuntimeConfig {
+  const account = resolveAsaasAccount(DEFAULT_ASAAS_ACCOUNT)
+  return {
+    baseUrl: account.baseUrl,
+    account: DEFAULT_ASAAS_ACCOUNT,
+    environment: account.environment === "production" ? "PRODUCTION" : "DEV",
+  }
+}
+
+/** Configuração completa (com a credencial) da conta dona de uma cobrança. */
 function asaasConfigFor(accountId: AsaasAccountId): AsaasProviderRuntimeConfig {
   const account = resolveAsaasAccount(accountId)
   return {
@@ -139,7 +150,7 @@ export class AsaasPaymentProvider
     readonly gateway: IAsaasMigrationGateway,
     options: AsaasProviderOptions = {},
   ) {
-    const config = resolveRuntimeConfig(options.config ?? asaasConfigFor(DEFAULT_ASAAS_ACCOUNT))
+    const config = resolveRuntimeConfig(options.config ?? defaultAsaasConfig())
     super("ASAAS", config.environment, config, options.dependencies)
     this.account = config.account
     this.baseUrl = config.baseUrl
@@ -150,7 +161,7 @@ export class AsaasPaymentProvider
     })
   }
 
-  async cancelCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult> {
+  async closeIssuedCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult> {
     const before = await this.readPayment(input.externalId)
     const settled = describeSettledCharge(before)
     if (settled) return settled
