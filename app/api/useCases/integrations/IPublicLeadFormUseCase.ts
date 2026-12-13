@@ -17,10 +17,10 @@ export interface PublicLeadFormOriginContext {
 
 export interface PublicLeadFormCreateOptions {
   /**
-   * Chamado com o id do lead criado ou, numa duplicata, do lead existente.
-   * A resposta pública continua neutra; só o servidor usa o id (aba Cotação).
+   * Chamado com o id do lead criado ou, numa duplicata, do lead existente
+   * (`duplicate: true`). A resposta pública continua neutra; só o servidor usa o id (aba Cotação).
    */
-  onLeadResolved?: (leadId: string) => void;
+  onLeadResolved?: (leadId: string, info: { duplicate: boolean }) => void;
 }
 
 export interface IPublicLeadFormUseCase {

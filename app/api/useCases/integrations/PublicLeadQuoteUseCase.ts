@@ -156,15 +156,22 @@ export class PublicLeadQuoteUseCase {
         return new Output(false, [], parsedLead.error.issues.map((issue) => issue.message), null);
       }
 
-      const resolved: { leadId: string | null } = { leadId: null };
+      const resolved: { leadId: string | null; duplicate: boolean } = { leadId: null, duplicate: false };
       const leadOutput = await this.deps.leads.createPublicLead(parsedLead.data, originContext, {
-        onLeadResolved: (id) => {
+        onLeadResolved: (id, info) => {
           resolved.leadId = id;
+          resolved.duplicate = info.duplicate;
         },
       });
       if (!leadOutput.isValid) return leadOutput;
       const leadId = resolved.leadId;
       if (!leadId) return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.LEAD_NOT_RESOLVED], null);
+      // O link é público: num lead que já existia, a cotação só entra se ele já é do mesmo SDR.
+      // Senão ela fica só na lista do SDR, sem lead, e a resposta é a mesma (não revela a duplicata).
+      const quoteLeadId =
+        resolved.duplicate && (await this.deps.advisors.findLeadAssignee(leadId, input.teamId)) !== input.assignedTo
+          ? null
+          : leadId;
 
       const advisor = await this.deps.advisors.findAdvisor(input.assignedTo);
       const everyPlanHasRef = view.hospital != null && view.plans.every((plan) => plan.hasRef);
@@ -199,7 +206,7 @@ export class PublicLeadQuoteUseCase {
 
       const quoteOutput = await this.deps.quotes.createFromPublicForm(
         { teamId: input.teamId, ownerProfileId: input.assignedTo },
-        { nome: contact.name.trim(), state, leadId, diagnosis },
+        { nome: contact.name.trim(), state, leadId: quoteLeadId, diagnosis },
       );
       if (!quoteOutput.isValid) return quoteOutput;
       const { token } = quoteOutput.result as { token: string };

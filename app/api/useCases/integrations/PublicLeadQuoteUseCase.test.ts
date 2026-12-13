@@ -63,7 +63,9 @@ type Captured = {
   quote?: { scope: unknown; input: { nome: string; leadId: string; state: { sel: string[]; filters: { hospitalIds: number[] } }; diagnosis: ShareDiagnosis } };
 };
 
-function setup(opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" | "invalid" | "unresolved" } = {}) {
+function setup(
+  opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" | "invalid" | "unresolved"; existingAssignee?: string | null } = {},
+) {
   const captured: Captured = {};
   const useCase = new PublicLeadQuoteUseCase({
     settings: { resolve: async () => ({ quoteEnabled: opts.enabled ?? true }) },
@@ -85,8 +87,8 @@ function setup(opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" 
         captured.leadData = data as unknown as Record<string, unknown>;
         const outcome = opts.leadOutcome ?? "created";
         if (outcome === "invalid") return new Output(false, [], ["SDR inválido para o time informado."], null);
-        if (outcome === "created") options?.onLeadResolved?.("lead-new");
-        if (outcome === "duplicate") options?.onLeadResolved?.("lead-existing");
+        if (outcome === "created") options?.onLeadResolved?.("lead-new", { duplicate: false });
+        if (outcome === "duplicate") options?.onLeadResolved?.("lead-existing", { duplicate: true });
         return new Output(true, ["Lead cadastrado com sucesso!"], [], null);
       },
     },
@@ -96,7 +98,10 @@ function setup(opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" 
         return new Output(true, [], [], { quoteId: "q1", token: "tok" });
       },
     },
-    advisors: { findAdvisor: async () => ({ name: "Ana SDR", whatsapp: "11987654321" }) },
+    advisors: {
+      findAdvisor: async () => ({ name: "Ana SDR", whatsapp: "11987654321" }),
+      findLeadAssignee: async () => (opts.existingAssignee === undefined ? SDR : opts.existingAssignee),
+    },
     // Só "Porto Seguro" está na lista de planos do backoffice.
     healthPlans: { validateAndCanonicalizePlans: async (names) => ({ missing: names.filter((n): n is string => !!n && n !== "Porto Seguro") }) },
   });
@@ -188,11 +193,22 @@ describe("PublicLeadQuoteUseCase", () => {
     expect(String(captured.leadData?.notes)).toContain("Operadora atual: Unimed");
   });
 
-  it("numa duplicata anexa a cotação ao lead existente", async () => {
+  it("numa duplicata do mesmo SDR anexa a cotação ao lead existente", async () => {
     const { useCase, captured } = setup({ leadOutcome: "duplicate" });
     const output = await useCase.createLeadWithQuote(createRequest());
     expect(output.isValid).toBe(true);
     expect(captured.quote?.input.leadId).toBe("lead-existing");
+  });
+
+  it("numa duplicata de outro SDR (ou sem responsável) não anexa, mas responde igual", async () => {
+    for (const existingAssignee of ["33333333-3333-4333-8333-333333333333", null]) {
+      const { useCase, captured } = setup({ leadOutcome: "duplicate", existingAssignee });
+      const output = await useCase.createLeadWithQuote(createRequest());
+      expect(output.isValid).toBe(true);
+      expect(output.result).toMatchObject({ token: "tok" });
+      expect(captured.quote?.input.leadId).toBeNull();
+      expect(captured.quote?.scope).toEqual({ teamId: TEAM, ownerProfileId: SDR });
+    }
   });
 
   it("repassa a recusa do lead (SDR inválido) sem criar cotação", async () => {

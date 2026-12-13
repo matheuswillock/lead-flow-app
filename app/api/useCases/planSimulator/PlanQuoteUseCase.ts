@@ -240,7 +240,7 @@ export class PlanQuoteUseCase {
    */
   async createFromPublicForm(
     scope: PlanQuoteScope,
-    input: { nome: string; state: QuoteState; leadId: string; diagnosis: ShareDiagnosis },
+    input: { nome: string; state: QuoteState; leadId: string | null; diagnosis: ShareDiagnosis },
     now = new Date(),
   ): Promise<Output> {
     const created = await this.create(scope, {

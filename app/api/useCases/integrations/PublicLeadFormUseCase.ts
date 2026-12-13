@@ -416,7 +416,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
           );
           if (existingLeadId) {
             await this.recordDuplicateSubmissionActivity(existingLeadId, data, originContext);
-            options?.onLeadResolved?.(existingLeadId);
+            options?.onLeadResolved?.(existingLeadId, { duplicate: true });
           }
           return this.buildNeutralAcceptedResponse();
         }
@@ -424,7 +424,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
       }
 
       const createdLead = leadOutput.result as { id?: string; leadCode?: string | null } | null;
-      if (createdLead?.id) options?.onLeadResolved?.(createdLead.id);
+      if (createdLead?.id) options?.onLeadResolved?.(createdLead.id, { duplicate: false });
 
       if (hasMeetingData && createdLead?.id) {
         try {

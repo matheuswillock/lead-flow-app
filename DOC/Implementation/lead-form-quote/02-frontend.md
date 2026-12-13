@@ -57,3 +57,12 @@ Arquivos: `components/plan-simulator/diagnosis/DiagnosisReport.tsx`, `diagnosisR
 - `browser-harness`: a aba aberta no Chrome compartilhado ficou em segundo plano, sem renderizar (DOM vazio, captura expirou). A inspeção foi feita com Playwright no container. Não traga o Chrome para frente sem pedido do owner.
 - Supabase Auth/Storage reais e o envio pelo WhatsApp (só o link `wa.me` foi conferido).
 - SDRs e closers não abrem `/integrations/*` hoje: o proxy só deixa passar perfis com papel de gerente. Por isso o modo somente leitura do toggle só aparece para esses perfis.
+
+## Regra de anexo em lead existente
+
+Decidido pelo owner em 13/12/2026, depois da revisão de segurança: o link do formulário é público. Por isso, quando o contato já é um lead do time, a cotação só é anexada a ele se o lead já for do mesmo SDR escolhido na aba Cotação. Nos outros casos a cotação fica na lista do SDR, sem lead, e a resposta pública é a mesma (só o token), para não revelar que o lead existia.
+
+- [x] A.G1: regra coberta por teste com controle negativo
+  CHECK: `bun test app/api/useCases/integrations/PublicLeadQuoteUseCase.test.ts`
+  EXPECT: mesmo SDR anexa; outro SDR ou sem responsável não anexa e responde igual.
+  EVIDENCE: 10 pass; com a regra removida, 1 fail; restaurado, 10 pass.
