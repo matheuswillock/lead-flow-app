@@ -51,7 +51,11 @@ function createStore(rows: LegacyRecurrenceCandidate[], calls: string[]) {
   return { store, table }
 }
 
-function createBilling(charges: RecurringCharge[], calls: string[], options: { paidDuringCancel?: string } = {}) {
+function createBilling(
+  charges: RecurringCharge[],
+  calls: string[],
+  options: { paidDuringCancel?: string; ignoredCancel?: string } = {},
+) {
   const billing: RecurringBillingCapability = {
     async getRecurrence(id) {
       return {
@@ -79,6 +83,7 @@ function createBilling(charges: RecurringCharge[], calls: string[], options: { p
         return false
       }
       calls.push(`cancel:${id}`)
+      if (options.ignoredCancel === id) return true
       const index = charges.findIndex((charge) => charge.externalId === id)
       charges[index] = { ...charges[index], status: "CLOSED" }
       return true
@@ -103,11 +108,15 @@ function setup(input: {
   rows?: LegacyRecurrenceCandidate[]
   enabled?: boolean
   paidDuringCancel?: string
+  ignoredCancel?: string
   selectActiveProvider?: () => Promise<string>
 }) {
   const calls: string[] = []
   const { store, table } = createStore(input.rows ?? [candidate()], calls)
-  const billing = createBilling(input.charges, calls, { paidDuringCancel: input.paidDuringCancel })
+  const billing = createBilling(input.charges, calls, {
+    paidDuringCancel: input.paidDuringCancel,
+    ignoredCancel: input.ignoredCancel,
+  })
   const useCase = new LegacyRecurrenceCutoverUseCase({
     isEnabled: () => input.enabled ?? true,
     store,
@@ -173,6 +182,16 @@ describe("LegacyRecurrenceCutoverUseCase", () => {
 
     expect(output.isValid).toBe(true)
     expect(calls).toEqual(["stop:rec-1", "cancel-refused:c-jan"])
+    expect(table.get("profile-1")!.routedCycleKey).toBeNull()
+  })
+
+  it("não cobra duas vezes: cobrança que segue em aberto no antigo depois do cancelamento bloqueia o repasse", async () => {
+    const { useCase, calls, table } = setup({ charges: [due("c-jan", "2027-01-09")], ignoredCancel: "c-jan" })
+
+    const output = await useCase.execute(NOW)
+
+    expect(output.isValid).toBe(false)
+    expect(calls).toEqual(["stop:rec-1", "cancel:c-jan"])
     expect(table.get("profile-1")!.routedCycleKey).toBeNull()
   })
 

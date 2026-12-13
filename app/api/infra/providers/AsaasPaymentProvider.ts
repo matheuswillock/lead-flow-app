@@ -226,7 +226,7 @@ export class AsaasPaymentProvider
         method: "DELETE",
         suppressLegacy404Alert: true,
       })
-      return response?.deleted === true || response?.id === chargeId
+      return response?.deleted === true
     } catch (error) {
       const statusCode = statusCodeOf(error)
       if (statusCode === 404) return true

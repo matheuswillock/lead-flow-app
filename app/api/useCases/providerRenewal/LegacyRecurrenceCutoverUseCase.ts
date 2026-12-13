@@ -206,13 +206,22 @@ export class LegacyRecurrenceCutoverUseCase {
     summary.stopped += 1
   }
 
-  /** Cancela no provedor antigo; recusa por pagamento no meio-tempo interrompe o repasse. */
+  /**
+   * Cancela no provedor antigo e confere relendo as cobranças: o repasse só segue se nenhuma delas
+   * ficou em aberto. Paga no meio-tempo interrompe o repasse (o ciclo já foi pago lá).
+   */
   private async cancelCharges(billing: RecurringBillingCapability, recurrenceId: string, chargeIds: readonly string[]) {
+    if (chargeIds.length === 0) return
     for (const chargeId of chargeIds) {
-      if (await billing.cancelCharge(chargeId)) continue
-      const current = (await billing.listRecurrenceCharges(recurrenceId)).find((charge) => charge.externalId === chargeId)
-      if (current?.status === "PAID") throw new ChargePaidDuringCutover(chargeId)
-      if (current?.status !== "CLOSED") throw new Error(`Cobrança ${chargeId} não pôde ser cancelada no provedor antigo`)
+      if (!(await billing.cancelCharge(chargeId))) break
+    }
+    const current = new Map(
+      (await billing.listRecurrenceCharges(recurrenceId)).map((charge) => [charge.externalId, charge.status]),
+    )
+    for (const chargeId of chargeIds) {
+      const status = current.get(chargeId)
+      if (status === "PAID") throw new ChargePaidDuringCutover(chargeId)
+      if (status === "OPEN") throw new Error(`Cobrança ${chargeId} não pôde ser cancelada no provedor antigo`)
     }
   }
 
