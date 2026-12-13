@@ -36,4 +36,17 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
     await expect(page.getByRole("link", { name: "Configurações", exact: true })).toHaveCount(0)
   })
+
+  test("mostra o loading global durante o reload da rota autenticada", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible()
+
+    await page.reload({ waitUntil: "commit" })
+    await expect(
+      page.getByRole("status", { name: "Carregando o Corretor Studio" }),
+    ).toBeVisible()
+    await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible({
+      timeout: 60_000,
+    })
+  })
 })
