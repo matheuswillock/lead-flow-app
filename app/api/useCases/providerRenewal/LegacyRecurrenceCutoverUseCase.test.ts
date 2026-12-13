@@ -11,7 +11,11 @@ const NOW = new Date("2027-01-10T15:00:00.000Z")
 // Provedor que não é o vigente: prova que nada presume o provedor atual.
 const ACTIVE_PROVIDER = "OUTRO_PSP"
 
-type Row = LegacyRecurrenceCandidate & { lease: string | null; nextCheckOn: string | null; error: string | null }
+type Row = { -readonly [Key in keyof LegacyRecurrenceCandidate]: LegacyRecurrenceCandidate[Key] } & {
+  lease: string | null
+  nextCheckOn: string | null
+  error: string | null
+}
 
 function createStore(rows: LegacyRecurrenceCandidate[], calls: string[]) {
   const table = new Map<string, Row>(
