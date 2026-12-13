@@ -15,8 +15,20 @@ export interface PublicLeadFormOriginContext {
   submittedAt?: string;
 }
 
+export interface PublicLeadFormCreateOptions {
+  /**
+   * Chamado com o id do lead criado ou, numa duplicata, do lead existente.
+   * A resposta pública continua neutra; só o servidor usa o id (aba Cotação).
+   */
+  onLeadResolved?: (leadId: string) => void;
+}
+
 export interface IPublicLeadFormUseCase {
-  createPublicLead(data: PublicLeadFormRequest, originContext?: PublicLeadFormOriginContext): Promise<Output>;
+  createPublicLead(
+    data: PublicLeadFormRequest,
+    originContext?: PublicLeadFormOriginContext,
+    options?: PublicLeadFormCreateOptions
+  ): Promise<Output>;
   getPublicFormBootstrap(teamId: string, legacySupabaseId?: string): Promise<Output>;
   getTeamClosers(teamId: string, legacySupabaseId?: string): Promise<Output>;
   getCloserAvailability(

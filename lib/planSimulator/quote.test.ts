@@ -85,4 +85,38 @@ describe("shareSnapshotSchema", () => {
     const old = { ...valid, filters: {}, plans: [{ ...plan, precos: undefined }] }
     expect(shareSnapshotSchema.safeParse(old).success).toBe(false)
   })
+
+  const diagnosis = {
+    mode: "reduction",
+    firstName: "Maria",
+    ages: [30],
+    currentOperator: "Amil",
+    currentAccommodation: "room",
+    currentHasCopay: false,
+    currentMonthly: 1000,
+    timeInPlan: "gt2y",
+    desiredAccommodation: null,
+    hospital: { id: 1, nome: "Hospital", bairro: null, cidade: "São Paulo" },
+    picks: [{ chave: "abc", hasRef: true }],
+    market: { median: 900, count: 12, current: 1000, noSave: false },
+    advisor: { name: "Ana", whatsapp: null },
+  }
+
+  it("aceita o snapshot com diagnóstico do formulário e continua aceitando sem ele", () => {
+    const parsed = shareSnapshotSchema.safeParse({ ...valid, diagnosis })
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.diagnosis?.firstName).toBe("Maria")
+    expect(shareSnapshotSchema.safeParse(valid).data?.diagnosis).toBeUndefined()
+  })
+
+  it("recusa diagnóstico fora do formato", () => {
+    expect(shareSnapshotSchema.safeParse({ ...valid, diagnosis: { ...diagnosis, mode: "outro" } }).success).toBe(false)
+  })
+
+  it("buildShareSnapshot só grava o diagnóstico quando informado", () => {
+    const base = { nome: "x", uf: "SP", lives: valid.lives, filters: EMPTY_FILTERS, plans: [], now: new Date("2026-12-12T10:00:00Z") }
+    expect("diagnosis" in buildShareSnapshot(base)).toBe(false)
+    const withDiagnosis = buildShareSnapshot({ ...base, diagnosis: diagnosis as never })
+    expect(withDiagnosis.diagnosis?.picks).toEqual([{ chave: "abc", hasRef: true }])
+  })
 })
