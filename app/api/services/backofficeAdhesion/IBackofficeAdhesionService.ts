@@ -13,8 +13,12 @@ import type {
   SelfCheckoutResponse,
 } from "@/lib/self-checkout/contracts"
 
-/** `provider`: o roteador escolhe quem cobra; `ledger`: parcelas já emitidas seguem o checkout legado. */
-export type AdhesionPixCheckoutMode = "provider" | "ledger"
+/** Parcelas vencidas do ledger cobradas agora: números exibidos (1-based) e total. */
+export type AdhesionInstallmentChargeDTO = {
+  installmentNumbers: number[]
+  installmentCount: number
+  amount: number
+}
 
 export interface BackofficeAdhesionPixCheckoutInput {
   fullName: string
@@ -98,30 +102,6 @@ export interface BackofficeAdhesionUpdateInput {
   hasUnlimitedUsers?: boolean
 }
 
-export interface BackofficeAdhesionCheckoutInput extends BackofficeAdhesionTermsAcceptance {
-  fullName: string
-  email: string
-  phone: string
-  cpfCnpj: string
-  postalCode: string
-  address: string
-  addressNumber: string
-  neighborhood: string
-  complement?: string | null
-  city: string
-  state: string
-  billingType: "PIX" | "CREDIT_CARD"
-  installments?: number
-  creditCard?: {
-    holderName: string
-    number: string
-    expiryMonth: string
-    expiryYear: string
-    ccv: string
-  }
-  remoteIp?: string
-}
-
 export interface BackofficeAdhesionDTO {
   id: string
   leadId: string
@@ -203,8 +183,11 @@ export interface BackofficeAdhesionPublicDTO {
   companyName: string | null
   /** Métodos que podem ser oferecidos agora (cartão some enquanto indisponível). */
   availableBillingTypes: BillingType[]
-  /** Quem cobra o PIX desta adesão: define o endpoint do checkout. */
-  pixCheckoutMode: AdhesionPixCheckoutMode
+  /**
+   * Adesão já ativada com parcelas do ledger vencidas: o checkout cobra só essas parcelas (`amount`),
+   * pelo provider ativo. `null` quando o checkout cobra a adesão inteira.
+   */
+  installmentCharge: AdhesionInstallmentChargeDTO | null
   createdAt: string
   paidAt: string | null
   expiresAt: string
@@ -364,10 +347,6 @@ export interface IBackofficeAdhesionService {
     token: string,
     input: { extraUsers: number; extraTeams: number }
   ): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError>
-  createCheckout(
-    token: string,
-    input: BackofficeAdhesionCheckoutInput
-  ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError>
   createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,

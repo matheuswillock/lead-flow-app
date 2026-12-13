@@ -98,6 +98,7 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
       provider: selected.provider,
       providerEnvironment: selected.environment,
       idempotencyKey: input.idempotencyKey,
+      ledgerInstallmentIndexes: input.ledgerInstallmentIndexes ?? [],
     })
     const started = await this.startProviderAttempt(payment, selected, input, {
       method: "PIX",
@@ -126,7 +127,10 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
 
     const latest = await this.dependencies.payments.findLatestByAdhesion(input.adhesionId)
     if (latest) {
-      if (latest.status === "confirmed" || latest.status === "completed") {
+      if (
+        (latest.status === "confirmed" || latest.status === "completed") &&
+        coversSameInstallments(latest, input.ledgerInstallmentIndexes)
+      ) {
         return { payment: latest, providerStatus: "CONFIRMED" }
       }
       if (this.isPendingCard(latest)) throw new Error(CARD_PROCESSING_MESSAGE)
@@ -145,6 +149,7 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
       provider: selected.provider,
       providerEnvironment: selected.environment,
       idempotencyKey: input.idempotencyKey,
+      ledgerInstallmentIndexes: input.ledgerInstallmentIndexes ?? [],
     })
     const started = await this.startProviderAttempt(
       payment,
@@ -222,7 +227,8 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
     input: CreateAdhesionPixPaymentInput
   ): Promise<BackofficeAdhesionPayment | null> {
     const latest = await this.dependencies.payments.findLatestByAdhesion(input.adhesionId)
-    if (!latest) return null
+    // Cada parcela do ledger é uma cobrança própria: pagamento de outra parcela nunca é reaproveitado.
+    if (!latest || !coversSameInstallments(latest, input.ledgerInstallmentIndexes)) return null
     if (latest.status === "confirmed" || latest.status === "completed") return latest
     if (!this.isLivePending(latest)) return null
     if (!isSamePayer(latest, input.payer)) throw new Error(PAYER_MISMATCH_MESSAGE)
@@ -407,6 +413,12 @@ export function readPaymentMethod(instructions: unknown): "CARD" | "PIX" {
     return "CARD"
   }
   return "PIX"
+}
+
+function coversSameInstallments(payment: BackofficeAdhesionPayment, indexes: number[] | undefined): boolean {
+  const current = [...(payment.ledgerInstallmentIndexes ?? [])].sort((a, b) => a - b)
+  const requested = [...(indexes ?? [])].sort((a, b) => a - b)
+  return current.length === requested.length && current.every((index, position) => index === requested[position])
 }
 
 function isSamePayer(payment: BackofficeAdhesionPayment, payer: AdhesionPixPayer): boolean {

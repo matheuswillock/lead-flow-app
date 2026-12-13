@@ -1,19 +1,10 @@
 import type { BackofficeAdhesionPayment, BackofficeAdhesionStatus } from "@prisma/client"
-import { hasPendingLedgerCharge } from "@/lib/backoffice-adhesions/installment-ledger"
-import type { AdhesionPixCheckoutMode, BackofficeAdhesionPaymentDTO } from "./IBackofficeAdhesionService"
+import type { BackofficeAdhesionPaymentDTO } from "./IBackofficeAdhesionService"
 
 export type PixPaymentInstructions = {
   brCode: string
   brCodeBase64: string
   expiresAt: string
-}
-
-/**
- * Adesão com parcela do ledger ainda pendente segue pelo checkout legado do ledger. As demais
- * (sem ledger, ou com tudo pago por fora) são cobradas pelo provider que o roteador seleciona.
- */
-export function resolvePixCheckoutMode(adhesion: { installmentLedger: unknown }): AdhesionPixCheckoutMode {
-  return hasPendingLedgerCharge(adhesion.installmentLedger) ? "ledger" : "provider"
 }
 
 export function parsePixPaymentInstructions(value: unknown): PixPaymentInstructions | null {

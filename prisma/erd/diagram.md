@@ -2508,6 +2508,7 @@ failed failed
     DateTime confirmed_at "❓"
     DateTime completed_at "❓"
     String failure_reason "❓"
+    Int ledger_installment_indexes 
     DateTime created_at 
     DateTime updated_at 
     }

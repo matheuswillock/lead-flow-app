@@ -1,6 +1,10 @@
 import { resolveAsaasAccount, type AsaasAccountId } from "@/lib/asaas"
 import type { IAsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/IAsaasMigrationGateway"
-import type { PaymentProviderMetadata } from "@/lib/payment-provider/contracts"
+import type {
+  ChargeCancellationCapability,
+  ChargeCancellationResult,
+  PaymentProviderMetadata,
+} from "@/lib/payment-provider/contracts"
 import { PaymentProviderError } from "@/lib/payment-provider/errors"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import {
@@ -21,6 +25,16 @@ const ASAAS_ENVIRONMENT_BY_HOST: Readonly<Record<string, PaymentProviderEnvironm
 
 const ASAAS_ACCOUNTS: readonly AsaasAccountId[] = ["primary", "legacy"]
 
+/** Status Asaas de cobrança já liquidada: nunca é cancelada. */
+const ASAAS_PAID_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"])
+
+type AsaasPaymentSnapshot = {
+  readonly deleted?: boolean
+  readonly status?: string
+  readonly value?: number
+  readonly paymentDate?: string | null
+}
+
 /**
  * Configuração de runtime completa do adapter: base URL efetiva, conta
  * vinculada e ambiente. Resolvida da fonte única (`resolveAsaasAccount`) por
@@ -29,6 +43,7 @@ const ASAAS_ACCOUNTS: readonly AsaasAccountId[] = ["primary", "legacy"]
 export type AsaasProviderRuntimeConfig = ProviderRuntimeConfig & {
   readonly account: AsaasAccountId
   readonly environment: PaymentProviderEnvironment
+  readonly apiKey?: string
 }
 
 export type AsaasProviderOptions = {
@@ -36,13 +51,24 @@ export type AsaasProviderOptions = {
   readonly dependencies?: PaymentProviderDependencies
 }
 
-function defaultAsaasConfig(): AsaasProviderRuntimeConfig {
-  const account = resolveAsaasAccount(DEFAULT_ASAAS_ACCOUNT)
+function asaasConfigFor(accountId: AsaasAccountId): AsaasProviderRuntimeConfig {
+  const account = resolveAsaasAccount(accountId)
   return {
     baseUrl: account.baseUrl,
-    account: DEFAULT_ASAAS_ACCOUNT,
+    account: accountId,
     environment: account.environment === "production" ? "PRODUCTION" : "DEV",
+    apiKey: account.apiKey,
   }
+}
+
+/** Adapter ligado à conta Asaas dona da cobrança (o contexto de conta gravado com ela). */
+export function createAsaasPaymentProviderForAccount(
+  gateway: IAsaasMigrationGateway,
+  accountId: string,
+): AsaasPaymentProvider {
+  const account = ASAAS_ACCOUNTS.find((candidate) => candidate === accountId)
+  if (!account) throw new PaymentProviderError("CONFIGURATION_INVALID", "Conta Asaas inválida")
+  return new AsaasPaymentProvider(gateway, { config: asaasConfigFor(account) })
 }
 
 /**
@@ -91,15 +117,18 @@ function resolveRuntimeConfig(config: AsaasProviderRuntimeConfig): AsaasProvider
 }
 
 /**
- * Seam provider-neutral para o Asaas durante a coexistência.
- * Os fluxos Legacy continuam usando o gateway diretamente; esta classe não
- * declara capabilities novas até que o contrato transparente seja concluído.
+ * Seam provider-neutral para o Asaas durante a coexistência. O Asaas não emite cobrança nova
+ * (decisões 26–28): o adapter só encerra as cobranças dele ainda em aberto, no vencimento.
+ * Os fluxos Legacy de migração de conta continuam usando o gateway diretamente.
  *
  * O adapter encapsula o gateway legado por uma configuração de runtime completa
  * e validada (baseUrl + binding de conta + ambiente) em vez de um `baseUrl`
  * vazio.
  */
-export class AsaasPaymentProvider extends PaymentProviderBase<AsaasProviderRuntimeConfig> {
+export class AsaasPaymentProvider
+  extends PaymentProviderBase<AsaasProviderRuntimeConfig>
+  implements ChargeCancellationCapability
+{
   readonly metadata: PaymentProviderMetadata
   readonly account: AsaasAccountId
   readonly baseUrl: string
@@ -108,14 +137,63 @@ export class AsaasPaymentProvider extends PaymentProviderBase<AsaasProviderRunti
     readonly gateway: IAsaasMigrationGateway,
     options: AsaasProviderOptions = {},
   ) {
-    const config = resolveRuntimeConfig(options.config ?? defaultAsaasConfig())
+    const config = resolveRuntimeConfig(options.config ?? asaasConfigFor(DEFAULT_ASAAS_ACCOUNT))
     super("ASAAS", config.environment, config, options.dependencies)
     this.account = config.account
     this.baseUrl = config.baseUrl
     this.metadata = Object.freeze({
       key: "ASAAS",
       environment: config.environment,
-      capabilities: Object.freeze([]),
+      capabilities: Object.freeze(["CHARGE_CANCELLATION"] as const),
     })
+  }
+
+  async cancelCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult> {
+    const settled = describeSettledCharge(await this.readPayment(input.externalId))
+    if (settled) return settled
+
+    try {
+      const removal = await this.paymentRequest<AsaasPaymentSnapshot>(input.externalId, "DELETE")
+      if (removal.deleted === true) return { outcome: "CANCELED" }
+    } catch (error) {
+      this.logger.error("Cancelamento recusado pelo provedor; relendo a cobrança", {
+        provider: this.key,
+        account: this.account,
+        code: error instanceof PaymentProviderError ? error.code : "UNKNOWN",
+      })
+    }
+
+    // Recusa ou resposta sem confirmação: só a releitura decide (paga no meio = liquidar, nunca reemitir).
+    const after = describeSettledCharge(await this.readPayment(input.externalId))
+    if (after) return after
+    throw new PaymentProviderError(
+      "REMOTE_REQUEST_FAILED",
+      "Cancelamento da cobrança não confirmado pelo provedor",
+      true,
+    )
+  }
+
+  /** 404 lança: a cobrança não está nesta conta e pode seguir pagável em outra. */
+  private readPayment(externalId: string): Promise<AsaasPaymentSnapshot> {
+    return this.paymentRequest<AsaasPaymentSnapshot>(externalId, "GET")
+  }
+
+  private paymentRequest<T>(externalId: string, method: "GET" | "DELETE"): Promise<T> {
+    const apiKey = this.config.apiKey
+    if (!apiKey) throw new PaymentProviderError("CONFIGURATION_INVALID", "Credencial do provedor ausente")
+    return this.requestJson<T>(`/api/v3/payments/${encodeURIComponent(externalId)}`, {
+      method,
+      headers: { "Content-Type": "application/json", access_token: "$" + apiKey },
+    })
+  }
+}
+
+function describeSettledCharge(payment: AsaasPaymentSnapshot): ChargeCancellationResult | null {
+  if (payment.deleted === true) return { outcome: "CANCELED" }
+  if (!ASAAS_PAID_STATUSES.has(payment.status?.toUpperCase() ?? "")) return null
+  return {
+    outcome: "ALREADY_PAID",
+    amountInCents: typeof payment.value === "number" ? Math.round(payment.value * 100) : null,
+    paidAt: payment.paymentDate ?? null,
   }
 }

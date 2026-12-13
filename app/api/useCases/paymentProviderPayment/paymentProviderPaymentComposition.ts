@@ -8,7 +8,9 @@ import { PaymentProviderConfig } from "@/lib/payment-provider/config"
 import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import { PaymentProviderRegistry } from "@/lib/payment-provider/registry"
 import { PaymentProviderRouter } from "@/lib/payment-provider/router"
-import { createProviderResolver } from "@/lib/payment-provider/provider-resolver"
+import { createChargeCancellationResolver, createProviderResolver } from "@/lib/payment-provider/provider-resolver"
+import { createAsaasPaymentProviderForAccount } from "@/app/api/infra/providers/AsaasPaymentProvider"
+import { asaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import { PaymentProviderPaymentService } from "@/app/api/services/PaymentProviderPayment/PaymentProviderPaymentService"
 import { PaymentProviderPaymentUseCase } from "./PaymentProviderPaymentUseCase"
@@ -163,6 +165,15 @@ export async function createPaymentProviderRouter(
 /** Registro de provedores: o resto do sistema só conhece a chave que o roteador escolheu. */
 export const resolvePaymentProvider = createProviderResolver({
   ABACATE_PAY: (environment, externalAccountContext) => createAbacatePayProvider(environment, externalAccountContext),
+})
+
+/**
+ * Registro de quem encerra uma cobrança já emitida, pela chave e pelo contexto de conta gravados
+ * com ela. Provider sem a capacidade não está aqui: a cobrança dele não é cancelada automaticamente.
+ */
+export const resolveChargeCancellation = createChargeCancellationResolver({
+  ASAAS: (externalAccountContext) =>
+    createAsaasPaymentProviderForAccount(asaasMigrationGateway, externalAccountContext),
 })
 
 async function createUseCase() {

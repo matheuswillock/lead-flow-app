@@ -73,6 +73,22 @@ export interface FullRefundCapability {
   }): Promise<{ readonly externalId: string; readonly status: "REFUNDED" }>
 }
 
+export type ChargeCancellationResult =
+  | { readonly outcome: "CANCELED" }
+  | {
+      readonly outcome: "ALREADY_PAID"
+      readonly amountInCents: number | null
+      readonly paidAt: string | null
+    }
+
+/**
+ * Encerra uma cobrança já emitida. Só devolve CANCELED com a remoção confirmada pelo provider;
+ * cobrança paga nunca é cancelada (ALREADY_PAID) e qualquer dúvida lança, para não cobrar duas vezes.
+ */
+export interface ChargeCancellationCapability {
+  cancelCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult>
+}
+
 export type RawWebhookRequest = {
   readonly rawBody: string
   readonly signature: string | null

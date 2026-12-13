@@ -1,7 +1,6 @@
 import type { BackofficeAdhesionBillingCycle, BackofficeProduct, BackofficeProductPaymentRule } from "@prisma/client"
 import { productHasFeatureSlug } from "@/lib/backoffice-products/product-feature-slugs"
-import { createAsaasClient, type AsaasAccountId, type AsaasClient } from "@/lib/asaas"
-import { asaasCustomerGateway } from "@/app/api/infra/gateways/asaasCustomer/AsaasCustomerGateway"
+import type { AsaasAccountId } from "@/lib/asaas"
 import {
   BACKOFFICE_ADHESION_CYCLE_LABELS,
   BACKOFFICE_ADHESION_CYCLE_MONTHS,
@@ -20,13 +19,16 @@ import {
   validateBackofficeAdhesionToken,
 } from "@/lib/backoffice-adhesions/adhesion-token-validation"
 import {
+  findDueLedgerCharges,
+  findDueUnchargedInstallments,
   hasExternalActivation,
   isAdhesionAccountActivated,
   readInstallmentLedger,
   type AdhesionInstallmentLedgerEntry,
 } from "@/lib/backoffice-adhesions/installment-ledger"
 import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
-import { resolveAdhesionInstallmentDueDate } from "@/lib/backoffice-adhesions/installment-due-date"
+import type { ChargeCancellationCapability } from "@/lib/payment-provider/contracts"
+import { resolveChargeCancellation as defaultChargeCancellationResolver } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
 import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
@@ -84,12 +86,12 @@ import type { IBackofficeAdhesionPixPaymentService } from "./IBackofficeAdhesion
 import { createBackofficeAdhesionPixPaymentService } from "./backofficeAdhesionPixPaymentComposition"
 import type { PaymentProviderKey } from "@/lib/payment-provider/types"
 import type { CardCheckoutProvider } from "@/lib/payment-methods/availability"
-import { isCardProviderPayment, resolvePixCheckoutMode, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
+import { isCardProviderPayment, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
 import type {
+  AdhesionInstallmentChargeDTO,
   BackofficeAdhesionCardCheckoutInput,
-  BackofficeAdhesionCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionCreationResult,
   BackofficeAdhesionDTO,
@@ -111,31 +113,32 @@ function isE2eOrCiBypass(): boolean {
 }
 
 /**
- * Falha do cancelamento de cobrança Asaas (DA5/C31). A `message` é
- * deliberadamente operacional — cita id de cobrança, conta Asaas e ledger de
- * migração — porque o destinatário é quem opera a migração, pelo
- * `console.error` e pelo Sentry.
- *
- * O tipo existe para que essa copy **não** seja confundida com copy de negócio
- * ao atravessar o UseCase: `cancelAsaasPayments` só é alcançado por
- * `createCheckout`, que é a rota **pública** do token de adesão
- * (`app/api/v1/public-adhesions/[token]/checkout/route.ts`). Sem o marcador, o
- * cliente que troca de forma de pagamento leria "cancele manualmente no painel
- * Asaas e registre a exceção no ledger" num toast. Ver
- * `BackofficeAdhesionUseCase.createCheckout`.
+ * Falha ao encerrar uma cobrança anterior da adesão. A `message` é operacional (id da cobrança,
+ * provider, conta) e vai só para log/Sentry: o UseCase troca por copy pública, porque quem lê o
+ * erro do checkout é o cliente pagando. Nada é reemitido enquanto o encerramento não confirma.
  */
-export class AsaasPaymentCancellationError extends Error {
+export class ChargeCancellationError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = "AsaasPaymentCancellationError"
+    this.name = "ChargeCancellationError"
   }
 }
 
 export const CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE = "Parcelamento inválido para este pagamento."
 export const PIX_PENDING_SWITCH_BLOCKED_MESSAGE =
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
-export const LEDGER_ADHESION_CHECKOUT_MISMATCH_MESSAGE =
-  "Esta adesão possui parcelas já emitidas e deve ser paga pelo checkout padrão."
+export const NO_DUE_INSTALLMENT_MESSAGE =
+  "Não há parcela vencida para pagar agora. A próxima cobrança fica disponível no vencimento."
+const ALREADY_PAID_CHARGE_MESSAGE =
+  "O pagamento anterior desta adesão já foi recebido e está sendo confirmado. Aguarde alguns minutos."
+
+/** Resolve quem encerra uma cobrança emitida, pela chave e conta gravadas com ela. */
+export type ChargeCancellationResolver = (selection: {
+  provider: PaymentProviderKey
+  externalAccountContext: string
+}) => ChargeCancellationCapability
+
+type LiveCharge = { provider: PaymentProviderKey; externalId: string }
 
 const CRM_MODULES = ["crm"]
 const CRM_PRODUCT_SLUG = "crm"
@@ -176,19 +179,6 @@ function parseAdhesionExternalReference(
     return { adhesionId: legacyMatch[1], installmentIndex: null }
   }
   return null
-}
-
-function usesCustomInstallmentCheckout(
-  adhesion: BackofficeAdhesionWithRelations,
-  paymentRules: BackofficeProductPaymentRule[],
-  billingType: string
-): boolean {
-  if (billingType !== "CREDIT_CARD") return false
-  const cardRule = paymentRules.find(
-    (rule) => rule.billingCycle === adhesion.cycle && rule.paymentMethod === "CREDIT_CARD"
-  )
-  if (cardRule?.installmentSplitMode === "CUSTOM") return true
-  return false
 }
 
 function roundCurrency(value: number): number {

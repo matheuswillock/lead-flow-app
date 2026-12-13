@@ -1,4 +1,4 @@
-import type { OneTimePaymentCapability } from "./contracts"
+import type { ChargeCancellationCapability, OneTimePaymentCapability } from "./contracts"
 import type { PaymentProviderEnvironment, PaymentProviderKey } from "./types"
 
 export type ProviderSelection = {
@@ -22,5 +22,21 @@ export function createProviderResolver(factories: Partial<Record<PaymentProvider
     const factory = factories[selection.provider]
     if (!factory) throw new Error(`Provedor de pagamento não suportado: ${selection.provider}`)
     return factory(selection.environment, selection.externalAccountContext)
+  }
+}
+
+export type ChargeCancellationFactory = (externalAccountContext: string) => ChargeCancellationCapability
+
+/** Liga a chave gravada numa cobrança ao adapter que sabe encerrá-la. */
+export function createChargeCancellationResolver(
+  factories: Partial<Record<PaymentProviderKey, ChargeCancellationFactory>>,
+) {
+  return (selection: {
+    readonly provider: PaymentProviderKey
+    readonly externalAccountContext: string
+  }): ChargeCancellationCapability => {
+    const factory = factories[selection.provider]
+    if (!factory) throw new Error(`Provedor sem cancelamento de cobrança: ${selection.provider}`)
+    return factory(selection.externalAccountContext)
   }
 }
