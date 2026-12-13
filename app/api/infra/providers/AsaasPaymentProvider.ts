@@ -27,6 +27,8 @@ const ASAAS_ACCOUNTS: readonly AsaasAccountId[] = ["primary", "legacy"]
 
 /** Status Asaas de cobrança já liquidada: nunca é cancelada. */
 const ASAAS_PAID_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"])
+/** Só estes são cancelados; qualquer outro (análise, estorno, chargeback…) bloqueia o corte. */
+const ASAAS_CANCELLABLE_STATUSES = new Set(["PENDING", "OVERDUE"])
 
 type AsaasPaymentSnapshot = {
   readonly deleted?: boolean
@@ -149,8 +151,12 @@ export class AsaasPaymentProvider
   }
 
   async cancelCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult> {
-    const settled = describeSettledCharge(await this.readPayment(input.externalId))
+    const before = await this.readPayment(input.externalId)
+    const settled = describeSettledCharge(before)
     if (settled) return settled
+    if (!ASAAS_CANCELLABLE_STATUSES.has(before.status?.toUpperCase() ?? "")) {
+      throw new PaymentProviderError("REMOTE_REQUEST_FAILED", "Cobrança em estado que não permite cancelamento")
+    }
 
     try {
       const removal = await this.paymentRequest<AsaasPaymentSnapshot>(input.externalId, "DELETE")

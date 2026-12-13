@@ -19,6 +19,12 @@ export type AdhesionInstallmentLedgerEntry = {
 
 const ADHESION_EXTERNAL_INVOICE_PREFIX = "adhesion-ledger:"
 
+/**
+ * Provider legado dono das cobranças gravadas antes da generalização do ledger (`asaasPaymentId`
+ * e a cobrança principal do checkout antigo). Único ponto que traduz esse dado legado em chave.
+ */
+export const LEGACY_LEDGER_CHARGE_PROVIDER: PaymentProviderKey = PAYMENT_PROVIDER_KEYS.ASAAS
+
 export function hasExternalActivation(ledger: unknown): boolean {
   return readInstallmentLedger(ledger).some(
     (entry) => entry.paymentSource === "EXTERNAL" && entry.status === "paid"
@@ -215,6 +221,6 @@ function readEntryCharge(record: Record<string, unknown>): {
     return { provider: (readText(record.provider) as PaymentProviderKey | null), externalId }
   }
   const legacyExternalId = readText(record.asaasPaymentId)
-  if (legacyExternalId) return { provider: PAYMENT_PROVIDER_KEYS.ASAAS, externalId: legacyExternalId }
+  if (legacyExternalId) return { provider: LEGACY_LEDGER_CHARGE_PROVIDER, externalId: legacyExternalId }
   return { provider: null, externalId: null }
 }

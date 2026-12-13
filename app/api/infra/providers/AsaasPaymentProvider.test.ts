@@ -178,6 +178,15 @@ describe("AsaasPaymentProvider.cancelCharge", () => {
     expect(calls).toHaveLength(1)
   })
 
+  it("never deletes a charge outside the cancellable statuses (in analysis, refunded…)", async () => {
+    const { provider, calls } = providerWith([
+      { status: 200, body: { id: "pay_1", status: "AWAITING_RISK_ANALYSIS", value: 10 } },
+    ])
+
+    await expect(provider.cancelCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
+    expect(calls.map((call) => call.method)).toEqual(["GET"])
+  })
+
   it("treats a charge already removed in this account as canceled", async () => {
     const { provider, calls } = providerWith([{ status: 200, body: { id: "pay_1", deleted: true } }])
 

@@ -2,7 +2,6 @@ import type { BackofficeAdhesionStatus } from "@prisma/client"
 import type { Output } from "@/lib/output"
 import type {
   BackofficeAdhesionCardCheckoutInput,
-  BackofficeAdhesionCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionPaymentWebhookInput,
   BackofficeAdhesionPixCheckoutRequest,
@@ -26,7 +25,6 @@ export interface IBackofficeAdhesionUseCase {
   getPendingInvoiceUrls(id: string): Promise<Output>
   getPublicUrl(id: string): Promise<Output>
   getPublicDetails(token: string): Promise<Output>
-  createCheckout(token: string, input: BackofficeAdhesionCheckoutInput): Promise<Output>
   createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { BackofficeAdhesionUseCase } from "./BackofficeAdhesionUseCase"
-import { AsaasPaymentCancellationError } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
+import { ChargeCancellationError } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
 import type { IBackofficeAdhesionService } from "@/app/api/services/backofficeAdhesion/IBackofficeAdhesionService"
 import type { IBackofficeSponsorAuthorizationService } from "@/app/api/services/backofficeSponsorAuthorization/IBackofficeSponsorAuthorizationService"
 
@@ -243,7 +243,7 @@ describe("BackofficeAdhesionUseCase.createCheckout — copy operacional do DA5 n
 
     const service = {
       createCheckout: async () => {
-        throw new AsaasPaymentCancellationError(operationalMessage)
+        throw new ChargeCancellationError(operationalMessage)
       },
     } as unknown as IBackofficeAdhesionService
 

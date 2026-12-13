@@ -323,6 +323,27 @@ describe("BackofficeAdhesionPixPaymentService.createPixPayment", () => {
     expect(harness.calls.createPix).toHaveLength(2)
   })
 
+  it("parcela do ledger: PIX vivo de outras parcelas bloqueia nova cobrança (sem cobrança dupla)", async () => {
+    await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "a",
+      ledgerInstallmentIndexes: [1],
+    })
+
+    await expect(
+      harness.service.createPixPayment({
+        adhesionId: "adh-1",
+        amountCents: 19800,
+        payer,
+        idempotencyKey: "b",
+        ledgerInstallmentIndexes: [1, 2],
+      }),
+    ).rejects.toThrow("Já existe um PIX aguardando pagamento")
+    expect(harness.calls.createPix).toHaveLength(1)
+  })
+
   it("parcela do ledger: PIX vivo da mesma parcela é reaproveitado (sem cobrança dupla)", async () => {
     const first = await harness.service.createPixPayment({
       adhesionId: "adh-1",
