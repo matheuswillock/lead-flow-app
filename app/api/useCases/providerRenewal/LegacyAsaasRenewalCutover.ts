@@ -40,10 +40,10 @@ export class LegacyAsaasRenewalCutover {
     let error: string | null = null;
     try {
       const billing = this.deps.billingFor(candidate);
-      if (!candidate.stoppedAt) {
-        await this.deps.markStopped(profileId);
-        await billing.stopRecurrence(candidate.recurrenceId);
-      }
+      // A marca liga a guarda do webhook; a chamada (idempotente) é refeita sempre, porque a marca
+      // não confirma que o provedor antigo parou.
+      if (!candidate.stoppedAt) await this.deps.markStopped(profileId);
+      await billing.stopRecurrence(candidate.recurrenceId);
       await this.cancelOpenCharges(billing, candidate);
       await this.deps.markOnRouter(profileId, provider);
       await this.deps.markSettledByRouter(profileId, provider);

@@ -193,17 +193,18 @@ export class LegacyRecurrenceCutoverUseCase {
 
   /**
    * Para a emissão de novas cobranças. A marca é gravada antes da chamada: os eventos de status
-   * que o provedor antigo manda em resposta já encontram a recorrência como repassada.
+   * que o provedor antigo manda em resposta já encontram a recorrência como repassada. A chamada
+   * (idempotente) é refeita mesmo com a marca: ela não confirma que o provedor parou, e uma falha
+   * depois da marca não pode deixar a recorrência ativa com a conta repassada.
    */
   private async stop(
     billing: RecurringBillingCapability,
     candidate: LegacyRecurrenceCandidate,
     summary: LegacyRecurrenceCutoverSummary,
   ): Promise<void> {
-    if (candidate.stoppedAt) return
-    await this.deps.store.markStopped(candidate.profileId)
+    if (!candidate.stoppedAt) await this.deps.store.markStopped(candidate.profileId)
     await billing.stopRecurrence(candidate.recurrenceId)
-    summary.stopped += 1
+    if (!candidate.stoppedAt) summary.stopped += 1
   }
 
   /**

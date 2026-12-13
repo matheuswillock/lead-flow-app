@@ -210,6 +210,17 @@ describe("LegacyRecurrenceCutoverUseCase", () => {
     expect(calls.filter((call) => call.startsWith("stop:"))).toHaveLength(1)
   })
 
+  it("marca de parada gravada sem confirmação do provedor: a parada é refeita antes do repasse", async () => {
+    const { useCase, calls } = setup({
+      charges: [due("c-jan", "2027-01-09")],
+      rows: [candidate({ stoppedAt: NOW })],
+    })
+
+    await useCase.execute(NOW)
+
+    expect(calls).toEqual(["stop:rec-1", "cancel:c-jan", `route:${ACTIVE_PROVIDER}:2027-01-09`, "notify:profile-1"])
+  })
+
   it("repassada sem aviso enviado só refaz o aviso", async () => {
     const { useCase, calls } = setup({
       charges: [due("c-jan", "2027-01-09", "CLOSED")],
