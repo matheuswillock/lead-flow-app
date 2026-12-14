@@ -1,8 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import type { CountryCode } from "libphonenumber-js/min"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { toast } from "@/components/smoothui/toast"
+import { createPhoneContact } from "@/lib/phone-contact"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import type { IFeatureWaitlistService } from "../services/IFeatureWaitlistService"
 import { featureWaitlistService } from "../services/FeatureWaitlistService"
@@ -10,6 +12,32 @@ import type {
   FeatureWaitlistContextValue,
   FeatureWaitlistStatusData,
 } from "./FeatureWaitlistTypes"
+
+function resolveWaitlistPhoneState(rawPhone: string | null | undefined): {
+  phone: string
+  country: CountryCode
+} {
+  const trimmed = rawPhone?.trim() ?? ""
+  if (!trimmed) {
+    return { phone: "", country: "BR" }
+  }
+
+  const parsed = createPhoneContact(trimmed, trimmed.startsWith("+") ? undefined : "BR")
+  if (parsed) {
+    return { phone: parsed.phone, country: parsed.phoneCountry }
+  }
+
+  return { phone: trimmed, country: "BR" }
+}
+
+function serializeWaitlistPhone(phone: string, country: CountryCode): string | null {
+  const trimmed = phone.trim()
+  if (!trimmed) return null
+  if (country !== "BR") {
+    return createPhoneContact(trimmed, country)?.phoneE164 ?? trimmed
+  }
+  return trimmed
+}
 
 interface UseFeatureWaitlistHookParams {
   featureSlug: string
@@ -28,6 +56,7 @@ export function useFeatureWaitlistHook({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [contactPhone, setContactPhone] = useState("")
+  const [contactPhoneCountry, setContactPhoneCountry] = useState<CountryCode>("BR")
   const [notes, setNotes] = useState("")
 
   const loadStatus = useCallback(async () => {
@@ -41,7 +70,11 @@ export function useFeatureWaitlistHook({
     try {
       const nextStatus = await service.getStatus(featureSlug, activeTeamId)
       setStatus(nextStatus)
-      setContactPhone(nextStatus.entry?.contactPhone ?? nextStatus.requester.phone ?? "")
+      const phoneState = resolveWaitlistPhoneState(
+        nextStatus.entry?.contactPhone ?? nextStatus.requester.phone
+      )
+      setContactPhone(phoneState.phone)
+      setContactPhoneCountry(phoneState.country)
       setNotes(nextStatus.entry?.notes ?? "")
     } catch (error) {
       const message =
@@ -68,7 +101,7 @@ export function useFeatureWaitlistHook({
       const result = await service.join(
         {
           featureSlug,
-          contactPhone: contactPhone.trim() || null,
+          contactPhone: serializeWaitlistPhone(contactPhone, contactPhoneCountry),
           notes: notes.trim() || null,
         },
         activeTeamId
@@ -83,7 +116,9 @@ export function useFeatureWaitlistHook({
             }
           : prev
       )
-      setContactPhone(result.entry.contactPhone ?? "")
+      const savedPhoneState = resolveWaitlistPhoneState(result.entry.contactPhone)
+      setContactPhone(savedPhoneState.phone)
+      setContactPhoneCountry(savedPhoneState.country)
       setNotes(result.entry.notes ?? "")
 
       toast.success(
@@ -104,7 +139,7 @@ export function useFeatureWaitlistHook({
     } finally {
       setIsSubmitting(false)
     }
-  }, [activeTeamId, canAccess, contactPhone, featureSlug, notes, service])
+  }, [activeTeamId, canAccess, contactPhone, contactPhoneCountry, featureSlug, notes, service])
 
   return {
     featureSlug,
@@ -114,8 +149,10 @@ export function useFeatureWaitlistHook({
     errorMessage,
     canAccess,
     contactPhone,
+    contactPhoneCountry,
     notes,
     setContactPhone,
+    setContactPhoneCountry,
     setNotes,
     joinWaitlist,
     refresh: loadStatus,
