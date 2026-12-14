@@ -1,4 +1,5 @@
 import type { SheetPlan } from "@/components/plan-simulator/PlanSheet";
+import type { ShareDiagnosis } from "@/lib/planSimulator/quote";
 
 /** Snapshot congelado no envio: o cliente vê exatamente o que foi enviado. */
 export type ClientQuotePlan = SheetPlan & { total: number };
@@ -18,6 +19,8 @@ export type ClientQuoteSnapshot = {
     valorMax: number | null;
   };
   plans: ClientQuotePlan[];
+  /** Presente quando a cotação veio da aba Cotação do formulário de captação: mostra o laudo. */
+  diagnosis?: ShareDiagnosis;
 };
 
 export type ClientQuoteResult =

@@ -1,23 +1,28 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
 
-export function LeadFormIntegration() {
+/**
+ * `actions` entra depois dos botões copiar e abrir; `footer`, abaixo da linha.
+ * Só a página do formulário usa os dois (toggle da Cotação); o hub mostra o link puro.
+ */
+export function LeadFormIntegration({ actions, footer }: { actions?: ReactNode; footer?: ReactNode } = {}) {
   const { leadFormUrl, leadFormFullUrl, copyLeadFormUrl } = useIntegrationsContext();
 
   return (
     <div className="rounded-lg border p-6 space-y-4">
       {leadFormUrl ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap sm:justify-start">
             <Input
               readOnly
               value={leadFormUrl}
-              className="font-mono text-xs"
+              className="min-w-0 basis-full font-mono text-xs sm:basis-auto"
             />
             <ButtonCopy label="Copiar URL" onCopy={copyLeadFormUrl} />
             <Button
@@ -31,6 +36,7 @@ export function LeadFormIntegration() {
                 <ExternalLink className="h-4 w-4" />
               </a>
             </Button>
+            {actions}
           </div>
           {leadFormFullUrl && (
             // SPEC 40 B-E2 (W25): destino real por trás do link curto — o
@@ -39,6 +45,7 @@ export function LeadFormIntegration() {
               Destino: <span className="font-mono">{leadFormFullUrl}</span>
             </p>
           )}
+          {footer}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">

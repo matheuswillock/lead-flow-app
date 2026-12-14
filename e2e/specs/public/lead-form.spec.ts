@@ -203,3 +203,170 @@ test.describe("app/lead-form/[supabaseId] (público)", () => {
     await runResponsiveChecks(page, { touchTargets: { selector: "a[href]" } })
   })
 })
+
+/**
+ * Aba Cotação (formulário de captação com simulação): time com a cotação ligada,
+ * catálogo de planos mínimo semeado pelo próprio spec (o seed E2E não traz planos).
+ * Cobre: abas, reaproveitamento do nome digitado no formulário de lead, fluxo de
+ * perguntas até o laudo, criação do lead com a cotação (SDR dono, origem "formulário")
+ * e o link do cliente.
+ */
+test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
+  const suffix = randomUUID().slice(0, 8)
+  const quoteEmail = `lead-form-quote.${suffix}@example.com`
+  const chaves = ["amil", "brad", "porto"].map((op) => `e2e-${suffix}-${op}`)
+  const phone = "61987650000"
+  let quoteTeamId: string
+  let sdrProfileId: string
+  const createdOperatorIds: string[] = []
+
+  test.beforeAll(async () => {
+    const prisma = getPrisma()
+    const profile = await prisma.profile.create({
+      data: {
+        email: quoteEmail,
+        supabaseId: randomUUID(),
+        fullName: "Ana SDR Cotação",
+        phone: "61912345678",
+        role: "manager",
+        isMaster: true,
+        hasPermanentSubscription: true,
+        subscriptionStatus: "active",
+      },
+    })
+    sdrProfileId = profile.id
+    await prisma.profileSubscription.create({
+      data: { profileId: profile.id, hasPermanentSubscription: true, subscriptionStatus: "active" },
+    })
+    const team = await prisma.team.create({
+      data: { name: `Cotação E2E ${suffix}`, masterId: profile.id, leadFormQuoteEnabled: true },
+    })
+    quoteTeamId = team.id
+    await prisma.teamMember.create({
+      data: { teamId: team.id, profileId: profile.id, role: "manager", functions: ["SDR"] },
+    })
+
+    // Três operadoras preferidas em DF, todas mais baratas que o valor atual (R$ 2.500).
+    const plans = [
+      { name: "Amil", chave: chaves[0], price: 1700 },
+      { name: "Bradesco", chave: chaves[1], price: 1800 },
+      { name: "Porto Seguro", chave: chaves[2], price: 1900 },
+    ]
+    for (const [index, plan] of plans.entries()) {
+      let operator = await prisma.healthPlanOperator.findUnique({ where: { name: plan.name } })
+      if (!operator) {
+        operator = await prisma.healthPlanOperator.create({
+          data: { name: plan.name, logoPath: `/operadoras/${plan.name.toLowerCase().replace(/\s+/g, "-")}.svg` },
+        })
+        createdOperatorIds.push(operator.id)
+      }
+      await prisma.healthPlanTable.create({
+        data: {
+          chave: plan.chave,
+          estado: "DF",
+          cidade: "Brasília - DF",
+          operatorId: operator.id,
+          produto: `${plan.name} E2E`,
+          planoId: 990_000_000 + Math.floor(Math.random() * 1_000_000) + index,
+          plano: `Plano ${plan.name} E2E`,
+          tabela: "Tabela PME E2E",
+          acomodacao: "Apartamento",
+          contratacao: "Livre",
+          contratacaoPainel: "Livre",
+          coparticipacao: "Sem coparticipação",
+          coparticipacaoTabela: "Completa",
+          aceitaMei: true,
+          remissao: false,
+          vidasMin: 1,
+          vidasMinPainel: 1,
+          vidasMax: 29,
+          precos: Object.fromEntries(
+            ["00-18", "19-23", "24-28", "29-33", "34-38", "39-43", "44-48", "49-53", "54-58", "59-199"].map((band) => [band, plan.price]),
+          ),
+          regras: {},
+        },
+      })
+    }
+  })
+
+  test.afterAll(async () => {
+    const prisma = getPrisma()
+    if (quoteTeamId) {
+      await prisma.planQuote.deleteMany({ where: { teamId: quoteTeamId } })
+      await prisma.lead.deleteMany({ where: { teamId: quoteTeamId } })
+      await prisma.teamMember.deleteMany({ where: { teamId: quoteTeamId } })
+      await prisma.team.deleteMany({ where: { id: quoteTeamId } })
+    }
+    await prisma.healthPlanTable.deleteMany({ where: { chave: { in: chaves } } })
+    if (createdOperatorIds.length) await prisma.healthPlanOperator.deleteMany({ where: { id: { in: createdOperatorIds } } })
+    if (sdrProfileId) await prisma.profileSubscription.deleteMany({ where: { profileId: sdrProfileId } })
+    await prisma.profile.deleteMany({ where: { email: quoteEmail } })
+    await disconnectPrisma()
+  })
+
+  test("monta o diagnóstico, cria o lead com a cotação e abre o link do cliente", async ({ page }) => {
+    await page.goto(`/lead-form/${quoteTeamId}`)
+    await expect(page.getByRole("tab", { name: "Formulário de lead" })).toBeVisible()
+
+    // O nome digitado no formulário de lead chega à aba Cotação (mesmo lead).
+    await page.getByLabel("Nome Completo*").fill("Maria Cotação")
+    await page.getByRole("tab", { name: "Cotação" }).click()
+
+    await expect(page.getByRole("heading", { name: "SDR responsável" })).toBeVisible()
+    await page.getByRole("radio", { name: /Ana SDR Cotação/ }).click()
+
+    await expect(page.getByRole("textbox", { name: "Nome do cliente" })).toHaveValue("Maria Cotação")
+    await page.getByRole("textbox", { name: "Nome do cliente" }).press("Enter")
+
+    await page.getByRole("textbox", { name: "Telefone", exact: true }).fill(phone)
+    await page.getByRole("textbox", { name: "Telefone", exact: true }).press("Enter")
+    await page.getByRole("button", { name: "Pular" }).click() // e-mail
+    await page.getByRole("button", { name: "Pular" }).click() // CNPJ
+    await page.getByRole("radio", { name: /Redução de custo/ }).click()
+    await page.getByRole("radio", { name: /Distrito Federal/ }).click()
+    await page.getByLabel("Idade do titular").fill("34")
+    await page.getByRole("button", { name: /^OK/ }).click()
+    await page.getByRole("radio", { name: /Outra operadora/ }).click()
+    await page.getByRole("radio", { name: /Não sabe/ }).click()
+    await page.getByRole("radio", { name: /Sem coparticipação/ }).click()
+    await page.getByLabel("Valor mensal atual em reais").fill("250000")
+    await page.getByLabel("Valor mensal atual em reais").press("Enter")
+    await page.getByRole("radio", { name: /Mais de 2 anos/ }).click()
+    await page.getByRole("button", { name: /Ver diagnóstico sem hospital/ }).click()
+
+    await expect(page.getByRole("heading", { name: /Maria, você pode economizar até/ })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole("heading", { name: "Três opções selecionadas para você" })).toBeVisible()
+
+    const createResponse = page.waitForResponse(
+      (response) => response.url().includes("/integrations/lead-form/quote") && response.request().method() === "POST" && !response.url().includes("simulate"),
+    )
+    await page.getByRole("button", { name: "Criar lead com cotação" }).first().click()
+    const response = await createResponse
+    const body = await response.json()
+    expect(response.status(), JSON.stringify(body)).toBe(201)
+    // A resposta pública leva só o token do link, nunca o lead.
+    expect(Object.keys(body.result)).toEqual(["token"])
+
+    await expect(page.getByRole("heading", { name: "Lead criado com a cotação" })).toBeVisible()
+    const link = await page.getByLabel("Link do cliente").inputValue()
+    expect(link).toContain(`/cotacao/${body.result.token}`)
+
+    const prisma = getPrisma()
+    const lead = await prisma.lead.findFirst({ where: { teamId: quoteTeamId, phone } })
+    expect(lead).toMatchObject({ name: "Maria Cotação", assignedTo: sdrProfileId, age: "34:1" })
+    const quote = await prisma.planQuote.findFirst({ where: { teamId: quoteTeamId, leadId: lead!.id } })
+    expect(quote).toMatchObject({ source: "public_lead_form", ownerProfileId: sdrProfileId })
+
+    await page.goto(new URL(link).pathname)
+    await expect(page.getByRole("heading", { name: /Maria, você pode economizar até/ })).toBeVisible()
+    await expect(page.getByRole("link", { name: /Falar com Ana/ })).toBeVisible()
+    await expect(page.getByText(phone)).toHaveCount(0)
+  })
+
+  test("responsivo: aba Cotação sem overflow, touch targets e reduced-motion", async ({ page }) => {
+    await page.goto(`/lead-form/${quoteTeamId}`)
+    await page.getByRole("tab", { name: "Cotação" }).click()
+    await expect(page.getByRole("heading", { name: "SDR responsável" })).toBeVisible()
+    await runResponsiveChecks(page, { touchTargets: { selector: "[role=tabpanel]:not([hidden]) button, [role=tab]" } })
+  })
+})

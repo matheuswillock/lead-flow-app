@@ -1143,6 +1143,13 @@ LAB LAB
     
 
 
+        corretor_studio_plan_quote_source {
+            simulator simulator
+public_lead_form public_lead_form
+        }
+    
+
+
         BackofficeOperationalCapability {
             ASSOCIADOS_QUEUE ASSOCIADOS_QUEUE
 MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
@@ -1915,6 +1922,7 @@ failed failed
     String nome 
     Json state 
     Json resumo "❓"
+    PlanQuoteSource source 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2928,6 +2936,7 @@ failed failed
     String name 
     Boolean isDefault 
     Int meeting_duration_minutes 
+    Boolean lead_form_quote_enabled 
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -5312,6 +5321,7 @@ failed failed
     "corretor_studio_health_plan_tables" }o--|| corretor_studio_health_plan_operators : "operator"
     "corretor_studio_health_plan_network_entries" |o--|| "HealthPlanNetworkKind" : "enum:kind"
     "corretor_studio_health_plan_network_entries" }o--|| corretor_studio_health_plan_providers : "provider"
+    "corretor_studio_plan_quotes" |o--|| "PlanQuoteSource" : "enum:source"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_teams : "team"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_profiles : "owner"
     "corretor_studio_plan_quotes" }o--|o corretor_studio_leads : "lead"

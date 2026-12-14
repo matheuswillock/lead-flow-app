@@ -3,15 +3,9 @@
 import { useEffect, useState } from "react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { IconX } from "@/components/plan-simulator/Icons";
+import { whatsappHref } from "@/components/plan-simulator/whatsappHref";
 import { usePlanSimulatorContext } from "../context/PlanSimulatorContext";
 import type { QuoteLeadSummary } from "../context/PlanSimulatorTypes";
-
-function whatsappHref(phone: string | null | undefined, message: string): string {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  const normalized = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
-  const base = normalized.length >= 12 ? `https://wa.me/${normalized}` : "https://wa.me/";
-  return `${base}?text=${encodeURIComponent(message)}`;
-}
 
 /** Envio ao cliente: gera o link (snapshot imutável), copia com ButtonCopy, vincula lead opcional ou abre no WhatsApp. */
 export function SendDialog() {
