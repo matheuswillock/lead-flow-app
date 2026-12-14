@@ -133,6 +133,7 @@ export const updateAccountFormSchema = z.object({
     .string()
     .min(8, "Telefone inválido")
     .max(20, "Telefone inválido"),
+  phoneCountry: z.string().regex(/^[A-Z]{2}$/).optional(),
   cpfCnpj: z
     .string()
     .optional()
@@ -163,6 +164,7 @@ export type updateAccountFormData = z.infer<typeof updateAccountFormSchema>;
 export const leadFormSchema = z.object({
   name: z.string().min(2, "Nome inválido"),
   phone: z.string().min(8, "Telefone inválido").max(20, "Telefone inválido"),
+  phoneCountry: z.string().regex(/^[A-Z]{2}$/).optional(),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
   cnpj: z
     .string()

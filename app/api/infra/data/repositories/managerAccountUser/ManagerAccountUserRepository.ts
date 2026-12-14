@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { phoneContactFields } from "@/lib/phone-contact";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
 import type { PendingAction, PendingOperator, Prisma, TeamMember } from "@prisma/client";
 import type {
@@ -116,6 +117,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         fullName: params.fullName,
         email: params.email,
         phone: params.phone,
+        ...phoneContactFields(params.phone, "BR"),
         role: params.role,
         functions: params.functions,
         managerId: params.masterId,

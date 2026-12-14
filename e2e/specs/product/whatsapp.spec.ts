@@ -31,4 +31,24 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 })
     await runResponsiveChecks(page)
   })
+
+  test("não oferece configurações como subitem lateral do WhatsApp", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(
+      page.locator(`[data-sidebar="sidebar"] a[href="/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes"]`),
+    ).toHaveCount(0)
+  })
+
+  test("mostra o loading global durante o reload da rota autenticada", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible()
+
+    await page.reload({ waitUntil: "commit" })
+    await expect(
+      page.getByRole("status", { name: "Carregando o Corretor Studio" }),
+    ).toBeVisible()
+    await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible({
+      timeout: 60_000,
+    })
+  })
 })

@@ -3,6 +3,8 @@ import { ActivityType, Lead, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../prisma";
 import { buildStudioActivityData } from "@/lib/studio-feed-identity";
 import { normalizeLeadPhoneDigits } from "@/lib/masks";
+import { phoneContactFields } from "@/lib/phone-contact";
+import type { Country } from "react-phone-number-input";
 import type { LeadCloserForCalendar, LeadForAttendeesRoleMap } from "@/app/api/v1/leads/[id]/schedule/attendees/ScheduleAttendeesTypes";
 import {
   buildCustomFieldWhereFilter,
@@ -167,6 +169,8 @@ const CRM_LEAD_LIST_SELECT = {
   name: true,
   email: true,
   phone: true,
+  phoneCountry: true,
+  phoneE164: true,
   cnpj: true,
   razaoSocial: true,
   age: true,
@@ -251,8 +255,15 @@ const CRM_LEAD_LIST_SELECT = {
 
 export class LeadRepository implements ILeadRepository {
   async create(data: LeadCreateRepositoryInput): Promise<LeadRecord> {
+    const phoneFields =
+      typeof data.phone === "string" || data.phone === null
+        ? phoneContactFields(
+            data.phone,
+            typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
+          )
+        : {};
     return await prisma.lead.create({
-      data: data as Prisma.LeadCreateInput,
+      data: { ...data, ...phoneFields } as Prisma.LeadCreateInput,
       include: {
         manager: {
           select: {
@@ -527,9 +538,22 @@ export class LeadRepository implements ILeadRepository {
   }
 
   async update(id: string, data: LeadUpdateRepositoryInput): Promise<LeadRecord> {
+    const phone =
+      typeof data.phone === "string" || data.phone === null
+        ? data.phone
+        : data.phoneCountry !== undefined
+          ? (await prisma.lead.findUnique({ where: { id }, select: { phone: true } }))?.phone
+          : undefined;
+    const phoneFields =
+      phone !== undefined || data.phoneCountry !== undefined
+        ? phoneContactFields(
+            phone,
+            typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
+          )
+        : {};
     return await prisma.lead.update({
       where: { id },
-      data: data as Prisma.LeadUpdateInput,
+      data: { ...data, ...phoneFields } as Prisma.LeadUpdateInput,
       include: {
         manager: {
           select: {

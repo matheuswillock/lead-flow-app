@@ -1,5 +1,6 @@
 import type { BackofficeClient } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type {
   IBackofficeClientRepository,
   CreateBackofficeClientInput,
@@ -13,6 +14,7 @@ export class BackofficeClientRepository implements IBackofficeClientRepository {
         fullName: data.fullName,
         email: data.email,
         phone: data.phone,
+        ...phoneContactFields(data.phone, "BR"),
         cpfCnpj: data.cpfCnpj,
         notes: data.notes,
         createdByProfileId: data.createdByProfileId,
@@ -48,7 +50,7 @@ export class BackofficeClientRepository implements IBackofficeClientRepository {
   async updatePhone(id: string, phone: string): Promise<BackofficeClient> {
     return prisma.backofficeClient.update({
       where: { id },
-      data: { phone },
+      data: { phone, ...phoneContactFields(phone, "BR") },
     })
   }
 }

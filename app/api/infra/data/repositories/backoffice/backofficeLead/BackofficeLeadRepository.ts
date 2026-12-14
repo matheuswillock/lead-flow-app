@@ -3,6 +3,7 @@ import {
   type Prisma,
 } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type {
   CreateBackofficeLeadInput,
   BackofficeLeadWithRelations,
@@ -51,6 +52,7 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         name: data.name,
         email: data.email ?? null,
         phone: data.phone ?? null,
+        ...phoneContactFields(data.phone, "BR"),
         cpfCnpj: data.cpfCnpj ?? null,
         notes: data.notes ?? null,
         status: data.status,
@@ -108,6 +110,7 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.email !== undefined ? { email: data.email } : {}),
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.phone !== undefined ? phoneContactFields(data.phone, "BR") : {}),
         ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
         ...(data.notes !== undefined ? { notes: data.notes } : {}),
         ...(data.sdrBackofficeUserId !== undefined

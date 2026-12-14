@@ -8,6 +8,7 @@ import { AuthProvider } from "./context/AuthContext"
 import { TimezoneProvider } from "./context/TimezoneContext"
 import { Toaster } from "@/components/smoothui/toast";
 import { ClientErrorReporter } from "@/components/client-error-reporter";
+import RootLoading from "./loading"
 import {
   getAbsoluteUrl,
   getMetadataBase,
@@ -104,7 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           enableSystem
           disableTransitionOnChange
         >
-          <Suspense fallback={null}>
+          <Suspense fallback={<RootLoading />}>
             <AuthProvider>
               <TimezoneProvider>
                 <Toaster position="top-center">

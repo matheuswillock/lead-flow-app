@@ -26,6 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -50,7 +51,6 @@ import { useUserContext } from "@/app/context/UserContext";
 import { ManagerUsersService } from "../services/ManagerUsersService";
 import { notifyManagerUsersError } from "../utils/managerUsersErrors";
 import { isManagerLikeRole } from "@/lib/roles";
-import { applyPhoneInput, maskPhone } from "@/lib/masks";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
 interface UserFormDialogProps {
@@ -379,24 +379,16 @@ export function UserFormDialog({
                   <FormItem>
                     <FormLabel>Telefone</FormLabel>
                     <FormControl>
-                      <Input
-                        type="tel"
+                      <BrazilianPhoneInput
                         inputMode="tel"
                         // É o telefone de outra pessoa: o autopreenchimento colocaria o de quem está logado.
                         autoComplete="off"
                         placeholder="(11) 99999-9999"
                         className="max-lg:h-11"
-                        {...field}
-                        value={maskPhone(field.value ?? "")}
-                        onChange={(event) =>
-                          field.onChange(
-                            applyPhoneInput(
-                              field.value ?? "",
-                              event.target.value,
-                              (event.nativeEvent as InputEvent).inputType === "insertText",
-                            ),
-                          )
-                        }
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
                         disabled={loading}
                       />
                     </FormControl>

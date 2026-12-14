@@ -39,6 +39,7 @@ export interface PublicLeadFormActions {
     name: string;
     email: string;
     phone: string;
+    phoneCountry: string;
     cnpj?: string;
     age: string;
     currentHealthPlan: string;

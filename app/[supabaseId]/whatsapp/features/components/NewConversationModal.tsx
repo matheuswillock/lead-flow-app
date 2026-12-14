@@ -10,7 +10,15 @@ import {
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import FloatInput from "@/components/smoothui/float-input"
-import ScrollArea from "@/components/smoothui/scroll-area"
+import { PhoneInput } from "@/components/reui/phone-input"
+import {
+  Autocomplete,
+  AutocompleteContent,
+  AutocompleteEmpty,
+  AutocompleteInput,
+  AutocompleteItem,
+  AutocompleteList,
+} from "@/components/reui/autocomplete"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { TabsList, TabsPanel, TabsRoot, TabsTab } from "@/components/smoothui/tabs"
 import { cn } from "@/lib/utils"
@@ -41,10 +49,16 @@ export function NewConversationModal({
 
   useEffect(() => {
     if (!open) return
+    let active = true
     const timer = setTimeout(() => {
-      void searchLeads(leadSearch).then(setLeads)
+      void searchLeads(leadSearch).then((results) => {
+        if (active) setLeads(results)
+      })
     }, 200)
-    return () => clearTimeout(timer)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [open, leadSearch, searchLeads])
 
   const handleSubmit = async () => {
@@ -82,9 +96,9 @@ export function NewConversationModal({
         </DialogHeader>
 
         <TabsRoot value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full">
+          <TabsList variant="segment" className="w-full">
             <TabsTab value="lead" className="min-h-11 flex-1">
-              Selecionar Lead
+              Selecionar lead
             </TabsTab>
             <TabsTab value="phone" className="min-h-11 flex-1">
               Digitar número
@@ -92,30 +106,31 @@ export function NewConversationModal({
           </TabsList>
 
           <TabsPanel value="lead" className="mt-4 space-y-3">
-            <FloatInput
-              label="Buscar lead por nome ou telefone"
+            <label className="block text-sm font-medium" htmlFor="whatsapp-lead-search">Buscar lead por nome ou telefone</label>
+            <Autocomplete
+              items={leads}
+              mode="none"
               value={leadSearch}
-              onChange={setLeadSearch}
-            />
-            <ScrollArea className="h-52 rounded-xl border p-2">
-              {leads.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  Nenhum lead encontrado neste time.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
+              onValueChange={(value, details) => {
+                setLeadSearch(value)
+                if (details.reason !== "item-press") setSelectedLeadId(null)
+              }}
+              itemToStringValue={(lead) => lead.name}
+              autoHighlight
+              openOnInputClick
+            >
+              <AutocompleteInput id="whatsapp-lead-search" placeholder="Digite o nome ou telefone" className="min-h-11" />
+              <AutocompleteContent>
+                <AutocompleteEmpty>Nenhum lead encontrado neste time.</AutocompleteEmpty>
+                <AutocompleteList scrollAreaClassName="max-h-52">
                   {leads.map((lead) => {
                     const statusMeta = getLeadStatusBadgeMeta(lead.status)
-                    const isSelected = lead.id === selectedLeadId
                     return (
-                      <button
+                      <AutocompleteItem
                         key={lead.id}
-                        type="button"
+                        value={lead}
                         onClick={() => setSelectedLeadId(lead.id)}
-                        className={cn(
-                          "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60",
-                          isSelected && "border-primary bg-primary/5",
-                        )}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2"
                       >
                         <div className="min-w-0">
                           <p className="truncate font-medium">{lead.name}</p>
@@ -129,21 +144,18 @@ export function NewConversationModal({
                         >
                           {statusMeta.label}
                         </Badge>
-                      </button>
+                      </AutocompleteItem>
                     )
                   })}
-                </div>
-              )}
-            </ScrollArea>
+                </AutocompleteList>
+              </AutocompleteContent>
+            </Autocomplete>
+            {selectedLeadId && <p className="text-sm text-muted-foreground">Lead selecionado: {leads.find((lead) => lead.id === selectedLeadId)?.name ?? leadSearch}</p>}
           </TabsPanel>
 
           <TabsPanel value="phone" className="mt-4 space-y-3">
-            <FloatInput
-              label="Telefone com DDD"
-              value={phoneInput}
-              onChange={setPhoneInput}
-              placeholder="(11) 99999-9999"
-            />
+            <label className="block text-sm font-medium" htmlFor="whatsapp-phone">Telefone com DDD</label>
+            <PhoneInput id="whatsapp-phone" value={phoneInput} onChange={setPhoneInput} placeholder="(11) 99999-9999" className="min-h-11" />
           </TabsPanel>
         </TabsRoot>
 

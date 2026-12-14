@@ -108,6 +108,7 @@ function makeFeatureAccessService(hasAccess = true): IFeatureAccessService {
 function makeProviderMock(overrides: Partial<IDApiWhatsAppProvider> = {}): IDApiWhatsAppProvider {
   return {
     createSession: mock(async () => {}),
+    reconnectSession: mock(async () => {}),
     getQrCode: mock(async () => ({
       sessionId: "team-team-1",
       status: "qrcode",

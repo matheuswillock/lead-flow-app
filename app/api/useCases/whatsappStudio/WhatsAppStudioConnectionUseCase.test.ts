@@ -1,8 +1,23 @@
-import { describe, expect, it } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { UserFunction, UserRole } from "@prisma/client"
 import { WhatsAppStudioConnectionUseCase } from "./WhatsAppStudioConnectionUseCase"
+import { DApiProviderError } from "@/app/api/services/whatsappStudio/provider/DApiWhatsAppProvider"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { TeamWhatsAppConnectionRecord } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+
+const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL
+
+beforeEach(() => {
+  process.env.NEXT_PUBLIC_APP_URL = "https://app.example.com"
+})
+
+afterEach(() => {
+  if (originalAppUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_APP_URL
+  } else {
+    process.env.NEXT_PUBLIC_APP_URL = originalAppUrl
+  }
+})
 
 function makeAccess(overrides: Partial<TeamAccess> = {}): TeamAccess {
   return {
@@ -57,6 +72,7 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       },
       {
         createSession: async () => undefined,
+        reconnectSession: async () => undefined,
         getQrCode: async () => ({
           sessionId: "team-team-1",
           status: "connecting",
@@ -106,6 +122,7 @@ describe("WhatsAppStudioConnectionUseCase", () => {
           createdSessionId = input.sessionId
           capturedWebhookUrl = input.webhookUrl
         },
+        reconnectSession: async () => undefined,
         getQrCode: async () => ({
           sessionId: "team-team-1",
           status: "connecting",
@@ -141,6 +158,7 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       },
       {
         createSession: async () => undefined,
+        reconnectSession: async () => undefined,
         getQrCode: async () => ({
           sessionId: "team-team-1",
           status: "connecting",
@@ -169,6 +187,7 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       },
       {
         createSession: async () => undefined,
+        reconnectSession: async () => undefined,
         getQrCode: async () => ({
           sessionId: "team-team-1",
           status: "connecting",
@@ -186,5 +205,170 @@ describe("WhatsAppStudioConnectionUseCase", () => {
     const output = await useCase.disconnect(makeAccess())
     expect(output.isValid).toBe(true)
     expect(disconnectedId).toBe("team-team-1")
+  })
+
+  it("registers the connection before provisioning so the first QR webhook can find it", async () => {
+    let registered = false
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => null,
+        upsertConnection: async (input) => {
+          registered = true
+          return makeConnection({ status: input.status, qrCodeImage: input.qrCodeImage ?? null })
+        },
+        updateConnectionBySessionId: async () => makeConnection(),
+      },
+      {
+        createSession: async () => {
+          expect(registered).toBe(true)
+        },
+        reconnectSession: async () => undefined,
+        getQrCode: async () => ({
+          sessionId: "team-team-1",
+          status: "connecting",
+          qrCode: null,
+          qrCodeImage: null,
+          qrCodeUpdatedAt: null,
+        }),
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    expect((await useCase.connect(makeAccess())).isValid).toBe(true)
+  })
+
+  it("refreshes an initially missing QR while connecting without another click", async () => {
+    let saved: TeamWhatsAppConnectionRecord = makeConnection({
+      status: "connecting",
+      qrCode: null,
+      qrCodeImage: null,
+    })
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => saved,
+        upsertConnection: async () => saved,
+        updateConnectionBySessionId: async (_sessionId, data) => {
+          saved = makeConnection({ ...saved, ...data })
+          return saved
+        },
+      },
+      {
+        createSession: async () => undefined,
+        reconnectSession: async () => undefined,
+        getQrCode: async () => ({
+          sessionId: saved.sessionId,
+          status: "connecting",
+          qrCode: "2@fresh",
+          qrCodeImage: "data:image/png;base64,fresh",
+          qrCodeUpdatedAt: null,
+        }),
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    const result = (await useCase.getConnection(makeAccess())).result as {
+      connection: { qrCodeImage: string | null }
+    }
+    expect(result.connection.qrCodeImage).toBe("data:image/png;base64,fresh")
+  })
+
+  it("keeps waiting when D-API has not generated the first QR yet", async () => {
+    let saved = makeConnection({ status: "disconnected", qrCode: null, qrCodeImage: null })
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => saved,
+        upsertConnection: async (input) => {
+          saved = makeConnection({ ...saved, status: input.status, qrCodeImage: input.qrCodeImage ?? null })
+          return saved
+        },
+        updateConnectionBySessionId: async () => saved,
+      },
+      {
+        createSession: async () => undefined,
+        reconnectSession: async () => undefined,
+        getQrCode: async () => {
+          throw new DApiProviderError("QR code not available", 404)
+        },
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    const output = await useCase.connect(makeAccess())
+    expect(output.isValid).toBe(true)
+    expect((output.result as { connection: { status: string } }).connection.status).toBe("connecting")
+  })
+
+  it("restarts the retained provider session after a manual disconnect", async () => {
+    let saved = makeConnection({ status: "disconnected", qrCode: null, qrCodeImage: null })
+    let restarted = false
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => saved,
+        upsertConnection: async (input) => {
+          saved = makeConnection({ ...saved, status: input.status })
+          return saved
+        },
+        updateConnectionBySessionId: async (_sessionId, data) => {
+          saved = makeConnection({ ...saved, ...data })
+          return saved
+        },
+      },
+      {
+        createSession: async () => undefined,
+        reconnectSession: async () => {
+          restarted = true
+        },
+        getQrCode: async () => ({
+          sessionId: saved.sessionId,
+          status: "connecting",
+          qrCode: "2@fresh",
+          qrCodeImage: "data:image/png;base64,fresh",
+          qrCodeUpdatedAt: null,
+        }),
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    expect((await useCase.connect(makeAccess())).isValid).toBe(true)
+    expect(restarted).toBe(true)
+  })
+
+  it("restores disconnected status when provider rejects a reconnect attempt", async () => {
+    let saved = makeConnection({ status: "disconnected", qrCode: null, qrCodeImage: null })
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => saved,
+        upsertConnection: async (input) => {
+          saved = makeConnection({ ...saved, status: input.status })
+          return saved
+        },
+        updateConnectionBySessionId: async (_sessionId, data) => {
+          saved = makeConnection({ ...saved, ...data })
+          return saved
+        },
+      },
+      {
+        createSession: async () => undefined,
+        reconnectSession: async () => {
+          throw new DApiProviderError("provider unavailable", 503)
+        },
+        getQrCode: async () => ({
+          sessionId: saved.sessionId,
+          status: "connecting",
+          qrCode: null,
+          qrCodeImage: null,
+          qrCodeUpdatedAt: null,
+        }),
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    expect((await useCase.connect(makeAccess())).isValid).toBe(false)
+    expect(saved.status).toBe("disconnected")
   })
 })

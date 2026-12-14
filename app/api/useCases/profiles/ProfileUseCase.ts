@@ -195,6 +195,7 @@ export class RegisterNewUserProfile implements IProfileUseCase {
         updates: { 
             fullName?: string; 
             phone?: string; 
+            phoneCountry?: string;
             email?: string; 
             password?: string;
             cpfCnpj?: string;
@@ -261,6 +262,7 @@ export class RegisterNewUserProfile implements IProfileUseCase {
             const updatedProfile = await this.repo.updateProfile(supabaseId, {
                 fullName: updates.fullName,
                 phone: updates.phone,
+                phoneCountry: updates.phoneCountry,
                 whatsappPhoneVerifiedAt: phoneChanged ? null : undefined,
                 email: updates.email,
                 cpfCnpj: updates.cpfCnpj,

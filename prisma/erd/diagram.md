@@ -1763,6 +1763,8 @@ failed failed
     String supabaseId "❓"
     String fullName "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     DateTime whatsappPhoneVerifiedAt "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
@@ -2177,6 +2179,8 @@ failed failed
     String fullName 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     String asaasCustomerId "❓"
@@ -2235,6 +2239,8 @@ failed failed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     BackofficeLeadStatus status 
@@ -2299,6 +2305,8 @@ failed failed
     String id "🗝️"
     String fullName 
     String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String email "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
@@ -2379,6 +2387,8 @@ failed failed
     String payer_email 
     String payer_tax_id 
     String payer_cellphone 
+    String payer_cellphone_country "❓"
+    String payer_cellphone_e164 "❓"
     Json payment_instructions "❓"
     DateTime confirmed_at "❓"
     DateTime completed_at "❓"
@@ -2645,6 +2655,8 @@ failed failed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cnpj "❓"
     String razaoSocial "❓"
     String age "❓"
@@ -2904,6 +2916,8 @@ failed failed
     String name 
     String email 
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String role 
     UserFunction functions 
     String paymentId "❓"
@@ -3237,6 +3251,8 @@ failed failed
   "bethania_verification_challenges" {
     String id "🗝️"
     String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String codeHash 
     DateTime expiresAt 
     Int attempts 
@@ -3272,6 +3288,8 @@ failed failed
     String idempotencyKey 
     String eventType 
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String message "❓"
     BethaniaOutboxStatus status 
     Int attempts 
@@ -4394,6 +4412,8 @@ failed failed
     String avatarStoragePath "❓"
     String aboutText "❓"
     String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
     DateTime lastProfileSyncAt "❓"
     BackofficeBotChannelType channelType 
     BackofficeBotChannelStatus status 
@@ -5096,6 +5116,8 @@ failed failed
     String tradeName "❓"
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String city "❓"
     String state "❓"
     String cnae "❓"
@@ -5265,6 +5287,8 @@ failed failed
     WhatsAppStudioConnectionStatus status 
     Boolean isEnabled 
     String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
     String displayName "❓"
     String qrCode "❓"
     String qrCodeImage "❓"

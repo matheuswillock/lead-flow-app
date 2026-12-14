@@ -1,5 +1,6 @@
 import { Prisma, type PendingOperator } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type { AsaasAccountId } from "@/lib/asaas"
 import type {
   CreatePendingOperatorInput,
@@ -35,6 +36,7 @@ export class PendingOperatorRepository implements IPendingOperatorRepository {
           name: data.name,
           email: data.email,
           phone: data.phone,
+          ...phoneContactFields(data.phone, "BR"),
           role: data.role,
           functions: data.functions,
           paymentId: data.paymentId,
@@ -77,6 +79,8 @@ export class PendingOperatorRepository implements IPendingOperatorRepository {
         name: true,
         email: true,
         phone: true,
+        phoneCountry: true,
+        phoneE164: true,
         role: true,
         functions: true,
         paymentId: true,

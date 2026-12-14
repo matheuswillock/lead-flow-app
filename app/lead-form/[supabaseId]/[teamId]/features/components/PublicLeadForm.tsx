@@ -77,6 +77,7 @@ type PublicLeadFormWithCustomFields = PublicLeadFormData & {
 const emptyFormValues: PublicLeadFormWithCustomFields = {
   name: "",
   phone: "",
+  phoneCountry: "BR",
   email: "",
   cnpj: "",
   razaoSocial: "",
@@ -353,6 +354,7 @@ function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
           name: data.name,
           email: data.email ?? "",
           phone: normalizeLeadPhoneDigits(data.phone || ""),
+          phoneCountry: data.phoneCountry ?? "BR",
           cnpj: data.cnpj ? unmask(data.cnpj) : undefined,
           age: data.age ?? "",
           currentHealthPlan: data.currentHealthPlan ?? "",
@@ -520,7 +522,14 @@ function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <LeadNameField control={form.control} disabled={isLoading} />
-                  <LeadPhoneField control={form.control} disabled={isLoading} />
+                  <LeadPhoneField
+                    control={form.control}
+                    disabled={isLoading}
+                    country={form.watch("phoneCountry") as import("libphonenumber-js/min").CountryCode}
+                    onCountryChange={(phoneCountry) =>
+                      form.setValue("phoneCountry", phoneCountry, { shouldDirty: true })
+                    }
+                  />
                   <LeadEmailField control={form.control} disabled={isLoading} />
                   <LeadCnpjField control={form.control} disabled={isLoading} />
                   <LeadRazaoSocialField
