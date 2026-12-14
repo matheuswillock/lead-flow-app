@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -308,10 +308,10 @@ export function TaskFormDialog({
                   <div className="flex flex-wrap items-center gap-1.5 pr-6">
                     {selectedMembers.map((m) => (
                       <Badge key={m.id} variant="secondary" className="gap-1.5 pl-1 pr-1 max-w-full">
-                        <AvatarRoot className="size-4">
+                        <Avatar className="size-4">
                           <AvatarImage src={m.avatarImageUrl} />
                           <AvatarFallback className="text-[8px]">{getInitials(m.name)}</AvatarFallback>
-                        </AvatarRoot>
+                        </Avatar>
                         <span className="truncate">{m.name || m.email}</span>
                         <span
                           role="button"
@@ -350,10 +350,10 @@ export function TaskFormDialog({
                 {unselectedMembers.map((member) => (
                   <SelectItem key={member.id} value={member.id}>
                     <span className="flex items-center gap-2">
-                      <AvatarRoot className="size-5 shrink-0">
+                      <Avatar className="size-5 shrink-0">
                         <AvatarImage src={member.avatarImageUrl} />
                         <AvatarFallback className="text-[10px]">{getInitials(member.name)}</AvatarFallback>
-                      </AvatarRoot>
+                      </Avatar>
                       <span className="truncate">{member.name || member.email}</span>
                     </span>
                   </SelectItem>

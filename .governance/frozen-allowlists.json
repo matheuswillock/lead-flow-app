@@ -170,7 +170,6 @@
     "app/[supabaseId]/components/lead-contacts/LeadContactsTab.tsx",
     "app/[supabaseId]/components/lead-timeline/TimelineItemShell.tsx",
     "app/[supabaseId]/whatsapp/features/components/ConversationItem.tsx",
-    "components/smoothui/avatar/index.tsx",
     "components/task-card.tsx",
     "components/task-form-dialog.tsx"
   ],

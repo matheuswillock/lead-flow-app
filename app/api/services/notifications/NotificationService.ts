@@ -1,7 +1,5 @@
 import { NotificationType, type Prisma } from "@prisma/client";
-import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/app/api/infra/data/prisma";
-import { cacheTags } from "@/lib/cache/cacheTags";
 import { invalidateNotificationsCache } from "@/lib/cache/invalidation";
 import type { NotificationLinkMetadata } from "@/lib/notifications/build-notification-url";
 import { dispatchWebPushToProfile } from "@/app/api/infra/webPush/dispatchWebPush";
@@ -155,11 +153,9 @@ type WebPushDispatchItem = {
   notificationId?: string;
 };
 
-async function listNotificationsCached(input: ListNotificationsInput) {
-  "use cache";
-  cacheTag(cacheTags.notifications(input.recipientProfileId));
-  cacheLife({ revalidate: 15 });
-
+async function listNotifications(input: ListNotificationsInput) {
+  // Sem "use cache": a lista muda a cada escrita e o `unread-count` (mesma tela)
+  // não é cacheado — cachear só a lista faz o menu divergir do contador por 15s.
   // Promise.all em vez de $transaction: leituras independentes não precisam
   // segurar uma transação (e uma conexão extra) no pooler.
   const [notifications, total] = await Promise.all([
@@ -643,7 +639,7 @@ class NotificationService {
   }
 
   async listByRecipient(input: ListNotificationsInput) {
-    return listNotificationsCached(input);
+    return listNotifications(input);
   }
 
   async countUnreadByRecipient(input: RecipientNotificationsInput) {

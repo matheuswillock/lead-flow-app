@@ -1,19 +1,13 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { AlertTriangle, Copy } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { MonacoCodeEditor } from "@/components/editors/MonacoCodeEditor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { analyzeEmailHtml } from "../utils/analyze-email-html";
 
 function getFallbackPreviewHtml() {
@@ -49,6 +43,7 @@ export function EditorHtmlWorkspace({ value, onChange, remountKey, ready = true 
       toast.success("HTML copiado");
     } catch {
       toast.error("Não foi possível copiar");
+      throw new Error("copy-failed");
     }
   }, [value]);
 
@@ -62,24 +57,12 @@ export function EditorHtmlWorkspace({ value, onChange, remountKey, ready = true 
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Badge variant="secondary">HTML</Badge>
-            <TooltipProvider delayDuration={200}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-7"
-                    disabled={!value.trim()}
-                    onClick={() => void handleCopyHtml()}
-                    aria-label="Copiar HTML"
-                  >
-                    <Copy />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Copiar HTML</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <ButtonCopy
+              size="compact"
+              label="Copiar HTML"
+              disabled={!value.trim()}
+              onCopy={handleCopyHtml}
+            />
           </div>
         </div>
         <div className="min-h-[360px] flex-1">

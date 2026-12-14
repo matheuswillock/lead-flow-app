@@ -49,8 +49,8 @@ export function BillingWarningDialog({ open, onOpenChange, untilLabel, isLastDay
               : "Renove a assinatura para não entrar em modo somente leitura."}
           </AlertDialogDescription>
           <AlertDialogFooter className="-mx-6 -mb-6 gap-4 self-stretch rounded-b-2xl p-6">
-            <AlertDialogCancel>Lembrar depois</AlertDialogCancel>
-            <AlertDialogAction asChild>
+            <AlertDialogCancel className="max-lg:min-h-11">Lembrar depois</AlertDialogCancel>
+            <AlertDialogAction asChild className="max-lg:min-h-11">
               <Link href={paymentHref}>Atualizar pagamento</Link>
             </AlertDialogAction>
           </AlertDialogFooter>

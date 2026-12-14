@@ -1,10 +1,14 @@
-import type { AsaasAccountId } from "@/lib/asaas"
+import { createAsaasClient, type AsaasAccountId, type AsaasClient } from "@/lib/asaas"
 import { resolveAsaasAccount } from "@/lib/asaas/asaas-account"
 import type { IAsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigration/IAsaasMigrationGateway"
 import type {
   ChargeCancellationCapability,
   ChargeCancellationResult,
   PaymentProviderMetadata,
+  RecurrenceSnapshot,
+  RecurringBillingCapability,
+  RecurringCharge,
+  RecurringChargeStatus,
 } from "@/lib/payment-provider/contracts"
 import { PaymentProviderError } from "@/lib/payment-provider/errors"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
@@ -26,8 +30,6 @@ const ASAAS_ENVIRONMENT_BY_HOST: Readonly<Record<string, PaymentProviderEnvironm
 
 const ASAAS_ACCOUNTS: readonly AsaasAccountId[] = ["primary", "legacy"]
 
-/** Status Asaas de cobrança já liquidada: nunca é cancelada. */
-const ASAAS_PAID_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"])
 /** Só estes são cancelados; qualquer outro (análise, estorno, chargeback…) bloqueia o corte. */
 const ASAAS_CANCELLABLE_STATUSES = new Set(["PENDING", "OVERDUE"])
 
@@ -52,7 +54,36 @@ export type AsaasProviderRuntimeConfig = ProviderRuntimeConfig & {
 export type AsaasProviderOptions = {
   readonly config?: AsaasProviderRuntimeConfig
   readonly dependencies?: PaymentProviderDependencies
+  /** Cliente HTTP da conta; injetável em teste. Padrão: o cliente da conta da configuração. */
+  readonly client?: Pick<AsaasClient, "endpoints" | "request">
 }
+
+const PAID_PAYMENT_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"])
+const OPEN_PAYMENT_STATUSES = new Set(["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"])
+const ENDED_SUBSCRIPTION_STATUSES = new Set(["INACTIVE", "EXPIRED", "CANCELED", "CANCELLED"])
+const CHARGES_PAGE_SIZE = 100
+const MAX_CHARGE_PAGES = 20
+
+function statusCodeOf(error: unknown): number | undefined {
+  return (error as { statusCode?: number } | null)?.statusCode
+}
+
+function chargeStatus(raw: unknown): RecurringChargeStatus {
+  const status = String(raw ?? "").toUpperCase()
+  if (PAID_PAYMENT_STATUSES.has(status)) return "PAID"
+  if (OPEN_PAYMENT_STATUSES.has(status)) return "OPEN"
+  return "CLOSED"
+}
+
+function recurrenceStatus(raw: unknown): RecurrenceSnapshot["status"] {
+  const status = String(raw ?? "").toUpperCase()
+  if (status === "ACTIVE") return "active"
+  if (status === "OVERDUE") return "past_due"
+  if (ENDED_SUBSCRIPTION_STATUSES.has(status)) return "ended"
+  return "unknown"
+}
+
+const textOrNull = (value: unknown): string | null => (typeof value === "string" && value.length > 0 ? value : null)
 
 function defaultAsaasConfig(): AsaasProviderRuntimeConfig {
   const account = resolveAsaasAccount(DEFAULT_ASAAS_ACCOUNT)
@@ -140,11 +171,12 @@ function resolveRuntimeConfig(config: AsaasProviderRuntimeConfig): AsaasProvider
  */
 export class AsaasPaymentProvider
   extends PaymentProviderBase<AsaasProviderRuntimeConfig>
-  implements ChargeCancellationCapability
+  implements ChargeCancellationCapability, RecurringBillingCapability
 {
   readonly metadata: PaymentProviderMetadata
   readonly account: AsaasAccountId
   readonly baseUrl: string
+  private readonly injectedClient?: Pick<AsaasClient, "endpoints" | "request">
 
   constructor(
     readonly gateway: IAsaasMigrationGateway,
@@ -154,6 +186,7 @@ export class AsaasPaymentProvider
     super("ASAAS", config.environment, config, options.dependencies)
     this.account = config.account
     this.baseUrl = config.baseUrl
+    this.injectedClient = options.client
     this.metadata = Object.freeze({
       key: "ASAAS",
       environment: config.environment,
@@ -203,11 +236,88 @@ export class AsaasPaymentProvider
       headers: { "Content-Type": "application/json", access_token: "$" + apiKey },
     })
   }
+
+  private client(): Pick<AsaasClient, "endpoints" | "request"> {
+    return this.injectedClient ?? createAsaasClient(this.account)
+  }
+
+  async getRecurrence(recurrenceId: string): Promise<RecurrenceSnapshot | null> {
+    const client = this.client()
+    let subscription: Record<string, any>
+    try {
+      subscription = await client.request(`${client.endpoints.subscriptions}/${encodeURIComponent(recurrenceId)}`, {
+        method: "GET",
+      })
+    } catch (error) {
+      if (statusCodeOf(error) === 404) return null
+      throw error
+    }
+    return {
+      externalId: recurrenceId,
+      status: recurrenceStatus(subscription?.status),
+      nextDueDate: textOrNull(subscription?.nextDueDate),
+      cycle: textOrNull(subscription?.cycle),
+      startedAt: textOrNull(subscription?.dateCreated),
+      endsAt: textOrNull(subscription?.endDate),
+      paymentMethod: subscription?.billingType === "CREDIT_CARD" ? "CARD" : "OTHER",
+      storedCardToken: textOrNull(subscription?.creditCard?.creditCardToken),
+    }
+  }
+
+  async listRecurrenceCharges(recurrenceId: string): Promise<readonly RecurringCharge[]> {
+    const client = this.client()
+    const charges: RecurringCharge[] = []
+    for (let page = 0; page < MAX_CHARGE_PAGES; page += 1) {
+      const query = new URLSearchParams({
+        subscription: recurrenceId,
+        offset: String(page * CHARGES_PAGE_SIZE),
+        limit: String(CHARGES_PAGE_SIZE),
+      })
+      const response = await client.request(`${client.endpoints.payments}?${query.toString()}`, { method: "GET" })
+      const items: Array<Record<string, any>> = Array.isArray(response?.data) ? response.data : []
+      for (const item of items) {
+        if (typeof item?.id !== "string") continue
+        charges.push({ externalId: item.id, dueDate: String(item.dueDate ?? ""), status: chargeStatus(item.status) })
+      }
+      if (items.length < CHARGES_PAGE_SIZE || response?.hasMore === false) return charges
+    }
+    throw new Error("Recorrência com cobranças demais para listar com segurança")
+  }
+
+  async stopRecurrence(recurrenceId: string): Promise<void> {
+    const client = this.client()
+    try {
+      await client.request(`${client.endpoints.subscriptions}/${encodeURIComponent(recurrenceId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: "INACTIVE" }),
+      })
+    } catch (error) {
+      // Recorrência que o provedor já não conhece não emite mais nada.
+      if (statusCodeOf(error) !== 404) throw error
+    }
+  }
+
+  async cancelCharge(chargeId: string): Promise<boolean> {
+    const client = this.client()
+    try {
+      const response = await client.request(`${client.endpoints.payments}/${encodeURIComponent(chargeId)}`, {
+        method: "DELETE",
+        suppressLegacy404Alert: true,
+      })
+      return response?.deleted === true
+    } catch (error) {
+      const statusCode = statusCodeOf(error)
+      if (statusCode === 404) return true
+      // O provedor recusa remover cobrança já paga: o chamador consulta e decide.
+      if (statusCode === 400) return false
+      throw error
+    }
+  }
 }
 
 function describeSettledCharge(payment: AsaasPaymentSnapshot): ChargeCancellationResult | null {
   if (payment.deleted === true) return { outcome: "CANCELED" }
-  if (!ASAAS_PAID_STATUSES.has(payment.status?.toUpperCase() ?? "")) return null
+  if (!PAID_PAYMENT_STATUSES.has(payment.status?.toUpperCase() ?? "")) return null
   return {
     outcome: "ALREADY_PAID",
     amountInCents: typeof payment.value === "number" ? Math.round(payment.value * 100) : null,

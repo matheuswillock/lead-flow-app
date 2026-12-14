@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
-import { Copy, ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
+import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import {
@@ -126,6 +127,7 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -212,28 +214,24 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
                     <p className="truncate text-xs font-medium">{asset.fileName}</p>
                     <p className="truncate text-xs text-muted-foreground">{asset.publicUrl}</p>
                     <div className="flex flex-wrap gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        disabled={isDeleting}
-                        onClick={() => void copyToClipboard(asset.publicUrl, "URL")}
-                      >
-                        <Copy data-icon="inline-start" />
-                        Copiar URL
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        disabled={isDeleting}
-                        onClick={() => void copyToClipboard(buildImgSnippet(asset), "Tag img")}
-                      >
-                        <Copy data-icon="inline-start" />
-                        Copiar &lt;img&gt;
-                      </Button>
+                      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                        URL
+                        <ButtonCopy
+                          size="compact"
+                          label="Copiar URL"
+                          disabled={isDeleting}
+                          onCopy={() => copyToClipboard(asset.publicUrl, "URL")}
+                        />
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                        &lt;img&gt;
+                        <ButtonCopy
+                          size="compact"
+                          label="Copiar tag img"
+                          disabled={isDeleting}
+                          onCopy={() => copyToClipboard(buildImgSnippet(asset), "Tag img")}
+                        />
+                      </span>
                       <ReadOnlyActionGuard>
                         <Button
                           type="button"

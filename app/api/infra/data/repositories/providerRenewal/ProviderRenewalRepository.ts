@@ -4,36 +4,7 @@ import { resolveEffectiveNextDueDate } from "@/lib/billing/delinquency-tier";
 /** `dueDate` é o vencimento efetivo: o mais antigo entre a assinatura e o perfil (o acesso conta assim). */
 export type RouterSubscriptionDue = { readonly profileId: string; readonly dueDate: Date };
 
-export type LegacyAsaasSubscription = { readonly asaasSubscriptionId: string; readonly account: "primary" | "legacy" };
-
 export class ProviderRenewalRepository {
-  /**
-   * Assinatura recorrente que a conta ainda tem no Asaas. O id pode estar só no perfil (o mesmo
-   * fallback do sync do Asaas), então sai de lá quando a linha da assinatura não o tem. O par
-   * (id, conta) vem sempre da mesma linha, com a assinatura vencendo o perfil. Conta já marcada
-   * com provedor do roteador não tem mais assinatura a cancelar.
-   */
-  async findLegacyAsaasSubscription(profileId: string): Promise<LegacyAsaasSubscription | null> {
-    const [subscription, profile] = await Promise.all([
-      prisma.profileSubscription.findUnique({
-        where: { profileId },
-        select: { provider: true, asaasSubscriptionId: true, asaasSubscriptionAccount: true },
-      }),
-      prisma.profile.findUnique({
-        where: { id: profileId },
-        select: { asaasSubscriptionId: true, asaasSubscriptionAccount: true },
-      }),
-    ]);
-    if (subscription?.provider) return null;
-    if (subscription?.asaasSubscriptionId) {
-      return { asaasSubscriptionId: subscription.asaasSubscriptionId, account: subscription.asaasSubscriptionAccount };
-    }
-    if (profile?.asaasSubscriptionId) {
-      return { asaasSubscriptionId: profile.asaasSubscriptionId, account: profile.asaasSubscriptionAccount };
-    }
-    return null;
-  }
-
   /**
    * Assinaturas ativas do roteador (`provider` preenchido, ou seja, sem o Asaas para avisar o
    * atraso) cujo vencimento efetivo cai na janela. O efetivo é o mais antigo entre assinatura e

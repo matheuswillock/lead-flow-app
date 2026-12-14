@@ -74,6 +74,8 @@ export interface PublicLeadFormBootstrapData {
   timezone: string;
   hasTransferTargets: boolean;
   customFieldDefinitions: LeadCustomFieldDefinitionDTO[];
+  /** O time ligou a aba Cotação (simulador) no formulário. */
+  quoteEnabled: boolean;
 }
 
 export interface PreScheduleSlotsResult {

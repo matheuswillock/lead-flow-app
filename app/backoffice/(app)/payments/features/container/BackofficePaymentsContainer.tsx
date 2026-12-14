@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { AlertCircle, Plus, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -114,17 +115,13 @@ function PixDialog({ open, onClose, pixQrCode, pixPayload }: PixDialogProps) {
             <div className="w-full space-y-2">
               <Label>Copia e Cola</Label>
               <Input value={pixPayload} readOnly className="text-xs" />
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  navigator.clipboard.writeText(pixPayload)
+              <ButtonCopy
+                label="Copiar código"
+                onCopy={async () => {
+                  await navigator.clipboard.writeText(pixPayload)
                   toast.success("Código copiado!")
                 }}
-              >
-                Copiar código
-              </Button>
+              />
             </div>
           )}
         </div>

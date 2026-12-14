@@ -98,6 +98,17 @@
         }
       ]
     },
+    "app/api/queues/whatsapp-studio-media-archive/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "whatsapp-studio-media-archive",
+          "retryAfterSeconds": 60,
+          "initialDelaySeconds": 0,
+          "maxConcurrency": 2
+        }
+      ]
+    },
     "app/api/queues/radar-profile-sync/route.ts": {
       "experimentalTriggers": [
         {
@@ -125,17 +136,6 @@
         {
           "type": "queue/v2beta",
           "topic": "radar-bulk-import",
-          "retryAfterSeconds": 60,
-          "initialDelaySeconds": 0,
-          "maxConcurrency": 2
-        }
-      ]
-    },
-    "app/api/queues/whatsapp-radar-events/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "whatsapp-radar-events",
           "retryAfterSeconds": 60,
           "initialDelaySeconds": 0,
           "maxConcurrency": 2
@@ -246,22 +246,6 @@
       "schedule": "*/5 * * * *"
     },
     {
-      "path": "/api/v1/whatsapp/cron/process-outbox",
-      "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/sync-contacts",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/ingest-media",
-      "schedule": "*/2 * * * *"
-    },
-    {
-      "path": "/api/v1/whatsapp/cron/cleanup-orphan-media",
-      "schedule": "0 */6 * * *"
-    },
-    {
       "path": "/api/v1/notifications/cron/task-overdue",
       "schedule": "0 8 * * *"
     },
@@ -324,6 +308,10 @@
     {
       "path": "/api/v1/radar/cron/process-import-jobs",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/v1/billing/cron/legacy-recurrence-cutover",
+      "schedule": "0 6 * * *"
     },
     {
       "path": "/api/v1/billing/cron/subscription-overdue-transition",

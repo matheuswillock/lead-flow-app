@@ -122,6 +122,45 @@ export interface HealthCheckCapability {
   checkHealth(): Promise<ProviderHealthCheckResult>
 }
 
+/** Estado de uma cobrança emitida por uma recorrência do provedor. `CLOSED` = removida, estornada ou sem efeito. */
+export type RecurringChargeStatus = "PAID" | "OPEN" | "CLOSED"
+
+export type RecurringCharge = {
+  readonly externalId: string
+  /** Vencimento no calendário do provedor (`AAAA-MM-DD`). */
+  readonly dueDate: string
+  readonly status: RecurringChargeStatus
+}
+
+export type RecurrenceSnapshot = {
+  readonly externalId: string
+  /** `ended` = a recorrência não emite novas cobranças (inativada ou encerrada). */
+  readonly status: "active" | "past_due" | "ended" | "unknown"
+  /** Vencimento da próxima cobrança que a recorrência emitiria (`AAAA-MM-DD`). */
+  readonly nextDueDate: string | null
+  readonly cycle: string | null
+  readonly startedAt: string | null
+  readonly endsAt: string | null
+  readonly paymentMethod: "CARD" | "OTHER"
+  /** Token do cartão guardado pelo provedor, quando a recorrência cobra em cartão. */
+  readonly storedCardToken: string | null
+}
+
+/**
+ * Recorrência criada no provedor antes do checkout interno (decisões 27 e 28). Serve só para
+ * encerrá-la: consultar, parar a emissão e cancelar cobranças em aberto. Nenhum fluxo novo cria
+ * recorrência no provedor (decisão 4).
+ */
+export interface RecurringBillingCapability {
+  /** `null` quando o provedor não conhece a recorrência. */
+  getRecurrence(recurrenceId: string): Promise<RecurrenceSnapshot | null>
+  listRecurrenceCharges(recurrenceId: string): Promise<readonly RecurringCharge[]>
+  /** Para a emissão de novas cobranças. As já emitidas continuam como estão. Idempotente. */
+  stopRecurrence(recurrenceId: string): Promise<void>
+  /** Cancela uma cobrança em aberto. `false` quando o provedor recusa (por exemplo, já paga). */
+  cancelCharge(chargeId: string): Promise<boolean>
+}
+
 export interface PaymentProviderMetadata {
   readonly key: PaymentProviderKey
   readonly capabilities: readonly PaymentCapability[]

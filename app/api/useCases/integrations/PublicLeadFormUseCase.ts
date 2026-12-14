@@ -10,7 +10,12 @@ import { leadScheduleService } from "../../services/leadSchedule/LeadScheduleSer
 import { healthPlanService } from "../../services/healthPlans/HealthPlanService";
 import type { CreateLeadRequest } from "../../v1/leads/DTO/requestToCreateLead";
 import type { PublicLeadFormRequest } from "../../v1/integrations/lead-form/DTO/requestPublicLeadForm";
-import type { IPublicLeadFormUseCase, PublicLeadFormOriginContext } from "./IPublicLeadFormUseCase";
+import type {
+  IPublicLeadFormUseCase,
+  PublicLeadFormCreateOptions,
+  PublicLeadFormOriginContext,
+} from "./IPublicLeadFormUseCase";
+import { teamLeadFormSettingsUseCase } from "../teamLeadFormSettings/TeamLeadFormSettingsUseCase";
 import { DEFAULT_TZ, resolveTimezone } from "@/lib/dates";
 import { calendarAvailabilityService } from "@/app/api/services/calendarAvailability/CalendarAvailabilityService";
 import { getPreScheduleSlotsPayload } from "../../services/preSchedule/PreScheduleSlotService";
@@ -273,7 +278,11 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
     }
   }
 
-  async createPublicLead(data: PublicLeadFormRequest, originContext?: PublicLeadFormOriginContext): Promise<Output> {
+  async createPublicLead(
+    data: PublicLeadFormRequest,
+    originContext?: PublicLeadFormOriginContext,
+    options?: PublicLeadFormCreateOptions
+  ): Promise<Output> {
     try {
       const { teamId, supabaseId } = data;
 
@@ -407,6 +416,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
           );
           if (existingLeadId) {
             await this.recordDuplicateSubmissionActivity(existingLeadId, data, originContext);
+            options?.onLeadResolved?.(existingLeadId, { duplicate: true });
           }
           return this.buildNeutralAcceptedResponse();
         }
@@ -414,6 +424,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
       }
 
       const createdLead = leadOutput.result as { id?: string; leadCode?: string | null } | null;
+      if (createdLead?.id) options?.onLeadResolved?.(createdLead.id, { duplicate: false });
 
       if (hasMeetingData && createdLead?.id) {
         try {
@@ -501,12 +512,17 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
       }
 
       const access = accessResult.access as PublicIntegrationAccess;
-      const [healthPlanOptions, teamMembers, transferRoutesCount, publicCustomFieldDefinitions] =
+      const [healthPlanOptions, teamMembers, transferRoutesCount, publicCustomFieldDefinitions, leadFormSettings] =
         await Promise.all([
         healthPlanService.listOptions(),
         this.listTeamMembersSnapshot(access.teamId),
         this.repository.hasTransferRoutes(access.teamId),
         leadCustomFieldService.listActivePublicDefinitionsByTeamId(access.teamId),
+        // A cotação é opcional: se a leitura falhar, o formulário abre sem a aba, nunca quebra.
+        teamLeadFormSettingsUseCase.resolve(access.teamId).catch((error) => {
+          console.error("[PublicLeadFormUseCase] Erro ao ler a configuração de cotação do formulário:", error);
+          return null;
+        }),
       ]);
 
       const healthPlans = healthPlanOptions.map((option) => ({
@@ -528,6 +544,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
         timezone: access.timezone,
         hasTransferTargets: transferRoutesCount,
         customFieldDefinitions: publicCustomFieldDefinitions.map(mapLeadCustomFieldDefinitionToDTO),
+        quoteEnabled: leadFormSettings?.quoteEnabled ?? false,
       });
     } catch (error) {
       console.error("[PublicLeadFormUseCase] Erro ao carregar bootstrap do formulário público:", error);

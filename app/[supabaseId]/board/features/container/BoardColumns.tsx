@@ -8,6 +8,7 @@ import useBoardContext from "../context/BoardHook";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { DraftLeadIndicator } from "@/app/[supabaseId]/components/DraftLeadIndicator";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
+import { NoLeadsEmpty } from "@/app/[supabaseId]/components/NoLeadsEmpty";
 import { LeadsLoader } from "./LeadsLoader";
 import { LeadsError } from "./LeadsError";
 import { LeadCard } from "./LeadCard";
@@ -34,6 +35,9 @@ export default function BoardColumns({
     confirmingPresenceLeadId,
 }: BoardColumnsProps) {
     const {
+        data,
+        draftLeads,
+        openNewLeadDialog,
         filtered,
         filteredDraftLeads,
         onlyDraft,
@@ -129,6 +133,12 @@ export default function BoardColumns({
         return (
             <LeadsError error={errors.api} />
         );
+    }
+
+    const teamHasNoLeads =
+        draftLeads.length === 0 && Object.values(data).every((column) => column.length === 0);
+    if (teamHasNoLeads) {
+        return <NoLeadsEmpty onNewLead={openNewLeadDialog} />;
     }
 
     if (onlyDraft) {

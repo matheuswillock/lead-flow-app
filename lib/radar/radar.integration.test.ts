@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test"
 import { randomUUID } from "crypto"
-import type { WhatsAppConversationSelect } from "@/app/api/infra/data/repositories/whatsapp/IWhatsAppRepository"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 
 /**
@@ -580,7 +579,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
     const profilesBefore = await prisma.radarProfile.count({ where: { teamId: scope.teamId } })
 
     const whatsappContactName = "Maria S."
-    const conflictingConversation: WhatsAppConversationSelect = {
+    const conflictingConversation: Parameters<typeof radarService.syncWhatsappConversationToRadar>[1] = {
       id: randomUUID(),
       teamId: scope.teamId,
       configId: randomUUID(),

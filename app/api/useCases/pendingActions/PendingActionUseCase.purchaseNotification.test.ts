@@ -33,6 +33,11 @@ mock.module("@/app/api/useCases/billing/MemberProBillingUseCase", () => ({
   },
 }))
 
+// O corte da recorrência antiga tem teste próprio; aqui ele não é o assunto (kill switch desligado = no-op).
+mock.module("@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition", () => ({
+  createLegacyAsaasRenewalCutover: () => ({ cutOver: async () => {} }),
+}))
+
 mock.module("@/lib/asaas", () => ({
   asaasApi: { payments: "https://sandbox.asaas.com/api/v3/payments" },
   asaasFetch: mock(async () => ({ status: "PENDING" })),

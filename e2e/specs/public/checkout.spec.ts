@@ -224,9 +224,9 @@ test.describe("app/checkout", () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto("/checkout");
 
-    await expect(page.getByText("Passo 1 de 2: Período do plano")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Período do plano/ })).toHaveAttribute("data-state", "active");
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
-    await expect(page.getByText("Passo 2 de 2: Seus dados")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Seus dados/ })).toHaveAttribute("data-state", "active");
     await expect(page.getByRole("button", { name: "Gerar QR Code PIX" })).toBeVisible();
   });
 
@@ -264,7 +264,7 @@ test.describe("app/checkout", () => {
     const next = page.getByRole("button", { name: "Continuar", exact: true });
     await expect(next).toBeEnabled();
     await next.click();
-    await expect(page.getByText("Passo 2 de 2: Seus dados")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Seus dados/ })).toHaveAttribute("data-state", "active");
 
     // Última fase: paga, então espera o aceite e oferece o atalho até a caixa.
     const pay = page.getByRole("button", { name: "Gerar QR Code PIX" });
@@ -298,7 +298,7 @@ test.describe("app/checkout", () => {
     expect(mocks.createBodies).toHaveLength(0);
     await payButton(page).click();
 
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible();
     expect(mocks.pixBodies).toHaveLength(1);
     expect(mocks.createBodies).toEqual([
       {
@@ -339,7 +339,7 @@ test.describe("app/checkout", () => {
     expect(mocks.createBodies).toHaveLength(1);
 
     release();
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible();
     expect(mocks.createBodies).toHaveLength(1);
     expect(mocks.pixBodies).toHaveLength(1);
   });

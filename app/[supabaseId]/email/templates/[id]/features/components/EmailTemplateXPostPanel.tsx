@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react"
 import { useParams } from "next/navigation"
-import { AtSign, Copy, Loader2 } from "lucide-react"
+import { AtSign, Loader2 } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useTeamContext } from "@/app/context/TeamContext"
@@ -58,6 +59,7 @@ export function EmailTemplateXPostPanel({ embedded = false }: { embedded?: boole
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -115,16 +117,14 @@ export function EmailTemplateXPostPanel({ embedded = false }: { embedded?: boole
               Ver post no X
             </a>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 self-start px-2 text-xs"
-            onClick={() => void copyToClipboard(embed.htmlSnippet, "HTML")}
-          >
-            <Copy data-icon="inline-start" />
-            Copiar HTML
-          </Button>
+          <span className="inline-flex items-center gap-0.5 self-start text-xs text-muted-foreground">
+            HTML
+            <ButtonCopy
+              size="compact"
+              label="Copiar HTML"
+              onCopy={() => copyToClipboard(embed.htmlSnippet, "HTML")}
+            />
+          </span>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center">

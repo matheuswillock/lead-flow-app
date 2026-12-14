@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { Camera, Loader2, Upload } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { ImageCropDialog } from "@/components/image-crop-dialog"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -111,7 +111,7 @@ export function BackofficeProfileIconCard({ account }: Props) {
       </h2>
 
       <div className="flex items-center gap-6">
-        <AvatarRoot className="size-24 border border-border">
+        <Avatar className="size-24">
           {currentIconUrl ? (
             <AvatarImage src={currentIconUrl} alt="Ícone de perfil" />
           ) : null}
@@ -119,7 +119,7 @@ export function BackofficeProfileIconCard({ account }: Props) {
             <Camera className="size-7 text-muted-foreground" aria-hidden />
             <span className="sr-only">Sem imagem de perfil</span>
           </AvatarFallback>
-        </AvatarRoot>
+        </Avatar>
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div
