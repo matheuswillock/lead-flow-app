@@ -12,6 +12,8 @@ export interface CreateAdhesionPixPaymentInput {
   amountCents: number
   payer: AdhesionPixPayer
   idempotencyKey: string
+  /** Parcelas do ledger que o pagamento quita; omitido = adesão inteira. */
+  ledgerInstallmentIndexes?: number[]
 }
 
 export interface CreateAdhesionCardPaymentInput {
@@ -22,6 +24,8 @@ export interface CreateAdhesionCardPaymentInput {
   cardToken: string
   payer: AdhesionPixPayer
   idempotencyKey: string
+  /** Parcelas do ledger que o pagamento quita; omitido = adesão inteira. */
+  ledgerInstallmentIndexes?: number[]
 }
 
 export interface AdhesionCardPaymentResult {

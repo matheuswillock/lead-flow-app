@@ -1,5 +1,6 @@
 import type { BethaniaOutboxStatus, Prisma } from "@prisma/client";
 import { normalizePhoneToE164 } from "@/lib/whatsapp/normalize-phone";
+import { phoneContactFields } from "@/lib/phone-contact";
 import type { BethaniaOutboxEnqueueInput } from "@/app/api/useCases/bethania-outbox/BethaniaOutboxPorts";
 export type { BethaniaOutboxEnqueueInput } from "@/app/api/useCases/bethania-outbox/BethaniaOutboxPorts";
 
@@ -33,6 +34,7 @@ export async function enqueueBethaniaOutboxInTransaction(
       profileId: input.profileId,
       eventType: input.eventType,
       phone: blockedBy ? null : recipientPhone,
+      ...phoneContactFields(blockedBy ? null : recipientPhone, "BR"),
       message: blockedBy ? null : input.message,
       status,
       lastErrorCode: blockedBy,

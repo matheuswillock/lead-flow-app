@@ -5,6 +5,7 @@ export const publicLeadFormSchema = leadFormSchema
   .pick({
     name: true,
     phone: true,
+    phoneCountry: true,
     email: true,
     cnpj: true,
     razaoSocial: true,

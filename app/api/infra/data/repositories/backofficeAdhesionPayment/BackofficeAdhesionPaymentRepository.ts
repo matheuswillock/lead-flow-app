@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BackofficeAdhesionPayment, Prisma } from "@prisma/client"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type {
   CreateBackofficeAdhesionPaymentInput,
   IBackofficeAdhesionPaymentRepository,
@@ -7,7 +8,15 @@ import type {
 
 export class BackofficeAdhesionPaymentRepository implements IBackofficeAdhesionPaymentRepository {
   create(input: CreateBackofficeAdhesionPaymentInput): Promise<BackofficeAdhesionPayment> {
-    return prisma.backofficeAdhesionPayment.create({ data: { ...input, status: "pending" } })
+    const phoneContact = phoneContactFields(input.payerCellphone, "BR")
+    return prisma.backofficeAdhesionPayment.create({
+      data: {
+        ...input,
+        payerCellphoneCountry: phoneContact.phoneCountry,
+        payerCellphoneE164: phoneContact.phoneE164,
+        status: "pending",
+      },
+    })
   }
 
   findById(id: string): Promise<BackofficeAdhesionPayment | null> {

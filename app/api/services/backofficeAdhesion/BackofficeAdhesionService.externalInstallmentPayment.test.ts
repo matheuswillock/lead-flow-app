@@ -114,7 +114,8 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
     })
 
     expect(result).toEqual({ ok: false, error: "Não foi possível cancelar a cobrança no Asaas" })
-    expect(state.ledger[0]).toEqual(pendingEntry(0, "pay_9"))
+    expect(state.ledger[0]).toMatchObject({ status: "pending", provider: "ASAAS", externalId: "pay_9", paidAt: null })
+    expect(state.ledger[0]).not.toHaveProperty("externalPayment")
     expect(repo.updateStatus).not.toHaveBeenCalled()
     expect(ensureAccount).not.toHaveBeenCalled()
   })

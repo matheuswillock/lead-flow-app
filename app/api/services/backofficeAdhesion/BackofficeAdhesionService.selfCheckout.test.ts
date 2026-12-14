@@ -5,7 +5,6 @@ import { hashBackofficeAdhesionToken } from "@/lib/backoffice-adhesions/adhesion
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { SelfCheckoutError } from "@/lib/self-checkout/contracts"
 import { createEmailService } from "@/lib/email/create-email-service"
-import { resolvePixProvider } from "./backofficeAdhesionPixHelpers"
 
 const actualTokenValidation = await import("@/lib/backoffice-adhesions/adhesion-token-validation")
 let tokenValidation: { status: string; adhesionId: string | null; adhesionStatus: string | null } = {
@@ -384,7 +383,7 @@ describe("achado crítico: ledger e provider do PIX", () => {
     expect(h.repo.createAndMoveLeadToAdhesion).not.toHaveBeenCalled()
   })
 
-  it("âncora do operador: create() em modo checkout grava parcela ASAAS pendente e o PIX Abacate é recusado", async () => {
+  it("create() em modo checkout não grava livro por provider: o PIX segue o provider ativo", async () => {
     const h = createOperatorAdhesion()
 
     await h.service.create(
@@ -392,16 +391,15 @@ describe("achado crítico: ledger e provider do PIX", () => {
       "op-1"
     )
 
-    const ledger = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0].installmentLedger as Array<Record<string, unknown>>
-    expect(ledger.length).toBeGreaterThan(0)
-    expect(ledger[0]).toMatchObject({ paymentSource: "ASAAS", status: "pending" })
-    expect(resolvePixProvider({ installmentLedger: ledger })).toBe("ASAAS")
+    const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
+    expect(created.installmentLedger).toEqual([])
 
-    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: ledger }))
-    await expect(h.service.createPixCheckout("tok", { termsAccepted: true, fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")).rejects.toThrow(
-      "parcelas no Asaas"
-    )
-    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: created.installmentLedger }))
+    await h.service
+      .createPixCheckout("tok", { termsAccepted: true, fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")
+      .catch(() => undefined)
+    // Sem parcelas do Asaas pendentes, o checkout não recusa por incompatibilidade de provider.
+    expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
   })
 
   it("create() grava na adesão o e-mail e o CPF/CNPJ informados na nova adesão, para o checkout do lead abrir preenchido", async () => {
@@ -418,18 +416,18 @@ describe("achado crítico: ledger e provider do PIX", () => {
     })
   })
 
-  it("auto-checkout: ledger vazio resolve ABACATE_PAY e createPixCheckout não lança o erro de incompatibilidade", async () => {
+  it("auto-checkout: ledger vazio e createPixCheckout cobra pelo provider ativo", async () => {
     const h = makeHarness()
     await h.service.createSelfCheckout(request)
     const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
 
-    expect(resolvePixProvider({ installmentLedger: created.installmentLedger })).toBe("ABACATE_PAY")
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ ...created, id: "adhesion-1", monthlyBaseAmount: String(created.monthlyBaseAmount), totalAmount: String(created.totalAmount) }))
     h.pixPayments.createPixPayment.mockResolvedValue({
       id: "pay-1",
       amountCents: 26970,
       providerExternalId: "pix_1",
+      provider: "ABACATE_PAY",
       paymentInstructions: { brCode: "000201", brCodeBase64: "AAA", expiresAt: "2026-10-27T12:30:00.000Z" },
     } as never)
 
@@ -485,6 +483,17 @@ describe("BackofficeAdhesionService.updatePublicExtras", () => {
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", extrasTotalAmount: "30" }))
     await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
+  })
+
+  it("não reprecifica adesão com condição negociada (cupom, desconto ou valor fechado)", async () => {
+    const h = makeHarness()
+    const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
+
+    for (const negotiated of [{ couponId: "cp-1" }, { discountPercent: "10" }, { negotiatedTotalAmount: "5500" }]) {
+      h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1", ...negotiated }))
+      await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    }
     expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
   })
 

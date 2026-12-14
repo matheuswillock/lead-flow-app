@@ -73,6 +73,22 @@ export interface FullRefundCapability {
   }): Promise<{ readonly externalId: string; readonly status: "REFUNDED" }>
 }
 
+export type ChargeCancellationResult =
+  | { readonly outcome: "CANCELED" }
+  | {
+      readonly outcome: "ALREADY_PAID"
+      readonly amountInCents: number | null
+      readonly paidAt: string | null
+    }
+
+/**
+ * Encerra uma cobrança já emitida. Só devolve CANCELED com a remoção confirmada pelo provider;
+ * cobrança paga nunca é cancelada (ALREADY_PAID) e qualquer dúvida lança, para não cobrar duas vezes.
+ */
+export interface ChargeCancellationCapability {
+  closeIssuedCharge(input: { readonly externalId: string }): Promise<ChargeCancellationResult>
+}
+
 export type RawWebhookRequest = {
   readonly rawBody: string
   readonly signature: string | null
@@ -104,6 +120,45 @@ export type ProviderHealthCheckResult =
 /** Sondagem leve da conta do provider. Nunca lança nem expõe segredos. */
 export interface HealthCheckCapability {
   checkHealth(): Promise<ProviderHealthCheckResult>
+}
+
+/** Estado de uma cobrança emitida por uma recorrência do provedor. `CLOSED` = removida, estornada ou sem efeito. */
+export type RecurringChargeStatus = "PAID" | "OPEN" | "CLOSED"
+
+export type RecurringCharge = {
+  readonly externalId: string
+  /** Vencimento no calendário do provedor (`AAAA-MM-DD`). */
+  readonly dueDate: string
+  readonly status: RecurringChargeStatus
+}
+
+export type RecurrenceSnapshot = {
+  readonly externalId: string
+  /** `ended` = a recorrência não emite novas cobranças (inativada ou encerrada). */
+  readonly status: "active" | "past_due" | "ended" | "unknown"
+  /** Vencimento da próxima cobrança que a recorrência emitiria (`AAAA-MM-DD`). */
+  readonly nextDueDate: string | null
+  readonly cycle: string | null
+  readonly startedAt: string | null
+  readonly endsAt: string | null
+  readonly paymentMethod: "CARD" | "OTHER"
+  /** Token do cartão guardado pelo provedor, quando a recorrência cobra em cartão. */
+  readonly storedCardToken: string | null
+}
+
+/**
+ * Recorrência criada no provedor antes do checkout interno (decisões 27 e 28). Serve só para
+ * encerrá-la: consultar, parar a emissão e cancelar cobranças em aberto. Nenhum fluxo novo cria
+ * recorrência no provedor (decisão 4).
+ */
+export interface RecurringBillingCapability {
+  /** `null` quando o provedor não conhece a recorrência. */
+  getRecurrence(recurrenceId: string): Promise<RecurrenceSnapshot | null>
+  listRecurrenceCharges(recurrenceId: string): Promise<readonly RecurringCharge[]>
+  /** Para a emissão de novas cobranças. As já emitidas continuam como estão. Idempotente. */
+  stopRecurrence(recurrenceId: string): Promise<void>
+  /** Cancela uma cobrança em aberto. `false` quando o provedor recusa (por exemplo, já paga). */
+  cancelCharge(chargeId: string): Promise<boolean>
 }
 
 export interface PaymentProviderMetadata {

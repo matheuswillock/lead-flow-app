@@ -1,6 +1,7 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import { canRequestWhatsAppCode } from "@/lib/bethania/verification-policy"
 import { normalizePhone } from "@/lib/whatsapp/normalize-phone"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type {
   IssueWhatsAppChallengeInput,
   WhatsAppVerificationChallenge,
@@ -34,6 +35,7 @@ export class PrismaWhatsAppVerificationRepository implements WhatsAppVerificatio
           id: input.id,
           profileId: profile.id,
           phone: input.phone,
+          ...phoneContactFields(input.phone, "BR"),
           codeHash: input.codeHash,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,

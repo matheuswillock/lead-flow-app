@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_DECIMAL_VALUE, MAX_DECIMAL_LABEL } from "../../../leads/DTO/leadValueLimits";
 import { isValidCNPJ, sanitizeDocumentDigits } from "@/lib/masks";
+import { isPhoneCountryCode } from "@/lib/phone-contact";
 
 export const PublicLeadFormRequestSchema = z
   .object({
@@ -22,6 +23,7 @@ export const PublicLeadFormRequestSchema = z
       .or(z.literal(""))
       .transform((val) => val || undefined),
     phone: z.string().min(8, "Telefone inválido").max(20, "Telefone inválido"),
+    phoneCountry: z.string().refine(isPhoneCountryCode, "País inválido").optional(),
     cnpj: z
       .string()
       .nullish()

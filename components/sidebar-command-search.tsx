@@ -12,6 +12,12 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 export type SidebarSearchEntry = {
@@ -73,24 +79,30 @@ export function SidebarCommandSearch({ entries }: SidebarCommandSearchProps) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Buscar opção no menu lateral"
-        className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-2.5 text-xs text-sidebar-foreground/70 transition-colors",
-          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        )}
-      >
-        <span className="flex items-center gap-2 truncate">
-          <Search className="size-3.5 shrink-0" />
-          <span className="truncate">Buscar funcionalidade...</span>
-        </span>
-        <KbdGroup className="shrink-0">
-          <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
-          <Kbd>K</Kbd>
-        </KbdGroup>
-      </button>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            type="button"
+            onClick={() => setOpen(true)}
+            tooltip={`Buscar funcionalidade (${isMac ? "⌘K" : "Ctrl+K"})`}
+            aria-label="Buscar opção no menu lateral"
+            className={cn(
+              "h-9 border border-sidebar-border bg-sidebar-accent/40 pr-16 text-xs text-sidebar-foreground/70",
+              "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent"
+            )}
+          >
+            <Search className="size-4 shrink-0" />
+            <span>Buscar no menu...</span>
+          </SidebarMenuButton>
+          <SidebarMenuBadge className="top-2 right-2 h-5 px-0">
+            <KbdGroup className="shrink-0">
+              <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
+              <Kbd>K</Kbd>
+            </KbdGroup>
+          </SidebarMenuBadge>
+        </SidebarMenuItem>
+      </SidebarMenu>
 
       <CommandDialog open={open} onOpenChange={setOpen} title="Buscar no menu">
         <CommandInput placeholder="Digite uma página ou funcionalidade..." />

@@ -58,20 +58,20 @@ export function LeadWhatsAppCard({
   const statusMeta = conversation?.lead ? getLeadStatusBadgeMeta(conversation.lead.status) : null
 
   return (
-    <GlowHoverCard className="rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar size="lg" className="shrink-0">
+    <GlowHoverCard className="rounded-xl border bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Avatar size="default" className="shrink-0">
             {conversation?.contactAvatarUrl ? (
               <AvatarImage src={conversation.contactAvatarUrl} alt={title} />
             ) : null}
             <AvatarFallback className="bg-primary/10 text-primary">
-              <MessageCircle className="h-5 w-5" />
+              <MessageCircle className="h-4 w-4" />
             </AvatarFallback>
           </Avatar>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <p className="text-sm font-semibold">WhatsApp Studio</p>
               <Badge variant="secondary" className="text-[11px]">
                 Beta
@@ -95,7 +95,7 @@ export function LeadWhatsAppCard({
           </div>
         </div>
 
-        <SmoothButton type="button" asChild className="min-h-11 shrink-0">
+        <SmoothButton type="button" size="sm" asChild className="shrink-0 max-lg:min-h-11">
           <Link
             href={
               conversation

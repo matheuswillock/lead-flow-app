@@ -20,6 +20,7 @@ export interface DApiSendMessageResult {
 
 export interface IDApiWhatsAppProvider {
   createSession(input: { sessionId: string; webhookUrl: string }): Promise<void>
+  reconnectSession(sessionId: string): Promise<void>
   getQrCode(sessionId: string): Promise<DApiQrCodeResult>
   getSession(sessionId: string): Promise<DApiSessionResult | null>
   disconnectSession(sessionId: string): Promise<void>

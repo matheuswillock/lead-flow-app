@@ -90,7 +90,11 @@ function FeatureRow({ feature, parent, isChild }: FeatureRowProps) {
         {feature.productSlug ?? <span className="text-muted-foreground/40">—</span>}
       </TableCell>
       <TableCell>
-        {isBetaGroupEligible(feature) ? (
+        {feature.waitlistEnabled ? (
+          <Badge variant="outline" className="text-primary border-primary/40">
+            Em breve · Lista de espera
+          </Badge>
+        ) : isBetaGroupEligible(feature) ? (
           <Badge variant="outline" className="text-orange-500 border-orange-500/40">
             Beta
           </Badge>

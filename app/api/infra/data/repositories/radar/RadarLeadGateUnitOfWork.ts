@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { ActivityType, LeadStatus, Prisma, type PrismaClient } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type {
   IRadarLeadGateUnitOfWork,
   RadarCrmIdentityMatch,
@@ -310,6 +311,7 @@ class PrismaRadarLeadGateTransaction implements RadarLeadGateTransaction {
         status: LeadStatus.new_opportunity,
         name: input.profile.displayName,
         phone,
+        ...phoneContactFields(phone, "BR"),
         email,
         assignedTo: form.assignedSdrId ?? undefined,
         originChannel: fromEmailCampaign ? "email_campaign" : "public_form",

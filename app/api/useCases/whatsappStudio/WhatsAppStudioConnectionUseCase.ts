@@ -79,7 +79,7 @@ export class WhatsAppStudioConnectionUseCase {
     > = whatsAppStudioRepository,
     private readonly provider: Pick<
       IDApiWhatsAppProvider,
-      "createSession" | "getQrCode" | "disconnectSession"
+      "createSession" | "reconnectSession" | "getQrCode" | "disconnectSession"
     > = dApiWhatsAppProvider,
     private readonly hasTeamAddonAccess: (teamId: string) => Promise<boolean> = (teamId) =>
       new FeatureAccessService(new FeatureAccessRepository()).hasTeamFeatureAccess({
@@ -93,9 +93,27 @@ export class WhatsAppStudioConnectionUseCase {
   async getConnection(access: TeamAccess): Promise<Output> {
     const hasAddonAccess = await this.hasTeamAddonAccess(access.teamId)
     const canManage = canManageWhatsAppConnection(access)
-    const connection = hasAddonAccess
+    let connection = hasAddonAccess
       ? await this.repository.findConnectionByTeamId(access.teamId)
       : null
+    if (canManage && connection?.status === "connecting") {
+      try {
+        const qr = await this.provider.getQrCode(connection.sessionId)
+        const latest = await this.repository.findConnectionByTeamId(access.teamId)
+        if (latest?.status === "connecting" && qr.qrCodeImage && qr.qrCodeImage !== latest.qrCodeImage) {
+          connection = await this.repository.updateConnectionBySessionId(latest.sessionId, {
+            qrCode: qr.qrCode,
+            qrCodeImage: qr.qrCodeImage,
+          })
+        } else {
+          connection = latest
+        }
+      } catch (error) {
+        if (!(error instanceof DApiProviderError && error.statusCode === 404)) {
+          console.error("[WhatsAppStudioConnectionUseCase.getConnection] QR refresh failed", error)
+        }
+      }
+    }
 
     return new Output(true, [], [], {
       hasAddonAccess,
@@ -130,27 +148,50 @@ export class WhatsAppStudioConnectionUseCase {
     const webhookUrl = this.buildWebhookUrl(webhookToken)
 
     try {
-      await this.provider.createSession({ sessionId, webhookUrl })
-      const qr = await this.provider.getQrCode(sessionId)
-      const status = mapProviderStatus(qr.status)
-
-      const saved = await this.repository.upsertConnection({
+      await this.repository.upsertConnection({
         teamId: access.teamId,
         sessionId,
         webhookToken,
-        status,
+        status: "connecting",
         isEnabled: existing?.isEnabled ?? true,
-        qrCode: qr.qrCode,
-        qrCodeImage: qr.qrCodeImage,
+        qrCode: null,
+        qrCodeImage: null,
         createdByProfileId: access.profileId,
       })
+      await this.provider.createSession({ sessionId, webhookUrl })
+      if (existing && existing.status !== "connecting") {
+        await this.provider.reconnectSession(sessionId)
+      }
+      let qr: Awaited<ReturnType<IDApiWhatsAppProvider["getQrCode"]>> | null = null
+      try {
+        qr = await this.provider.getQrCode(sessionId)
+      } catch (error) {
+        if (!(error instanceof DApiProviderError && error.statusCode === 404)) throw error
+      }
+      const latest = await this.repository.findConnectionByTeamId(access.teamId)
+      const saved =
+        latest?.status === "connecting" && qr?.qrCodeImage && !latest.qrCodeImage
+          ? await this.repository.updateConnectionBySessionId(sessionId, {
+              status: mapProviderStatus(qr.status),
+              qrCode: qr.qrCode,
+              qrCodeImage: qr.qrCodeImage,
+            })
+          : latest
 
-      return new Output(true, ["QR Code gerado com sucesso"], [], {
+      return new Output(true, [qr?.qrCodeImage ? "QR Code gerado com sucesso" : "Aguardando QR Code"], [], {
         hasAddonAccess: true,
         canManage: true,
         connection: toConnectionDto(saved, true),
       })
     } catch (error) {
+      const latest = await this.repository.findConnectionByTeamId(access.teamId)
+      if (latest?.status === "connecting") {
+        await this.repository.updateConnectionBySessionId(sessionId, {
+          status: existing?.status ?? "disconnected",
+          qrCode: null,
+          qrCodeImage: null,
+        })
+      }
       const message =
         error instanceof DApiProviderError
           ? error.message

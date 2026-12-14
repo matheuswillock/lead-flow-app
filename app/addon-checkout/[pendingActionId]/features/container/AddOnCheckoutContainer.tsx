@@ -230,7 +230,7 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
       maxInstallments={maxInstallments}
       prefill={prefill}
       skipAddress={isPlatformPurchase}
-      abacatePublicKey={state.data?.cardCheckout?.publicKey ?? null}
+      cardCheckout={state.data?.cardCheckout ?? null}
       availableMethods={availableMethods}
       successVariant="addon"
       successHref={accountHref}

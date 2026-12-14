@@ -1,6 +1,7 @@
 # Briefing de Design — Inbox do WhatsApp Studio (`/[supabaseId]/whatsapp`)
 
 - **Superfície:** `app` (register `product` / modo `Operate` — densidade operacional controlada, tokens de `DESIGN.md` em `Poppins + Inter`, laranja como acento primário e cores semânticas de estágio `--stage-*` da pipeline).
+- **Ajuste aprovado em 2026-12-12:** acesso às configurações pela engrenagem da inbox, sem subitem lateral. No modal, tab ativa com contraste e indicador evidente; busca de leads com autocomplete ReUI e entrada de telefone ReUI em pt-BR.
 
 ## 1. Objetivo e Usuário
 - **Usuário:** Corretores de planos de saúde (Operators — SDR/Closer —, Managers e Master do time) operando sob pressão comercial.

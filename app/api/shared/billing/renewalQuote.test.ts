@@ -114,6 +114,37 @@ describe("quoteRenewalCycle", () => {
 
     expect(quote.periodStart).toBe(NOW.toISOString())
   })
+
+  it("exclui usuários de suporte (backoffice/corretorstudio e e-mails de suporte) da cobrança e da exibição", () => {
+    const ctx = account({
+      teams: [{ id: "t-1", name: "Corretora Exemplo" }],
+      extraUsers: [
+        { id: "u-op-1", name: "Ana Operadora", email: "ana@corretora.com.br", role: "operator" },
+        { id: "u-adm-1", name: "Clara Backoffice", email: "clara@corretora.com.br", role: "backoffice" },
+        { id: "u-bo-1", name: "Joao", email: "joao@corretorstudio.com.br", role: "manager", hasBackofficeUser: true },
+        { id: "u-sup-1", name: "Matheus", email: "matheuswillock@gmail.com", role: "operator" },
+        { id: "u-sup-2", name: "Bruno", email: "bruno@onsidemarketing.com.br", role: "manager" },
+        { id: "u-sup-3", name: "Debora", email: "dtaytson@gmail.com", role: "operator" },
+        { id: "u-sup-4", name: "Bruna", email: "bgeovanaa234@gmail.com", role: "operator" },
+        { id: "u-sup-5", name: "Thuane", email: "thuane@onsidemarketing.com.br", role: "operator" },
+        { id: "u-sup-6", name: "Marketing", email: "marketing@onsidemarketing.com.br", role: "operator" },
+        { id: "u-sup-7", name: "Eduarda", email: "dudagora@gmail.com", role: "operator" },
+      ],
+    })
+
+    const monthlyQuote = quoteRenewalCycle(monthly, ctx, NOW)
+    expect(monthlyQuote.accountUsers.map((user) => user.email)).toEqual(["ana@corretora.com.br", "clara@corretora.com.br"])
+    expect(monthlyQuote.billedUsers.map((user) => user.email)).toEqual(["ana@corretora.com.br", "clara@corretora.com.br"])
+    expect(monthlyQuote.accountUsers.some((user) => "hasBackofficeUser" in user)).toBe(false)
+    expect(monthlyQuote.extraUsersTotal).toBe(39.8)
+    expect(resolveRevokedUserIds(monthlyQuote, ctx, ["u-op-1"])).toEqual(["u-adm-1"])
+
+    const annualQuote = quoteRenewalCycle(annual, ctx, NOW)
+    expect(annualQuote.unlimitedUsers).toBe(true)
+    expect(annualQuote.accountUsers.map((user) => user.email)).toEqual(["ana@corretora.com.br", "clara@corretora.com.br"])
+    expect(annualQuote.billedUsers).toEqual([])
+    expect(annualQuote.extraUsersTotal).toBe(0)
+  })
 })
 
 describe("usuários mantidos na renovação", () => {

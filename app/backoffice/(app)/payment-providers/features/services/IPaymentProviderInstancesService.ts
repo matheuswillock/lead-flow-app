@@ -1,3 +1,5 @@
+import type { CredentialVariableStatus } from "@/lib/payment-provider/credential-schema"
+
 export type PaymentProviderInstance = {
   id: string
   provider: "ASAAS" | "ABACATE_PAY"
@@ -14,6 +16,7 @@ export type PaymentProviderInstance = {
   isSelectable: boolean
   capabilities: string[]
   credentials: Record<string, { isSet: boolean; last4: string | null; fingerprint: string | null }>
+  credentialVariables?: CredentialVariableStatus[]
 }
 
 export type CreatePaymentProviderInstance = {

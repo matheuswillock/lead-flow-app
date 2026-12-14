@@ -2,9 +2,10 @@ import type { BackofficeAdhesionStatus } from "@prisma/client"
 import { backofficeShortLinkService } from "@/app/api/services/Backoffice/backofficeShortLink/BackofficeShortLinkService"
 import { Output } from "@/lib/output"
 import {
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  ALREADY_PAID_CHARGE_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
   CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE,
-  AsaasPaymentCancellationError,
+  ChargeCancellationError,
   backofficeAdhesionService,
   BackofficeAdhesionService,
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
@@ -21,7 +22,6 @@ import {
 import { PaymentMethodUnavailableError } from "@/lib/payment-methods/availability"
 import type {
   BackofficeAdhesionCardCheckoutInput,
-  BackofficeAdhesionCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionPaymentWebhookInput,
   BackofficeAdhesionPixCheckoutRequest,
@@ -127,7 +127,7 @@ const KNOWN_SAFE_ADHESION_ERROR_PATTERNS: readonly RegExp[] = [
   /^Usuários adicionais não estão disponíveis para o ciclo .+$/,
 ]
 
-const ASAAS_CANCELLATION_PUBLIC_MESSAGE =
+const CHARGE_CANCELLATION_PUBLIC_MESSAGE =
   "Não foi possível trocar a forma de pagamento agora. " +
   "A cobrança anterior ainda está sendo encerrada — fale com o suporte antes de pagar, " +
   "para não correr o risco de pagar duas vezes."
@@ -141,7 +141,8 @@ const KNOWN_SAFE_PIX_CHECKOUT_ERROR_MESSAGES = new Set([
   "Já existe uma conta cadastrada com este e-mail",
   "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
+  ALREADY_PAID_CHARGE_MESSAGE,
   PIX_UNAVAILABLE_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
@@ -161,7 +162,8 @@ const KNOWN_SAFE_CARD_CHECKOUT_ERROR_MESSAGES = new Set([
   "Já existe uma conta cadastrada com este e-mail",
   "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
+  ALREADY_PAID_CHARGE_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento.",
@@ -410,34 +412,6 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
-  async createCheckout(
-    token: string,
-    input: BackofficeAdhesionCheckoutInput
-  ): Promise<Output> {
-    try {
-      const result = await this.service.createCheckout(token, input)
-      if ("tokenStatus" in result) {
-        return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
-      }
-      return new Output(true, ["Pagamento gerado com sucesso"], [], result)
-    } catch (error) {
-      console.error("[BackofficeAdhesionUseCase][createCheckout]", error)
-      // `createCheckout` é a rota pública do token de adesão: o leitor deste
-      // toast é o cliente pagando, não o operador. A copy operacional do DA5
-      // (painel Asaas, ledger de migração, id de cobrança) só faz sentido no
-      // log acima — ver `AsaasPaymentCancellationError`.
-      if (error instanceof AsaasPaymentCancellationError) {
-        return new Output(false, [], [ASAAS_CANCELLATION_PUBLIC_MESSAGE], null)
-      }
-      return new Output(
-        false,
-        [],
-        [error instanceof Error ? error.message : "Erro ao gerar pagamento"],
-        null
-      )
-    }
-  }
-
   async createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,
@@ -456,8 +430,8 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
       if (!isKnownSafePixCheckoutError(error)) {
         console.error("[BackofficeAdhesionUseCase][createPixCheckout]", error)
       }
-      if (error instanceof AsaasPaymentCancellationError) {
-        return new Output(false, [], [ASAAS_CANCELLATION_PUBLIC_MESSAGE], null)
+      if (error instanceof ChargeCancellationError) {
+        return new Output(false, [], [CHARGE_CANCELLATION_PUBLIC_MESSAGE], null)
       }
       return new Output(
         false,

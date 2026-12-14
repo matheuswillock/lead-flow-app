@@ -17,6 +17,11 @@ export interface AsaasSubscriptionSyncSnapshot {
    * cancelada como inativa: o sync não pode gravar esse estado por cima do que o pagamento restaurou.
    */
   isRoutedByProvider: boolean;
+  /**
+   * A emissão da recorrência foi parada pelo repasse no vencimento (decisão 27). A consulta
+   * devolveria "inativa", que viraria `canceled` antes de o ciclo passar ao provedor ativo.
+   */
+  isRecurrenceHandedOver: boolean;
 }
 
 export interface AsaasSubscriptionSyncData {
@@ -30,7 +35,7 @@ export interface AsaasSubscriptionSyncData {
 
 class PrismaAsaasSubscriptionSyncRepository {
   async getSyncSnapshot(profileId: string): Promise<AsaasSubscriptionSyncSnapshot | null> {
-    const [profileSubscription, profile] = await Promise.all([
+    const [profileSubscription, profile, handover] = await Promise.all([
       prisma.profileSubscription.findUnique({
         where: { profileId },
         select: {
@@ -49,6 +54,10 @@ class PrismaAsaasSubscriptionSyncRepository {
           hasPermanentSubscription: true,
           asaasSubscriptionAccount: true,
         },
+      }),
+      prisma.legacyRecurrenceCutover.findFirst({
+        where: { profileId, stoppedAt: { not: null } },
+        select: { id: true },
       }),
     ]);
 
@@ -72,6 +81,7 @@ class PrismaAsaasSubscriptionSyncRepository {
         ? (profileSubscription?.asaasSubscriptionAccount ?? "primary")
         : (profile?.asaasSubscriptionAccount ?? "primary"),
       isRoutedByProvider: Boolean(profileSubscription?.provider),
+      isRecurrenceHandedOver: Boolean(handover),
     };
   }
 

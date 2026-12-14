@@ -17,6 +17,7 @@ registerPrismaModuleMock()
 Object.assign(prismaModuleMock, {
   profileSubscription: { findUnique: profileSubscriptionFindUniqueMock, upsert: mock(async () => ({})) },
   profile: { findUnique: profileFindUniqueMock, update: mock(async () => ({})) },
+  legacyRecurrenceCutover: { findFirst: mock(async () => null) },
 })
 
 const { asaasSubscriptionSyncRepository } = await import("./AsaasSubscriptionSyncRepository")

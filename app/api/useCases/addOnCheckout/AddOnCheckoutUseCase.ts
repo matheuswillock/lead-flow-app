@@ -11,7 +11,7 @@ import {
 } from "@/app/api/services/billing/ExistingCardSubscriberService";
 import {
   PaymentMethodUnavailableError,
-  readConfiguredAbacatePublicKey,
+  readCardCheckoutProvider,
 } from "@/lib/payment-methods/availability";
 import { markedUnavailableOutput } from "@/lib/payment-methods/route-guard";
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types";
@@ -113,15 +113,15 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
       const m = pendingAction.master as Record<string, any>;
       const availableBillingTypes = await resolveAvailableBillingTypesForMaster(m);
       // Achado Codex (PR #1407, P2): sem a chave pública o cartão não é tokenizado e a cobrança é recusada.
-      const cardPublicKey = availableBillingTypes.includes("CREDIT_CARD")
-        ? await readConfiguredAbacatePublicKey()
+      const cardCheckout = availableBillingTypes.includes("CREDIT_CARD")
+        ? await readCardCheckoutProvider()
         : null;
       const checkoutDetails: CheckoutDetailsResponse = {
         pendingActionId,
         paymentId: pendingAction.paymentId ?? null,
         presetBillingType,
         availableBillingTypes,
-        cardCheckout: cardPublicKey ? { provider: "ABACATE_PAY", publicKey: cardPublicKey } : null,
+        cardCheckout,
         addonType,
         addonLabel,
         addonDetail,

@@ -1143,6 +1143,13 @@ LAB LAB
     
 
 
+        corretor_studio_plan_quote_source {
+            simulator simulator
+public_lead_form public_lead_form
+        }
+    
+
+
         BackofficeOperationalCapability {
             ASSOCIADOS_QUEUE ASSOCIADOS_QUEUE
 MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
@@ -1756,6 +1763,8 @@ failed failed
     String supabaseId "❓"
     String fullName "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     DateTime whatsappPhoneVerifiedAt "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
@@ -1913,6 +1922,7 @@ failed failed
     String nome 
     Json state 
     Json resumo "❓"
+    PlanQuoteSource source 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2169,6 +2179,8 @@ failed failed
     String fullName 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     String asaasCustomerId "❓"
@@ -2227,6 +2239,8 @@ failed failed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     BackofficeLeadStatus status 
@@ -2291,6 +2305,8 @@ failed failed
     String id "🗝️"
     String fullName 
     String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String email "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
@@ -2371,10 +2387,13 @@ failed failed
     String payer_email 
     String payer_tax_id 
     String payer_cellphone 
+    String payer_cellphone_country "❓"
+    String payer_cellphone_e164 "❓"
     Json payment_instructions "❓"
     DateTime confirmed_at "❓"
     DateTime completed_at "❓"
     String failure_reason "❓"
+    Int ledger_installment_indexes 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -2636,6 +2655,8 @@ failed failed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cnpj "❓"
     String razaoSocial "❓"
     String age "❓"
@@ -2895,6 +2916,8 @@ failed failed
     String name 
     String email 
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String role 
     UserFunction functions 
     String paymentId "❓"
@@ -2914,6 +2937,7 @@ failed failed
     String name 
     Boolean isDefault 
     Int meeting_duration_minutes 
+    Boolean lead_form_quote_enabled 
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -3227,6 +3251,8 @@ failed failed
   "bethania_verification_challenges" {
     String id "🗝️"
     String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String codeHash 
     DateTime expiresAt 
     Int attempts 
@@ -3262,6 +3288,8 @@ failed failed
     String idempotencyKey 
     String eventType 
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String message "❓"
     BethaniaOutboxStatus status 
     Int attempts 
@@ -3750,6 +3778,7 @@ failed failed
     BackofficeFeatureAccessMode accessMode 
     BackofficeFeatureAccessLevel defaultAccessLevel 
     Boolean betaEnabled 
+    Boolean waitlist_enabled 
     Boolean charge_during_beta 
     Boolean inheritParentSettings 
     Boolean billedSeparately 
@@ -3757,6 +3786,21 @@ failed failed
     Int sortOrder 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "backoffice_feature_waitlist_entries" {
+    String id "🗝️"
+    String feature_id 
+    String profile_id 
+    String team_id "❓"
+    String team_name "❓"
+    String account_name "❓"
+    String requester_role 
+    String contact_phone "❓"
+    String notes "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -3932,6 +3976,27 @@ failed failed
     Boolean hasPermanentSubscription 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "legacy_recurrence_cutovers" {
+    String id "🗝️"
+    String profile_id 
+    String provider 
+    String recurrence_id 
+    String external_account_context 
+    DateTime stopped_at "❓"
+    String routed_cycle_key "❓"
+    String routed_provider "❓"
+    DateTime routed_at "❓"
+    DateTime notified_at "❓"
+    String next_check_on "❓"
+    Int attempt_count 
+    String last_error "❓"
+    String lease_owner "❓"
+    DateTime lease_expires_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -4347,6 +4412,8 @@ failed failed
     String avatarStoragePath "❓"
     String aboutText "❓"
     String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
     DateTime lastProfileSyncAt "❓"
     BackofficeBotChannelType channelType 
     BackofficeBotChannelStatus status 
@@ -5049,6 +5116,8 @@ failed failed
     String tradeName "❓"
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String city "❓"
     String state "❓"
     String cnae "❓"
@@ -5218,6 +5287,8 @@ failed failed
     WhatsAppStudioConnectionStatus status 
     Boolean isEnabled 
     String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
     String displayName "❓"
     String qrCode "❓"
     String qrCodeImage "❓"
@@ -5288,6 +5359,7 @@ failed failed
     "corretor_studio_health_plan_tables" }o--|| corretor_studio_health_plan_operators : "operator"
     "corretor_studio_health_plan_network_entries" |o--|| "HealthPlanNetworkKind" : "enum:kind"
     "corretor_studio_health_plan_network_entries" }o--|| corretor_studio_health_plan_providers : "provider"
+    "corretor_studio_plan_quotes" |o--|| "PlanQuoteSource" : "enum:source"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_teams : "team"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_profiles : "owner"
     "corretor_studio_plan_quotes" }o--|o corretor_studio_leads : "lead"
@@ -5639,6 +5711,8 @@ failed failed
     "backoffice_features" |o--|| "BackofficeFeatureAccessMode" : "enum:accessMode"
     "backoffice_features" |o--|| "BackofficeFeatureAccessLevel" : "enum:defaultAccessLevel"
     "backoffice_features" |o--|o backoffice_features : "parent"
+    "backoffice_feature_waitlist_entries" }o--|| backoffice_features : "feature"
+    "backoffice_feature_waitlist_entries" }o--|| corretor_studio_profiles : "profile"
     "backoffice_feature_access_rules" |o--|| "BackofficeAccessPrincipal" : "enum:principal"
     "backoffice_feature_access_rules" |o--|| "BackofficeFeatureAccessLevel" : "enum:accessLevel"
     "backoffice_feature_access_rules" }o--|| backoffice_features : "feature"
@@ -5678,6 +5752,7 @@ failed failed
     "corretor_studio_profile_subscriptions" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_profile_subscriptions" |o--|o backoffice_adhesions : "adhesion"
     "corretor_studio_profile_subscriptions" }o--|o backoffice_products : "product"
+    "legacy_recurrence_cutovers" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" |o--|o "SubscriptionLifecycleEvent" : "enum:eventType"
     "corretor_studio_subscription_change_logs" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" }o--|o corretor_studio_profiles : "actor"

@@ -216,6 +216,7 @@ export default function AccountProfilePage() {
         fullName: user.fullName || "",
         email: user.email || "",
         phone: user.phone || "",
+        phoneCountry: user.phoneCountry || "BR",
         cpfCnpj: user.cpfCnpj || "",
         postalCode: user.postalCode || "",
         address: user.address || "",
@@ -324,6 +325,10 @@ export default function AccountProfilePage() {
       }
       if (data.phone !== (user?.phone || "")) {
         updates.phone = data.phone;
+        updates.phoneCountry = data.phoneCountry || "BR";
+        hasChanges = true;
+      } else if (data.phoneCountry !== (user?.phoneCountry || "BR")) {
+        updates.phoneCountry = data.phoneCountry;
         hasChanges = true;
       }
       if (data.cpfCnpj !== (user?.cpfCnpj || "")) {
@@ -808,6 +813,7 @@ export default function AccountProfilePage() {
                       fullName: user?.fullName || "",
                       email: user?.email || "",
                       phone: user?.phone || "",
+                      phoneCountry: user?.phoneCountry || "BR",
                       cpfCnpj: user?.cpfCnpj || "",
                       postalCode: user?.postalCode || "",
                       address: user?.address || "",

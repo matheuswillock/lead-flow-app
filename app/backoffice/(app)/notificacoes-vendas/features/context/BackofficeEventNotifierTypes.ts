@@ -3,6 +3,7 @@ export type BackofficeEventKey =
   | "new_opportunity"
   | "studio_signup"
   | "critical_error"
+  | "waitlist_joined"
 
 export type BackofficeEventNotifierConfigDto = {
   id: string | null

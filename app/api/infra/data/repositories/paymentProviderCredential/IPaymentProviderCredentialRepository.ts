@@ -20,6 +20,7 @@ export type PaymentProviderInstanceRecord = {
   readonly logoUrl: string | null
   readonly logoAltText: string | null
   readonly credentials: Readonly<Record<string, ProviderCredentialSummary>>
+  readonly configuredVariables?: readonly string[]
 }
 
 export type CreatePaymentProviderInstanceInput = {

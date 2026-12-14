@@ -66,6 +66,7 @@ export function SiteHeader() {
   const titleMap: Record<string, string> = {
     dashboard: 'Dashboard',
     crm: 'CRM',
+    discador: 'Discador',
     board: 'Board',
     pipeline: 'Pipeline',
     calendar: 'Calendário',
@@ -98,7 +99,17 @@ export function SiteHeader() {
           className="mx-2 data-[orientation=vertical]:h-4"
         />
 
-        {isEmailSection ? (
+        {section === 'whatsapp' && subsection === 'configuracoes' ? (
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem className="hidden md:block">
+                <BreadcrumbLink asChild><Link href={`/${supabaseId}/whatsapp`}>WhatsApp Studio</Link></BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden md:block" />
+              <BreadcrumbItem><BreadcrumbPage>Configurações</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        ) : isEmailSection ? (
           <Breadcrumb>
             <BreadcrumbList>
               {subsection && EMAIL_SECTION_LABELS[subsection] ? (
@@ -223,7 +234,7 @@ export function SiteHeader() {
         ) : isPlanSimulatorSection ? (
           <PlanSimulatorBreadcrumb />
         ) : (
-          <h1 className="text-sm font-semibold">{currentTitle}</h1>
+          <span className="text-sm font-semibold">{currentTitle}</span>
         )}
 
         <div className="ml-auto flex items-center gap-2">

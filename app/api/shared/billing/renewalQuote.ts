@@ -1,10 +1,12 @@
 import type { SelfCheckoutCycle, SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
+import { filterBillableUsers } from "./supportUsers"
 
 /**
- * Usuário adicional da conta: qualquer membro dos times do master além dele, seja operador ou
- * manager (o manager é cobrado como usuário comum).
+ * Usuário adicional da conta: qualquer membro dos times do master além dele (exceto suporte),
+ * seja operador, manager ou backoffice do cliente.
  */
 export type RenewalBilledUser = { id: string; name: string; email: string; role: string }
+type RenewalAccountUser = RenewalBilledUser & { hasBackofficeUser?: boolean }
 /** Novo usuário adicional incluído na renovação de planos não anuais. */
 export type RenewalAddedUserInput = { name: string; email: string; role: "operator" | "manager" }
 /** Time ativo na conta do master. */
@@ -23,7 +25,7 @@ export type RenewalTeamSelection = {
 
 export type RenewalAccount = {
   /** Usuários da conta além do master (o master é o usuário incluído no plano). */
-  extraUsers: RenewalBilledUser[]
+  extraUsers: RenewalAccountUser[]
   /** Times da conta em ordem de criação; o primeiro mantido/adicionado é o incluído no plano. */
   teams: RenewalAccountTeam[]
   /** Ilimitado concedido pelo time interno (não pelo plano anual). Member PRO não conta. */
@@ -69,8 +71,16 @@ export type RenewalCycleQuote = {
 const roundMoney = (value: number) => Math.round(value * 100) / 100
 const ANNUAL_CYCLES = new Set(["annual", "yearly"])
 
+export function isAnnualRenewalCycle(cycle: string | null | undefined): boolean {
+  return ANNUAL_CYCLES.has(cycle?.trim().toLowerCase() ?? "")
+}
+
 export function currentlyHasUnlimitedUsers(account: Pick<RenewalAccount, "hasManualUnlimitedUsers" | "currentCycle">): boolean {
-  return account.hasManualUnlimitedUsers || ANNUAL_CYCLES.has(account.currentCycle?.toLowerCase() ?? "")
+  return account.hasManualUnlimitedUsers || isAnnualRenewalCycle(account.currentCycle)
+}
+
+function toPublicRenewalUser(user: RenewalAccountUser): RenewalBilledUser {
+  return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 
 /** Soma meses no calendário, preservando o dia (31/01 + 1 mês = 28/02 ou 29/02). */
@@ -100,7 +110,8 @@ export function quoteRenewalCycle(
 ): RenewalCycleQuote {
   const unlimitedUsers = option.cycle === "annual" || account.hasManualUnlimitedUsers
   const kept = keptUserIds ? new Set(keptUserIds) : null
-  const keptBilledUsers = unlimitedUsers ? [] : account.extraUsers.filter((user) => !kept || kept.has(user.id))
+  const accountUsers = filterBillableUsers(account.extraUsers).map(toPublicRenewalUser)
+  const keptBilledUsers = unlimitedUsers ? [] : accountUsers.filter((user) => !kept || kept.has(user.id))
   const addedBilledUsers: RenewalBilledUser[] = unlimitedUsers
     ? []
     : (teamSelection?.addedUsers ?? []).map((user, index) => ({
@@ -136,7 +147,7 @@ export function quoteRenewalCycle(
     maxInstallments: Math.max(1, Math.min(option.maxInstallments ?? 1, option.months)),
     unlimitedUsers,
     billedUsers,
-    accountUsers: account.extraUsers,
+    accountUsers,
     accountTeams: account.teams,
     billedTeams,
     extraUserPrice,
@@ -151,7 +162,7 @@ export function quoteRenewalCycle(
 
 /**
  * Quem sai da conta ao confirmar a renovação: os usuários adicionais que o master não manteve.
- * Prazo com ilimitado não revoga ninguém (todos seguem sem custo).
+ * Prazo com ilimitado não revoga ninguém (todos seguem sem custo), e usuários de suporte nunca são revogados.
  */
 export function resolveRevokedUserIds(
   quote: Pick<RenewalCycleQuote, "unlimitedUsers">,
@@ -160,7 +171,9 @@ export function resolveRevokedUserIds(
 ): string[] {
   if (quote.unlimitedUsers || !keptUserIds) return []
   const kept = new Set(keptUserIds)
-  return account.extraUsers.filter((user) => !kept.has(user.id)).map((user) => user.id)
+  return filterBillableUsers(account.extraUsers)
+    .filter((user) => !kept.has(user.id))
+    .map((user) => user.id)
 }
 
 /**

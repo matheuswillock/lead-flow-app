@@ -97,4 +97,51 @@ describe("PaymentProviderInstancesUseCase", () => {
     expect(JSON.stringify(auditCall?.after)).not.toContain(secret)
     expect(auditCall?.metadata).toMatchObject({ credentialValuesOmitted: true })
   })
+
+  it("expõe os nomes das variáveis de ambiente e a origem (backoffice vs fallback env vs ausente) sem vazar valores", async () => {
+    const emptyRecord = { ...record, credentials: {} }
+    const useCase = new PaymentProviderInstancesUseCase(
+      repository({ list: async () => [emptyRecord] }),
+      undefined,
+      {
+        ABACATE_PAY_DEV_API_KEY: "secret-from-env-never-leak",
+        ABACATE_PAY_DEV_WEBHOOK_SECRET: "whsec-from-env-never-leak",
+      },
+    )
+
+    const result = await useCase.list("DEV")
+    const serialized = JSON.stringify(result.result)
+
+    expect(serialized).not.toContain("secret-from-env-never-leak")
+    expect(serialized).not.toContain("whsec-from-env-never-leak")
+    expect(result.result).toMatchObject([
+      {
+        credentialVariables: [
+          { key: "API_KEY", envVarName: "ABACATE_PAY_DEV_API_KEY", source: "environment" },
+          { key: "WEBHOOK_SECRET", envVarName: "ABACATE_PAY_DEV_WEBHOOK_SECRET", source: "environment" },
+          { key: "PUBLIC_KEY", envVarName: "ABACATE_PAY_DEV_PUBLIC_KEY", source: "missing" },
+        ],
+      },
+    ])
+  })
+
+  it("preserva a mensagem descritiva segura quando update falha no repositório", async () => {
+    const useCase = new PaymentProviderInstancesUseCase(
+      repository({
+        findById: async () => record,
+        update: async () => {
+          throw new Error("PAYMENT_PROVIDER_ENCRYPTION_KEY ou ENCRYPTION_KEY é obrigatória")
+        },
+      }),
+    )
+
+    const result = await useCase.update({
+      id: record.id,
+      credentials: { API_KEY: "new-secret" },
+      actorProfileId: "profile-1",
+    })
+
+    expect(result.isValid).toBe(false)
+    expect(result.errorMessages).toEqual(["PAYMENT_PROVIDER_ENCRYPTION_KEY ou ENCRYPTION_KEY é obrigatória"])
+  })
 })

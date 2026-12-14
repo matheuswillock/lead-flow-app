@@ -3,6 +3,7 @@ import { LeadStatus, MeetingHeald, LeadOriginChannel } from "@prisma/client";
 import { MAX_DECIMAL_LABEL, MAX_DECIMAL_VALUE } from "./leadValueLimits";
 import { isValidCNPJ, sanitizeDocumentDigits } from "@/lib/masks";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink";
+import { isPhoneCountryCode } from "@/lib/phone-contact";
 
 /**
  * Public HTTP DTO for POST /api/v1/leads.
@@ -13,6 +14,7 @@ export const CreateLeadRequestSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
   email: z.string().email("Email deve ser válido").nullish().transform(val => val || undefined),
   phone: z.string().min(10, "Telefone deve ter pelo menos 10 dígitos").nullish().transform(val => val || undefined),
+  phoneCountry: z.string().refine(isPhoneCountryCode, "País inválido").optional(),
   cnpj: z
     .string()
     .nullish()

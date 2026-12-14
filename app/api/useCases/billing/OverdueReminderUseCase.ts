@@ -100,6 +100,25 @@ export class OverdueReminderUseCase {
     );
   }
 
+  /**
+   * Aviso da carência de uma conta só, no mesmo envio e com a mesma marca de dedupe do cron: quem
+   * acabou de entrar na carência (repasse da recorrência antiga) é avisado na hora, e a execução
+   * diária não repete o aviso do mesmo dia.
+   */
+  async notifyGraceForProfile(profileId: string): Promise<"sent" | "deduped" | "skipped" | "failed"> {
+    const row = await billingEngineRepository.findPastDueSubscriptionForDunning(profileId);
+    if (!row) return "skipped";
+    const totals: DunningRunTotals = { candidates: 1, sent: 0, failed: 0, deduped: 0, skipped: 0, noticeLogFailed: 0 };
+    await this.processGraceRow(
+      row,
+      { emailService: createEmailService(), appUrl: getAppUrl({ removeTrailingSlash: true }) },
+      totals,
+    );
+    if (totals.failed > 0 || totals.noticeLogFailed > 0) return "failed";
+    if (totals.sent > 0) return "sent";
+    return totals.deduped > 0 ? "deduped" : "skipped";
+  }
+
   private async processGraceNotices(context: DunningRunContext, totals: DunningRunTotals): Promise<void> {
     const now = new Date();
     // Durante a virada de 30/11 todo `past_due` está em carência (até o fim do dia 05/12), mesmo o

@@ -64,6 +64,7 @@ export interface IProfileRepository {
     updates: { 
       fullName?: string; 
       phone?: string; 
+      phoneCountry?: string;
       whatsappPhoneVerifiedAt?: Date | null;
       email?: string;
       cpfCnpj?: string;
@@ -82,6 +83,7 @@ export interface IProfileRepository {
     updates: {
       fullName?: string;
       phone?: string;
+      phoneCountry?: string;
       email?: string;
       role?: string;
       functions?: ("SDR" | "CLOSER")[];

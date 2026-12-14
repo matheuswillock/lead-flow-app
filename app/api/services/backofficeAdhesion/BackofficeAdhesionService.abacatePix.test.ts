@@ -23,7 +23,7 @@ mock.module("@/lib/backoffice-adhesions/adhesion-token-validation", () => ({
   validateBackofficeAdhesionToken: async () => ({ ...tokenValidation, expiresAt: null }),
 }))
 
-const { BackofficeAdhesionService, PIX_PENDING_SWITCH_BLOCKED_MESSAGE } = await import("./BackofficeAdhesionService")
+const { BackofficeAdhesionService } = await import("./BackofficeAdhesionService")
 
 const NOW = new Date("2026-10-21T12:00:00.000Z")
 const QUOTE = { adhesionId: "adhesion-1", billingType: "PIX", amount: 299.9, createdAt: "2026-10-21T11:59:00.000Z" } as Record<string, unknown>
@@ -83,6 +83,7 @@ function buildPayment(overrides: Partial<BackofficeAdhesionPayment> = {}): Backo
     confirmedAt: null,
     completedAt: null,
     failureReason: null,
+    ledgerInstallmentIndexes: [],
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -200,12 +201,14 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     expect(cancelOrder).toBeLessThan(createOrder)
   })
 
-  it("adesão com parcela Asaas pendente no ledger continua no Asaas (não gera PIX Abacate)", async () => {
-    const ledger = [{ index: 0, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null }]
+  it("adesão não ativada com parcela emitida no ledger encerra a cobrança anterior e cobra pelo provider ativo", async () => {
+    const ledger = [{ index: 0, amount: 299.9, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null }]
     const h = makeHarness(buildAdhesion({ installmentLedger: ledger }))
 
-    await expect(h.service.createPixCheckout("tok", payerInput, "idem-1")).rejects.toThrow("parcelas no Asaas")
-    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+    await h.service.createPixCheckout("tok", payerInput, "idem-1")
+
+    expect(h.cancelExisting).toHaveBeenCalledTimes(1)
+    expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
   })
 
   it("adesão com ledger só de parcelas EXTERNAL pagas fica no Abacate", async () => {
@@ -215,7 +218,7 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     // sem parcelas pendentes, o saldo do ledger é 0 e o valor mínimo recusa o PIX
     h.pixPayments.createPixPayment.mockImplementation(async () => buildPayment())
     const publicDetails = await h.service.getPublicDetails("tok")
-    expect("pixProvider" in publicDetails && publicDetails.pixProvider).toBe("ABACATE_PAY")
+    expect(publicDetails).toMatchObject({ installmentCharge: null })
   })
 
   it("recusa pagador sem CPF/CNPJ válido antes de qualquer escrita", async () => {
@@ -231,26 +234,6 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     const h = makeHarness(buildAdhesion())
 
     expect(await h.service.createPixCheckout("tok", payerInput, "k")).toEqual({ tokenStatus: "expired" })
-  })
-})
-
-describe("BackofficeAdhesionService — troca de método com PIX Abacate pendente", () => {
-  it("bloqueia o checkout legado (PIX Asaas ou cartão) enquanto há PIX Abacate válido", async () => {
-    const h = makeHarness(buildAdhesion())
-    h.pixPayments.hasLivePendingPix.mockImplementation(async () => true)
-
-    await expect(
-      h.service.createCheckout("tok", { billingType: "PIX" } as never),
-    ).rejects.toThrow(PIX_PENDING_SWITCH_BLOCKED_MESSAGE)
-    expect(h.cancelExisting).not.toHaveBeenCalled()
-  })
-
-  it("cartão indisponível é recusado no checkout legado", async () => {
-    const h = makeHarness(buildAdhesion())
-
-    await expect(
-      h.service.createCheckout("tok", { billingType: "CREDIT_CARD" } as never),
-    ).rejects.toThrow("cartão")
   })
 })
 
@@ -442,7 +425,7 @@ describe("BackofficeAdhesionService — cartão e preset", () => {
     for (const billingType of ["CREDIT_CARD", "EXTERNAL", null]) {
       const h = makeHarness(buildAdhesion({ billingType }))
       const details = await h.service.getPublicDetails("tok")
-      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], pixProvider: "ABACATE_PAY" })
+      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], installmentCharge: null })
       expect((details as { billingType: string | null }).billingType).not.toBe("CREDIT_CARD")
     }
   })

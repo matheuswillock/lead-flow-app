@@ -31,4 +31,83 @@ test.describe("app/[supabaseId]/whatsapp/configuracoes", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 })
     await runResponsiveChecks(page)
   })
+
+  test("identifica configurações no breadcrumb e mantém voltar à esquerda", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`)
+    await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Configurações")
+    await expect(page.getByRole("link", { name: "Ir para conversas" })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Ir para conversas" })).toHaveAttribute(
+      "href",
+      `/${E2E_MASTER_SUPABASE_ID}/whatsapp`,
+    )
+  })
+
+  test("exibe o QR recebido pelo polling sem exigir atualizar", async ({ page }) => {
+    let connectionStatus: "disconnected" | "connecting" = "disconnected"
+    let requests = 0
+    await page.route("**/whatsapp-studio/connection", async (route) => {
+      requests += 1
+      await route.fulfill({
+        json: {
+          isValid: true,
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            connection: connectionStatus === "connecting"
+              ? {
+                  id: "connection-1",
+                  teamId: "team-1",
+                  status: "connecting",
+                  isEnabled: true,
+                  qrCodeImage: requests > 2
+                    ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lZkAAAAASUVORK5CYII="
+                    : null,
+                }
+              : null,
+          },
+        },
+      })
+    })
+    await page.route("**/whatsapp-studio/connection/connect", async (route) => {
+      connectionStatus = "connecting"
+      await route.fulfill({
+        json: {
+          isValid: true,
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            connection: {
+              id: "connection-1",
+              teamId: "team-1",
+              status: "connecting",
+              isEnabled: true,
+              qrCodeImage: null,
+            },
+          },
+        },
+      })
+    })
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`)
+    await page.getByRole("button", { name: "Conectar via QR Code" }).click()
+    const qrImage = page.getByRole("img", { name: "QR Code para conectar WhatsApp" })
+    await expect(qrImage).toBeVisible({ timeout: 15_000 })
+    await expect(qrImage).toHaveJSProperty("naturalWidth", 1)
+    expect(requests).toBeGreaterThan(2)
+  })
+
+  test("orienta nova tentativa quando a geração do QR falha", async ({ page }) => {
+    await page.route("**/whatsapp-studio/connection", (route) =>
+      route.fulfill({
+        json: { isValid: true, result: { hasAddonAccess: true, canManage: true, connection: null } },
+      }),
+    )
+    await page.route("**/whatsapp-studio/connection/connect", (route) =>
+      route.fulfill({ status: 503, json: { isValid: false, errorMessages: ["erro interno"] } }),
+    )
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`)
+    await page.getByRole("button", { name: "Conectar via QR Code" }).click()
+    await expect(page.getByText("Não foi possível gerar um QR Code no momento. Tente novamente em instantes.")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Conectar via QR Code" })).toBeEnabled()
+  })
 })

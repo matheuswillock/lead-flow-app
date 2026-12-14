@@ -1,6 +1,5 @@
 import type {
   PublicAdhesionCardInput,
-  PublicAdhesionCheckoutInput,
   PublicAdhesionDetails,
   PublicAdhesionPayment,
   PublicAdhesionPixInput,
@@ -38,20 +37,6 @@ export class PublicAdhesionService implements IPublicAdhesionService {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(extras),
-      })
-    )
-  }
-
-  async createCheckout(
-    token: string,
-    input: PublicAdhesionCheckoutInput
-  ): Promise<PublicAdhesionPayment> {
-    return parseOutput<PublicAdhesionPayment>(
-      await fetch(`${API_CLIENT_BASE}/public-adhesions/${token}/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Pagar implica o aceite dos termos (aviso ao lado do botão de pagar).
-        body: JSON.stringify({ ...input, termsAccepted: true }),
       })
     )
   }

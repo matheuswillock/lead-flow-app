@@ -1,7 +1,14 @@
 import { Output } from "@/lib/output"
-import { getCredentialDescriptors } from "@/lib/payment-provider/credential-schema"
+import {
+  getCredentialDescriptors,
+  getEditableCredentialDescriptors,
+  type CredentialVariableStatus,
+} from "@/lib/payment-provider/credential-schema"
 import type { PaymentProviderKey } from "@/lib/payment-provider/types"
-import type { IPaymentProviderCredentialRepository } from "@/app/api/infra/data/repositories/paymentProviderCredential/IPaymentProviderCredentialRepository"
+import type {
+  IPaymentProviderCredentialRepository,
+  PaymentProviderInstanceRecord,
+} from "@/app/api/infra/data/repositories/paymentProviderCredential/IPaymentProviderCredentialRepository"
 import type {
   CreateProviderInstanceCommand,
   IPaymentProviderInstancesUseCase,
@@ -22,16 +29,14 @@ export class PaymentProviderInstancesUseCase implements IPaymentProviderInstance
       after: Record<string, unknown>
       metadata: Record<string, unknown>
     }): Promise<void> } = { logAudit: async () => undefined },
+    private readonly env: Readonly<Record<string, string | undefined>> = process.env,
+    private readonly onCredentialsUpdated: () => void = () => undefined,
   ) {}
 
   async list(environment?: CreateProviderInstanceCommand["environment"]): Promise<Output> {
     try {
       const instances = await this.repository.list(environment)
-      return new Output(true, [], [], instances.map((instance) => ({
-        ...instance,
-        capabilities: instance.provider === "ABACATE_PAY" ? ABACATE_CAPABILITIES : [],
-        isSelectable: instance.provider === "ABACATE_PAY",
-      })))
+      return new Output(true, [], [], instances.map((instance) => this.serializeInstance(instance)))
     } catch (error) {
       console.error("[PaymentProviderInstancesUseCase][list]", error)
       return new Output(false, [], ["Não foi possível listar as instâncias de pagamento"], null)
@@ -50,6 +55,7 @@ export class PaymentProviderInstancesUseCase implements IPaymentProviderInstance
         logoUrl: input.logoUrl?.trim() || null,
         logoAltText: input.logoAltText?.trim() || null,
       })
+      this.onCredentialsUpdated()
       await this.audit.logAudit({
         entityType: "PAYMENT_PROVIDER_CONFIG",
         entityId: instance.id,
@@ -65,11 +71,7 @@ export class PaymentProviderInstancesUseCase implements IPaymentProviderInstance
         },
         metadata: { credentialValuesOmitted: true },
       })
-      return new Output(true, ["Instância criada"], [], {
-        ...instance,
-        capabilities: instance.provider === "ABACATE_PAY" ? ABACATE_CAPABILITIES : [],
-        isSelectable: instance.provider === "ABACATE_PAY",
-      })
+      return new Output(true, ["Instância criada"], [], this.serializeInstance(instance))
     } catch (error) {
       console.error("[PaymentProviderInstancesUseCase][create]", error)
       const message = error instanceof Error ? error.message : "Não foi possível criar a instância"
@@ -101,6 +103,7 @@ export class PaymentProviderInstancesUseCase implements IPaymentProviderInstance
         ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl?.trim() || null } : {}),
         ...(input.logoAltText !== undefined ? { logoAltText: input.logoAltText?.trim() || null } : {}),
       })
+      this.onCredentialsUpdated()
       await this.audit.logAudit({
         entityType: "PAYMENT_PROVIDER_CONFIG",
         entityId: updated.id,
@@ -118,12 +121,47 @@ export class PaymentProviderInstancesUseCase implements IPaymentProviderInstance
         },
         metadata: { credentialValuesOmitted: true },
       })
-      return new Output(true, ["Instância atualizada"], [], updated)
+      return new Output(true, ["Instância atualizada"], [], this.serializeInstance(updated))
     } catch (error) {
       console.error("[PaymentProviderInstancesUseCase][update]", error)
-      return new Output(false, [], ["Não foi possível atualizar a instância"], null)
+      const message = error instanceof Error && error.message.trim()
+        ? error.message
+        : "Não foi possível atualizar a instância"
+      return new Output(false, [], [message], null)
     }
   }
+
+  private serializeInstance(instance: PaymentProviderInstanceRecord) {
+    const { configuredVariables, ...rest } = instance
+    return {
+      ...rest,
+      capabilities: instance.provider === "ABACATE_PAY" ? ABACATE_CAPABILITIES : [],
+      isSelectable: isSelectable(instance.provider),
+      credentialVariables: buildCredentialVariableStatuses(instance, configuredVariables ?? [], this.env),
+    }
+  }
+}
+
+function buildCredentialVariableStatuses(
+  instance: PaymentProviderInstanceRecord,
+  configuredVariables: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): CredentialVariableStatus[] {
+  const configuredSet = new Set(configuredVariables)
+  return getEditableCredentialDescriptors(instance.provider, instance.environment).map(([key, descriptor]) => {
+    const credential = instance.credentials[key]
+    const inBackoffice = Boolean(credential?.isSet) || configuredSet.has(descriptor.envVarName)
+    const inEnvironment = !inBackoffice && descriptor.fallbackEnvVarNames.some((name) => Boolean(env[name]?.trim()))
+    return {
+      key,
+      label: descriptor.label,
+      envVarName: descriptor.envVarName,
+      visibility: descriptor.visibility,
+      required: descriptor.required,
+      source: inBackoffice ? "backoffice" : inEnvironment ? "environment" : "missing",
+      last4: credential?.last4 ?? null,
+    }
+  })
 }
 
 function validateInstance(input: CreateProviderInstanceCommand): string | null {

@@ -18,6 +18,9 @@ import { CampaignDispatchIndicator } from "./CampaignDispatchIndicator";
 import { TeamSwitchingScreen } from "./TeamSwitchingScreen";
 import { ReadOnlyAccessBanner } from "./ReadOnlyAccessBanner";
 import { FeatureBlockedPanel } from "./FeatureBlockedPanel";
+import { FeatureWaitlistProvider } from "@/app/[supabaseId]/discador/features/context/FeatureWaitlistContext";
+import { FeatureWaitlistContainer } from "@/app/[supabaseId]/discador/features/container/FeatureWaitlistContainer";
+import { FeatureWaitlistBlockedPanel } from "@/app/[supabaseId]/discador/features/components/FeatureWaitlistBlockedPanel";
 import { canOfferPaymentFromBlockedFeature, resolveGraceBanner } from "./accountAccessRecovery";
 import { GraceAccessBanner } from "./GraceAccessBanner";
 import { BillingAlertDialog } from "./BillingAlertDialog";
@@ -49,10 +52,17 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
     completeTeamSwitch,
     accountAccessDecision,
     isTeamMaster,
+    activeRole,
   } = useTeamContext();
   const isReadOnlyAccess = accountAccessDecision?.state === "read_only";
   const graceBanner = resolveGraceBanner(accountAccessDecision, isTeamMaster);
-  const { isLoading: featureLoading, hasAccess, refresh: refreshFeatureAccess } = useFeatureAccess();
+  const {
+    isLoading: featureLoading,
+    hasAccess,
+    isWaitlist,
+    getWaitlistFeature,
+    refresh: refreshFeatureAccess,
+  } = useFeatureAccess();
   const { access: operationalAccess, isLoading: operationalAccessLoading, refresh: refreshOperationalAccess } = useOperationalAccess();
   const refreshFeatureAccessRef = useRef(refreshFeatureAccess);
   const refreshOperationalAccessRef = useRef(refreshOperationalAccess);
@@ -139,13 +149,22 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
   const requiredFeatureSlugs = getFeatureSlugsForAppPath(pathname);
   const containsPageScroll = shouldContainLayoutContent(pathname);
   const isAssociadosRoute = isAssociadosAppPath(pathname);
+  const matchedWaitlistSlug =
+    !shouldShowNoTeamsMessage &&
+    !featureLoading &&
+    !requiredFeatureSlugs.some((slug) => hasAccess(slug))
+      ? requiredFeatureSlugs.find((slug) => isWaitlist(slug)) ?? null
+      : null;
+  const isWaitlistRoute = Boolean(matchedWaitlistSlug);
+  const canAccessWaitlist = isTeamMaster || activeRole === "manager";
   const shouldBlockByFeature =
     !shouldShowNoTeamsMessage &&
     !featureLoading &&
     !operationalAccessLoading &&
+    !isWaitlistRoute &&
     ((requiredFeatureSlugs.length > 0 && !requiredFeatureSlugs.some((slug) => hasAccess(slug))) ||
       (isAssociadosRoute && !operationalAccess.associadosQueue));
-  const canShowWhatsNewModal = !shouldShowNoTeamsMessage && !shouldBlockByFeature;
+  const canShowWhatsNewModal = !shouldShowNoTeamsMessage && !shouldBlockByFeature && !isWaitlistRoute;
 
   // Dados carregados, renderiza o layout completo
   return (
@@ -184,6 +203,20 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
                   </p>
                 </div>
               </div>
+            ) : isWaitlistRoute && matchedWaitlistSlug ? (
+              canAccessWaitlist ? (
+                <FeatureWaitlistProvider featureSlug={matchedWaitlistSlug}>
+                  <FeatureWaitlistContainer
+                    supabaseId={supabaseId}
+                    featureName={getWaitlistFeature(matchedWaitlistSlug)?.name}
+                  />
+                </FeatureWaitlistProvider>
+              ) : (
+                <FeatureWaitlistBlockedPanel
+                  supabaseId={supabaseId}
+                  featureName={getWaitlistFeature(matchedWaitlistSlug)?.name}
+                />
+              )
             ) : shouldBlockByFeature ? (
               <FeatureBlockedPanel
                 supabaseId={supabaseId}

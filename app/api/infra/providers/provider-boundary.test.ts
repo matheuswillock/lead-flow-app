@@ -192,10 +192,10 @@ describe("payment provider boundary", () => {
     for (const forbiddenImport of forbiddenImports) expect(source).not.toContain(forbiddenImport)
   })
 
-  it("keeps Asaas on the common provider seam without declaring new capabilities", () => {
+  it("keeps Asaas on the common provider seam, only closing charges it still holds", () => {
     const provider = new AsaasPaymentProvider({} as never)
     expect(provider).toBeInstanceOf(PaymentProviderBase)
-    expect(provider.metadata.capabilities).toEqual([])
+    expect(provider.metadata.capabilities).toEqual(["CHARGE_CANCELLATION"])
   })
 
   it("declares only the one-time Abacate capabilities on the seam", () => {

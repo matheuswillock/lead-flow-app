@@ -8,6 +8,7 @@ import { buildLeadCustomFieldsSchema } from "@/lib/leadCustomFields/schema";
 import type { LeadFormWithCustomFields } from "@/hooks/useForms";
 import { isDraftLead } from "@/lib/lead-status";
 import { normalizeLeadPhoneDigits } from "@/lib/masks";
+import { isPhoneCountryCode } from "@/lib/phone-contact";
 import { resolveActivityAuthor as resolveActivityAuthorFromLib } from "@/lib/lead-activities/resolveActivityAuthor";
 import { DraftLeadIndicator } from "@/app/[supabaseId]/components/DraftLeadIndicator";
 import {
@@ -1491,11 +1492,13 @@ export default function LeadDialog({
 
   const transformToCreateRequest = (data: LeadFormWithCustomFields, saveAsDraft: boolean): CreateLeadRequest => {
     const normalizedPhone = normalizeLeadPhoneDigits(data.phone || "");
+    const requestedPhoneCountry = data.phoneCountry || "BR";
 
     return {
       name: data.name,
       email: data.email || undefined,
       phone: normalizedPhone || undefined,
+      phoneCountry: isPhoneCountryCode(requestedPhoneCountry) ? requestedPhoneCountry : "BR",
       meetingDate: undefined,
       meetingTitle: undefined,
       meetingNotes: undefined,
@@ -2544,6 +2547,7 @@ export default function LeadDialog({
       form.reset({
         name: currentLead.name || "",
         phone: normalizeLeadPhoneDigits(currentLead.phone || ""),
+        phoneCountry: currentLead.phoneCountry || "BR",
         email: currentLead.email || "",
         cnpj: formatCNPJ(currentLead.cnpj || ""),
         razaoSocial: currentLead.razaoSocial ?? "",
@@ -2577,6 +2581,7 @@ export default function LeadDialog({
       form.reset({
         name: "",
         phone: "",
+        phoneCountry: "BR",
         email: "",
         cnpj: "",
         razaoSocial: "",
@@ -3130,7 +3135,7 @@ export default function LeadDialog({
                 </div>
               )}
 
-              <div className="mt-4 flex-1 min-h-0 w-full overflow-hidden">
+              <div className="mt-3 flex-1 min-h-0 w-full overflow-hidden">
                 {!currentLead ? (
                   <div className="rounded-lg border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground">
                     Atividades disponíveis após criar o lead.
