@@ -1,9 +1,23 @@
-import { describe, expect, it } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { UserFunction, UserRole } from "@prisma/client"
 import { WhatsAppStudioConnectionUseCase } from "./WhatsAppStudioConnectionUseCase"
 import { DApiProviderError } from "@/app/api/services/whatsappStudio/provider/DApiWhatsAppProvider"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { TeamWhatsAppConnectionRecord } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+
+const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL
+
+beforeEach(() => {
+  process.env.NEXT_PUBLIC_APP_URL = "https://app.example.com"
+})
+
+afterEach(() => {
+  if (originalAppUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_APP_URL
+  } else {
+    process.env.NEXT_PUBLIC_APP_URL = originalAppUrl
+  }
+})
 
 function makeAccess(overrides: Partial<TeamAccess> = {}): TeamAccess {
   return {

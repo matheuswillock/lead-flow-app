@@ -34,7 +34,9 @@ test.describe("app/[supabaseId]/whatsapp", () => {
 
   test("não oferece configurações como subitem lateral do WhatsApp", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
-    await expect(page.getByRole("link", { name: "Configurações", exact: true })).toHaveCount(0)
+    await expect(
+      page.locator(`[data-sidebar="sidebar"] a[href="/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes"]`),
+    ).toHaveCount(0)
   })
 
   test("mostra o loading global durante o reload da rota autenticada", async ({ page }) => {
