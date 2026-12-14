@@ -5,7 +5,7 @@ import { forwardRef, useImperativeHandle, useRef } from "react"
 import {
   AbacateCardField,
   type AbacateCardFieldHandle,
-} from "@/app/adesao/[token]/features/components/AbacateCardField"
+} from "./AbacateCardField"
 import { describeAbacateError } from "@/lib/payment-provider/abacate-js"
 import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization"
 import type { CardFieldProps, CardProviderClient } from "../cardProviders"

@@ -1341,6 +1341,7 @@ model Profile {
 
   // Product subscription (master only; operators inherit via managerId)
   subscription                  ProfileSubscription?
+  legacyRecurrenceCutover       LegacyRecurrenceCutover?
   subscriptionChangeLogs        SubscriptionChangeLog[] @relation("SubscriptionChangeLogProfile")
   subscriptionChangeLogsAsActor SubscriptionChangeLog[] @relation("SubscriptionChangeLogActor")
   billingCheckoutIntents        BillingCheckoutIntent[]
@@ -2378,6 +2379,8 @@ model BackofficeAdhesionPayment {
   confirmedAt         DateTime? @map("confirmed_at") @db.Timestamptz(6)
   completedAt         DateTime? @map("completed_at") @db.Timestamptz(6)
   failureReason       String?   @map("failure_reason") @db.Text
+  /// Parcelas do ledger que este pagamento quita (adesão já ativada). Vazio = pagamento da adesão inteira.
+  ledgerInstallmentIndexes Int[]  @default([]) @map("ledger_installment_indexes")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -5306,6 +5309,39 @@ model ProfileSubscription {
   @@index([productId], map: "profile_subscriptions_product_id_idx")
   @@index([subscriptionStatus], map: "profile_subscriptions_status_idx")
   @@map("corretor_studio_profile_subscriptions")
+}
+
+/// Repasse da recorrência antiga de uma conta ao provedor ativo no vencimento (decisões 27 e 28).
+/// Uma linha por assinatura: guarda quando a emissão parou, o ciclo repassado e o aviso ao master,
+/// além do lease do cron. A linha existir com `stopped_at` faz os eventos de status da recorrência
+/// antiga deixarem de alterar a conta.
+model LegacyRecurrenceCutover {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profileId              String    @unique @map("profile_id") @db.Uuid
+  /// Chave do provedor dono da recorrência, gravada pelo registro de recorrências.
+  provider               String    @db.Text
+  recurrenceId           String    @map("recurrence_id") @db.Text
+  externalAccountContext String    @map("external_account_context") @db.Text
+  stoppedAt              DateTime? @map("stopped_at") @db.Timestamptz(6)
+  /// Vencimento (`AAAA-MM-DD`) do ciclo que passou ao provedor ativo.
+  routedCycleKey         String?   @map("routed_cycle_key") @db.Text
+  routedProvider         String?   @map("routed_provider") @db.Text
+  routedAt               DateTime? @map("routed_at") @db.Timestamptz(6)
+  notifiedAt             DateTime? @map("notified_at") @db.Timestamptz(6)
+  /// Próxima data (`AAAA-MM-DD`) em que o cron olha a recorrência; `null` = não olha mais.
+  nextCheckOn            String?   @map("next_check_on") @db.Text
+  attemptCount           Int       @default(0) @map("attempt_count")
+  lastError              String?   @map("last_error") @db.Text
+  leaseOwner             String?   @map("lease_owner") @db.Text
+  leaseExpiresAt         DateTime? @map("lease_expires_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "legacy_recurrence_cutovers_profile_id_fkey")
+
+  @@unique([provider, externalAccountContext, recurrenceId], map: "legacy_recurrence_cutovers_recurrence_key")
+  @@index([routedAt, nextCheckOn], map: "legacy_recurrence_cutovers_due_idx")
+  @@map("legacy_recurrence_cutovers")
 }
 
 model SubscriptionChangeLog {

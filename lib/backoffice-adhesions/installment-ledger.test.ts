@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test"
 import {
   buildAdhesionExternalInvoiceId,
   buildExternalInvoiceRowsFromAdhesion,
+  findDueLedgerCharges,
+  findDueUnchargedInstallments,
   hasExternalActivation,
   isAdhesionAccountActivated,
   parseAdhesionExternalInvoiceId,
@@ -115,5 +117,54 @@ describe("installment-ledger", () => {
       index: 0,
     })
     expect(parseAdhesionExternalInvoiceId("pay_123")).toBeNull()
+  })
+})
+
+describe("entrada do ledger por provider", () => {
+  it("lê o registro antigo (paymentSource ASAAS + asaasPaymentId) como cobrança do provider Asaas", () => {
+    const [external, legacy, uncharged] = readInstallmentLedger([
+      williamLedger[0],
+      williamLedger[1],
+      { index: 3, amount: 990, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null },
+    ])
+    expect(external).toMatchObject({ paymentSource: "EXTERNAL", provider: null, externalId: null })
+    expect(legacy).toMatchObject({ paymentSource: "PROVIDER", provider: "ASAAS", externalId: "pay_fk2mh67gkzvhztg0" })
+    expect(uncharged).toMatchObject({ paymentSource: "PROVIDER", provider: null, externalId: null })
+    expect(legacy).not.toHaveProperty("asaasPaymentId")
+  })
+
+  it("lê a entrada nova { provider, externalId } de qualquer provider", () => {
+    const [entry] = readInstallmentLedger([
+      { index: 0, amount: 50, paymentSource: "PROVIDER", status: "paid", provider: "OUTRO_PSP", externalId: "ch_1", paidAt: "2026-12-01T00:00:00.000Z" },
+    ])
+    expect(entry).toMatchObject({ provider: "OUTRO_PSP", externalId: "ch_1", status: "paid" })
+  })
+})
+
+describe("vencimento das parcelas do ledger", () => {
+  // Parcela n vence em createdAt + 30n dias (fuso do produto).
+  const createdAt = new Date("2026-10-01T15:00:00.000Z")
+  const ledger = [
+    { index: 0, amount: 1200, paymentSource: "EXTERNAL", status: "paid", asaasPaymentId: null, paidAt: "2026-10-01T15:00:00.000Z" },
+    { index: 1, amount: 990, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null },
+    { index: 2, amount: 990, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_2", paidAt: null },
+    { index: 3, amount: 990, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null },
+  ]
+
+  it("antes do vencimento a cobrança emitida continua no provider de origem", () => {
+    const dayBeforeDue = new Date("2026-10-30T12:00:00.000Z")
+    expect(findDueLedgerCharges(ledger, createdAt, dayBeforeDue)).toEqual([])
+    expect(findDueUnchargedInstallments(ledger, createdAt, dayBeforeDue)).toEqual([])
+  })
+
+  it("no vencimento a cobrança emitida vira candidata ao corte; a seguinte não", () => {
+    const dueDay = new Date("2026-10-31T09:00:00.000Z")
+    expect(findDueLedgerCharges(ledger, createdAt, dueDay).map((entry) => entry.index)).toEqual([1])
+  })
+
+  it("só parcela vencida e sem cobrança viva é cobrada no checkout interno (sem cobrança dupla)", () => {
+    const later = new Date("2026-12-30T12:00:00.000Z")
+    expect(findDueUnchargedInstallments(ledger, createdAt, later).map((entry) => entry.index)).toEqual([3])
+    expect(findDueLedgerCharges(ledger, createdAt, later).map((entry) => entry.index)).toEqual([1, 2])
   })
 })

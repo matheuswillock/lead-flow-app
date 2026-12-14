@@ -5,12 +5,10 @@ import { Info, Loader2, Lock } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
-import {
-  AbacateCardField,
-  type AbacateCardFieldHandle,
-} from "@/app/adesao/[token]/features/components/AbacateCardField"
+import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
+import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization"
 import { toCents } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook"
+import { useCardCheckout } from "@/components/payments/useCardCheckout"
 import { PublicAdhesionProvider } from "@/app/adesao/[token]/features/context/PublicAdhesionContext"
 import { buildAdhesionCheckoutInput } from "@/app/adesao/[token]/features/utils/adhesionCheckoutInput"
 import type { PublicAdhesionCheckoutInput } from "@/app/adesao/[token]/features/context/PublicAdhesionTypes"
@@ -175,6 +173,7 @@ function PhaseHeading({ id, title, description }: { id: string; title: string; d
 /** Cartão pelo Abacate Pay: formulário seguro (iframe) e escolha de parcelas. */
 function CardPaymentSection({
   cardFieldRef,
+  provider,
   publicKey,
   total,
   maxInstallments,
@@ -183,7 +182,8 @@ function CardPaymentSection({
   disabled,
   onInstallmentsChange,
 }: {
-  cardFieldRef: RefObject<AbacateCardFieldHandle | null>
+  cardFieldRef: RefObject<CardTokenizerHandle | null>
+  provider: string
   publicKey: string
   total: number
   maxInstallments: number
@@ -199,7 +199,7 @@ function CardPaymentSection({
         title="Dados do cartão"
         description="Crédito Visa ou Mastercard. O banco pode pedir uma confirmação no app."
       />
-      <AbacateCardField ref={cardFieldRef} publicKey={publicKey} amountInCents={toCents(total)} />
+      <CardTokenizationField provider={provider} ref={cardFieldRef} publicKey={publicKey} amountInCents={toCents(total)} />
       {error ? (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
@@ -328,7 +328,7 @@ export function SelfCheckoutFormContainer() {
   } = useSelfCheckout()
 
   const isCard = values.billingType === "CREDIT_CARD"
-  // Cartão do Abacate Pay: os dados ficam no iframe seguro; aqui só parcelas e o token gerado.
+  // Cartão: os dados ficam no formulário seguro do provedor; aqui só parcelas e o token gerado.
   const {
     cardFieldRef,
     installmentsChoice,
@@ -338,7 +338,7 @@ export function SelfCheckoutFormContainer() {
     cardError,
     isTokenizing,
     tokenizeCard: tokenizeWithPayer,
-  } = useAbacateCard()
+  } = useCardCheckout(options?.cardCheckout?.provider ?? null)
   const [isPaid, setIsPaid] = useState(false)
   const handlePaid = useCallback(() => setIsPaid(true), [])
   // Cartão recusado: o cliente volta ao formulário para corrigir o pagamento, no mesmo pedido.
@@ -388,7 +388,7 @@ export function SelfCheckoutFormContainer() {
   const phaseIds: PhaseId[] = hasCardPhase ? ["plan", "data", "card"] : ["plan", "data"]
   const phases = phaseIds.map((id) => ({ label: PHASE_LABEL[id], fields: PHASE_FIELDS[id] }))
   const cycles = options.cycles
-  const cardPublicKey = options.cardCheckout?.publicKey ?? null
+  const cardCheckout = options.cardCheckout ?? null
   const activePhaseIndex = clampPhaseIndex(phaseIndex, phaseIds.length)
   const activePhaseId = phaseIds[activePhaseIndex]
   const isLastPhase = activePhaseIndex === phaseIds.length - 1
@@ -516,7 +516,8 @@ export function SelfCheckoutFormContainer() {
     return (
       <CardPaymentSection
         cardFieldRef={cardFieldRef}
-        publicKey={cardPublicKey ?? ""}
+        provider={cardCheckout?.provider ?? ""}
+        publicKey={cardCheckout?.publicKey ?? ""}
         total={cardTotal}
         maxInstallments={maxInstallments}
         installments={installments}

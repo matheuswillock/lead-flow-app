@@ -16,18 +16,22 @@ mock.module("@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentCom
   createPaymentProviderRouter: () => ({
     select: async () => selectedByRouter,
   }),
-  createAbacatePayProvider: async (_environment: string, externalAccountContext: string) => {
-    createdProviders.push(externalAccountContext)
-    return { createCardPayment, getStatus }
+  resolvePaymentProvider: async (selection: { externalAccountContext: string }) => {
+    createdProviders.push(selection.externalAccountContext)
+    return { createCardPayment }
+  },
+  resolvePaymentQueryProvider: async (selection: { externalAccountContext: string }) => {
+    createdProviders.push(selection.externalAccountContext)
+    return { getStatus }
   },
 }))
 
-const { createAbacateAdhesionPixGateway } = await import("./backofficeAdhesionPixPaymentComposition")
+const { createAdhesionPixGateway } = await import("./backofficeAdhesionPixPaymentComposition")
 
-describe("createAbacateAdhesionPixGateway", () => {
+describe("createAdhesionPixGateway", () => {
   it("createCard usa a instância que o router selecionou, não uma fixa por ambiente", async () => {
     createdProviders.length = 0
-    const gateway = createAbacateAdhesionPixGateway()
+    const gateway = createAdhesionPixGateway()
 
     await gateway.createCard({} as never)
 
@@ -37,7 +41,7 @@ describe("createAbacateAdhesionPixGateway", () => {
 
   it("getCardStatus usa a instância que o router selecionou", async () => {
     createdProviders.length = 0
-    const gateway = createAbacateAdhesionPixGateway()
+    const gateway = createAdhesionPixGateway()
 
     await gateway.getCardStatus("external-id-1")
 

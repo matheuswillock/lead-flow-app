@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test"
-import { createProviderResolver } from "./provider-resolver"
+import { createChargeCancellationResolver, createProviderResolver } from "./provider-resolver"
 
 const capability = { createPixPayment: mock(), createCardPayment: mock() } as never
 
@@ -24,5 +24,25 @@ describe("createProviderResolver", () => {
       resolve({ provider: "ASAAS", environment: "DEV", externalAccountContext: "ctx" }),
     ).rejects.toThrow("Provedor de pagamento não suportado: ASAAS")
     expect(abacate).not.toHaveBeenCalled()
+  })
+})
+
+describe("createChargeCancellationResolver", () => {
+  const cancellation = { closeIssuedCharge: mock() } as never
+
+  it("resolve quem encerra a cobrança pela chave e conta gravadas nela", () => {
+    const factory = mock(() => cancellation)
+    const resolve = createChargeCancellationResolver({ OUTRO_PSP: factory } as never)
+
+    expect(resolve({ provider: "OUTRO_PSP" as never, externalAccountContext: "conta-x" })).toBe(cancellation)
+    expect(factory).toHaveBeenCalledWith("conta-x")
+  })
+
+  it("recusa provider sem cancelamento registrado em vez de fingir que cancelou", () => {
+    const resolve = createChargeCancellationResolver({})
+
+    expect(() => resolve({ provider: "ABACATE_PAY", externalAccountContext: "ctx" })).toThrow(
+      "Provedor sem cancelamento de cobrança: ABACATE_PAY",
+    )
   })
 })

@@ -15,6 +15,7 @@ export function useCardTokenization(provider: string | null) {
   const cardFieldRef = useRef<CardTokenizerHandle>(null)
   const [cardError, setCardError] = useState<string | null>(null)
   const [isTokenizing, setIsTokenizing] = useState(false)
+  const [lastFour, setLastFour] = useState<string | null>(null)
 
   /** Valida o cartão (com 3DS quando o banco pedir) e devolve o token; `null` se não deu. */
   const tokenizeCard = useCallback(
@@ -33,6 +34,7 @@ export function useCardTokenization(provider: string | null) {
           taxId: payer.cnpj,
           cellphone: payer.phone.replace(/\D/g, ""),
         })
+        setLastFour(result.lastFour)
         return result.token
       } catch (error) {
         setCardError(getCardProviderClient(provider)?.describeError(error) ?? GENERIC_CARD_ERROR)
@@ -44,5 +46,5 @@ export function useCardTokenization(provider: string | null) {
     [provider],
   )
 
-  return { cardFieldRef, cardError, isTokenizing, tokenizeCard }
+  return { cardFieldRef, cardError, isTokenizing, lastFour, tokenizeCard }
 }

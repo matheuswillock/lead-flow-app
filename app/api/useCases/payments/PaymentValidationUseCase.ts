@@ -11,8 +11,37 @@ import {
   PaymentValidationResult,
 } from '../../services/PaymentValidation/IPaymentValidationService';
 
+/** Recorrência cuja emissão o repasse no vencimento já parou (decisão 27). */
+export type RecurrenceHandoverReader = {
+  isHandedOver(recurrenceId: string, accountContext: string): Promise<boolean>;
+};
+
+const defaultHandoverReader: RecurrenceHandoverReader = {
+  async isHandedOver(recurrenceId, accountContext) {
+    const { legacyRecurrenceCutoverRepository } = await import(
+      "@/app/api/useCases/providerRenewal/legacyRecurrenceCutoverStore"
+    );
+    return legacyRecurrenceCutoverRepository.isHandedOver(recurrenceId, accountContext);
+  },
+};
+
 export class PaymentValidationUseCase implements IPaymentValidationUseCase {
-  constructor(private paymentValidationService: IPaymentValidationService) {}
+  constructor(
+    private paymentValidationService: IPaymentValidationService,
+    private handoverReader: RecurrenceHandoverReader = defaultHandoverReader,
+  ) {}
+
+  /**
+   * Evento de status de uma recorrência já repassada: a parada foi pedida pelo próprio repasse e
+   * a conta segue pelo provedor ativo, então "inativada" ou "removida" não pode suspender nem
+   * cancelar a conta.
+   */
+  private async isHandedOverRecurrenceEvent(dto: ProcessWebhookDTO): Promise<boolean> {
+    if (!dto.event.startsWith("SUBSCRIPTION_")) return false;
+    const recurrenceId = (dto.payment as { id?: unknown }).id;
+    if (typeof recurrenceId !== "string" || recurrenceId.length === 0) return false;
+    return this.handoverReader.isHandedOver(recurrenceId, dto.account);
+  }
 
   private createOutput(
     result: PaymentValidationResult,
@@ -61,6 +90,16 @@ export class PaymentValidationUseCase implements IPaymentValidationUseCase {
     }
 
     try {
+      if (await this.isHandedOverRecurrenceEvent(dto)) {
+        console.info('[PaymentValidationUseCase] recorrência repassada: status local preservado', { event: dto.event });
+        return new Output(
+          true,
+          ['Recorrência repassada: status local preservado'],
+          [],
+          { success: true, isPaid: false, message: 'Recorrência repassada: status local preservado' },
+        );
+      }
+
       const result = await this.paymentValidationService.processWebhook(
         dto.event,
         dto.payment,

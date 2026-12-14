@@ -1,4 +1,5 @@
 import type { BillingGracePayment } from "@prisma/client"
+import type { PaymentProviderKey } from "@/lib/payment-provider/types"
 import type { RenewalAddedUserInput, RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
 import type { ResolvedCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 
@@ -11,8 +12,9 @@ export type BillingGracePaymentQuote = {
   expiresAt: string
   /** Identidade do provider responsável pelo checkout, configurada no backoffice. */
   paymentProvider?: ResolvedCheckoutProviderBranding | null
-  /** Cartão do Abacate na renovação; `null` enquanto a cobrança no cartão não estiver ligada. */
+  /** Cartão na renovação; `null` enquanto a cobrança no cartão não estiver ligada. */
   cardCheckout: {
+    provider: PaymentProviderKey
     publicKey: string
     payer: { name: string; email: string; taxId: string; cellphone: string }
   } | null

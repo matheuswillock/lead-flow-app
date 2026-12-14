@@ -299,6 +299,71 @@ describe("BackofficeAdhesionPixPaymentService.createPixPayment", () => {
     expect(again.id).toBe(first.id)
     expect(harness.calls.createPix).toHaveLength(1)
   })
+
+  it("parcela do ledger: pagamento concluído de outra parcela não é devolvido como o da parcela nova", async () => {
+    await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "parcela-1",
+      ledgerInstallmentIndexes: [1],
+    })
+    harness.rows[0].status = "completed"
+
+    const next = await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "parcela-2",
+      ledgerInstallmentIndexes: [2],
+    })
+
+    expect(next.id).not.toBe(harness.rows[0].id)
+    expect(next.ledgerInstallmentIndexes).toEqual([2])
+    expect(harness.calls.createPix).toHaveLength(2)
+  })
+
+  it("parcela do ledger: PIX vivo de outras parcelas bloqueia nova cobrança (sem cobrança dupla)", async () => {
+    await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "a",
+      ledgerInstallmentIndexes: [1],
+    })
+
+    await expect(
+      harness.service.createPixPayment({
+        adhesionId: "adh-1",
+        amountCents: 19800,
+        payer,
+        idempotencyKey: "b",
+        ledgerInstallmentIndexes: [1, 2],
+      }),
+    ).rejects.toThrow("Já existe um PIX aguardando pagamento")
+    expect(harness.calls.createPix).toHaveLength(1)
+  })
+
+  it("parcela do ledger: PIX vivo da mesma parcela é reaproveitado (sem cobrança dupla)", async () => {
+    const first = await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "a",
+      ledgerInstallmentIndexes: [1],
+    })
+
+    const again = await harness.service.createPixPayment({
+      adhesionId: "adh-1",
+      amountCents: 9900,
+      payer,
+      idempotencyKey: "b",
+      ledgerInstallmentIndexes: [1],
+    })
+
+    expect(again.id).toBe(first.id)
+    expect(harness.calls.createPix).toHaveLength(1)
+  })
 })
 
 describe("BackofficeAdhesionPixPaymentService.createCardPayment", () => {

@@ -106,6 +106,28 @@ class BillingEngineRepository {
     });
   }
 
+  /** A assinatura `past_due` de uma conta, no formato da carência, para o aviso de uma conta só. */
+  async findPastDueSubscriptionForDunning(profileId: string): Promise<PastDueSubscriptionForDunningRow | null> {
+    return prisma.profileSubscription.findFirst({
+      where: { profileId, subscriptionStatus: "past_due", hasPermanentSubscription: false },
+      select: {
+        profileId: true,
+        asaasSubscriptionId: true,
+        subscriptionStartDate: true,
+        subscriptionNextDueDate: true,
+        profile: {
+          select: {
+            email: true,
+            fullName: true,
+            supabaseId: true,
+            timezone: true,
+            subscriptionNextDueDate: true,
+          },
+        },
+      },
+    });
+  }
+
   /**
    * Dedupe do lembrete de inadimplência (T-20.28): já existe um aviso deste
    * degrau na timeline (SubscriptionChangeLog, append-only) desde o

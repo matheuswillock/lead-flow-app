@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { asaasSubscriptionSyncRepository } from "@/app/api/infra/data/repositories/billing/AsaasSubscriptionSyncRepository"
 import { billingEngineRepository } from "@/app/api/infra/data/repositories/billing/BillingEngineRepository"
+import { LegacyRecurrenceCutoverRepository } from "@/app/api/infra/data/repositories/legacyRecurrence/LegacyRecurrenceCutoverRepository"
 import { ProviderRenewalRepository } from "./ProviderRenewalRepository"
 
 /**
@@ -19,7 +20,13 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS)
 
 describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência contra o Postgres", () => {
   const repository = new ProviderRenewalRepository()
+  const cutovers = new LegacyRecurrenceCutoverRepository("LEGACY_KEY")
   const createdProfileIds: string[] = []
+  /** Recorrência antiga da conta no formato que o corte usa, ou `null`. */
+  const legacyPointer = async (profileId: string) => {
+    const candidate = await cutovers.findCandidate(profileId)
+    return candidate ? { asaasSubscriptionId: candidate.recurrenceId, account: candidate.externalAccountContext } : null
+  }
 
   afterAll(async () => {
     await prisma.profileSubscription.deleteMany({ where: { profileId: { in: createdProfileIds } } })
@@ -173,8 +180,8 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
       const legacy = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_abc" })
       const router = await createAccount({ status: "active", subscriptionDue: daysAgo(1), provider: "ROUTED_KEY", asaasSubscriptionId: "sub_old" })
 
-      expect(await repository.findLegacyAsaasSubscription(legacy)).toEqual({ asaasSubscriptionId: "sub_abc", account: "primary" })
-      expect(await repository.findLegacyAsaasSubscription(router)).toBeNull()
+      expect(await legacyPointer(legacy)).toEqual({ asaasSubscriptionId: "sub_abc", account: "primary" })
+      expect(await legacyPointer(router)).toBeNull()
     })
 
     it("acha o id que está só no perfil (sem linha de assinatura): é o que o sync do Asaas também aceita", async () => {
@@ -185,7 +192,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
         profileAsaasSubscriptionId: "sub_profile_only",
       })
 
-      expect(await repository.findLegacyAsaasSubscription(profileOnly)).toEqual({ asaasSubscriptionId: "sub_profile_only", account: "primary" })
+      expect(await legacyPointer(profileOnly)).toEqual({ asaasSubscriptionId: "sub_profile_only", account: "primary" })
     })
 
     it("linha de assinatura sem id usa o do perfil; com id, o da assinatura vence", async () => {
@@ -197,8 +204,8 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
         profileAsaasSubscriptionId: "sub_from_profile",
       })
 
-      expect(await repository.findLegacyAsaasSubscription(subscriptionWithoutId)).toMatchObject({ asaasSubscriptionId: "sub_from_profile" })
-      expect(await repository.findLegacyAsaasSubscription(subscriptionWins)).toMatchObject({ asaasSubscriptionId: "sub_from_subscription" })
+      expect(await legacyPointer(subscriptionWithoutId)).toMatchObject({ asaasSubscriptionId: "sub_from_profile" })
+      expect(await legacyPointer(subscriptionWins)).toMatchObject({ asaasSubscriptionId: "sub_from_subscription" })
     })
 
     it("conta já marcada com provedor não tem o que cancelar, mesmo com id no perfil", async () => {
@@ -209,7 +216,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
         profileAsaasSubscriptionId: "sub_kept_for_audit",
       })
 
-      expect(await repository.findLegacyAsaasSubscription(routed)).toBeNull()
+      expect(await legacyPointer(routed)).toBeNull()
     })
 
     it("marcar conta que só tem o id no perfil cria a linha espelhando o perfil e a tira do sync do Asaas", async () => {
@@ -232,7 +239,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
         asaasSubscriptionId: "sub_profile_only",
       })
       expect(row?.subscriptionNextDueDate?.getTime()).toBe(profileBefore?.subscriptionNextDueDate?.getTime())
-      expect(await repository.findLegacyAsaasSubscription(profileOnly)).toBeNull()
+      expect(await legacyPointer(profileOnly)).toBeNull()
       expect((await asaasSubscriptionSyncRepository.getSyncSnapshot(profileOnly))?.isRoutedByProvider).toBe(true)
     })
 
@@ -244,7 +251,116 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
 
       const row = await prisma.profileSubscription.findUnique({ where: { profileId }, select: { provider: true } })
       expect(row?.provider).toBe("FIRST_KEY")
-      expect(await repository.findLegacyAsaasSubscription(profileId)).toBeNull()
+      expect(await legacyPointer(profileId)).toBeNull()
+    })
+  })
+
+  describe("repasse da carteira antiga no vencimento (LegacyRecurrenceCutoverRepository)", () => {
+    const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })
+    const dueIds = async (candidates: string[]) =>
+      (await cutovers.listDue({ today: today(), limit: 1000 }))
+        .map((candidate) => candidate.profileId)
+        .filter((id) => candidates.includes(id))
+
+    it("lista só contas master renováveis com recorrência antiga real e ainda sem provedor", async () => {
+      const legacy = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_listed" })
+      const pastDue = await createAccount({ status: "past_due", subscriptionDue: daysAgo(2), asaasSubscriptionId: "sub_past_due" })
+      const profileOnly = await createAccount({
+        status: "active",
+        subscriptionDue: daysAgo(1),
+        withoutSubscriptionRow: true,
+        profileAsaasSubscriptionId: "sub_profile_listed",
+      })
+      const routed = await createAccount({ status: "active", subscriptionDue: daysAgo(1), provider: "ROUTED_KEY", asaasSubscriptionId: "sub_r" })
+      const placeholder = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "adhesion-123" })
+      const canceled = await createAccount({ status: "canceled", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_canceled" })
+      const permanent = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_perm", permanent: true })
+
+      expect(await dueIds([legacy, pastDue, profileOnly, routed, placeholder, canceled, permanent])).toEqual(
+        [legacy, pastDue, profileOnly].sort(),
+      )
+    })
+
+    it("lease exclusivo, cria o registro uma vez e libera para a próxima execução", async () => {
+      const profileId = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_lease" })
+      const [candidate] = (await cutovers.listDue({ today: today(), limit: 1000 })).filter((row) => row.profileId === profileId)
+      const until = new Date(Date.now() + 60_000)
+
+      expect(await cutovers.acquireLease(candidate, "run-a", until)).toBe(true)
+      expect(await cutovers.acquireLease(candidate, "run-b", until)).toBe(false)
+      await cutovers.releaseLease(profileId, "run-a", { nextCheckOn: "2999-01-01" })
+      expect(await cutovers.acquireLease(candidate, "run-b", until)).toBe(true)
+      await cutovers.releaseLease(profileId, "run-b", { nextCheckOn: "2999-01-01" })
+
+      const rows = await prisma.legacyRecurrenceCutover.findMany({ where: { profileId } })
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ provider: "LEGACY_KEY", recurrenceId: "sub_lease", attemptCount: 2, leaseOwner: null })
+      // Verificação agendada para o futuro: a conta sai da lista até lá.
+      expect(await dueIds([profileId])).toEqual([])
+    })
+
+    it("parada marca a recorrência como repassada para o webhook e o sync", async () => {
+      const profileId = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_stop" })
+      const [candidate] = (await cutovers.listDue({ today: today(), limit: 1000 })).filter((row) => row.profileId === profileId)
+      await cutovers.acquireLease(candidate, "run", new Date(Date.now() + 60_000))
+
+      expect(await cutovers.isHandedOver("sub_stop", "primary")).toBe(false)
+      await cutovers.markStopped(profileId)
+      expect(await cutovers.isHandedOver("sub_stop", "primary")).toBe(true)
+      expect(await cutovers.isHandedOver("sub_stop", "legacy")).toBe(false)
+      expect((await asaasSubscriptionSyncRepository.getSyncSnapshot(profileId))?.isRecurrenceHandedOver).toBe(true)
+    })
+
+    it("repassa o ciclo devido: provedor ativo, vencimento do ciclo, past_due e aviso pendente até ser marcado", async () => {
+      const profileId = await createAccount({ status: "active", subscriptionDue: daysAgo(30), asaasSubscriptionId: "sub_route" })
+      const [candidate] = (await cutovers.listDue({ today: today(), limit: 1000 })).filter((row) => row.profileId === profileId)
+      await cutovers.acquireLease(candidate, "run", new Date(Date.now() + 60_000))
+
+      await cutovers.routeOwedCycle(profileId, { provider: "OUTRO_PSP", cycleKey: "2027-01-09" })
+      await cutovers.releaseLease(profileId, "run", { nextCheckOn: null })
+
+      const subscription = await prisma.profileSubscription.findUnique({ where: { profileId } })
+      const profile = await prisma.profile.findUnique({ where: { id: profileId } })
+      expect(subscription).toMatchObject({ provider: "OUTRO_PSP", subscriptionStatus: "past_due" })
+      expect(subscription?.subscriptionNextDueDate?.toISOString()).toBe("2027-01-09T00:00:00.000Z")
+      expect(profile?.subscriptionStatus).toBe("past_due")
+      expect(profile?.subscriptionNextDueDate?.toISOString()).toBe("2027-01-09T00:00:00.000Z")
+      expect(await dueIds([profileId])).toEqual([profileId])
+
+      await cutovers.markNotified(profileId)
+      expect(await dueIds([profileId])).toEqual([])
+    })
+
+    it("repasse de conta só com o ponteiro no perfil cria a linha da assinatura", async () => {
+      const profileId = await createAccount({
+        status: "active",
+        subscriptionDue: daysAgo(1),
+        withoutSubscriptionRow: true,
+        profileAsaasSubscriptionId: "sub_profile_route",
+      })
+      const candidate = await cutovers.findCandidate(profileId)
+      await cutovers.acquireLease(candidate!, "run", new Date(Date.now() + 60_000))
+
+      await cutovers.routeOwedCycle(profileId, { provider: "OUTRO_PSP", cycleKey: "2027-01-09" })
+
+      expect(await prisma.profileSubscription.findUnique({ where: { profileId } })).toMatchObject({
+        provider: "OUTRO_PSP",
+        subscriptionStatus: "past_due",
+        asaasSubscriptionId: "sub_profile_route",
+      })
+    })
+
+    it("corte pela regularização encerra o repasse: nada a repetir pelo cron", async () => {
+      const profileId = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_settled" })
+      const candidate = await cutovers.findCandidate(profileId)
+      await cutovers.acquireLease(candidate!, "run", new Date(Date.now() + 60_000))
+      await cutovers.markStopped(profileId)
+      await repository.markOnRouter(profileId, "OUTRO_PSP")
+      await cutovers.markSettledByRouter(profileId, "OUTRO_PSP")
+      await cutovers.releaseLease(profileId, "run", {})
+
+      expect(await cutovers.findCandidate(profileId)).toBeNull()
+      expect(await dueIds([profileId])).toEqual([])
     })
   })
 
