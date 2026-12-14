@@ -234,7 +234,7 @@ export function SiteHeader() {
         ) : isPlanSimulatorSection ? (
           <PlanSimulatorBreadcrumb />
         ) : (
-          <h1 className="text-sm font-semibold">{currentTitle}</h1>
+          <span className="text-sm font-semibold">{currentTitle}</span>
         )}
 
         <div className="ml-auto flex items-center gap-2">

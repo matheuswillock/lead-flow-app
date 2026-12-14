@@ -64,11 +64,14 @@ function DashboardContent() {
   const dashboardContent = (
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between lg:px-6">
-        <p className="text-sm text-muted-foreground">
-          {canUseAllTeamsScope
-            ? "Visualize as métricas do time selecionado ou de toda a conta."
-            : "Visualize as métricas do time selecionado."}
-        </p>
+        <div>
+          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            {canUseAllTeamsScope
+              ? "Visualize as métricas do time selecionado ou de toda a conta."
+              : "Visualize as métricas do time selecionado."}
+          </p>
+        </div>
         <DashboardTeamScopeToggle />
       </div>
 

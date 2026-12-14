@@ -223,7 +223,7 @@ test.describe("app/[supabaseId]/crm", () => {
   test("carrega o CRM autenticado sem assinatura inativa", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
 
-    await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByText("Assinatura Inativa")).toHaveCount(0);
@@ -296,7 +296,7 @@ test.describe("app/[supabaseId]/crm", () => {
       );
       await page.goto(`/${supabaseId}/crm`, { waitUntil: "domcontentloaded" });
 
-      await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText("Acesso não liberado")).toHaveCount(0);
       await runResponsiveChecks(page);
     } finally {
@@ -329,7 +329,7 @@ test.describe("app/[supabaseId]/crm", () => {
     });
 
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm?view=pipeline`);
-    await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({
       timeout: 30_000,
     });
     await waitForSeededLeadOnBoard(page, TOUCH_LEAD_NAME);

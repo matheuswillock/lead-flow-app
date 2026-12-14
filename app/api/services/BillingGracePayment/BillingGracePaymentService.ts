@@ -16,6 +16,7 @@ import {
   type RenewalAddedUserInput,
   type RenewalCycleQuote,
 } from "@/app/api/shared/billing/renewalQuote"
+import { filterBillableUsers } from "@/app/api/shared/billing/supportUsers"
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle"
 import type { SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
 import type { Prisma } from "@prisma/client"
@@ -85,7 +86,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     const option = options.find((item) => item.cycle === cycle)
     if (!option) throw new Error("Este prazo não está disponível. Escolha outro prazo.")
     if (keptUserIds) {
-      const accountUserIds = new Set(account.extraUsers.map((user) => user.id))
+      const accountUserIds = new Set(filterBillableUsers(account.extraUsers).map((user) => user.id))
       if (keptUserIds.some((id) => !accountUserIds.has(id))) {
         throw new Error("A lista de usuários mudou. Atualize a página e escolha de novo.")
       }

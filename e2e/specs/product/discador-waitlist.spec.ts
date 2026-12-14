@@ -165,7 +165,7 @@ test.describe("app/[supabaseId]/discador", () => {
     await expect(disabledDialerButton).toHaveAttribute("aria-disabled", "true")
 
     await page.goto(`/${operatorSupabaseId}/discador`)
-    await expect(page.getByText("Acesso restrito à gestão")).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator("h1:visible", { hasText: "Acesso restrito à gestão" })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("button", { name: "Entrar na lista de espera" })).toHaveCount(0)
   })
 })
