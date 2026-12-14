@@ -44,12 +44,21 @@ export function decryptProviderCredential(valueCiphertext: string, keyId: string
 }
 
 function encryptionKey(): Buffer {
-  const value = process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY?.trim()
-  if (!value) throw new Error("PAYMENT_PROVIDER_ENCRYPTION_KEY é obrigatória")
-  if (!/^[a-f0-9]{64}$/i.test(value)) {
-    throw new Error("PAYMENT_PROVIDER_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais")
+  const dedicatedKey = process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY?.trim()
+  if (dedicatedKey) {
+    if (!/^[a-f0-9]{64}$/i.test(dedicatedKey)) {
+      throw new Error("PAYMENT_PROVIDER_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais")
+    }
+    return Buffer.from(dedicatedKey, "hex")
   }
-  return Buffer.from(value, "hex")
+
+  const fallbackKey = process.env.ENCRYPTION_KEY?.trim()
+  if (!fallbackKey) {
+    throw new Error("PAYMENT_PROVIDER_ENCRYPTION_KEY ou ENCRYPTION_KEY é obrigatória")
+  }
+  return /^[a-f0-9]{64}$/i.test(fallbackKey)
+    ? Buffer.from(fallbackKey, "hex")
+    : crypto.createHash("sha256").update(fallbackKey).digest()
 }
 
 function decodeBase64Url(value: string): Buffer {

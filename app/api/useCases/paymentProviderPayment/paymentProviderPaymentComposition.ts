@@ -21,10 +21,7 @@ import { applyEmailCreditsPaidPurchaseUseCase } from "@/app/api/useCases/email/A
 import { readAbacatePublicKey } from "@/lib/payment-provider/public-key"
 import { paymentProviderCredentialRepository } from "@/app/api/infra/data/repositories/paymentProviderCredential/PaymentProviderCredentialRepository"
 import type { IPaymentProviderCredentialRepository } from "@/app/api/infra/data/repositories/paymentProviderCredential/IPaymentProviderCredentialRepository"
-import {
-  resolveOptionalProviderCredential,
-  resolveProviderCredential,
-} from "@/lib/payment-provider/credential-resolver"
+import { decryptProviderCredential } from "@/lib/payment-provider/credential-cipher"
 
 const ABACATE_CAPABILITIES = [
   "ONE_TIME_PAYMENT",
@@ -49,6 +46,43 @@ function readProviderSecretFromEnvironment(environment: PaymentProviderEnvironme
   return value?.trim() || undefined
 }
 
+async function resolveAbacateAccountContext(
+  environment: PaymentProviderEnvironment,
+  externalAccountContext?: string,
+): Promise<string> {
+  if (externalAccountContext) return externalAccountContext
+  const instance = (await paymentProviderConfigRepository.list(environment)).find(
+    (item) => item.provider === "ABACATE_PAY" && item.isDefault,
+  )
+  return instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
+}
+
+async function resolveOptionalAbacateCredential(
+  environment: PaymentProviderEnvironment,
+  suffix: string,
+  externalAccountContext?: string,
+  credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
+  configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
+): Promise<string | null> {
+  const context = await resolveAbacateAccountContext(environment, externalAccountContext)
+  const stored = await credentialRepository.getEncrypted({
+    provider: "ABACATE_PAY",
+    environment,
+    externalAccountContext: context,
+    key: suffix,
+  })
+  if (stored) {
+    return decryptProviderCredential(stored.valueCiphertext, stored.keyId)
+  }
+
+  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
+    `ABACATE_PAY_${environment}_${suffix}`
+  ]
+  if (configuredVariable?.trim()) return configuredVariable.trim()
+
+  return readProviderSecretFromEnvironment(environment, suffix) ?? null
+}
+
 // Em PRODUCTION a chave pública só existe depois que a loja tem "Checkout próprio" (cartão)
 // liberado. Em DEV ela é sempre obrigatória.
 async function readProviderSecret(
@@ -58,24 +92,15 @@ async function readProviderSecret(
   credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
   configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
 ): Promise<string> {
-  const instance = externalAccountContext
-    ? null
-    : (await paymentProviderConfigRepository.list(environment)).find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
-  const context = externalAccountContext ?? instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
-  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
-    `ABACATE_PAY_${environment}_${suffix}`
-  ]
-  if (configuredVariable?.trim()) return configuredVariable
-  const resolved = await resolveProviderCredential({
-    stored: () => credentialRepository.getEncrypted({
-      provider: "ABACATE_PAY",
-      environment,
-      externalAccountContext: context,
-      key: suffix,
-    }),
-    fromEnvironment: () => readProviderSecretFromEnvironment(environment, suffix),
-  })
-  return resolved.value
+  const value = await resolveOptionalAbacateCredential(
+    environment,
+    suffix,
+    externalAccountContext,
+    credentialRepository,
+    configRepository,
+  )
+  if (!value?.trim()) throw new Error("Credencial obrigatória do provider não configurada")
+  return value
 }
 
 async function readOptionalProviderSecret(
@@ -85,24 +110,13 @@ async function readOptionalProviderSecret(
   credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
   configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
 ): Promise<string | null> {
-  const instance = externalAccountContext
-    ? null
-    : (await paymentProviderConfigRepository.list(environment)).find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
-  const context = externalAccountContext ?? instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
-  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
-    `ABACATE_PAY_${environment}_${suffix}`
-  ]
-  if (configuredVariable?.trim()) return configuredVariable
-  const resolved = await resolveOptionalProviderCredential({
-    stored: () => credentialRepository.getEncrypted({
-      provider: "ABACATE_PAY",
-      environment,
-      externalAccountContext: context,
-      key: suffix,
-    }),
-    fromEnvironment: () => readProviderSecretFromEnvironment(environment, suffix),
-  })
-  return resolved.value
+  return resolveOptionalAbacateCredential(
+    environment,
+    suffix,
+    externalAccountContext,
+    credentialRepository,
+    configRepository,
+  )
 }
 
 export function resolveAbacateCapabilities(environment: PaymentProviderEnvironment) {

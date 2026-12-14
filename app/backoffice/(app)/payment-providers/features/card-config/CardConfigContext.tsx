@@ -43,7 +43,7 @@ interface CardConfigContextValue {
     provider: PaymentProvider,
     environment: CardConfigEnvironment,
     variables: Array<{ name: string; visibility: "PUBLIC" | "SECRET"; value?: string }>,
-  ) => Promise<boolean>
+  ) => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
 const CardConfigContext = createContext<CardConfigContextValue | undefined>(undefined)
@@ -145,9 +145,11 @@ export function CardConfigProvider({ children, cardConfigService }: Props) {
     provider: PaymentProvider,
     environment: CardConfigEnvironment,
     variables: Array<{ name: string; visibility: "PUBLIC" | "SECRET"; value?: string }>,
-  ) => {
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
     const current = providerConfigs[environment].find((item) => item.provider === provider)
-    if (!current || !cardConfigService.setProviderVariables || saveLocks.current[environment]) return false
+    if (!current || !cardConfigService.setProviderVariables || saveLocks.current[environment]) {
+      return { ok: false, message: "Configuração do provider não carregada" }
+    }
     saveLocks.current[environment] = true
     setSaving((prev) => ({ ...prev, [environment]: true }))
     try {
@@ -156,11 +158,16 @@ export function CardConfigProvider({ children, cardConfigService }: Props) {
         ...previous,
         [environment]: previous[environment].map((item) => item.provider === provider ? fresh : item),
       }))
-      return true
+      return { ok: true }
     } catch (error) {
       console.error("[CardConfigContext][saveProviderVariables]", error)
       await reload()
-      return false
+      return {
+        ok: false,
+        message: error instanceof Error && error.message.trim()
+          ? error.message
+          : "Não foi possível salvar as variáveis.",
+      }
     } finally {
       saveLocks.current[environment] = false
       setSaving((prev) => ({ ...prev, [environment]: false }))

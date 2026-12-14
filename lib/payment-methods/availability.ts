@@ -163,8 +163,8 @@ function readCardPublicKeyFromEnvironment(
 }
 
 /**
- * Chave pública da instância que cobra agora: banco primeiro (variável pública, depois credencial
- * cifrada), com reserva em env. `null` quando o provedor dessa instância não tokeniza cartão.
+ * Chave pública da instância que cobra agora: banco primeiro (credencial cifrada, depois variável
+ * pública), com reserva em env. `null` quando o provedor dessa instância não tokeniza cartão.
  */
 async function readConfiguredCardPublicKey(
   environment: PaymentProviderEnvironment,
@@ -194,6 +194,25 @@ async function readConfiguredCardPublicKey(
     publicKey?.trim() ? { provider, publicKey: publicKey.trim() } : null
   const fromEnvironment = () => source.fromEnvironment(environment, env)
   try {
+    const stored = await modules.paymentProviderCredentialRepository
+      .getEncrypted({
+        provider,
+        environment,
+        externalAccountContext: configuration.externalAccountContext,
+        key: source.credentialKey,
+      })
+      .catch(() => null)
+    if (stored) {
+      const resolved = await modules.resolveOptionalProviderCredential({
+        stored: async () => stored,
+        fromEnvironment: () => undefined,
+      })
+      if (resolved.value?.trim()) return withProvider(resolved.value)
+    }
+  } catch {
+    return null
+  }
+  try {
     const configured = await modules.paymentProviderConfigRepository.readPublicVariable(
       provider,
       environment,
@@ -204,24 +223,7 @@ async function readConfiguredCardPublicKey(
   } catch {
     return withProvider(fromEnvironment())
   }
-  try {
-    const resolved = await modules.resolveOptionalProviderCredential({
-      // Erro de leitura (infra) vira "não cadastrada" e cai no fallback de env; só uma
-      // credencial encontrada e corrompida (decifra falha) deve falhar fechado abaixo.
-      stored: () => modules.paymentProviderCredentialRepository
-        .getEncrypted({
-          provider,
-          environment,
-          externalAccountContext: configuration.externalAccountContext,
-          key: source.credentialKey,
-        })
-        .catch(() => null),
-      fromEnvironment: () => fromEnvironment() ?? undefined,
-    })
-    return withProvider(resolved.value)
-  } catch {
-    return null
-  }
+  return withProvider(fromEnvironment())
 }
 
 function loadCredentialModules() {
