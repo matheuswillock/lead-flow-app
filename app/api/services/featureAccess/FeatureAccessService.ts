@@ -1,4 +1,9 @@
-import type { IFeatureAccessService, ResolveFeatureAccessInput, FeatureAccessResult } from "./IFeatureAccessService"
+import type {
+  IFeatureAccessService,
+  ResolveFeatureAccessInput,
+  FeatureAccessResult,
+  WaitlistFeatureSummary,
+} from "./IFeatureAccessService"
 import { FEATURE_PRODUCT_SLUG_MAP } from "@/lib/features/feature-product-slug-map"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import type {
@@ -284,7 +289,14 @@ export class FeatureAccessService implements IFeatureAccessService {
       hasActiveMainSubscription ||
       (!memberProBlocked && (memberProActive || hasTemporaryBillingGrace))
     if (!accountSubscriptionActive || ownerBanned) {
-      return { slugs: [], betaSlugs: [], betaLabelSlugs: [], userRole: safeUserRole }
+      return {
+        slugs: [],
+        betaSlugs: [],
+        betaLabelSlugs: [],
+        waitlistSlugs: [],
+        waitlistFeatures: [],
+        userRole: safeUserRole,
+      }
     }
 
     // Fora do caso Member PRO + CRM (que já é full access) e só depois que a carência expira,
@@ -400,9 +412,25 @@ export class FeatureAccessService implements IFeatureAccessService {
       return false
     }
 
+    const waitlistFeatures: WaitlistFeatureSummary[] = []
+    const waitlistSlugsSet = new Set<string>()
+    for (const feature of features) {
+      const effectiveFeature = resolveEffectiveFeature(feature.id) ?? feature
+      if (effectiveFeature.waitlistEnabled === true) {
+        waitlistSlugsSet.add(feature.slug)
+        waitlistFeatures.push({
+          slug: feature.slug,
+          name: feature.name,
+          description: feature.description ?? null,
+        })
+      }
+    }
+    const waitlistSlugs = Array.from(waitlistSlugsSet)
+
     const betaSlugs = features
       .filter((feature) => {
         const effectiveFeature = resolveEffectiveFeature(feature.id)
+        if (effectiveFeature?.waitlistEnabled === true) return false
         const isBetaFeature = effectiveFeature?.betaEnabled === true
         if (!isBetaFeature) return false
 
@@ -413,6 +441,10 @@ export class FeatureAccessService implements IFeatureAccessService {
     const resolvedUserPrincipals = principalsForUser(safeUserRole)
 
     for (const feature of features) {
+      if (waitlistSlugsSet.has(feature.slug)) {
+        continue
+      }
+
       if (memberProGraceOverride && feature.slug !== "crm") {
         continue
       }
@@ -495,12 +527,21 @@ export class FeatureAccessService implements IFeatureAccessService {
     const betaLabelSlugs = features
       .filter((feature) => {
         const effectiveFeature = resolveEffectiveFeature(feature.id)
+        if (effectiveFeature?.waitlistEnabled === true) return false
         const isBetaFeature = effectiveFeature?.betaEnabled === true
         return isBetaFeature && allowedSlugs.has(feature.slug)
       })
       .map((feature) => feature.slug)
 
-    return { slugs: Array.from(allowedSlugs), betaSlugs, betaLabelSlugs, userRole: safeUserRole, mode: accessMode }
+    return {
+      slugs: Array.from(allowedSlugs),
+      betaSlugs,
+      betaLabelSlugs,
+      waitlistSlugs,
+      waitlistFeatures,
+      userRole: safeUserRole,
+      mode: accessMode,
+    }
   }
 
   /**

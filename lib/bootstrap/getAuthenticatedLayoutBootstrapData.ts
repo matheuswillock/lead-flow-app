@@ -15,7 +15,7 @@ import type { OperationalAccessInitialData } from "@/app/context/OperationalAcce
 import { GET as getTeamsRouteHandler } from "@/app/api/v1/teams/route";
 import type { UserData } from "@/app/context/UserContext";
 import type { TeamSummary } from "@/app/context/TeamContext";
-import type { UserRoleData } from "@/app/context/FeatureAccessContext";
+import type { UserRoleData, WaitlistFeatureSummary } from "@/app/context/FeatureAccessContext";
 import type { AccountAccessDecision } from "@/app/api/shared/accountAccessDecision/types";
 import { accountAccessDecisionUseCase } from "@/app/api/useCases/accountAccessDecision/AccountAccessDecisionUseCase";
 
@@ -23,6 +23,8 @@ export type LayoutFeatureAccessBootstrap = {
   slugs: string[];
   betaSlugs: string[];
   betaLabelSlugs: string[];
+  waitlistSlugs: string[];
+  waitlistFeatures: WaitlistFeatureSummary[];
   userRole: UserRoleData | null;
   /** Chave usada na resolução server-side — permite ao provider validar o cache. */
   profileId: string;
@@ -111,6 +113,8 @@ async function fetchFeatureAccess(
       slugs: string[];
       betaSlugs: string[];
       betaLabelSlugs: string[];
+      waitlistSlugs?: string[];
+      waitlistFeatures?: WaitlistFeatureSummary[];
       userRole: UserRoleData | null;
     };
 
@@ -118,6 +122,8 @@ async function fetchFeatureAccess(
       slugs: result.slugs ?? [],
       betaSlugs: result.betaSlugs ?? [],
       betaLabelSlugs: result.betaLabelSlugs ?? [],
+      waitlistSlugs: result.waitlistSlugs ?? [],
+      waitlistFeatures: result.waitlistFeatures ?? [],
       userRole: result.userRole ?? null,
       profileId: user.id,
       teamId: activeTeamId,

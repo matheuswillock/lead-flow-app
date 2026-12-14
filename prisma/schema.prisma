@@ -1318,8 +1318,9 @@ model Profile {
   emailCampaignDispatchesTriggered EmailCampaignDispatch[] @relation("EmailCampaignDispatchTriggerer")
 
   // Backoffice subscriptions
-  backofficeSubscriptions BackofficeUserSubscription[] @relation("BackofficeUserSubscriptions")
-  backofficeFeatureGrants BackofficeFeatureGrant[]     @relation("BackofficeFeatureProfileGrants")
+  backofficeSubscriptions          BackofficeUserSubscription[]     @relation("BackofficeUserSubscriptions")
+  backofficeFeatureGrants          BackofficeFeatureGrant[]         @relation("BackofficeFeatureProfileGrants")
+  backofficeFeatureWaitlistEntries BackofficeFeatureWaitlistEntry[] @relation("BackofficeFeatureWaitlistProfile")
 
   backofficeBotUserLinks               BackofficeBotUserLink[]
   backofficeBotAuthChallenges          BackofficeBotAuthChallenge[]
@@ -5005,6 +5006,7 @@ model BackofficeFeature {
   accessMode            BackofficeFeatureAccessMode  @default(PUBLIC)
   defaultAccessLevel    BackofficeFeatureAccessLevel @default(FULL)
   betaEnabled           Boolean                      @default(false)
+  waitlistEnabled       Boolean                      @default(false) @map("waitlist_enabled")
   chargeDuringBeta      Boolean                      @default(false) @map("charge_during_beta")
   inheritParentSettings Boolean                      @default(false)
   billedSeparately      Boolean                      @default(false)
@@ -5013,15 +5015,38 @@ model BackofficeFeature {
   createdAt             DateTime                     @default(now()) @db.Timestamptz(6)
   updatedAt             DateTime                     @updatedAt @db.Timestamptz(6)
 
-  parent      BackofficeFeature?            @relation("BackofficeFeatureTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children    BackofficeFeature[]           @relation("BackofficeFeatureTree")
-  grants      BackofficeFeatureGrant[]
-  accessRules BackofficeFeatureAccessRule[]
+  parent          BackofficeFeature?               @relation("BackofficeFeatureTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children        BackofficeFeature[]              @relation("BackofficeFeatureTree")
+  grants          BackofficeFeatureGrant[]
+  accessRules     BackofficeFeatureAccessRule[]
+  waitlistEntries BackofficeFeatureWaitlistEntry[]
 
   @@index([parentId], map: "backoffice_features_parent_id_idx")
   @@index([productSlug], map: "backoffice_features_product_slug_idx")
   @@index([isActive, sortOrder], map: "backoffice_features_active_sort_idx")
   @@map("backoffice_features")
+}
+
+model BackofficeFeatureWaitlistEntry {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  featureId     String   @map("feature_id") @db.Uuid
+  profileId     String   @map("profile_id") @db.Uuid
+  teamId        String?  @map("team_id") @db.Uuid
+  teamName      String?  @map("team_name") @db.Text
+  accountName   String?  @map("account_name") @db.Text
+  requesterRole String   @map("requester_role") @db.VarChar(20)
+  contactPhone  String?  @map("contact_phone") @db.Text
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  feature BackofficeFeature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  profile Profile           @relation("BackofficeFeatureWaitlistProfile", fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([featureId, profileId], map: "backoffice_feature_waitlist_entries_feature_profile_key")
+  @@index([featureId, createdAt(sort: Desc)], map: "backoffice_feature_waitlist_entries_feature_created_idx")
+  @@index([profileId], map: "backoffice_feature_waitlist_entries_profile_idx")
+  @@map("backoffice_feature_waitlist_entries")
 }
 
 model BackofficeFeatureAccessRule {

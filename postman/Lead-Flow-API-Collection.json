@@ -12387,6 +12387,72 @@
                 },
                 "description": "Busca paginada de masters para adicionar ao grupo beta."
               }
+            },
+            {
+              "name": "GET Backoffice Feature Waitlist",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/features/waitlist?featureId={{backofficeFeatureId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "features",
+                    "waitlist"
+                  ],
+                  "query": [
+                    {
+                      "key": "featureId",
+                      "value": "{{backofficeFeatureId}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Lista funcionalidades com contadores e inscritos da lista de espera no backoffice."
+              }
+            },
+            {
+              "name": "DELETE Backoffice Feature Waitlist Entry",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/features/waitlist/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "features",
+                    "waitlist",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{waitlistEntryId}}"
+                    }
+                  ]
+                },
+                "description": "Remove uma inscrição da lista de espera no backoffice."
+              }
             }
           ]
         },
@@ -23727,6 +23793,83 @@
               "raw": "{\n  \"received\": true\n}"
             },
             "description": "received=false volta a parcela para pendente. Comissão antecipada não aceita (422)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Features Waitlist",
+      "item": [
+        {
+          "name": "GET Product Feature Waitlist Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/features/waitlist?featureSlug=discador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "features",
+                "waitlist"
+              ],
+              "query": [
+                {
+                  "key": "featureSlug",
+                  "value": "discador"
+                }
+              ]
+            },
+            "description": "Consulta status da lista de espera para Master ou Manager."
+          }
+        },
+        {
+          "name": "POST Join Product Feature Waitlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/features/waitlist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "features",
+                "waitlist"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"featureSlug\": \"discador\",\n  \"contactPhone\": \"11999998888\",\n  \"notes\": \"Equipe interessada no discador integrado\"\n}"
+            },
+            "description": "Inscreve Master ou Manager na lista de espera de uma funcionalidade Em breve e dispara webhook waitlist_joined na primeira inscrição."
           }
         }
       ]

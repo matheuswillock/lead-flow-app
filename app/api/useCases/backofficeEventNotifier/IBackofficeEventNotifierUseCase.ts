@@ -5,6 +5,7 @@ import type {
   NewOpportunityEventInput,
   PurchaseConfirmedEventInput,
   StudioSignupEventInput,
+  WaitlistJoinedEventInput,
 } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
 
 export const BACKOFFICE_NOTIFIER_EVENT_KEYS = [
@@ -12,6 +13,7 @@ export const BACKOFFICE_NOTIFIER_EVENT_KEYS = [
   "new_opportunity",
   "studio_signup",
   "critical_error",
+  "waitlist_joined",
 ] as const
 
 export type { BackofficeEventKey }
@@ -57,6 +59,7 @@ export interface IBackofficeEventNotifierUseCase {
   notifyNewOpportunity(input: NewOpportunityEventInput): Promise<Output>
   notifyStudioSignup(input: StudioSignupEventInput): Promise<Output>
   notifyCriticalError(input: CriticalErrorEventInput): Promise<Output>
+  notifyWaitlistJoined(input: WaitlistJoinedEventInput): Promise<Output>
   retryDelivery(deliveryId: string): Promise<Output>
   dispatchPending(limit?: number): Promise<Output>
 }
