@@ -7,7 +7,6 @@ export type PublicAdhesionStatusKey =
 
 export type PublicAdhesionBillingCycleKey = "monthly" | "quarterly" | "quadrimester" | "semiannual" | "annual"
 export type PublicAdhesionBillingType = "PIX" | "CREDIT_CARD"
-export type PublicAdhesionPixCheckoutMode = "provider" | "ledger"
 
 export interface PublicAdhesionPixInput {
   fullName: string
@@ -57,8 +56,8 @@ export interface PublicAdhesionDetails {
   chargeAmount: number
   /** Métodos oferecidos agora; o cartão some enquanto indisponível. */
   availableBillingTypes: PublicAdhesionBillingType[]
-  /** Quem cobra o PIX: o provider roteado ou o ledger legado. Define o endpoint do checkout. */
-  pixCheckoutMode: PublicAdhesionPixCheckoutMode
+  /** Adesão já ativada: parcelas vencidas cobradas agora (`chargeAmount` = `amount`); `null` = adesão inteira. */
+  installmentCharge?: { installmentNumbers: number[]; installmentCount: number; amount: number } | null
   /** Valor único dos adicionais no período; `null` nas adesões do cadastro administrativo. */
   extrasTotalAmount?: number | null
   /** Verdadeiro quando a adesão nasceu no auto-checkout público (`/checkout`). */

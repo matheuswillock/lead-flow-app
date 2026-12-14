@@ -330,6 +330,10 @@
       "schedule": "30 6 * * *"
     },
     {
+      "path": "/api/v1/backoffice/cron/adhesion-ledger-cutover",
+      "schedule": "0 9 * * *"
+    },
+    {
       "path": "/api/v1/billing/cron/overdue-reminder",
       "schedule": "0 7 * * *"
     },

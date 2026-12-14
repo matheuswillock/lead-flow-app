@@ -282,10 +282,9 @@ export function SelfCheckoutPaymentContainer() {
   const [isValidating, setIsValidating] = useState(false)
   const [isRegenerating, setIsRegenerating] = useState(false)
 
-  const usesProviderPix = details?.pixCheckoutMode === "provider"
   const isCard = billingType === "CREDIT_CARD"
-  // PIX e cartão do Abacate dispensam endereço; só o PIX legado do Asaas ainda exige.
-  const needsAddress = !isCard && !usesProviderPix
+  // PIX e cartão do provider ativo dispensam endereço.
+  const needsAddress = false
   const formOptions = useMemo(() => ({ needsAddress }), [needsAddress])
   const form = useAdhesionPaymentForm(
     {
@@ -300,11 +299,7 @@ export function SelfCheckoutPaymentContainer() {
   const hasPayment = Boolean(payment?.invoiceUrl || payment?.pix || payment?.paymentId)
   const isLocked = isSubmitting || hasPayment
   const isPaid = payment?.status === "paid" || details?.status === "paid"
-  const pixExpired = Boolean(
-    usesProviderPix &&
-    payment?.status === "pending" &&
-    isPixExpired(payment.pix?.expirationDate, timer.now),
-  )
+  const pixExpired = Boolean(payment?.status === "pending" && isPixExpired(payment.pix?.expirationDate, timer.now))
 
   // Enquanto o pagamento está pendente, consulta o status a cada poucos segundos.
   useEffect(() => {

@@ -93,15 +93,13 @@ export function PublicAdhesionProvider({
       if (isSubmitting) return
       setIsSubmitting(true)
       try {
-        // PIX e cartão do Abacate têm endpoints próprios; o resto segue o checkout padrão (Asaas).
+        // PIX e cartão são cobrados pelo provider ativo, cada um no seu endpoint.
         const payer = {
           fullName: input.fullName,
           email: input.email,
           phone: input.phone,
           cpfCnpj: input.cpfCnpj,
         }
-        const useProviderPix =
-          details?.pixCheckoutMode === "provider" && input.billingType === "PIX"
         const payByCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
         const response = payByCard
           ? await service.createCardPayment(token, {
@@ -110,12 +108,10 @@ export function PublicAdhesionProvider({
               payer,
               idempotencyKey: `adhesion-card:${crypto.randomUUID()}`,
             })
-          : useProviderPix
-            ? await service.createPixCheckout(token, {
-                ...payer,
-                idempotencyKey: `adhesion-pix:${crypto.randomUUID()}`,
-              })
-            : await service.createCheckout(token, input)
+          : await service.createPixCheckout(token, {
+              ...payer,
+              idempotencyKey: `adhesion-pix:${crypto.randomUUID()}`,
+            })
         setPayment(response)
       } catch (err) {
         console.error("[PublicAdhesionContext][submitCheckout]", err)
@@ -124,7 +120,7 @@ export function PublicAdhesionProvider({
         setIsSubmitting(false)
       }
     },
-    [details?.pixCheckoutMode, isSubmitting, service, token]
+    [isSubmitting, service, token]
   )
 
   const refreshPaymentStatus = useCallback(
