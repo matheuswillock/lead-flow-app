@@ -46,6 +46,7 @@ const ORIGIN_LABELS: Record<string, string> = {
   delinquency: "Inadimplência",
   cron_failure: "Falha de rotina",
   system_error: "Erro do sistema",
+  discador: "Discador",
 }
 
 function StatusBadge({ status }: { status: BackofficeEventNotifierDeliveryDto["status"] }) {

@@ -253,6 +253,21 @@ export function BackofficeFeatureDialog() {
             />
           </div>
 
+          <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
+            <div className="flex flex-col gap-0.5 pr-3">
+              <span className="text-sm font-medium">Em breve e Lista de espera</span>
+              <span className="text-xs text-muted-foreground">
+                Exibe a tag Em breve na barra lateral e libera a lista de espera apenas para Master e Manager (desativa o modo Beta).
+              </span>
+            </div>
+            <Switch
+              checked={formData.waitlistEnabled}
+              onCheckedChange={(v) => setFormField("waitlistEnabled", v)}
+              disabled={isSaving || isInheritingFromParent}
+              aria-label="Habilitar Em breve e Lista de espera"
+            />
+          </div>
+
           {showChargeDuringBeta && (
             <div
               className={cn(

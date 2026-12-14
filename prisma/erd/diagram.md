@@ -3750,6 +3750,7 @@ failed failed
     BackofficeFeatureAccessMode accessMode 
     BackofficeFeatureAccessLevel defaultAccessLevel 
     Boolean betaEnabled 
+    Boolean waitlist_enabled 
     Boolean charge_during_beta 
     Boolean inheritParentSettings 
     Boolean billedSeparately 
@@ -3757,6 +3758,21 @@ failed failed
     Int sortOrder 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "backoffice_feature_waitlist_entries" {
+    String id "🗝️"
+    String feature_id 
+    String profile_id 
+    String team_id "❓"
+    String team_name "❓"
+    String account_name "❓"
+    String requester_role 
+    String contact_phone "❓"
+    String notes "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -5639,6 +5655,8 @@ failed failed
     "backoffice_features" |o--|| "BackofficeFeatureAccessMode" : "enum:accessMode"
     "backoffice_features" |o--|| "BackofficeFeatureAccessLevel" : "enum:defaultAccessLevel"
     "backoffice_features" |o--|o backoffice_features : "parent"
+    "backoffice_feature_waitlist_entries" }o--|| backoffice_features : "feature"
+    "backoffice_feature_waitlist_entries" }o--|| corretor_studio_profiles : "profile"
     "backoffice_feature_access_rules" |o--|| "BackofficeAccessPrincipal" : "enum:principal"
     "backoffice_feature_access_rules" |o--|| "BackofficeFeatureAccessLevel" : "enum:accessLevel"
     "backoffice_feature_access_rules" }o--|| backoffice_features : "feature"

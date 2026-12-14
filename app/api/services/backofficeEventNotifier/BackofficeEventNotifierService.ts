@@ -4,6 +4,7 @@ import {
   NEW_OPPORTUNITY_EVENT_KEY,
   PURCHASE_CONFIRMED_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
+  WAITLIST_JOINED_EVENT_KEY,
   type BackofficeEventCatalogItem,
   type BackofficeEventKey,
   type BackofficeEventPayloadByKey,
@@ -17,6 +18,7 @@ import {
   type PurchaseConfirmedEventInput,
   type PurchaseConfirmedSaleOrigin,
   type StudioSignupEventInput,
+  type WaitlistJoinedEventInput,
 } from "./IBackofficeEventNotifierService"
 
 const SALE_ORIGIN_LABELS: Record<PurchaseConfirmedSaleOrigin, string> = {
@@ -336,6 +338,80 @@ const SLACK_CRITICAL_ERROR_TEMPLATE = JSON.stringify(
   2
 )
 
+const DEFAULT_WAITLIST_JOINED_TEMPLATE = JSON.stringify(
+  {
+    event: "{{event}}",
+    featureSlug: "{{featureSlug}}",
+    featureName: "{{featureName}}",
+    message:
+      "Novo interesse na lista de espera ({{featureName}}): {{userName}} — {{accountName}} ({{userRoleLabel}})",
+    data: {
+      waitlistEntryId: "{{waitlistEntryId}}",
+      profileId: "{{profileId}}",
+      userName: "{{userName}}",
+      userEmail: "{{userEmail}}",
+      userPhone: "{{userPhone}}",
+      userRole: "{{userRole}}",
+      userRoleLabel: "{{userRoleLabel}}",
+      accountName: "{{accountName}}",
+      teamName: "{{teamName}}",
+      notes: "{{notes}}",
+      createdAt: "{{createdAt}}",
+    },
+  },
+  null,
+  2
+)
+
+const DISCORD_WAITLIST_JOINED_TEMPLATE = JSON.stringify(
+  {
+    content:
+      "Lista de espera ({{featureName}}): **{{userName}}** · {{accountName}}",
+    embeds: [
+      {
+        title: "Novo inscrito na lista de espera — {{featureName}}",
+        color: 16738560,
+        fields: [
+          { name: "Funcionalidade", value: "{{featureName}} ({{featureSlug}})", inline: true },
+          { name: "Usuário", value: "{{userName}}", inline: true },
+          { name: "Papel", value: "{{userRoleLabel}}", inline: true },
+          { name: "E-mail", value: "{{userEmail}}", inline: true },
+          { name: "WhatsApp", value: "{{userPhone}}", inline: true },
+          { name: "Conta / Time", value: "{{accountName}} · {{teamName}}", inline: true },
+          { name: "Observação", value: "{{notes}}", inline: false },
+        ],
+        timestamp: "{{createdAt}}",
+      },
+    ],
+  },
+  null,
+  2
+)
+
+const SLACK_WAITLIST_JOINED_TEMPLATE = JSON.stringify(
+  {
+    text: "Lista de espera ({{featureName}}): {{userName}} ({{accountName}})",
+    blocks: [
+      {
+        type: "header",
+        text: { type: "plain_text", text: "Lista de espera — {{featureName}}" },
+      },
+      {
+        type: "section",
+        fields: [
+          { type: "mrkdwn", text: "*Usuário:*\n{{userName}} ({{userRoleLabel}})" },
+          { type: "mrkdwn", text: "*E-mail:*\n{{userEmail}}" },
+          { type: "mrkdwn", text: "*WhatsApp:*\n{{userPhone}}" },
+          { type: "mrkdwn", text: "*Conta / Time:*\n{{accountName}} · {{teamName}}" },
+          { type: "mrkdwn", text: "*Observação:*\n{{notes}}" },
+        ],
+      },
+    ],
+  },
+  null,
+  2
+)
+
 function formatCurrencyBrl(amountCents: number | null): string {
   if (amountCents === null || !Number.isFinite(amountCents)) {
     return "R$ 0,00"
@@ -346,8 +422,8 @@ function formatCurrencyBrl(amountCents: number | null): string {
   }).format(amountCents / 100)
 }
 
-function escapeJsonStringContent(value: string): string {
-  const serialized = JSON.stringify(value)
+function escapeJsonStringContent(value: string | null | undefined): string {
+  const serialized = JSON.stringify(value ?? "")
   return serialized.slice(1, -1)
 }
 
@@ -549,6 +625,63 @@ const EVENT_DEFINITIONS: { [K in BackofficeEventKey]: EventDefinition<K> } = {
       referenceId: input.referenceId,
       customerEmail: input.customerEmail ?? "Não informado",
       occurredAt: (input.occurredAt ?? new Date()).toISOString(),
+    }),
+  },
+  [WAITLIST_JOINED_EVENT_KEY]: {
+    catalog: {
+      eventKey: WAITLIST_JOINED_EVENT_KEY,
+      label: "Lista de espera",
+      description:
+        "Disparado quando um Master ou Manager entra na lista de espera de uma funcionalidade Em breve.",
+      variables: [
+        { key: "event", label: "Nome do evento", example: "feature.waitlist_joined" },
+        { key: "waitlistEntryId", label: "ID da inscrição", example: "wl_123456" },
+        { key: "featureSlug", label: "Slug da funcionalidade", example: "discador" },
+        { key: "featureName", label: "Nome da funcionalidade", example: "Discador" },
+        { key: "profileId", label: "ID do perfil", example: "prof_123456" },
+        { key: "userName", label: "Nome do solicitante", example: "Marcos Oliveira" },
+        { key: "userEmail", label: "E-mail do solicitante", example: "marcos@corretora.com.br" },
+        { key: "userPhone", label: "WhatsApp / Telefone", example: "(11) 98888-0000" },
+        { key: "userRole", label: "Código do papel", example: "master" },
+        { key: "userRoleLabel", label: "Papel legível", example: "Master" },
+        { key: "accountName", label: "Nome da conta", example: "Corretora Horizonte" },
+        { key: "teamName", label: "Time ativo", example: "Comercial SP" },
+        { key: "notes", label: "Observação informada", example: "Equipe com 8 SDRs ligando diariamente" },
+        { key: "createdAt", label: "Data da inscrição (ISO)", example: "2026-12-13T18:00:00.000Z" },
+      ],
+      defaultBodyTemplate: DEFAULT_WAITLIST_JOINED_TEMPLATE,
+      discordBodyTemplate: DISCORD_WAITLIST_JOINED_TEMPLATE,
+      slackBodyTemplate: SLACK_WAITLIST_JOINED_TEMPLATE,
+    },
+    sampleInput: () => ({
+      waitlistEntryId: "wl_exemplo_001",
+      featureSlug: "discador",
+      featureName: "Discador",
+      profileId: "prof_exemplo_001",
+      userName: "Marcos Oliveira",
+      userEmail: "marcos@corretora.com.br",
+      userPhone: "(11) 98888-0000",
+      userRole: "master",
+      accountName: "Corretora Horizonte",
+      teamName: "Comercial SP",
+      notes: "Equipe com 8 SDRs ligando diariamente",
+      createdAt: new Date("2026-12-13T18:00:00.000Z"),
+    }),
+    buildVariables: (input: WaitlistJoinedEventInput) => ({
+      event: "feature.waitlist_joined",
+      waitlistEntryId: input.waitlistEntryId,
+      featureSlug: input.featureSlug,
+      featureName: input.featureName,
+      profileId: input.profileId,
+      userName: input.userName,
+      userEmail: input.userEmail,
+      userPhone: input.userPhone?.trim() ? input.userPhone : "Não informado",
+      userRole: input.userRole,
+      userRoleLabel: input.userRole === "master" ? "Master" : "Manager",
+      accountName: input.accountName?.trim() ? input.accountName : "Não informado",
+      teamName: input.teamName?.trim() ? input.teamName : "Não informado",
+      notes: input.notes?.trim() ? input.notes : "Sem observações",
+      createdAt: (input.createdAt ?? new Date()).toISOString(),
     }),
   },
 }

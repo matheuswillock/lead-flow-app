@@ -120,12 +120,10 @@
     ],
     "prismaIncludeAllowlist": [
       "app/api/infra/data/repositories/backoffice/backofficeAdhesion/BackofficeAdhesionRepository.ts",
-      "app/api/infra/data/repositories/backoffice/backofficeFeature/BackofficeFeatureRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeLead/BackofficeLeadRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeProduct/BackofficeProductRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeUserSubscription/BackofficeUserSubscriptionRepository.ts",
       "app/api/infra/data/repositories/backoffice/UserRepository/BackofficeUserRepository.ts",
-      "app/api/infra/data/repositories/featureAccess/FeatureAccessRepository.ts",
       "app/api/infra/data/repositories/lead/LeadRepository.ts",
       "app/api/infra/data/repositories/payment/PaymentRepository.ts",
       "app/api/infra/data/repositories/profile/ProfileRepository.ts",
@@ -457,7 +455,9 @@
       "app/checkout-return/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/operator-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/pix-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
-      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts"
+      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts",
+      "app/[supabaseId]/discador/page.tsx": "e2e/specs/product/discador-waitlist.spec.ts",
+      "app/backoffice/(app)/features/lista-de-espera/page.tsx": "e2e/specs/backoffice/features-waitlist.spec.ts"
     }
   }
 }

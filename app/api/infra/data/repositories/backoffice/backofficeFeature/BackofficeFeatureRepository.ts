@@ -22,7 +22,36 @@ const MASTER_BETA_GRANT_WHERE = {
   profile: { isMaster: true, role: "manager" as const },
 }
 
-const BETA_GRANT_INCLUDE = {
+const FEATURE_BASE_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  description: true,
+  parentId: true,
+  productSlug: true,
+  accessMode: true,
+  defaultAccessLevel: true,
+  betaEnabled: true,
+  waitlistEnabled: true,
+  chargeDuringBeta: true,
+  inheritParentSettings: true,
+  billedSeparately: true,
+  isActive: true,
+  sortOrder: true,
+  createdAt: true,
+  updatedAt: true,
+} as const
+
+const BETA_GRANT_SELECT = {
+  id: true,
+  featureId: true,
+  profileId: true,
+  grantType: true,
+  accessLevel: true,
+  betaTeamScope: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
   profile: {
     select: {
       id: true,
@@ -32,39 +61,50 @@ const BETA_GRANT_INCLUDE = {
     },
   },
   teams: {
-    include: {
+    select: {
       team: {
         select: { id: true, name: true },
       },
     },
   },
-}
+} as const
 
 export class BackofficeFeatureRepository implements IBackofficeFeatureRepository {
   async findAll(): Promise<BackofficeFeatureWithRelations[]> {
     try {
       return await prisma.backofficeFeature.findMany({
-        include: {
+        select: {
+          ...FEATURE_BASE_SELECT,
           parent: { select: { id: true, slug: true, name: true } },
           children: { select: { id: true, slug: true, name: true }, orderBy: { sortOrder: "asc" } },
           grants: {
             where: MASTER_BETA_GRANT_WHERE,
-            include: BETA_GRANT_INCLUDE,
+            select: BETA_GRANT_SELECT,
             orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
           },
-          accessRules: true,
+          accessRules: {
+            select: {
+              id: true,
+              featureId: true,
+              principal: true,
+              accessLevel: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
         },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       })
     } catch (error) {
       if (this.isMissingAccessRulesTable(error)) {
         const features = await prisma.backofficeFeature.findMany({
-          include: {
+          select: {
+            ...FEATURE_BASE_SELECT,
             parent: { select: { id: true, slug: true, name: true } },
             children: { select: { id: true, slug: true, name: true }, orderBy: { sortOrder: "asc" } },
             grants: {
               where: MASTER_BETA_GRANT_WHERE,
-              include: BETA_GRANT_INCLUDE,
+              select: BETA_GRANT_SELECT,
               orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
             },
           },
@@ -120,6 +160,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
         accessMode: data.accessMode,
         defaultAccessLevel: data.defaultAccessLevel,
         betaEnabled: data.betaEnabled ?? false,
+        waitlistEnabled: data.waitlistEnabled ?? false,
         chargeDuringBeta: data.chargeDuringBeta ?? false,
         inheritParentSettings: data.inheritParentSettings ?? false,
         billedSeparately: data.billedSeparately ?? false,
@@ -148,6 +189,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
           defaultAccessLevel: data.defaultAccessLevel,
         }),
         ...(data.betaEnabled !== undefined && { betaEnabled: data.betaEnabled }),
+        ...(data.waitlistEnabled !== undefined && { waitlistEnabled: data.waitlistEnabled }),
         ...(data.chargeDuringBeta !== undefined && {
           chargeDuringBeta: data.chargeDuringBeta,
         }),
@@ -272,7 +314,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
 
       return tx.backofficeFeatureGrant.findUniqueOrThrow({
         where: { id: grant.id },
-        include: BETA_GRANT_INCLUDE,
+        select: BETA_GRANT_SELECT,
       })
     })
   }
@@ -340,7 +382,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
   async listBetaGrants(featureId: string): Promise<BackofficeBetaGrantWithRelations[]> {
     return prisma.backofficeFeatureGrant.findMany({
       where: { featureId, ...MASTER_BETA_GRANT_WHERE },
-      include: BETA_GRANT_INCLUDE,
+      select: BETA_GRANT_SELECT,
       orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
     })
   }

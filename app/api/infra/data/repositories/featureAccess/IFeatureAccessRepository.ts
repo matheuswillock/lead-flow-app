@@ -20,6 +20,8 @@ export type ActiveFeatureRecord = Pick<
   | "billedSeparately"
   | "productSlug"
 > & {
+  description?: string | null
+  waitlistEnabled?: boolean
   accessRules: Array<Pick<BackofficeFeatureAccessRule, "principal" | "accessLevel">>
 }
 
