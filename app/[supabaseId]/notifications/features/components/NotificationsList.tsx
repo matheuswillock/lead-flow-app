@@ -118,7 +118,7 @@ function NotificationDestinationLinks({
       {canFixDns ? (
         <Link
           href={leadHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11"
         >
           Corrigir DNS
           <ExternalLink className="size-3.5" aria-hidden />
@@ -128,7 +128,7 @@ function NotificationDestinationLinks({
       {canOpenLead ? (
         <Link
           href={leadHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11"
         >
           Abrir lead
           <ExternalLink className="size-3.5" aria-hidden />
@@ -138,7 +138,7 @@ function NotificationDestinationLinks({
       {isMeetingDigestFallback ? (
         <Link
           href={leadHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11"
         >
           Abrir quadro
           <ExternalLink className="size-3.5" aria-hidden />
@@ -150,7 +150,7 @@ function NotificationDestinationLinks({
           href={scheduleShareUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11"
         >
           Abrir agendamento
           <ExternalLink className="size-3.5" aria-hidden />
