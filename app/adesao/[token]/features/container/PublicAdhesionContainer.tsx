@@ -187,9 +187,16 @@ function SharedPublicAdhesionContainer() {
 
     return {
       presetBillingType: preset,
+      // Parcela vencida de adesão já ativada: o total exibido é o que será cobrado agora, nos dois métodos.
       billingTypePrices: {
-        PIX: { monthly: details.pixMonthlyTotalAmount ?? 0, total: details.pixTotalAmount ?? 0 },
-        CREDIT_CARD: { monthly: details.creditCardMonthlyTotalAmount ?? 0, total: details.creditCardTotalAmount ?? 0 },
+        PIX: {
+          monthly: details.pixMonthlyTotalAmount ?? 0,
+          total: details.installmentCharge ? details.chargeAmount : details.pixTotalAmount ?? 0,
+        },
+        CREDIT_CARD: {
+          monthly: details.creditCardMonthlyTotalAmount ?? 0,
+          total: details.installmentCharge ? details.chargeAmount : details.creditCardTotalAmount ?? 0,
+        },
       },
       productTotals: {
         PIX: details.productPixTotalAmount ?? 0,

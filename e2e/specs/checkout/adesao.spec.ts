@@ -270,7 +270,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
     await page.goto(`/adesao/${TOKEN}`)
 
     await expect(page.getByRole("heading", { name: "Contrate o Corretor Studio" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Seus dados", level: 2 })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Forma de pagamento" })).toBeVisible()
     await expect(page.getByText("Cartão de crédito")).toHaveCount(0)
     await expect(page.getByText("CEP")).toHaveCount(0)
