@@ -73,6 +73,8 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "asaas-due-date-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "asaas-webhook-retry": 60,
   "subscription-overdue-transition": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  // Corte diário das cobranças de adesão vencidas no provider de origem.
+  "adhesion-ledger-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "backoffice-email-import": 60,
   "backoffice-event-notifier": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "cleanup-orphan-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
