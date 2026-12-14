@@ -803,7 +803,7 @@ export function PublicFormRenderer({
                       )}
                     >
                       {priceIndex === 0 ? (
-                        <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+                        <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
                           Melhor opção
                         </span>
                       ) : null}
@@ -872,7 +872,7 @@ export function PublicFormRenderer({
                     )}
                   >
                     {priceIndex === 0 ? (
-                      <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+                      <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
                         Melhor opção
                       </span>
                     ) : null}
@@ -880,15 +880,15 @@ export function PublicFormRenderer({
                     <div className="grid grid-cols-3 gap-2 text-center text-sm">
                       <div>
                         <p className="font-semibold text-primary">R$ {price.novoFmt}</p>
-                        <p className="text-[10px] text-muted-foreground">Mensalidade est.</p>
+                        <p className="text-xs text-muted-foreground">Mensalidade est.</p>
                       </div>
                       <div>
                         <p className="font-semibold text-primary">R$ {price.ecoFmt}</p>
-                        <p className="text-[10px] text-muted-foreground">Economia/mês</p>
+                        <p className="text-xs text-muted-foreground">Economia/mês</p>
                       </div>
                       <div>
                         <p className="font-semibold text-primary">R$ {price.ecoAFmt}</p>
-                        <p className="text-[10px] text-muted-foreground">Economia/ano</p>
+                        <p className="text-xs text-muted-foreground">Economia/ano</p>
                       </div>
                     </div>
                   </div>

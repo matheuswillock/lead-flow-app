@@ -20,6 +20,7 @@ Leia este arquivo somente para páginas, componentes, formulários, estilos ou i
 ## Componentes e estilo
 
 - Pesquise, inspecione e instale o componente shadcn com Bun antes de criar markup próprio.
+- O style do shadcn é `radix-vega` (`components.json`). Registries: `@shadcn`, `@reui` e `@smoothui` seguem o style; `@animate-ui` não. Antes de qualquer `shadcn add`, rode `--dry-run`: dependências do shadcn sobrescrevem `components/ui/*` existentes. Nunca use `--yes` nem `--overwrite`; recuse os overwrites e revise o diff de `app/globals.css`.
 - Formulários usam `FieldGroup` e `Field`; layout usa `gap-*`; dimensões iguais usam `size-*`.
 - Use tokens semânticos, `cn()`, Lucide, `Skeleton`, `Badge`, `Separator` e `sonner`.
 - Não use cores raw, override manual `dark:`, z-index em overlays, dialogs nativos ou `animate-pulse` artesanal.
@@ -37,5 +38,6 @@ Leia este arquivo somente para páginas, componentes, formulários, estilos ou i
 
 - Para toda implementação ou alteração visual, execute a skill `impeccable` como auditoria de design; corrija os problemas relevantes e valide as melhorias sem contrariar `DESIGN.md`, `PRODUCT.md`, acessibilidade ou o roteamento de skills do projeto. A auditoria não autoriza substituir tokens, identidade ou decisões de composição do projeto por recomendações genéricas.
 - Valide também a interface renderizada com `browser-harness`: abra a página em navegador real, confira a composição e os estados/interações afetados, e inspecione os tamanhos de viewport relevantes (incluindo mobile a partir de 360px e desktop quando aplicável). Corrija regressões e repita a inspeção após as mudanças.
+- Rode `bun run governance:check-ui`: ele reprova texto funcional < 11px, `loading.tsx` vazio, estágios do pipeline sem cor própria e alvos de toque < 44px sem `max-lg:*-11`. Dívida legada fica em `legacyExceptions.ui*Allowlist` (só encolhe) e decisão de design pontual leva `ui-check-ignore: motivo` na linha; ele não mede contraste nem composição.
 - Combine a inspeção com `design:check` e a cobertura E2E/responsiva exigida. Essas verificações cobrem aspectos diferentes; nenhuma isoladamente comprova a qualidade visual.
 - Se `impeccable`, o navegador, o ambiente ou os dados necessários não estiverem disponíveis, registre explicitamente o que não foi verificado e não declare garantia ou validação visual completa.

@@ -100,6 +100,12 @@ export function LeadsStatusFilter({
     if (onToggleTransfer) {
       onToggleTransfer(false);
     }
+    if (onToggleNeedsReschedule) {
+      onToggleNeedsReschedule(false);
+    }
+    if (onToggleDraft) {
+      onToggleDraft(false);
+    }
   };
 
   return (

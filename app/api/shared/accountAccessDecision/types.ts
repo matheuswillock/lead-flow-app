@@ -36,6 +36,8 @@ export type AccountAccessRecord = {
   hasPermanentSubscription: boolean
   memberProActive?: boolean
   memberProBlocked?: boolean
+  /** Expiração do Member PRO perdido: a carência de 5 dias conta a partir dela. */
+  memberProAccessExpiresAt?: Date | null
   annualSubscriptionActive?: boolean
   temporaryAccessGranted?: boolean
   temporaryAccessUntil?: Date | null

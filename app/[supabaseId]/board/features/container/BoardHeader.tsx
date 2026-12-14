@@ -11,8 +11,10 @@ import { Label } from "@/components/ui/label";
 import useBoardContext from "../context/BoardHook";
 import type { LeadCardField } from "../context/BoardContext";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
+import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter";
 import { LeadsSingleFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsSingleFilter";
@@ -76,6 +78,9 @@ export default function BoardHeader({
     setOnlyNeedsReschedule,
     onlyTransfer,
     setOnlyTransfer,
+    onlyDraft,
+    setOnlyDraft,
+    draftCount,
     originFilter,
     setOriginFilter,
     statusLabels,
@@ -228,6 +233,7 @@ export default function BoardHeader({
     closerFilter.length > 0 ||
     onlyMeetingsHeld ||
     onlyNeedsReschedule ||
+    onlyDraft ||
     Boolean(originFilter) ||
     onlyTransfer ||
     Boolean(periodStart) ||
@@ -241,6 +247,7 @@ export default function BoardHeader({
     setStatusFilter([]);
     setCloserFilter([]);
     setOnlyMeetingsHeld(false);
+    setOnlyDraft(false);
     setOriginFilter("");
     setOnlyTransfer(false);
     setPeriodStart("");
@@ -252,7 +259,7 @@ export default function BoardHeader({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <ScrollText className="size-6" />
           <div>
@@ -264,17 +271,15 @@ export default function BoardHeader({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {viewModeToggle}
-          {isReadOnlyAccess ? null : (
-            <>
-              <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
-                <Plus className="mr-2 size-4" />
-                Adicionar novo lead
-              </Button>
-              <LeadImportButton onImportComplete={refreshLeads} />
-            </>
-          )}
+          <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+            <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
+              <Plus className="mr-2 size-4" />
+              Adicionar novo lead
+            </Button>
+          </ReadOnlyActionGuard>
+          <LeadImportButton onImportComplete={refreshLeads} />
           <Sheet>
             <TooltipProvider delayDuration={0}>
               <Tooltip>
@@ -344,6 +349,11 @@ export default function BoardHeader({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="h-8 w-37.5 lg:w-62.5"
+          />
+          <DraftsFilterChip
+            active={onlyDraft}
+            count={draftCount}
+            onToggle={setOnlyDraft}
           />
           <LeadsStatusFilter
             statusOptions={statusOptions}

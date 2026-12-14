@@ -8,6 +8,7 @@ import { buildLeadCustomFieldsSchema } from "@/lib/leadCustomFields/schema";
 import type { LeadFormWithCustomFields } from "@/hooks/useForms";
 import { isDraftLead } from "@/lib/lead-status";
 import { normalizeLeadPhoneDigits } from "@/lib/masks";
+import { isPhoneCountryCode } from "@/lib/phone-contact";
 import { resolveActivityAuthor as resolveActivityAuthorFromLib } from "@/lib/lead-activities/resolveActivityAuthor";
 import { DraftLeadIndicator } from "@/app/[supabaseId]/components/DraftLeadIndicator";
 import {
@@ -24,12 +25,12 @@ import { useLeads } from "@/hooks/useLeads";
 import { useLeadDetails } from "@/hooks/useLeadDetails";
 import { CreateLeadRequest } from "@/app/api/v1/leads/DTO/requestToCreateLead";
 import { UpdateLeadRequest } from "@/app/api/v1/leads/DTO/requestToUpdateLead";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/ui/button";
 import { ArrowRightLeft, CheckCircle, ClipboardList, Copy, Mail, MessageCircle, MessageSquare, Phone, Smile, X } from "lucide-react";
 import { TaskFormDialog } from "@/components/task-form-dialog";
-import { CopyIcon } from "@/components/ui/copy";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { FinalizeContractDialog, FinalizeContractData } from "@/app/[supabaseId]/board/features/container/FinalizeContractDialog";
 import {
   ScheduleMeetingDialog,
@@ -115,8 +116,9 @@ import { LeadMergeDialog } from "@/app/[supabaseId]/components/LeadMergeDialog";
 import type { LeadDuplicateCandidateDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { LeadDeleteAction } from "./LeadDeleteAction";
+import { LeadQuotesTab } from "./LeadQuotesTab";
 
-type LeadDialogLeftTab = "dados" | "tags" | "contatos" | "documentos";
+type LeadDialogLeftTab = "dados" | "tags" | "contatos" | "documentos" | "cotacoes";
 
 interface LeadDialogProps {
   open: boolean;
@@ -287,7 +289,7 @@ type LeadOriginBadge = {
 // Em 375px o rótulo "Documentos" não cabe numa das 4 colunas iguais: no celular as abas viram
 // uma faixa rolável (cada uma com a largura do próprio texto); de `sm` em diante voltam à grade.
 const LEAD_LEFT_TAB_CLASS = "flex-1 shrink-0 sm:shrink";
-const LEAD_LEFT_TABLIST_CLASS = "flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-4";
+const LEAD_LEFT_TABLIST_CLASS = "flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-5";
 
 export default function LeadDialog({
   open,
@@ -625,6 +627,7 @@ export default function LeadDialog({
     isMeetingOverdue(currentLead.meetingDate) &&
     currentLead.meetingHeald !== "yes";
   const canReactToActivity =
+    !isReadOnlyAccess &&
     !!user && (isManagerLikeRole(user.role) || activeFunctions.includes("SDR") || activeFunctions.includes("CLOSER"));
   const statusLabel = currentLead
     ? COLUMNS.find((column) => column.key === currentLead.status)?.title || currentLead.status
@@ -958,6 +961,7 @@ export default function LeadDialog({
     } catch (error) {
       console.error("Erro ao copiar ID do lead:", error);
       toast.error("Não foi possível copiar o ID");
+      throw error;
     }
   };
 
@@ -969,6 +973,7 @@ export default function LeadDialog({
     } catch (error) {
       console.error("Erro ao copiar link de compartilhamento:", error);
       toast.error("Não foi possível copiar o link");
+      throw error;
     }
   };
 
@@ -1487,11 +1492,13 @@ export default function LeadDialog({
 
   const transformToCreateRequest = (data: LeadFormWithCustomFields, saveAsDraft: boolean): CreateLeadRequest => {
     const normalizedPhone = normalizeLeadPhoneDigits(data.phone || "");
+    const requestedPhoneCountry = data.phoneCountry || "BR";
 
     return {
       name: data.name,
       email: data.email || undefined,
       phone: normalizedPhone || undefined,
+      phoneCountry: isPhoneCountryCode(requestedPhoneCountry) ? requestedPhoneCountry : "BR",
       meetingDate: undefined,
       meetingTitle: undefined,
       meetingNotes: undefined,
@@ -1887,7 +1894,7 @@ export default function LeadDialog({
         }
       }
     } catch (error) {
-      console.error("Erro na submissao do formulario:", error);
+      console.error("Erro na submissão do formulário:", error);
       const errorMessage = toUserToastMessage(error);
       toast.error(errorMessage, {
         duration: 5000,
@@ -2540,6 +2547,7 @@ export default function LeadDialog({
       form.reset({
         name: currentLead.name || "",
         phone: normalizeLeadPhoneDigits(currentLead.phone || ""),
+        phoneCountry: currentLead.phoneCountry || "BR",
         email: currentLead.email || "",
         cnpj: formatCNPJ(currentLead.cnpj || ""),
         razaoSocial: currentLead.razaoSocial ?? "",
@@ -2573,6 +2581,7 @@ export default function LeadDialog({
       form.reset({
         name: "",
         phone: "",
+        phoneCountry: "BR",
         email: "",
         cnpj: "",
         razaoSocial: "",
@@ -2744,10 +2753,10 @@ export default function LeadDialog({
                       }
                     </DialogDescription>
                     {currentLead && isDraftLead(currentLead) ? (
-                      <div className="mt-3 flex flex-col gap-2 rounded-md bg-muted px-3 py-2">
+                      <div className="mt-3 flex flex-col gap-2 rounded-md border border-border/60 bg-muted/60 px-3 py-2.5">
                         <DraftLeadIndicator />
                         <p className="text-sm text-muted-foreground">
-                          Este lead ainda é um rascunho. Use Salvar para entrar no funil.
+                          Este lead está em rascunho e ainda não aparece no funil. Você pode atualizar os dados como rascunho ou clicar em <span className="font-medium text-foreground">Salvar no funil</span> para ativá-lo.
                         </p>
                       </div>
                     ) : null}
@@ -2756,14 +2765,11 @@ export default function LeadDialog({
                         {currentLead?.leadCode && (
                           <div className="flex items-center gap-2">
                             <span>ID: {currentLead.leadCode}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyLeadCode(currentLead.leadCode)}
-                              className="rounded-md p-1 transition-colors hover:bg-accent/60"
-                              aria-label="Copiar ID do lead"
-                            >
-                              <CopyIcon size={16} />
-                            </button>
+                            <ButtonCopy
+                              size="compact"
+                              label="Copiar ID do lead"
+                              onCopy={() => handleCopyLeadCode(currentLead.leadCode)}
+                            />
                           </div>
                         )}
                         {leadOriginBadge && (
@@ -2929,6 +2935,7 @@ export default function LeadDialog({
                           <TabsTrigger value="tags" className={LEAD_LEFT_TAB_CLASS}>Tags</TabsTrigger>
                           <TabsTrigger value="contatos" className={LEAD_LEFT_TAB_CLASS}>Contatos</TabsTrigger>
                           <TabsTrigger value="documentos" className={LEAD_LEFT_TAB_CLASS}>Documentos</TabsTrigger>
+                          <TabsTrigger value="cotacoes" className={LEAD_LEFT_TAB_CLASS}>Cotações</TabsTrigger>
                         </>
                       ) : null}
                     </TabsList>
@@ -2990,6 +2997,8 @@ export default function LeadDialog({
                         canMarkNoShow={canMarkNoShow}
                         onMarkNoShow={handleNoShow}
                         isEditMode={!!currentLead}
+                        isDraftMode={Boolean(currentLead && isDraftLead(currentLead))}
+                        saveLabel={currentLead && !isDraftLead(currentLead) ? "Salvar alterações" : "Salvar no funil"}
                         currentProfileId={user.id}
                         currentUserIsSdr={isOperatorSdr}
                         currentUserIsCloser={isCloserOperator}
@@ -3055,6 +3064,16 @@ export default function LeadDialog({
                               supabaseId={supabaseId}
                             />
                           </ReadOnlyFieldset>
+                        </TabsContent>
+                        <TabsContent value="cotacoes" className="mt-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+                          {currentLead && activeTeamId ? (
+                            <LeadQuotesTab
+                              leadId={currentLead.id}
+                              teamId={activeTeamId}
+                              supabaseId={supabaseId ?? ""}
+                              enabled={open && !isLeadContentLoading}
+                            />
+                          ) : null}
                         </TabsContent>
                       </>
                     ) : null}
@@ -3595,10 +3614,7 @@ export default function LeadDialog({
               <Label>Link para compartilhar</Label>
               <div className="flex items-center gap-2">
                 <Input value={displayShareUrl} readOnly />
-                <Button type="button" variant="secondary" onClick={handleCopyShareLink} disabled={!displayShareUrl}>
-                  <CopyIcon size={16} />
-                  Copiar
-                </Button>
+                <ButtonCopy label="Copiar link" onCopy={handleCopyShareLink} disabled={!displayShareUrl} />
               </div>
             </div>
           </div>
@@ -3665,19 +3681,14 @@ export default function LeadDialog({
               <Label>Link público</Label>
               <div className="flex items-center gap-2">
                 <Input value={scheduleShareUrl} readOnly />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(scheduleShareUrl).then(() =>
-                      toast.success("Link copiado.")
-                    );
+                <ButtonCopy
+                  label="Copiar link"
+                  onCopy={async () => {
+                    await navigator.clipboard.writeText(scheduleShareUrl);
+                    toast.success("Link copiado.");
                   }}
                   disabled={!scheduleShareUrl}
-                >
-                  <CopyIcon size={16} />
-                  Copiar
-                </Button>
+                />
               </div>
             </div>
           </div>

@@ -7,11 +7,12 @@ import type {
   PerformanceMeetingsHeldResult,
   MeetingHeldRow,
 } from './IPerformanceMeetingsHeldService';
+import { buildMeetingHeldWhere } from './meetingHeld';
 
 function buildLeadWhere(filters: PerformanceMeetingsHeldFilters): Prisma.LeadWhereInput {
   return {
     teamId: filters.teamId,
-    meetingHeald: 'yes',
+    AND: [buildMeetingHeldWhere()],
     meetingDate: { gte: filters.startDate, lte: filters.endDate },
     ...(filters.sdrId ? { assignedTo: filters.sdrId } : {}),
     ...(filters.closerId ? { closerId: filters.closerId } : {}),
@@ -104,7 +105,7 @@ export class PerformanceMeetingsHeldService implements IPerformanceMeetingsHeldS
     const rows = await prisma.lead.findMany({
       where: {
         teamId: filters.teamId,
-        meetingHeald: 'yes',
+        AND: [buildMeetingHeldWhere()],
         meetingDate: { gte: dateRange.start, lte: dateRange.end },
         ...(filters.sdrId ? { assignedTo: filters.sdrId } : {}),
         ...(filters.closerId ? { closerId: filters.closerId } : {}),

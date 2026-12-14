@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, useDeferredValue } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { CampanhasService } from "../services/CampanhasService"
 import type {

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability";
 import { coerceBillingType, normalizeAvailableBillingTypes } from "@/lib/payment-methods/availability-client";
@@ -37,6 +37,8 @@ import { TeamScheduleSettingsProvider } from "./features/teamScheduleSettings/co
 import { TeamScheduleSettingsSection } from "./features/teamScheduleSettings/components/TeamScheduleSettingsSection";
 import type { ManagerTeamTableRow } from "./features/types";
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 type TeamMember = {
   id: string;
@@ -154,6 +156,7 @@ const buildTeamStatusRulesSnapshot = (input: {
 
 export default function TeamsPage() {
   const { user } = useUser();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { teams, activeTeamId, activeRole, activeTeam, setActiveTeamId, refreshTeams, isLoading: teamsLoading, error: teamsError } = useTeamContext();
   const [switchingTeamId, setSwitchingTeamId] = useState<string | null>(null);
   const [settingDefaultTeamId, setSettingDefaultTeamId] = useState<string | null>(null);
@@ -991,6 +994,7 @@ export default function TeamsPage() {
         onRefreshTeams={refreshTeams}
         onOpenCreateTeam={() => setIsCreateTeamOpen(true)}
         canManageTeams={canManageTeams}
+        canPayPending={!!user?.isMaster}
         canManageScheduleSettings={canManageScheduleSettings}
         loading={teamsLoading}
         error={teamsError}
@@ -1129,6 +1133,7 @@ export default function TeamsPage() {
                   {canManageScheduleSettings ? <TabsTrigger value="schedule-settings" className="max-lg:min-h-11">Agendamento</TabsTrigger> : null}
                 </TabsList>
                 <TabsContent value="basic-info" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   <div className="space-y-6">
               <div className="space-y-3">
                 <Label>Nome do time</Label>
@@ -1475,7 +1480,7 @@ export default function TeamsPage() {
                           <div className="space-y-1">
                             <p className="text-sm font-medium">Transferir time</p>
                             <p className="text-xs text-muted-foreground">
-                              O novo master assumira a cobranca e a gestao deste time.
+                              O novo master assumirá a cobrança e a gestão deste time.
                             </p>
                           </div>
                           <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]">
@@ -1516,8 +1521,11 @@ export default function TeamsPage() {
                 </>
               ) : null}
                   </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
-                <TabsContent value="rules" className="mt-4 space-y-6">
+                <TabsContent value="rules" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
+                  <div className="space-y-6">
                   <div className="space-y-3">
                     <div>
                       <h3 className="text-lg font-semibold">Status desabilitados</h3>
@@ -1734,8 +1742,11 @@ export default function TeamsPage() {
                       {rulesSaving ? "Salvando regras..." : "Salvar regras"}
                     </Button>
                   </div>
+                  </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 <TabsContent value="custom-fields" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   {manageTeamId ? (
                     <TeamLeadCustomFieldsSection
                       teamId={manageTeamId}
@@ -1744,12 +1755,15 @@ export default function TeamsPage() {
                       isMaster={user?.isMaster}
                     />
                   ) : null}
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 {canManageScheduleSettings && manageTeamId ? (
                   <TabsContent value="schedule-settings" className="mt-4">
+                    <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                     <TeamScheduleSettingsProvider supabaseId={supabaseId} teamId={manageTeamId}>
                       <TeamScheduleSettingsSection />
                     </TeamScheduleSettingsProvider>
+                    </ReadOnlyFieldset>
                   </TabsContent>
                 ) : null}
               </Tabs>
@@ -1772,13 +1786,13 @@ export default function TeamsPage() {
           <DialogHeader>
             <DialogTitle>
               {confirmAction === "delete"
-                ? "Confirmar delecao do time"
+                ? "Confirmar deleção do time"
                 : "Confirmar transferência do time"}
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "delete"
                 ? "Esta ação é irreversível e remove o time permanentemente."
-                : "Ao transferir, o novo master assumira a cobranca e o gerenciamento do time."}
+                : "Ao transferir, o novo master assumirá a cobrança e o gerenciamento do time."}
             </DialogDescription>
           </DialogHeader>
           {confirmAction === "delete" ? (

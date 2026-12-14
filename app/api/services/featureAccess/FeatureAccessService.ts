@@ -1,4 +1,9 @@
-import type { IFeatureAccessService, ResolveFeatureAccessInput, FeatureAccessResult } from "./IFeatureAccessService"
+import type {
+  IFeatureAccessService,
+  ResolveFeatureAccessInput,
+  FeatureAccessResult,
+  WaitlistFeatureSummary,
+} from "./IFeatureAccessService"
 import { FEATURE_PRODUCT_SLUG_MAP } from "@/lib/features/feature-product-slug-map"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import type {
@@ -15,7 +20,7 @@ import {
   isActiveMemberProAssignment,
   isBlockingMemberProAssignment,
 } from "@/app/api/shared/billing/memberProBillingRules"
-import { resolveBillingGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
+import { resolveBillingGraceUntil, resolveMemberProLossGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
 
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trial"])
 
@@ -216,13 +221,36 @@ export class FeatureAccessService implements IFeatureAccessService {
     // data mais antiga entre perfil e assinatura (resolveEffectiveNextDueDate) — mesma regra que
     // AccountAccessDecisionRepository já aplica antes de decide(); usar qualquer outra combinação
     // aqui faria os dois decisores divergirem sobre quando a conta entrou em atraso.
-    const dynamicGraceUntil = resolveBillingGraceUntil({
-      subscriptionStatus: ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null,
-      subscriptionNextDueDate: resolveEffectiveNextDueDate(
-        ownerProfileSubscription?.subscriptionNextDueDate,
-        ownerProfile?.subscriptionNextDueDate
-      ),
-    })
+    const dueDateGraceUntil = resolveBillingGraceUntil(
+      {
+        subscriptionStatus: ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null,
+        subscriptionNextDueDate: resolveEffectiveNextDueDate(
+          ownerProfileSubscription?.subscriptionNextDueDate,
+          ownerProfile?.subscriptionNextDueDate
+        ),
+      },
+      now
+    )
+    // Perdeu o Member PRO sem assinatura paga em dia: mesma regra do atraso (5 dias e depois só
+    // leitura), a mesma que AccountAccessDecisionService aplica. Nenhum time fica pausado por isso.
+    // Só Member PRO que de fato expirou (um que não começou ou sem data nunca concedeu acesso) e só
+    // sem assinatura suspensa (que vai direto para leitura, mais abaixo) ou cancelada (restrita),
+    // como no decisor da conta.
+    const ownerSubscriptionStatus = ownerProfileSubscription?.subscriptionStatus ?? ownerProfile?.subscriptionStatus ?? null
+    const memberProExpiredAt = memberProExpiresAt ? new Date(memberProExpiresAt) : null
+    const memberProLossGraceUntil =
+      memberProBlocked &&
+      !hasActiveMainSubscription &&
+      memberProExpiredAt !== null &&
+      memberProExpiredAt.getTime() <= now.getTime() &&
+      ownerSubscriptionStatus !== "suspended" &&
+      ownerSubscriptionStatus !== "canceled"
+        ? resolveMemberProLossGraceUntil(memberProExpiredAt, now)
+        : null
+    const dynamicGraceUntil =
+      dueDateGraceUntil && memberProLossGraceUntil
+        ? new Date(Math.max(dueDateGraceUntil.getTime(), memberProLossGraceUntil.getTime()))
+        : (dueDateGraceUntil ?? memberProLossGraceUntil)
     const hasDynamicMemberProCrmGrace = dynamicGraceUntil !== null && dynamicGraceUntil.getTime() > now.getTime()
 
     const memberProGraceOverride =
@@ -238,12 +266,18 @@ export class FeatureAccessService implements IFeatureAccessService {
     // Generaliza o que antes só valia pro caso Member PRO + CRM (memberProGraceOverride, mantido
     // acima intacto — é o fix já validado em produção do PR #1395).
     const isGenericBillingGrace =
-      !memberProBlocked &&
       !hasPermanentAccess &&
       !hasActiveMainSubscription &&
       !memberProActive &&
       dynamicGraceUntil !== null
     const isGenericBillingGraceExpired = isGenericBillingGrace && dynamicGraceUntil!.getTime() <= now.getTime()
+    // Assinatura suspensa: somente leitura direto, sem carência (decisão do dono, 2026-12-01), a mesma
+    // regra de AccountAccessDecisionService. Cancelada e conta banida seguem sem acesso.
+    const isSuspendedReadOnly =
+      ownerSubscriptionStatus === "suspended" &&
+      !hasPermanentAccess &&
+      !hasActiveMainSubscription &&
+      !memberProActive
 
     // Mesmo critério de isAccountSubscriptionActive, sem repetir as queries:
     // ownerProfile + ownerProfileSubscription já foram buscados acima.
@@ -251,16 +285,25 @@ export class FeatureAccessService implements IFeatureAccessService {
       hasPermanentAccess ||
       memberProGraceOverride ||
       isGenericBillingGrace ||
-      (!memberProBlocked && (hasActiveMainSubscription || memberProActive || hasTemporaryBillingGrace))
+      isSuspendedReadOnly ||
+      hasActiveMainSubscription ||
+      (!memberProBlocked && (memberProActive || hasTemporaryBillingGrace))
     if (!accountSubscriptionActive || ownerBanned) {
-      return { slugs: [], betaSlugs: [], betaLabelSlugs: [], userRole: safeUserRole }
+      return {
+        slugs: [],
+        betaSlugs: [],
+        betaLabelSlugs: [],
+        waitlistSlugs: [],
+        waitlistFeatures: [],
+        userRole: safeUserRole,
+      }
     }
 
     // Fora do caso Member PRO + CRM (que já é full access) e só depois que a carência expira,
     // o acesso vira somente leitura: a API recusa mutações (requireWritableAccountAccess/
     // getTeamAccess), este campo só informa o front.
     const accessMode: "full" | "read_only" =
-      isGenericBillingGraceExpired && !memberProGraceOverride ? "read_only" : "full"
+      (isGenericBillingGraceExpired || isSuspendedReadOnly) && !memberProGraceOverride ? "read_only" : "full"
 
     const temporaryBillingGraceIsOnlyAccess =
       hasTemporaryBillingGrace &&
@@ -288,7 +331,7 @@ export class FeatureAccessService implements IFeatureAccessService {
     // que a conta já tinha contratado, e isso vem do produto da própria assinatura do dono —
     // sem isso, "leitura em tudo que já tinha" nunca inclui as features PAID/ADDON reais.
     const keepsOwnerPlanProduct =
-      hasActiveMainSubscription || hasTemporaryBillingGrace || isGenericBillingGrace
+      hasActiveMainSubscription || hasTemporaryBillingGrace || isGenericBillingGrace || isSuspendedReadOnly
     if (keepsOwnerPlanProduct && ownerProfileSubscription?.product) {
       addProductFeatureSlugsToSet(paidProductSlugs, ownerProfileSubscription.product)
     }
@@ -297,6 +340,11 @@ export class FeatureAccessService implements IFeatureAccessService {
     // past_due, sem produto na assinatura ou com o plano CRM vencido. Libera só o CRM, nunca
     // add-ons de outros produtos (email, radar...).
     if (memberProActive && !memberProBlocked) {
+      paidProductSlugs.add("crm")
+    }
+    // Perdeu o Member PRO: na carência e depois dela (somente leitura) o CRM continua visível, que
+    // é o que a concessão dava. Add-ons de outros produtos não voltam.
+    if (memberProBlocked && (isGenericBillingGrace || isSuspendedReadOnly)) {
       paidProductSlugs.add("crm")
     }
 
@@ -364,9 +412,25 @@ export class FeatureAccessService implements IFeatureAccessService {
       return false
     }
 
+    const waitlistFeatures: WaitlistFeatureSummary[] = []
+    const waitlistSlugsSet = new Set<string>()
+    for (const feature of features) {
+      const effectiveFeature = resolveEffectiveFeature(feature.id) ?? feature
+      if (effectiveFeature.waitlistEnabled === true) {
+        waitlistSlugsSet.add(feature.slug)
+        waitlistFeatures.push({
+          slug: feature.slug,
+          name: feature.name,
+          description: feature.description ?? null,
+        })
+      }
+    }
+    const waitlistSlugs = Array.from(waitlistSlugsSet)
+
     const betaSlugs = features
       .filter((feature) => {
         const effectiveFeature = resolveEffectiveFeature(feature.id)
+        if (effectiveFeature?.waitlistEnabled === true) return false
         const isBetaFeature = effectiveFeature?.betaEnabled === true
         if (!isBetaFeature) return false
 
@@ -377,6 +441,10 @@ export class FeatureAccessService implements IFeatureAccessService {
     const resolvedUserPrincipals = principalsForUser(safeUserRole)
 
     for (const feature of features) {
+      if (waitlistSlugsSet.has(feature.slug)) {
+        continue
+      }
+
       if (memberProGraceOverride && feature.slug !== "crm") {
         continue
       }
@@ -459,12 +527,21 @@ export class FeatureAccessService implements IFeatureAccessService {
     const betaLabelSlugs = features
       .filter((feature) => {
         const effectiveFeature = resolveEffectiveFeature(feature.id)
+        if (effectiveFeature?.waitlistEnabled === true) return false
         const isBetaFeature = effectiveFeature?.betaEnabled === true
         return isBetaFeature && allowedSlugs.has(feature.slug)
       })
       .map((feature) => feature.slug)
 
-    return { slugs: Array.from(allowedSlugs), betaSlugs, betaLabelSlugs, userRole: safeUserRole, mode: accessMode }
+    return {
+      slugs: Array.from(allowedSlugs),
+      betaSlugs,
+      betaLabelSlugs,
+      waitlistSlugs,
+      waitlistFeatures,
+      userRole: safeUserRole,
+      mode: accessMode,
+    }
   }
 
   /**

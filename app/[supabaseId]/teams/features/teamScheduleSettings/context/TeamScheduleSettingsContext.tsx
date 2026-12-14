@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { teamScheduleSettingsService } from "../services/TeamScheduleSettingsService";
 import type { TeamMeetingDurationMinutes, TeamScheduleSettings } from "../types";

@@ -1,17 +1,72 @@
+import { readExternalPaymentRecord, type ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import { DEFAULT_TZ, formatIntimezone } from "@/lib/dates"
+import { PAYMENT_PROVIDER_KEYS, type PaymentProviderKey } from "@/lib/payment-provider/types"
+import { resolveAdhesionInstallmentDueDate } from "./installment-due-date"
+
 export type AdhesionInstallmentLedgerEntry = {
   index: number
   amount: number
-  paymentSource: "EXTERNAL" | "ASAAS"
+  /** EXTERNAL: quitada fora da plataforma. PROVIDER: cobrada (ou a cobrar) por um provider. */
+  paymentSource: "EXTERNAL" | "PROVIDER"
   status: "paid" | "pending"
-  asaasPaymentId: string | null
+  /** Provider dono da cobrança emitida para a parcela; null enquanto nada foi emitido. */
+  provider: PaymentProviderKey | null
+  externalId: string | null
   paidAt: string | null
+  /** Só presente quando a parcela foi regularizada pelo backoffice (baixa externa). */
+  externalPayment?: ExternalPaymentRecord
 }
 
 const ADHESION_EXTERNAL_INVOICE_PREFIX = "adhesion-ledger:"
 
+/**
+ * Provider legado dono das cobranças gravadas antes da generalização do ledger (`asaasPaymentId`
+ * e a cobrança principal do checkout antigo). Único ponto que traduz esse dado legado em chave.
+ */
+export const LEGACY_LEDGER_CHARGE_PROVIDER: PaymentProviderKey = PAYMENT_PROVIDER_KEYS.ASAAS
+
 export function hasExternalActivation(ledger: unknown): boolean {
   return readInstallmentLedger(ledger).some(
     (entry) => entry.paymentSource === "EXTERNAL" && entry.status === "paid"
+  )
+}
+
+function isInstallmentDue(adhesionCreatedAt: Date, index: number, now: Date): boolean {
+  return (
+    resolveAdhesionInstallmentDueDate(adhesionCreatedAt, index) <=
+    formatIntimezone(now, "yyyy-MM-dd", DEFAULT_TZ)
+  )
+}
+
+/**
+ * Parcelas pendentes com cobrança emitida cujo vencimento chegou. No vencimento elas deixam o
+ * provider de origem: a cobrança é cancelada e a parcela volta a ser cobrável pelo provider ativo.
+ */
+export function findDueLedgerCharges(
+  ledger: unknown,
+  adhesionCreatedAt: Date,
+  now: Date
+): AdhesionInstallmentLedgerEntry[] {
+  return readInstallmentLedger(ledger).filter(
+    (entry) =>
+      entry.status === "pending" &&
+      entry.externalId !== null &&
+      isInstallmentDue(adhesionCreatedAt, entry.index, now)
+  )
+}
+
+/** Parcelas vencidas, pendentes e sem cobrança viva: as que o checkout interno cobra. */
+export function findDueUnchargedInstallments(
+  ledger: unknown,
+  adhesionCreatedAt: Date,
+  now: Date
+): AdhesionInstallmentLedgerEntry[] {
+  return readInstallmentLedger(ledger).filter(
+    (entry) =>
+      entry.status === "pending" &&
+      entry.paymentSource !== "EXTERNAL" &&
+      entry.externalId === null &&
+      isInstallmentDue(adhesionCreatedAt, entry.index, now)
   )
 }
 
@@ -128,14 +183,44 @@ export function readInstallmentLedger(value: unknown): AdhesionInstallmentLedger
         : fallbackIndex
     const amount = Number(record.amount)
     if (!Number.isFinite(amount)) return []
-    const paymentSource = record.paymentSource === "EXTERNAL" ? "EXTERNAL" : "ASAAS"
+    const paymentSource = record.paymentSource === "EXTERNAL" ? "EXTERNAL" : "PROVIDER"
     const status = record.status === "paid" ? "paid" : "pending"
-    const asaasPaymentId =
-      typeof record.asaasPaymentId === "string" && record.asaasPaymentId.trim()
-        ? record.asaasPaymentId
-        : null
+    const { provider, externalId } = readEntryCharge(record)
     const paidAt =
       typeof record.paidAt === "string" && record.paidAt.trim() ? record.paidAt : null
-    return [{ index, amount, paymentSource, status, asaasPaymentId, paidAt }]
+    const externalPayment = readExternalPaymentRecord(record.externalPayment)
+    return [
+      {
+        index,
+        amount,
+        paymentSource,
+        status,
+        provider,
+        externalId,
+        paidAt,
+        ...(externalPayment ? { externalPayment } : {}),
+      },
+    ]
   })
+}
+
+function readText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null
+}
+
+/**
+ * Entrada nova grava `{ provider, externalId }`. Registro antigo (`asaasPaymentId`) é lido como
+ * cobrança do provider legado, sem reescrever o dado gravado.
+ */
+function readEntryCharge(record: Record<string, unknown>): {
+  provider: PaymentProviderKey | null
+  externalId: string | null
+} {
+  const externalId = readText(record.externalId)
+  if (externalId) {
+    return { provider: (readText(record.provider) as PaymentProviderKey | null), externalId }
+  }
+  const legacyExternalId = readText(record.asaasPaymentId)
+  if (legacyExternalId) return { provider: LEGACY_LEDGER_CHARGE_PROVIDER, externalId: legacyExternalId }
+  return { provider: null, externalId: null }
 }

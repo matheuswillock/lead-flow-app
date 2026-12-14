@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
-import { Copy, ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
-import { toast } from "sonner"
+import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import {
   AlertDialog,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/email/email-template-assets"
 import { isApiRequestError } from "@/lib/http/api-request-error"
 import { createTemplateEditorService } from "../services/TemplateEditorService"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 const assetsService = createTemplateEditorService()
 
@@ -125,6 +127,7 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -163,19 +166,22 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
             disabled={uploading || !activeTeamId}
             onChange={onFileChange}
           />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={uploading || !activeTeamId}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {uploading ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Upload data-icon="inline-start" />
-            )}
-            {uploading ? "Enviando..." : "Enviar imagem"}
-          </Button>
+          <ReadOnlyActionGuard className="w-full">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={uploading || !activeTeamId}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploading ? (
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Upload data-icon="inline-start" />
+              )}
+              {uploading ? "Enviando..." : "Enviar imagem"}
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
 
         {loading ? (
@@ -206,45 +212,43 @@ export function EmailTemplateAssetsPanel({ embedded = false }: { embedded?: bool
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="truncate text-xs font-medium">{asset.fileName}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">{asset.publicUrl}</p>
+                    <p className="truncate text-xs text-muted-foreground">{asset.publicUrl}</p>
                     <div className="flex flex-wrap gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        disabled={isDeleting}
-                        onClick={() => void copyToClipboard(asset.publicUrl, "URL")}
-                      >
-                        <Copy data-icon="inline-start" />
-                        Copiar URL
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        disabled={isDeleting}
-                        onClick={() => void copyToClipboard(buildImgSnippet(asset), "Tag img")}
-                      >
-                        <Copy data-icon="inline-start" />
-                        Copiar &lt;img&gt;
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                        disabled={Boolean(deletingFileId)}
-                        onClick={() => setAssetToDelete(asset)}
-                      >
-                        {isDeleting ? (
-                          <Loader2 data-icon="inline-start" className="animate-spin" />
-                        ) : (
-                          <Trash2 data-icon="inline-start" />
-                        )}
-                        Excluir
-                      </Button>
+                      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                        URL
+                        <ButtonCopy
+                          size="compact"
+                          label="Copiar URL"
+                          disabled={isDeleting}
+                          onCopy={() => copyToClipboard(asset.publicUrl, "URL")}
+                        />
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                        &lt;img&gt;
+                        <ButtonCopy
+                          size="compact"
+                          label="Copiar tag img"
+                          disabled={isDeleting}
+                          onCopy={() => copyToClipboard(buildImgSnippet(asset), "Tag img")}
+                        />
+                      </span>
+                      <ReadOnlyActionGuard>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                          disabled={Boolean(deletingFileId)}
+                          onClick={() => setAssetToDelete(asset)}
+                        >
+                          {isDeleting ? (
+                            <Loader2 data-icon="inline-start" className="animate-spin" />
+                          ) : (
+                            <Trash2 data-icon="inline-start" />
+                          )}
+                          Excluir
+                        </Button>
+                      </ReadOnlyActionGuard>
                     </div>
                   </div>
                 </article>

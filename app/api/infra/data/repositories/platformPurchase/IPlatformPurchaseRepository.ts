@@ -44,6 +44,8 @@ export interface IPlatformPurchaseRepository {
     asaasPaymentId: string,
     account: AsaasAccountId,
   ): Promise<PlatformPurchase | null>
+  /** Compras pagas do perfil; o backoffice filtra as regularizadas por baixa externa (`metadata.externalPayment`). */
+  listPaidByProfileId(profileId: string): Promise<PlatformPurchase[]>
   update(id: string, data: UpdatePlatformPurchaseInput): Promise<PlatformPurchase>
   markPaidOnce(input: {
     id: string

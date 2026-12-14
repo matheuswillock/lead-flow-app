@@ -5,8 +5,10 @@ import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/pl
 import { profileRepository } from "@/app/api/infra/data/repositories/profile/ProfileRepository"
 import { AbacatePayProvider } from "@/app/api/infra/providers/AbacatePayProvider"
 import { PaymentProviderConfig } from "@/lib/payment-provider/config"
+import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import { PaymentProviderRegistry } from "@/lib/payment-provider/registry"
 import { PaymentProviderRouter } from "@/lib/payment-provider/router"
+import { createChargeCancellationResolver, createProviderResolver } from "@/lib/payment-provider/provider-resolver"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import { PaymentProviderPaymentService } from "@/app/api/services/PaymentProviderPayment/PaymentProviderPaymentService"
 import { PaymentProviderPaymentUseCase } from "./PaymentProviderPaymentUseCase"
@@ -172,6 +174,28 @@ export async function createPaymentProviderRouter(
   )
 }
 
+/** Registro de provedores: o resto do sistema só conhece a chave que o roteador escolheu. */
+export const resolvePaymentProvider = createProviderResolver({
+  ABACATE_PAY: (environment, externalAccountContext) => createAbacatePayProvider(environment, externalAccountContext),
+})
+
+/**
+ * Registro de quem encerra uma cobrança já emitida, pela chave e pelo contexto de conta gravados
+ * com ela. Provider sem a capacidade não está aqui: a cobrança dele não é cancelada automaticamente.
+ */
+export const resolveChargeCancellation = createChargeCancellationResolver({
+  ASAAS: (externalAccountContext) => ({
+    // Import tardio: o gateway de migração só carrega quando há uma cobrança legada a encerrar.
+    async closeIssuedCharge(input) {
+      const [{ asaasMigrationGateway }, { createAsaasPaymentProviderForAccount }] = await Promise.all([
+        import("@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"),
+        import("@/app/api/infra/providers/AsaasPaymentProvider"),
+      ])
+      return createAsaasPaymentProviderForAccount(asaasMigrationGateway, externalAccountContext).closeIssuedCharge(input)
+    },
+  }),
+})
+
 async function createUseCase() {
   const environment = resolvePaymentProviderEnvironment()
   const router = await createPaymentProviderRouter(environment)
@@ -183,10 +207,7 @@ async function createUseCase() {
     sessions: paymentProviderSessionRepository,
     identities: paymentProviderIdentityRepository,
     environment,
-    resolveProvider: ({ provider, environment: providerEnvironment, externalAccountContext }) => {
-      if (provider !== "ABACATE_PAY") throw new Error("Provider não suportado nesta fase")
-      return createAbacatePayProvider(providerEnvironment, externalAccountContext)
-    },
+    resolveProvider: resolvePaymentProvider,
   })
   return new PaymentProviderPaymentUseCase(service)
 }
@@ -209,8 +230,23 @@ export async function getPaymentProviderRefundUseCase(): Promise<PaymentProvider
   })
 }
 
+/** Consulta de status de uma tentativa persistida: resolve o provedor pela chave guardada na tentativa. */
+export async function resolvePaymentQueryProvider({
+  provider,
+  environment: providerEnvironment,
+  externalAccountContext,
+}: {
+  readonly provider: string
+  readonly environment: PaymentProviderEnvironment
+  readonly externalAccountContext: string
+}): Promise<PaymentQueryCapability> {
+  if (provider !== "ABACATE_PAY" || providerEnvironment !== resolvePaymentProviderEnvironment()) {
+    throw new Error("Provider não suportado nesta fase")
+  }
+  return createAbacatePayProvider(providerEnvironment, externalAccountContext)
+}
+
 export function getPaymentProviderMaintenanceUseCase(): PaymentProviderMaintenanceUseCase {
-  const environment = resolvePaymentProviderEnvironment()
   const reconciliation = new PaymentProviderReconciliationService({
     sessions: paymentProviderSessionRepository,
     identities: paymentProviderIdentityRepository,
@@ -223,12 +259,7 @@ export function getPaymentProviderMaintenanceUseCase(): PaymentProviderMaintenan
       markPaidOnceForProvider: platformPurchaseRepository.markPaidOnceForProvider.bind(platformPurchaseRepository),
     },
     reconciliation,
-    resolveQueryProvider: ({ provider, environment: providerEnvironment, externalAccountContext }) => {
-      if (provider !== "ABACATE_PAY" || providerEnvironment !== environment) {
-        throw new Error("Provider não suportado nesta fase")
-      }
-      return createAbacatePayProvider(providerEnvironment, externalAccountContext)
-    },
+    resolveQueryProvider: resolvePaymentQueryProvider,
     applyEmailCredits: ({ paymentId, checkoutId, productSlug }) =>
       applyEmailCreditsPaidPurchaseUseCase.apply({
         paymentId,

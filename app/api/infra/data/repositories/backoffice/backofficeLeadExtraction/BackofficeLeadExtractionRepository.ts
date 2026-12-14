@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type { BackofficeLeadExtractionStatus } from "@prisma/client"
 import type {
   ExtractionListItem,
@@ -36,6 +37,7 @@ export class BackofficeLeadExtractionRepository implements IBackofficeLeadExtrac
         tradeName: r.tradeName ?? null,
         email: r.email ?? null,
         phone: r.phone ?? null,
+        ...phoneContactFields(r.phone, "BR"),
         city: r.city ?? null,
         state: r.state ?? null,
         cnae: r.cnae ?? null,

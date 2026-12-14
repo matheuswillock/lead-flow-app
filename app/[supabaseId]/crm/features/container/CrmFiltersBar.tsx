@@ -13,6 +13,7 @@ import { useTeamClosers, useTeamSdrs } from "@/hooks/useTeamMembersByFunction";
 import useCrmContext from "../context/CrmHook";
 import { DEFAULT_CRM_FILTERS, type CrmFiltersState, isCrmFiltersEmpty } from "../context/CrmTypes";
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout";
+import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { LeadsStatusFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsStatusFilter";
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter";
 import { LeadsSingleFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsSingleFilter";
@@ -89,6 +90,8 @@ const normalizeFiltersForComparison = (filters: CrmFiltersState): CrmFiltersStat
     periodEnd: filters.periodEnd || "",
     scheduledPeriodStart: filters.scheduledPeriodStart || "",
     scheduledPeriodEnd: filters.scheduledPeriodEnd || "",
+    updatedPeriodStart: filters.updatedPeriodStart || "",
+    updatedPeriodEnd: filters.updatedPeriodEnd || "",
     onlyMeetingsHeld: filters.onlyMeetingsHeld === true,
     onlyTransfer: originFilter === "transfer",
     originFilter,
@@ -112,7 +115,7 @@ const parseDateKey = (value: string): Date | undefined => {
 };
 
 export function CrmFiltersBar() {
-  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters } =
+  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters, draftCount } =
     useCrmContext();
 
   const params = useParams();
@@ -176,6 +179,26 @@ export function CrmFiltersBar() {
     };
   }, [crmFilters.scheduledPeriodStart, crmFilters.scheduledPeriodEnd]);
 
+  const updatedDateRange = useMemo<DateRange | undefined>(() => {
+    if (!crmFilters.updatedPeriodStart) return undefined;
+    return {
+      from: parseDateKey(crmFilters.updatedPeriodStart),
+      to: parseDateKey(crmFilters.updatedPeriodEnd),
+    };
+  }, [crmFilters.updatedPeriodStart, crmFilters.updatedPeriodEnd]);
+
+  const handleUpdatedDateChange = (range: DateRange | undefined) => {
+    if (!range?.from) {
+      setCrmFilters({ ...crmFilters, updatedPeriodStart: "", updatedPeriodEnd: "" });
+      return;
+    }
+    setCrmFilters({
+      ...crmFilters,
+      updatedPeriodStart: format(range.from, "yyyy-MM-dd"),
+      updatedPeriodEnd: range.to ? format(range.to, "yyyy-MM-dd") : "",
+    });
+  };
+
   const handleCreatedDateChange = (range: DateRange | undefined) => {
     if (!range?.from) {
       setCrmFilters({ ...crmFilters, periodStart: "", periodEnd: "" });
@@ -229,6 +252,11 @@ export function CrmFiltersBar() {
         `Agendamento: ${queryJson.scheduledPeriodStart}${queryJson.scheduledPeriodEnd ? ` até ${queryJson.scheduledPeriodEnd}` : ""}`
       );
     }
+    if (queryJson.updatedPeriodStart) {
+      parts.push(
+        `Última atualização: ${queryJson.updatedPeriodStart}${queryJson.updatedPeriodEnd ? ` até ${queryJson.updatedPeriodEnd}` : ""}`
+      );
+    }
     if (queryJson.onlyMeetingsHeld) parts.push("Reuniões realizadas");
     const originLabel = leadOriginFilterLabel(queryJson.originFilter);
     if (originLabel) parts.push(`Origem: ${originLabel}`);
@@ -253,6 +281,11 @@ export function CrmFiltersBar() {
         onChange={(e) => setCrmFilter("query", e.target.value)}
         className="h-8 w-[150px] lg:w-[250px]"
       />
+      <DraftsFilterChip
+        active={crmFilters.onlyDraft}
+        count={draftCount}
+        onToggle={(value) => setCrmFilter("onlyDraft", value)}
+      />
       <LeadsStatusFilter
         statusOptions={STATUS_OPTIONS}
         selectedStatuses={crmFilters.statusFilter}
@@ -261,8 +294,6 @@ export function CrmFiltersBar() {
         onToggleMeetingHeld={(value) =>
           setCrmFilter("onlyMeetingsHeld", value)
         }
-        draft={crmFilters.onlyDraft}
-        onToggleDraft={(value) => setCrmFilter("onlyDraft", value)}
         needsReschedule={crmFilters.onlyNeedsReschedule}
         onToggleNeedsReschedule={(value) => setCrmFilter("onlyNeedsReschedule", value)}
       />
@@ -299,6 +330,11 @@ export function CrmFiltersBar() {
         title="Data de Criação"
         value={createdDateRange}
         onChange={handleCreatedDateChange}
+      />
+      <LeadsDateFilter
+        title="Última atualização"
+        value={updatedDateRange}
+        onChange={handleUpdatedDateChange}
       />
       <LeadsDateFilter
         title="Data de Agendamento"

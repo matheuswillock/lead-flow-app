@@ -32,6 +32,9 @@ export interface UserData {
   supabaseId: string | null;
   fullName: string | null;
   phone: string | null;
+  phoneCountry: string | null;
+  phoneE164: string | null;
+  whatsappPhoneVerifiedAt: string | null;
   cpfCnpj: string | null;
   postalCode: string | null;
   address: string | null;
@@ -211,6 +214,8 @@ export const UserProvider: React.FC<UserProviderProps> = ({
           body: JSON.stringify({
             email: profileOutput.result.email,
             phone: profileOutput.result.phone,
+            phoneCountry: profileOutput.result.phoneCountry,
+            phoneE164: profileOutput.result.phoneE164,
             cpfCnpj: profileOutput.result.cpfCnpj,
           }),
         });

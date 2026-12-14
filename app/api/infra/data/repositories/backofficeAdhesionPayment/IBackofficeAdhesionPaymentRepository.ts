@@ -10,6 +10,7 @@ export type CreateBackofficeAdhesionPaymentInput = {
   payerEmail: string
   payerTaxId: string
   payerCellphone: string
+  ledgerInstallmentIndexes?: number[]
 }
 
 export interface IBackofficeAdhesionPaymentRepository {

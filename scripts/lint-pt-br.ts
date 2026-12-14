@@ -146,7 +146,72 @@ const PT_BR_CORRECTIONS: Record<string, string> = {
   operacoes: "operações",
   transferencia: "transferência",
   transferencias: "transferências",
+  cotacao: "cotação",
+  cotacoes: "cotações",
+  negociacao: "negociação",
+  negociacoes: "negociações",
+  negocio: "negócio",
+  negocios: "negócios",
+  conversao: "conversão",
+  conversoes: "conversões",
+  calculo: "cálculo",
+  politica: "política",
+  vinculacao: "vinculação",
+  pediatrico: "pediátrico",
+  gestao: "gestão",
+  area: "área",
+  areas: "áreas",
+  niveis: "níveis",
+  delecao: "deleção",
+  remocao: "remoção",
+  cobranca: "cobrança",
+  captacao: "captação",
+  protecao: "proteção",
+  rotacao: "rotação",
+  rotacoes: "rotações",
+  requisicao: "requisição",
+  reconfiguracao: "reconfiguração",
+  automacao: "automação",
+  expiracao: "expiração",
+  integracoes: "integrações",
+  liberacoes: "liberações",
+  situacao: "situação",
+  delegacao: "delegação",
+  delegacoes: "delegações",
+  expansoes: "expansões",
+  validacoes: "validações",
+  observacao: "observação",
+  observacoes: "observações",
+  generico: "genérico",
+  temporario: "temporário",
+  temporarios: "temporários",
+  mantem: "mantém",
+  sera: "será",
+  formulario: "formulário",
+  formularios: "formulários",
+  obrigatorios: "obrigatórios",
+  unicos: "únicos",
+  inicio: "início",
+  botoes: "botões",
+  governanca: "governança",
+  excluido: "excluído",
+  excluidos: "excluídos",
+  apos: "após",
+  conteudo: "conteúdo",
+  saude: "saúde",
+  conheca: "conheça",
+  preferencias: "preferências",
+  privilegio: "privilégio",
+  privilegios: "privilégios",
 };
+
+// Arquivos .ts (fora do alcance de app/components .tsx) que concentram textos
+// exibidos ao usuário. Neles todo literal de string é tratado como texto de
+// interface, inclusive os de uma palavra só (rótulos de estágio, colunas de tabela).
+export const EXTRA_SCAN_FILES = [
+  "lib/lead-status.ts",
+  "app/[supabaseId]/docs/features/services/docsManualData.ts",
+];
 
 // Termos que coincidem com o dicionário acima mas são válidos no contexto do projeto
 // (nomes próprios, marcas, identificadores técnicos exibidos como texto literal).
@@ -159,6 +224,18 @@ const WORD_REGEX = /\p{L}+/gu;
 // self-closing elements (e.g. `<Icon /> ... case "x": ... <Other />`).
 const JSX_TEXT_REGEX = />([^<>{}]+?)<\//g;
 const PHRASE_LITERAL_REGEX = /(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+// Propriedades cujo valor é sempre texto exibido: vale mesmo com uma palavra só
+// (`title: "Calendario"`), que PHRASE_LITERAL_REGEX ignora por não ter espaço.
+const LABEL_PROPERTY_REGEX =
+  /\b(?:title|label|description|placeholder|aria-label|tooltip|heading|subtitle)\s*[:=]\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+// Em arquivos de rótulos, `id: "integracoes"` e afins são identificadores de rota/âncora,
+// nunca texto exibido: trocá-los quebraria links.
+const NON_UI_PROPERTY_BEFORE_REGEX = /\b(?:id|key|slug|type|kind|href|url|value|icon|variant|chapterId)\s*:\s*$/;
+// Grafia "email" × "e-mail" é decisão de estilo, não de acentuação: só vale em texto corrido.
+const STYLE_ONLY_WORDS = new Set(["email"]);
+// Linha (ou a anterior) com este marcador fica fora da checagem — para nomes de campo
+// técnicos exibidos como texto, como a chave `email` do payload de um webhook.
+const IGNORE_LINE_MARKER = "lint-pt-br-ignore";
 const TEMPLATE_INTERPOLATION_REGEX = /\$\{[^{}]*\}/g;
 const MAX_REGION_LENGTH = 200;
 const CODE_LIKE_CHARS_REGEX = /[=()[\];`]/;
@@ -168,7 +245,7 @@ interface TextRegion {
   end: number;
 }
 
-interface Finding {
+export interface Finding {
   filePath: string;
   line: number;
   column: number;
@@ -229,6 +306,7 @@ function isProseLike(group: string): boolean {
     group.length <= MAX_REGION_LENGTH &&
     /\p{L}/u.test(group) &&
     !CODE_LIKE_CHARS_REGEX.test(group) &&
+    !group.includes("@") &&
     !CONSTANT_CASE_IDENTIFIER_REGEX.test(trimmed)
   );
 }
@@ -271,7 +349,7 @@ function pushTemplateStaticRegions(
   }
 }
 
-function findPhraseLiteralRegions(content: string): TextRegion[] {
+function findPhraseLiteralRegions(content: string, includeSingleWord = false): TextRegion[] {
   const regions: TextRegion[] = [];
   for (const match of content.matchAll(PHRASE_LITERAL_REGEX)) {
     const quote = match[1];
@@ -287,8 +365,25 @@ function findPhraseLiteralRegions(content: string): TextRegion[] {
     }
 
     if (!/\s/.test(group)) {
+      const lineStart = content.lastIndexOf("\n", match.index) + 1;
+      const before = content.slice(lineStart, match.index);
+      if (!includeSingleWord || NON_UI_PROPERTY_BEFORE_REGEX.test(before)) {
+        continue;
+      }
+    }
+    regions.push({ start, end: start + group.length });
+  }
+  return regions;
+}
+
+function findLabelPropertyRegions(content: string): TextRegion[] {
+  const regions: TextRegion[] = [];
+  for (const match of content.matchAll(LABEL_PROPERTY_REGEX)) {
+    const group = match[2];
+    if (!group || !isProseLike(group)) {
       continue;
     }
+    const start = match.index + match[0].length - group.length - 1;
     regions.push({ start, end: start + group.length });
   }
   return regions;
@@ -339,24 +434,39 @@ function extractLineSnippet(content: string, lineStarts: number[], line: number)
   return content.slice(start, end).trim();
 }
 
-async function scanFile(filePath: string): Promise<Finding[]> {
-  const content = await fs.readFile(filePath, "utf8");
-  const regions = [
+export function scanContent(
+  relativePath: string,
+  content: string,
+  options: { everyLiteralIsUiText?: boolean } = {},
+): Finding[] {
+  const proseRegions = [
     ...findJsxTextRegions(content),
-    ...findPhraseLiteralRegions(content),
+    ...findPhraseLiteralRegions(content, options.everyLiteralIsUiText),
   ];
-  if (regions.length === 0) {
+  const labelRegions = findLabelPropertyRegions(content);
+  if (proseRegions.length === 0 && labelRegions.length === 0) {
     return [];
   }
 
   const lineStarts = buildLineStarts(content);
   const findings: Finding[] = [];
-  const relativePath = path.relative(ROOT, filePath).split(path.sep).join("/");
 
   for (const match of content.matchAll(WORD_REGEX)) {
     const word = match[0];
     const index = match.index;
-    if (!isWithinRegions(index, regions)) {
+    const inProse = isWithinRegions(index, proseRegions);
+    if (!inProse && !isWithinRegions(index, labelRegions)) {
+      continue;
+    }
+    if (!inProse && STYLE_ONLY_WORDS.has(word.toLowerCase())) {
+      continue;
+    }
+
+    const wordLine = locate(index, lineStarts).line;
+    if (
+      extractLineSnippet(content, lineStarts, wordLine).includes(IGNORE_LINE_MARKER) ||
+      (wordLine > 1 && extractLineSnippet(content, lineStarts, wordLine - 1).includes(IGNORE_LINE_MARKER))
+    ) {
       continue;
     }
 
@@ -401,6 +511,12 @@ async function scanFile(filePath: string): Promise<Finding[]> {
   return findings;
 }
 
+async function scanFile(filePath: string, everyLiteralIsUiText = false): Promise<Finding[]> {
+  const content = await fs.readFile(filePath, "utf8");
+  const relativePath = path.relative(ROOT, filePath).split(path.sep).join("/");
+  return scanContent(relativePath, content, { everyLiteralIsUiText });
+}
+
 async function run(): Promise<void> {
   const files: string[] = [];
   for (const directory of SCAN_DIRECTORIES) {
@@ -410,6 +526,10 @@ async function run(): Promise<void> {
   const allFindings: Finding[] = [];
   for (const filePath of files) {
     allFindings.push(...(await scanFile(filePath)));
+  }
+  for (const relativePath of EXTRA_SCAN_FILES) {
+    files.push(path.join(ROOT, relativePath));
+    allFindings.push(...(await scanFile(path.join(ROOT, relativePath), true)));
   }
 
   if (allFindings.length === 0) {
@@ -431,7 +551,9 @@ async function run(): Promise<void> {
   }
 }
 
-run().catch((error: unknown) => {
-  console.error("[lint:pt-br] Fatal error:", error);
-  process.exit(1);
-});
+if (import.meta.main) {
+  run().catch((error: unknown) => {
+    console.error("[lint:pt-br] Fatal error:", error);
+    process.exit(1);
+  });
+}

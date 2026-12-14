@@ -120,12 +120,10 @@
     ],
     "prismaIncludeAllowlist": [
       "app/api/infra/data/repositories/backoffice/backofficeAdhesion/BackofficeAdhesionRepository.ts",
-      "app/api/infra/data/repositories/backoffice/backofficeFeature/BackofficeFeatureRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeLead/BackofficeLeadRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeProduct/BackofficeProductRepository.ts",
       "app/api/infra/data/repositories/backoffice/backofficeUserSubscription/BackofficeUserSubscriptionRepository.ts",
       "app/api/infra/data/repositories/backoffice/UserRepository/BackofficeUserRepository.ts",
-      "app/api/infra/data/repositories/featureAccess/FeatureAccessRepository.ts",
       "app/api/infra/data/repositories/lead/LeadRepository.ts",
       "app/api/infra/data/repositories/payment/PaymentRepository.ts",
       "app/api/infra/data/repositories/profile/ProfileRepository.ts",
@@ -176,7 +174,6 @@
       "app/set-password",
       "app/terms",
       "app/[supabaseId]/account",
-      "app/[supabaseId]/calendar",
       "app/[supabaseId]/dashboard",
       "app/[supabaseId]/manager-users",
       "app/[supabaseId]/notifications",
@@ -239,8 +236,6 @@
       "app/api/services/support/SupportRequestService.ts",
       "app/api/email/route.ts",
       "app/api/email/send/route.ts",
-      "app/api/v1/backoffice/clients/[id]/route.ts",
-      "app/api/v1/backoffice/clients/route.ts",
       "app/api/v1/backoffice/users/[id]/route.ts",
       "app/api/v1/backoffice/users/route.ts",
       "app/api/v1/billing/summary/route.ts",
@@ -268,7 +263,6 @@
       "app/api/services/resend/EmailOrphanEventService.ts",
       "app/api/services/teamAutomation/executors/CreateNotificationExecutor.ts",
       "app/api/services/teamAutomation/executors/SendEmailExecutor.ts",
-      "app/api/services/teamAutomation/executors/SendWhatsAppMessageExecutor.ts",
       "app/api/services/teamAutomation/TeamAutomationDispatcherService.ts",
       "app/api/lib/cron/cronSlackCallback.ts"
     ],
@@ -277,7 +271,6 @@
       "app/[supabaseId]/radar/features/services/RadarImportService.ts",
       "app/backoffice/(app)/clients/[masterId]/features/emails/services/BackofficeStudioEmailService.ts",
       "app/backoffice/(app)/extracao-leads/features/services/BackofficeLeadExtractionService.ts",
-      "components/forms/leadForm.tsx",
       "components/forms/referral-dialog.tsx",
       "components/support-request-dialog.tsx",
       "components/task-form-dialog.tsx",
@@ -290,8 +283,6 @@
       "hooks/useTeamPresence.ts",
       "hooks/useUserRole.ts",
       "hooks/useWebhookListener.ts",
-      "hooks/useWhatsAppRealtime.ts",
-      "hooks/useWhatsAppUnreadCount.ts",
       "lib/email/backoffice-campaign-unsubscribe-footer.ts",
       "lib/email/backoffice-studio-email-api.ts"
     ],
@@ -326,7 +317,6 @@
       "app/api/services/teamAutomation/TeamAutomationRuleService.ts",
       "app/api/services/teamAutomation/executors/AssignOperatorExecutor.ts",
       "app/api/services/teamAutomation/executors/CreateNotificationExecutor.ts",
-      "app/api/services/teamAutomation/executors/SendWhatsAppMessageExecutor.ts",
       "app/api/useCases/teamAutomations/EvaluateIdleLeadsUseCase.ts",
       "app/api/useCases/leads/LeadTagUseCase.ts",
       "app/api/useCases/leads/LeadContactsUseCase.ts",
@@ -353,9 +343,6 @@
       "app/[supabaseId]/performance/reunioes-realizadas/page.tsx",
       "app/[supabaseId]/pipeline/page.tsx",
       "app/[supabaseId]/teams/page.tsx",
-      "app/[supabaseId]/whatsapp/auto-respostas/page.tsx",
-      "app/[supabaseId]/whatsapp/configuracoes/page.tsx",
-      "app/[supabaseId]/whatsapp/page.tsx",
       "app/adesao/[token]/page.tsx",
       "app/adesao/expirado/page.tsx",
       "app/agendamento/[token]/page.tsx",
@@ -405,7 +392,6 @@
       "app/backoffice/(app)/studio-bot/verificacoes/page.tsx",
       "app/backoffice/(app)/studio-bot/vinculacoes/page.tsx",
       "app/backoffice/(app)/users/page.tsx",
-      "app/backoffice/(app)/whatsapp/page.tsx",
       "app/backoffice/sign-in/page.tsx",
       "app/contrato/[token]/page.tsx",
       "app/cookies/page.tsx",
@@ -420,6 +406,21 @@
       "app/set-password/page.tsx",
       "app/terms/page.tsx"
     ],
+    "uiFontFloorAllowlist": [
+      "app/[supabaseId]/board/features/container/FinalizeContractDialog.tsx",
+      "app/[supabaseId]/carteira/features/components/AddPortfolioClientDialog.tsx",
+      "app/[supabaseId]/carteira/features/components/CarteiraActivityFeed.tsx",
+      "app/[supabaseId]/carteira/features/components/CarteiraDetailModal.tsx",
+      "app/[supabaseId]/components/lead-contacts/LeadContactsTab.tsx",
+      "app/[supabaseId]/components/lead-timeline/TimelineItemShell.tsx",
+      "components/task-card.tsx",
+      "components/task-form-dialog.tsx"
+    ],
+    "uiLoadingNullAllowlist": [],
+    "uiTouchTargetAllowlist": [
+      "components/ui/input.tsx",
+      "components/ui/toggle.tsx"
+    ],
     "responsiveSpecAllowlist": [
       "e2e/specs/backoffice/campanhas-analytics.spec.ts",
       "e2e/specs/backoffice/clients/adhesions.spec.ts",
@@ -432,6 +433,7 @@
   "e2ePageCoverage": {
     "coveredBy": {
       "app/page.tsx": "e2e/specs/public/home.spec.ts",
+      "app/pagamento/[supabaseId]/page.tsx": "e2e/specs/product/billing-grace-payment.spec.ts",
       "app/[supabaseId]/email/campanhas/page.tsx": "e2e/specs/product/email-campanhas.spec.ts",
       "app/[supabaseId]/email/contatos/page.tsx": "e2e/specs/product/email-contatos.spec.ts",
       "app/[supabaseId]/email/configuracoes/page.tsx": "e2e/specs/product/email-configuracoes.spec.ts",
@@ -453,7 +455,9 @@
       "app/checkout-return/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/operator-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/pix-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
-      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts"
+      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts",
+      "app/[supabaseId]/discador/page.tsx": "e2e/specs/product/discador-waitlist.spec.ts",
+      "app/backoffice/(app)/features/lista-de-espera/page.tsx": "e2e/specs/backoffice/features-waitlist.spec.ts"
     }
   }
 }

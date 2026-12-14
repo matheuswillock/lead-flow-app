@@ -25,10 +25,13 @@ function SelfCheckoutContent() {
 }
 
 export function SelfCheckoutContainer() {
+  const { options } = useSelfCheckout()
+
   return (
     <PublicCheckoutShell
       variant="light"
       provider={null}
+      providerBranding={options?.paymentProvider ?? null}
       issuedLabel="Vendido por"
       issuedValue="Corretor Studio"
     >

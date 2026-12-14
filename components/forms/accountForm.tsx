@@ -8,7 +8,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Eye, EyeOff } from "lucide-react";
 import { useState, useEffect } from "react";
 import { updateAccountFormData } from "@/lib/validations/validationForms";
-import { maskPhone, maskCEP, unmask, formatDocumentInput } from "@/lib/masks";
+import { maskCEP, unmask, formatDocumentInput } from "@/lib/masks";
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput";
 
 interface AccountFormProps {
   form: UseFormReturn<updateAccountFormData>;
@@ -21,6 +22,7 @@ interface AccountFormProps {
   showPasswordField?: boolean;
   hasExtraChanges?: boolean;
   extraContent?: React.ReactNode;
+  phoneVerificationSlot?: React.ReactNode;
 }
 
 export function AccountForm({
@@ -34,6 +36,7 @@ export function AccountForm({
   showPasswordField = false,
   hasExtraChanges = false,
   extraContent,
+  phoneVerificationSlot,
 }: AccountFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -47,6 +50,7 @@ export function AccountForm({
       watchedValues.fullName !== initialData.fullName ||
       watchedValues.email !== initialData.email ||
       watchedValues.phone !== initialData.phone ||
+      watchedValues.phoneCountry !== initialData.phoneCountry ||
       watchedValues.cpfCnpj !== initialData.cpfCnpj ||
       watchedValues.postalCode !== initialData.postalCode ||
       watchedValues.address !== initialData.address ||
@@ -119,22 +123,26 @@ export function AccountForm({
               <FormItem className="space-y-2">
                 <FormLabel>Telefone</FormLabel>
                 <FormControl>
-                  <Input
-                    type="tel"
+                  <BrazilianPhoneInput
                     placeholder="(11) 99999-9999"
                     autoComplete="tel"
                     className="h-11"
                     disabled={isLoading || isUpdating}
-                    {...field}
-                    value={maskPhone(field.value)}
-                    onChange={(e) => {
-                      const masked = maskPhone(e.target.value);
-                      const unmasked = unmask(masked);
-                      field.onChange(unmasked);
+                    value={field.value}
+                    country={form.watch("phoneCountry") as import("libphonenumber-js/min").CountryCode}
+                    onCountryChange={(phoneCountry) =>
+                      form.setValue("phoneCountry", phoneCountry, { shouldDirty: true })
+                    }
+                    onChange={field.onChange}
+                    onPhoneContactChange={(contact) => {
+                      if (contact) form.setValue("phoneCountry", contact.phoneCountry, { shouldDirty: true })
                     }}
+                    onBlur={field.onBlur}
+                    name={field.name}
                   />
                 </FormControl>
                 <FormMessage />
+                {phoneVerificationSlot}
               </FormItem>
             )}
           />

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, setSystemTime } from "bun:test"
 import type { SubscriptionStatus } from "@prisma/client"
 import type {
   ActiveFeatureRecord,
@@ -117,10 +117,39 @@ describe("FeatureAccessService.resolveAllowedSlugs — carência genérica (allo
     service.resolveAllowedSlugs({ profileId: PROFILE_ID, managerId: PROFILE_ID, activeTeamId: TEAM_ID })
   const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS)
 
+  // Relógio fixo depois da janela da virada de 30/11: estes testes cobrem a regra normal
+  // (vencimento + 5 dias). A virada tem testes próprios, com o relógio dentro da janela.
+  beforeAll(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
+  afterAll(() => setSystemTime())
+
   beforeEach(() => {
     repository = new FakeFeatureAccessRepository()
     repository.features = ALL_SLUGS.map(makeFeature)
     service = new FeatureAccessService(repository)
+  })
+
+  describe("virada da carência (2026-12-06) e Member PRO perdido", () => {
+    afterEach(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
+
+    it("vencido há meses, em 06/12: acesso completo (modo full) até o fim do dia 09/12", async () => {
+      setSystemTime(new Date("2026-12-06T12:00:00.000Z"))
+      repository.subscriptionDueDate = new Date("2026-10-01T12:00:00.000Z")
+
+      const access = await resolve()
+
+      expect([...access.slugs].sort()).toEqual([...ALL_SLUGS].sort())
+      expect(access.mode).toBe("full")
+    })
+
+    it("à meia-noite do dia 10/12 vira somente leitura, sem perder o que já tinha", async () => {
+      setSystemTime(new Date("2026-12-10T03:00:00.000Z"))
+      repository.subscriptionDueDate = new Date("2026-10-01T12:00:00.000Z")
+
+      const access = await resolve()
+
+      expect([...access.slugs].sort()).toEqual([...ALL_SLUGS].sort())
+      expect(access.mode).toBe("read_only")
+    })
   })
 
   it("dentro do prazo de carência (dias 1 a 5): acesso total a tudo que já tinha, modo full", async () => {
@@ -144,19 +173,23 @@ describe("FeatureAccessService.resolveAllowedSlugs — carência genérica (allo
     expect((await resolve()).mode).toBe("read_only")
   })
 
-  it("sem data de vencimento não há carência nem leitura — continua sem acesso", async () => {
+  it("past_due sem data de vencimento não é pausada: a partir da virada vale a carência e depois somente leitura", async () => {
     repository.subscriptionDueDate = null
     repository.profileDueDate = null
-    expect((await resolve()).slugs).toEqual([])
+
+    expect((await resolve()).mode).toBe("read_only")
   })
 
-  it("só vale para past_due: suspenso e cancelado seguem sem acesso", async () => {
+  it("a carência só vale para past_due: suspenso vai direto para leitura e cancelado segue sem acesso", async () => {
     repository.subscriptionDueDate = daysAgo(10)
 
-    for (const status of ["suspended", "canceled"] as const) {
-      repository.status = status
-      expect((await resolve()).slugs, status).toEqual([])
-    }
+    repository.status = "suspended"
+    const suspended = await resolve()
+    expect(suspended.mode).toBe("read_only")
+    expect([...suspended.slugs].sort()).toEqual([...ALL_SLUGS].sort())
+
+    repository.status = "canceled"
+    expect((await resolve()).slugs).toEqual([])
   })
 
   it("conta o vencimento a partir da data mais antiga entre perfil e assinatura", async () => {

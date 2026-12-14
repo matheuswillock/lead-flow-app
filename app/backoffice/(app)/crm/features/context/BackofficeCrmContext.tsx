@@ -12,7 +12,7 @@ import {
   type SetStateAction,
 } from "react"
 import type { VisibilityState } from "@tanstack/react-table"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 import type { IBackofficeCrmService } from "../services/IBackofficeCrmService"

@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { ArrowRight, Loader2, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
   Dialog,
@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { BrazilianPhoneInput } from '@/components/forms/fields/BrazilianPhoneInput';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
@@ -563,10 +564,10 @@ export function AddPortfolioClientDialog({ open, onOpenChange }: AddPortfolioCli
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="add-phone">Telefone *</Label>
-                    <Input
+                    <BrazilianPhoneInput
                       id="add-phone"
                       value={identity.phone}
-                      onChange={(e) => setIdentity((prev) => ({ ...prev, phone: maskPhone(e.target.value) }))}
+                      onChange={(digits) => setIdentity((prev) => ({ ...prev, phone: maskPhone(digits) }))}
                     />
                     {identity.phone.length > 0 && !identityValidation.hasPhone && (
                       <p className="text-xs text-destructive">Informe um telefone com DDD.</p>

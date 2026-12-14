@@ -102,6 +102,21 @@ async function mockSubscriptionGet(page: import("@playwright/test").Page, subscr
   });
 }
 
+/**
+ * A página de assinatura consulta as opções de upgrade de prazo quando o master está com assinatura
+ * ativa. Sem este mock a chamada iria ao servidor real e dependeria do preço e do vencimento do
+ * seed; aqui a spec só cobre a página, então a resposta é fixa e sem prazo mais longo disponível.
+ */
+async function mockUpgradeOptions(page: import("@playwright/test").Page) {
+  await page.route("**/subscription-management/upgrade**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: outputJson({ currentCycle: "monthly", currentCycleLabel: "Mensal", options: [] }),
+    });
+  });
+}
+
 async function mockInvoices(page: import("@playwright/test").Page, invoices: unknown[]) {
   await page.route("**/subscription-management/invoices**", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: outputJson(invoices) });
@@ -123,10 +138,11 @@ async function mockInvoices(page: import("@playwright/test").Page, invoices: unk
  *    (`examplePublicKey@o0.ingest.sentry.io/0`); o ingest real do Sentry
  *    rejeita esse DSN com 401. Isso acontece em toda página autenticada
  *    sob `next start`, não é específico desta tela.
- * 2. `GET /_vercel/insights/script.js` — `<Analytics />`
- *    (`@vercel/analytics/next`) é renderizado sem condição em
- *    `app/layout.tsx`; o pacote só serve o script real quando hospedado
- *    na Vercel, então fora da plataforma o pedido sempre 404 (e o 404
+ * 2. `GET /_vercel/insights/script.js` e `GET /_vercel/speed-insights/script.js` —
+ *    `<Analytics />` (`@vercel/analytics/next`) e `<SpeedInsights />`
+ *    (`@vercel/speed-insights/next`) são renderizados sem condição em
+ *    `app/layout.tsx`; os pacotes só servem os scripts reais quando hospedados
+ *    na Vercel, então fora da plataforma os pedidos sempre retornam 404 (e o 404
  *    devolve o HTML de fallback do Next, gerando também o aviso de MIME
  *    type ao tentar executar como `<script>`).
  * 3. `GET .../realtime/auth-token` — `components/app-sidebar.tsx` monta
@@ -152,6 +168,8 @@ function isKnownInfraNoise(msg: import("@playwright/test").ConsoleMessage): bool
   if (url.includes("/monitoring")) return true;
   if (url.includes("/_vercel/insights/script.js")) return true;
   if (msg.text().includes("/_vercel/insights/script.js")) return true;
+  if (url.includes("/_vercel/speed-insights/script.js")) return true;
+  if (msg.text().includes("/_vercel/speed-insights/script.js")) return true;
   if (url.endsWith("/realtime/auth-token")) return true;
   return false;
 }
@@ -196,13 +214,14 @@ test.describe("app/[supabaseId]/subscription", () => {
       { supabaseId: E2E_MASTER_SUPABASE_ID, version: WHATS_NEW_VERSION },
     );
     await mockFeatureAccess(page);
+    await mockUpgradeOptions(page);
   });
 
   test.afterAll(async () => {
     await disconnectPrisma();
   });
 
-  test("T-21.19: carrega sem erro, heading visível, hero com produto/ciclo/valor e zero termo CDP", async ({ page }) => {
+  test("T-21.19: carrega sem erro, heading visível, plano atual com produto/ciclo/valor e zero termo CDP", async ({ page }) => {
     await mockSubscriptionGet(page, buildMockSubscription());
     await mockInvoices(page, []);
 
@@ -216,11 +235,12 @@ test.describe("app/[supabaseId]/subscription", () => {
     await expect(page.getByRole("heading", { name: "Assinatura" }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Plano Manager + 2 times extras")).toBeVisible();
 
-    // O valor aparece no hero E no "Total mensal" do card de Cobrança — os
-    // dois são legítimos, então o assert é escopado no hero em vez de um
+    // O valor aparece na seção "Seu plano" E no "Total mensal" da seção de Cobrança — os
+    // dois são legítimos, então o assert é escopado na seção do plano em vez de um
     // `getByText` solto, que viola o strict mode do Playwright. Assertir os
     // dois é melhor que escolher um: eles têm de bater entre si.
-    await expect(page.locator(".text-4xl").filter({ hasText: "R$ 139,60" })).toBeVisible();
+    const planSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Seu plano" }) });
+    await expect(planSection.getByText("R$ 139,60")).toBeVisible();
     await expect(page.getByText("Total mensal").locator("xpath=following-sibling::*[1]")).toHaveText("R$ 139,60");
     await expect(page.getByText(/mensal/i).first()).toBeVisible();
 
@@ -256,6 +276,19 @@ test.describe("app/[supabaseId]/subscription", () => {
 
     await expect(page.getByText("Nenhuma assinatura ativa")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Ir para Minha Conta" })).toBeVisible();
+  });
+
+  test("créditos de e-mail desligados: a página de assinatura não oferece a aba nem a compra", async ({ page }) => {
+    test.skip(EMAIL_CREDITS_PURCHASE_ENABLED, "só vale enquanto a venda de créditos está desligada");
+    await mockSubscriptionGet(page, buildMockSubscription());
+    await mockInvoices(page, []);
+
+    await page.goto(SUBSCRIPTION_PATH, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Plano Manager + 2 times extras")).toBeVisible({ timeout: 30_000 });
+
+    await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Créditos de e-mail" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Comprar" })).toHaveCount(0);
   });
 
   test("T-21.5/DA3: 500 em email/credits/status → botão Comprar ausente e card de erro com retry", async ({ page }) => {
@@ -339,7 +372,7 @@ test.describe("app/[supabaseId]/subscription", () => {
 
     await expect(page.getByText("Pagamento Atrasado")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Regularizar pagamento" }).click();
-    await expect(page).toHaveURL(/\/billing-grace-payment$/);
+    await expect(page).toHaveURL(/\/pagamento\/[^/]+$/);
   });
 
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion (inclui Alert de cancelada)", async ({ page }) => {
@@ -367,5 +400,40 @@ test.describe("app/[supabaseId]/subscription", () => {
     });
     const ratio = contrastRatio(styles.color, styles.backgroundColor);
     expect(ratio, `contraste do Alert de pagamento atrasado: ${ratio}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("fatura: botão Baixar solicita o PDF do Corretor Studio", async ({ page }) => {
+    await mockSubscriptionGet(page, buildMockSubscription());
+    await mockInvoices(page, [
+      {
+        id: "inv-pdf-1",
+        invoiceNumber: "FAT-2026-099",
+        status: "CONFIRMED",
+        value: 139.6,
+        dueDate: "2026-11-05",
+        paymentDate: "2026-11-05",
+        description: "Fatura de Novembro",
+        billingType: "CREDIT_CARD",
+      },
+    ]);
+
+    await page.route("**/subscription-management/invoices/inv-pdf-1/pdf**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        headers: {
+          "content-disposition": 'attachment; filename="fatura-corretor-studio-FAT-2026-099.pdf"',
+        },
+        body: Buffer.from("%PDF-1.7\n"),
+      });
+    });
+
+    await page.goto(SUBSCRIPTION_PATH, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Faturas" }).click();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Baixar" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("fatura-corretor-studio-FAT-2026-099.pdf");
   });
 });

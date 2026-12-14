@@ -18,6 +18,9 @@ export interface ProfileResponseDTO {
   email: string;
   supabaseId: string | null;
   phone: string | null;
+  phoneCountry: string | null;
+  phoneE164: string | null;
+  whatsappPhoneVerifiedAt: string | null;
   fullName: string | null;
   cpfCnpj: string | null;
   postalCode: string | null;
@@ -93,6 +96,13 @@ export function createProfileResponseDTO(profile: any): ProfileResponseDTO {
     email: profile.email,
     supabaseId: profile.supabaseId,
     phone: profile.phone,
+    phoneCountry: profile.phoneCountry ?? null,
+    phoneE164: profile.phoneE164 ?? null,
+    whatsappPhoneVerifiedAt: profile.whatsappPhoneVerifiedAt
+      ? (profile.whatsappPhoneVerifiedAt instanceof Date
+          ? profile.whatsappPhoneVerifiedAt.toISOString()
+          : profile.whatsappPhoneVerifiedAt)
+      : null,
     fullName: profile.fullName,
     cpfCnpj: profile.cpfCnpj ?? null,
     postalCode: profile.postalCode ?? null,

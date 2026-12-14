@@ -83,7 +83,7 @@ export function MeetingsHeldCalendarPanel() {
                   {count > 0 && (
                     <span
                       className={cn(
-                        "text-[9px] font-semibold leading-none",
+                        "text-[11px] font-semibold leading-none",
                         isSelected ? "text-primary-foreground/75" : "text-primary"
                       )}
                     >

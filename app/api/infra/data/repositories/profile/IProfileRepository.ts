@@ -64,6 +64,8 @@ export interface IProfileRepository {
     updates: { 
       fullName?: string; 
       phone?: string; 
+      phoneCountry?: string;
+      whatsappPhoneVerifiedAt?: Date | null;
       email?: string;
       cpfCnpj?: string;
       postalCode?: string;
@@ -81,6 +83,7 @@ export interface IProfileRepository {
     updates: {
       fullName?: string;
       phone?: string;
+      phoneCountry?: string;
       email?: string;
       role?: string;
       functions?: ("SDR" | "CLOSER")[];
@@ -155,6 +158,8 @@ export interface IProfileRepository {
     supabaseId: string;
     fullName: string;
     email: string;
+    /** Ausente só em PendingOperator criado antes de o telefone ser obrigatório. */
+    phone?: string | null;
     role: UserRole;
     functions: ("SDR" | "CLOSER")[];
     managerId: string;

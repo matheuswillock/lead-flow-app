@@ -1,5 +1,5 @@
-import { readAbacatePublicKey } from "@/lib/payment-provider/public-key"
-import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
+import { CARD_PUBLIC_KEY_SOURCES, type CardPublicKeySource } from "@/lib/payment-provider/card-checkout"
+import type { PaymentProviderEnvironment, PaymentProviderKey } from "@/lib/payment-provider/types"
 
 export type BillingType = "PIX" | "CREDIT_CARD"
 export type AvailableBillingTypes = BillingType[]
@@ -18,7 +18,7 @@ export interface CardAvailability {
 
 type Env = Record<string, string | undefined>
 
-/** Lê a flag de cartão que o backoffice grava na config do Abacate. Falha fechada (false). */
+/** Lê a flag de cartão que o backoffice grava na instância que cobra agora. Falha fechada (false). */
 export type CardEnabledReader = (environment: PaymentProviderEnvironment) => Promise<boolean>
 
 const UNAVAILABLE_MESSAGE =
@@ -45,30 +45,45 @@ function build(card: boolean, reason: CardAvailabilityReason): CardAvailability 
   return { card, reason, availableBillingTypes: card ? ["PIX", "CREDIT_CARD"] : ["PIX"] }
 }
 
+/** Provedor que tokeniza o cartão agora e a chave pública que o navegador usa com ele. */
+export type CardCheckoutProvider = {
+  provider: PaymentProviderKey
+  publicKey: string
+}
+
 /**
  * Regra pura de "o cartão pode ser oferecido agora?". Exige as três condições: o kill por
  * ambiente (CARD_PAYMENTS_ENABLED) não estar em "false", o dono ter ligado o cartão no
- * backoffice e a loja ter a chave pública do Abacate. Falha fechada.
+ * backoffice e a instância padrão ter a chave pública de tokenização. Falha fechada.
  */
 export function computeCardAvailability(input: {
   cardEnabled: boolean
+  publicKey: string | null
   env?: Env
 }): CardAvailability {
   const env = input.env ?? process.env
   if (env.CARD_PAYMENTS_ENABLED === "false") return build(false, "DISABLED_BY_FLAG")
   if (!input.cardEnabled) return build(false, "DISABLED_BY_BACKOFFICE")
-  const environment = resolveEnvironment(env)
-  if (!environment || !readAbacatePublicKey(environment, env)) {
-    return build(false, "PROVIDER_WITHOUT_CARD")
-  }
+  if (!resolveEnvironment(env) || !input.publicKey) return build(false, "PROVIDER_WITHOUT_CARD")
   return build(true, "AVAILABLE")
+}
+
+/** Instância que cobra agora: a padrão; sem ela, a primeira ligada e sem kill switch. */
+function pickActiveConfiguration<T extends { isDefault: boolean; enabled: boolean; killSwitch: boolean }>(
+  configurations: readonly T[],
+): T | undefined {
+  return (
+    configurations.find((config) => config.isDefault) ??
+    configurations.find((config) => config.enabled && !config.killSwitch) ??
+    configurations[0]
+  )
 }
 
 const cardEnabledCache = new Map<PaymentProviderEnvironment, { value: boolean; expiresAt: number }>()
 
 /**
- * Leitor padrão: config do ABACATE_PAY no banco, com cache curto; qualquer erro vira "desligado".
- * O repositório é carregado sob demanda para que importar só a regra (ou o erro) não puxe o Prisma.
+ * Leitor padrão: flag de cartão da instância que cobra agora, com cache curto; qualquer erro vira
+ * "desligado". O repositório é carregado sob demanda para que importar só a regra não puxe o Prisma.
  */
 export const readCardEnabledFromConfig: CardEnabledReader = async (environment) => {
   const cached = cardEnabledCache.get(environment)
@@ -77,8 +92,7 @@ export const readCardEnabledFromConfig: CardEnabledReader = async (environment) 
     const { paymentProviderConfigRepository } = await import(
       "@/app/api/infra/data/repositories/paymentProviderConfig/PaymentProviderConfigRepository"
     )
-    const configs = await paymentProviderConfigRepository.list(environment)
-    const value = configs.find((config) => config.provider === "ABACATE_PAY" && config.isDefault)?.cardEnabled === true
+    const value = pickActiveConfiguration(await paymentProviderConfigRepository.list(environment))?.cardEnabled === true
     cardEnabledCache.set(environment, { value, expiresAt: Date.now() + CARD_ENABLED_CACHE_TTL_MS })
     return value
   } catch {
@@ -91,47 +105,72 @@ export function clearCardEnabledCache(): void {
   cardEnabledCache.clear()
 }
 
+export type CardPublicKeyReader = (
+  environment: PaymentProviderEnvironment,
+  env: Env,
+) => Promise<CardCheckoutProvider | null>
+
 /**
- * Fonte única de "o cartão pode ser oferecido agora?". Vale para todos os checkouts, inclusive
- * os que cobram pelo Asaas. O dono liga o cartão no backoffice depois que o Abacate o liberar.
+ * Fonte única de "o cartão pode ser oferecido agora?". Vale para todos os checkouts. O dono liga
+ * o cartão no backoffice quando o provedor padrão o libera.
  */
 export async function resolveCardAvailability(
   env: Env = process.env,
   readCardEnabled: CardEnabledReader = readCardEnabledFromConfig,
-  readPublicKey: (
-    environment: PaymentProviderEnvironment,
-    env: Env,
-  ) => Promise<string | null> = readConfiguredAbacatePublicKeyForEnvironment,
+  readPublicKey: CardPublicKeyReader = readConfiguredCardPublicKey,
 ): Promise<CardAvailability> {
   const environment = resolveEnvironment(env)
   if (!environment) return build(false, "PROVIDER_WITHOUT_CARD")
   if (env.CARD_PAYMENTS_ENABLED === "false") return build(false, "DISABLED_BY_FLAG")
-  const publicKey = await readPublicKey(environment, env)
+  const provider = await readPublicKey(environment, env)
   return computeCardAvailability({
     cardEnabled: await readCardEnabled(environment),
-    env: {
-      ...env,
-      [`ABACATE_PAY_${environment}_PUBLIC_KEY`]: publicKey ?? "",
-      ABACATE_PAY_PUBLIC_KEY: publicKey ?? "",
-    },
+    publicKey: provider?.publicKey ?? null,
+    env,
   })
 }
 
 /**
- * Chave pública do Abacate para o ambiente atual: banco-primeiro (instância padrão), com
- * fallback em env; `null` enquanto a loja não tem o "Checkout próprio" liberado em nenhuma fonte.
+ * Provedor e chave pública da instância que cobra agora, para montar o campo de cartão. Quem chama
+ * confere antes a disponibilidade (`resolveCardAvailability`); `null` quando não há chave.
  */
-export async function resolveConfiguredAbacatePublicKey(env: Env = process.env): Promise<string | null> {
+export async function readCardCheckoutProvider(env: Env = process.env): Promise<CardCheckoutProvider | null> {
   const environment = resolveEnvironment(env)
-  return environment ? readConfiguredAbacatePublicKeyForEnvironment(environment, env) : null
+  return environment ? readConfiguredCardPublicKey(environment, env) : null
 }
 
-export async function readConfiguredAbacatePublicKey(env: Env = process.env): Promise<string | null> {
-  return resolveConfiguredAbacatePublicKey(env)
+/** Chave de tokenização de um provedor específico (o roteador já o escolheu); `null` se for outro. */
+export async function readCardPublicKeyFor(
+  provider: PaymentProviderKey,
+  env: Env = process.env,
+): Promise<string | null> {
+  const environment = resolveEnvironment(env)
+  if (!environment) return null
+  const configured = await readConfiguredCardPublicKey(environment, env)
+  return configured?.provider === provider ? configured.publicKey : null
 }
 
-async function readConfiguredAbacatePublicKeyForEnvironment(environment: PaymentProviderEnvironment, env: Env): Promise<string | null> {
-  const envFallback = () => readAbacatePublicKey(environment, env)
+/** Chave da reserva em env, na ordem do registro; serve quando o banco não responde. */
+function readCardPublicKeyFromEnvironment(
+  environment: PaymentProviderEnvironment,
+  env: Env,
+): CardCheckoutProvider | null {
+  for (const [provider, source] of Object.entries(CARD_PUBLIC_KEY_SOURCES) as [PaymentProviderKey, CardPublicKeySource][]) {
+    const publicKey = source.fromEnvironment(environment, env)
+    if (publicKey) return { provider, publicKey }
+  }
+  return null
+}
+
+/**
+ * Chave pública da instância que cobra agora: banco primeiro (credencial cifrada, depois variável
+ * pública), com reserva em env. `null` quando o provedor dessa instância não tokeniza cartão.
+ */
+async function readConfiguredCardPublicKey(
+  environment: PaymentProviderEnvironment,
+  env: Env,
+): Promise<CardCheckoutProvider | null> {
+  const envFallback = () => readCardPublicKeyFromEnvironment(environment, env)
   let modules: Awaited<ReturnType<typeof loadCredentialModules>>
   try {
     modules = await loadCredentialModules()
@@ -146,15 +185,21 @@ async function readConfiguredAbacatePublicKeyForEnvironment(environment: Payment
     // não é motivo para derrubar o fallback de env — as duas fontes devem seguir valendo.
     return envFallback()
   }
-  const configuration = configurations.find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
+  const configuration = pickActiveConfiguration(configurations)
   if (!configuration) return envFallback()
+  const provider = configuration.provider as PaymentProviderKey
+  const source = CARD_PUBLIC_KEY_SOURCES[provider]
+  if (!source) return null
+  const withProvider = (publicKey: string | null | undefined) =>
+    publicKey?.trim() ? { provider, publicKey: publicKey.trim() } : null
+  const fromEnvironment = () => source.fromEnvironment(environment, env)
   try {
     const stored = await modules.paymentProviderCredentialRepository
       .getEncrypted({
-        provider: "ABACATE_PAY",
+        provider,
         environment,
         externalAccountContext: configuration.externalAccountContext,
-        key: "PUBLIC_KEY",
+        key: source.credentialKey,
       })
       .catch(() => null)
     if (stored) {
@@ -162,23 +207,23 @@ async function readConfiguredAbacatePublicKeyForEnvironment(environment: Payment
         stored: async () => stored,
         fromEnvironment: () => undefined,
       })
-      if (resolved.value?.trim()) return resolved.value.trim()
+      if (resolved.value?.trim()) return withProvider(resolved.value)
     }
   } catch {
     return null
   }
   try {
     const configured = await modules.paymentProviderConfigRepository.readPublicVariable(
-      "ABACATE_PAY",
+      provider,
       environment,
-      `ABACATE_PAY_${environment}_PUBLIC_KEY`,
+      source.publicVariable(environment),
       configuration.externalAccountContext,
     )
-    if (configured?.trim()) return configured.trim()
+    if (configured?.trim()) return withProvider(configured)
   } catch {
-    return envFallback()
+    return withProvider(fromEnvironment())
   }
-  return envFallback()
+  return withProvider(fromEnvironment())
 }
 
 function loadCredentialModules() {

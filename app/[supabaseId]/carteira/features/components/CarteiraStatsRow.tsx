@@ -76,7 +76,7 @@ export function CarteiraStatsRow() {
             ) : (
               <p className="mt-1 text-2xl font-semibold tabular-nums leading-tight">{formatBRL(stats.valor)}</p>
             )}
-            {!isLoading && <p className="mt-auto text-[10px] text-muted-foreground">página atual</p>}
+            {!isLoading && <p className="mt-auto text-xs text-muted-foreground">página atual</p>}
           </CardContent>
         </Card>
 
@@ -101,7 +101,7 @@ export function CarteiraStatsRow() {
             ) : (
               <p className="mt-1 text-2xl font-semibold tabular-nums text-semantic-success">{stats.ativos}</p>
             )}
-            {!isLoading && <p className="mt-auto text-[10px] text-semantic-success">{stats.ativosPct}% do total</p>}
+            {!isLoading && <p className="mt-auto text-xs text-semantic-success">{stats.ativosPct}% do total</p>}
           </CardContent>
         </Card>
 
@@ -126,7 +126,7 @@ export function CarteiraStatsRow() {
             ) : (
               <p className="mt-1 text-2xl font-semibold tabular-nums text-semantic-warning">{stats.vencendo}</p>
             )}
-            {!isLoading && <p className="mt-auto text-[10px] text-semantic-warning">requerem atenção</p>}
+            {!isLoading && <p className="mt-auto text-xs text-semantic-warning">requerem atenção</p>}
           </CardContent>
         </Card>
       </div>

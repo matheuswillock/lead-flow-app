@@ -89,7 +89,7 @@ const PRODUCTS = [
   {
     featureSlugs: ["whatsapp"],
     name: "WhatsApp",
-    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via Evolution API.",
+    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via D-API.",
     type: BackofficeProductType.ADDON,
     billingMode: BackofficeProductBillingMode.RECURRING,
     priceMonthly: 39.9,
@@ -120,7 +120,7 @@ const PRODUCTS = [
 const FEATURES_WITHOUT_PARENT_INHERITANCE = new Set([
   "crm-lead-transfers",
   "email-settings",
-  "whatsapp-auto-responses",
+  "discador",
 ])
 
 function resolveInheritParentSettings(slug: string, parentSlug?: string): boolean {
@@ -136,16 +136,20 @@ function resolveBilledSeparately(parentSlug?: string, inheritParentSettings?: bo
 const FEATURES: Array<{
   slug: string
   name: string
+  description?: string | null
   accessMode: BackofficeFeatureAccessMode
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled: boolean
+  waitlistEnabled?: boolean
   inheritParentSettings: boolean
+  isActive?: boolean
   sortOrder: number
   parentSlug?: string
   productSlug: string | null
 }> = [
   // ── CRM guarda-chuva ──────────────────────────────────────────────────────
   { slug: "crm", name: "CRM", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 10, productSlug: "crm" },
+  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, waitlistEnabled: true, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-dashboard",        name: "Dashboard",          accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 20, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-lead-transfers",   name: "Transferências",     accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 35, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-calendar",         name: "Calendário",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 40, parentSlug: "crm", productSlug: "crm" },
@@ -155,7 +159,7 @@ const FEATURES: Array<{
   { slug: "crm-time-manage-teams",name: "Gerenciar Times",    accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 80, parentSlug: "crm", productSlug: "extra-team" },
   { slug: "crm-time-manage-users",name: "Gerenciar Usuários", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 90, parentSlug: "crm", productSlug: "extra-user" },
   { slug: "crm-wallet",           name: "Carteira",           accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 95, parentSlug: "crm", productSlug: "crm" },
-  { slug: "crm-automations",      name: "Automações",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 96, parentSlug: "crm", productSlug: "crm" },
+  { slug: "crm-automations",      name: "Automações",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, isActive: false, sortOrder: 96, parentSlug: "crm", productSlug: "crm" },
 
   // ── Email guarda-chuva ────────────────────────────────────────────────────
   { slug: "email",               name: "Email",     accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 100, productSlug: "email" },
@@ -169,7 +173,6 @@ const FEATURES: Array<{
 
   // ── WhatsApp guarda-chuva ─────────────────────────────────────────────────
   { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
-  { slug: "whatsapp-auto-responses", name: "Auto-respostas",         accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 172, parentSlug: "whatsapp", productSlug: "whatsapp" },
   { slug: "whatsapp-settings",       name: "Configurações WhatsApp", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 175, parentSlug: "whatsapp", productSlug: "whatsapp" },
 
   // ── Radar guarda-chuva ────────────────────────────────────────────────────
@@ -210,6 +213,7 @@ const FEATURES: Array<{
   // contas, sem beta e sem depender de Radar/billing — achado de produção
   // (12/11), owner pediu acesso incondicional.
   { slug: "lead-form", name: "Formulário de Captação de Leads", accessMode: BackofficeFeatureAccessMode.PUBLIC, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 203, parentSlug: "integration", productSlug: null },
+  { slug: "studio-mcp", name: "Corretor Studio MCP", accessMode: BackofficeFeatureAccessMode.PUBLIC, defaultAccessLevel: BackofficeFeatureAccessLevel.NONE, betaEnabled: true, inheritParentSettings: false, sortOrder: 204, parentSlug: "integration", productSlug: null },
 
   // ── Pixel (filha do Radar) ─────────────────────────────────────────────────
   { slug: "pixel", name: "Pixel", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 181, parentSlug: "radar", productSlug: "radar" },
@@ -303,6 +307,10 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
     { principal: "OPERATOR", accessLevel: "FULL" },
     { principal: "SDR", accessLevel: "FULL" },
     { principal: "CLOSER", accessLevel: "FULL" },
+  ]),
+  discador: completeRuleSet([
+    { principal: "MASTER", accessLevel: "FULL" },
+    { principal: "MANAGER", accessLevel: "FULL" },
   ]),
   "crm-dashboard": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
@@ -418,10 +426,6 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
     { principal: "MASTER",  accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
   ]),
-  "whatsapp-auto-responses": completeRuleSet([
-    { principal: "MASTER",  accessLevel: "FULL" },
-    { principal: "MANAGER", accessLevel: "FULL" },
-  ]),
   radar: completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
@@ -460,6 +464,11 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
   "api-catalog": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
+  ]),
+  "studio-mcp": completeRuleSet([
+    { principal: "MASTER", accessLevel: "FULL" },
+    { principal: "MANAGER", accessLevel: "FULL" },
+    { principal: "OPERATOR", accessLevel: "FULL" },
   ]),
   "lead-form": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
@@ -522,33 +531,39 @@ async function main() {
   // 2. Upsert features without parentId first (resolve parents in second pass)
   for (const feature of FEATURES) {
     const inheritParentSettings = feature.inheritParentSettings
-    const betaEnabled = inheritParentSettings ? false : feature.betaEnabled
+    const waitlistEnabled = inheritParentSettings ? false : (feature.waitlistEnabled ?? false)
+    const betaEnabled = inheritParentSettings || waitlistEnabled ? false : feature.betaEnabled
     const billedSeparately = resolveBilledSeparately(feature.parentSlug, inheritParentSettings)
+    const isActive = feature.isActive ?? true
 
     await prisma.backofficeFeature.upsert({
       where: { slug: feature.slug },
       create: {
         slug: feature.slug,
         name: feature.name,
+        description: feature.description ?? null,
         accessMode: feature.accessMode,
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
+        waitlistEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,
         productSlug: feature.productSlug,
-        isActive: true,
+        isActive,
       },
       update: {
         name: feature.name,
+        ...(feature.description !== undefined ? { description: feature.description } : {}),
         accessMode: feature.accessMode,
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
+        waitlistEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,
         productSlug: feature.productSlug,
-        isActive: true,
+        isActive,
       },
     })
     console.info(`[seed:backoffice-products] Feature pronta: ${feature.slug}`)
@@ -844,6 +859,63 @@ async function main() {
     },
   })
   console.info("[seed:backoffice-products] Precificação CRM - RADAR - GERENCIADO pronta")
+
+  // 10. Corretor Studio - On (trimestral, R$ 6.000: PIX à vista ou cartão em até 3x; só via backoffice)
+  const studioOnData = {
+    featureSlugs: ["crm"],
+    name: "Corretor Studio - On",
+    description:
+      "Plano trimestral — R$ 6.000 no PIX à vista ou no cartão em até 3x iguais; libera o CRM. Vendido apenas por adesão criada no backoffice.",
+    type: BackofficeProductType.PLAN,
+    billingMode: BackofficeProductBillingMode.RECURRING,
+    priceMonthly: null as number | null,
+    priceQuarterly: 2000,
+    priceQuadrimester: null as number | null,
+    priceSemiannual: null as number | null,
+    priceAnnual: null as number | null,
+    priceLifetime: null as number | null,
+    isActive: true,
+    isDefault: false,
+    backofficeOnly: true,
+  }
+  let studioOnProduct = await prisma.backofficeProduct.findFirst({
+    where: { name: "Corretor Studio - On" },
+  })
+  if (studioOnProduct) {
+    studioOnProduct = await prisma.backofficeProduct.update({
+      where: { id: studioOnProduct.id },
+      data: studioOnData,
+    })
+  } else {
+    studioOnProduct = await prisma.backofficeProduct.create({ data: studioOnData })
+  }
+  for (const method of [BackofficePaymentMethod.PIX, BackofficePaymentMethod.CREDIT_CARD]) {
+    const isCard = method === BackofficePaymentMethod.CREDIT_CARD
+    const rule = {
+      price: 2000, // valor mensal × 3 meses = R$ 6.000
+      canInstallment: isCard,
+      maxInstallments: isCard ? 3 : 1,
+      installmentSplitMode: "EQUAL" as const,
+      installmentSchedule: [],
+    }
+    await prisma.backofficeProductPaymentRule.upsert({
+      where: {
+        productId_paymentMethod_billingCycle: {
+          productId: studioOnProduct.id,
+          paymentMethod: method,
+          billingCycle: BackofficeAdhesionBillingCycle.quarterly,
+        },
+      },
+      create: {
+        productId: studioOnProduct.id,
+        paymentMethod: method,
+        billingCycle: BackofficeAdhesionBillingCycle.quarterly,
+        ...rule,
+      },
+      update: rule,
+    })
+  }
+  console.info("[seed:backoffice-products] Precificação Corretor Studio - On pronta")
 
   console.info("[seed:backoffice-products] Concluído.")
 }

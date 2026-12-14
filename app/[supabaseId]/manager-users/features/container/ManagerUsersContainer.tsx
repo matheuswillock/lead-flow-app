@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 
 import { useManagerUsers } from "../context/useManagerUsers";
@@ -23,6 +23,7 @@ import type { ManagerUserTableRow } from "../types";
 import { createColumns, MANAGER_USERS_HIDDEN_COLUMNS } from "./ManagerUsersColumns";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { notifyManagerUsersError } from "../utils/managerUsersErrors";
 import { isManagerLikeRole } from "@/lib/roles";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -52,7 +53,8 @@ export function ManagerUsersContainer({
   const canCreateUser = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
   // Editar, remover e reenviar acesso seguem a mesma regra de criar: master ou manager com delegação.
   const canDeleteUser = canCreateUser;
-  const canManagePendingPayments = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
+  // Só o master paga o usuário pendente; o gerente que o criou recebe a confirmação de que o link foi ao master.
+  const canManagePendingPayments = resolvedIsMaster;
   const { hasAvailableUserSlot } = useBillingSlots(supabaseId, resolvedIsMaster);
   const [isDeletePendingDialogOpen, setIsDeletePendingDialogOpen] = useState(false);
   // Usuário aberto no painel lateral (clique na linha).
@@ -308,14 +310,16 @@ export function ManagerUsersContainer({
             </div>
 
             {canCreateUser && (
-              <Button 
-                  onClick={openCreateModal} 
-                  className="gap-2 text-base cursor-pointer font-medium" 
-                  variant="outline"
-              >
-                  <UserRoundPlusIcon />
-                  Adicionar Usuário
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button 
+                    onClick={openCreateModal} 
+                    className="gap-2 text-base cursor-pointer font-medium" 
+                    variant="outline"
+                >
+                    <UserRoundPlusIcon />
+                    Adicionar Usuário
+                </Button>
+              </ReadOnlyActionGuard>
             )}
         </div>
 

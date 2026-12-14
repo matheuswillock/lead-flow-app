@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { 
   ManagerUser, 
   ManagerUsersState, 
@@ -199,6 +199,7 @@ export function useManagerUsers({
         body: JSON.stringify({
           name: userData.name,
           email: userData.email,
+          phone: userData.phone,
           role: userData.role || 'operator',
           functions: userData.functions,
           billingType: (userData as any).billingType,
@@ -207,6 +208,7 @@ export function useManagerUsers({
           canManageAccountTeams: userData.canManageAccountTeams,
           canTransferAccountLeads: userData.canTransferAccountLeads,
           canViewAllTeams: userData.canViewAllTeams,
+          canManageTeamWhatsApp: userData.canManageTeamWhatsApp,
         }),
       });
 

@@ -6,7 +6,19 @@ import { API_CLIENT_BASE } from "@/lib/route-map";
 const ENDPOINT = `${API_CLIENT_BASE}/observability/client-events`;
 let installed = false;
 
+function isNextControlFlowError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const digest = (error as Error & { digest?: unknown }).digest;
+  return (
+    error.message === "NEXT_REDIRECT" ||
+    error.message === "NEXT_NOT_FOUND" ||
+    (typeof digest === "string" &&
+      (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_NOT_FOUND")))
+  );
+}
+
 function report(level: "warn" | "error", error: unknown): void {
+  if (isNextControlFlowError(error)) return;
   const event = parseClientEvent({
     level,
     message: error instanceof Error ? error.message : String(error),

@@ -163,4 +163,53 @@ test.describe("app/[supabaseId]/email/contatos", () => {
       await prisma.emailContactList.delete({ where: { id: listId } }).catch(() => {})
     }
   })
+
+  test("clicar em + Nova Lista abre o modal e cria uma nova lista", async ({ page }) => {
+    const profile = await findE2eMasterProfile()
+    if (!profile?.activeTeamId) {
+      throw new Error("Seed E2E sem time ativo")
+    }
+
+    const prisma = getPrisma()
+    const listName = `E2E Nova Lista ${randomUUID().slice(0, 8)}`
+    let createdListId: string | null = null
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/contatos`, {
+        waitUntil: "domcontentloaded",
+      })
+
+      const newListButton = page.getByRole("button", { name: /\+\s*Nova Lista/i })
+      await expect(newListButton).toBeVisible({ timeout: 30_000 })
+      await newListButton.click()
+
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible({ timeout: 10_000 })
+      await expect(dialog.getByRole("heading", { name: "Nova Lista de Contatos" })).toBeVisible()
+
+      await dialog.getByLabel(/Nome/i).fill(listName)
+      await dialog.getByRole("button", { name: "Criar Lista" }).click()
+
+      await expect(dialog).toHaveCount(0, { timeout: 15_000 })
+      await expect(page.getByRole("button", { name: new RegExp(listName) }).first()).toBeVisible({
+        timeout: 15_000,
+      })
+
+      const created = await prisma.emailContactList.findFirst({
+        where: { teamId: profile.activeTeamId, name: listName },
+        select: { id: true },
+      })
+      expect(created).not.toBeNull()
+      createdListId = created?.id ?? null
+    } finally {
+      if (createdListId) {
+        await prisma.emailContactList.delete({ where: { id: createdListId } }).catch(() => {})
+      } else {
+        await prisma.emailContactList
+          .deleteMany({ where: { teamId: profile.activeTeamId, name: listName } })
+          .catch(() => {})
+      }
+    }
+  })
 })

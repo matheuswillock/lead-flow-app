@@ -50,6 +50,7 @@ export function useUpdateAccountForm(): UseFormReturn<updateAccountFormData> {
       fullName: "",
       email: "",
       phone: "",
+      phoneCountry: "BR",
       cpfCnpj: "",
       postalCode: "",
       address: "",
@@ -97,6 +98,7 @@ export function useLeadForm(customFieldDefinitions: LeadCustomFieldDefinitionDTO
     defaultValues: {
       name: "",
       phone: "",
+      phoneCountry: "BR",
       email: "",
       cnpj: "",
       razaoSocial: "",

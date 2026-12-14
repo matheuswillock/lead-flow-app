@@ -1,7 +1,6 @@
 "use client";
 
-import { Copy } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -22,7 +21,7 @@ type Props = {
   idPrefix?: string;
   webhookUrl?: string | null;
   tokenPreview?: string | null;
-  onCopyUrl?: (value: string) => void;
+  onCopyUrl?: (value: string) => Promise<void> | void;
   showUrl?: boolean;
 };
 
@@ -52,9 +51,7 @@ export function WebhookInboundConfigFields({
           <div className="flex gap-2">
             <Input id={`${idPrefix}-url`} readOnly value={webhookUrl} />
             {onCopyUrl ? (
-              <Button type="button" variant="outline" size="icon" onClick={() => onCopyUrl(webhookUrl)}>
-                <Copy />
-              </Button>
+              <ButtonCopy label="Copiar URL do webhook" onCopy={() => onCopyUrl(webhookUrl)} />
             ) : null}
           </div>
           {tokenPreview ? (

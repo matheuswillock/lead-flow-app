@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import useBoardContext from "../context/BoardHook";
 import { Lead } from "../context/BoardTypes";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { useParams } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";

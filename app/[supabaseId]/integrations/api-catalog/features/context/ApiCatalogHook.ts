@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { apiResourcesService } from "../services/ApiResourcesService";

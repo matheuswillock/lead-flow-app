@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test"
+import { afterAll, beforeAll, describe, expect, it, mock, setSystemTime } from "bun:test"
 
 mock.module("server-only", () => ({}))
 
@@ -40,6 +40,10 @@ describe("resolveBackofficeHasAccess", () => {
 })
 
 describe("resolveBackofficeAccessMode", () => {
+  // Relógio fixo depois da janela da virada de 30/11 (D30): estes testes cobrem a regra normal.
+  beforeAll(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
+  afterAll(() => setSystemTime())
+
   const DAY_MS = 24 * 60 * 60 * 1000
   const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS)
   const base = {
@@ -91,7 +95,19 @@ describe("resolveBackofficeAccessMode", () => {
     ).toBe("read_only")
   })
 
-  it("sem data de vencimento ou banido/bloqueado → none", () => {
+  it("suspensa → read_only (sem carência); cancelada e banida → none (decisão de 01/12)", () => {
+    const common = {
+      ...base,
+      subscriptionNextDueDate: daysAgo(2),
+      profileSubscriptionNextDueDate: null,
+    }
+
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended" })).toBe("read_only")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "canceled" })).toBe("none")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended", isBanned: true })).toBe("none")
+  })
+
+  it("past_due sem data de vencimento não é 'sem acesso' (D30): depois da virada fica em leitura; banido/bloqueado → none", () => {
     expect(
       resolveBackofficeAccessMode({
         ...base,
@@ -99,7 +115,7 @@ describe("resolveBackofficeAccessMode", () => {
         subscriptionNextDueDate: null,
         profileSubscriptionNextDueDate: null,
       })
-    ).toBe("none")
+    ).toBe("read_only")
     expect(
       resolveBackofficeAccessMode({
         ...base,

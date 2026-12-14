@@ -2,9 +2,13 @@ import { describe, expect, it } from "bun:test"
 import type { SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
 import {
   addMonths,
+  applyMonthlyPixOffer,
+  MONTHLY_PIX_OFFER_PRICE,
+  quoteRenewal,
   quoteRenewalCycle,
   resolveActiveTeamAfterRevoke,
   resolveRenewedPeriod,
+  resolveRevokedTeamIds,
   resolveRevokedUserIds,
   type RenewalAccount,
 } from "./renewalQuote"
@@ -41,7 +45,10 @@ function account(overrides: Partial<RenewalAccount> = {}): RenewalAccount {
       { id: "u-ana", name: "Ana Souza", email: "ana@corretora.com.br", role: "operator" },
       { id: "u-caio", name: "Caio Lima", email: "caio@corretora.com.br", role: "manager" },
     ],
-    teams: [{ name: "Corretora Exemplo" }, { name: "Time Saúde" }],
+    teams: [
+      { id: "t-1", name: "Corretora Exemplo" },
+      { id: "t-2", name: "Time Saúde" },
+    ],
     hasManualUnlimitedUsers: false,
     currentCycle: "monthly",
     currentDueDate: new Date("2026-11-01T03:00:00.000Z"),
@@ -54,7 +61,7 @@ describe("quoteRenewalCycle", () => {
     const quote = quoteRenewalCycle(monthly, account(), NOW)
 
     expect(quote.billedUsers.map((user) => user.email)).toEqual(["ana@corretora.com.br", "caio@corretora.com.br"])
-    expect(quote.billedTeams).toEqual([{ name: "Time Saúde" }])
+    expect(quote.billedTeams).toEqual([{ id: "t-2", name: "Time Saúde" }])
     expect(quote.extraUsersTotal).toBe(39.8)
     expect(quote.extraTeamsTotal).toBe(29.9)
     expect(quote.pixTotal).toBe(129.6)
@@ -178,5 +185,105 @@ describe("resolveRenewedPeriod", () => {
 describe("addMonths", () => {
   it("preserva o fim do mês", () => {
     expect(addMonths(new Date("2026-01-31T03:00:00.000Z"), 1).toISOString()).toBe("2026-02-28T03:00:00.000Z")
+  })
+})
+
+describe("reavaliação de times na renovação", () => {
+  it("reduz o custo quando o master tinha 2 times e mantém apenas 1", () => {
+    const quote = quoteRenewalCycle(monthly, account(), NOW, undefined, { keptTeamIds: ["t-1"] })
+
+    expect(quote.accountTeams).toHaveLength(2)
+    expect(quote.billedTeams).toEqual([])
+    expect(quote.extraTeamsTotal).toBe(0)
+    expect(quote.pixTotal).toBe(99.7)
+    expect(resolveRevokedTeamIds(account(), ["t-1"])).toEqual(["t-2"])
+  })
+
+  it("permite adicionar mais de 1 novo time e cobra os adicionais além do incluído", () => {
+    const quote = quoteRenewalCycle(
+      monthly,
+      account({ teams: [{ id: "t-1", name: "Corretora Exemplo" }] }),
+      NOW,
+      undefined,
+      { keptTeamIds: ["t-1"], addedTeamNames: ["Time Sul", "Time Norte"] },
+    )
+
+    expect(quote.billedTeams).toEqual([{ name: "Time Sul" }, { name: "Time Norte" }])
+    expect(quote.extraTeamsTotal).toBe(59.8)
+    expect(quote.pixTotal).toBe(159.5)
+  })
+})
+
+describe("adição de usuários na renovação", () => {
+  it("cobra novos usuários em planos não anuais e ignora cobrança extra no anual (ilimitado)", () => {
+    const base = account({ teams: [{ id: "t-1", name: "Corretora Exemplo" }], extraUsers: [] })
+    const addedUsers = [
+      { name: "Pedro Novo", email: "pedro@corretora.com.br", role: "operator" as const },
+      { name: "Julia Nova", email: "julia@corretora.com.br", role: "manager" as const },
+    ]
+
+    const monthlyQuote = quoteRenewalCycle(monthly, base, NOW, undefined, { addedUsers })
+    expect(monthlyQuote.billedUsers).toHaveLength(2)
+    expect(monthlyQuote.extraUsersTotal).toBe(39.8)
+    expect(monthlyQuote.pixTotal).toBe(99.7)
+
+    const annualQuote = quoteRenewalCycle(annual, base, NOW, undefined, { addedUsers })
+    expect(annualQuote.unlimitedUsers).toBe(true)
+    expect(annualQuote.billedUsers).toEqual([])
+    expect(annualQuote.extraUsersTotal).toBe(0)
+    expect(annualQuote.pixTotal).toBe(599)
+  })
+})
+
+describe("oferta mensal de R$ 69,90 no PIX (hasMonthlyPixOffer)", () => {
+  const quarterly: SelfCheckoutCycleOption = {
+    cycle: "quarterly",
+    label: "Trimestral",
+    months: 3,
+    pixTotal: 274.2,
+    monthlyEquivalent: 91.4,
+    creditCardTotal: 289.2,
+    maxInstallments: 3,
+    extraUserMonthlyPrice: 19.9,
+    extraTeamMonthlyPrice: 29.9,
+  }
+
+  it("não altera nada quando hasMonthlyPixOffer é false ou ausente", () => {
+    const resolved = applyMonthlyPixOffer([monthly, quarterly], { hasMonthlyPixOffer: false })
+    expect(resolved[0].pixTotal).toBe(59.9)
+    expect(resolved[0].creditCardTotal).toBe(62.9)
+    expect(resolved[1].pixTotal).toBe(274.2)
+  })
+
+  it("sobrescreve apenas o PIX do mensal para R$ 69,90 mantendo o preço original no cartão e os demais prazos", () => {
+    const resolved = applyMonthlyPixOffer([monthly, quarterly], { hasMonthlyPixOffer: true })
+    expect(resolved[0].pixTotal).toBe(MONTHLY_PIX_OFFER_PRICE)
+    expect(resolved[0].monthlyEquivalent).toBe(MONTHLY_PIX_OFFER_PRICE)
+    expect(resolved[0].creditCardTotal).toBe(62.9)
+    expect(resolved[1].pixTotal).toBe(274.2)
+
+    const quotes = quoteRenewal([monthly, quarterly], account({ hasMonthlyPixOffer: true }), NOW)
+    // 69,90 (plano) + 39,80 (2 usuários) + 29,90 (1 time extra) = 139,60 no PIX
+    expect(quotes[0].planPixTotal).toBe(69.9)
+    expect(quotes[0].pixTotal).toBe(139.6)
+    // Cartão mantém 62,90 + 39,80 + 29,90 = 132,60
+    expect(quotes[0].planCardTotal).toBe(62.9)
+    expect(quotes[0].cardTotal).toBe(132.6)
+    // Trimestral inalterado
+    expect(quotes[1].planPixTotal).toBe(274.2)
+  })
+
+  it("inclui o mensal de R$ 69,90 somente no PIX quando o catálogo não tem mensal", () => {
+    const resolved = applyMonthlyPixOffer([quarterly, annual], { hasMonthlyPixOffer: true })
+    expect(resolved.map((c) => c.cycle)).toEqual(["monthly", "quarterly", "annual"])
+    expect(resolved[0].pixTotal).toBe(69.9)
+    expect(resolved[0].creditCardTotal).toBeUndefined()
+    expect(resolved[0].extraUserMonthlyPrice).toBe(19.9)
+    expect(resolved[0].extraTeamMonthlyPrice).toBe(29.9)
+
+    const quotes = quoteRenewal([quarterly, annual], account({ hasMonthlyPixOffer: true }), NOW)
+    expect(quotes[0].cycle).toBe("monthly")
+    expect(quotes[0].pixTotal).toBe(139.6)
+    expect(quotes[0].cardTotal).toBeNull()
   })
 })

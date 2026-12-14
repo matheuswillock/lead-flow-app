@@ -103,6 +103,19 @@ export interface LogSubscriptionChangeOrderEventData {
   payload?: unknown
 }
 
+/** Evento de baixa externa de uma ordem já aplicada (fonte da fatura exibida no backoffice). */
+export interface ExternallyPaidChangeOrderEvent {
+  changeOrderId: string
+  targetProductName: string
+  chargeAmount: number
+  paymentId: string | null
+  /** `payload.externalPayment` bruto do evento; quem lê valida a forma. */
+  payload: unknown
+  createdAt: Date
+}
+
+export const CHANGE_ORDER_PAID_EXTERNALLY_EVENT = "subscription_change_order_paid_externally"
+
 export interface IBackofficeSubscriptionChangeOrderRepository {
   findMasterContext(masterProfileId: string): Promise<ChangeOrderMasterContext | null>
   findTargetProduct(productId: string): Promise<ChangeOrderTargetProduct | null>
@@ -134,4 +147,8 @@ export interface IBackofficeSubscriptionChangeOrderRepository {
   applyFreeChangeOrder(id: string): Promise<BackofficeSubscriptionChangeOrderRecord | null>
   /** Timeline própria do módulo — nunca `logSubscriptionChange` (isolamento backoffice). */
   logEvent(data: LogSubscriptionChangeOrderEventData): Promise<void>
+  /** Grava o evento e deixa o erro subir: use quando a trilha é a única prova (ex.: baixa externa). */
+  recordEvent(data: LogSubscriptionChangeOrderEventData): Promise<void>
+  /** Ordens `applied` do master com evento de baixa externa; o mais recente por ordem. */
+  listExternallyPaidByMaster(masterProfileId: string): Promise<ExternallyPaidChangeOrderEvent[]>
 }

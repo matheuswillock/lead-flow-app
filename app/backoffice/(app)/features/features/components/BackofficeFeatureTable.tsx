@@ -63,10 +63,10 @@ function FeatureRow({ feature, parent, isChild }: FeatureRowProps) {
             {ACCESS_MODE_LABEL[feature.accessMode] ?? feature.accessMode}
           </Badge>
           {inheritsAccess && (
-            <span className="text-[10px] text-muted-foreground/60">herdado</span>
+            <span className="text-xs text-muted-foreground/60">herdado</span>
           )}
           {billingLabel && (
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline">
               {billingLabel}
             </Badge>
           )}
@@ -90,7 +90,11 @@ function FeatureRow({ feature, parent, isChild }: FeatureRowProps) {
         {feature.productSlug ?? <span className="text-muted-foreground/40">—</span>}
       </TableCell>
       <TableCell>
-        {isBetaGroupEligible(feature) ? (
+        {feature.waitlistEnabled ? (
+          <Badge variant="outline" className="text-primary border-primary/40">
+            Em breve · Lista de espera
+          </Badge>
+        ) : isBetaGroupEligible(feature) ? (
           <Badge variant="outline" className="text-orange-500 border-orange-500/40">
             Beta
           </Badge>

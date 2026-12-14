@@ -18,6 +18,7 @@ import type { ComponentType } from "react"
 import { CampaignDetailSheet } from "../components/CampaignDetailSheet"
 import { CampaignsOverviewPanel } from "../components/analytics/CampaignsOverviewPanel"
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type AnalyticsDialogProps = {
   open: boolean
@@ -140,20 +141,22 @@ export function CampanhasContainer({
             <BarChart3 data-icon="inline-start" />
             Métricas
           </Button>
-          <Button
-            size="sm"
-            className="max-lg:h-11"
-            onClick={() => void openWizard()}
-            disabled={readOnly || sendingHealthBlocked}
-            title={
-              sendingHealthBlocked
-                ? (credits?.sendingHealthBlockReason ??
-                  "O envio de campanhas deste time está pausado pela trava de reputação.")
-                : undefined
-            }
-          >
-            + Nova Campanha
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              size="sm"
+              className="max-lg:h-11"
+              onClick={() => void openWizard()}
+              disabled={readOnly || sendingHealthBlocked}
+              title={
+                sendingHealthBlocked
+                  ? (credits?.sendingHealthBlockReason ??
+                    "O envio de campanhas deste time está pausado pela trava de reputação.")
+                  : undefined
+              }
+            >
+              + Nova Campanha
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       </div>
 
@@ -174,16 +177,18 @@ export function CampanhasContainer({
                 "O envio de campanhas deste time está pausado pela trava de reputação."}
             </p>
             {canReleaseSendingHealth ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="max-lg:h-11"
-                disabled={releasingSendingHealth}
-                onClick={() => void releaseSendingHealth()}
-                data-testid="release-sending-health-button"
-              >
-                {releasingSendingHealth ? "Liberando..." : "Liberar envio"}
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="max-lg:h-11"
+                  disabled={releasingSendingHealth}
+                  onClick={() => void releaseSendingHealth()}
+                  data-testid="release-sending-health-button"
+                >
+                  {releasingSendingHealth ? "Liberando..." : "Liberar envio"}
+                </Button>
+              </ReadOnlyActionGuard>
             ) : null}
           </AlertDescription>
         </Alert>

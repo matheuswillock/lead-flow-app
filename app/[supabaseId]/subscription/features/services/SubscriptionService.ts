@@ -15,6 +15,7 @@ export interface ISubscriptionService {
   cancelSubscription(supabaseId: string, reason?: string): Promise<boolean>;
   updatePaymentMethod(supabaseId: string, data: UpdatePaymentMethodDTO): Promise<boolean>;
   retryPayment(supabaseId: string, invoiceId: string): Promise<boolean>;
+  downloadInvoicePdf(supabaseId: string, invoiceId: string): Promise<{ blob: Blob; fileName: string }>;
 }
 
 type ApiOutput = {
@@ -175,6 +176,26 @@ export class SubscriptionService implements ISubscriptionService {
     }
 
     return true;
+  }
+
+  async downloadInvoicePdf(
+    supabaseId: string,
+    invoiceId: string
+  ): Promise<{ blob: Blob; fileName: string }> {
+    const response = await fetch(
+      `${this.baseUrl}/invoices/${encodeURIComponent(invoiceId)}/pdf?supabaseId=${encodeURIComponent(supabaseId)}`
+    );
+
+    if (!response.ok) {
+      await this.throwFromResponse(response, 'Erro ao baixar PDF da fatura.');
+    }
+
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const match = disposition.match(/filename="([^"]+)"/i);
+    const fileName = match?.[1] || `fatura-corretor-studio-${invoiceId}.pdf`;
+    const blob = await response.blob();
+
+    return { blob, fileName };
   }
 }
 

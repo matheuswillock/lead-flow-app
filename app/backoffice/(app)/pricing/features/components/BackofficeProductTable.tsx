@@ -118,12 +118,13 @@ export function BackofficeProductTable({ products, onCreate }: Props) {
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap gap-1">
                       {product.featureSlugs.map((slug) => (
-                        <Badge key={slug} variant="outline" className="font-mono text-[10px]">
+                        <Badge key={slug} variant="outline" className="font-mono">
                           {slug}
                         </Badge>
                       ))}
                     </div>
                     {product.isDefault && <Badge variant="secondary">Padrão</Badge>}
+                    {product.backofficeOnly && <Badge variant="outline">Só backoffice</Badge>}
                   </div>
                 </TableCell>
                 <TableCell className="font-medium">

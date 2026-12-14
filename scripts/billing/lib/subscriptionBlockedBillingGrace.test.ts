@@ -85,7 +85,7 @@ describe("subscription-blocked billing grace policy", () => {
     expect(entry.activeUsers).toBe(1)
   })
 
-  it("inclui vencimento passado mesmo com status active", () => {
+  it("vencimento passado com status active não é mais bloqueado (D30): segue a carência e depois a leitura, então fica de fora", () => {
     const entry = classifyTeamSnapshot(
       baseSnapshot({
         profileSubscription: subscription({
@@ -96,8 +96,8 @@ describe("subscription-blocked billing grace policy", () => {
       NOW
     )
 
-    expect(entry.decision).toBe("included")
-    expect(entry.reason).toBe(CENSUS_REASONS.dueDate)
+    expect(entry.decision).toBe("excluded")
+    expect(entry.reason).toMatch(/^allowed:/)
     expect(entry.subscriptionStatus).toBe("active")
   })
 

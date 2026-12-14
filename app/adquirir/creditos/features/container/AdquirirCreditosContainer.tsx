@@ -71,7 +71,7 @@ export function AdquirirCreditosContainer() {
                 style={{ borderColor: "color-mix(in srgb, var(--primary) 30%, var(--ec-line))" }}
               >
                 <span
-                  className="absolute -top-2.5 right-5 rounded-full px-2.5 py-1 text-[10.5px] font-medium tracking-[0.05em] uppercase text-white"
+                  className="absolute -top-2.5 right-5 rounded-full px-2.5 py-1 text-[11px] font-medium tracking-[0.05em] uppercase text-white"
                   style={{ background: "var(--primary)" }}
                 >
                   Mais volume

@@ -502,8 +502,11 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
           )
           .subscribe((status) => {
             if (status === "SUBSCRIBED") {
+              const wasReconnect = reconnectAttemptRef.current > 0;
               reconnectAttemptRef.current = 0;
-              syncFromServer();
+              if (wasReconnect || !listWasLoadedRef.current) {
+                syncFromServer();
+              }
             }
             if (status === "CHANNEL_ERROR") {
               console.info("[NotificationsRealtime] CHANNEL_ERROR");

@@ -12,7 +12,7 @@ export function MedalBadge({ rank }: MedalBadgeProps) {
   
   return (
     <div
-      className="size-6 rounded-full grid place-items-center text-[10.5px] font-bold text-black/80"
+      className="size-6 rounded-full grid place-items-center text-[11px] font-bold text-black/80"
       style={{ background: colors.bg, boxShadow: `0 0 0 3px ${colors.ring}` }}
     >
       {rank}

@@ -10,7 +10,7 @@ export const DEFAULT_SITE_FRAME_ANCESTORS = [
  * Rotas públicas (LiveFrame) que podem ser embutidas por Willocks House /
  * `SITE_FRAME_ANCESTORS`. Demais rotas usam política DENY/`'none'`.
  */
-export const LIVE_FRAME_HEADER_SOURCES = ["/", "/prime", "/recursos"] as const;
+export const LIVE_FRAME_HEADER_SOURCES = ["/", "/recursos"] as const;
 
 function parseExtraFrameAncestors(raw: string | undefined): string[] {
   if (!raw?.trim()) {

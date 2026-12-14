@@ -2,10 +2,12 @@ import { expect, mock, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 
 let currentPathname: string | null = null
+let currentSearch = ""
 const actualNavigation = await import("next/navigation")
 mock.module("next/navigation", () => ({
   ...actualNavigation,
   usePathname: () => currentPathname,
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useParams: () => ({ supabaseId: "conta-1" }),
   useRouter: () => ({ replace: () => undefined }),
 }))
@@ -19,8 +21,8 @@ mock.module("@/app/context/FeatureAccessContext", () => ({
 
 const { AccountAccessGate } = await import("./AccountAccessGate")
 
-const PAYMENT_PATH = "/conta-1/billing-grace-payment"
-const PAYMENT_HREF = 'href="/conta-1/billing-grace-payment"'
+const PAYMENT_PATH = "/pagamento/conta-1"
+const PAYMENT_HREF = 'href="/pagamento/conta-1"'
 
 function renderGate({
   pathname,
@@ -54,7 +56,7 @@ test("quem não é master vê só o aviso, sem botão de pagamento nem WhatsApp"
 
   expect(markup).toContain("Avise o administrador desta conta")
   expect(markup).not.toContain("Reativar assinatura")
-  expect(markup).not.toContain("billing-grace-payment")
+  expect(markup).not.toContain("/pagamento/")
   expect(markup).not.toContain("wa.me")
 })
 
@@ -89,7 +91,7 @@ test("mantém a tela pausada na página de pagamento para quem não pode usá-la
 })
 
 test("a liberação vale só para a rota de pagamento: o resto segue pausado para o master", () => {
-  for (const pathname of ["/conta-1/subscription", "/conta-1/billing-grace-payment/extra"]) {
+  for (const pathname of ["/conta-1/subscription", "/pagamento/conta-1/extra"]) {
     const markup = renderGate({ pathname, reason: "past_due", isBillingOwner: true })
 
     expect(markup).toContain("Seu acesso está pausado")
@@ -235,10 +237,102 @@ test("somente leitura libera rotas sem slug de feature (ex.: assinatura), mesmo 
 })
 
 test("somente leitura libera a página de pagamento só para o master", () => {
-  const owner = renderReadOnlyGate({ pathname: "/conta-1/billing-grace-payment", isBillingOwner: true })
-  const member = renderReadOnlyGate({ pathname: "/conta-1/billing-grace-payment", isBillingOwner: false })
+  const owner = renderReadOnlyGate({ pathname: "/pagamento/conta-1", isBillingOwner: true })
+  const member = renderReadOnlyGate({ pathname: "/pagamento/conta-1", isBillingOwner: false })
 
   expect(owner).toContain("conteúdo da rota")
   expect(member).not.toContain("conteúdo da rota")
   expect(member).toContain("read-only-redirect")
+})
+
+function renderGateWithDecision(
+  decision: React.ComponentProps<typeof AccountAccessGate>["decision"],
+  pathname: string,
+  search = ""
+) {
+  currentPathname = pathname
+  currentSearch = search
+  try {
+    return renderToStaticMarkup(
+      <AccountAccessGate decision={decision} decisionResolved>
+        <section data-testid="platform-content">conteúdo da rota</section>
+      </AccountAccessGate>
+    )
+  } finally {
+    currentSearch = ""
+  }
+}
+
+test("somente leitura fecha entradas de escrita abertas por URL e volta à lista, sem montar o editor", () => {
+  currentHasAccess = () => true
+  const decision = { state: "read_only", reason: "past_due", isBillingOwner: true } as const
+  try {
+    const cases: Array<[string, string, string]> = [
+      ["/conta-1/forms/new", "", "/conta-1/forms"],
+      ["/conta-1/forms/form-9", "", "/conta-1/forms"],
+      ["/conta-1/landing-pages/new", "?edit=lp-3", "/conta-1/landing-pages"],
+      ["/conta-1/email/templates/tpl-5", "", "/conta-1/email/templates"],
+      ["/conta-1/integrations/webhooks/inbound/new", "", "/conta-1/integrations/webhooks/inbound"],
+    ]
+    for (const [pathname, search, href] of cases) {
+      const markup = renderGateWithDecision(decision, pathname, search)
+
+      expect(markup).not.toContain("conteúdo da rota")
+      expect(markup).toContain("read-only-redirect")
+      expect(markup).toContain(`data-href="${href}"`)
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
+})
+
+test("somente leitura mantém listas, preview e detalhes de consulta", () => {
+  currentHasAccess = () => true
+  const decision = { state: "read_only", reason: "past_due", isBillingOwner: true } as const
+  try {
+    const cases: Array<[string, string]> = [
+      ["/conta-1/forms", ""],
+      ["/conta-1/forms/form-9", "?preview=1"],
+      ["/conta-1/landing-pages/analytics", ""],
+      ["/conta-1/integrations/webhooks/outbound/wh-1", ""],
+    ]
+    for (const [pathname, search] of cases) {
+      const markup = renderGateWithDecision(decision, pathname, search)
+
+      expect(markup).toContain("conteúdo da rota")
+      expect(markup).not.toContain("read-only-redirect")
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
+})
+
+test("conta ativa ou em carência abre as telas de criar e editar normalmente", () => {
+  currentHasAccess = () => true
+  const grace = {
+    state: "allowed",
+    temporaryAccessGranted: true,
+    temporaryAccessUntil: "2026-11-08T03:00:00.000Z",
+    billingGraceUntil: "2026-11-08T03:00:00.000Z",
+  } as const
+  try {
+    for (const decision of [{ state: "allowed" } as const, grace]) {
+      for (const pathname of ["/conta-1/forms/new", "/conta-1/forms/form-9", "/conta-1/email/templates/tpl-5"]) {
+        const markup = renderGateWithDecision(decision, pathname)
+
+        expect(markup).toContain("conteúdo da rota")
+        expect(markup).not.toContain("read-only-redirect")
+      }
+    }
+  } finally {
+    currentHasAccess = () => false
+  }
+})
+
+test("somente leitura já na rota do CRM sem slug crm não entra em loop de redirecionamento", () => {
+  currentHasAccess = () => false
+  const markup = renderReadOnlyGate({ pathname: "/conta-1/crm", isBillingOwner: false })
+
+  expect(markup).not.toContain("read-only-redirect")
+  expect(markup).toContain("Seu acesso está pausado")
 })

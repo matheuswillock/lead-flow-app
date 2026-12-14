@@ -1,15 +1,12 @@
-import { WhatsAppSettingsContext } from './features/context/WhatsAppSettingsContext'
-import { WhatsAppSettingsContainer } from './features/container/WhatsAppSettingsContainer'
+"use client"
 
-export default async function WhatsAppSettingsPage({
-  params,
-}: {
-  params: Promise<{ supabaseId: string }>
-}) {
-  const { supabaseId } = await params
+import { WhatsAppStudioProvider } from "../features/context/WhatsAppStudioContext"
+import { WhatsAppSettingsContainer } from "./features/container/WhatsAppSettingsContainer"
+
+export default function WhatsAppSettingsPage() {
   return (
-    <WhatsAppSettingsContext supabaseId={supabaseId}>
+    <WhatsAppStudioProvider>
       <WhatsAppSettingsContainer />
-    </WhatsAppSettingsContext>
+    </WhatsAppStudioProvider>
   )
 }

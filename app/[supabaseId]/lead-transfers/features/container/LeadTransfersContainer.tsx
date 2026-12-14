@@ -11,7 +11,7 @@ import { useUserContext } from "@/app/context/UserContext";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { isManagerLikeRole } from "@/lib/roles";
 import type { FinalizeContractData } from "@/app/[supabaseId]/board/features/container/FinalizeContractDialog";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 import { useLeadTransfersContext } from "../context/LeadTransfersContext";
 import type { LeadTransferRow } from "../context/LeadTransfersTypes";

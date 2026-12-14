@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { CampaignAnalyticsService } from "../../services/CampaignAnalyticsService"
 import type { AnalyticsData, AnalyticsPeriod } from "./AnalyticsTypes"
 import { useTimezone } from "@/app/context/TimezoneContext"

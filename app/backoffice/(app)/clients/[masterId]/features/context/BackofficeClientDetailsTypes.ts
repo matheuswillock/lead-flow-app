@@ -67,6 +67,7 @@ export interface BackofficeClientDetails {
     accessExpiresAt: string | null
   }
   hasUnlimitedUsers: boolean
+  hasMonthlyPixOffer: boolean
   multiskillEnabled: boolean
   isBanned?: boolean
   accessStatus: "pending_first_access" | "active"
@@ -74,12 +75,20 @@ export interface BackofficeClientDetails {
   lastSignInAt: string | null
 }
 
+/** Registro local que recebe a baixa externa de uma fatura (espelha o backend). */
+export type ExternalPaymentOrigin =
+  | "pending_action"
+  | "platform_purchase"
+  | "change_order"
+  | "adhesion_installment"
+  | "asaas_unlinked"
+
 export interface BackofficeClientInvoice {
   id: string
   invoiceIdDisplay: string
   invoiceName: string
   invoiceKind: "subscription" | "addon_user" | "addon_team" | "other"
-  source: "asaas" | "pending_action" | "adhesion_external"
+  source: "asaas" | "pending_action" | "adhesion_external" | "external_payment"
   status: string
   statusGroup: "paid" | "overdue" | "upcoming" | "other"
   value: number
@@ -93,6 +102,8 @@ export interface BackofficeClientInvoice {
   invoiceNumber: string | null
   checkoutUrl: string | null
   pendingActionId: string | null
+  /** Registro local que recebe a baixa externa; ausente/`null` quando a fatura não tem onde gravá-la. */
+  externalPaymentOrigin?: ExternalPaymentOrigin | null
 }
 
 export interface BackofficeClientInvoicesResult {
@@ -136,6 +147,16 @@ export interface BackofficeClientPendingAction {
 export interface BackofficeClientPendingActionsResult {
   items: BackofficeClientPendingAction[]
   totalItems: number
+}
+
+/** Aceite dos documentos legais: renovação (source "renewal") ou ação de add-on (source "pending_action"). */
+export interface BackofficeClientAcceptance {
+  id: string
+  source: "renewal" | "pending_action"
+  actionType: string | null
+  acceptedAt: string
+  version: string
+  documents: string[]
 }
 
 export interface BackofficeClientDetailsFilters {

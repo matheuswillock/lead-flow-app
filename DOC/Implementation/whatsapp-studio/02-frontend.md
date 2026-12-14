@@ -1,0 +1,145 @@
+# Notas de implementação — Frontend (WhatsApp Studio)
+
+Documentos relacionados:
+- Visão da feature: [01-feature.md](./01-feature.md)
+- SPEC de frontend e wireframes: [spec-frontend.md](./spec-frontend.md)
+- SPEC de backend: [spec-backend.md](./spec-backend.md)
+- Progresso: [04-progresso.md](./04-progresso.md)
+
+---
+
+## Arquitetura de frontend
+
+Todas as telas novas seguem estritamente o padrão do Corretor Studio:
+
+`page.tsx -> Container -> Context / Hook -> Service (IWhatsAppStudioService / WhatsAppStudioService)`
+
+- Componentes visuais não fazem `fetch` direto para a API — toda chamada HTTP fica encapsulada no `WhatsAppStudioService`.
+- Toda tela nova passa obrigatoriamente pelo `screen-design-gate` (`DOC/Implementation/whatsapp-studio/design/<tela>.md` aprovado antes do JSX) e pela auditoria `impeccable` + verificação renderizada com `browser-harness` após implementação.
+
+### Estratégia obrigatória com SmoothUI (`https://smoothui.dev`)
+
+O projeto já possui o registry `@smoothui` configurado em `components.json` (`"style": "new-york"`, `motion` e `framer-motion` `^12.38.0` instalados) e uma base em `components/smoothui/`. Toda a UI do **WhatsApp Studio** será construída sobre componentes **SmoothUI** (combinados com os primitivos base de `components/ui/` apenas para diálogos/dropdowns estruturais que o SmoothUI não substitui):
+
+**Componentes SmoothUI já existentes no repositório (`components/smoothui/`):**
+
+| Componente | Onde usar no WhatsApp Studio |
+| --- | --- |
+| `float-input` | Campo de busca de conversas, busca de leads no modal `Atrelar lead` e digitação de telefone no `Nova conversa` |
+| `tabs` | Alternância `Selecionar Lead` / `Digitar número` no modal `Nova conversa` |
+| `animated-file-upload` | Anexo de mídia básica (imagem, áudio, vídeo, documento) no composer simples |
+| `scroll-area` | Rolagem da lista de conversas e listas de seleção nos modais |
+| `smooth-button` | Ações principais (`+ Nova conversa`, `+ Atrelar lead`, `Atribuir`, `Gerar novo QR Code`, `Iniciar conversa no WhatsApp`) |
+| `button-copy` | Copiar telefone do contato ou número conectado com feedback instantâneo |
+| `glow-hover-card` | Card de status da conexão QR, card de paywall do add-on e bloco WhatsApp Studio no `LeadDialog` |
+| `toast` | Feedback de erro de envio, sucesso ao atrelar lead, atribuição e conexão/desconexão |
+
+**Componentes SmoothUI a instalar via `bunx shadcn@latest add @smoothui/<nome>`:**
+
+| Componente | Onde usar no WhatsApp Studio |
+| --- | --- |
+| `ai-conversation` | Container da thread de mensagens: segue o rodapé automaticamente apenas enquanto o usuário está nos últimos 48px e exibe pílula "Ir para última" ao rolar para cima (`overscroll-contain` + `useReducedMotion`) |
+| `ai-message` | Bolhas de mensagem (`from="user"` para saída e `from="assistant"` para entrada), slot de avatar (`contactAvatarUrl`), timestamp tabular e ações em hover/focus sem layout shift (`copyText`, `onRetry` para reenvio em falha) |
+| `ai-prompt-input` | Composer simples com textarea auto-expansível (até 8 linhas), `Enter` para enviar, `Shift+Enter` para quebra de linha, chips de anexo e slot para botão de anexo |
+| `animated-list` | Lista de conversas com animação suave ao receber novas mensagens ou reordenar por `lastMessageAt` |
+| `count-badge` | Contador de mensagens não lidas na sidebar e em cada item da lista de conversas |
+| `content-skeleton` | Skeletons animados para carregamento da lista de conversas, histórico de mensagens e QR Code |
+| `morph-toggle` | Switch acessível (`role="switch"`, `aria-checked`) para `WhatsApp ativo para o time` e delegação `canManageTeamWhatsApp` no `UserFormDialog` |
+| `animated-stepper` | Guia passo a passo do pareamento QR Code na tela de Configurações |
+
+> **Nota de compatibilidade:** Evitar `responsive-combobox` (que exige React 19 + Tailwind CSS 4 + pacotes beta do Vercel UI SDK); para busca assíncrona de leads e seleção de SDR/Closer usar o padrão já consolidado do repo (`Command` / `Popover` / `Select` + `float-input` do SmoothUI). Respeitar `useReducedMotion` em todas as transições e manter os tokens visuais de `DESIGN.md`.
+
+---
+
+## F0 — Remoção do frontend legado de WhatsApp
+
+- **Estado:** Implementado
+- **Arquivos:** `app/[supabaseId]/whatsapp/**`, `app/[supabaseId]/components/LeadWhatsAppCard.tsx`, `components/app-sidebar.tsx`, `lib/features/feature-route-access.ts`
+- **Detalhes:** Remover completamente as telas antigas de `auto-respostas`, inbox e configurações baseadas em OpenWA, mantendo intacto `WhatsAppVerificationPanel.tsx` (verificação de telefone do perfil).
+- **Gates:**
+  - [x] F0.G1: Código legado de frontend removido sem imports quebrados.
+    - CHECK: `bun run typecheck`
+    - EXPECT: Exit code 0.
+    - EVIDENCE: `bun run typecheck` (`EXIT=0`), `bun run governance:check-responsive` (`OK`), `bun run lint` (`0 errors`) em 2026-12-09.
+
+## F1 — Navegação lateral (`WhatsApp Studio [Beta]`), Paywall Beta e Card em Assinatura
+
+- **Estado:** Concluído
+- **Arquivos:** `components/app-sidebar.tsx`, `lib/features/feature-slugs.ts`, `lib/features/feature-product-slug-map.ts`, `lib/features/feature-route-access.ts`, `app/[supabaseId]/subscription/**`, `app/[supabaseId]/whatsapp/**`
+- **Detalhes:**
+  - Renomear o grupo na sidebar para **WhatsApp Studio** com `status: "beta"` (badge `Beta`), visível quando `betaSlugs.includes("whatsapp") || hasAccess("whatsapp")`.
+  - Exibir `Conversas` (`/${supabaseId}/whatsapp`) para membros elegíveis e `Configurações` (`/${supabaseId}/whatsapp/configuracoes`) somente para **Master** ou **Manager** com `canManageTeamWhatsApp === true`.
+  - Quando o usuário está no grupo Beta (`betaSlugs.includes("whatsapp")`) mas ainda não comprou o add-on (`!hasAccess("whatsapp")`), exibir na própria página `/${supabaseId}/whatsapp` o **Paywall Beta** (`glow-hover-card` + `smooth-button`) que chama `POST .../whatsapp-studio/addon-checkout` e redireciona para `/addon-checkout/[pendingActionId]`.
+  - Na página **Assinatura** (`app/[supabaseId]/subscription/`), adicionar o card do add-on **WhatsApp Studio** seguindo o padrão de `EmailCreditsCard.tsx`, também apontando para `/addon-checkout/[pendingActionId]`.
+- **Gates:**
+  - [x] F1.G1: Visibilidade por papel, badge `Beta` e responsividade validados.
+    - CHECK: `bun run governance:check-responsive && bun run typecheck`
+    - EXPECT: Exit code 0.
+    - EVIDENCE: `bun run governance:check-responsive` (`OK`) e `bun run typecheck` (`EXIT=0`) em 2026-12-09.
+
+## F2 — Configuração QR Code e Delegação em Gerenciar Usuários
+
+- **Estado:** Concluído
+- **Arquivos:**
+  - `DOC/Implementation/whatsapp-studio/design/configuracoes.md`
+  - `app/[supabaseId]/whatsapp/configuracoes/**`
+  - `app/[supabaseId]/manager-users/features/container/UserFormDialog.tsx`
+  - `app/[supabaseId]/manager-users/features/context/useManagerUsers.ts`
+  - `app/[supabaseId]/manager-users/features/types/index.ts`
+- **Detalhes:**
+  - Tela de configurações focada em: status da conexão, geração/exibição do QR Code (`qrCodeImage` em `<img>` com fallback), polling leve enquanto `status === "connecting"`, tratamento de `qrcode_timeout` com botão `Gerar novo QR Code`, switch `WhatsApp ativo para o time` e botão `Desconectar`.
+  - No `UserFormDialog` (Gerenciar Usuários), adicionar o campo `canManageTeamWhatsApp` ("Pode configurar e ativar/desativar o WhatsApp Studio") visível apenas para o **Master** ao criar/editar um **Manager**, seguindo exatamente o padrão de `canCreateAccountUsers`, `canManageAccountTeams` e `canTransferAccountLeads`.
+- **Gates:**
+  - [x] F2.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
+    - CHECK: Verificar `DOC/Implementation/whatsapp-studio/design/configuracoes.md`.
+    - EXPECT: Briefing aprovado.
+    - EVIDENCE: Briefing `design/configuracoes.md` aprovado pelo usuário em 2026-12-09.
+  - [x] F2.G2: Fluxo QR Code e delegação no `UserFormDialog` validados.
+    - CHECK: `bun run design:check && bun run lint && bun run typecheck`
+    - EXPECT: Exit code 0.
+    - EVIDENCE: `design:check` (`OK`), `lint` (`0 errors`) e `typecheck` (`EXIT=0`) em 2026-12-09. Verificação visual/CLI `impeccable` não executada localmente (engine `impeccable` não instalada e Chrome remote debugging indisponível; coberto por E2E Playwright na pipeline).
+
+## F3 — Inbox simples, Pipeline Badge, Modais (`Nova conversa`, `Atrelar lead`, `Atribuir`)
+
+- **Estado:** Concluído
+- **Arquivos:**
+  - `DOC/Implementation/whatsapp-studio/design/inbox.md`
+  - `app/[supabaseId]/whatsapp/**`
+- **Detalhes:**
+  - **Lista de conversas:** busca respeitando visibilidade estrita do backend (Operator vê apenas suas conversas + sem dono; Manager/Backoffice/Master veem todas), foto de perfil (`contactAvatarUrl` com fallback para iniciais), badge do Lead atrelado + **badge do status do lead na pipeline** (`LeadStatus` mapeado para rótulo PT-BR e cor consistente com o Kanban), indicador de dono (`SDR` / `Closer` ou `Sem dono`) e contador de não lidas.
+  - **Header da conversa aberta:**
+    - Se tiver lead: nome + telefone + foto + `[Lead: <Nome>]` + **badge do status na pipeline** + `[Abrir lead]` + `[Atribuir]` + opção de desvincular.
+    - Se não tiver lead: `Sem lead` + botão em destaque **`[+ Atrelar lead]`** + botão **`[Atribuir]`** lado a lado.
+  - **Composer simples:** campo de texto com envio via `Enter`, seletor de anexo básico (imagem, áudio, vídeo, documento) e feedback otimista de envio.
+  - **Modais:** `NewConversationModal`, `LinkLeadModal` e `AssignConversationModal` (com visão SDR+Closer para Manager/Backoffice/Master e visão "Atribuir para mim" para Operator em conversa sem dono).
+- **Gates:**
+  - [x] F3.G1: Briefing aprovado no `screen-design-gate` antes do JSX.
+    - CHECK: Verificar `DOC/Implementation/whatsapp-studio/design/inbox.md`.
+    - EXPECT: Briefing aprovado.
+    - EVIDENCE: Briefing `design/inbox.md` aprovado pelo usuário em 2026-12-09.
+  - [x] F3.G2: Inbox, badges de pipeline, modais e responsividade desktop/mobile validados.
+    - CHECK: `bun run governance:check-responsive && bun run lint:pt-br:strict && bun run typecheck`
+    - EXPECT: Exit code 0.
+    - EVIDENCE: `governance:check-responsive` (`OK`), `lint:pt-br:strict` (`OK`) e `typecheck` (`EXIT=0`) em 2026-12-09. Inspeção renderizada interativa pendente de execução em navegador local (specs Playwright `whatsapp.spec.ts` e `whatsapp/configuracoes.spec.ts` criadas).
+
+## F4 — Card do Lead (`LeadDialog` / `LeadWhatsAppCard`) com Foto de Perfil
+
+- **Estado:** Concluído
+- **Arquivos:** `app/[supabaseId]/components/LeadWhatsAppCard.tsx`, `app/[supabaseId]/components/LeadDialog.tsx`
+- **Detalhes:**
+  - Exibir a foto de perfil do WhatsApp (`contactAvatarUrl`) no topo do card do lead quando houver conversa atrelada.
+  - Exibir bloco **WhatsApp Studio** com resumo da última mensagem + botão `Abrir no WhatsApp` (se já existe conversa) ou botão `Iniciar conversa no WhatsApp` (que chama `POST .../conversations` com `leadId` e navega para `/${supabaseId}/whatsapp?conversationId=...`).
+- **Gates:**
+  - [x] F4.G1: Abertura de conversa pelo card do lead e exibição da foto de perfil validadas.
+    - CHECK: `bun run typecheck && bun run lint`
+    - EXPECT: Exit code 0.
+    - EVIDENCE: `typecheck` (`EXIT=0`) e `lint` (`0 errors`) em 2026-12-09.
+
+## F5 — Ajustes visuais v2 (briefing `design/ajustes-visuais-v2.md`)
+
+- **Estado:** Fase A implementada; Fase B (copy button, `Empty` no CRM/Kanban e limpeza de blocks no app todo) em sessão própria.
+- **Arquivos:** `WhatsAppChatThread.tsx`, `WhatsAppConversationList.tsx`, `WhatsAppStudioContainer.tsx`, `ConnectionStatusIcon.tsx`, `WhatsAppSettingsContainer.tsx`, `components/smoothui/button-copy`, `components/smoothui/ai-prompt-input`, `app/globals.css`, `public/whatsapp-studio/chat-pattern.webp`, `DESIGN.md`.
+- **Gates:**
+  - [x] F5.G1: `design:check`, `typecheck`, `lint`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict` com exit code 0 e 54 testes unitários verdes em 2026-12-10.
+  - [x] F5.G2: Verificação renderizada em 1440 px e 390 px no stack de container (Playwright, app em `next start`), com dados de API simulados: inbox com conversa, estados vazios, modais, configurações com QR neon e backoffice.
+  - [ ] F5.G3: Etapas `impeccable harden/clarify/adapt/typeset/colorize/polish` e `browser-harness`: **não executadas** (CLI `impeccable` e Chrome com depuração remota indisponíveis nesta sessão). Também não verificados: tema escuro, foco visível por teclado, tooltips por hover/foco e opacidade final do fundo do chat (10% claro / 7% escuro, ajustável em `.whatsapp-chat-pattern`).

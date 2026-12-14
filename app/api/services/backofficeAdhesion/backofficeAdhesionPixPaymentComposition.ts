@@ -9,7 +9,7 @@ import {
  * O provider é resolvido sob demanda (import dinâmico): construir o serviço não exige as
  * credenciais do provider nem carrega a composition de pagamentos nos fluxos que não geram PIX.
  */
-export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
+export function createAdhesionPixGateway(): AdhesionPixGateway {
   return {
     async select(method = "PIX") {
       const composition = await import(
@@ -36,7 +36,7 @@ export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
         environment,
         requiredCapabilities: ["ONE_TIME_PAYMENT", "PIX"],
       })
-      return (await composition.createAbacatePayProvider(environment, selected.externalAccountContext)).createPixPayment(input)
+      return (await composition.resolvePaymentProvider(selected)).createPixPayment(input)
     },
     async createCard(input) {
       const composition = await import(
@@ -47,7 +47,7 @@ export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
         environment,
         requiredCapabilities: ["ONE_TIME_PAYMENT", "CARD"],
       })
-      return (await composition.createAbacatePayProvider(environment, selected.externalAccountContext)).createCardPayment(input)
+      return (await composition.resolvePaymentProvider(selected)).createCardPayment(input)
     },
     async getCardStatus(externalId) {
       const composition = await import(
@@ -58,7 +58,7 @@ export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
         environment,
         requiredCapabilities: ["ONE_TIME_PAYMENT", "CARD"],
       })
-      const provider = await composition.createAbacatePayProvider(environment, selected.externalAccountContext)
+      const provider = await composition.resolvePaymentQueryProvider(selected)
       const status = await provider.getStatus({ externalId, method: "CARD" })
       return { status: status.status, amountInCents: status.amountInCents }
     },
@@ -69,6 +69,6 @@ export function createBackofficeAdhesionPixPaymentService() {
   return new BackofficeAdhesionPixPaymentService({
     payments: backofficeAdhesionPaymentRepository,
     sessions: paymentProviderSessionRepository,
-    gateway: createAbacateAdhesionPixGateway(),
+    gateway: createAdhesionPixGateway(),
   })
 }
