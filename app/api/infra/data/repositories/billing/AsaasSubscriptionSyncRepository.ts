@@ -11,6 +11,17 @@ export interface AsaasSubscriptionSyncSnapshot {
   // `asaasSubscriptionId` era gravado sem a conta e o upsert caía no
   // `@default(primary)` do schema mesmo quando o pointer é legacy.
   asaasSubscriptionAccount: AsaasAccount;
+  /**
+   * A conta já é cobrada por um provedor do roteador (`ProfileSubscription.provider` preenchido). O
+   * id da assinatura do Asaas fica só como trilha de auditoria, e o Asaas devolveria a assinatura
+   * cancelada como inativa: o sync não pode gravar esse estado por cima do que o pagamento restaurou.
+   */
+  isRoutedByProvider: boolean;
+  /**
+   * A emissão da recorrência foi parada pelo repasse no vencimento (decisão 27). A consulta
+   * devolveria "inativa", que viraria `canceled` antes de o ciclo passar ao provedor ativo.
+   */
+  isRecurrenceHandedOver: boolean;
 }
 
 export interface AsaasSubscriptionSyncData {
@@ -24,7 +35,7 @@ export interface AsaasSubscriptionSyncData {
 
 class PrismaAsaasSubscriptionSyncRepository {
   async getSyncSnapshot(profileId: string): Promise<AsaasSubscriptionSyncSnapshot | null> {
-    const [profileSubscription, profile] = await Promise.all([
+    const [profileSubscription, profile, handover] = await Promise.all([
       prisma.profileSubscription.findUnique({
         where: { profileId },
         select: {
@@ -33,6 +44,7 @@ class PrismaAsaasSubscriptionSyncRepository {
           // TEM de vir da mesma linha que ganhou o id — ver abaixo.
           asaasSubscriptionAccount: true,
           hasPermanentSubscription: true,
+          provider: true,
         },
       }),
       prisma.profile.findUnique({
@@ -42,6 +54,10 @@ class PrismaAsaasSubscriptionSyncRepository {
           hasPermanentSubscription: true,
           asaasSubscriptionAccount: true,
         },
+      }),
+      prisma.legacyRecurrenceCutover.findFirst({
+        where: { profileId, stoppedAt: { not: null } },
+        select: { id: true },
       }),
     ]);
 
@@ -64,6 +80,8 @@ class PrismaAsaasSubscriptionSyncRepository {
       asaasSubscriptionAccount: subscriptionPointerWins
         ? (profileSubscription?.asaasSubscriptionAccount ?? "primary")
         : (profile?.asaasSubscriptionAccount ?? "primary"),
+      isRoutedByProvider: Boolean(profileSubscription?.provider),
+      isRecurrenceHandedOver: Boolean(handover),
     };
   }
 

@@ -15,7 +15,7 @@ export type PlatformCheckoutApiResult = {
   teamId: string | null
   metadata?: unknown
   availableBillingTypes?: unknown
-  cardCheckout?: { provider: "ABACATE_PAY"; publicKey: string } | null
+  cardCheckout?: { provider: string; publicKey: string } | null
 }
 
 const PLAN_LABELS: Record<string, string> = {

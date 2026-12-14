@@ -15,18 +15,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AlertCircle, Layers, RefreshCw, Settings2, Users } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { EmailCreditsCard } from './EmailCreditsCard';
+import { WhatsAppStudioAddonCard } from './WhatsAppStudioAddonCard';
+import { useSubscriptionUpgrade } from '../context/SubscriptionUpgradeHook';
+import { SubscriptionUpgradeService } from '../services/SubscriptionUpgradeService';
+import { normalizeRenewalCycle } from '@/lib/payment-provider/renewal-cycle';
 import { FEATURE_SLUGS } from '@/lib/features/feature-slugs';
 import { isManagerLikeRole } from '@/lib/roles';
-import { SubscriptionBillingBreakdownCard } from './SubscriptionBillingBreakdownCard';
 import { SubscriptionCreditsDialog } from './SubscriptionCreditsDialog';
-import { SubscriptionCustomerCard } from './SubscriptionCustomerCard';
 import { SubscriptionDetailsDialog } from './SubscriptionDetailsDialog';
-import { SubscriptionHeroCard } from './SubscriptionHeroCard';
-import { SubscriptionPeriodCard } from './SubscriptionPeriodCard';
-import { SubscriptionPermanentHeroCard } from './SubscriptionPermanentHeroCard';
-import { SubscriptionResourceCard } from './SubscriptionResourceCard';
+import { SubscriptionSummary } from './SubscriptionSummary';
 import { shouldShowEmailCreditsTab } from '../utils/emailCreditsTabVisibility';
 import { cn } from '@/lib/utils';
 import { EMAIL_CREDITS_PURCHASE_ENABLED } from '@/lib/email/email-credits-availability';
@@ -51,13 +50,23 @@ export function SubscriptionContainer() {
     fetchSubscription,
     fetchInvoices,
     syncSubscription,
-    updateCredits
+    updateCredits,
+    downloadInvoicePdf
   } = useSubscriptionContext();
 
   const { hasAccess, isBeta, showsBetaLabel, userRole } = useFeatureAccess();
-  const { isTeamMaster, activeRole, accountAccessDecision } = useTeamContext();
+  const { isTeamMaster, activeTeam, activeRole, accountAccessDecision, isLoading: isTeamLoading } = useTeamContext();
+  const isAccountMaster = isTeamMaster || userRole.isMaster;
+  const canAccessSubscription =
+    isAccountMaster || activeTeam?.canManageAccountTeams === true;
   const isReadOnly = accountAccessDecision?.state === 'read_only';
   const isPermanentSubscription = subscription?.hasPermanentSubscription === true;
+  // Upgrade de prazo: só o master, com assinatura ativa e em dia, e nunca para quem já está no anual.
+  const isLongestCycle = normalizeRenewalCycle(subscription?.cycle) === 'annual';
+  const canUpgradeCycle =
+    subscription !== null && isAccountMaster && !isReadOnly && !isPermanentSubscription && subscription.status === 'active' && !isLongestCycle;
+  const upgradeService = useMemo(() => new SubscriptionUpgradeService(), []);
+  const upgrade = useSubscriptionUpgrade(upgradeService, canUpgradeCycle);
   const hasTemporaryAccess =
     accountAccessDecision?.state === 'allowed' &&
     accountAccessDecision.temporaryAccessGranted === true;
@@ -112,8 +121,29 @@ export function SubscriptionContainer() {
     }
   };
 
-  if (isLoading && !subscription) {
+  if ((isLoading && !subscription) || isTeamLoading) {
     return <SubscriptionSkeleton />;
+  }
+
+  if (!canAccessSubscription) {
+    return (
+      <div className="flex flex-col gap-6">
+        <SubscriptionHeader />
+        <Card className="mx-auto max-w-2xl">
+          <CardHeader>
+            <CardTitle>Acesso restrito</CardTitle>
+            <CardDescription>
+              Apenas o responsável pela conta (master) ou um gerente com delegação de times pode acessar a assinatura.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => router.push(`/${supabaseId}/dashboard`)}>
+              Voltar ao painel
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (error) {
@@ -140,7 +170,7 @@ export function SubscriptionContainer() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button size="lg" className="max-lg:h-11" onClick={() => router.push(`/${supabaseId}/billing-grace-payment`)}>
+            <Button size="lg" className="max-lg:h-11" onClick={() => router.push(`/pagamento/${supabaseId}`)}>
               Regularizar pagamento
             </Button>
           </CardContent>
@@ -275,7 +305,7 @@ export function SubscriptionContainer() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => router.push(`/${supabaseId}/billing-grace-payment`)}
+              onClick={() => router.push(`/pagamento/${supabaseId}`)}
               className="w-fit max-lg:h-11"
             >
               Regularizar pagamento
@@ -319,59 +349,20 @@ export function SubscriptionContainer() {
           ) : null}
         </TabsList>
 
-        <TabsContent value="resumo" className="mt-0 flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {isPermanentSubscription ? (
-              <SubscriptionPermanentHeroCard subscription={subscription} onOpenDetails={() => setDetailsOpen(true)} />
-            ) : (
-              <SubscriptionHeroCard subscription={subscription} onOpenDetails={() => setDetailsOpen(true)} />
-            )}
-
-            <SubscriptionResourceCard
-              icon={Layers}
-              label="Times"
-              used={subscription.billingSummary?.usedTeamSlots ?? subscription.billingSummary?.teamCount ?? 0}
-              total={isPermanentSubscription ? null : subscription.billingSummary?.totalTeamSlots ?? 1}
-              available={subscription.billingSummary?.availableTeamSlots ?? subscription.billingSummary?.availableExtraTeams ?? 0}
-              removable={subscription.billingSummary?.removableTeamSlots ?? 0}
-              helperText={`1 base + ${subscription.billingSummary?.contractedExtraTeams ?? 0} extras contratados`}
-              isPermanent={isPermanentSubscription}
-            />
-
-            <SubscriptionResourceCard
-              icon={Users}
-              label="Usuários"
-              used={subscription.billingSummary?.usedUserSlots ?? subscription.billingSummary?.totalUsersIncludingMaster ?? 0}
-              total={isPermanentSubscription ? null : subscription.billingSummary?.totalUserSlots ?? 1}
-              available={subscription.billingSummary?.availableUserSlots ?? subscription.billingSummary?.availableExtraUsers ?? 0}
-              removable={subscription.billingSummary?.removableUserSlots ?? 0}
-              helperText={`1 base + ${subscription.billingSummary?.contractedExtraUsers ?? 0} extras contratados`}
-              isPermanent={isPermanentSubscription}
-            />
-
-            {!isPermanentSubscription && (
-              <>
-                <SubscriptionPeriodCard subscription={subscription} isSyncing={isSyncing} onSync={handleSync} />
-                <SubscriptionBillingBreakdownCard subscription={subscription} />
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Settings2 className="size-5 text-primary" />
-                      Créditos
-                    </CardTitle>
-                    <CardDescription>Adicione ou remova capacidade disponível.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button className="w-full max-lg:h-11" onClick={() => setCreditsOpen(true)}>
-                      Atualizar créditos
-                    </Button>
-                  </CardContent>
-                </Card>
-              </>
-            )}
-
-            <SubscriptionCustomerCard subscription={subscription} />
-          </div>
+        <TabsContent value="resumo" className="mt-0">
+          <SubscriptionSummary
+            subscription={subscription}
+            isPermanent={isPermanentSubscription}
+            canUpgrade={canUpgradeCycle}
+            isLongestCycle={isAccountMaster && subscription.status === 'active' && isLongestCycle}
+            canUpdateCredits={isAccountMaster}
+            upgrade={upgrade}
+            isSyncing={isSyncing}
+            onSync={handleSync}
+            onOpenDetails={() => setDetailsOpen(true)}
+            onOpenCredits={() => setCreditsOpen(true)}
+          />
+          <WhatsAppStudioAddonCard />
         </TabsContent>
 
         {showEmailCreditsTab ? (
@@ -382,7 +373,12 @@ export function SubscriptionContainer() {
 
         {!isPermanentSubscription ? (
           <TabsContent value="faturas" className="mt-0">
-            <SubscriptionInvoices invoices={invoices} error={invoicesError} onRetry={fetchInvoices} />
+            <SubscriptionInvoices
+              invoices={invoices}
+              error={invoicesError}
+              onRetry={fetchInvoices}
+              onDownloadInvoicePdf={downloadInvoicePdf}
+            />
           </TabsContent>
         ) : null}
       </Tabs>

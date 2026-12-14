@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { MoreHorizontal, Pencil, Plus, Upload, Download } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

@@ -153,6 +153,17 @@ export function crmStateToFilterQuery(
     );
   }
 
+  if (state.updatedPeriodStart || state.updatedPeriodEnd) {
+    rules.push(
+      makeRule(
+        ["updatedPeriod"],
+        "between",
+        { from: state.updatedPeriodStart, to: state.updatedPeriodEnd },
+        "crm"
+      )
+    );
+  }
+
   if (state.onlyMeetingsHeld) {
     rules.push(makeRule(["flags", "onlyMeetingsHeld"], "is", true, "crm"));
   }
@@ -189,6 +200,7 @@ export function filterQueryToCrmState(
   const originFilter = parseLeadOriginFilter(extractSingleStringValue(rules, ["origin"]));
   const createdPeriod = extractDateRangePair(rules, ["createdPeriod"]);
   const scheduledPeriod = extractDateRangePair(rules, ["scheduledPeriod"]);
+  const updatedPeriod = extractDateRangePair(rules, ["updatedPeriod"]);
 
   const customFieldFilters: CustomFieldFilterState[] = [];
   for (const rule of rules) {
@@ -217,6 +229,8 @@ export function filterQueryToCrmState(
     periodEnd: createdPeriod.to,
     scheduledPeriodStart: scheduledPeriod.from,
     scheduledPeriodEnd: scheduledPeriod.to,
+    updatedPeriodStart: updatedPeriod.from,
+    updatedPeriodEnd: updatedPeriod.to,
     onlyMeetingsHeld: extractBooleanFlag(rules, ["flags", "onlyMeetingsHeld"]),
     onlyDraft: extractBooleanFlag(rules, ["flags", "onlyDraft"]),
     onlyNeedsReschedule: extractBooleanFlag(rules, ["flags", "onlyNeedsReschedule"]),

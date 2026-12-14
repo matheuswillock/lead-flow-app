@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
 import { isManagerLikeRole } from "@/lib/roles";
@@ -11,9 +12,11 @@ import type {
   PlanDetail,
   PlanSimulatorView,
   QuoteDetail,
+  QuoteLeadSummary,
   SimulationRow,
   QuoteListItem,
   QuoteState,
+  QuoteSummary,
   SimulationResponse,
 } from "./PlanSimulatorTypes";
 
@@ -36,11 +39,17 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
     : null;
   const isAllowed = isManagerLikeRole(user?.role) || activeFunctions.includes("SDR") || activeFunctions.includes("CLOSER");
 
+  // Conta em somente leitura: só consulta o que já foi calculado e salvo; nunca simula nem grava.
+  const readOnly = useIsReadOnlyAccess();
+
   const [view, setView] = useState<PlanSimulatorView>("home");
   const [quotes, setQuotes] = useState<QuoteListItem[]>([]);
   const [quoteId, setQuoteId] = useState<string | null>(null);
+  const [lead, setLead] = useState<QuoteLeadSummary | null>(null);
   const [nome, setNomeState] = useState("");
   const [draft, setDraft] = useState<QuoteState>(emptyQuoteState);
+  /** Resumo de preços salvo com a cotação (o único resultado persistido). */
+  const [resumo, setResumo] = useState<QuoteSummary | null>(null);
   const [sim, setSim] = useState<SimulationResponse | null>(null);
   const [simLoading, setSimLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -85,7 +94,7 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
 
   // Simulação com debounce: só roda na tela de resultados, e só quando há UF e vidas.
   useEffect(() => {
-    if (view === "home" || !headers || !draft.uf || draft.lives.every((n) => n === 0)) {
+    if (readOnly || view === "home" || !headers || !draft.uf || draft.lives.every((n) => n === 0)) {
       setSim(null);
       setSimLoading(false);
       return;
@@ -113,41 +122,45 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
       clearTimeout(timer);
     };
     // headers é recriado a cada render; usamos seus campos.
-  }, [view, draft, headers?.supabaseId, headers?.teamId, run, service]);
+  }, [readOnly, view, draft, headers?.supabaseId, headers?.teamId, run, service]);
 
   // Salvamento automático de uma cotação já criada.
   useEffect(() => {
-    if (view !== "results" || !quoteId || !headers || !dirty.current) return;
+    if (readOnly || view !== "results" || !quoteId || !headers || !dirty.current) return;
     const timer = setTimeout(() => {
       dirty.current = false;
       setSaving(true);
       void run(() => service.updateQuote(headers, quoteId, { state: draft })).finally(() => setSaving(false));
     }, 600);
     return () => clearTimeout(timer);
-  }, [draft, quoteId, view, run, service]);
+  }, [draft, quoteId, readOnly, view, run, service]);
 
   // Salvamento do nome com debounce, separado do estado da simulação.
   useEffect(() => {
-    if (view !== "results" || !quoteId || !headers || !nameDirty.current || !nome.trim()) return;
+    if (readOnly || view !== "results" || !quoteId || !headers || !nameDirty.current || !nome.trim()) return;
     const timer = setTimeout(() => {
       nameDirty.current = false;
       void run(() => service.updateQuote(headers, quoteId, { nome: nome.trim() }));
     }, 600);
     return () => clearTimeout(timer);
-  }, [nome, quoteId, view, run, service]);
+  }, [nome, quoteId, readOnly, view, run, service]);
 
   const edit = useCallback((next: (current: QuoteState) => QuoteState) => {
+    if (readOnly) return;
     dirty.current = true;
     setDraft((current) => next(current));
-  }, []);
+  }, [readOnly]);
 
   const openNew = useCallback(() => {
+    if (readOnly) return;
     setQuoteId(null);
+    setLead(null);
+    setResumo(null);
     setNomeState("");
     setDraft(emptyQuoteState());
     setShareUrl(null);
     setView("wizard");
-  }, []);
+  }, [readOnly]);
 
   const openQuote = useCallback(
     async (id: string) => {
@@ -155,8 +168,10 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
       const detailResult = await run(() => service.getQuote(headers, id));
       if (!detailResult) return;
       setQuoteId(id);
+      setLead(detailResult.lead ?? null);
       setNomeState(detailResult.nome);
       setDraft(stateFromDetail(detailResult));
+      setResumo(detailResult.resumo);
       setShareUrl(null);
       setView("results");
     },
@@ -165,7 +180,7 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
 
   /** Passo 1 → 2 → resultados: cria a cotação no primeiro "Continuar" com UF e vidas. */
   const finishWizard = useCallback(async () => {
-    if (!headers) return;
+    if (!headers || readOnly) return;
     const now = new Date();
     const defaultName = `Cotação ${now.toLocaleDateString("pt-BR")} ${now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
     const created = await run(() => service.createQuote(headers, nome.trim() || defaultName, draft));
@@ -173,33 +188,34 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
     setQuoteId(created.id);
     setNomeState(created.nome);
     setView("results");
-  }, [draft, headers, nome, run, service]);
+  }, [draft, headers, nome, readOnly, run, service]);
 
   const renameQuote = useCallback((value: string) => {
+    if (readOnly) return;
     nameDirty.current = true;
     setNomeState(value);
-  }, []);
+  }, [readOnly]);
 
   const duplicate = useCallback(async (id: string) => {
-    if (!headers) return;
+    if (!headers || readOnly) return;
     const copy = await run(() => service.duplicateQuote(headers, id));
     if (copy) await loadQuotes();
-  }, [headers, loadQuotes, run, service]);
+  }, [headers, loadQuotes, readOnly, run, service]);
 
   const remove = useCallback(async (id: string) => {
-    if (!headers) return;
+    if (!headers || readOnly) return;
     const ok = await run(() => service.deleteQuote(headers, id));
     if (ok === undefined) return;
     await loadQuotes();
-  }, [headers, loadQuotes, run, service]);
+  }, [headers, loadQuotes, readOnly, run, service]);
 
   const share = useCallback(async () => {
-    if (!headers || !quoteId) return;
+    if (!headers || !quoteId || readOnly) return;
     // Garante que o snapshot é gerado com o estado mais recente.
     await run(() => service.updateQuote(headers, quoteId, { state: draft }));
     const result = await run(() => service.shareQuote(headers, quoteId));
     if (result) setShareUrl(`${window.location.origin}/cotacao/${result.token}`);
-  }, [draft, headers, quoteId, run, service]);
+  }, [draft, headers, quoteId, readOnly, run, service]);
 
   const searchHospitals = useCallback(async (q: string) => {
     if (!headers || !draft.uf) return [];
@@ -261,6 +277,30 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
     edit((current) => ({ ...current, uf, sel: [] }));
   }, [edit]);
 
+  const searchLeads = useCallback(
+    async (query: string): Promise<QuoteLeadSummary[]> => {
+      if (!headers || !query.trim()) return [];
+      const result = await run(() => service.searchLeads(headers, query));
+      return result ?? [];
+    },
+    [headers, run, service],
+  );
+
+  const attachLead = useCallback(
+    async (nextLead: QuoteLeadSummary | null): Promise<boolean> => {
+      if (!headers || !quoteId || readOnly) return false;
+      const updated = await run(() => service.updateQuote(headers, quoteId, { leadId: nextLead?.id ?? null }));
+      if (!updated) return false;
+      const resolvedLead = updated.lead ?? nextLead;
+      setLead(resolvedLead);
+      setQuotes((prev) =>
+        prev.map((q) => (q.id === quoteId ? { ...q, leadId: updated.leadId, lead: resolvedLead } : q)),
+      );
+      return true;
+    },
+    [headers, quoteId, readOnly, run, service],
+  );
+
   const goHome = useCallback(() => {
     setView("home");
     setSim(null);
@@ -270,11 +310,14 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
 
   return {
     isAllowed,
+    readOnly,
+    resumo,
     headers,
     view,
     setView,
     quotes,
     quoteId,
+    lead,
     nome,
     draft,
     sim,
@@ -297,6 +340,8 @@ export function usePlanSimulatorHook(service: IPlanSimulatorService) {
     duplicate,
     remove,
     share,
+    searchLeads,
+    attachLead,
     openDetail,
     searchHospitals,
     seenRows,

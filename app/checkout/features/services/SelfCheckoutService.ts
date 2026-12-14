@@ -1,4 +1,6 @@
 import { ApiRequestError } from "@/lib/http/api-request-error"
+import { getCardProviderClient } from "@/components/payments/cardProviders"
+import type { PaymentProviderKey } from "@/lib/payment-provider/types"
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import {
   SELF_CHECKOUT_CYCLES,
@@ -87,7 +89,20 @@ function parseOptions(result: unknown): SelfCheckoutOptionsDTO {
       .filter(isCycleOption)
       .map((option) => (cardCheckout ? withValidCardFields(option) : withoutCardFields(option))),
     couponsEnabled: candidate.couponsEnabled === true,
+    paymentProvider: parsePaymentProvider(candidate.paymentProvider),
     cardCheckout,
+  }
+}
+
+function parsePaymentProvider(value: unknown): SelfCheckoutOptionsDTO["paymentProvider"] {
+  if (!value || typeof value !== "object") return null
+  const candidate = value as Record<string, unknown>
+  if (typeof candidate.provider !== "string" || typeof candidate.label !== "string") return null
+  return {
+    provider: candidate.provider,
+    label: candidate.label,
+    logoUrl: typeof candidate.logoUrl === "string" ? candidate.logoUrl : null,
+    logoAlt: typeof candidate.logoAlt === "string" ? candidate.logoAlt : null,
   }
 }
 
@@ -96,13 +111,13 @@ function withoutCardFields(option: SelfCheckoutCycleOption): SelfCheckoutCycleOp
   return base
 }
 
-/** Cartão só existe com a chave pública do Abacate Pay (formulário seguro); sem ela, só PIX. */
+/** Cartão só existe com um provedor que tem formulário seguro no navegador e a chave dele; senão, só PIX. */
 function parseCardCheckout(value: unknown): SelfCheckoutOptionsDTO["cardCheckout"] {
   if (!value || typeof value !== "object") return null
   const candidate = value as { provider?: unknown; publicKey?: unknown }
-  if (candidate.provider !== "ABACATE_PAY") return null
+  if (typeof candidate.provider !== "string" || !getCardProviderClient(candidate.provider)) return null
   if (typeof candidate.publicKey !== "string" || !candidate.publicKey.trim()) return null
-  return { provider: "ABACATE_PAY", publicKey: candidate.publicKey }
+  return { provider: candidate.provider as PaymentProviderKey, publicKey: candidate.publicKey }
 }
 
 function isPositiveNumber(value: unknown): value is number {

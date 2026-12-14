@@ -10,19 +10,34 @@ export type QuoteState = {
 
 export type QuoteSummary = { min: number | null; nops: number; vidas: number };
 
+export type QuoteLeadSummary = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  cnpj: string | null;
+  leadCode: string;
+};
+
 export type QuoteListItem = {
   id: string;
   nome: string;
+  leadId: string | null;
+  lead: QuoteLeadSummary | null;
   uf: string | null;
   vidas: number;
   selecionados: number;
   resumo: QuoteSummary | null;
+  /** "public_lead_form" = montada na aba Cotação do formulário de captação. */
+  source?: "simulator" | "public_lead_form";
   updatedAt: string;
 };
 
 export type QuoteDetail = {
   id: string;
   nome: string;
+  leadId: string | null;
+  lead: QuoteLeadSummary | null;
   state: QuoteState | null;
   resumo: QuoteSummary | null;
   createdAt: string;

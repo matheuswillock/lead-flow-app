@@ -122,6 +122,21 @@ export class PaymentProviderReconciliationService {
           paidAt: this.now(),
         })
         purchaseStatus = "paid"
+        const { emitPurchaseConfirmedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+        )
+        await emitPurchaseConfirmedNotification({
+          saleOrigin: "platform_purchase",
+          saleId: input.attempt.ownerId,
+          paymentId: result.externalId,
+          buyerName: "Cliente Corretor Studio",
+          buyerEmail: "",
+          planName: "Add-on / Compra na plataforma",
+          amountCents: result.amountInCents,
+          paymentMethod: input.method === "CARD" ? "CREDIT_CARD" : input.method,
+          provider: input.attempt.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+          confirmedAt: this.now(),
+        })
       }
       if (result.status === "CONFIRMED" && SETTLED_OWNER_TYPES.has(input.attempt.ownerType)) {
         // Efeito de domínio ANTES da transição: se falhar, a tentativa segue UNKNOWN e o

@@ -1,24 +1,27 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { leadFormData, leadFormSchema } from "@/lib/validations/validationForms";
+import { leadDraftFormSchema, leadFormData, leadFormSchema } from "@/lib/validations/validationForms";
+import { API_CLIENT_BASE } from "@/lib/route-map";
 import { useCallback, useEffect, useRef, useState } from "react";
 import React from "react";
 import { UseFormReturn } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
+import ButtonCopy from "../smoothui/button-copy";
 import { Textarea } from "../ui/textarea";
 import { Checkbox } from "../ui/checkbox";
 import { Badge } from "../ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { getInitials } from "@/lib/initials";
 import { DateTimePicker } from "../ui/date-time-picker";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
 import { AttachmentList } from "../ui/attachment-list";
 import { SaveWithDraftButton } from "./SaveWithDraftButton";
-import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, Copy, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
+import { toast } from "@/components/smoothui/toast";
 import { ReferralDialog } from "./referral-dialog";
 import { useIsInView } from "@/hooks/use-is-in-view";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -123,6 +126,8 @@ export interface ILeadFormProps {
     /** Anexos pré-carregados pelo endpoint agregado; evita fetch separado na montagem. */
     initialAttachments?: import("@/components/ui/attachment-list").Attachment[];
     isEditMode?: boolean;
+    isDraftMode?: boolean;
+    saveLabel?: string;
     currentProfileId?: string;
     currentUserIsSdr?: boolean;
     currentUserIsCloser?: boolean;
@@ -163,6 +168,8 @@ export function LeadForm({
     onAttachmentsLoadingChange,
     initialAttachments,
     isEditMode = false,
+    isDraftMode = false,
+    saveLabel,
     currentProfileId,
     currentUserIsSdr = false,
     currentUserIsCloser = false,
@@ -231,6 +238,10 @@ export function LeadForm({
         () => leadFormSchema.safeParse(watchedValues).success,
         [watchedValues]
     );
+    const isDraftSchemaValid = React.useMemo(
+        () => leadDraftFormSchema.safeParse(watchedValues).success,
+        [watchedValues]
+    );
     const hasAssigneeChanges = React.useMemo(() => {
         if (!isEditMode || !initialData) return false;
         return (
@@ -245,7 +256,7 @@ export function LeadForm({
         hasBlockingErrors ||
         isLoading ||
         isUpdating ||
-        (!isSchemaValid && !canSaveAssigneesOnly);
+        !isDraftSchemaValid;
     const isSaveDisabled =
         (!isSchemaValid && !canSaveAssigneesOnly) ||
         hasBlockingErrors ||
@@ -368,7 +379,7 @@ export function LeadForm({
         }
         try {
             const params = new URLSearchParams({ cnpj: cnpjUnmasked.trim() });
-            const res = await fetch(`/api/v1/leads/cnpj-available?${params.toString()}`, {
+            const res = await fetch(`${API_CLIENT_BASE}/leads/cnpj-available?${params.toString()}`, {
                 headers: {
                     "x-supabase-user-id": supabaseId,
                     "x-team-id": activeTeamId,
@@ -415,12 +426,32 @@ export function LeadForm({
     const runSubmit = useCallback(
         (mode: LeadFormSaveMode) => {
             const resolvedMode: LeadFormSaveMode =
-                mode !== "assignees" && !isSchemaValid && canSaveAssigneesOnly
+                mode === "full" && !isSchemaValid && canSaveAssigneesOnly
                     ? "assignees"
                     : mode;
 
             if (resolvedMode === "assignees") {
                 void onSubmit(form.getValues(), "assignees");
+                return;
+            }
+
+            if (resolvedMode === "draft") {
+                const values = form.getValues();
+                const draftCheck = leadDraftFormSchema.safeParse(values);
+                if (!draftCheck.success) {
+                    const firstIssue = draftCheck.error.issues[0];
+                    toast.error(firstIssue?.message || "Preencha pelo menos o nome para salvar como rascunho.");
+                    const firstField = firstIssue?.path?.[0];
+                    if (typeof firstField === "string") {
+                        try {
+                            form.setFocus(firstField as keyof leadFormData);
+                        } catch {
+                            // Ignore focus errors for custom controls.
+                        }
+                    }
+                    return;
+                }
+                void onSubmit(values, "draft");
                 return;
             }
 
@@ -475,15 +506,15 @@ export function LeadForm({
 
     const handleSaveDraft = useCallback(() => {
         if (isDraftDisabled) {
-            if (canSaveAssigneesOnly) {
-                runSubmit("assignees");
-                return;
+            if (!isDraftSchemaValid) {
+                const draftCheck = leadDraftFormSchema.safeParse(form.getValues());
+                const firstIssue = draftCheck.success ? null : draftCheck.error.issues[0];
+                toast.error(firstIssue?.message || "Preencha pelo menos o nome para salvar como rascunho.");
             }
-            void handleInvalidSubmit();
             return;
         }
         runSubmit("draft");
-    }, [canSaveAssigneesOnly, handleInvalidSubmit, isDraftDisabled, runSubmit]);
+    }, [form, isDraftDisabled, isDraftSchemaValid, runSubmit]);
 
     useEffect(() => {
         if (!hasReachedFormEnd) return;
@@ -511,7 +542,14 @@ export function LeadForm({
             className={cn("grid gap-4 grid-cols-1 sm:grid-cols-2", className)}
         >            
             <LeadNameField control={form.control} disabled={isLoading || isUpdating} />
-            <LeadPhoneField control={form.control} disabled={isLoading || isUpdating} />
+            <LeadPhoneField
+                control={form.control}
+                disabled={isLoading || isUpdating}
+                country={form.watch("phoneCountry") as import("libphonenumber-js/min").CountryCode}
+                onCountryChange={(phoneCountry) =>
+                    form.setValue("phoneCountry", phoneCountry, { shouldDirty: true })
+                }
+            />
             <LeadEmailField control={form.control} disabled={isLoading || isUpdating} />
             <LeadCnpjField
                 control={form.control}
@@ -708,20 +746,14 @@ export function LeadForm({
                                             value={scheduleSummary.meetingLink}
                                             className="h-8 text-xs bg-transparent cursor-default flex-1"
                                         />
-                                        <Button
-                                            type="button"
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-8 w-8 shrink-0"
-                                            onClick={() =>
-                                                navigator.clipboard
-                                                    .writeText(scheduleSummary.meetingLink!)
-                                                    .then(() => toast.success("Link copiado"))
-                                            }
-                                            aria-label="Copiar link"
-                                        >
-                                            <Copy className="h-4 w-4" />
-                                        </Button>
+                                        <ButtonCopy
+                                            size="compact"
+                                            label="Copiar link"
+                                            onCopy={async () => {
+                                                await navigator.clipboard.writeText(scheduleSummary.meetingLink!)
+                                                toast.success("Link copiado")
+                                            }}
+                                        />
                                         <Button
                                             type="button"
                                             size="icon"
@@ -1134,12 +1166,12 @@ export function LeadForm({
                                             >
                                                 {selectedUser && (
                                                     <div className="flex items-center gap-2">
-                                                        <Avatar className="h-5 w-5">
+                                                        <Avatar className="size-5">
                                                             <AvatarImage
                                                                 src={selectedUser.avatarImageUrl || undefined}
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {selectedUser.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(selectedUser.name)}
                                                             </AvatarFallback>
                                                         </Avatar>
                                                         <span className="truncate">{selectedUser.name}</span>
@@ -1151,12 +1183,12 @@ export function LeadForm({
                                             {responsibleUsers?.map(user => (
                                                 <SelectItem key={user.id} value={user.id}>
                                                     <div className="flex items-center gap-2">
-                                                        <Avatar className="h-6 w-6">
+                                                        <Avatar className="size-6">
                                                             <AvatarImage
                                                                 src={user.avatarImageUrl || undefined} 
                                                             />
                                                             <AvatarFallback className="text-xs">
-                                                                {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                                                                {getInitials(user.name)}
                                                             </AvatarFallback>
                                                         </Avatar>
                                                         <span>{user.name}</span>
@@ -1176,9 +1208,16 @@ export function LeadForm({
                 />
             </div>
 
-            <div className="sm:col-span-2 flex justify-end gap-2 pt-2 mb-4">
+            {(!isEditMode || isDraftMode) && (
+                <p className="sm:col-span-2 text-xs text-muted-foreground">
+                    Rascunho salva os dados preenchidos fora do funil (apenas o nome é obrigatório). Para enviar ao funil, preencha os campos obrigatórios e clique em{" "}
+                    <span className="font-medium text-foreground">{saveLabel ?? "Salvar no funil"}</span>.
+                </p>
+            )}
+
+            <div className="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 mb-4 sm:flex-row sm:items-center sm:justify-end">
                 <Button 
-                    className="cursor-pointer" 
+                    className="cursor-pointer min-h-11 sm:min-h-9" 
                     type="button" 
                     variant="ghost" 
                     onClick={onCancel}
@@ -1191,7 +1230,8 @@ export function LeadForm({
                     isLoading={isLoading || isUpdating}
                     isSaveDisabled={isSaveDisabled}
                     isDraftDisabled={isDraftDisabled}
-                    showDraftOption={!isEditMode}
+                    showDraftOption={!isEditMode || isDraftMode}
+                    saveLabel={saveLabel}
                     onSaveFull={handleSaveFull}
                     onSaveDraft={handleSaveDraft}
                 />

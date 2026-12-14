@@ -72,7 +72,7 @@ async function expectOutboundCreated(page: Page, creation: Promise<Response | nu
       ? `POST ${response.status()}: ${(await response.text().catch(() => "")).slice(0, 400)}`
       : "nenhuma chamada de criação saiu";
     const notices = [
-      ...(await page.locator("[data-sonner-toast]").allInnerTexts()),
+      ...(await page.locator('[data-slot="toast"]').allInnerTexts()),
       ...(await page.getByRole("alert").allInnerTexts()),
     ].filter(Boolean);
     throw new Error(`A criação do webhook de saída não concluiu. Resposta da API: ${apiAnswer}. Avisos na tela: ${JSON.stringify(notices)}\n${String(error)}`);

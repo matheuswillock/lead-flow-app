@@ -4,7 +4,11 @@ import { Output } from "@/lib/output"
 import { PlanQuoteUseCase } from "@/app/api/useCases/planSimulator/PlanQuoteUseCase"
 import { requirePlanSimulatorScope } from "../guard"
 
-const createSchema = z.object({ nome: z.string().min(1).max(200), state: z.unknown() })
+const createSchema = z.object({
+  nome: z.string().min(1).max(200),
+  state: z.unknown(),
+  leadId: z.string().uuid().nullable().optional(),
+})
 
 /** Cotações do corretor logado (escopo: time + dono). */
 export async function GET(request: NextRequest) {

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { LifeBuoy, Loader2, Paperclip, Send, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { z } from "zod";
 import { useUserContext } from "@/app/context/UserContext";
 import {
@@ -20,6 +20,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 type SupportRequestDialogProps = {
   trigger?: ReactNode;
+  /** Modo controlado (ex.: aberto por um item de menu): sem trigger interno. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 const MAX_IMAGES = 5;
@@ -30,9 +33,15 @@ const supportFormSchema = z.object({
   message: z.string().trim().min(1, "Descreva o que você precisa no campo de mensagem."),
 });
 
-export function SupportRequestDialog({ trigger }: SupportRequestDialogProps) {
+export function SupportRequestDialog({ trigger, open: controlledOpen, onOpenChange }: SupportRequestDialogProps) {
   const { user } = useUserContext();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!controlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [images, setImages] = useState<File[]>([]);
@@ -89,7 +98,7 @@ export function SupportRequestDialog({ trigger }: SupportRequestDialogProps) {
 
   const handleSubmit = async () => {
     if (!formValidation.success) {
-      toast.error(formValidation.error.issues[0]?.message || "Formulario invalido.");
+      toast.error(formValidation.error.issues[0]?.message || "Formulário inválido.");
       return;
     }
 
@@ -142,14 +151,16 @@ export function SupportRequestDialog({ trigger }: SupportRequestDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button variant="outline" className="w-full justify-start gap-2" size="sm">
-            <LifeBuoy className="h-4 w-4" />
-            Suporte
-          </Button>
-        )}
-      </DialogTrigger>
+      {controlled ? null : (
+        <DialogTrigger asChild>
+          {trigger || (
+            <Button variant="outline" className="w-full justify-start gap-2" size="sm">
+              <LifeBuoy className="h-4 w-4" />
+              Suporte
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>Enviar pedido de suporte</DialogTitle>

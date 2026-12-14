@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/table";
 import { GATE_TYPE_LABELS } from "@/lib/leadStatusTransitionGates";
 import { leadStatusLabels } from "@/lib/lead-status";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 

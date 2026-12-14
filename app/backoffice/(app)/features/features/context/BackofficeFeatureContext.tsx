@@ -7,9 +7,10 @@ import type { AccessRuleFormEntry, BackofficeFeatureFormData, BackofficeFeatureI
 import { EMPTY_FEATURE_FORM } from "./BackofficeFeatureTypes"
 import {
   applyBetaEnabledChange,
+  applyWaitlistEnabledChange,
   isChargeDuringBetaSaveBlocked,
 } from "../utils/backofficeFeatureForm"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 
@@ -117,6 +118,7 @@ export function BackofficeFeatureProvider({ children, featureService }: Props) {
       defaultAccessLevel: feature.defaultAccessLevel,
       betaEnabled: feature.betaEnabled,
       chargeDuringBeta: feature.chargeDuringBeta ?? false,
+      waitlistEnabled: feature.waitlistEnabled ?? false,
       inheritParentSettings: feature.inheritParentSettings,
       billedSeparately: feature.billedSeparately,
       isActive: feature.isActive,
@@ -143,6 +145,9 @@ export function BackofficeFeatureProvider({ children, featureService }: Props) {
       setFormData((prev) => {
         if (field === "betaEnabled" && typeof value === "boolean") {
           return applyBetaEnabledChange(prev, value)
+        }
+        if (field === "waitlistEnabled" && typeof value === "boolean") {
+          return applyWaitlistEnabledChange(prev, value)
         }
         return { ...prev, [field]: value }
       })

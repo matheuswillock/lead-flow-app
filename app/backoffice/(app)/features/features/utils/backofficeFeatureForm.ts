@@ -50,6 +50,7 @@ export function formToPayload(data: BackofficeFeatureFormData | Partial<Backoffi
   if (data.defaultAccessLevel !== undefined) payload.defaultAccessLevel = data.defaultAccessLevel
   if (data.betaEnabled !== undefined) payload.betaEnabled = data.betaEnabled
   if (data.chargeDuringBeta !== undefined) payload.chargeDuringBeta = data.chargeDuringBeta
+  if (data.waitlistEnabled !== undefined) payload.waitlistEnabled = data.waitlistEnabled
   if (data.inheritParentSettings !== undefined) {
     payload.inheritParentSettings = data.inheritParentSettings
   }
@@ -70,5 +71,20 @@ export function applyBetaEnabledChange(
   if (!betaEnabled) {
     return { ...prev, betaEnabled: false, chargeDuringBeta: false }
   }
-  return { ...prev, betaEnabled: true, chargeDuringBeta: false }
+  return { ...prev, betaEnabled: true, chargeDuringBeta: false, waitlistEnabled: false }
+}
+
+export function applyWaitlistEnabledChange(
+  prev: BackofficeFeatureFormData,
+  waitlistEnabled: boolean
+): BackofficeFeatureFormData {
+  if (!waitlistEnabled) {
+    return { ...prev, waitlistEnabled: false }
+  }
+  return {
+    ...prev,
+    waitlistEnabled: true,
+    betaEnabled: false,
+    chargeDuringBeta: false,
+  }
 }

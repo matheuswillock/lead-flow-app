@@ -42,7 +42,7 @@ test.describe("app/[supabaseId]/integrations/lead-form", () => {
     await grantIntegrationBeta(profile.id);
     // Evita o dialog de novidades interceptar cliques na primeira carga.
     await context.addInitScript((supabaseId: string) => {
-      window.localStorage.setItem(`whats-new:seen:v1:${supabaseId}`, "true");
+      window.localStorage.setItem(`whats-new:seen:v2:${supabaseId}`, "true");
     }, E2E_MASTER_SUPABASE_ID);
   });
 
@@ -76,6 +76,34 @@ test.describe("app/[supabaseId]/integrations/lead-form", () => {
     await expect(page.getByRole("heading", { name: "Formulário de Captação de Leads", exact: true })).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  test("toggle Cotação liga e desliga a aba no formulário público", async ({ page }) => {
+    const prisma = getPrisma();
+    const profile = await findE2eMasterProfile();
+    const team = await prisma.team.findFirst({ where: { masterId: profile!.id, isDefault: true }, select: { id: true, leadFormQuoteEnabled: true } });
+    const original = team!.leadFormQuoteEnabled;
+
+    try {
+      await page.goto(`/${E2E_MASTER_SUPABASE_ID}/integrations/lead-form`, { waitUntil: "domcontentloaded" });
+      const toggle = page.getByRole("switch", { name: "Cotação" });
+      await expect(toggle).toBeVisible({ timeout: 30_000 });
+      await expect(toggle).toHaveAttribute("aria-checked", String(original));
+      await expect(page.getByText(/o formulário ganha a aba Cotação/)).toBeVisible();
+
+      for (const expected of [!original, original]) {
+        const saved = page.waitForResponse(
+          (response) => response.url().includes("/lead-form-settings") && response.request().method() === "PUT",
+        );
+        await toggle.click();
+        expect((await saved).status()).toBe(200);
+        await expect(toggle).toHaveAttribute("aria-checked", String(expected));
+        const stored = await prisma.team.findUnique({ where: { id: team!.id }, select: { leadFormQuoteEnabled: true } });
+        expect(stored?.leadFormQuoteEnabled).toBe(expected);
+      }
+    } finally {
+      await prisma.team.update({ where: { id: team!.id }, data: { leadFormQuoteEnabled: original } });
+    }
   });
 
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion", async ({ page }) => {

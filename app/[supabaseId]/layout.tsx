@@ -29,7 +29,7 @@ interface ProtectedLayoutProps {
 export default async function ProtectedLayout({ children, params }: ProtectedLayoutProps) {
   const { supabaseId } = await params
   const cookieStore = await cookies()
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true"
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
 
   // Bootstrap server-side: user + teams + access resolvidos no servidor para
   // hidratar os providers sem a cascata de fetches client-side. Se falhar

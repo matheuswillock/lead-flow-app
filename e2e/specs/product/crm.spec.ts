@@ -223,7 +223,7 @@ test.describe("app/[supabaseId]/crm", () => {
   test("carrega o CRM autenticado sem assinatura inativa", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
 
-    await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByText("Assinatura Inativa")).toHaveCount(0);
@@ -296,7 +296,7 @@ test.describe("app/[supabaseId]/crm", () => {
       );
       await page.goto(`/${supabaseId}/crm`, { waitUntil: "domcontentloaded" });
 
-      await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText("Acesso não liberado")).toHaveCount(0);
       await runResponsiveChecks(page);
     } finally {
@@ -329,7 +329,7 @@ test.describe("app/[supabaseId]/crm", () => {
     });
 
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm?view=pipeline`);
-    await expect(page.locator("h1.text-2xl", { hasText: "CRM" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "CRM" })).toBeVisible({
       timeout: 30_000,
     });
     await waitForSeededLeadOnBoard(page, TOUCH_LEAD_NAME);
@@ -339,9 +339,23 @@ test.describe("app/[supabaseId]/crm", () => {
   });
 
   test("paginação da tabela cabe no viewport de 360px", async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(210_000);
+    // Time sem leads mostra o estado vazio (sem tabela nem paginação): o lead
+    // seedado garante a tabela real.
+    const { teamId } = await seedCrmLead({
+      id: TOUCH_LEAD_ID,
+      leadCode: TOUCH_LEAD_CODE,
+      name: TOUCH_LEAD_NAME,
+      phone: TOUCH_LEAD_PHONE,
+    });
+    await invalidateTeamLeadsCache(page, {
+      leadId: TOUCH_LEAD_ID,
+      teamId,
+      name: TOUCH_LEAD_NAME,
+    });
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm?view=pipeline`);
+    await waitForSeededLeadOnBoard(page, TOUCH_LEAD_NAME);
 
     // Espera a tabela REAL (não o skeleton de loading) — a paginação só conta
     // quando renderizada de verdade.

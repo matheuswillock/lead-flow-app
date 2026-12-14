@@ -6454,6 +6454,80 @@
               "name": "teams",
               "item": [
                 {
+                  "name": "GET /api/v1/teams/{{teamId}}/lead-form-settings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "x-supabase-user-id",
+                        "value": "{{supabaseId}}"
+                      },
+                      {
+                        "key": "x-team-id",
+                        "value": "{{teamId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/teams/{{teamId}}/lead-form-settings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "teams",
+                        "{{teamId}}",
+                        "lead-form-settings"
+                      ]
+                    },
+                    "description": "Estado da cotação no formulário de captação: quoteEnabled, simulatorAvailable e canEdit."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "PUT /api/v1/teams/{{teamId}}/lead-form-settings",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "x-supabase-user-id",
+                        "value": "{{supabaseId}}"
+                      },
+                      {
+                        "key": "x-team-id",
+                        "value": "{{teamId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/teams/{{teamId}}/lead-form-settings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "teams",
+                        "{{teamId}}",
+                        "lead-form-settings"
+                      ]
+                    },
+                    "description": "Liga ou desliga a aba Cotação. Só master, manager e backoffice. 422 se o time não tem o simulador.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"quoteEnabled\": true\n}"
+                    }
+                  },
+                  "response": []
+                },
+                {
                   "name": "GET /api/v1/teams",
                   "request": {
                     "method": "GET",
@@ -7733,6 +7807,111 @@
     {
       "name": "Integrations (Public)",
       "item": [
+        {
+          "name": "Lead Form Quote: buscar hospitais",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote/hospitals?teamId={{teamId}}&uf=SP&q=einstein",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote",
+                "hospitals"
+              ],
+              "query": [
+                {
+                  "key": "teamId",
+                  "value": "{{teamId}}"
+                },
+                {
+                  "key": "uf",
+                  "value": "SP"
+                },
+                {
+                  "key": "q",
+                  "value": "einstein"
+                }
+              ]
+            },
+            "description": "Aba Cotação do formulário de captação. Só hospitais do catálogo do simulador, na UF. 404 quando a cotação está desligada no time."
+          },
+          "response": []
+        },
+        {
+          "name": "Lead Form Quote: simular diagnóstico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote",
+                "simulate"
+              ]
+            },
+            "description": "Devolve até três planos na ordem do diagnóstico (com rede e preços por faixa), a mediana do mercado e o hospital de referência.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lead Form Quote: criar lead com cotação",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote"
+              ]
+            },
+            "description": "Cria o lead (ou usa o existente, se duplicado), anexa a cotação ao SDR e devolve só { token } do link /cotacao/<token>. O servidor recalcula os preços.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"assignedTo\": \"{{sdrProfileId}}\",\n  \"contact\": {\n    \"name\": \"Maria Souza\",\n    \"phone\": \"(11) 98765-4321\",\n    \"email\": \"maria@email.com\",\n    \"cnpj\": \"\"\n  },\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
+            }
+          },
+          "response": []
+        },
         {
           "name": "Submit Public Lead Form",
           "request": {
@@ -10463,9 +10642,9 @@
               }
             },
             {
-              "name": "POST Public Adhesion Checkout",
+              "name": "PATCH Public Adhesion Extras",
               "request": {
-                "method": "POST",
+                "method": "PATCH",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -10474,10 +10653,10 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"fullName\": \"Cliente Nova Adesão\",\n  \"email\": \"cliente.adesao@example.com\",\n  \"phone\": \"11999999999\",\n  \"cpfCnpj\": \"12345678901\",\n  \"postalCode\": \"06440260\",\n  \"address\": \"Rua Exemplo\",\n  \"addressNumber\": \"123\",\n  \"neighborhood\": \"Centro\",\n  \"city\": \"Barueri\",\n  \"state\": \"SP\",\n  \"billingType\": \"PIX\"\n}"
+                  "raw": "{\n  \"extraUsers\": 2,\n  \"extraTeams\": 1\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/public-adhesions/{{backofficeAdhesionToken}}/checkout",
+                  "raw": "{{baseUrl}}/api/v1/public-adhesions/{{backofficeAdhesionToken}}/extras",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -10486,10 +10665,10 @@
                     "v1",
                     "public-adhesions",
                     "{{backofficeAdhesionToken}}",
-                    "checkout"
+                    "extras"
                   ]
                 },
-                "description": "Cria a cobrança Asaas da adesão pública. Cartão aceita parcelas conforme ciclo; PIX cobra valor total."
+                "description": "O lead escolhe usuários e times adicionais no checkout. O token define a adesão; o corpo só traz as quantidades (0 a 50) e o valor é recalculado no servidor pelo cadastro dos adicionais no ciclo da adesão, refazendo o cronograma de parcelas e substituindo PIX em aberto. Só vale para adesão pendente do backoffice, sem parcela paga e que não seja do auto-checkout. Resposta: os mesmos detalhes públicos do GET, com canEditExtras e os preços mensais dos adicionais. Limitado por IP e por token (429)."
               }
             },
             {
@@ -12207,6 +12386,72 @@
                   ]
                 },
                 "description": "Busca paginada de masters para adicionar ao grupo beta."
+              }
+            },
+            {
+              "name": "GET Backoffice Feature Waitlist",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/features/waitlist?featureId={{backofficeFeatureId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "features",
+                    "waitlist"
+                  ],
+                  "query": [
+                    {
+                      "key": "featureId",
+                      "value": "{{backofficeFeatureId}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Lista funcionalidades com contadores e inscritos da lista de espera no backoffice."
+              }
+            },
+            {
+              "name": "DELETE Backoffice Feature Waitlist Entry",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/features/waitlist/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "features",
+                    "waitlist",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{waitlistEntryId}}"
+                    }
+                  ]
+                },
+                "description": "Remove uma inscrição da lista de espera no backoffice."
               }
             }
           ]
@@ -15173,6 +15418,32 @@
             {
               "name": "Cron",
               "item": [
+                {
+                  "name": "GET Cron: Corte das Parcelas de Adesão no Vencimento (Backoffice)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{cronSecret}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/backoffice/cron/adhesion-ledger-cutover",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "backoffice",
+                        "cron",
+                        "adhesion-ledger-cutover"
+                      ]
+                    },
+                    "description": "Cron diário (06h BRT): encerra no provider de origem as cobranças de adesão vencidas, para a parcela ser paga pelo provider ativo no checkout interno."
+                  }
+                },
                 {
                   "name": "GET Cron: Provisionar Campanha Live Semanal (Backoffice)",
                   "request": {
@@ -23265,6 +23536,341 @@
             "description": "PoC T1: publica mensagem de teste no topico public-form-metric-events. Bloqueado em production. Auth via CRON_SECRET."
           },
           "response": []
+        }
+      ]
+    },
+    {
+      "name": "Backoffice — Notificador de Eventos",
+      "description": "Configuração, teste e reenvio do webhook de compras confirmadas do Corretor Studio (exclusivo do backoffice).",
+      "item": [
+        {
+          "name": "Obter configuração e histórico do notificador",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Salvar configuração do notificador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isEnabled\": true,\n  \"webhookUrl\": \"https://hooks.exemplo.com/compra-confirmada\",\n  \"bodyTemplate\": \"{\\n  \\\"event\\\": \\\"{{event}}\\\",\\n  \\\"saleOrigin\\\": \\\"{{saleOrigin}}\\\",\\n  \\\"message\\\": \\\"Compra confirmada: {{buyerName}}\\\"\\n}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Enviar webhook de teste",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "event-notifier", "test"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reenviar entrega falha do notificador",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/event-notifier/deliveries/{{eventNotifierDeliveryId}}/retry",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "backoffice",
+                "event-notifier",
+                "deliveries",
+                "{{eventNotifierDeliveryId}}",
+                "retry"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Comissões",
+      "description": "Tela Comissões (somente gestor). Cada 100% da comissão vira uma parcela mensal a partir da vigência. SDR e closer precisam ser membros do time. Erro de regra responde 422; comissão de outro time, 404.",
+      "item": [
+        {
+          "name": "GET Visão geral do ano",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions?year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Comissões com vigência no ano, totais (a receber, recebido, bruta, vendas), resumo mensal, membros do time e vendas do CRM sem comissão."
+          }
+        },
+        {
+          "name": "POST Lançar comissão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leadFinalizedId\": null,\n  \"clientName\": \"Padaria Pão Bom Ltda\",\n  \"operadora\": \"Bradesco\",\n  \"sdrId\": \"{{sdrProfileId}}\",\n  \"closerId\": \"{{closerProfileId}}\",\n  \"origin\": \"Outbound\",\n  \"production\": \"Própria\",\n  \"saleAmount\": 1500,\n  \"commissionPercent\": 280,\n  \"startDate\": \"2026-12-01\",\n  \"isAdvanced\": false,\n  \"advanceFeePercent\": null,\n  \"notes\": null\n}"
+            },
+            "description": "Lançamento manual ou a partir de uma venda do CRM (leadFinalizedId). Sem teto de percentual (trava de digitação em 1000%)."
+          }
+        },
+        {
+          "name": "PATCH Editar comissão",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientName\": \"Padaria Pão Bom Ltda\",\n  \"operadora\": \"Bradesco\",\n  \"sdrId\": \"{{sdrProfileId}}\",\n  \"closerId\": \"{{closerProfileId}}\",\n  \"origin\": \"Outbound\",\n  \"production\": \"Própria\",\n  \"saleAmount\": 1500,\n  \"commissionPercent\": 280,\n  \"startDate\": \"2026-12-01\",\n  \"isAdvanced\": false,\n  \"advanceFeePercent\": null,\n  \"notes\": null\n}"
+            },
+            "description": "Regrava as parcelas; parcela já recebida com o mesmo número continua recebida."
+          }
+        },
+        {
+          "name": "DELETE Excluir comissão",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH Marcar parcela recebida",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/commissions/{{commissionEntryId}}/installments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "commissions",
+                "{{commissionEntryId}}",
+                "installments",
+                "1"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"received\": true\n}"
+            },
+            "description": "received=false volta a parcela para pendente. Comissão antecipada não aceita (422)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Features Waitlist",
+      "item": [
+        {
+          "name": "GET Product Feature Waitlist Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/features/waitlist?featureSlug=discador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "features",
+                "waitlist"
+              ],
+              "query": [
+                {
+                  "key": "featureSlug",
+                  "value": "discador"
+                }
+              ]
+            },
+            "description": "Consulta status da lista de espera para Master ou Manager."
+          }
+        },
+        {
+          "name": "POST Join Product Feature Waitlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseUserId}}"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/features/waitlist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "features",
+                "waitlist"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"featureSlug\": \"discador\",\n  \"contactPhone\": \"11999998888\",\n  \"notes\": \"Equipe interessada no discador integrado\"\n}"
+            },
+            "description": "Inscreve Master ou Manager na lista de espera de uma funcionalidade Em breve e dispara webhook waitlist_joined na primeira inscrição."
+          }
         }
       ]
     }

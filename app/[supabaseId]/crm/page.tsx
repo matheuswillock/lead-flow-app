@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { SubscriptionGuard } from "@/components/subscription-guard";
 import { useUserContext } from "@/app/context/UserContext";
 import { CrmProvider } from "./features/context/CrmContext";
@@ -10,7 +9,6 @@ import { CrmContainer } from "./features/container/CrmContainer";
 
 export default function CrmPage() {
   const { hasActiveSubscription, isLoading, userRole } = useUserContext();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     try {
@@ -25,7 +23,7 @@ export default function CrmPage() {
 
       // legacy subscribe onboarding removed
     } catch (_) {}
-  }, [searchParams]);
+  }, []);
 
   return (
     <CrmProvider>

@@ -5,6 +5,7 @@ import {
   PaymentMethodUnavailableError,
   assertBillingTypeAllowed,
   computeCardAvailability,
+  readCardCheckoutProvider,
   resolveCardAvailability,
   type CardEnabledReader,
 } from "./availability"
@@ -27,7 +28,7 @@ afterEach(() => restoreConfig())
 
 describe("computeCardAvailability", () => {
   it("fica desligado quando o backoffice não ligou o cartão, mesmo com a chave pública", () => {
-    expect(computeCardAvailability({ cardEnabled: false, env: PRODUCTION_WITH_KEY })).toEqual({
+    expect(computeCardAvailability({ cardEnabled: false, publicKey: "pk_live_x", env: PRODUCTION_WITH_KEY })).toEqual({
       card: false,
       reason: "DISABLED_BY_BACKOFFICE",
       availableBillingTypes: ["PIX"],
@@ -35,7 +36,7 @@ describe("computeCardAvailability", () => {
   })
 
   it("bloqueia o cartão ligado no backoffice quando falta a chave pública", () => {
-    expect(computeCardAvailability({ cardEnabled: true, env: PRODUCTION_WITHOUT_KEY })).toEqual({
+    expect(computeCardAvailability({ cardEnabled: true, publicKey: null, env: PRODUCTION_WITHOUT_KEY })).toEqual({
       card: false,
       reason: "PROVIDER_WITHOUT_CARD",
       availableBillingTypes: ["PIX"],
@@ -43,7 +44,7 @@ describe("computeCardAvailability", () => {
   })
 
   it("libera o cartão só com flag ligada e chave pública", () => {
-    expect(computeCardAvailability({ cardEnabled: true, env: PRODUCTION_WITH_KEY })).toEqual({
+    expect(computeCardAvailability({ cardEnabled: true, publicKey: "pk_live_x", env: PRODUCTION_WITH_KEY })).toEqual({
       card: true,
       reason: "AVAILABLE",
       availableBillingTypes: ["PIX", "CREDIT_CARD"],
@@ -53,6 +54,7 @@ describe("computeCardAvailability", () => {
   it("CARD_PAYMENTS_ENABLED=false vence a flag do backoffice e a chave", () => {
     const result = computeCardAvailability({
       cardEnabled: true,
+      publicKey: "pk_live_x",
       env: { ...PRODUCTION_WITH_KEY, CARD_PAYMENTS_ENABLED: "false" },
     })
     expect(result.card).toBe(false)
@@ -158,5 +160,49 @@ describe("assertBillingTypeAllowed", () => {
     expect(error).toBeInstanceOf(PaymentMethodUnavailableError)
     expect((error as PaymentMethodUnavailableError).status).toBe(422)
     expect((error as Error).message).toContain("PIX")
+  })
+})
+
+describe("leitura neutra da instância que cobra agora", () => {
+  function stubDefaultInstance(provider: string): () => void {
+    const listSpy = spyOn(paymentProviderConfigRepository, "list").mockResolvedValue([
+      {
+        provider,
+        environment: "PRODUCTION",
+        enabled: true,
+        isDefault: true,
+        externalAccountContext: "padrao",
+        rolloutState: "ACTIVE",
+        killSwitch: false,
+        cardEnabled: true,
+        revision: 1,
+        healthStatus: "HEALTHY",
+      } as never,
+    ])
+    const variableSpy = spyOn(paymentProviderConfigRepository, "readPublicVariable").mockResolvedValue(null)
+    return () => {
+      variableSpy.mockRestore()
+      listSpy.mockRestore()
+    }
+  }
+
+  it("devolve o provedor da instância padrão junto com a chave de tokenização", async () => {
+    const restore = stubDefaultInstance("ABACATE_PAY")
+    try {
+      expect(await readCardCheckoutProvider(PRODUCTION_WITH_KEY)).toEqual({ provider: "ABACATE_PAY", publicKey: "pk_live_x" })
+    } finally {
+      restore()
+    }
+  })
+
+  it("instância padrão de um provedor sem campo de cartão não oferece cartão, mesmo com chave de outro no env", async () => {
+    const restore = stubDefaultInstance("ASAAS")
+    try {
+      expect(await readCardCheckoutProvider(PRODUCTION_WITH_KEY)).toBeNull()
+      const result = await resolveCardAvailability(PRODUCTION_WITH_KEY, cardOn)
+      expect(result).toMatchObject({ card: false, reason: "PROVIDER_WITHOUT_CARD" })
+    } finally {
+      restore()
+    }
   })
 })

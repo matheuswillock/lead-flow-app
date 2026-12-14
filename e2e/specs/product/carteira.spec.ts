@@ -172,7 +172,7 @@ test.describe("app/[supabaseId]/carteira", () => {
     await invalidatePortfolioEntryCache(page, teamId);
 
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/carteira`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("h1", { hasText: "Carteira" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("h1:visible", { hasText: "Carteira" })).toBeVisible({ timeout: 30_000 });
     await waitForSeededPortfolioRow(page, CORPORATE_RAZAO_SOCIAL);
     await openEditDialog(page);
 
@@ -222,7 +222,7 @@ test.describe("app/[supabaseId]/carteira", () => {
     await invalidatePortfolioEntryCache(page, teamId);
 
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/carteira`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("h1", { hasText: "Carteira" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("h1:visible", { hasText: "Carteira" })).toBeVisible({ timeout: 30_000 });
     const search = page.getByPlaceholder("Nome do cliente ou CPF / CNPJ / RG...");
 
     // Espera a resposta da própria busca: a linha sem filtro já aparece antes do debounce e não prova nada.

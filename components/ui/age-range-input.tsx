@@ -77,7 +77,7 @@ export function AgeRangeInput({
                 >
                   {range.label}
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                   Anos
                 </span>
               </div>

@@ -25,6 +25,7 @@ import {
   DEFAULT_PIPELINE_TABLE_COLUMN_VISIBILITY,
 } from "../context/PipelineContext";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 const PIPELINE_TABLE_COLUMN_OPTIONS = [
@@ -41,6 +42,7 @@ const PIPELINE_TABLE_COLUMN_OPTIONS = [
   { key: "closerId", label: "Closer" },
   { key: "meetingDate", label: "Reunião" },
   { key: "createdAt", label: "Criado em" },
+  { key: "updatedAt", label: "Última atualização" },
 ] as const;
 
 interface PipelineContainerProps {
@@ -172,7 +174,7 @@ export function PipelineContainer({
   return (
     <div className="flex flex-col gap-6 p-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <Table2 className="size-6" />
           <div>
@@ -184,14 +186,14 @@ export function PipelineContainer({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {viewModeToggle}
-          {isReadOnlyAccess ? null : (
+          <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
             <Button onClick={openNewLeadDialog} size="default" className="cursor-pointer max-lg:h-11">
               <Plus className="mr-2 size-4" />
               Adicionar novo lead
             </Button>
-          )}
+          </ReadOnlyActionGuard>
           <Sheet>
             <TooltipProvider delayDuration={0}>
               <Tooltip>
@@ -266,7 +268,7 @@ export function PipelineContainer({
               </div>
             </SheetContent>
           </Sheet>
-          {isReadOnlyAccess ? null : <LeadImportButton onImportComplete={refreshLeads} />}
+          <LeadImportButton onImportComplete={refreshLeads} />
         </div>
       </div>
 

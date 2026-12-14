@@ -3,6 +3,7 @@ import { prisma } from "@/app/api/infra/data/prisma";
 import { leadRepository } from "@/app/api/infra/data/repositories/lead/LeadRepository";
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
+import { statusAfterScheduleCancel } from "@/lib/lead-meeting";
 import { isManagerLikeRole } from "@/lib/roles";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { buildStudioBotActivityPayload } from "@/lib/studio-bot/activity-payload";
@@ -222,6 +223,20 @@ class StudioBotActionRepository {
       return null;
     }
     await leadScheduleRepository.delete(schedule.id);
+
+    // Mesmo efeito do cancelamento pela agenda: sem agendamento, o lead não fica em Agendado/No Show.
+    const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { status: true } });
+    await prisma.lead.update({
+      where: { id: leadId },
+      data: {
+        meetingDate: null,
+        meetingTitle: null,
+        meetingNotes: null,
+        meetingLink: null,
+        meetingHeald: null,
+        status: statusAfterScheduleCancel(lead?.status),
+      },
+    });
     return schedule;
   }
 }

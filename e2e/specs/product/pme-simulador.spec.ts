@@ -47,6 +47,25 @@ test.describe("app/[supabaseId]/pme-simulador", () => {
     await expect(page.getByRole("button", { name: /Enviar ao cliente/ })).toBeDisabled();
   });
 
+  test("Voltar dos resultados reabre o perfil da mesma cotação sem criar outra", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/pme-simulador`);
+    await page.getByRole("button", { name: "Nova cotação" }).first().click();
+    await page.getByLabel("Nome da cotação").fill(QUOTE_NAME);
+    await page.getByRole("button", { name: "Adicionar uma vida de 00 a 18 anos" }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "São Paulo" }).click();
+    await page.getByRole("button", { name: "Ver operadoras" }).click();
+    await expect(page.getByLabel("Nome da cotação")).toHaveValue(QUOTE_NAME);
+    const antes = await getPrisma().planQuote.count({ where: { nome: QUOTE_NAME } });
+
+    await page.getByRole("button", { name: "Voltar" }).click();
+    await expect(page.getByRole("heading", { name: "Escolha o perfil do cliente" })).toBeVisible();
+    await page.getByRole("button", { name: "Ver operadoras" }).click();
+    await expect(page.getByLabel("Nome da cotação")).toHaveValue(QUOTE_NAME);
+
+    expect(await getPrisma().planQuote.count({ where: { nome: QUOTE_NAME } })).toBe(antes);
+  });
+
   test("breadcrumb do header global leva de volta à lista de cotações", async ({ page }) => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/pme-simulador`);
     await page.getByRole("button", { name: "Nova cotação" }).first().click();

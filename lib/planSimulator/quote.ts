@@ -75,6 +75,27 @@ const snapshotPlanSchema = z.object({
   }),
 })
 
+/** Respostas e resultado do diagnóstico feito na aba Cotação do formulário de captação. */
+export const shareDiagnosisSchema = z.object({
+  mode: z.enum(["reduction", "new_plan"]),
+  firstName: z.string().max(80),
+  ages: z.array(z.number().int().min(0).max(120)).min(1).max(30),
+  currentOperator: z.string().max(80).nullable(),
+  currentAccommodation: z.enum(["ward", "room", "unknown"]).nullable(),
+  currentHasCopay: z.boolean().nullable(),
+  currentMonthly: z.number().nonnegative().nullable(),
+  timeInPlan: z.enum(["lt6m", "6m_1y", "1y_2y", "gt2y"]).nullable(),
+  desiredAccommodation: z.enum(["ward", "room", "any"]).nullable(),
+  hospital: networkEntrySchema.omit({ uf: true }).nullable(),
+  /** Planos na ordem do diagnóstico (a lista `plans` do snapshot vem por preço). */
+  picks: z.array(z.object({ chave: z.string(), hasRef: z.boolean() })),
+  market: z.object({ median: z.number(), count: z.number().int(), current: z.number(), noSave: z.boolean() }).nullable(),
+  /** Consultor responsável, para o botão de WhatsApp do cliente. Sem e-mail. */
+  advisor: z.object({ name: z.string(), whatsapp: z.string().nullable() }).nullable(),
+})
+
+export type ShareDiagnosis = z.infer<typeof shareDiagnosisSchema>
+
 /** Formato do snapshot do link público. Valida na leitura: um snapshot fora do formato vira "link indisponível". */
 export const shareSnapshotSchema = z.object({
   v: z.literal(1),
@@ -84,6 +105,7 @@ export const shareSnapshotSchema = z.object({
   lives: z.array(z.number().int().min(0)).length(AGE_BANDS.length),
   filters: filtersSchema,
   plans: z.array(snapshotPlanSchema),
+  diagnosis: shareDiagnosisSchema.optional(),
 })
 
 /** Detalhe de um plano incluído, congelado no momento do envio. */
@@ -115,6 +137,7 @@ export type ShareSnapshot = {
   lives: LivesByBand
   filters: SimulationFilters
   plans: SnapshotPlan[]
+  diagnosis?: ShareDiagnosis
 }
 
 /** Snapshot imutável: o link mostra exatamente o que foi enviado, mesmo que o catálogo mude depois. */
@@ -125,6 +148,7 @@ export function buildShareSnapshot(input: {
   filters: SimulationFilters
   plans: SnapshotPlan[]
   now: Date
+  diagnosis?: ShareDiagnosis
 }): ShareSnapshot {
   return {
     v: 1,
@@ -134,5 +158,6 @@ export function buildShareSnapshot(input: {
     lives: input.lives,
     filters: input.filters,
     plans: [...input.plans].sort((a, b) => a.total - b.total),
+    ...(input.diagnosis ? { diagnosis: input.diagnosis } : {}),
   }
 }

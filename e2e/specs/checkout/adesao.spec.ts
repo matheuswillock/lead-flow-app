@@ -56,7 +56,7 @@ function detailsPayload(overrides: Record<string, unknown> = {}) {
     remainingBalance: 299.9,
     chargeAmount: 299.9,
     availableBillingTypes: ["PIX"],
-    pixProvider: "ABACATE_PAY",
+    installmentCharge: null,
     createdAt: new Date().toISOString(),
     paidAt: null,
     expiresAt: FAR_FUTURE,
@@ -200,7 +200,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
 
     await expect(page.getByText(PIX_CODE)).toBeVisible()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Gerar novo PIX" })).toHaveCount(0)
     await expect(page.getByText("Pagamento processado pela AbacatePay")).toBeVisible()
     await expect(page.getByAltText("Asaas Pagamentos")).toHaveCount(0)
@@ -270,7 +270,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
     await page.goto(`/adesao/${TOKEN}`)
 
     await expect(page.getByRole("heading", { name: "Contrate o Corretor Studio" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Seus dados", level: 2 })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Forma de pagamento" })).toBeVisible()
     await expect(page.getByText("Cartão de crédito")).toHaveCount(0)
     await expect(page.getByText("CEP")).toHaveCount(0)
@@ -284,7 +284,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
 
     await expect(page.getByText(PIX_CODE)).toBeVisible()
     await expect(page.getByAltText("QR Code PIX")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copiar", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copiar código PIX", exact: true })).toBeVisible()
     expect(mock.checkoutRequests).toBe(0)
     expect(mock.pixRequests).toHaveLength(1)
     expect(mock.pixRequests[0].body).toMatchObject({
@@ -303,24 +303,25 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
     await runResponsiveChecks(page)
   })
 
-  test("self-checkout PIX legado: endereço numa fase própria, valida antes de avançar e volta sem perder dados", async ({ page }) => {
-    await mockAdhesionApi(page, [FAR_FUTURE], { isSelfCheckout: true, pixProvider: "ASAAS" })
+  test("parcela vencida do ledger: cobra só a parcela pelo PIX do provider ativo, nunca pelo checkout legado", async ({ page }) => {
+    const mock = await mockAdhesionApi(page, [FAR_FUTURE], {
+      remainingBalance: 1980,
+      chargeAmount: 990,
+      installmentSchedule: [1200, 990, 990],
+      installmentCharge: { installmentNumbers: [2], installmentCount: 3, amount: 990 },
+    })
 
-    await page.goto(`/adesao/${TOKEN}`)
+    await openSharedPaymentPhase(page)
+    await expect(page.getByText("R$ 990,00").first()).toBeVisible()
+    await expect(page.getByText("CEP")).toHaveCount(0)
 
-    const name = page.getByLabel(/Nome completo/)
-    await name.fill("")
-    await page.getByRole("button", { name: "Continuar" }).click()
-    await expect(page.getByText("Informe o nome completo.")).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
+    await fillSharedPayer(page)
+    await page.getByRole("button", { name: "Gerar QR Code PIX" }).click()
 
-    await name.fill("Maria Souza")
-    await page.getByRole("button", { name: "Continuar" }).click()
-    await expect(page.getByRole("heading", { name: "Endereço de cobrança" })).toBeVisible()
-    await expect(page.getByLabel(/CEP/)).toBeVisible()
+    await expect(page.getByText(PIX_CODE)).toBeVisible()
+    expect(mock.checkoutRequests).toBe(0)
+    expect(mock.pixRequests).toHaveLength(1)
 
-    await page.getByRole("button", { name: "Voltar" }).click()
-    await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible()
-    await expect(name).toHaveValue("Maria Souza")
+    await runResponsiveChecks(page)
   })
 })

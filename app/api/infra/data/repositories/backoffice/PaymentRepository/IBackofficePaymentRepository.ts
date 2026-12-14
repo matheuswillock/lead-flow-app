@@ -1,5 +1,7 @@
 import type { BackofficePayment } from "@prisma/client"
 import type { AsaasAccountId } from "@/lib/asaas"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 
 export interface CreateBackofficePaymentInput {
   id: string
@@ -9,6 +11,9 @@ export interface CreateBackofficePaymentInput {
   dueDate?: Date
   description?: string
   asaasPaymentId?: string
+  /** Chave do provedor que cobrou; null/omitido = cobrança legada, anterior ao rastreamento por provedor. */
+  provider?: string
+  status?: string
   invoiceUrl?: string
   pixQrCode?: string
   pixPayload?: string
@@ -19,6 +24,19 @@ export interface UpdateBackofficePaymentExtra {
   invoiceUrl?: string
   pixQrCode?: string
   pixPayload?: string
+}
+
+/** Última tentativa de cobrança do provedor (AbacatePay) desta cobrança avulsa. */
+export interface BackofficePaymentProviderAttempt {
+  id: string
+  ownerType: string
+  ownerId: string
+  provider: string
+  environment: PaymentProviderEnvironment
+  externalAccountContext: string
+  externalId: string | null
+  requestFingerprint: string
+  status: string
 }
 
 export interface IBackofficePaymentRepository {
@@ -40,4 +58,10 @@ export interface IBackofficePaymentRepository {
     status: string,
     extra?: UpdateBackofficePaymentExtra
   ): Promise<BackofficePayment>
+  /**
+   * Grava a baixa externa só enquanto a cobrança está pendente ou vencida; devolve `false` quando
+   * ela já foi paga/cancelada (nada é gravado). Repetir enquanto aberta substitui o registro.
+   */
+  recordExternalPayment(id: string, externalPayment: ExternalPaymentRecord): Promise<boolean>
+  findLatestProviderAttempt(id: string): Promise<BackofficePaymentProviderAttempt | null>
 }

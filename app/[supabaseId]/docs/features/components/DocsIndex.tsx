@@ -13,17 +13,17 @@ interface DocsIndexProps {
 }
 
 const DOCS_SECTIONS = [
-  { title: "Inicio", chapterIds: ["inicio", "visao-geral"] },
+  { title: "Início", chapterIds: ["inicio", "visao-geral"] },
   {
     title: "Primeiros Passos",
     chapterIds: ["criar-conta", "login", "alterar-senha", "perfil", "google-calendar"],
   },
   {
-    title: "Modulos",
+    title: "Módulos",
     chapterIds: ["dashboard", "crm-kanban", "leads", "reunioes", "calendar", "carteira", "performance"],
   },
   {
-    title: "Gestao & Config",
+    title: "Gestão & Config",
     chapterIds: ["equipe", "times", "integracoes", "assinatura"],
   },
   {
@@ -112,7 +112,7 @@ export function DocsIndex({ chapters, activeChapterId, className, onSelect }: Do
           <span className="size-2.5 rounded-full bg-primary" aria-hidden />
           <span className="text-sm font-semibold tracking-tight text-foreground">Corretor Studio</span>
         </div>
-        <p className="mt-3 text-[9px] font-medium uppercase tracking-[0.24em] text-primary/80">
+        <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.24em] text-primary/80">
           Manual de Usuário — v1.0 2026
         </p>
       </div>
@@ -126,7 +126,7 @@ export function DocsIndex({ chapters, activeChapterId, className, onSelect }: Do
               sectionIndex > 0 ? "border-t border-primary/10 pt-3" : undefined,
             )}
           >
-            <div className="px-5 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-primary/80">
+            <div className="px-5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/80">
               {section.title}
             </div>
 
@@ -182,7 +182,7 @@ export function DocsIndex({ chapters, activeChapterId, className, onSelect }: Do
                       <Badge
                         variant="outline"
                         className={cn(
-                          "shrink-0 rounded-full px-1.5 py-0 text-[9px] font-medium uppercase tracking-[0.08em]",
+                          "shrink-0 rounded-full px-1.5 py-0 text-[11px] font-medium uppercase tracking-[0.08em]",
                           availability.className,
                         )}
                       >

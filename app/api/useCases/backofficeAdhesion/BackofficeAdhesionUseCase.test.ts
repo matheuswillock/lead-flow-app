@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { BackofficeAdhesionUseCase } from "./BackofficeAdhesionUseCase"
-import { AsaasPaymentCancellationError } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
+import { ChargeCancellationError, NO_DUE_INSTALLMENT_MESSAGE } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
 import type { IBackofficeAdhesionService } from "@/app/api/services/backofficeAdhesion/IBackofficeAdhesionService"
 import type { IBackofficeSponsorAuthorizationService } from "@/app/api/services/backofficeSponsorAuthorization/IBackofficeSponsorAuthorizationService"
 
@@ -226,49 +226,42 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
 })
 
 /**
- * Achado de integração do lote unificado da rodada Pagamentos: `createCheckout`
- * é o **único** catch do UseCase que repassa `error.message` cru — e é também o
- * único cujo leitor é o cliente final, pela rota pública
- * `app/api/v1/public-adhesions/[token]/checkout/route.ts`. O PR #1196 passou a
- * lançar dali uma mensagem operacional do DA5 (painel Asaas, ledger de
- * migração) endereçada a quem opera a migração. Isoladamente nenhum dos dois
- * PRs erra; juntos, o pagador lê instrução de painel interno.
+ * A falha ao encerrar a cobrança anterior traz copy operacional (id, provider, conta) endereçada a
+ * quem opera; o leitor do checkout é o cliente pagando. O UseCase troca por copy de cliente final.
  */
-describe("BackofficeAdhesionUseCase.createCheckout — copy operacional do DA5 não vaza para o pagador", () => {
-  it("troca a mensagem operacional do cancelamento por copy de cliente final", async () => {
+describe("BackofficeAdhesionUseCase.createPixCheckout — copy operacional não vaza para o pagador", () => {
+  it("troca a mensagem operacional do encerramento por copy de cliente final", async () => {
     const operationalMessage =
-      'Falha ao cancelar 1 cobrança(s) Asaas (conta legacy): pay_123: DELETE retornou 404 e a conta "legacy" ' +
-      "não confirma a remoção — o cancelamento NÃO aconteceu. Cancele manualmente no painel Asaas da conta " +
-      "correta, registre a exceção operacional no ledger de migração e só então repita a operação."
+      "Falha ao encerrar 1 cobrança(s) da adesão adh-1 (conta legacy): ASAAS:pay_123: " +
+      "Cancelamento da cobrança não confirmado pelo provedor"
 
     const service = {
-      createCheckout: async () => {
-        throw new AsaasPaymentCancellationError(operationalMessage)
+      createPixCheckout: async () => {
+        throw new ChargeCancellationError(operationalMessage)
       },
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.createCheckout("token-1", {} as never)
+    const output = await useCase.createPixCheckout("token-1", {} as never, "k")
 
     expect(output.isValid).toBe(false)
     const message = output.errorMessages.join(" ")
-    expect(message).not.toContain("painel Asaas")
-    expect(message).not.toContain("ledger de migração")
     expect(message).not.toContain("pay_123")
+    expect(message).not.toContain("conta legacy")
     expect(message).toContain("pagar duas vezes")
   })
 
-  it("erro de negócio comum do checkout continua chegando intacto ao pagador", async () => {
+  it("parcela ainda não vencida chega ao pagador com a explicação de negócio", async () => {
     const service = {
-      createCheckout: async () => {
-        throw new Error("Já existe uma conta cadastrada com este e-mail")
+      createPixCheckout: async () => {
+        throw new Error(NO_DUE_INSTALLMENT_MESSAGE)
       },
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.createCheckout("token-1", {} as never)
+    const output = await useCase.createPixCheckout("token-1", {} as never, "k")
 
     expect(output.isValid).toBe(false)
-    expect(output.errorMessages).toEqual(["Já existe uma conta cadastrada com este e-mail"])
+    expect(output.errorMessages).toEqual([NO_DUE_INSTALLMENT_MESSAGE])
   })
 })

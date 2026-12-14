@@ -13,6 +13,9 @@ import { FiltersBlock } from "./FiltersBlock";
 import { LivesBlock } from "./LivesBlock";
 import { OperatorExplorer } from "./OperatorExplorer";
 import { SendDialog } from "./SendDialog";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { SavedQuoteSummary } from "./SavedQuoteSummary";
 
 const totalVidas = (lives: number[]) => lives.reduce((a, b) => a + b, 0);
 
@@ -36,7 +39,6 @@ function groupByOperator(rows: SimulationRow[]): Group[] {
 /** Resultados: vidas e filtros (lateral), operadoras, proposta e detalhe do plano (markup do protótipo: .rlay, .rhd, .prop, #opsCard). */
 export function QuoteResults() {
   const ctx = usePlanSimulatorContext();
-  const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [operator, setOperator] = useState<string | null>(null);
 
@@ -91,15 +93,25 @@ export function QuoteResults() {
 
   return (
     <section className="rlay-wrap">
-      <div className={`rlay${collapsed ? " collapsed" : ""}${drawer ? " mopen" : ""}`}>
+      <div className={`rlay${drawer ? " mopen" : ""}`}>
         <aside className="side" aria-label="Vidas e filtros">
           <div className="sideh">
             <span>Vidas e filtros</span>
-            <button type="button" className="ibtn" aria-label="Ocultar barra lateral" title="Ocultar barra lateral" onClick={() => { setCollapsed(true); setDrawer(false); }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M15.5 10 13.5 12l2 2" /></svg>
+            <button
+              type="button"
+              className="lnk"
+              onClick={() => {
+                setDrawer(false);
+                if (ctx.readOnly) ctx.goHome();
+                else ctx.setView("wizard");
+              }}
+            >
+              <IconLeft />
+              Voltar
             </button>
           </div>
           <div>
+            <ReadOnlyFieldset readOnly={ctx.readOnly}>
             <div className="sblk">
               <div className="sbt"><span>Beneficiários</span><span className="pill sm"><b>{n}</b><span>{n === 1 ? "vida" : "vidas"}</span></span></div>
               <LivesBlock lives={lives} onChange={ctx.setLives} />
@@ -118,27 +130,46 @@ export function QuoteResults() {
                 anyActive={ctx.hasActiveFilters}
               />
             </div>
+            </ReadOnlyFieldset>
           </div>
         </aside>
         <div className="side-scrim" hidden={!drawer} onClick={() => setDrawer(false)} />
 
         <div className="rmain">
           <div className="rhd">
-            <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => { setCollapsed(false); setDrawer(true); }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
-              <span>Vidas e filtros</span>
-            </button>
             <div className="grow">
-              <button type="button" className="lnk" onClick={ctx.goHome}><IconLeft />Cotações</button>
-              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} onChange={(e) => ctx.renameQuote(e.target.value)} />
-              <div className="rmeta">{meta.join(" · ")}{ctx.saving ? " · salvando…" : ""}</div>
+              <div className="rtool">
+                <button type="button" id="sideShow" className="ibtn wide" aria-label="Mostrar vidas e filtros" onClick={() => setDrawer(true)}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M13.5 10l2 2-2 2" /></svg>
+                  <span>Vidas e filtros</span>
+                </button>
+              </div>
+              <input className="qtitle" aria-label="Nome da cotação" value={ctx.nome} maxLength={80} readOnly={ctx.readOnly} onChange={(e) => ctx.renameQuote(e.target.value)} />
+              <div className="rmeta">
+                {meta.join(" · ")}
+                {ctx.saving ? " · salvando…" : ""}
+              </div>
+              {ctx.lead ? (
+                <div className="qlead" style={{ marginTop: 6 }}>
+                  <b>Cliente: {ctx.lead.name}</b>
+                  {[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).length > 0
+                    ? ` · ${[ctx.lead.phone, ctx.lead.email, ctx.lead.cnpj].filter(Boolean).join(" · ")}`
+                    : ""}
+                </div>
+              ) : null}
             </div>
-            <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
-              Enviar ao cliente
-            </button>
+            <ReadOnlyActionGuard>
+              <button type="button" id="sendQ" className="btn pri big" disabled={ctx.draft.sel.length === 0} onClick={() => ctx.setSendOpen(true)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></svg>
+                Enviar ao cliente
+              </button>
+            </ReadOnlyActionGuard>
           </div>
 
+          {ctx.readOnly ? (
+            <SavedQuoteSummary resumo={ctx.resumo} selecionados={ctx.draft.sel.length} />
+          ) : (
+          <>
           <ProposalPanel
             client={false}
             items={proposal}
@@ -148,7 +179,7 @@ export function QuoteResults() {
             onClear={() => ctx.draft.sel.forEach((c) => ctx.toggleSel(c))}
           />
 
-          <section className="card" id="opsCard" aria-labelledby="h-r">
+          <section className="ops" id="opsCard" aria-labelledby="h-r">
             <div className="head">
               <div className="ic">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
@@ -206,6 +237,8 @@ export function QuoteResults() {
               />
             ) : null}
           </section>
+          </>
+          )}
           <p className="foot">Valores mensais conforme as tabelas da base importada. Confirme valores, rede e regras com a operadora antes de enviar a proposta.</p>
         </div>
       </div>

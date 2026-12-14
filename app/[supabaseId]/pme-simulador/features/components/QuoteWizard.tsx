@@ -9,7 +9,8 @@ import { LivesBlock } from "./LivesBlock";
 /** Assistente em 2 passos (markup do protótipo: .steps, .card, .wnav). */
 export function QuoteWizard() {
   const ctx = usePlanSimulatorContext();
-  const [step, setStep] = useState<1 | 2>(1);
+  // Voltando dos resultados, a cotação já existe: reabre no passo do perfil.
+  const [step, setStep] = useState<1 | 2>(ctx.quoteId ? 2 : 1);
   const ok = step === 1 ? ctx.totalVidas > 0 : ctx.draft.uf !== "";
   const hint = ok ? "" : step === 1 ? "Adicione pelo menos uma vida para continuar" : "Escolha o estado para continuar";
 
@@ -76,7 +77,7 @@ export function QuoteWizard() {
         {step === 1 ? (
           <button type="button" className="btn pri" disabled={!ok} onClick={() => setStep(2)}>Continuar <IconArrow /></button>
         ) : (
-          <button type="button" className="btn pri" disabled={!ok} onClick={() => void ctx.finishWizard()}>Ver operadoras <IconArrow /></button>
+          <button type="button" className="btn pri" disabled={!ok} onClick={() => (ctx.quoteId ? ctx.setView("results") : void ctx.finishWizard())}>Ver operadoras <IconArrow /></button>
         )}
       </div>
     </section>

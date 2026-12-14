@@ -89,7 +89,7 @@ function ContactListItem({
         </div>
 
         <div className="ml-2 flex shrink-0 items-center gap-1.5">
-          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-5 px-1.5">
             {list.totalContacts.toLocaleString("pt-BR")}
           </Badge>
           {canManage && !list.isSystemDefault && !list.isBlocklist ? (

@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { phoneContactFields } from "@/lib/phone-contact";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
 import type { PendingAction, PendingOperator, Prisma, TeamMember } from "@prisma/client";
 import type {
@@ -115,6 +116,8 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
       data: {
         fullName: params.fullName,
         email: params.email,
+        phone: params.phone,
+        ...phoneContactFields(params.phone, "BR"),
         role: params.role,
         functions: params.functions,
         managerId: params.masterId,
@@ -140,6 +143,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: params.delegatedPermissions.canManageAccountTeams,
         canTransferAccountLeads: params.delegatedPermissions.canTransferAccountLeads,
         canViewAllTeams: params.delegatedPermissions.canViewAllTeams,
+        canManageTeamWhatsApp: params.delegatedPermissions.canManageTeamWhatsApp ?? false,
       },
       select: {
         id: true,
@@ -151,6 +155,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
       },
     });
 
@@ -224,6 +229,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
         createdAt: true,
         updatedAt: true,
         profile: {
@@ -312,6 +318,7 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
         canManageAccountTeams: true,
         canTransferAccountLeads: true,
         canViewAllTeams: true,
+        canManageTeamWhatsApp: true,
         createdAt: true,
         updatedAt: true,
         profile: {

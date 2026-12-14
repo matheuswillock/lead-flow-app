@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRegistrationPhone } from "@/lib/masks";
 
 export type UserFunction = "SDR" | "CLOSER";
 
@@ -18,6 +19,7 @@ export interface ManagerUser {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
   leadsCount?: number; // Contador de leads
   meetingsCount?: number; // Contador de agendamentos (closer)
   hasPermanentSubscription?: boolean; // Indica assinatura permanente
@@ -82,6 +84,11 @@ export interface ManagerUserTeamSummary {
 export const CreateManagerUserSchema = z.object({
   name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(100, "Nome muito longo"),
   email: z.string().email("Email inválido"),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Telefone é obrigatório")
+    .refine(isRegistrationPhone, "Telefone inválido"),
   role: z.enum(["manager", "backoffice", "operator"], {
     message: "Selecione um nível de acesso válido"
   }),
@@ -93,6 +100,7 @@ export const CreateManagerUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 export const UpdateManagerUserSchema = z.object({
@@ -108,6 +116,7 @@ export const UpdateManagerUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 // Tipos inferidos dos schemas

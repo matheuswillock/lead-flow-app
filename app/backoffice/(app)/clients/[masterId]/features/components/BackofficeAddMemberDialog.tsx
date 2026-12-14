@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,16 +14,9 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import Combobox from "@/components/smoothui/combobox"
 import { Switch } from "@/components/ui/switch"
-import { maskPhone } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 
 type MemberRole = "manager" | "backoffice" | "operator"
@@ -189,12 +182,12 @@ export function BackofficeAddMemberDialog({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="add-member-phone">Telefone</Label>
-              <Input
+              <BrazilianPhoneInput
                 id="add-member-phone"
                 placeholder="(99) 99999-9999"
-                value={maskPhone(values.phone)}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, phone: sanitizePhone(e.target.value) }))
+                value={values.phone}
+                onChange={(digits) =>
+                  setValues((v) => ({ ...v, phone: sanitizePhone(digits) }))
                 }
                 disabled={isSubmitting}
               />
@@ -218,25 +211,18 @@ export function BackofficeAddMemberDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>Time *</Label>
-            <Select
+            <Label id="add-member-team-label">Time *</Label>
+            <Combobox
+              aria-labelledby="add-member-team-label"
+              className="max-lg:min-h-11"
               value={values.teamId}
               onValueChange={(v) => setValues((current) => ({ ...current, teamId: v }))}
+              options={teams.map((team) => ({ value: team.id, label: team.name }))}
+              placeholder="Selecione um time"
+              searchPlaceholder="Buscar time..."
+              emptyText="Nenhum time encontrado."
               disabled={isSubmitting}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um time" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {teams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            />
           </div>
 
           <div className="flex flex-col gap-2">

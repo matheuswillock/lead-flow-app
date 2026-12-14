@@ -18,6 +18,7 @@ import { useTeamContext } from "@/app/context/TeamContext";
 import { useUser } from "@/app/context/UserContext";
 import { isManagerLikeRole } from "@/lib/roles";
 import { useTeamClosers, useTeamSdrs } from "@/hooks/useTeamMembersByFunction";
+import { DraftsFilterChip } from "@/app/[supabaseId]/components/leads-filters/DraftsFilterChip";
 import { useActiveLeadCustomFieldDefinitions } from "@/hooks/useActiveLeadCustomFieldDefinitions";
 import { MAX_CUSTOM_FIELD_FILTERS } from "@/lib/leadCustomFields/customFieldQuery";
 import {
@@ -128,6 +129,8 @@ const normalizeFiltersForComparison = (filters: CrmFiltersState): CrmFiltersStat
     periodEnd: filters.periodEnd || "",
     scheduledPeriodStart: filters.scheduledPeriodStart || "",
     scheduledPeriodEnd: filters.scheduledPeriodEnd || "",
+    updatedPeriodStart: filters.updatedPeriodStart || "",
+    updatedPeriodEnd: filters.updatedPeriodEnd || "",
     onlyMeetingsHeld: filters.onlyMeetingsHeld === true,
     onlyTransfer: originFilter === "transfer",
     originFilter,
@@ -147,7 +150,7 @@ const areCrmFiltersEqual = (left: CrmFiltersState, right: CrmFiltersState) =>
   serializeCrmComparison(left) === serializeCrmComparison(right);
 
 export function CrmFiltersBar() {
-  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters } =
+  const { crmFilters, setCrmFilters, setCrmFilter, clearCrmFilters, draftCount } =
     useCrmContext();
 
   const params = useParams();
@@ -323,6 +326,18 @@ export function CrmFiltersBar() {
         data: { allowFutureDates: true, allowDuplicate: false },
       },
       {
+        id: "updatedPeriod",
+        label: "Última atualização",
+        icon: <CalendarClock className="size-3.5" />,
+        operators: DATE_BETWEEN_OPERATOR,
+        defaultOperator: "between",
+        editor: "date-range",
+        renderValue: renderDateRangeValue as FilterField["renderValue"],
+        valueText: dateRangeValueText as FilterField["valueText"],
+        disabled: activePathKeys.has("updatedPeriod"),
+        data: { allowFutureDates: false, allowDuplicate: false },
+      },
+      {
         id: "flags",
         label: "Sinalizadores",
         icon: <Flag className="size-3.5" />,
@@ -437,6 +452,11 @@ export function CrmFiltersBar() {
         `Agendamento: ${queryJson.scheduledPeriodStart}${queryJson.scheduledPeriodEnd ? ` até ${queryJson.scheduledPeriodEnd}` : ""}`
       );
     }
+    if (queryJson.updatedPeriodStart) {
+      parts.push(
+        `Última atualização: ${queryJson.updatedPeriodStart}${queryJson.updatedPeriodEnd ? ` até ${queryJson.updatedPeriodEnd}` : ""}`
+      );
+    }
     if (queryJson.onlyMeetingsHeld) parts.push("Reuniões realizadas");
     const originLabel = leadOriginFilterLabel(queryJson.originFilter);
     if (originLabel) parts.push(`Origem: ${originLabel}`);
@@ -463,6 +483,13 @@ export function CrmFiltersBar() {
         placeholder: "Filtrar por nome...",
         className: "w-full sm:w-56 lg:w-64",
       }}
+      leadingSlot={
+        <DraftsFilterChip
+          active={crmFilters.onlyDraft}
+          count={draftCount}
+          onToggle={(value) => setCrmFilter("onlyDraft", value)}
+        />
+      }
       filters={{
         fields,
         query: filterQuery,

@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { createPublicPageMetadata } from "@/lib/metadata/policies"
 
 export const metadata: Metadata = createPublicPageMetadata({
-  title: "Politica de Cookies | Corretor Studio",
+  title: "Política de Cookies | Corretor Studio",
   description:
     "Saiba como o Corretor Studio utiliza cookies para melhorar a experiência, análise de uso e funcionamento da plataforma.",
   canonicalPath: "/cookies",
-  keywords: ["politica de cookies", "cookies corretor studio", "preferencias de cookies"],
+  keywords: ["política de cookies", "cookies corretor studio", "preferências de cookies"],
 })
 
 export default function CookiesLayout({ children }: { children: React.ReactNode }) {

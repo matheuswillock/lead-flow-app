@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Copy, KeyRound, RefreshCcw, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { AlertCircle, ArrowLeft, KeyRound, RefreshCcw, TriangleAlert } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,9 @@ import { WebhookSignatureVerificationGuide } from "./WebhookSignatureVerificatio
 import { WebhookLogsPanel } from "./WebhookLogsPanel";
 import { WebhookInboundV2Guide } from "./WebhookInboundV2Guide";
 import { WebhookInboundV2Overview } from "./WebhookInboundV2Overview";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 /**
  * SPEC 10, R10-5 (revisão Opus, decisão do owner) — as chamadas de rede
@@ -177,6 +181,7 @@ export function WebhookDetailContainer({
   service = teamWebhooksService,
 }: Props) {
   const { activeTeam } = useTeamContext();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { tz } = useTimezone();
   const [webhook, setWebhook] = useState<TeamWebhookSummary | null>(null);
   const [inboundDraft, setInboundDraft] = useState<WebhookInboundFormValues | null>(null);
@@ -465,6 +470,7 @@ export function WebhookDetailContainer({
       toast.success("Copiado");
     } catch {
       toast.error("Não foi possível copiar");
+      throw new Error("copy-failed");
     }
   };
 
@@ -521,33 +527,41 @@ export function WebhookDetailContainer({
         </div>
         <div className="flex flex-wrap gap-2">
           {webhook.status === "paused" ? (
-            <Button onClick={() => runStatus({ action: "reactivate" })} disabled={actionPending}>
-              Reativar
-            </Button>
+            <ReadOnlyActionGuard>
+              <Button onClick={() => runStatus({ action: "reactivate" })} disabled={actionPending}>
+                Reativar
+              </Button>
+            </ReadOnlyActionGuard>
           ) : null}
           {webhook.status === "active" ? (
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={() =>
-                direction === "outbound"
-                  ? setConfirmingDeactivate(true)
-                  : runStatus({ status: "disabled" })
-              }
-              disabled={actionPending}
-            >
-              Desativar
-            </Button>
+            <ReadOnlyActionGuard>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() =>
+                  direction === "outbound"
+                    ? setConfirmingDeactivate(true)
+                    : runStatus({ status: "disabled" })
+                }
+                disabled={actionPending}
+              >
+                Desativar
+              </Button>
+            </ReadOnlyActionGuard>
           ) : null}
           {webhook.status === "disabled" ? (
-            <Button onClick={() => runStatus({ status: "active" })} disabled={actionPending}>
-              Ativar
-            </Button>
+            <ReadOnlyActionGuard>
+              <Button onClick={() => runStatus({ status: "active" })} disabled={actionPending}>
+                Ativar
+              </Button>
+            </ReadOnlyActionGuard>
           ) : null}
           {direction === "outbound" ? (
-            <Button variant="secondary" className="min-h-11" onClick={runTest} disabled={actionPending}>
-              Testar envio
-            </Button>
+            <ReadOnlyActionGuard>
+              <Button variant="secondary" className="min-h-11" onClick={runTest} disabled={actionPending}>
+                Testar envio
+              </Button>
+            </ReadOnlyActionGuard>
           ) : null}
           <Button
             variant="ghost"
@@ -581,25 +595,29 @@ export function WebhookDetailContainer({
               </div>
             ) : null}
             {direction === "inbound" && inboundDraft ? (
-              <WebhookInboundConfigFields
-                idPrefix="detail-inbound"
-                values={inboundDraft}
-                onChange={(patch) => setInboundDraft((current) => (current ? { ...current, ...patch } : current))}
-                showUrl
-                webhookUrl={webhook.webhookUrl}
-                tokenPreview={webhook.tokenPreview}
-                onCopyUrl={(value) => void copyValue(value)}
-              />
+              <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
+                <WebhookInboundConfigFields
+                  idPrefix="detail-inbound"
+                  values={inboundDraft}
+                  onChange={(patch) => setInboundDraft((current) => (current ? { ...current, ...patch } : current))}
+                  showUrl
+                  webhookUrl={webhook.webhookUrl}
+                  tokenPreview={webhook.tokenPreview}
+                  onCopyUrl={copyValue}
+                />
+              </ReadOnlyFieldset>
             ) : null}
             {direction === "outbound" && outboundDraft ? (
               <>
-                <WebhookOutboundConfigFields
-                  idPrefix="detail-outbound"
-                  values={outboundDraft}
-                  onChange={(patch) =>
-                    setOutboundDraft((current) => (current ? { ...current, ...patch } : current))
-                  }
-                />
+                <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
+                  <WebhookOutboundConfigFields
+                    idPrefix="detail-outbound"
+                    values={outboundDraft}
+                    onChange={(patch) =>
+                      setOutboundDraft((current) => (current ? { ...current, ...patch } : current))
+                    }
+                  />
+                </ReadOnlyFieldset>
                 <p className="mt-4 text-sm text-muted-foreground">
                   Falhas consecutivas: {webhook.failureStreak}/{webhook.failureThreshold}
                 </p>
@@ -612,15 +630,17 @@ export function WebhookDetailContainer({
                         {webhook.signingSecretPreview ?? "não configurado"}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setConfirmingRotateSecret(true)}
-                      disabled={rotatingSecret || actionPending}
-                    >
-                      <KeyRound data-icon="inline-start" />
-                      {rotatingSecret ? "Rotacionando..." : "Rotacionar segredo"}
-                    </Button>
+                    <ReadOnlyActionGuard>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setConfirmingRotateSecret(true)}
+                        disabled={rotatingSecret || actionPending}
+                      >
+                        <KeyRound data-icon="inline-start" />
+                        {rotatingSecret ? "Rotacionando..." : "Rotacionar segredo"}
+                      </Button>
+                    </ReadOnlyActionGuard>
                   </div>
                   {!webhook.signingSecretPreview ? (
                     <p className="flex items-start gap-2 text-sm text-destructive">
@@ -643,9 +663,11 @@ export function WebhookDetailContainer({
               </>
             ) : null}
             <div className="mt-6 flex justify-end">
-              <Button onClick={() => void runSave()} disabled={!canSave}>
-                {saving ? "Salvando..." : "Salvar alterações"}
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button onClick={() => void runSave()} disabled={!canSave}>
+                  {saving ? "Salvando..." : "Salvar alterações"}
+                </Button>
+              </ReadOnlyActionGuard>
             </div>
           </div>
         </TabsContent>
@@ -657,7 +679,7 @@ export function WebhookDetailContainer({
             isLoading={logsLoading}
             isRefreshing={logsRefreshing}
             resendingLogId={resendingLogId}
-            canResend={direction === "outbound" && webhook.status !== "disabled"}
+            canResend={direction === "outbound" && webhook.status !== "disabled" && !isReadOnlyAccess}
             supabaseId={supabaseId}
             onSelect={setSelectedLogId}
             onRefresh={() => void refreshLogs()}
@@ -712,14 +734,11 @@ export function WebhookDetailContainer({
               <Label htmlFor="rotated-url">URL do webhook</Label>
               <div className="flex gap-2">
                 <Input id="rotated-url" readOnly value={rotatedToken?.url ?? ""} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => rotatedToken?.url && void copyValue(rotatedToken.url)}
-                >
-                  <Copy />
-                </Button>
+                <ButtonCopy
+                  label="Copiar URL do webhook"
+                  disabled={!rotatedToken?.url}
+                  onCopy={() => (rotatedToken?.url ? copyValue(rotatedToken.url) : undefined)}
+                />
               </div>
             </div>
             {rotatedToken?.token ? (
@@ -727,14 +746,7 @@ export function WebhookDetailContainer({
                 <Label htmlFor="rotated-token">Token</Label>
                 <div className="flex gap-2">
                   <Input id="rotated-token" readOnly value={rotatedToken.token} />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => void copyValue(rotatedToken.token!)}
-                  >
-                    <Copy />
-                  </Button>
+                  <ButtonCopy label="Copiar token" onCopy={() => copyValue(rotatedToken.token!)} />
                 </div>
               </div>
             ) : null}
@@ -768,16 +780,11 @@ export function WebhookDetailContainer({
                   value={revealedSigningSecret ?? ""}
                   className="font-mono text-sm"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="max-lg:size-11"
-                  aria-label="Copiar segredo de assinatura"
-                  onClick={() => revealedSigningSecret && void copyValue(revealedSigningSecret)}
-                >
-                  <Copy />
-                </Button>
+                <ButtonCopy
+                  label="Copiar segredo de assinatura"
+                  disabled={!revealedSigningSecret}
+                  onCopy={() => (revealedSigningSecret ? copyValue(revealedSigningSecret) : undefined)}
+                />
               </div>
             </div>
             <WebhookSignatureVerificationGuide />

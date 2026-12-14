@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarFallback, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { cn } from "@/lib/utils"
@@ -302,7 +302,7 @@ export function UpcomingMeetings({ supabaseId }: UpcomingMeetingsProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="overflow-hidden rounded-md border">
+        <div className="overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -351,7 +351,7 @@ export function UpcomingMeetings({ supabaseId }: UpcomingMeetingsProps) {
                     ) : null}
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Avatar className="h-8 w-8">
+                        <Avatar className="size-8">
                           <AvatarFallback className="text-xs">
                             {getInitials(schedule.responsible)}
                           </AvatarFallback>
@@ -361,7 +361,7 @@ export function UpcomingMeetings({ supabaseId }: UpcomingMeetingsProps) {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Avatar className="h-8 w-8">
+                        <Avatar className="size-8">
                           <AvatarFallback className="text-xs">
                             {getInitials(schedule.closerName)}
                           </AvatarFallback>

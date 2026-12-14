@@ -125,6 +125,7 @@ export async function GET(request: NextRequest) {
     const supabaseIdLegacy = request.headers.get("supabaseid");
     const supabaseIdQuery = new URL(request.url).searchParams.get("supabaseId");
     const supabaseId = supabaseIdHeader || supabaseIdLegacy || supabaseIdQuery;
+    const skipPendingPaymentCheck = request.headers.get("x-skip-pending-payment-check") === "1";
 
     if (!supabaseId) {
       return NextResponse.json(
@@ -203,7 +204,13 @@ export async function GET(request: NextRequest) {
                 paymentStatus: "FAILED",
                 paymentMethod: payload.billingType === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX",
               }
-            : await getPendingPaymentStatus(action.paymentId);
+            : skipPendingPaymentCheck
+              ? {
+                  paymentId: action.paymentId || "",
+                  paymentStatus: "PENDING",
+                  paymentMethod: payload.billingType === "CREDIT_CARD" ? "CREDIT_CARD" : "UNDEFINED",
+                }
+              : await getPendingPaymentStatus(action.paymentId);
 
         pendingByName.set(teamName, {
           id: action.id,

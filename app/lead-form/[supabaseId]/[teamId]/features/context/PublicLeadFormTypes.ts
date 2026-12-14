@@ -21,6 +21,8 @@ export interface PublicLeadFormState {
   timezone: string;
   hasTransferTargets: boolean;
   customFieldDefinitions: LeadCustomFieldDefinitionDTO[];
+  /** Mostra as abas "Formulário de lead" e "Cotação". */
+  quoteEnabled: boolean;
   availableTimes: string[];
   availabilityLoading: boolean;
   preScheduleOccupiedSlots: number[];
@@ -37,6 +39,7 @@ export interface PublicLeadFormActions {
     name: string;
     email: string;
     phone: string;
+    phoneCountry: string;
     cnpj?: string;
     age: string;
     currentHealthPlan: string;

@@ -3,6 +3,7 @@ import type {
   BackofficeClientInvoiceFilters,
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
+  BackofficeClientAcceptance,
 } from "../context/BackofficeClientDetailsTypes"
 
 export interface BackofficeMutationPendingPayment {
@@ -29,6 +30,10 @@ export interface IBackofficeClientDetailsService {
     accountMasterId: string
   }): Promise<{ actionLink: string; email: string }>
 
+  sendRenewalLinkEmail(masterId: string): Promise<{ renewalUrl: string; email: string }>
+
+  generateRenewalLink(masterId: string): Promise<{ renewalUrl: string; email: string }>
+
   getByMasterId(
     masterId: string,
     options?: {
@@ -51,6 +56,8 @@ export interface IBackofficeClientDetailsService {
 
   getPendingActionsByMasterId(masterId: string): Promise<BackofficeClientPendingActionsResult>
 
+  getAcceptancesByMasterId(masterId: string): Promise<BackofficeClientAcceptance[]>
+
   cancelPendingAction(
     masterId: string,
     pendingActionId: string
@@ -60,6 +67,12 @@ export interface IBackofficeClientDetailsService {
   cancelInvoice(
     masterId: string,
     invoiceId: string
+  ): Promise<{ message: string }>
+
+  markInvoicePaidExternally(
+    masterId: string,
+    invoiceId: string,
+    input: { reference: string; proofUrl?: string | null }
   ): Promise<{ message: string }>
 
   updateClient(
@@ -78,6 +91,7 @@ export interface IBackofficeClientDetailsService {
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<void>

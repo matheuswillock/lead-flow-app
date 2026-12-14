@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BackofficeLeadStatus } from "@prisma/client";
 import type { LeadTransitionFieldKey } from "@/lib/leadStatusTransitionFields";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import type {
   BackofficeCrmTransitionRulesContextValue,

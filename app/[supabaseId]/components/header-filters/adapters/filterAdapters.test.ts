@@ -109,6 +109,8 @@ describe("header-filters adapters", () => {
       periodEnd: "2026-10-15",
       scheduledPeriodStart: "2026-10-20",
       scheduledPeriodEnd: "2026-10-25",
+      updatedPeriodStart: "2026-10-26",
+      updatedPeriodEnd: "2026-10-28",
       onlyMeetingsHeld: true,
       onlyTransfer: true,
       originFilter: "transfer",
@@ -136,6 +138,8 @@ describe("header-filters adapters", () => {
     expect(restored.periodEnd).toBe("2026-10-15");
     expect(restored.scheduledPeriodStart).toBe("2026-10-20");
     expect(restored.scheduledPeriodEnd).toBe("2026-10-25");
+    expect(restored.updatedPeriodStart).toBe("2026-10-26");
+    expect(restored.updatedPeriodEnd).toBe("2026-10-28");
     expect(restored.onlyMeetingsHeld).toBe(true);
     expect(restored.onlyDraft).toBe(true);
     expect(restored.onlyNeedsReschedule).toBe(false);

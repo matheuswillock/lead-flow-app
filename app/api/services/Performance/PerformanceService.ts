@@ -10,6 +10,7 @@ import type {
   PerformanceRecentActivity,
   PerformanceActivityKind,
 } from './IPerformanceService';
+import { buildMeetingHeldWhere, calcNoShowRate, isMeetingHeld } from './meetingHeld';
 
 type PersonAccumulator = {
   profileId: string;
@@ -57,7 +58,7 @@ function toDrilldownEntry(
   recentActivities: PerformanceRecentActivity[]
 ): PerformanceDrilldownEntry {
   const scheduledLeads = item.scheduledLeadIds.size;
-  const noShowRate = scheduledLeads > 0 ? (item.noShowCount / scheduledLeads) * 100 : 0;
+  const noShowRate = calcNoShowRate(item.noShowCount, item.meetingsHeld);
   const attendanceBase = item.meetingsHeld + item.noShowCount;
   const attendanceRate = attendanceBase > 0 ? (item.meetingsHeld / attendanceBase) * 100 : 0;
 
@@ -70,7 +71,7 @@ function toDrilldownEntry(
     scheduledLeads,
     meetingsHeld: item.meetingsHeld,
     noShowCount: item.noShowCount,
-    noShowRate: Math.round(noShowRate * 100) / 100,
+    noShowRate,
     attendanceRate: Math.round(attendanceRate * 100) / 100,
     totalSalesValue: item.totalSalesValue,
     recentActivities,
@@ -116,6 +117,30 @@ function resolveActivityKind(
     if (p?.kind === 'schedule') return 'scheduled';
   }
   return null;
+}
+
+// No-show vem do histórico (transição para no_show no período): continua valendo mesmo com o lead
+// reagendado. Dentro do período, deixa de valer quando a reunião do lead foi realizada nele — aí
+// conta só como realizada. Reunião realizada em outro período não cancela o no-show deste.
+function withoutHeldInPeriod(from: Date, to: Date) {
+  return <T extends { lead: Parameters<typeof isMeetingHeld>[0] & { meetingDate: Date | null } }>(rows: T[]): T[] =>
+    rows.filter(({ lead }) => {
+      const heldInPeriod = lead.meetingDate !== null && lead.meetingDate >= from && lead.meetingDate <= to;
+      return !(isMeetingHeld(lead) && heldInPeriod);
+    });
+}
+
+function noShowEventsWhere(
+  leadScope: Prisma.LeadWhereInput,
+  from: Date,
+  to: Date
+): Prisma.LeadActivityWhereInput {
+  return {
+    type: 'status_change',
+    payload: { path: ['to'], equals: 'no_show' },
+    createdAt: { gte: from, lte: to },
+    lead: leadScope,
+  };
 }
 
 export class PerformanceService implements IPerformanceService {
@@ -202,21 +227,24 @@ export class PerformanceService implements IPerformanceService {
       prisma.lead.findMany({
         where: {
           ...leadScope,
-          meetingHeald: 'yes',
+          AND: [buildMeetingHeldWhere()],
           meetingDate: { gte: startDate, lte: endDate },
         },
         select: { id: true, assignedTo: true, closerId: true, meetingDate: true },
       }),
 
-      // Current: no-shows
-      prisma.lead.findMany({
-        where: {
-          ...leadScope,
-          status: 'no_show',
-          statusEnteredAt: { gte: startDate, lte: endDate },
-        },
-        select: { id: true, assignedTo: true, closerId: true, statusEnteredAt: true },
-      }),
+      // Current: no-shows (histórico de transições para no_show) que não viraram reunião realizada no período
+      prisma.leadActivity
+        .findMany({
+          where: noShowEventsWhere(leadScope, startDate, endDate),
+          select: {
+            createdAt: true,
+            lead: {
+              select: { id: true, assignedTo: true, closerId: true, meetingHeald: true, status: true, meetingDate: true },
+            },
+          },
+        })
+        .then(withoutHeldInPeriod(startDate, endDate)),
 
       // Current: scheduled leads (via meetingDate, any status)
       // Inclui leads que avançaram no funil após o agendamento (ex: contract_finalized)
@@ -265,21 +293,19 @@ export class PerformanceService implements IPerformanceService {
       prisma.lead.findMany({
         where: {
           ...leadScope,
-          meetingHeald: 'yes',
+          AND: [buildMeetingHeldWhere()],
           meetingDate: { gte: prevStartDate, lte: prevEndDate },
         },
         select: { id: true },
       }),
 
       // Previous period: no-shows
-      prisma.lead.findMany({
-        where: {
-          ...leadScope,
-          status: 'no_show',
-          statusEnteredAt: { gte: prevStartDate, lte: prevEndDate },
-        },
-        select: { id: true },
-      }),
+      prisma.leadActivity
+        .findMany({
+          where: noShowEventsWhere(leadScope, prevStartDate, prevEndDate),
+          select: { lead: { select: { meetingHeald: true, status: true, meetingDate: true } } },
+        })
+        .then(withoutHeldInPeriod(prevStartDate, prevEndDate)),
 
       // Previous period: scheduled (any status, via meetingDate)
       prisma.lead.findMany({
@@ -337,10 +363,10 @@ export class PerformanceService implements IPerformanceService {
       if (closer) closer.meetingsHeld += 1;
     }
 
-    for (const row of noShowRows) {
-      const sdr = ensureSdr(row.assignedTo);
+    for (const { lead } of noShowRows) {
+      const sdr = ensureSdr(lead.assignedTo);
       if (sdr) sdr.noShowCount += 1;
-      const closer = ensureCloser(row.closerId);
+      const closer = ensureCloser(lead.closerId);
       if (closer) closer.noShowCount += 1;
     }
 
@@ -475,14 +501,10 @@ export class PerformanceService implements IPerformanceService {
 
     const noShowCount = noShowRows.length;
     const scheduledLeads = scheduledLeadIds.size;
-    const noShowRate = scheduledLeads > 0 ? Math.round((noShowCount / scheduledLeads) * 10000) / 100 : 0;
+    const noShowRate = calcNoShowRate(noShowCount, heldMeetingRows.length);
 
     // Previous period metrics for delta
-    const prevScheduledCount = prevScheduledRows.length;
-    const prevNoShowCount = prevNoShowRows.length;
-    const prevNoShowRate = prevScheduledCount > 0
-      ? Math.round((prevNoShowCount / prevScheduledCount) * 10000) / 100
-      : 0;
+    const prevNoShowRate = calcNoShowRate(prevNoShowRows.length, prevHeldMeetingRows.length);
 
     // Sparkline: always last 7 days within the selected window
     const sparklineByDate = new Map<string, { sales: number; meetings: number; scheduled: number; noShow: number }>();
@@ -515,7 +537,7 @@ export class PerformanceService implements IPerformanceService {
     }
 
     for (const row of noShowRows) {
-      const dateStr = row.statusEnteredAt ? new Date(row.statusEnteredAt).toISOString().split('T')[0] : null;
+      const dateStr = row.createdAt.toISOString().split('T')[0];
       if (dateStr && sparklineByDate.has(dateStr)) {
         sparklineByDate.get(dateStr)!.noShow += 1;
       }
@@ -525,10 +547,7 @@ export class PerformanceService implements IPerformanceService {
     const closedSalesSparkline = sparkValues.map((d) => ({ value: d.sales }));
     const meetingsHeldSparkline = sparkValues.map((d) => ({ value: d.meetings }));
     const scheduledLeadsSparkline = sparkValues.map((d) => ({ value: d.scheduled }));
-    const noShowRateSparkline = sparkValues.map((d) => {
-      const total = d.scheduled;
-      return { value: total > 0 ? Math.round((d.noShow / total) * 10000) / 100 : 0 };
-    });
+    const noShowRateSparkline = sparkValues.map((d) => ({ value: calcNoShowRate(d.noShow, d.meetings) }));
 
     return {
       viewMode,

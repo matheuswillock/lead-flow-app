@@ -5,11 +5,14 @@ import {
 } from "./credential-cipher"
 
 const originalKey = process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY
+const originalFallbackKey = process.env.ENCRYPTION_KEY
 const testKey = "1f".repeat(32)
 
 afterEach(() => {
   if (originalKey === undefined) delete process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY
   else process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY = originalKey
+  if (originalFallbackKey === undefined) delete process.env.ENCRYPTION_KEY
+  else process.env.ENCRYPTION_KEY = originalFallbackKey
 })
 
 describe("payment provider credential cipher", () => {
@@ -25,6 +28,18 @@ describe("payment provider credential cipher", () => {
     )
   })
 
+  it("falls back to ENCRYPTION_KEY when PAYMENT_PROVIDER_ENCRYPTION_KEY is absent", () => {
+    delete process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY
+    process.env.ENCRYPTION_KEY = "2b".repeat(32)
+
+    const encrypted = encryptProviderCredential("fallback-secret-9876")
+
+    expect(encrypted.valueCiphertext).not.toContain("fallback-secret-9876")
+    expect(decryptProviderCredential(encrypted.valueCiphertext, encrypted.keyId)).toBe(
+      "fallback-secret-9876",
+    )
+  })
+
   it("uses a fresh nonce for each encryption", () => {
     process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY = testKey
 
@@ -36,9 +51,8 @@ describe("payment provider credential cipher", () => {
 
   it("fails closed when the key is missing or ciphertext is tampered", () => {
     delete process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY
-    expect(() => encryptProviderCredential("secret")).toThrow(
-      "PAYMENT_PROVIDER_ENCRYPTION_KEY é obrigatória",
-    )
+    delete process.env.ENCRYPTION_KEY
+    expect(() => encryptProviderCredential("secret")).toThrow("é obrigatória")
 
     process.env.PAYMENT_PROVIDER_ENCRYPTION_KEY = testKey
     const encrypted = encryptProviderCredential("secret")

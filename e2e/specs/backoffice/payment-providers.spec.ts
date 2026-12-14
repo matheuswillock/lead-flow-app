@@ -190,6 +190,42 @@ test.describe("app/backoffice/(app)/payment-providers", () => {
     expect(puts[1]?.patch).toEqual({ cardEnabled: false, expectedRevision: 5 });
   });
 
+  test("regressão real: salva credenciais do Abacate DEV no banco e exibe os nomes das variáveis de ambiente", async ({ page }) => {
+    const prisma = getPrisma();
+    const devConfig = await prisma.paymentProviderConfig.findFirst({
+      where: { providerKey: "ABACATE_PAY", environment: "DEV" },
+      select: { id: true },
+    });
+    expect(devConfig).not.toBeNull();
+    await prisma.paymentProviderCredential.deleteMany({ where: { configId: devConfig!.id } });
+
+    try {
+      await page.goto("/backoffice/payment-providers");
+      const main = page.locator("#backoffice-main-content");
+      await expect(main.getByRole("heading", { name: "Providers de pagamento" })).toBeVisible({ timeout: 60_000 });
+
+      await expect(main.getByText("ABACATE_PAY_DEV_API_KEY").first()).toBeVisible();
+      await expect(main.getByText("ABACATE_PAY_DEV_WEBHOOK_SECRET").first()).toBeVisible();
+      await expect(main.getByText("ABACATE_PAY_DEV_PUBLIC_KEY").first()).toBeVisible();
+
+      await main.getByRole("button", { name: /Editar credenciais/ }).first().click();
+      await page.locator("#ABACATE_PAY-DEV-API_KEY").fill("sk_dev_real_regression_1234");
+      await page.locator("#ABACATE_PAY-DEV-WEBHOOK_SECRET").fill("whsec_dev_real_regression_5678");
+      await page.locator("#ABACATE_PAY-DEV-PUBLIC_KEY").fill("pk_dev_real_regression_9012");
+      await main.getByRole("button", { name: "Salvar credenciais" }).first().click();
+
+      await expect(page.getByText("Credenciais de desenvolvimento atualizadas")).toBeVisible({ timeout: 15_000 });
+      await expect(main.getByText("Final 1234")).toBeVisible();
+      await expect(main.getByText("Final 5678")).toBeVisible();
+      await expect(main.getByText("Final 9012")).toBeVisible();
+      await expect(main.getByText("sk_dev_real_regression_1234")).toHaveCount(0);
+    } finally {
+      if (devConfig) {
+        await prisma.paymentProviderCredential.deleteMany({ where: { configId: devConfig.id } }).catch(() => null);
+      }
+    }
+  });
+
   test("responsivo: sem overflow em viewport mobile", async ({ page }) => {
     await page.route("**/api/q/backoffice/payment-providers/instances**", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ isValid: true, result: [] }) }),

@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Check, ChevronsUpDown, Copy, Minus, Plus } from "lucide-react"
+import { Check, ChevronsUpDown, Minus, Plus } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,8 @@ import {
   type BackofficeAdhesionItem,
   type BackofficeAdhesionOptions,
 } from "../context/BackofficeAdhesionsTypes"
-import { formatDocumentInput, maskPhone } from "@/lib/masks"
+import { formatDocumentInput } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import { scaleInstallmentScheduleToTotal } from "@/lib/backoffice-adhesions/adhesion-pricing"
 
 const NO_SELECTION_VALUE = "__none__"
@@ -444,7 +446,7 @@ export function BackofficeAdhesionDialog({
   const isDocRequired = mode === "create" && !isGuest || isExternalBilling
   const canSubmit =
     values.fullName.trim().length >= 2 &&
-    (sanitizePhone(values.phone).length === 0 || /^\d{10,11}$/.test(sanitizePhone(values.phone))) &&
+    ((mode === "edit" && sanitizePhone(values.phone).length === 0) || /^\d{10,11}$/.test(sanitizePhone(values.phone))) &&
     (mode === "edit" || Boolean(values.leadId)) &&
     (!isDocRequired ? hasValidOptionalCpfCnpj : /^\d{11}$|^\d{14}$/.test(sanitizedCpfCnpj)) &&
     (!(isExternalPaid || isExternalBilling || isGuest) || isValidEmail(values.email.trim())) &&
@@ -696,10 +698,7 @@ export function BackofficeAdhesionDialog({
                   <Label>Link público</Label>
                   <div className="mt-2 flex gap-2">
                     <Input value={result.publicUrl} readOnly />
-                    <Button type="button" size="icon" onClick={() => copyLink(result.publicUrl!)}>
-                      <Copy data-icon="inline-start" />
-                      <span className="sr-only">Copiar link</span>
-                    </Button>
+                    <ButtonCopy label="Copiar link" onCopy={() => copyLink(result.publicUrl!)} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Expira em {new Date(result.expiresAt).toLocaleString("pt-BR")}.
@@ -1047,13 +1046,14 @@ export function BackofficeAdhesionDialog({
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="adhesion-phone">Telefone</Label>
-                <Input
+                <Label htmlFor="adhesion-phone">Telefone{mode === "create" ? " *" : ""}</Label>
+                <BrazilianPhoneInput
                   id="adhesion-phone"
                   placeholder="(99) 99999-9999"
-                  value={maskPhone(values.phone)}
-                  onChange={(event) => updateValue("phone", sanitizePhone(event.target.value))}
+                  value={values.phone}
+                  onChange={(digits) => updateValue("phone", sanitizePhone(digits))}
                   disabled={isSubmitting}
+                  required={mode === "create"}
                 />
               </div>
             </div>

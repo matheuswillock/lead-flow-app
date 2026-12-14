@@ -100,7 +100,7 @@ test.describe("app/[supabaseId]/integrations/webhooks/generic — widget legado 
   test.beforeEach(async ({ context }) => {
     await injectE2eAuthCookie(context);
     await context.addInitScript((supabaseId: string) => {
-      window.localStorage.setItem(`whats-new:seen:v1:${supabaseId}`, "true");
+      window.localStorage.setItem(`whats-new:seen:v2:${supabaseId}`, "true");
     }, E2E_MASTER_SUPABASE_ID);
   });
 
