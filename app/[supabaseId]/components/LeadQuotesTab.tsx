@@ -21,6 +21,8 @@ type LeadQuoteItem = {
   shareToken: string | null;
   shareCreatedAt: string | null;
   ownerName: string | null;
+  /** "public_lead_form" = montada na aba Cotação do formulário de captação. */
+  source?: "simulator" | "public_lead_form";
   createdAt: string;
   updatedAt: string;
 };
@@ -147,6 +149,14 @@ export function LeadQuotesTab({
                   {quote.uf ? (
                     <Badge variant="outline" className="text-[11px]">
                       {quote.uf}
+                    </Badge>
+                  ) : null}
+                  {quote.source === "public_lead_form" ? (
+                    <Badge
+                      variant="outline"
+                      className="border-semantic-info-border bg-semantic-info-surface text-[11px] text-semantic-info"
+                    >
+                      Formulário
                     </Badge>
                   ) : null}
                 </div>

@@ -77,7 +77,6 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "legacy-recurrence-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "backoffice-email-import": 60,
   "backoffice-event-notifier": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
-  "cleanup-orphan-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "database-backup": 300,
   "dispatch-email-campaigns": 60,
   "dispatch-scheduled": 60,
@@ -93,7 +92,6 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "engagement-backfill": 300,
   "evaluate-idle": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "follow-up-reminders": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
-  "ingest-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "lead-status-batch": 60,
   "mark-stale-cron-executions": 60,
   "meeting-follow-up": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
@@ -113,7 +111,6 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "studio-bot-ai-rollup": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "studio-bot-outbox": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "studio-domain-dns-reconcile": 300,
-  "sync-contacts": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "task-overdue": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   // Gera o ZIP das informações do time (lê tudo em lotes) e exclui o time; declara `maxDuration = 300`.
   "team-deletion-exports": 300,
@@ -121,7 +118,6 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   // Declara `maxDuration = 60` na rota (SPEC 11, A-E4): cada evento pode criar reunião no Google.
   "webhook-inbound-events-retry": 60,
   "team-meeting-slot-reservations-reconcile": 60,
-  "whatsapp-outbox": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
 }
 
 /** Teto, em milissegundos, além do qual uma execução `running` é considerada órfã. */

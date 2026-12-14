@@ -7,7 +7,12 @@ import { PlanSimulatorShell } from "@/components/plan-simulator/PlanSimulatorShe
 import { ProposalPanel, type ProposalItem } from "@/components/plan-simulator/ProposalPanel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useClientQuote } from "../context/ClientQuoteContext";
-import type { ClientQuotePlan } from "../context/ClientQuoteTypes";
+import type { ClientQuotePlan, ClientQuoteSnapshot } from "../context/ClientQuoteTypes";
+import type { ShareDiagnosis, SnapshotPlan } from "@/lib/planSimulator/quote";
+import { DiagnosisReport } from "@/components/plan-simulator/diagnosis/DiagnosisReport";
+import { diagnosisReportFromSnapshot } from "@/components/plan-simulator/diagnosis/diagnosisReportModel";
+import { whatsappHref } from "@/components/plan-simulator/whatsappHref";
+import { MessageCircle } from "lucide-react";
 
 const UF_NOME: Record<string, string> = { SP: "São Paulo", RJ: "Rio de Janeiro", BA: "Bahia", MG: "Minas Gerais", DF: "Distrito Federal" };
 
@@ -15,6 +20,10 @@ const UF_NOME: Record<string, string> = { SP: "São Paulo", RJ: "Rio de Janeiro"
 export function ClientQuoteContainer() {
   const { snapshot, message, vidas, geradoEmLabel } = useClientQuote();
   const [open, setOpen] = useState<ClientQuotePlan | null>(null);
+
+  if (snapshot?.diagnosis) {
+    return <ClientDiagnosis snapshot={snapshot as ClientQuoteSnapshot & { diagnosis: ShareDiagnosis }} />;
+  }
 
   if (!snapshot) {
     return (
@@ -151,6 +160,47 @@ export function ClientQuoteContainer() {
           onClose={() => setOpen(null)}
         />
       ) : null}
+    </PlanSimulatorShell>
+  );
+}
+
+/** Laudo do diagnóstico para o cliente: sem telefone, e-mail ou CNPJ; fala com o consultor pelo WhatsApp. */
+function ClientDiagnosis({ snapshot }: { snapshot: ClientQuoteSnapshot & { diagnosis: ShareDiagnosis } }) {
+  const data = diagnosisReportFromSnapshot({
+    uf: snapshot.uf,
+    geradoEm: snapshot.geradoEm,
+    plans: snapshot.plans as unknown as SnapshotPlan[],
+    diagnosis: snapshot.diagnosis,
+  });
+  const advisor = snapshot.diagnosis.advisor;
+  const message = `Olá! Sou ${snapshot.diagnosis.firstName} e vi o diagnóstico do meu plano de saúde. Quero falar sobre as opções: ${data.plans
+    .map((plan) => `${plan.operadora} ${plan.plano}`)
+    .join(", ")}.`;
+
+  return (
+    <PlanSimulatorShell client>
+      <header className="topbar">
+        <div className="brand" style={{ cursor: "default" }}>
+          <img src="/corretor-studio-icon.svg" alt="Corretor Studio" width={30} height={30} className="brand-logo" />
+          <span className="bt">
+            <b>Corretor</b> Studio
+          </span>
+        </div>
+        <div className="topbar-right">
+          <ThemeToggle />
+        </div>
+      </header>
+      <DiagnosisReport
+        data={data}
+        cta={
+          advisor?.whatsapp ? (
+            <a className="dx-wbtn" href={whatsappHref(advisor.whatsapp, message)} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden />
+              Falar com {advisor.name.split(/\s+/)[0] || "o consultor"}
+            </a>
+          ) : null
+        }
+      />
     </PlanSimulatorShell>
   );
 }

@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback } from "react"
-import { Copy, MailX } from "lucide-react"
+import { MailX } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
-import { Button } from "@/components/ui/button"
 import {
   buildUnsubscribeLinkEmailSnippet,
   EMAIL_UNSUBSCRIBE_LINK_TOKEN,
@@ -16,6 +16,7 @@ export function EmailTemplateUnsubscribePanel({ embedded = false }: { embedded?:
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -39,28 +40,22 @@ export function EmailTemplateUnsubscribePanel({ embedded = false }: { embedded?:
           No envio, o sistema substitui automaticamente essa variável pelo link exclusivo do contato.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => void copyToClipboard(EMAIL_UNSUBSCRIBE_LINK_TOKEN, "Variável")}
-          >
-            <Copy data-icon="inline-start" />
-            Copiar variável
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() =>
-              void copyToClipboard(buildUnsubscribeLinkEmailSnippet(), "HTML")
-            }
-          >
-            <Copy data-icon="inline-start" />
-            Copiar HTML
-          </Button>
+          <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+            Variável
+            <ButtonCopy
+              size="compact"
+              label="Copiar variável"
+              onCopy={() => copyToClipboard(EMAIL_UNSUBSCRIBE_LINK_TOKEN, "Variável")}
+            />
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+            HTML
+            <ButtonCopy
+              size="compact"
+              label="Copiar HTML"
+              onCopy={() => copyToClipboard(buildUnsubscribeLinkEmailSnippet(), "HTML")}
+            />
+          </span>
         </div>
       </div>
     </div>

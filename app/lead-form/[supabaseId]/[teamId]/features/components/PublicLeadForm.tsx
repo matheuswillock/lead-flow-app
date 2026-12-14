@@ -13,6 +13,10 @@ import {
 } from "@/lib/validations/publicLeadFormSchema";
 import { buildLeadCustomFieldsSchema } from "@/lib/leadCustomFields/schema";
 import { usePublicLeadFormContext } from "../context/PublicLeadFormContext";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PublicQuoteProvider, usePublicQuote, type LeadFormBridge } from "../quote/context/PublicQuoteContext";
+import type { SharedLeadFields } from "../quote/context/quoteSteps";
+import { PublicQuoteContainer } from "../quote/container/PublicQuoteContainer";
 import { LeadFormSkeleton } from "@/app/lead-form/components/LeadFormSkeleton";
 import { SchedulingSection } from "./SchedulingSection";
 import { PreScheduleSection } from "./PreScheduleSection";
@@ -26,7 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AvatarFallback, AvatarImage, AvatarRoot } from "@/components/smoothui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { getInitials } from "@/lib/initials";
 import { normalizeLeadPhoneDigits, unmask } from "@/lib/masks";
 import { parseCurrencyValue } from "@/lib/lead-form-utils";
 import { useIsInView } from "@/hooks/use-is-in-view";
@@ -145,34 +150,12 @@ export function PublicLeadForm() {
     );
   }
 
-  return <PublicLeadFormReady />;
+  return <PublicLeadFormPage />;
 }
 
-function PublicLeadFormReady() {
-  const {
-    teamName,
-    healthPlans,
-    healthPlansLoading,
-    closers,
-    sdrs,
-    hasTransferTargets,
-    customFieldDefinitions,
-    isSubmitting,
-    isSubmitted,
-    submitLead,
-  } = usePublicLeadFormContext();
-
-  const [submitting, setSubmitting] = useState(false);
-  const [isTransfer, setIsTransfer] = useState(false);
-  const lastInvalidHashRef = useRef<string>("");
-  const { ref: formEndRef, isInView: hasReachedFormEnd } = useIsInView({
-    threshold: 0.2,
-  });
-
-  const [closerId, setCloserId] = useState("");
-  const [meetingDate, setMeetingDate] = useState<Date | undefined>();
-  const [meetingTitle, setMeetingTitle] = useState("");
-  const [meetingNotes, setMeetingNotes] = useState("");
+/** Uma instância do formulário para a página toda: a aba Cotação lê e grava os mesmos campos do lead. */
+function usePublicLeadFormInstance() {
+  const { customFieldDefinitions } = usePublicLeadFormContext();
 
   const formSchema = useMemo(() => {
     if (customFieldDefinitions.length === 0) {
@@ -204,6 +187,135 @@ function PublicLeadFormReady() {
     }
     form.setValue("customFields", merged, { shouldDirty: false, shouldValidate: false });
   }, [customFieldDefinitions, form]);
+
+  return { form, formSchema };
+}
+
+type PublicLeadFormInstance = ReturnType<typeof usePublicLeadFormInstance>;
+
+function PublicLeadFormHeader() {
+  const { teamName } = usePublicLeadFormContext();
+  return (
+    <>
+      <div className="flex items-center justify-center gap-2">
+        <Image
+          src="/corretor-studio-icon.svg"
+          alt="Corretor Studio"
+          width={32}
+          height={32}
+          className="h-8 w-8"
+          priority
+        />
+        <span className="text-lg font-semibold">Corretor Studio</span>
+      </div>
+
+      {teamName ? (
+        <div className="rounded-lg border bg-muted/30 px-4 py-3 text-center">
+          <p className="text-sm text-muted-foreground">Este lead será adicionado ao time</p>
+          <p className="text-base font-semibold">{teamName}</p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Com a cotação ligada no time, a página ganha as abas "Formulário de lead" e "Cotação". */
+function PublicLeadFormPage() {
+  const { quoteEnabled, teamId, legacySupabaseId } = usePublicLeadFormContext();
+  const instance = usePublicLeadFormInstance();
+  const [tab, setTab] = useState<"lead" | "quote">("lead");
+
+  const bridge = useMemo<LeadFormBridge>(
+    () => ({
+      read: () => instance.form.getValues(),
+      apply: (patch) => {
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) continue;
+          instance.form.setValue(key as keyof SharedLeadFields, value, { shouldDirty: true, shouldValidate: true });
+        }
+      },
+    }),
+    [instance.form],
+  );
+
+  if (!quoteEnabled) {
+    return (
+      <div className="flex min-h-screen items-start justify-center bg-background p-4 pt-8">
+        <div className="w-full max-w-2xl space-y-6">
+          <PublicLeadFormHeader />
+          <PublicLeadFormReady {...instance} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <PublicQuoteProvider teamId={teamId} legacySupabaseId={legacySupabaseId} leadForm={bridge}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as "lead" | "quote")}
+        className="flex min-h-screen flex-col bg-background pt-8"
+      >
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4">
+          <PublicLeadFormHeader />
+          <TabsList className="grid h-auto w-full grid-cols-2">
+            <TabsTrigger value="lead" className="min-h-11 sm:min-h-9">
+              Formulário de lead
+            </TabsTrigger>
+            <TabsTrigger value="quote" className="min-h-11 sm:min-h-9">
+              Cotação
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        {/* As duas abas ficam montadas: trocar de aba não apaga o que foi digitado. */}
+        <TabsContent value="lead" forceMount className="mt-6 data-[state=inactive]:hidden">
+          <div className="mx-auto w-full max-w-2xl px-4 pb-8">
+            <PublicLeadFormReady {...instance} />
+          </div>
+        </TabsContent>
+        <TabsContent value="quote" forceMount className="mt-6 flex-1 data-[state=inactive]:hidden">
+          <QuoteTabActivation active={tab === "quote"} />
+          <PublicQuoteContainer />
+        </TabsContent>
+      </Tabs>
+    </PublicQuoteProvider>
+  );
+}
+
+/** Ao abrir a aba Cotação, traz o que já foi digitado no formulário de lead. */
+function QuoteTabActivation({ active }: { active: boolean }) {
+  const { syncFromLeadForm } = usePublicQuote();
+  useEffect(() => {
+    if (active) syncFromLeadForm();
+  }, [active, syncFromLeadForm]);
+  return null;
+}
+
+function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
+  const {
+    healthPlans,
+    healthPlansLoading,
+    closers,
+    sdrs,
+    hasTransferTargets,
+    customFieldDefinitions,
+    isSubmitting,
+    isSubmitted,
+    submitLead,
+  } = usePublicLeadFormContext();
+
+  const [submitting, setSubmitting] = useState(false);
+  const [isTransfer, setIsTransfer] = useState(false);
+  const lastInvalidHashRef = useRef<string>("");
+  const { ref: formEndRef, isInView: hasReachedFormEnd } = useIsInView({
+    threshold: 0.2,
+  });
+
+  const [closerId, setCloserId] = useState("");
+  const [meetingDate, setMeetingDate] = useState<Date | undefined>();
+  const [meetingTitle, setMeetingTitle] = useState("");
+  const [meetingNotes, setMeetingNotes] = useState("");
+
 
   const watchedValues = form.watch();
   const watchedName = form.watch("name");
@@ -368,27 +480,6 @@ function PublicLeadFormReady() {
   ]);
 
   return (
-    <div className="flex min-h-screen items-start justify-center bg-background p-4 pt-8">
-      <div className="w-full max-w-2xl space-y-6">
-        <div className="flex items-center justify-center gap-2">
-          <Image
-            src="/corretor-studio-icon.svg"
-            alt="Corretor Studio"
-            width={32}
-            height={32}
-            className="h-8 w-8"
-            priority
-          />
-          <span className="text-lg font-semibold">Corretor Studio</span>
-        </div>
-
-        {teamName ? (
-          <div className="rounded-lg border bg-muted/30 px-4 py-3 text-center">
-            <p className="text-sm text-muted-foreground">Este lead será adicionado ao time</p>
-            <p className="text-base font-semibold">{teamName}</p>
-          </div>
-        ) : null}
-
         <Form {...form}>
           <form
             onSubmit={(event) => {
@@ -537,16 +628,12 @@ function PublicLeadFormReady() {
                             >
                               {selectedSdr && (
                                 <div className="flex items-center gap-2">
-                                  <AvatarRoot className="size-5">
+                                  <Avatar className="size-5">
                                     <AvatarImage src={selectedSdr.avatarImageUrl || undefined} />
                                     <AvatarFallback className="text-xs">
-                                      {selectedSdr.name
-                                        .split(" ")
-                                        .map((name) => name[0])
-                                        .join("")
-                                        .toUpperCase()}
+                                      {getInitials(selectedSdr.name)}
                                     </AvatarFallback>
-                                  </AvatarRoot>
+                                  </Avatar>
                                   <span className="truncate">{selectedSdr.name}</span>
                                 </div>
                               )}
@@ -557,16 +644,12 @@ function PublicLeadFormReady() {
                           {sdrs.map((sdr) => (
                             <SelectItem key={sdr.id} value={sdr.id}>
                               <div className="flex items-center gap-2">
-                                <AvatarRoot className="size-6">
+                                <Avatar className="size-6">
                                   <AvatarImage src={sdr.avatarImageUrl || undefined} />
                                   <AvatarFallback className="text-xs">
-                                    {sdr.name
-                                      .split(" ")
-                                      .map((name) => name[0])
-                                      .join("")
-                                      .toUpperCase()}
+                                    {getInitials(sdr.name)}
                                   </AvatarFallback>
-                                </AvatarRoot>
+                                </Avatar>
                                 <span>{sdr.name}</span>
                               </div>
                             </SelectItem>
@@ -602,7 +685,5 @@ function PublicLeadFormReady() {
             />
           </form>
         </Form>
-      </div>
-    </div>
   );
 }

@@ -1276,7 +1276,7 @@ model Profile {
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
   sharedBackofficeContractVersions         BackofficeContractVersion[]                  @relation("BackofficeContractVersionShareGenerator")
   generatedBackofficeLeadOffers            BackofficeLeadOffer[]                        @relation("BackofficeLeadOfferShareGenerator")
-  createdBackofficeProposals               BackofficeProposal[]                         @relation("BackofficeProposalCreator")
+  createdBackofficeProposals               BackofficeProposal[]                           @relation("BackofficeProposalCreator")
   receivedNotifications                    Notification[]                               @relation("NotificationRecipient")
   sentNotifications                        Notification[]                               @relation("NotificationActor")
   meetingFollowUpDigestLogs                MeetingFollowUpDigestLog[]                   @relation("MeetingFollowUpDigestRecipient")
@@ -1305,7 +1305,7 @@ model Profile {
   createdTasks                             Task[]                                       @relation("TaskCreator")
   taskAssignments                          TaskAssignee[]                               @relation("TaskAssigneeProfile")
   backofficeEmailDispatches                BackofficeEmailDispatch[]                    @relation("ProfileBackofficeEmailDispatches")
-  updatedPaymentProviderCredentials        PaymentProviderCredential[]                  @relation("PaymentProviderCredentialUpdater")
+  updatedPaymentProviderCredentials         PaymentProviderCredential[]                   @relation("PaymentProviderCredentialUpdater")
 
   // Email campaigns relations
   emailTemplatesCreated            EmailTemplate[]         @relation("EmailTemplateCreator")
@@ -1342,8 +1342,8 @@ model Profile {
   // Product subscription (master only; operators inherit via managerId)
   subscription                  ProfileSubscription?
   legacyRecurrenceCutover       LegacyRecurrenceCutover?
-  subscriptionChangeLogs        SubscriptionChangeLog[]  @relation("SubscriptionChangeLogProfile")
-  subscriptionChangeLogsAsActor SubscriptionChangeLog[]  @relation("SubscriptionChangeLogActor")
+  subscriptionChangeLogs        SubscriptionChangeLog[] @relation("SubscriptionChangeLogProfile")
+  subscriptionChangeLogsAsActor SubscriptionChangeLog[] @relation("SubscriptionChangeLogActor")
   billingCheckoutIntents        BillingCheckoutIntent[]
 
   // Backoffice: alteração de assinatura (E6/G1 de [[50 — Backoffice de Cobrança — Backend]])
@@ -1355,23 +1355,9 @@ model Profile {
   userTypeAssignment      ProfileUserTypeAssignment?  @relation("ProfileUserTypeAssignment")
   assignedUserTypeChanges ProfileUserTypeAssignment[] @relation("ProfileUserTypeAssignmentAssignedBy")
 
-  // WhatsApp relations
-  whatsappConfigsCreated        TeamWhatsAppConfig[]           @relation("WhatsAppConfigCreatedBy")
-  whatsappConfigsUpdated        TeamWhatsAppConfig[]           @relation("WhatsAppConfigUpdatedBy")
-  whatsappConversations         WhatsAppConversation[]         @relation("WhatsAppConversationAssignee")
-  whatsappConversationsCreated  WhatsAppConversation[]         @relation("WhatsAppConversationCreator")
-  whatsappMessagesSent          WhatsAppMessage[]              @relation("WhatsAppMessageSentBy")
-  whatsappMessagesDeleted       WhatsAppMessage[]              @relation("WhatsAppMessageDeletedBy")
-  whatsappMessageReactions      WhatsAppMessageReaction[]      @relation("WhatsAppMessageReactionProfile")
-  whatsappMessageFavorites      WhatsAppMessageFavorite[]      @relation("WhatsAppMessageFavoriteProfile")
-  whatsappMessagePins           WhatsAppMessagePin[]           @relation("WhatsAppMessagePinProfile")
-  whatsappMessageVisibility     WhatsAppMessageVisibility[]    @relation("WhatsAppMessageVisibilityProfile")
-  whatsappMessageActionCommands WhatsAppMessageActionCommand[] @relation("WhatsAppMessageActionCommandProfile")
-  whatsappAuditEvents           WhatsAppAuditEvent[]           @relation("WhatsAppAuditActor")
-
-  proposalReviewsReviewed                 LeadProposalReview[]           @relation("LeadProposalReviewReviewer")
-  requiredDocumentsReviewed               LeadRequiredDocument[]         @relation("LeadRequiredDocumentReviewer")
-  leadDocumentRequestsCreated             LeadDocumentRequest[]          @relation("LeadDocumentRequestCreator")
+  proposalReviewsReviewed     LeadProposalReview[]   @relation("LeadProposalReviewReviewer")
+  requiredDocumentsReviewed   LeadRequiredDocument[] @relation("LeadRequiredDocumentReviewer")
+  leadDocumentRequestsCreated LeadDocumentRequest[]  @relation("LeadDocumentRequestCreator")
   paymentProviderMigrationGatesAuthorized PaymentProviderMigrationGate[] @relation("PaymentProviderMigrationGateAuthorizer")
 
   authorizedSponsorRecord        BackofficeAuthorizedSponsor?       @relation("AuthorizedSponsorProfile")
@@ -1379,6 +1365,11 @@ model Profile {
   authorizedSponsorsRevoked      BackofficeAuthorizedSponsor[]      @relation("AuthorizedSponsorRevokedBy")
   operationalAccessGrants        BackofficeOperationalAccessGrant[] @relation("OperationalAccessProfile")
   operationalAccessGrantsGranted BackofficeOperationalAccessGrant[] @relation("OperationalAccessGrantedBy")
+
+  // WhatsApp Studio
+  whatsappStudioSdrConversations    WhatsAppStudioConversation[] @relation("WhatsAppStudioSdr")
+  whatsappStudioCloserConversations WhatsAppStudioConversation[] @relation("WhatsAppStudioCloser")
+  whatsappStudioMessagesSent        WhatsAppStudioMessage[]      @relation("WhatsAppStudioSentBy")
   operationalAccessGrantsRevoked BackofficeOperationalAccessGrant[] @relation("OperationalAccessRevokedBy")
   teamEmailLimitGrantsGranted    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitGrantedBy")
   teamEmailLimitGrantsRevoked    BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitRevokedBy")
@@ -1415,26 +1406,26 @@ model Profile {
 /// bruto do provedor. `recipientEmail` é o único identificador de contato
 /// necessário para auditoria de uma solicitação que não encontrou um Profile.
 model PasswordResetFlow {
-  id              String                  @id @default(uuid()) @db.Uuid
-  profileId       String?                 @map("profileId") @db.Uuid
-  recipientEmail  String                  @map("recipientEmail") @db.Text
-  dispatchId      String?                 @map("dispatchId") @db.Uuid
-  resendEmailId   String?                 @map("resendEmailId") @db.Text
-  status          PasswordResetFlowStatus @default(requested)
-  ipHash          String?                 @map("ipHash") @db.Text
-  userAgent       String?                 @map("userAgent") @db.Text
-  originScreen    String?                 @map("originScreen") @db.Text
-  requestedAt     DateTime                @default(now()) @map("requestedAt") @db.Timestamptz(6)
-  linkGeneratedAt DateTime?               @map("linkGeneratedAt") @db.Timestamptz(6)
-  emailSentAt     DateTime?               @map("emailSentAt") @db.Timestamptz(6)
-  tokenVerifiedAt DateTime?               @map("tokenVerifiedAt") @db.Timestamptz(6)
-  completedAt     DateTime?               @map("completedAt") @db.Timestamptz(6)
-  expiresAt       DateTime?               @map("expiresAt") @db.Timestamptz(6)
-  failureCode     String?                 @map("failureCode") @db.Text
-  createdAt       DateTime                @default(now()) @map("createdAt") @db.Timestamptz(6)
-  updatedAt       DateTime                @updatedAt @map("updatedAt") @db.Timestamptz(6)
+  id                String                 @id @default(uuid()) @db.Uuid
+  profileId         String?                @map("profileId") @db.Uuid
+  recipientEmail    String                 @map("recipientEmail") @db.Text
+  dispatchId        String?                @map("dispatchId") @db.Uuid
+  resendEmailId     String?                @map("resendEmailId") @db.Text
+  status            PasswordResetFlowStatus @default(requested)
+  ipHash            String?                @map("ipHash") @db.Text
+  userAgent         String?                @map("userAgent") @db.Text
+  originScreen      String?                @map("originScreen") @db.Text
+  requestedAt       DateTime               @default(now()) @map("requestedAt") @db.Timestamptz(6)
+  linkGeneratedAt   DateTime?              @map("linkGeneratedAt") @db.Timestamptz(6)
+  emailSentAt       DateTime?              @map("emailSentAt") @db.Timestamptz(6)
+  tokenVerifiedAt   DateTime?              @map("tokenVerifiedAt") @db.Timestamptz(6)
+  completedAt       DateTime?              @map("completedAt") @db.Timestamptz(6)
+  expiresAt         DateTime?              @map("expiresAt") @db.Timestamptz(6)
+  failureCode       String?                @map("failureCode") @db.Text
+  createdAt         DateTime               @default(now()) @map("createdAt") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updatedAt") @db.Timestamptz(6)
 
-  profile Profile?             @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  profile Profile?            @relation(fields: [profileId], references: [id], onDelete: SetNull)
   events  PasswordResetEvent[]
 
   @@index([profileId, requestedAt(sort: Desc)], map: "password_reset_flows_profile_requested_idx")
@@ -1452,15 +1443,15 @@ model PasswordResetFlow {
 /// correlação e diagnóstico. Não adicionar token, senha, URL ou metadata JSON
 /// bruto aqui: eventos são material de auditoria de longa duração.
 model PasswordResetEvent {
-  id          String                 @id @default(uuid()) @db.Uuid
-  flowId      String                 @map("flowId") @db.Uuid
-  type        PasswordResetEventType
-  occurredAt  DateTime               @default(now()) @map("occurredAt") @db.Timestamptz(6)
-  requestId   String?                @map("requestId") @db.Text
-  failureCode String?                @map("failureCode") @db.Text
-  ipHash      String?                @map("ipHash") @db.Text
-  userAgent   String?                @map("userAgent") @db.Text
-  createdAt   DateTime               @default(now()) @map("createdAt") @db.Timestamptz(6)
+  id           String                @id @default(uuid()) @db.Uuid
+  flowId       String                @map("flowId") @db.Uuid
+  type         PasswordResetEventType
+  occurredAt   DateTime              @default(now()) @map("occurredAt") @db.Timestamptz(6)
+  requestId    String?               @map("requestId") @db.Text
+  failureCode  String?               @map("failureCode") @db.Text
+  ipHash       String?               @map("ipHash") @db.Text
+  userAgent    String?               @map("userAgent") @db.Text
+  createdAt    DateTime              @default(now()) @map("createdAt") @db.Timestamptz(6)
 
   flow PasswordResetFlow @relation(fields: [flowId], references: [id], onDelete: Cascade)
 
@@ -1497,10 +1488,10 @@ model HealthPlanOption {
 // -----------------------------
 
 model HealthPlanOperator {
-  id       String            @id @default(uuid()) @db.Uuid
-  name     String            @unique @db.Text
-  logoPath String            @db.Text
-  tables   HealthPlanTable[]
+  id      String            @id @default(uuid()) @db.Uuid
+  name    String            @unique @db.Text
+  logoPath String           @db.Text
+  tables  HealthPlanTable[]
 
   @@map("corretor_studio_health_plan_operators")
 }
@@ -1543,14 +1534,14 @@ model HealthPlanRuleText {
 }
 
 model HealthPlanProvider {
-  id       Int                      @id
-  nome     String                   @db.Text
-  bairro   String?                  @db.Text
-  cidade   String?                  @db.Text
-  uf       String?                  @db.VarChar(2)
-  regiao   String?                  @db.Text
-  endereco String?                  @db.Text
-  site     String?                  @db.Text
+  id       Int                   @id
+  nome     String                @db.Text
+  bairro   String?               @db.Text
+  cidade   String?               @db.Text
+  uf       String?               @db.VarChar(2)
+  regiao   String?               @db.Text
+  endereco String?               @db.Text
+  site     String?               @db.Text
   network  HealthPlanNetworkEntry[]
 
   @@map("corretor_studio_health_plan_providers")
@@ -1586,6 +1577,14 @@ model HealthPlanCatalogImport {
   @@map("corretor_studio_health_plan_catalog_imports")
 }
 
+/// Onde a cotação foi montada: no simulador ou na aba Cotação do formulário de captação.
+enum PlanQuoteSource {
+  simulator
+  public_lead_form
+
+  @@map("corretor_studio_plan_quote_source")
+}
+
 model PlanQuote {
   id             String           @id @default(uuid()) @db.Uuid
   teamId         String           @db.Uuid
@@ -1594,6 +1593,7 @@ model PlanQuote {
   nome           String           @db.Text
   state          Json
   resumo         Json?
+  source         PlanQuoteSource  @default(simulator)
   createdAt      DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
   team           Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -1804,18 +1804,18 @@ enum BackofficeOperationalCapability {
 /// Team-scoped access used for an explicitly approved billing exception. A null
 /// expiration is an intentional indefinite grant, revocable by an operator.
 model BillingAccessGrace {
-  id                       String    @id @default(uuid()) @db.Uuid
-  teamId                   String    @db.Uuid
-  reason                   String    @db.Text
-  expiresAt                DateTime? @db.Timestamptz(6)
-  isActive                 Boolean   @default(true)
-  allowExpiredMemberProCrm Boolean   @default(false)
-  grantedByProfileId       String?   @db.Uuid
-  grantedAt                DateTime  @default(now()) @db.Timestamptz(6)
-  resolvedAt               DateTime? @db.Timestamptz(6)
-  resolvedReason           String?   @db.Text
-  createdAt                DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt                DateTime  @updatedAt @db.Timestamptz(6)
+  id                        String    @id @default(uuid()) @db.Uuid
+  teamId                    String    @db.Uuid
+  reason                    String    @db.Text
+  expiresAt                 DateTime? @db.Timestamptz(6)
+  isActive                  Boolean   @default(true)
+  allowExpiredMemberProCrm  Boolean   @default(false)
+  grantedByProfileId        String?   @db.Uuid
+  grantedAt                 DateTime  @default(now()) @db.Timestamptz(6)
+  resolvedAt                DateTime? @db.Timestamptz(6)
+  resolvedReason            String?   @db.Text
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(6)
 
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
@@ -1826,21 +1826,21 @@ model BillingAccessGrace {
 /// Baixa externa de uma cobrança do Asaas sem registro local (ex.: renovação recorrente da
 /// assinatura). Guarda a baixa e o retrato da fatura, porque a cobrança é cancelada no Asaas.
 model InvoiceExternalPayment {
-  id                  String       @id @default(uuid()) @db.Uuid
-  profileId           String       @map("profile_id") @db.Uuid
-  asaasPaymentId      String       @map("asaas_payment_id") @db.Text
-  asaasAccount        AsaasAccount @default(primary) @map("asaas_account")
-  reference           String       @db.Text
-  proofUrl            String?      @map("proof_url") @db.Text
-  operatorId          String       @map("operator_id") @db.Text
-  paidAt              DateTime     @map("paid_at") @db.Timestamptz(6)
+  id             String       @id @default(uuid()) @db.Uuid
+  profileId      String       @map("profile_id") @db.Uuid
+  asaasPaymentId String       @map("asaas_payment_id") @db.Text
+  asaasAccount   AsaasAccount @default(primary) @map("asaas_account")
+  reference      String       @db.Text
+  proofUrl       String?      @map("proof_url") @db.Text
+  operatorId     String       @map("operator_id") @db.Text
+  paidAt         DateTime     @map("paid_at") @db.Timestamptz(6)
   /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).
-  amount              Decimal      @db.Decimal(12, 2)
-  dueDate             DateTime?    @map("due_date") @db.Timestamptz(6)
-  description         String?      @db.Text
+  amount         Decimal      @db.Decimal(12, 2)
+  dueDate        DateTime?    @map("due_date") @db.Timestamptz(6)
+  description    String?      @db.Text
   /// Id da assinatura recorrente do Asaas, quando a cobrança era uma renovação.
-  asaasSubscriptionId String?      @map("asaas_subscription_id") @db.Text
-  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  asaasSubscriptionId String? @map("asaas_subscription_id") @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -1852,38 +1852,38 @@ model InvoiceExternalPayment {
 /// Ledger próprio para regularização de uma assinatura em atraso.
 /// Não reutiliza PlatformPurchase, feature_addon ou email_credits.
 model BillingGracePayment {
-  id                  String    @id @default(uuid()) @db.Uuid
-  accountId           String    @map("account_id") @db.Uuid
-  teamId              String?   @map("team_id") @db.Uuid
-  subscriptionId      String?   @map("subscription_id") @db.Uuid
-  cycle               String    @db.Text
-  amountCents         Int       @map("amount_cents")
-  effectivePriceCents Int       @map("effective_price_cents")
-  status              String    @db.Text
-  provider            String    @db.Text
-  providerEnvironment String    @map("provider_environment") @db.Text
-  providerSessionId   String?   @map("provider_session_id") @db.Uuid
-  providerAttemptId   String?   @map("provider_attempt_id") @db.Uuid
-  providerExternalId  String?   @map("provider_external_id") @db.Text
-  idempotencyKey      String    @map("idempotency_key") @db.Text
-  paymentInstructions Json?     @map("payment_instructions")
-  quoteExpiresAt      DateTime? @map("quote_expires_at") @db.Timestamptz(6)
-  confirmedAt         DateTime? @map("confirmed_at") @db.Timestamptz(6)
-  completedAt         DateTime? @map("completed_at") @db.Timestamptz(6)
-  failureReason       String?   @map("failure_reason") @db.Text
+  id                    String    @id @default(uuid()) @db.Uuid
+  accountId             String    @map("account_id") @db.Uuid
+  teamId                String?   @map("team_id") @db.Uuid
+  subscriptionId        String?   @map("subscription_id") @db.Uuid
+  cycle                 String    @db.Text
+  amountCents           Int       @map("amount_cents")
+  effectivePriceCents   Int       @map("effective_price_cents")
+  status                String    @db.Text
+  provider              String    @db.Text
+  providerEnvironment   String    @map("provider_environment") @db.Text
+  providerSessionId     String?   @map("provider_session_id") @db.Uuid
+  providerAttemptId     String?   @map("provider_attempt_id") @db.Uuid
+  providerExternalId    String?   @map("provider_external_id") @db.Text
+  idempotencyKey        String    @map("idempotency_key") @db.Text
+  paymentInstructions   Json?     @map("payment_instructions")
+  quoteExpiresAt        DateTime? @map("quote_expires_at") @db.Timestamptz(6)
+  confirmedAt           DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
+  failureReason         String?   @map("failure_reason") @db.Text
   /// Aceite dos documentos legais na renovação, carimbado pela rota no momento da cobrança.
-  termsAcceptedAt     DateTime? @map("terms_accepted_at") @db.Timestamptz(6)
-  termsVersion        String?   @map("terms_version") @db.Text
+  termsAcceptedAt       DateTime? @map("terms_accepted_at") @db.Timestamptz(6)
+  termsVersion          String?   @map("terms_version") @db.Text
   /// Usuários que o master não manteve na renovação; saem dos times da conta ao confirmar o pagamento.
-  revokedProfileIds   String[]  @default([]) @map("revoked_profile_ids") @db.Uuid
+  revokedProfileIds     String[]  @default([]) @map("revoked_profile_ids") @db.Uuid
   /// Times que o master optou por desativar na renovação; recebem soft-delete ao confirmar o pagamento.
-  revokedTeamIds      String[]  @default([]) @map("revoked_team_ids") @db.Uuid
+  revokedTeamIds        String[]  @default([]) @map("revoked_team_ids") @db.Uuid
   /// Novos times que o master adicionou na renovação; são criados ao confirmar o pagamento.
-  addedTeamNames      String[]  @default([]) @map("added_team_names") @db.Text
+  addedTeamNames        String[]  @default([]) @map("added_team_names") @db.Text
   /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
-  addedUsers          Json      @default("[]") @map("added_users")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  addedUsers            Json      @default("[]") @map("added_users")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([accountId, idempotencyKey], map: "billing_grace_payments_account_idempotency_key")
   @@index([accountId, status], map: "billing_grace_payments_account_status_idx")
@@ -1909,9 +1909,9 @@ model TeamMemberAccessEmail {
 
 /// Entrevista da administradora com o cliente (opcional, uma por lead).
 model LeadAdministratorInterview {
-  id                 String    @id @default(uuid()) @db.Uuid
-  leadId             String    @unique @map("lead_id") @db.Uuid
-  teamId             String    @map("team_id") @db.Uuid
+  id                 String   @id @default(uuid()) @db.Uuid
+  leadId             String   @unique @map("lead_id") @db.Uuid
+  teamId             String   @map("team_id") @db.Uuid
   scheduledAt        DateTime  @map("scheduled_at") @db.Timestamptz(6)
   /// Data/hora como o usuário digitou ("2026-11-12T14:30"); é o horário que vai na mensagem.
   scheduledLocal     String    @map("scheduled_local") @db.Text
@@ -2333,15 +2333,15 @@ model BackofficeAdhesion {
   updatedAt                         DateTime                       @updatedAt @map("updatedAt") @db.Timestamptz(6)
 
   providerPayments        BackofficeAdhesionPayment[]
-  lead                    BackofficeLead              @relation(fields: [leadId], references: [id], onDelete: Restrict)
-  product                 BackofficeProduct?          @relation(fields: [productId], references: [id], onDelete: SetNull)
-  sdrBackofficeUser       BackofficeUser?             @relation("BackofficeAdhesionSdr", fields: [sdrBackofficeUserId], references: [id], onDelete: SetNull)
-  closerBackofficeUser    BackofficeUser?             @relation("BackofficeAdhesionCloser", fields: [closerBackofficeUserId], references: [id], onDelete: SetNull)
-  createdByBackofficeUser BackofficeUser?             @relation("BackofficeAdhesionCreator", fields: [createdByBackofficeUserId], references: [id], onDelete: SetNull)
-  sponsorMaster           Profile?                    @relation("BackofficeAdhesionSponsorMaster", fields: [sponsorMasterId], references: [id], onDelete: SetNull)
-  discountApprovedBy      Profile?                    @relation("BackofficeAdhesionDiscountApprover", fields: [discountApprovedByProfileId], references: [id], onDelete: SetNull, map: "backoffice_adhesions_discount_approved_by_fkey")
+  lead                    BackofficeLead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  product                 BackofficeProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sdrBackofficeUser       BackofficeUser?    @relation("BackofficeAdhesionSdr", fields: [sdrBackofficeUserId], references: [id], onDelete: SetNull)
+  closerBackofficeUser    BackofficeUser?    @relation("BackofficeAdhesionCloser", fields: [closerBackofficeUserId], references: [id], onDelete: SetNull)
+  createdByBackofficeUser BackofficeUser?    @relation("BackofficeAdhesionCreator", fields: [createdByBackofficeUserId], references: [id], onDelete: SetNull)
+  sponsorMaster           Profile?           @relation("BackofficeAdhesionSponsorMaster", fields: [sponsorMasterId], references: [id], onDelete: SetNull)
+  discountApprovedBy      Profile?           @relation("BackofficeAdhesionDiscountApprover", fields: [discountApprovedByProfileId], references: [id], onDelete: SetNull, map: "backoffice_adhesions_discount_approved_by_fkey")
 
-  coupon BackofficeCoupon? @relation(fields: [couponId], references: [id], onDelete: SetNull, map: "backoffice_adhesions_coupon_id_fkey")
+  coupon              BackofficeCoupon?  @relation(fields: [couponId], references: [id], onDelete: SetNull, map: "backoffice_adhesions_coupon_id_fkey")
 
   profileSubscription ProfileSubscription?
 
@@ -2845,12 +2845,10 @@ model Lead {
   requiredDocuments LeadRequiredDocument[]
   customFieldValues LeadCustomFieldValue[]
 
-  publicFormSubmissions   PublicFormSubmission[]
-  meetingSlotReservations TeamMeetingSlotReservation[]
-  rescheduleAlerts        LeadRescheduleAlert[]
-  // WhatsApp relations
-  whatsappConversations   WhatsAppConversation[]
-  whatsappMessages        WhatsAppMessage[]
+  publicFormSubmissions     PublicFormSubmission[]
+  meetingSlotReservations   TeamMeetingSlotReservation[]
+  rescheduleAlerts          LeadRescheduleAlert[]
+  whatsappStudioConversations WhatsAppStudioConversation[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3101,10 +3099,10 @@ model LeadFinalized {
   updatedAt           DateTime     @updatedAt @db.Timestamptz(6)
 
   // Relations
-  lead            Lead                     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  closer          Profile?                 @relation("LeadFinalizedCloser", fields: [closerId], references: [id])
-  holder          LeadFinalizedHolder?
-  dependents      LeadFinalizedDependent[]
+  lead       Lead                     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  closer     Profile?                 @relation("LeadFinalizedCloser", fields: [closerId], references: [id])
+  holder     LeadFinalizedHolder?
+  dependents LeadFinalizedDependent[]
   commissionEntry CommissionEntry?
 
   @@index([leadId])
@@ -3337,16 +3335,18 @@ model PendingOperator {
 // -----------------------------
 
 model Team {
-  id                     String      @id @default(uuid()) @db.Uuid
+  id                     String    @id @default(uuid()) @db.Uuid
   planQuotes             PlanQuote[]
-  name                   String      @db.Text
-  masterId               String      @db.Uuid
-  isDefault              Boolean     @default(false)
-  meetingDurationMinutes Int         @default(30) @map("meeting_duration_minutes")
-  deletedAt              DateTime?   @db.Timestamptz(6)
-  deletedByProfileId     String?     @db.Uuid
-  createdAt              DateTime    @default(now()) @db.Timestamptz(6)
-  updatedAt              DateTime    @updatedAt @db.Timestamptz(6)
+  name                   String    @db.Text
+  masterId               String    @db.Uuid
+  isDefault              Boolean   @default(false)
+  meetingDurationMinutes Int       @default(30) @map("meeting_duration_minutes")
+  /// Liga a aba Cotação (diagnóstico com o simulador) no formulário público de captação.
+  leadFormQuoteEnabled   Boolean   @default(false) @map("lead_form_quote_enabled")
+  deletedAt              DateTime? @db.Timestamptz(6)
+  deletedByProfileId     String?   @db.Uuid
+  createdAt              DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @db.Timestamptz(6)
 
   master                     Profile                       @relation("TeamMaster", fields: [masterId], references: [id], onDelete: Cascade)
   deletedBy                  Profile?                      @relation("TeamDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
@@ -3405,25 +3405,6 @@ model Team {
   emailTemplateHistory        EmailTemplateHistory[]
   emailCreditSubscription     EmailCreditSubscription?      @relation("TeamEmailCreditSubscription")
 
-  // WhatsApp relations
-  whatsappConfig                TeamWhatsAppConfig?
-  whatsappConversations         WhatsAppConversation[]
-  whatsappMessages              WhatsAppMessage[]
-  whatsappUsageEvents           WhatsAppUsageEvent[]
-  whatsappContacts              TeamWhatsAppContact[]
-  whatsappContactIdentities     WhatsAppContactIdentity[]
-  whatsappConversationTags      WhatsAppConversationTag[]
-  whatsappOutboundCommands      WhatsAppOutboundCommand[]
-  whatsappMessageReactions      WhatsAppMessageReaction[]
-  whatsappMessageFavorites      WhatsAppMessageFavorite[]
-  whatsappMessagePins           WhatsAppMessagePin[]
-  whatsappMessageVisibility     WhatsAppMessageVisibility[]
-  whatsappMessageActionCommands WhatsAppMessageActionCommand[]
-  whatsappWebhookEvents         WhatsAppWebhookEvent[]
-  whatsappSyncJobs              WhatsAppSyncJob[]
-  whatsappAuditEvents           WhatsAppAuditEvent[]
-  whatsappSendRateLimitWindows  WhatsAppSendRateLimitWindow[]
-
   // Radar relations
   radarProfiles         RadarProfile[]
   radarIdentities       RadarIdentity[]
@@ -3436,6 +3417,11 @@ model Team {
   backofficeBotSessions BackofficeBotSession[]
 
   backofficeFeatureGrantTeams BackofficeFeatureGrantTeam[]
+
+  // WhatsApp Studio
+  whatsappStudioConnection    TeamWhatsAppConnection?
+  whatsappStudioConversations WhatsAppStudioConversation[]
+  whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
@@ -3727,49 +3713,49 @@ model TeamRadarPixelHitLog {
 }
 
 model TeamWebhook {
-  id                        String                        @id @default(uuid()) @db.Uuid
-  teamId                    String                        @db.Uuid
-  direction                 TeamWebhookDirection
-  status                    TeamWebhookStatus             @default(active)
-  name                      String                        @db.Text
+  id                 String                        @id @default(uuid()) @db.Uuid
+  teamId             String                        @db.Uuid
+  direction          TeamWebhookDirection
+  status             TeamWebhookStatus             @default(active)
+  name               String                        @db.Text
   /// Versão do contrato de entrada (SPEC 10, DA7). Só faz sentido para
   /// direction=inbound; nasce em 1 para todo webhook existente (backfill) e
   /// para todo webhook novo até a v2 ([[11]]) escolher 2. Sem coluna de
   /// versão na tabela legada `TeamStudioWebhookConfig` — decisão do owner.
-  contractVersion           Int                           @default(1)
+  contractVersion    Int                           @default(1)
   /// SPEC 11 (DA3): escopos do token de um webhook v2 (`leads_create`,
   /// `leads_schedule`). A v1 ignora; nasce com `leads_create`.
-  scopes                    String[]                      @default(["leads_create"])
+  scopes             String[]                      @default(["leads_create"])
   /// SPEC 11 (DA11): SDRs padrão em rodízio (ordem importa) e ponteiro do último
   /// atendido. Obrigatório na v2; vazio na v1.
-  defaultAssigneeProfileIds String[]                      @default([]) @db.Uuid
-  lastAssignedProfileId     String?                       @db.Uuid
+  defaultAssigneeProfileIds String[]               @default([]) @db.Uuid
+  lastAssignedProfileId     String?                @db.Uuid
   /// SPEC 11 (DA10): link de Meet padrão (https) para reunião online de closer
   /// sem Google conectado.
-  defaultMeetingLink        String?                       @db.Text
-  targetUrl                 String?                       @db.Text
-  destinationPreset         TeamWebhookDestinationPreset?
-  selectedEvents            TeamWebhookEventKey[]         @default([])
-  failureStreak             Int                           @default(0)
-  failureThreshold          Int                           @default(10)
-  pausedAt                  DateTime?                     @db.Timestamptz(6)
-  pauseReason               String?                       @db.Text
-  tokenHash                 String?                       @db.Text
-  tokenCipher               String?                       @db.Text
-  tokenPreview              String?                       @db.Text
-  signingSecretCipher       String?                       @db.Text
-  signingSecretPreview      String?                       @db.Text
-  expiryMode                StudioWebhookTokenExpiryMode?
-  expiresAt                 DateTime?                     @db.Timestamptz(6)
-  lastUsedAt                DateTime?                     @db.Timestamptz(6)
-  lastSuccessAt             DateTime?                     @db.Timestamptz(6)
-  lastFailureAt             DateTime?                     @db.Timestamptz(6)
-  updatedByProfileId        String                        @db.Uuid
-  createdAt                 DateTime                      @default(now()) @db.Timestamptz(6)
-  updatedAt                 DateTime                      @updatedAt @db.Timestamptz(6)
+  defaultMeetingLink        String?                @db.Text
+  targetUrl          String?                       @db.Text
+  destinationPreset  TeamWebhookDestinationPreset?
+  selectedEvents     TeamWebhookEventKey[]         @default([])
+  failureStreak      Int                           @default(0)
+  failureThreshold   Int                           @default(10)
+  pausedAt           DateTime?                     @db.Timestamptz(6)
+  pauseReason        String?                       @db.Text
+  tokenHash          String?                       @db.Text
+  tokenCipher        String?                       @db.Text
+  tokenPreview       String?                       @db.Text
+  signingSecretCipher  String?                     @db.Text
+  signingSecretPreview String?                     @db.Text
+  expiryMode         StudioWebhookTokenExpiryMode?
+  expiresAt          DateTime?                     @db.Timestamptz(6)
+  lastUsedAt         DateTime?                     @db.Timestamptz(6)
+  lastSuccessAt      DateTime?                     @db.Timestamptz(6)
+  lastFailureAt      DateTime?                     @db.Timestamptz(6)
+  updatedByProfileId String                        @db.Uuid
+  createdAt          DateTime                      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                      @updatedAt @db.Timestamptz(6)
 
-  team          Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  updatedBy     Profile                   @relation("TeamWebhookUpdater", fields: [updatedByProfileId], references: [id], onDelete: Restrict)
+  team      Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  updatedBy Profile               @relation("TeamWebhookUpdater", fields: [updatedByProfileId], references: [id], onDelete: Restrict)
   eventLogs     TeamWebhookEventLog[]
   outbox        TeamWebhookOutbox[]
   inboundEvents TeamWebhookInboundEvent[]
@@ -4157,14 +4143,14 @@ model AsaasNotificationBackfill {
 }
 
 model PendingAction {
-  id                  String              @id @default(uuid()) @db.Uuid
-  masterId            String              @db.Uuid
-  teamId              String?             @db.Uuid
-  actionType          PendingActionType
-  status              PendingActionStatus @default(pending)
-  payload             Json
-  checkoutId          String?             @db.Text
-  paymentId           String?             @db.Text
+  id           String              @id @default(uuid()) @db.Uuid
+  masterId     String              @db.Uuid
+  teamId       String?             @db.Uuid
+  actionType   PendingActionType
+  status       PendingActionStatus @default(pending)
+  payload      Json
+  checkoutId   String?             @db.Text
+  paymentId    String?             @db.Text
   // Achado Codex (PR #1137, P1): master.asaasCustomerAccount é MUTÁVEL — o
   // fluxo de operador (E4) pode migrar o master de legacy pra primary
   // DEPOIS que esta cobrança já nasceu na conta antiga. Derivar a conta do
@@ -4174,16 +4160,16 @@ model PendingAction {
   // Profile.asaasCustomerAccount; só passa a valer algo quando paymentId é
   // preenchido (updatePaymentId grava os dois juntos). Nullable: ação de
   // provedor (provider preenchido) não tem conta Asaas — fica null.
-  asaasAccount        AsaasAccount?       @default(primary)
+  asaasAccount AsaasAccount?       @default(primary)
   // Fase B: rastreamento do provider AbacatePay. Novo para cobrança = ABACATE_PAY;
   // cobrança Asaas antiga (paymentId já gravado) não muda o campo (null/vazio).
-  provider            String?             @db.Text
-  providerEnvironment String?             @map("provider_environment") @db.Text
-  providerSessionId   String?             @map("provider_session_id") @db.Uuid
-  providerAttemptId   String?             @map("provider_attempt_id") @db.Uuid
-  providerExternalId  String?             @map("provider_external_id") @db.Text
-  createdAt           DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime            @updatedAt @db.Timestamptz(6)
+  provider             String?        @db.Text
+  providerEnvironment  String?        @map("provider_environment") @db.Text
+  providerSessionId    String?        @map("provider_session_id") @db.Uuid
+  providerAttemptId    String?        @map("provider_attempt_id") @db.Uuid
+  providerExternalId   String?        @map("provider_external_id") @db.Text
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(6)
 
   master Profile @relation("PendingActionMaster", fields: [masterId], references: [id], onDelete: Cascade)
   team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
@@ -4209,6 +4195,7 @@ model TeamMember {
   canManageAccountTeams   Boolean        @default(false)
   canTransferAccountLeads Boolean        @default(false)
   canViewAllTeams         Boolean        @default(false) @map("canViewAllTeams")
+  canManageTeamWhatsApp   Boolean        @default(false)
   createdAt               DateTime       @default(now()) @db.Timestamptz(6)
   updatedAt               DateTime       @updatedAt @db.Timestamptz(6)
 
@@ -5677,27 +5664,27 @@ enum TeamStudioDnsAuditStatus {
 /// Domínio compartilhado do produto público do time.
 /// Os caminhos `/forms/*` e `/conversao/*` são servidos pelo mesmo hostname.
 model TeamStudioDomain {
-  id                         String                    @id @default(uuid()) @db.Uuid
-  teamId                     String                    @unique @db.Uuid
-  hostname                   String                    @unique @db.Text
-  status                     TeamStudioDomainStatus    @default(pending)
-  vercelDomainId             String?                   @db.Text
-  verifiedAt                 DateTime?                 @db.Timestamptz(6)
-  lastCheckedAt              DateTime?                 @db.Timestamptz(6)
-  dnsAuditStatus             TeamStudioDnsAuditStatus?
-  dnsMisconfigured           Boolean?
-  dnsReasonCode              String?                   @db.Text
-  dnsReason                  String?                   @db.Text
-  recommendedCNAME           String?                   @db.Text
-  lastDnsAuditAt             DateTime?                 @db.Timestamptz(6)
-  lastDnsAttemptAt           DateTime?                 @db.Timestamptz(6)
-  lastDnsFingerprint         String?                   @db.Text
-  lastDnsNotifiedFingerprint String?                   @db.Text
-  headScripts                String?                   @db.Text
-  bodyStartScripts           String?                   @db.Text
-  bodyEndScripts             String?                   @db.Text
-  createdAt                  DateTime                  @default(now())
-  updatedAt                  DateTime                  @updatedAt
+  id               String                 @id @default(uuid()) @db.Uuid
+  teamId           String                 @unique @db.Uuid
+  hostname         String                 @unique @db.Text
+  status           TeamStudioDomainStatus @default(pending)
+  vercelDomainId   String?                @db.Text
+  verifiedAt       DateTime?              @db.Timestamptz(6)
+  lastCheckedAt    DateTime?              @db.Timestamptz(6)
+  dnsAuditStatus   TeamStudioDnsAuditStatus?
+  dnsMisconfigured Boolean?
+  dnsReasonCode    String?                @db.Text
+  dnsReason        String?                @db.Text
+  recommendedCNAME String?                @db.Text
+  lastDnsAuditAt   DateTime?              @db.Timestamptz(6)
+  lastDnsAttemptAt DateTime?              @db.Timestamptz(6)
+  lastDnsFingerprint String?              @db.Text
+  lastDnsNotifiedFingerprint String?      @db.Text
+  headScripts      String?                @db.Text
+  bodyStartScripts String?                @db.Text
+  bodyEndScripts   String?                @db.Text
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
@@ -5799,624 +5786,6 @@ model ProfileUserTypeAssignment {
   @@map("profile_user_type_assignments")
 }
 
-// ==============================
-// WHATSAPP MODULE
-// ==============================
-
-enum WhatsAppProvider {
-  EVOLUTION
-}
-
-enum WhatsAppEngine {
-  OPENWA
-  META
-}
-
-enum WhatsAppConnectionStatus {
-  PENDING
-  INITIALIZING
-  QR_READY
-  CONNECTED
-  DISCONNECTED
-  ERROR
-  BANNED
-}
-
-enum WhatsAppMessageDirection {
-  INBOUND
-  OUTBOUND
-}
-
-enum WhatsAppMessageType {
-  TEXT
-  IMAGE
-  AUDIO
-  VIDEO
-  DOCUMENT
-  STICKER
-  LOCATION
-  CONTACT
-  UNKNOWN
-}
-
-enum WhatsAppMessageStatus {
-  PENDING
-  SENT
-  DELIVERED
-  READ
-  PLAYED
-  UNKNOWN
-  FAILED
-  RECEIVED
-}
-
-enum WhatsAppMediaStatus {
-  PROCESSING
-  AVAILABLE
-  EXPIRED
-  FAILED
-}
-
-enum WhatsAppMessageActionCommandKind {
-  REACT
-  UNREACT
-  DELETE_FOR_EVERYONE
-}
-
-enum WhatsAppMessageActionCommandStatus {
-  PENDING
-  APPLIED
-  UNKNOWN
-  FAILED
-}
-
-enum WhatsAppOutboundCommandStatus {
-  PENDING
-  SENT
-  UNKNOWN
-  FAILED
-}
-
-enum WhatsAppWebhookEventStatus {
-  PENDING
-  PROCESSING
-  PROCESSED
-  DEAD_LETTER
-}
-
-enum WhatsAppUsageEventType {
-  OUTBOUND_MESSAGE
-  INBOUND_MESSAGE
-  CONNECTION_EVENT
-  RECONNECTION_EVENT
-}
-
-enum WhatsAppHistorySyncStatus {
-  IDLE
-  RUNNING
-  COMPLETED
-  FAILED
-}
-
-enum WhatsAppHandoffMode {
-  BOT
-  HUMAN
-}
-
-enum WhatsAppContactNameSource {
-  MANUAL
-  LEAD
-  PHONE_BOOK
-  PUSH_NAME
-  PHONE_NUMBER
-}
-
-enum WhatsAppAutoResponseRuleType {
-  WELCOME
-  OFF_HOURS
-  KEYWORD
-}
-
-enum WhatsAppAutoResponseMatchMode {
-  CONTAINS
-  EXACT
-  STARTS_WITH
-}
-
-enum TeamWhatsAppContactSource {
-  PHONE_CONTACTS
-  GROUP_PARTICIPANT
-}
-
-enum WhatsAppContactSyncState {
-  FRESH
-  STALE
-  UNRESOLVED
-  CONFLICT
-}
-
-model TeamWhatsAppContact {
-  id           String                    @id @default(uuid()) @db.Uuid
-  teamId       String                    @db.Uuid
-  remoteJid    String                    @db.Text
-  opaqueId     String                    @db.Text
-  phoneNumber  String?                   @db.Text
-  displayName  String?                   @db.Text
-  pushName     String?                   @db.Text
-  source       TeamWhatsAppContactSource
-  // V3 canonical directory. Legacy JID fields above are retained for the
-  // additive backfill and are not exposed to the browser.
-  phoneE164    String?                   @db.Text
-  name         String?                   @db.Text
-  nameSource   WhatsAppContactNameSource @default(PHONE_NUMBER)
-  searchText   String?                   @db.Text
-  syncState    WhatsAppContactSyncState  @default(FRESH)
-  lastSeenAt   DateTime?                 @db.Timestamptz(6)
-  lastSyncedAt DateTime                  @default(now()) @db.Timestamptz(6)
-  createdAt    DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team          Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  identities    WhatsAppContactIdentity[]
-  conversations WhatsAppConversation[]
-
-  @@unique([teamId, remoteJid])
-  @@unique([teamId, phoneE164])
-  @@index([teamId, opaqueId])
-  @@index([teamId, searchText])
-  @@index([teamId, syncState, lastSyncedAt])
-  @@map("team_whatsapp_contacts")
-}
-
-model WhatsAppContactIdentity {
-  id            String    @id @default(uuid()) @db.Uuid
-  teamId        String    @db.Uuid
-  configId      String?   @db.Uuid
-  contactId     String    @db.Uuid
-  remoteJid     String    @db.Text
-  identityType  String    @db.Text
-  phoneE164     String?   @db.Text
-  mappingSource String    @default("CONTACT_SYNC") @db.Text
-  verifiedAt    DateTime? @db.Timestamptz(6)
-  sendable      Boolean   @default(false)
-  firstSeenAt   DateTime  @default(now()) @db.Timestamptz(6)
-  lastSeenAt    DateTime  @default(now()) @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
-
-  team    Team                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config  TeamWhatsAppConfig? @relation(fields: [configId], references: [id], onDelete: Cascade)
-  contact TeamWhatsAppContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, configId, remoteJid])
-  @@index([teamId, contactId])
-  @@index([configId, identityType, lastSeenAt])
-  @@index([contactId])
-  @@map("whatsapp_contact_identities")
-}
-
-model TeamWhatsAppConfig {
-  id                           String                    @id @default(uuid()) @db.Uuid
-  teamId                       String                    @unique @db.Uuid
-  provider                     WhatsAppProvider          @default(EVOLUTION)
-  engine                       WhatsAppEngine            @default(OPENWA)
-  instanceName                 String                    @db.Text
-  instanceId                   String?                   @db.Text
-  phoneNumber                  String?                   @db.Text
-  normalizedPhone              String?                   @db.Text
-  lastConnectedNormalizedPhone String?                   @db.Text
-  primaryConfigId              String?                   @db.Uuid
-  displayName                  String?                   @db.Text
-  status                       WhatsAppConnectionStatus  @default(PENDING)
-  qrCodeText                   String?                   @db.Text
-  qrCodeImageUrl               String?                   @db.Text
-  webhookSecret                String                    @unique @db.Text
-  lastConnectedAt              DateTime?                 @db.Timestamptz(6)
-  lastDisconnectedAt           DateTime?                 @db.Timestamptz(6)
-  lastSyncAt                   DateTime?                 @db.Timestamptz(6)
-  historySyncStatus            WhatsAppHistorySyncStatus @default(IDLE)
-  historySyncStartedAt         DateTime?                 @db.Timestamptz(6)
-  historySyncCompletedAt       DateTime?                 @db.Timestamptz(6)
-  historySyncError             String?                   @db.Text
-  usageLimitMonthly            Int                       @default(2000)
-  billingEnabled               Boolean                   @default(true)
-  webhookConsecutiveFailures   Int                       @default(0)
-  createdByProfileId           String                    @db.Uuid
-  updatedByProfileId           String                    @db.Uuid
-  createdAt                    DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt                    DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team              Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  createdBy         Profile                    @relation("WhatsAppConfigCreatedBy", fields: [createdByProfileId], references: [id])
-  updatedBy         Profile                    @relation("WhatsAppConfigUpdatedBy", fields: [updatedByProfileId], references: [id])
-  primaryConfig     TeamWhatsAppConfig?        @relation("WhatsAppConfigPrimary", fields: [primaryConfigId], references: [id], onDelete: SetNull)
-  mirroredConfigs   TeamWhatsAppConfig[]       @relation("WhatsAppConfigPrimary")
-  conversations     WhatsAppConversation[]
-  usageEvents       WhatsAppUsageEvent[]
-  messages          WhatsAppMessage[]
-  autoResponseRules WhatsAppAutoResponseRule[]
-  webhookEvents     WhatsAppWebhookEvent[]
-  contactIdentities WhatsAppContactIdentity[]
-  syncJobs          WhatsAppSyncJob[]
-
-  @@index([normalizedPhone])
-  @@index([primaryConfigId])
-  @@index([instanceName])
-  @@index([createdByProfileId])
-  @@index([updatedByProfileId])
-  @@map("team_whatsapp_configs")
-}
-
-model WhatsAppConversation {
-  id                 String                    @id @default(uuid()) @db.Uuid
-  teamId             String                    @db.Uuid
-  configId           String                    @db.Uuid
-  leadId             String?                   @db.Uuid
-  externalChatId     String?                   @db.Text
-  contactId          String?                   @db.Uuid
-  contactPhone       String                    @db.Text
-  contactName        String?                   @db.Text
-  contactNameSource  WhatsAppContactNameSource @default(PUSH_NAME)
-  contactAvatarUrl   String?                   @db.Text
-  normalizedPhone    String                    @db.Text
-  assignedProfileId  String?                   @db.Uuid
-  createdByProfileId String?                   @db.Uuid
-  lastMessageAt      DateTime?                 @db.Timestamptz(6)
-  lastInboundAt      DateTime?                 @db.Timestamptz(6)
-  lastOutboundAt     DateTime?                 @db.Timestamptz(6)
-  lastMessagePreview String?                   @db.Text
-  unreadCount        Int                       @default(0)
-  isArchived         Boolean                   @default(false)
-  handoffMode        WhatsAppHandoffMode       @default(BOT)
-  welcomeSentAt      DateTime?                 @db.Timestamptz(6)
-  deletedAt          DateTime?                 @db.Timestamptz(6)
-  createdAt          DateTime                  @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime                  @updatedAt @db.Timestamptz(6)
-
-  team             Team                                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config           TeamWhatsAppConfig                  @relation(fields: [configId], references: [id], onDelete: Cascade)
-  contact          TeamWhatsAppContact?                @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  lead             Lead?                               @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  assignedProfile  Profile?                            @relation("WhatsAppConversationAssignee", fields: [assignedProfileId], references: [id], onDelete: SetNull)
-  createdByProfile Profile?                            @relation("WhatsAppConversationCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
-  messages         WhatsAppMessage[]
-  autoResponseLogs WhatsAppAutoResponseLog[]
-  tagAssignments   WhatsAppConversationTagAssignment[]
-  outboundCommands WhatsAppOutboundCommand[]
-  messagePins      WhatsAppMessagePin[]
-  auditEvents      WhatsAppAuditEvent[]
-
-  @@unique([configId, externalChatId])
-  @@index([teamId, lastMessageAt(sort: Desc)])
-  @@index([deletedAt])
-  @@index([teamId, isArchived, lastMessageAt(sort: Desc)])
-  @@index([teamId, normalizedPhone])
-  @@index([teamId, contactId])
-  @@index([leadId])
-  @@index([assignedProfileId])
-  @@index([createdByProfileId])
-  @@index([contactId])
-  @@map("whatsapp_conversations")
-}
-
-model WhatsAppMessage {
-  id                      String                   @id @default(uuid()) @db.Uuid
-  conversationId          String                   @db.Uuid
-  teamId                  String                   @db.Uuid
-  configId                String                   @db.Uuid
-  leadId                  String?                  @db.Uuid
-  providerMessageId       String?                  @db.Text
-  providerEventId         String?                  @db.Text
-  clientMessageId         String?                  @db.Text
-  direction               WhatsAppMessageDirection
-  messageType             WhatsAppMessageType      @default(TEXT)
-  status                  WhatsAppMessageStatus    @default(PENDING)
-  contentText             String?                  @db.Text
-  mediaUrl                String?                  @db.Text
-  mediaMimeType           String?                  @db.Text
-  mediaFileName           String?                  @db.Text
-  linkPreview             Json?
-  caption                 String?                  @db.Text
-  senderDisplayName       String?                  @db.Text
-  sentByProfileId         String?                  @db.Uuid
-  senderPhone             String?                  @db.Text
-  recipientPhone          String?                  @db.Text
-  sentAt                  DateTime?                @db.Timestamptz(6)
-  deliveredAt             DateTime?                @db.Timestamptz(6)
-  readAt                  DateTime?                @db.Timestamptz(6)
-  playedAt                DateTime?                @db.Timestamptz(6)
-  failedAt                DateTime?                @db.Timestamptz(6)
-  isAutoResponse          Boolean                  @default(false)
-  autoResponseRuleId      String?                  @db.Uuid
-  providerTimestamp       BigInt?
-  rawPayload              Json                     @default("{}")
-  storagePath             String?                  @db.Text
-  mediaSha256             String?                  @db.Text
-  mediaSizeBytes          Int?
-  mediaDurationMs         Int?
-  mediaStatus             WhatsAppMediaStatus?
-  mediaAttemptCount       Int                      @default(0)
-  mediaLastErrorCode      String?                  @db.Text
-  mediaRetrievedAt        DateTime?                @db.Timestamptz(6)
-  quotedMessageId         String?                  @db.Uuid
-  quotedProviderMessageId String?                  @db.Text
-  deletedForEveryoneAt    DateTime?                @db.Timestamptz(6)
-  deletedByProfileId      String?                  @db.Uuid
-  deletedAt               DateTime?                @db.Timestamptz(6)
-  createdAt               DateTime                 @default(now()) @db.Timestamptz(6)
-  updatedAt               DateTime                 @updatedAt @db.Timestamptz(6)
-
-  conversation     WhatsAppConversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  team             Team                           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config           TeamWhatsAppConfig             @relation(fields: [configId], references: [id], onDelete: Cascade)
-  lead             Lead?                          @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  sentByProfile    Profile?                       @relation("WhatsAppMessageSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
-  deletedByProfile Profile?                       @relation("WhatsAppMessageDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
-  autoResponseRule WhatsAppAutoResponseRule?      @relation(fields: [autoResponseRuleId], references: [id], onDelete: SetNull)
-  quotedMessage    WhatsAppMessage?               @relation("WhatsAppMessageQuote", fields: [quotedMessageId], references: [id], onDelete: SetNull)
-  quoteReplies     WhatsAppMessage[]              @relation("WhatsAppMessageQuote")
-  reactions        WhatsAppMessageReaction[]
-  favorites        WhatsAppMessageFavorite[]
-  pins             WhatsAppMessagePin[]
-  visibility       WhatsAppMessageVisibility[]
-  actionCommands   WhatsAppMessageActionCommand[]
-
-  @@unique([teamId, providerMessageId])
-  @@unique([teamId, providerEventId])
-  @@unique([teamId, clientMessageId])
-  @@index([conversationId, providerTimestamp(sort: Asc), createdAt(sort: Asc)])
-  @@index([sentByProfileId])
-  @@index([deletedAt])
-  @@index([quotedMessageId])
-  @@index([mediaStatus, mediaAttemptCount, updatedAt])
-  @@index([configId])
-  @@index([leadId])
-  @@index([deletedByProfileId])
-  @@index([autoResponseRuleId])
-  @@map("whatsapp_messages")
-}
-
-model WhatsAppMessageReaction {
-  id                 String    @id @default(uuid()) @db.Uuid
-  teamId             String    @db.Uuid
-  messageId          String    @db.Uuid
-  profileId          String?   @db.Uuid
-  actorPhone         String?   @db.Text
-  emoji              String    @db.Text
-  providerReactionId String?   @db.Text
-  removedAt          DateTime? @db.Timestamptz(6)
-  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile?        @relation("WhatsAppMessageReactionProfile", fields: [profileId], references: [id], onDelete: SetNull)
-
-  @@index([messageId, removedAt])
-  @@index([teamId, createdAt])
-  @@index([profileId])
-  @@map("whatsapp_message_reactions")
-}
-
-model WhatsAppMessageFavorite {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  messageId String   @db.Uuid
-  profileId String   @db.Uuid
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageFavoriteProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([messageId, profileId])
-  @@index([teamId, profileId])
-  @@index([profileId])
-  @@map("whatsapp_message_favorites")
-}
-
-model WhatsAppMessagePin {
-  id                String    @id @default(uuid()) @db.Uuid
-  teamId            String    @db.Uuid
-  conversationId    String    @db.Uuid
-  messageId         String    @db.Uuid
-  pinnedByProfileId String    @db.Uuid
-  pinnedAt          DateTime  @default(now()) @db.Timestamptz(6)
-  expiresAt         DateTime? @db.Timestamptz(6)
-  removedAt         DateTime? @db.Timestamptz(6)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
-
-  message      WhatsAppMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team         Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  pinnedBy     Profile              @relation("WhatsAppMessagePinProfile", fields: [pinnedByProfileId], references: [id], onDelete: Cascade)
-
-  @@index([conversationId, removedAt])
-  @@index([messageId, removedAt])
-  @@index([pinnedByProfileId])
-  @@index([teamId])
-  @@map("whatsapp_message_pins")
-}
-
-model WhatsAppMessageVisibility {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  messageId String   @db.Uuid
-  profileId String   @db.Uuid
-  hiddenAt  DateTime @default(now()) @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageVisibilityProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([messageId, profileId])
-  @@index([teamId, profileId])
-  @@index([profileId])
-  @@map("whatsapp_message_visibility")
-}
-
-model WhatsAppMessageActionCommand {
-  id             String                             @id @default(uuid()) @db.Uuid
-  teamId         String                             @db.Uuid
-  messageId      String                             @db.Uuid
-  profileId      String                             @db.Uuid
-  clientActionId String                             @db.Text
-  kind           WhatsAppMessageActionCommandKind
-  status         WhatsAppMessageActionCommandStatus @default(PENDING)
-  requestHash    String?                            @db.Text
-  emoji          String?                            @db.Text
-  attemptCount   Int                                @default(0)
-  claimedAt      DateTime?                          @db.Timestamptz(6)
-  lastError      String?                            @db.Text
-  reconciledAt   DateTime?                          @db.Timestamptz(6)
-  createdAt      DateTime                           @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime                           @updatedAt @db.Timestamptz(6)
-
-  message WhatsAppMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  team    Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  profile Profile         @relation("WhatsAppMessageActionCommandProfile", fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, clientActionId])
-  @@index([messageId, kind, status])
-  @@index([profileId])
-  @@map("whatsapp_message_action_commands")
-}
-
-model WhatsAppOutboundCommand {
-  id              String                        @id @default(uuid()) @db.Uuid
-  teamId          String                        @db.Uuid
-  conversationId  String                        @db.Uuid
-  clientMessageId String                        @db.Text
-  messageId       String?                       @db.Uuid
-  status          WhatsAppOutboundCommandStatus @default(PENDING)
-  attemptCount    Int                           @default(0)
-  requestHash     String?                       @db.Text
-  claimedAt       DateTime?                     @db.Timestamptz(6)
-  nextReconcileAt DateTime?                     @db.Timestamptz(6)
-  lastError       String?                       @db.Text
-  reconciledAt    DateTime?                     @db.Timestamptz(6)
-  createdAt       DateTime                      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime                      @updatedAt @db.Timestamptz(6)
-
-  team         Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, clientMessageId])
-  @@index([status, updatedAt])
-  @@index([conversationId])
-  @@index([status, nextReconcileAt], map: "whatsapp_outbound_commands_reconcile_idx")
-  @@map("whatsapp_outbound_commands")
-}
-
-model WhatsAppSyncJob {
-  id             String    @id @default(uuid()) @db.Uuid
-  teamId         String    @db.Uuid
-  configId       String    @db.Uuid
-  status         String    @default("PENDING") @db.Text
-  checkpoint     Json      @default("{}")
-  leaseOwner     String?   @db.Text
-  leaseExpiresAt DateTime? @db.Timestamptz(6)
-  startedAt      DateTime? @db.Timestamptz(6)
-  completedAt    DateTime? @db.Timestamptz(6)
-  lastError      String?   @db.Text
-  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
-
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-
-  @@index([status, leaseExpiresAt, createdAt])
-  @@index([teamId, configId, status])
-  @@index([configId])
-  @@map("whatsapp_sync_jobs")
-}
-
-model WhatsAppWebhookEvent {
-  id                  String                     @id @default(uuid()) @db.Uuid
-  configId            String                     @db.Uuid
-  teamId              String                     @db.Uuid
-  providerEventId     String?                    @db.Text
-  eventType           String                     @db.Text
-  payload             Json
-  status              WhatsAppWebhookEventStatus @default(PENDING)
-  attemptCount        Int                        @default(0)
-  lastError           String?                    @db.Text
-  nextAttemptAt       DateTime?                  @db.Timestamptz(6)
-  processingStartedAt DateTime?                  @db.Timestamptz(6)
-  processedAt         DateTime?                  @db.Timestamptz(6)
-  createdAt           DateTime                   @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime                   @updatedAt @db.Timestamptz(6)
-
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@unique([configId, providerEventId])
-  @@index([status, nextAttemptAt, createdAt], map: "whatsapp_webhook_events_retry_idx")
-  @@index([teamId])
-  @@index([status, createdAt], map: "whatsapp_webhook_events_status_created_at_idx")
-  @@map("whatsapp_webhook_events")
-}
-
-model WhatsAppAuditEvent {
-  id             String   @id @default(uuid()) @db.Uuid
-  teamId         String   @db.Uuid
-  conversationId String?  @db.Uuid
-  actorProfileId String?  @db.Uuid
-  action         String   @db.Text
-  metadata       Json     @default("{}")
-  createdAt      DateTime @default(now()) @db.Timestamptz(6)
-
-  team         Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  conversation WhatsAppConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
-  actorProfile Profile?              @relation("WhatsAppAuditActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
-
-  @@index([teamId, createdAt(sort: Desc)])
-  @@index([conversationId])
-  @@index([actorProfileId])
-  @@map("whatsapp_audit_events")
-}
-
-model WhatsAppUsageEvent {
-  id                  String                    @id @default(uuid()) @db.Uuid
-  teamId              String                    @db.Uuid
-  configId            String                    @db.Uuid
-  conversationId      String?                   @db.Uuid
-  messageId           String?                   @db.Uuid
-  providerMessageId   String?                   @db.Text
-  periodKey           String                    @db.Text
-  provider            WhatsAppProvider          @default(EVOLUTION)
-  eventType           WhatsAppUsageEventType
-  direction           WhatsAppMessageDirection?
-  billable            Boolean                   @default(false)
-  countedTowardsQuota Boolean                   @default(true)
-  quantity            Int                       @default(1)
-  rawPayload          Json?
-  createdAt           DateTime                  @default(now()) @db.Timestamptz(6)
-
-  team   Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  config TeamWhatsAppConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, providerMessageId, eventType])
-  @@index([teamId, periodKey])
-  @@index([configId, periodKey])
-  @@index([teamId, eventType, createdAt(sort: Desc)])
-  @@map("whatsapp_usage_events")
-}
-
-model WhatsAppSendRateLimitWindow {
-  teamId      String   @db.Uuid
-  windowStart DateTime @db.Timestamptz(6)
-  count       Int      @default(0)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@id([teamId, windowStart])
-  @@map("whatsapp_send_rate_limit_windows")
-}
-
 /// Rate limit atômico de billing (S2, lib/billing/billing-rate-limit.ts) —
 /// chave livre (IP, profileId, backofficeUserId), sem FK.
 model BillingRateLimitWindow {
@@ -6445,78 +5814,6 @@ model InboundWebhookRateLimitWindow {
   @@id([key, windowStart])
   @@index([windowStart])
   @@map("webhooks_inbound_rate_limit_windows")
-}
-
-model WhatsAppAutoResponseRule {
-  id               String                        @id @default(uuid()) @db.Uuid
-  configId         String                        @db.Uuid
-  type             WhatsAppAutoResponseRuleType
-  replyMessage     String                        @db.Text
-  triggerKeywords  String[]                      @default([])
-  matchMode        WhatsAppAutoResponseMatchMode @default(CONTAINS)
-  offHoursSchedule Json?
-  isActive         Boolean                       @default(false)
-  priority         Int                           @default(0)
-  createdAt        DateTime                      @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime                      @updatedAt @db.Timestamptz(6)
-
-  config   TeamWhatsAppConfig        @relation(fields: [configId], references: [id], onDelete: Cascade)
-  messages WhatsAppMessage[]
-  logs     WhatsAppAutoResponseLog[]
-
-  @@index([configId, type, isActive])
-  @@map("whatsapp_auto_response_rules")
-}
-
-model WhatsAppAutoResponseLog {
-  id                String                       @id @default(uuid()) @db.Uuid
-  conversationId    String                       @db.Uuid
-  ruleId            String?                      @db.Uuid
-  ruleType          WhatsAppAutoResponseRuleType
-  inboundMessageId  String?                      @db.Uuid
-  outboundMessageId String?                      @db.Uuid
-  triggerText       String?                      @db.Text
-  sentText          String                       @db.Text
-  createdAt         DateTime                     @default(now()) @db.Timestamptz(6)
-
-  conversation WhatsAppConversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  rule         WhatsAppAutoResponseRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
-
-  @@unique([conversationId, ruleType, inboundMessageId], map: "whatsapp_auto_response_logs_conv_rule_inbound_key")
-  @@index([conversationId, ruleType, createdAt])
-  @@index([ruleId])
-  @@map("whatsapp_auto_response_logs")
-}
-
-model WhatsAppConversationTag {
-  id        String   @id @default(uuid()) @db.Uuid
-  teamId    String   @db.Uuid
-  name      String   @db.Text
-  color     String   @db.Text
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
-
-  team        Team                                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  assignments WhatsAppConversationTagAssignment[]
-
-  @@unique([teamId, name])
-  @@index([teamId, sortOrder])
-  @@map("whatsapp_conversation_tags")
-}
-
-model WhatsAppConversationTagAssignment {
-  id             String   @id @default(uuid()) @db.Uuid
-  conversationId String   @db.Uuid
-  tagId          String   @db.Uuid
-  createdAt      DateTime @default(now()) @db.Timestamptz(6)
-
-  conversation WhatsAppConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  tag          WhatsAppConversationTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
-
-  @@unique([conversationId, tagId])
-  @@index([tagId])
-  @@map("whatsapp_conversation_tag_assignments")
 }
 
 // ==============================
@@ -7275,15 +6572,15 @@ model AsaasWebhookEvent {
 /// Dedupe durável de eventos externos. A chave inclui ambiente e conta para
 /// impedir colisões entre sandbox/produção e entre contas do mesmo provider.
 model PaymentProviderEventDedupe {
-  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  dedupeKey              String   @unique @map("dedupe_key") @db.Text
-  providerKey            String   @map("provider_key") @db.Text
-  environment            String   @db.Text
-  externalAccountContext String   @map("external_account_context") @db.Text
-  eventId                String   @map("event_id") @db.Text
-  payloadHash            String   @map("payload_hash") @db.Text
-  tombstoneUntil         DateTime @map("tombstone_until") @db.Timestamptz(6)
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dedupeKey                String   @unique @map("dedupe_key") @db.Text
+  providerKey              String   @map("provider_key") @db.Text
+  environment              String   @db.Text
+  externalAccountContext   String   @map("external_account_context") @db.Text
+  eventId                  String   @map("event_id") @db.Text
+  payloadHash              String   @map("payload_hash") @db.Text
+  tombstoneUntil           DateTime @map("tombstone_until") @db.Timestamptz(6)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([providerKey, environment, externalAccountContext, eventId], map: "payment_provider_event_dedupe_scope_event_key")
   @@index([tombstoneUntil], map: "payment_provider_event_dedupe_tombstone_until_idx")
@@ -7293,26 +6590,26 @@ model PaymentProviderEventDedupe {
 /// Inbox append-only de eventos recebidos. O payload permanece bruto para
 /// auditoria/replay, enquanto o hash detecta reentrega adulterada.
 model PaymentProviderEventInbox {
-  id                     String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  dedupeKey              String                          @unique @map("dedupe_key") @db.Text
-  providerKey            String                          @map("provider_key") @db.Text
-  environment            String                          @db.Text
-  externalAccountContext String                          @map("external_account_context") @db.Text
-  eventId                String                          @map("event_id") @db.Text
-  payloadHash            String                          @map("payload_hash") @db.Text
-  rawPayload             String                          @map("raw_payload") @db.Text
-  payload                Json
-  normalizedEvent        String?                         @map("normalized_event") @db.Text
-  claimToken             String                          @default(dbgenerated("gen_random_uuid()")) @map("claim_token") @db.Uuid
-  status                 PaymentProviderEventInboxStatus @default(pending)
-  attemptCount           Int                             @default(0) @map("attempt_count")
-  errorMessage           String?                         @map("error_message") @db.Text
-  receivedAt             DateTime                        @default(now()) @map("received_at") @db.Timestamptz(6)
-  processedAt            DateTime?                       @map("processed_at") @db.Timestamptz(6)
-  tombstoneUntil         DateTime?                       @map("tombstone_until") @db.Timestamptz(6)
-  updatedAt              DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                       String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dedupeKey                String                         @unique @map("dedupe_key") @db.Text
+  providerKey              String                         @map("provider_key") @db.Text
+  environment              String                         @db.Text
+  externalAccountContext   String                         @map("external_account_context") @db.Text
+  eventId                  String                         @map("event_id") @db.Text
+  payloadHash              String                         @map("payload_hash") @db.Text
+  rawPayload               String                         @map("raw_payload") @db.Text
+  payload                  Json
+  normalizedEvent          String?                        @map("normalized_event") @db.Text
+  claimToken               String                         @default(dbgenerated("gen_random_uuid()")) @map("claim_token") @db.Uuid
+  status                   PaymentProviderEventInboxStatus @default(pending)
+  attemptCount             Int                            @default(0) @map("attempt_count")
+  errorMessage             String?                        @map("error_message") @db.Text
+  receivedAt               DateTime                       @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt              DateTime?                      @map("processed_at") @db.Timestamptz(6)
+  tombstoneUntil           DateTime?                      @map("tombstone_until") @db.Timestamptz(6)
+  updatedAt                DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  outboxEvents PaymentProviderEventOutbox[]
+  outboxEvents             PaymentProviderEventOutbox[]
 
   @@unique([providerKey, environment, externalAccountContext, eventId], map: "payment_provider_event_inbox_scope_event_key")
   @@index([status, receivedAt(sort: Desc)], map: "payment_provider_event_inbox_status_received_at_idx")
@@ -7322,21 +6619,21 @@ model PaymentProviderEventInbox {
 /// Outbox para publicação/efeitos derivados do evento, sem retry cego do
 /// pagamento externo. Falhas ficam visíveis e podem entrar em dead-letter.
 model PaymentProviderEventOutbox {
-  id            String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  inboxId       String                           @map("inbox_id") @db.Uuid
-  eventType     String                           @map("event_type") @db.Text
-  rawPayload    String                           @map("raw_payload") @db.Text
-  payload       Json
-  status        PaymentProviderEventOutboxStatus @default(pending)
-  attemptCount  Int                              @default(0) @map("attempt_count")
-  nextAttemptAt DateTime                         @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
-  leasedUntil   DateTime?                        @map("leased_until") @db.Timestamptz(6)
-  terminalAt    DateTime?                        @map("terminal_at") @db.Timestamptz(6)
-  errorMessage  String?                          @map("error_message") @db.Text
-  createdAt     DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inboxId        String                           @map("inbox_id") @db.Uuid
+  eventType      String                           @map("event_type") @db.Text
+  rawPayload     String                           @map("raw_payload") @db.Text
+  payload        Json
+  status         PaymentProviderEventOutboxStatus @default(pending)
+  attemptCount   Int                              @default(0) @map("attempt_count")
+  nextAttemptAt  DateTime                         @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  leasedUntil    DateTime?                        @map("leased_until") @db.Timestamptz(6)
+  terminalAt     DateTime?                        @map("terminal_at") @db.Timestamptz(6)
+  errorMessage   String?                          @map("error_message") @db.Text
+  createdAt      DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  inbox PaymentProviderEventInbox @relation(fields: [inboxId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  inbox          PaymentProviderEventInbox        @relation(fields: [inboxId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@unique([inboxId, eventType], map: "payment_provider_event_outbox_inbox_event_key")
   @@index([status, nextAttemptAt], map: "payment_provider_event_outbox_status_next_attempt_at_idx")
@@ -7345,28 +6642,28 @@ model PaymentProviderEventOutbox {
 
 /// Instância global de provider. Segredos são armazenados separadamente e cifrados.
 model PaymentProviderConfig {
-  id                     String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  providerKey            PaymentProviderKey          @map("provider_key")
+  id                     String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerKey            PaymentProviderKey        @map("provider_key")
   environment            PaymentProviderEnvironment
-  enabled                Boolean                     @default(false)
-  isDefault              Boolean                     @default(false) @map("is_default")
-  externalAccountContext String                      @map("external_account_context") @db.Text
-  rolloutState           PaymentProviderRolloutState @default(DISABLED) @map("rollout_state")
-  killSwitch             Boolean                     @default(false) @map("kill_switch")
-  cardEnabled            Boolean                     @default(false) @map("card_enabled")
-  configRevision         Int                         @default(1) @map("config_revision")
-  healthStatus           PaymentProviderHealthStatus @default(UNKNOWN) @map("health_status")
-  lastHealthCheckAt      DateTime?                   @map("last_health_check_at") @db.Timestamptz(6)
-  lastErrorCode          String?                     @map("last_error_code") @db.Text
-  lastErrorMessage       String?                     @map("last_error_message") @db.Text
-  publicKeyFingerprint   String?                     @map("public_key_fingerprint") @db.Text
-  publicKey              String?                     @map("public_key") @db.Text
-  variables              Json                        @default("[]")
-  displayName            String?                     @map("display_name") @db.Text
-  logoUrl                String?                     @map("logo_url") @db.Text
-  logoAltText            String?                     @map("logo_alt_text") @db.Text
-  createdAt              DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  enabled                Boolean                   @default(false)
+  isDefault              Boolean                   @default(false) @map("is_default")
+  externalAccountContext String                    @map("external_account_context") @db.Text
+  rolloutState            PaymentProviderRolloutState @default(DISABLED) @map("rollout_state")
+  killSwitch              Boolean                   @default(false) @map("kill_switch")
+  cardEnabled             Boolean                   @default(false) @map("card_enabled")
+  configRevision          Int                       @default(1) @map("config_revision")
+  healthStatus             PaymentProviderHealthStatus @default(UNKNOWN) @map("health_status")
+  lastHealthCheckAt        DateTime?                 @map("last_health_check_at") @db.Timestamptz(6)
+  lastErrorCode            String?                   @map("last_error_code") @db.Text
+  lastErrorMessage         String?                   @map("last_error_message") @db.Text
+  publicKeyFingerprint     String?                   @map("public_key_fingerprint") @db.Text
+  publicKey               String?                   @map("public_key") @db.Text
+  variables                Json                      @default("[]")
+  displayName              String?                   @map("display_name") @db.Text
+  logoUrl                  String?                   @map("logo_url") @db.Text
+  logoAltText              String?                   @map("logo_alt_text") @db.Text
+  createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   credentials PaymentProviderCredential[]
 
@@ -7401,7 +6698,7 @@ model PaymentProviderCredential {
 /// diferentes; a autoridade e o vínculo são sempre resolvidos server-side.
 model PaymentProviderIdentity {
   id                     String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  providerKey            PaymentProviderKey          @map("provider_key")
+  providerKey            PaymentProviderKey         @map("provider_key")
   environment            PaymentProviderEnvironment
   externalAccountContext String                      @map("external_account_context") @db.Text
   externalId             String                      @map("external_id") @db.Text
@@ -7424,19 +6721,19 @@ model PaymentProviderIdentity {
 
 /// Gate server-owned para qualquer ponte entre rotas de pagamento.
 model PaymentProviderMigrationGate {
-  id                     String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sourceRoute            PaymentProviderRoute               @map("source_route")
-  targetRoute            PaymentProviderRoute               @map("target_route")
-  version                String                             @db.Text
+  id                     String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceRoute            PaymentProviderRoute              @map("source_route")
+  targetRoute            PaymentProviderRoute              @map("target_route")
+  version                String                            @db.Text
   environment            PaymentProviderEnvironment
-  externalAccountContext String                             @map("external_account_context") @db.Text
-  authorizedByProfileId  String                             @map("authorized_by_profile_id") @db.Uuid
+  externalAccountContext String                            @map("external_account_context") @db.Text
+  authorizedByProfileId  String                            @map("authorized_by_profile_id") @db.Uuid
   status                 PaymentProviderMigrationGateStatus @default(PENDING)
-  expiresAt              DateTime                           @map("expires_at") @db.Timestamptz(6)
-  activatedAt            DateTime?                          @map("activated_at") @db.Timestamptz(6)
-  revokedAt              DateTime?                          @map("revoked_at") @db.Timestamptz(6)
-  createdAt              DateTime                           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  expiresAt              DateTime                          @map("expires_at") @db.Timestamptz(6)
+  activatedAt            DateTime?                         @map("activated_at") @db.Timestamptz(6)
+  revokedAt              DateTime?                         @map("revoked_at") @db.Timestamptz(6)
+  createdAt              DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   authorizedBy Profile @relation("PaymentProviderMigrationGateAuthorizer", fields: [authorizedByProfileId], references: [id], onDelete: Restrict)
 
@@ -7478,25 +6775,25 @@ model PaymentProviderSession {
 /// Tentativa durável com fencing monotônico. A criação/retry só pode ser
 /// aplicada enquanto o token e a versão de fence permanecem atuais.
 model PaymentProviderAttempt {
-  id                      String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sessionId               String                       @map("session_id") @db.Uuid
-  attemptNumber           Int                          @map("attempt_number")
-  idempotencyKey          String                       @map("idempotency_key") @db.Text
-  requestFingerprint      String                       @map("request_fingerprint") @db.Text
-  providerKey             PaymentProviderKey           @map("provider_key")
-  environment             PaymentProviderEnvironment
-  externalAccountContext  String                       @map("external_account_context") @db.Text
-  status                  PaymentProviderAttemptStatus @default(CREATED)
-  externalId              String?                      @map("external_id") @db.Text
-  reconciliationReference String?                      @map("reconciliation_reference") @db.Text
-  leaseToken              String?                      @map("lease_token") @db.Uuid
-  leaseUntil              DateTime?                    @map("lease_until") @db.Timestamptz(6)
-  fenceVersion            Int                          @default(0) @map("fence_version")
-  unknownReason           String?                      @map("unknown_reason") @db.Text
-  lastEventClaimToken     String?                      @map("last_event_claim_token") @db.Uuid
-  paymentInstructions     Json?                        @map("payment_instructions")
-  createdAt               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                     String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId              String                       @map("session_id") @db.Uuid
+  attemptNumber          Int                          @map("attempt_number")
+  idempotencyKey         String                       @map("idempotency_key") @db.Text
+  requestFingerprint     String                       @map("request_fingerprint") @db.Text
+  providerKey            PaymentProviderKey           @map("provider_key")
+  environment            PaymentProviderEnvironment
+  externalAccountContext String                       @map("external_account_context") @db.Text
+  status                 PaymentProviderAttemptStatus @default(CREATED)
+  externalId             String?                      @map("external_id") @db.Text
+  reconciliationReference String?                     @map("reconciliation_reference") @db.Text
+  leaseToken             String?                      @map("lease_token") @db.Uuid
+  leaseUntil             DateTime?                    @map("lease_until") @db.Timestamptz(6)
+  fenceVersion           Int                          @default(0) @map("fence_version")
+  unknownReason          String?                      @map("unknown_reason") @db.Text
+  lastEventClaimToken    String?                      @map("last_event_claim_token") @db.Uuid
+  paymentInstructions    Json?                        @map("payment_instructions")
+  createdAt              DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   session PaymentProviderSession @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -8000,9 +7297,9 @@ model PublicFormSubmission {
   lastDispatchError        String?                      @db.Text
   thankYouPageId           String?                      @db.Uuid
   scheduledMeetingStartsAt DateTime?                    @db.Timestamptz(6)
-  meetingSlotReservationId String?                      @map("meeting_slot_reservation_id") @db.Uuid
-  scheduledCloserId        String?                      @map("scheduled_closer_id") @db.Uuid
-  scheduledDurationMinutes Int?                         @map("scheduled_duration_minutes")
+  meetingSlotReservationId String?                      @db.Uuid             @map("meeting_slot_reservation_id")
+  scheduledCloserId        String?                      @db.Uuid             @map("scheduled_closer_id")
+  scheduledDurationMinutes Int?                                             @map("scheduled_duration_minutes")
   createdAt                DateTime                     @default(now()) @db.Timestamptz(6)
   updatedAt                DateTime                     @updatedAt @db.Timestamptz(6)
   form                     PublicForm                   @relation(fields: [formId], references: [id], onDelete: Restrict)
@@ -8012,6 +7309,7 @@ model PublicFormSubmission {
   meetingSlotReservations  TeamMeetingSlotReservation[]
 
   @@index([meetingSlotReservationId])
+
   @@index([formId, createdAt(sort: Desc)])
   @@index([publicationId, createdAt(sort: Desc)])
   @@index([leadId, submittedAt(sort: Desc)])
@@ -8033,8 +7331,8 @@ model TeamMeetingSlotReservation {
   state                  TeamMeetingSlotReservationState  @default(reserved)
   googleEventId          String?                          @db.Text
   googleCalendarId       String?                          @db.Text
-  recoveryAttempts       Int                              @default(0) @map("recovery_attempts")
-  lastRecoveryError      String?                          @map("last_recovery_error") @db.Text
+  recoveryAttempts       Int                              @default(0)         @map("recovery_attempts")
+  lastRecoveryError      String?                          @db.Text             @map("last_recovery_error")
   consumedAt             DateTime?                        @db.Timestamptz(6)
   releasedAt             DateTime?                        @db.Timestamptz(6)
   createdAt              DateTime                         @default(now()) @db.Timestamptz(6)
@@ -8324,7 +7622,6 @@ model LeadDocumentRequestItem {
   @@index([requestId])
   @@map("corretor_studio_lead_document_request_items")
 }
-
 enum BackofficeCouponDiscountType {
   percent
   fixed
@@ -8399,17 +7696,17 @@ enum BackofficeEventNotifierDeliveryStatus {
 }
 
 model BackofficeEventNotifierConfig {
-  id                        String                            @id @default(uuid()) @db.Uuid
-  eventKey                  String                            @map("event_key") @db.Text
-  name                      String                            @default("Webhook principal") @db.Text
-  isEnabled                 Boolean                           @default(false) @map("is_enabled")
-  webhookUrl                String?                           @map("webhook_url") @db.Text
-  signingSecretCipher       String?                           @map("signing_secret_cipher") @db.Text
-  signingSecretPreview      String?                           @map("signing_secret_preview") @db.Text
-  bodyTemplate              String                            @map("body_template") @db.Text
-  updatedByBackofficeUserId String?                           @map("updated_by_backoffice_user_id") @db.Uuid
-  createdAt                 DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                 DateTime                          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                        String                           @id @default(uuid()) @db.Uuid
+  eventKey                  String                           @map("event_key") @db.Text
+  name                      String                           @default("Webhook principal") @db.Text
+  isEnabled                 Boolean                          @default(false) @map("is_enabled")
+  webhookUrl                String?                          @map("webhook_url") @db.Text
+  signingSecretCipher       String?                          @map("signing_secret_cipher") @db.Text
+  signingSecretPreview      String?                          @map("signing_secret_preview") @db.Text
+  bodyTemplate              String                           @map("body_template") @db.Text
+  updatedByBackofficeUserId String?                          @map("updated_by_backoffice_user_id") @db.Uuid
+  createdAt                 DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                         @updatedAt @map("updated_at") @db.Timestamptz(6)
   deliveries                BackofficeEventNotifierDelivery[]
 
   @@index([eventKey], map: "backoffice_event_notifier_configs_event_key_idx")
@@ -8440,4 +7737,139 @@ model BackofficeEventNotifierDelivery {
   @@index([status, nextAttemptAt], map: "backoffice_event_notifier_deliveries_status_next_idx")
   @@index([eventKey, createdAt(sort: Desc)], map: "backoffice_event_notifier_deliveries_event_created_idx")
   @@map("backoffice_event_notifier_deliveries")
+}
+
+// ==============================
+// WHATSAPP STUDIO (D-API)
+// ==============================
+
+enum WhatsAppStudioConnectionStatus {
+  disconnected
+  connecting
+  connected
+  logged_out
+  qrcode_timeout
+
+  @@map("whatsapp_studio_connection_status")
+}
+
+enum WhatsAppStudioMessageDirection {
+  inbound
+  outbound
+
+  @@map("whatsapp_studio_message_direction")
+}
+
+enum WhatsAppStudioMessageType {
+  text
+  image
+  audio
+  video
+  document
+
+  @@map("whatsapp_studio_message_type")
+}
+
+enum WhatsAppStudioMessageStatus {
+  pending
+  sent
+  delivered
+  read
+  failed
+
+  @@map("whatsapp_studio_message_status")
+}
+
+model TeamWhatsAppConnection {
+  id                 String                         @id @default(uuid()) @db.Uuid
+  teamId             String                         @unique @db.Uuid
+  sessionId          String                         @unique @db.Text
+  webhookToken       String                         @unique @db.Text
+  status             WhatsAppStudioConnectionStatus @default(disconnected)
+  isEnabled          Boolean                        @default(true)
+  phoneNumber        String?                        @db.Text
+  displayName        String?                        @db.Text
+  qrCode             String?                        @db.Text
+  qrCodeImage        String?                        @db.Text
+  connectedAt        DateTime?                      @db.Timestamptz(6)
+  disconnectedReason String?                        @db.Text
+  createdByProfileId String                         @db.Uuid
+  createdAt          DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                       @updatedAt @db.Timestamptz(6)
+
+  team          Team                         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  conversations WhatsAppStudioConversation[]
+
+  @@map("team_whatsapp_connections")
+}
+
+model WhatsAppStudioConversation {
+  id                 String    @id @default(uuid()) @db.Uuid
+  teamId             String    @db.Uuid
+  connectionId       String    @db.Uuid
+  leadId             String?   @db.Uuid
+  sdrProfileId       String?   @db.Uuid
+  closerProfileId    String?   @db.Uuid
+  contactPhone       String    @db.Text
+  contactJid         String?   @db.Text
+  contactName        String?   @db.Text
+  contactAvatarUrl   String?   @db.Text
+  lastMessagePreview String?   @db.Text
+  lastMessageAt      DateTime? @db.Timestamptz(6)
+  unreadCount        Int       @default(0)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  team       Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  connection TeamWhatsAppConnection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  lead       Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  sdr        Profile?                @relation("WhatsAppStudioSdr", fields: [sdrProfileId], references: [id], onDelete: SetNull)
+  closer     Profile?                @relation("WhatsAppStudioCloser", fields: [closerProfileId], references: [id], onDelete: SetNull)
+  messages   WhatsAppStudioMessage[]
+
+  @@unique([teamId, contactPhone])
+  @@index([teamId, leadId])
+  @@index([teamId, sdrProfileId])
+  @@index([teamId, closerProfileId])
+  @@index([teamId, lastMessageAt(sort: Desc)])
+  @@map("whatsapp_studio_conversations")
+}
+
+model WhatsAppStudioMessage {
+  id                String                         @id @default(uuid()) @db.Uuid
+  conversationId    String                         @db.Uuid
+  teamId            String                         @db.Uuid
+  externalMessageId String?                        @db.Text
+  direction         WhatsAppStudioMessageDirection
+  type              WhatsAppStudioMessageType      @default(text)
+  content           String?                        @db.Text
+  mediaUrl          String?                        @db.Text
+  mediaMimeType     String?                        @db.Text
+  mediaFileName     String?                        @db.Text
+  status            WhatsAppStudioMessageStatus    @default(sent)
+  sentByProfileId   String?                        @db.Uuid
+  timestamp         DateTime                       @db.Timestamptz(6)
+  createdAt         DateTime                       @default(now()) @db.Timestamptz(6)
+
+  conversation WhatsAppStudioConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sentBy       Profile?                   @relation("WhatsAppStudioSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, externalMessageId])
+  @@index([conversationId, timestamp(sort: Asc)])
+  @@map("whatsapp_studio_messages")
+}
+
+model BackofficeWhatsAppStudioConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  key                String   @unique @default("default") @db.Text
+  apiKey             String?  @db.Text
+  baseUrl            String   @default("https://api.d-api.cloud") @db.Text
+  webhookSecret      String?  @db.Text
+  webhookSecretPrevious String? @db.Text
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("backoffice_whatsapp_studio_configs")
 }

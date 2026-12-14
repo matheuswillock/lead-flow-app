@@ -19,6 +19,7 @@ export interface ManagerUser {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
   leadsCount?: number; // Contador de leads
   meetingsCount?: number; // Contador de agendamentos (closer)
   hasPermanentSubscription?: boolean; // Indica assinatura permanente
@@ -99,6 +100,7 @@ export const CreateManagerUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 export const UpdateManagerUserSchema = z.object({
@@ -114,6 +116,7 @@ export const UpdateManagerUserSchema = z.object({
   canManageAccountTeams: z.boolean().optional(),
   canTransferAccountLeads: z.boolean().optional(),
   canViewAllTeams: z.boolean().optional(),
+  canManageTeamWhatsApp: z.boolean().optional(),
 });
 
 // Tipos inferidos dos schemas

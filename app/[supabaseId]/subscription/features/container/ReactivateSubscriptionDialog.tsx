@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, CreditCard, Minus, Plus, QrCode, CheckCircle2, XCircle, Copy, AlertTriangle } from "lucide-react";
+import { Loader2, CreditCard, Minus, Plus, QrCode, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { CreditCardForm, type CreditCardFormData } from "@/app/[supabaseId]/manager-users/features/container/CreditCardForm";
@@ -268,9 +269,9 @@ export function ReactivateSubscriptionDialog({
     }
   };
 
-  const handleCopyPixCode = () => {
+  const handleCopyPixCode = async () => {
     if (paymentData?.pixCopyPaste) {
-      navigator.clipboard.writeText(paymentData.pixCopyPaste);
+      await navigator.clipboard.writeText(paymentData.pixCopyPaste);
       toast.success('Código PIX copiado!');
     }
   };
@@ -463,16 +464,7 @@ export function ReactivateSubscriptionDialog({
                               value={paymentData.pixCopyPaste || ''}
                               className="flex-1 rounded-md border bg-muted px-3 py-2 text-sm"
                             />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className="max-lg:size-11"
-                              aria-label="Copiar código PIX"
-                              onClick={handleCopyPixCode}
-                            >
-                              <Copy className="size-4" />
-                            </Button>
+                            <ButtonCopy label="Copiar código PIX" onCopy={handleCopyPixCode} />
                           </div>
                         </div>
 

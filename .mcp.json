@@ -21,6 +21,10 @@
     },
     "Sentry": {
       "url": "https://mcp.sentry.dev/mcp/corretor-studio/sentry-camel-flower"
+    },
+    "d-api-docs": {
+      "type": "http",
+      "url": "https://docs.d-api.cloud/mcp"
     }
   }
 }

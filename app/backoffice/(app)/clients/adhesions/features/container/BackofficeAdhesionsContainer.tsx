@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { Copy, Edit, FileText, MailCheck, MoreHorizontal, RefreshCw, Trash2, X } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
@@ -551,10 +552,7 @@ export function BackofficeAdhesionsContainer() {
             <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
               <div className="flex gap-2">
                 <Input value={resendResult.publicUrl} readOnly />
-                <Button type="button" size="icon" onClick={() => copyLink(resendResult.publicUrl!)}>
-                  <Copy data-icon="inline-start" />
-                  <span className="sr-only">Copiar link</span>
-                </Button>
+                <ButtonCopy label="Copiar link" onCopy={() => copyLink(resendResult.publicUrl!)} />
               </div>
               <p className="text-xs text-muted-foreground">
                 Expira em {formatDate(resendResult.expiresAt, tz)}.

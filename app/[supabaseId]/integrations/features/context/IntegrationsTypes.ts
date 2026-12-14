@@ -46,7 +46,7 @@ export interface IntegrationsState {
 }
 
 export interface IntegrationsActions {
-  copyLeadFormUrl: () => void;
+  copyLeadFormUrl: () => Promise<void>;
   loadStudioWebhookConfig: () => Promise<void>;
   loadStudioWebhookLogs: (options?: { force?: boolean }) => Promise<void>;
   setStudioWebhookTokenMode: (mode: "manual" | "auto") => void;
@@ -57,13 +57,13 @@ export interface IntegrationsActions {
   requestSaveStudioWebhookConfig: () => void;
   confirmStudioWebhookRotation: () => void;
   cancelStudioWebhookRotation: () => void;
-  copyStudioWebhookUrl: () => void;
-  copyStudioWebhookContract: () => void;
+  copyStudioWebhookUrl: () => Promise<void>;
+  copyStudioWebhookContract: () => Promise<void>;
   loadRadarPixelConfig: () => Promise<void>;
   loadRadarPixelHitLogs: (options?: { force?: boolean }) => Promise<void>;
   setRadarPixelAllowedOriginsInput: (value: string) => void;
   setSelectedRadarPixelHitLogId: (logId: string | null) => void;
   saveRadarPixelConfig: () => void;
   deleteRadarPixelConfig: () => void;
-  copyRadarPixelSnippet: () => void;
+  copyRadarPixelSnippet: () => Promise<void>;
 }

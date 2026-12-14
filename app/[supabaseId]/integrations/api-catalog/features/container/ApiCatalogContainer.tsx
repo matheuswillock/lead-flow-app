@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Copy, KeyRound, RefreshCcw } from "lucide-react";
+import { ArrowLeft, KeyRound, RefreshCcw } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ async function copy(value: string, label: string) {
     toast.success(`${label} copiado`);
   } catch {
     toast.error(`Não foi possível copiar ${label.toLowerCase()}`);
+    throw new Error("copy-failed");
   }
 }
 
@@ -102,10 +104,7 @@ export function ApiCatalogContainer() {
             </div>
             <div className="flex gap-2">
               <Input id="availability-token" readOnly value={revealedToken} className="font-mono text-sm" />
-              <Button type="button" variant="outline" className="max-lg:h-11" onClick={() => void copy(revealedToken, "Token")}>
-                <Copy data-icon="inline-start" />
-                Copiar
-              </Button>
+              <ButtonCopy label="Copiar token" onCopy={() => copy(revealedToken, "Token")} />
             </div>
             <Label htmlFor="availability-example">Exemplo de chamada</Label>
             <pre
@@ -115,16 +114,14 @@ export function ApiCatalogContainer() {
               {buildExample(origin, revealedToken)}
             </pre>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="max-lg:h-11"
-                onClick={() => void copy(buildExample(origin, revealedToken), "Exemplo")}
-              >
-                <Copy data-icon="inline-start" />
-                Copiar exemplo
-              </Button>
+              <span className="inline-flex items-center gap-0.5 text-sm text-muted-foreground">
+                Exemplo
+                <ButtonCopy
+                  size="compact"
+                  label="Copiar exemplo"
+                  onCopy={() => copy(buildExample(origin, revealedToken), "Exemplo")}
+                />
+              </span>
               <Button type="button" size="sm" className="max-lg:h-11" onClick={dismissToken}>
                 Já copiei o token
               </Button>
