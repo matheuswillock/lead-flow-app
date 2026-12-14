@@ -41,6 +41,11 @@ function endpointsFor(accountId: string) {
 
 const asaasFetchMock = mock(async (_url: string, _init?: RequestInit) => ({}))
 
+// O corte da recorrência antiga tem teste próprio; aqui ele não é o assunto (kill switch desligado = no-op).
+mock.module("@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition", () => ({
+  createLegacyAsaasRenewalCutover: () => ({ cutOver: async () => {} }),
+}))
+
 mock.module("@/lib/asaas", () => ({
   asaasApi: endpointsFor("primary"),
   asaasFetch: asaasFetchMock,

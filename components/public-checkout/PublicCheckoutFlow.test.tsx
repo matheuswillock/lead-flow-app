@@ -72,9 +72,9 @@ function render(props: Partial<Parameters<typeof PublicCheckoutFlow>[0]> = {}) {
   )
 }
 
-describe("PublicCheckoutFlow: cartão do Abacate Pay", () => {
-  it("sem chave do Abacate, o cartão some mesmo quando foi pedido e só o PIX continua", () => {
-    const html = render({ availableMethods: ["PIX", "CREDIT_CARD"], abacatePublicKey: null })
+describe("PublicCheckoutFlow: cartão pelo provedor configurado", () => {
+  it("sem provedor de cartão, o cartão some mesmo quando foi pedido e só o PIX continua", () => {
+    const html = render({ availableMethods: ["PIX", "CREDIT_CARD"], cardCheckout: null })
 
     expect(html).toContain("Gerar QR Code PIX")
     expect(html).not.toContain("Pagar com cartão")
@@ -82,8 +82,8 @@ describe("PublicCheckoutFlow: cartão do Abacate Pay", () => {
     expect(html).not.toContain("Número do cartão")
   })
 
-  it("com chave do Abacate e cartão declarado, a forma de cartão é oferecida", () => {
-    const html = render({ availableMethods: ["PIX", "CREDIT_CARD"], abacatePublicKey: "pk_test_publico" })
+  it("com provedor de cartão e cartão declarado, a forma de cartão é oferecida", () => {
+    const html = render({ availableMethods: ["PIX", "CREDIT_CARD"], cardCheckout: { provider: "ABACATE_PAY", publicKey: "pk_test_publico" } })
 
     expect(html).toContain("Cartão de crédito")
     expect(html).toContain("Pagar com cartão")

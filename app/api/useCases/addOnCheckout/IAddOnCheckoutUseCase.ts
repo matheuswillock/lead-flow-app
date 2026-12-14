@@ -1,5 +1,5 @@
 import { Output } from "@/lib/output";
-import type { AvailableBillingTypes } from "@/lib/payment-methods/availability";
+import type { AvailableBillingTypes, CardCheckoutProvider } from "@/lib/payment-methods/availability";
 
 export interface AddOnCheckoutDefaultBillingData {
   fullName: string;
@@ -22,7 +22,7 @@ export interface CheckoutDetailsResponse {
   /** Métodos que esta conta pode escolher agora (cartão só volta com o Abacate, salvo assinante com cartão). */
   availableBillingTypes: AvailableBillingTypes;
   /** Chave pública para tokenizar o cartão no navegador; null quando o cartão não está disponível. */
-  cardCheckout?: { provider: "ABACATE_PAY"; publicKey: string } | null;
+  cardCheckout?: CardCheckoutProvider | null;
   addonType: "user" | "team";
   addonLabel: string;
   addonDetail: string;

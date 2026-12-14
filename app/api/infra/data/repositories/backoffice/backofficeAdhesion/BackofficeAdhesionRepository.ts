@@ -3,6 +3,7 @@ import { prisma } from "@/app/api/infra/data/prisma"
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
 import { phoneContactFields } from "@/lib/phone-contact"
+import { readInstallmentLedger } from "@/lib/backoffice-adhesions/installment-ledger"
 import type { AsaasAccountId } from "@/lib/asaas"
 import type {
   BackofficeAdhesionLeadRelation,
@@ -76,12 +77,8 @@ function toDecimal(value: number): Prisma.Decimal {
 
 /** Parcela já paga ou com cobrança emitida no provider: o livro guarda a referência dela. */
 function ledgerHasIssuedCharge(ledger: unknown): boolean {
-  if (!Array.isArray(ledger)) return false
-  return ledger.some((entry) => {
-    if (!entry || typeof entry !== "object") return false
-    const { status, asaasPaymentId } = entry as { status?: unknown; asaasPaymentId?: unknown }
-    return status === "paid" || Boolean(asaasPaymentId)
-  })
+  // Lê os dois formatos (registro antigo e { provider, externalId }) pela mesma regra do domínio.
+  return readInstallmentLedger(ledger).some((entry) => entry.status === "paid" || entry.externalId !== null)
 }
 
 function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.BackofficeAdhesionUpdateInput {
@@ -270,11 +267,14 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     paymentId: string,
     account: AsaasAccountId
   ): Promise<BackofficeAdhesionWithRelations | null> {
-    const payload = JSON.stringify([{ asaasPaymentId: paymentId }])
+    // Registro antigo grava `asaasPaymentId`; a entrada nova grava `externalId`.
+    const legacyPayload = JSON.stringify([{ asaasPaymentId: paymentId }])
+    const payload = JSON.stringify([{ externalId: paymentId }])
     const rows = await prisma.$queryRaw<Array<{ id: string }>>`
       SELECT id
       FROM backoffice_adhesions
-      WHERE "installmentLedger" @> CAST(${payload} AS jsonb)
+      WHERE ("installmentLedger" @> CAST(${legacyPayload} AS jsonb)
+          OR "installmentLedger" @> CAST(${payload} AS jsonb))
         AND "asaasAccount" = ${account}::"asaas_account"
       LIMIT 1
     `
@@ -377,14 +377,16 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
         where: { adhesionId: id, status: { in: ["confirmed", "completed", "review"] } },
       })
       if (settled > 0) return null
-      // Cobranças em aberto deixam de valer com o novo valor.
+      // Cobranças em aberto ou que falharam deixam de valer com o novo valor: uma confirmação tardia
+      // de qualquer uma delas cai em revisão manual em vez de ativar com o valor antigo.
       await tx.backofficeAdhesionPayment.updateMany({
-        where: { adhesionId: id, status: "pending" },
+        where: { adhesionId: id, status: { in: ["pending", "failed"] } },
         data: { status: "superseded", failureReason: "superseded_by_adhesion_change" },
       })
       return tx.backofficeAdhesion.update({
         where: { id },
-        data: buildAdhesionUpdateData(data),
+        // A cotação gravada era do valor antigo: sem ela nenhum pagamento anterior casa com a adesão.
+        data: { ...buildAdhesionUpdateData(data), quoteSnapshot: Prisma.DbNull, quoteHash: null },
         include: backofficeAdhesionInclude,
       })
     })

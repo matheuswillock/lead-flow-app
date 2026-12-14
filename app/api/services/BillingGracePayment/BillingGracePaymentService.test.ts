@@ -54,7 +54,7 @@ mock.module("@/app/api/infra/data/repositories/billingGracePayment/BillingGraceP
   },
 }))
 mock.module("@/lib/payment-methods/availability", () => ({
-  readConfiguredAbacatePublicKey: mock(async () => "pk_dev_12345678"),
+  readCardCheckoutProvider: mock(async () => ({ provider: "ABACATE_PAY", publicKey: "pk_dev_12345678" })),
   assertBillingTypeAllowed: mock(async () => undefined),
   resolveCardAvailability: mock(async () => ({ card: true, reason: "AVAILABLE", availableBillingTypes: ["PIX", "CREDIT_CARD"] })),
 }))

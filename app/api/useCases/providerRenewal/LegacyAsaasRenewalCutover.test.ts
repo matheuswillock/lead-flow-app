@@ -1,37 +1,112 @@
 import { describe, expect, it } from "bun:test";
+import type { RecurringCharge } from "@/lib/payment-provider/contracts";
 import { LegacyAsaasRenewalCutover, type LegacyAsaasRenewalCutoverDeps } from "./LegacyAsaasRenewalCutover";
+import type { LegacyRecurrenceCandidate } from "./LegacyRecurrenceCutoverUseCase";
 
-function build(overrides: Partial<LegacyAsaasRenewalCutoverDeps> = {}) {
+const candidate: LegacyRecurrenceCandidate = {
+  profileId: "profile-1",
+  recurrenceId: "sub_1",
+  externalAccountContext: "primary",
+  observedFrom: "2027-01-01",
+  stoppedAt: null,
+  routedCycleKey: null,
+  notifiedAt: null,
+};
+
+function build(
+  overrides: Partial<LegacyAsaasRenewalCutoverDeps> = {},
+  charges: RecurringCharge[] = [
+    { externalId: "pay_dez", dueDate: "2026-12-09", status: "OPEN" },
+    { externalId: "pay_jan", dueDate: "2027-01-09", status: "OPEN" },
+    { externalId: "pay_nov", dueDate: "2026-11-09", status: "PAID" },
+  ],
+) {
   const calls: string[] = [];
   const deps: LegacyAsaasRenewalCutoverDeps = {
     isEnabled: () => true,
-    findLegacySubscription: async () => ({ asaasSubscriptionId: "sub_1", account: "primary" }),
-    cancelAsaasSubscription: async (id, account) => {
-      calls.push(`cancel:${id}:${account}`);
+    findCandidate: async () => candidate,
+    acquireLease: async () => {
+      calls.push("lease");
+      return true;
     },
+    releaseLease: async () => {
+      calls.push("release");
+    },
+    markStopped: async () => {
+      calls.push("marked-stopped");
+    },
+    billingFor: () => ({
+      getRecurrence: async () => null,
+      listRecurrenceCharges: async () => charges.map((charge) => ({ ...charge })),
+      stopRecurrence: async (id) => {
+        calls.push(`stop:${id}`);
+      },
+      cancelCharge: async (id) => {
+        calls.push(`cancel:${id}`);
+        const index = charges.findIndex((charge) => charge.externalId === id);
+        charges[index] = { ...charges[index], status: "CLOSED" };
+        return true;
+      },
+    }),
     markOnRouter: async (profileId, provider) => {
       calls.push(`mark:${profileId}:${provider}`);
     },
+    markSettledByRouter: async (profileId, provider) => {
+      calls.push(`settled:${profileId}:${provider}`);
+    },
+    newLeaseOwner: () => "owner",
     ...overrides,
   };
   return { cutover: new LegacyAsaasRenewalCutover(deps), calls };
 }
 
-describe("LegacyAsaasRenewalCutover", () => {
-  it("cancela no Asaas e depois marca a conta com o provedor que recebeu o pagamento", async () => {
+describe("LegacyAsaasRenewalCutover (renovação paga pelo provedor ativo)", () => {
+  it("para a emissão, cancela as cobranças em aberto e só então marca a conta com o provedor que recebeu", async () => {
     const { cutover, calls } = build();
 
     await cutover.cutOver("profile-1", "ROUTED_KEY");
 
-    expect(calls).toEqual(["cancel:sub_1:primary", "mark:profile-1:ROUTED_KEY"]);
+    expect(calls).toEqual([
+      "lease",
+      "marked-stopped",
+      "stop:sub_1",
+      "cancel:pay_dez",
+      "cancel:pay_jan",
+      "mark:profile-1:ROUTED_KEY",
+      "settled:profile-1:ROUTED_KEY",
+      "release",
+    ]);
   });
 
-  it("kill switch desligado: não consulta, não cancela e não marca", async () => {
+  it("cobrança que segue em aberto no antigo impede a marcação (a reentrega do evento repete o corte)", async () => {
+    const { cutover, calls } = build({
+      billingFor: () => ({
+        getRecurrence: async () => null,
+        listRecurrenceCharges: async () => [{ externalId: "pay_jan", dueDate: "2027-01-09", status: "OPEN" }],
+        stopRecurrence: async () => {},
+        cancelCharge: async () => true,
+      }),
+    });
+
+    await expect(cutover.cutOver("profile-1", "ROUTED_KEY")).rejects.toThrow("pay_jan");
+    expect(calls).not.toContain("mark:profile-1:ROUTED_KEY");
+    expect(calls.at(-1)).toBe("release");
+  });
+
+  it("já repassada ou sem recorrência antiga: não faz nada", async () => {
+    const { cutover, calls } = build({ findCandidate: async () => null });
+
+    await cutover.cutOver("profile-1", "ROUTED_KEY");
+
+    expect(calls).toEqual([]);
+  });
+
+  it("kill switch desligado: não consulta, não para e não marca", async () => {
     const { cutover, calls } = build({
       isEnabled: () => false,
-      findLegacySubscription: async () => {
+      findCandidate: async () => {
         calls.push("find");
-        return { asaasSubscriptionId: "sub_1", account: "primary" };
+        return candidate;
       },
     });
 
@@ -40,34 +115,10 @@ describe("LegacyAsaasRenewalCutover", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("não faz nada quando a conta já passou para o roteador", async () => {
-    const { cutover, calls } = build({ findLegacySubscription: async () => null });
+  it("outra execução com o lease: falha para a reentrega repetir", async () => {
+    const { cutover, calls } = build({ acquireLease: async () => false });
 
-    await cutover.cutOver("profile-1", "ROUTED_KEY");
-
-    expect(calls).toHaveLength(0);
-  });
-
-  it("assinatura já removida no Asaas não impede o corte", async () => {
-    const { cutover, calls } = build({
-      cancelAsaasSubscription: async () => {
-        throw new Error("Asaas 404: not found");
-      },
-    });
-
-    await cutover.cutOver("profile-1", "ROUTED_KEY");
-
-    expect(calls).toEqual(["mark:profile-1:ROUTED_KEY"]);
-  });
-
-  it("falha real do Asaas propaga e não marca a conta", async () => {
-    const { cutover, calls } = build({
-      cancelAsaasSubscription: async () => {
-        throw new Error("Asaas 500");
-      },
-    });
-
-    await expect(cutover.cutOver("profile-1", "ROUTED_KEY")).rejects.toThrow("Asaas 500");
-    expect(calls).toHaveLength(0);
+    await expect(cutover.cutOver("profile-1", "ROUTED_KEY")).rejects.toThrow();
+    expect(calls).toEqual([]);
   });
 });

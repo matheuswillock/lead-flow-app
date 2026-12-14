@@ -4,7 +4,7 @@ import type {
 } from "@prisma/client"
 import type { BackofficeAdhesionTokenValidationStatus } from "@/lib/backoffice-adhesions/adhesion-token-validation"
 import type { AsaasAccountId } from "@/lib/asaas"
-import type { BillingType } from "@/lib/payment-methods/availability"
+import type { BillingType, CardCheckoutProvider } from "@/lib/payment-methods/availability"
 import type {
   SelfCheckoutCouponQuote,
   SelfCheckoutCouponQuoteRequest,
@@ -13,7 +13,12 @@ import type {
   SelfCheckoutResponse,
 } from "@/lib/self-checkout/contracts"
 
-export type AdhesionPixProvider = "ABACATE_PAY" | "ASAAS"
+/** Parcelas vencidas do ledger cobradas agora: números exibidos (1-based) e total. */
+export type AdhesionInstallmentChargeDTO = {
+  installmentNumbers: number[]
+  installmentCount: number
+  amount: number
+}
 
 export interface BackofficeAdhesionPixCheckoutInput {
   fullName: string
@@ -97,30 +102,6 @@ export interface BackofficeAdhesionUpdateInput {
   hasUnlimitedUsers?: boolean
 }
 
-export interface BackofficeAdhesionCheckoutInput extends BackofficeAdhesionTermsAcceptance {
-  fullName: string
-  email: string
-  phone: string
-  cpfCnpj: string
-  postalCode: string
-  address: string
-  addressNumber: string
-  neighborhood: string
-  complement?: string | null
-  city: string
-  state: string
-  billingType: "PIX" | "CREDIT_CARD"
-  installments?: number
-  creditCard?: {
-    holderName: string
-    number: string
-    expiryMonth: string
-    expiryYear: string
-    ccv: string
-  }
-  remoteIp?: string
-}
-
 export interface BackofficeAdhesionDTO {
   id: string
   leadId: string
@@ -192,8 +173,8 @@ export interface BackofficeAdhesionPublicDTO {
   installmentSchedule: number[]
   remainingBalance: number
   chargeAmount: number
-  /** Chave pública do Abacate para o abacatepay.js; `null` esconde o cartão (loja sem "Checkout próprio"). */
-  cardPublicKey: string | null
+  /** Provedor e chave pública que montam o campo de cartão; `null` esconde o cartão. */
+  cardCheckout: CardCheckoutProvider | null
   /** Valor único dos adicionais no período inteiro; `null` nas adesões do cadastro administrativo. */
   extrasTotalAmount: number | null
   /** Adesão criada pelo auto-checkout público (`extrasTotalAmount` preenchido). */
@@ -202,8 +183,11 @@ export interface BackofficeAdhesionPublicDTO {
   companyName: string | null
   /** Métodos que podem ser oferecidos agora (cartão some enquanto indisponível). */
   availableBillingTypes: BillingType[]
-  /** Provider que cobra o PIX desta adesão: define o endpoint e a marca do checkout. */
-  pixProvider: AdhesionPixProvider
+  /**
+   * Adesão já ativada com parcelas do ledger vencidas: o checkout cobra só essas parcelas (`amount`),
+   * pelo provider ativo. `null` quando o checkout cobra a adesão inteira.
+   */
+  installmentCharge: AdhesionInstallmentChargeDTO | null
   createdAt: string
   paidAt: string | null
   expiresAt: string
@@ -212,8 +196,8 @@ export interface BackofficeAdhesionPublicDTO {
 export interface BackofficeAdhesionPaymentDTO {
   adhesionId: string
   paymentId: string | null
-  /** Provider que gerou esta cobrança; ausente = Asaas (legado). */
-  provider?: AdhesionPixProvider
+  /** Chave do provider que gerou esta cobrança; ausente = cobrança legada do ledger. */
+  provider?: string
   status: BackofficeAdhesionStatus
   billingType: string | null
   amount: number
@@ -363,10 +347,6 @@ export interface IBackofficeAdhesionService {
     token: string,
     input: { extraUsers: number; extraTeams: number }
   ): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError>
-  createCheckout(
-    token: string,
-    input: BackofficeAdhesionCheckoutInput
-  ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError>
   createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,

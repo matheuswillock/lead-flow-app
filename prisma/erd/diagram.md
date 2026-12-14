@@ -2393,6 +2393,7 @@ failed failed
     DateTime confirmed_at "❓"
     DateTime completed_at "❓"
     String failure_reason "❓"
+    Int ledger_installment_indexes 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -3959,6 +3960,27 @@ failed failed
     Boolean hasPermanentSubscription 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "legacy_recurrence_cutovers" {
+    String id "🗝️"
+    String profile_id 
+    String provider 
+    String recurrence_id 
+    String external_account_context 
+    DateTime stopped_at "❓"
+    String routed_cycle_key "❓"
+    String routed_provider "❓"
+    DateTime routed_at "❓"
+    DateTime notified_at "❓"
+    String next_check_on "❓"
+    Int attempt_count 
+    String last_error "❓"
+    String lease_owner "❓"
+    DateTime lease_expires_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -5712,6 +5734,7 @@ failed failed
     "corretor_studio_profile_subscriptions" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_profile_subscriptions" |o--|o backoffice_adhesions : "adhesion"
     "corretor_studio_profile_subscriptions" }o--|o backoffice_products : "product"
+    "legacy_recurrence_cutovers" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" |o--|o "SubscriptionLifecycleEvent" : "enum:eventType"
     "corretor_studio_subscription_change_logs" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" }o--|o corretor_studio_profiles : "actor"

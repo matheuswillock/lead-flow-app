@@ -22,7 +22,7 @@ export interface AddOnCheckoutData {
   presetBillingType: "PIX" | "CREDIT_CARD";
   /** Métodos que o servidor permite oferecer agora. Ausente = somente PIX (falha fechada). */
   availableBillingTypes?: ("PIX" | "CREDIT_CARD")[];
-  cardCheckout?: { provider: "ABACATE_PAY"; publicKey: string } | null
+  cardCheckout?: { provider: string; publicKey: string } | null
   addonType: AddOnType;
   addonLabel: string;
   addonDetail: string;

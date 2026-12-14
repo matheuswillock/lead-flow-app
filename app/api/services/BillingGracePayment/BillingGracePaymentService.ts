@@ -19,7 +19,7 @@ import {
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle"
 import type { SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
 import type { Prisma } from "@prisma/client"
-import { readConfiguredAbacatePublicKey } from "@/lib/payment-methods/availability"
+import { readCardCheckoutProvider } from "@/lib/payment-methods/availability"
 import { assertBillingTypeAllowed } from "@/lib/payment-methods/availability"
 import { resolveCardAvailability } from "@/lib/payment-methods/availability"
 import { resolveCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
@@ -55,7 +55,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       resolveCardAvailability(),
       resolveCheckoutProviderBranding(),
     ])
-    const publicKey = availability.card ? await readConfiguredAbacatePublicKey() : null
+    const card = availability.card ? await readCardCheckoutProvider() : null
     return {
       cycles,
       // Conta legada guarda YEARLY/SEMIANNUALLY: a tela pré-seleciona pelo prazo da tabela do checkout.
@@ -63,8 +63,9 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       hasUnlimitedUsers: currentlyHasUnlimitedUsers(account),
       expiresAt: new Date(Date.now() + QUOTE_TTL_MS).toISOString(),
       paymentProvider,
-      cardCheckout: publicKey ? {
-        publicKey,
+      cardCheckout: card ? {
+        provider: card.provider,
+        publicKey: card.publicKey,
         payer: { name: account.name, email: account.email, taxId: account.taxId, cellphone: account.cellphone },
       } : null,
     }

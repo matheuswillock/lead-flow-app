@@ -2,7 +2,8 @@
 
 import type { ReactNode, RefObject } from "react"
 
-import { AbacateCardField, type AbacateCardFieldHandle } from "@/app/adesao/[token]/features/components/AbacateCardField"
+import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
+import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization"
 import { CheckoutInstallmentsSelect } from "@/components/checkout/CheckoutInstallmentsSelect"
 import { Badge } from "@/components/ui/badge"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -238,6 +239,7 @@ export function PublicCheckoutPaymentStep({
  * Aqui entram apenas o formulário seguro e as parcelas.
  */
 export function PublicCheckoutCardSection({
+  provider,
   publicKey,
   amountInCents,
   cardFieldRef,
@@ -249,9 +251,10 @@ export function PublicCheckoutCardSection({
   onInstallmentsChange,
   installmentSchedule,
 }: {
+  provider: string
   publicKey: string
   amountInCents: number
-  cardFieldRef: RefObject<AbacateCardFieldHandle | null>
+  cardFieldRef: RefObject<CardTokenizerHandle | null>
   error: string | null
   disabled: boolean
   total: number
@@ -270,7 +273,7 @@ export function PublicCheckoutCardSection({
         <p className="text-sm text-muted-foreground">Crédito Visa ou Mastercard. O banco pode pedir uma confirmação no app.</p>
       </div>
 
-      <AbacateCardField ref={cardFieldRef} publicKey={publicKey} amountInCents={amountInCents} />
+      <CardTokenizationField provider={provider} ref={cardFieldRef} publicKey={publicKey} amountInCents={amountInCents} />
 
       {error ? (
         <p role="alert" className="text-sm font-medium text-destructive">

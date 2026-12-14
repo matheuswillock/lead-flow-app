@@ -1,7 +1,11 @@
-import type { BackofficeAdhesionBillingCycle, BackofficeProduct, BackofficeProductPaymentRule } from "@prisma/client"
+import type {
+  BackofficeAdhesionBillingCycle,
+  BackofficeAdhesionStatus,
+  BackofficeProduct,
+  BackofficeProductPaymentRule,
+} from "@prisma/client"
 import { productHasFeatureSlug } from "@/lib/backoffice-products/product-feature-slugs"
-import { createAsaasClient, type AsaasAccountId, type AsaasClient } from "@/lib/asaas"
-import { asaasCustomerGateway } from "@/app/api/infra/gateways/asaasCustomer/AsaasCustomerGateway"
+import type { AsaasAccountId } from "@/lib/asaas"
 import {
   BACKOFFICE_ADHESION_CYCLE_LABELS,
   BACKOFFICE_ADHESION_CYCLE_MONTHS,
@@ -20,13 +24,17 @@ import {
   validateBackofficeAdhesionToken,
 } from "@/lib/backoffice-adhesions/adhesion-token-validation"
 import {
+  LEGACY_LEDGER_CHARGE_PROVIDER,
+  findDueLedgerCharges,
+  findDueUnchargedInstallments,
   hasExternalActivation,
   isAdhesionAccountActivated,
   readInstallmentLedger,
   type AdhesionInstallmentLedgerEntry,
 } from "@/lib/backoffice-adhesions/installment-ledger"
 import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
-import { resolveAdhesionInstallmentDueDate } from "@/lib/backoffice-adhesions/installment-due-date"
+import type { ChargeCancellationCapability } from "@/lib/payment-provider/contracts"
+import { resolveChargeCancellation as defaultChargeCancellationResolver } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
 import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
@@ -73,7 +81,7 @@ import type { IBackofficeUserRepository } from "@/app/api/infra/data/repositorie
 import { BackofficeUserRepository } from "@/app/api/infra/data/repositories/backoffice/UserRepository/BackofficeUserRepository"
 import {
   PaymentMethodUnavailableError,
-  resolveConfiguredAbacatePublicKey,
+  readCardCheckoutProvider,
   assertBillingTypeAllowed,
   resolveCardAvailability,
   type BillingType,
@@ -82,12 +90,14 @@ import * as Sentry from "@sentry/nextjs"
 import type { BackofficeAdhesionPayment } from "@prisma/client"
 import type { IBackofficeAdhesionPixPaymentService } from "./IBackofficeAdhesionPixPaymentService"
 import { createBackofficeAdhesionPixPaymentService } from "./backofficeAdhesionPixPaymentComposition"
-import { isCardProviderPayment, resolvePixProvider, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
+import type { PaymentProviderKey } from "@/lib/payment-provider/types"
+import type { CardCheckoutProvider } from "@/lib/payment-methods/availability"
+import { isCardProviderPayment, toAdhesionPixView } from "./backofficeAdhesionPixHelpers"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
 import type {
+  AdhesionInstallmentChargeDTO,
   BackofficeAdhesionCardCheckoutInput,
-  BackofficeAdhesionCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionCreationResult,
   BackofficeAdhesionDTO,
@@ -109,31 +119,42 @@ function isE2eOrCiBypass(): boolean {
 }
 
 /**
- * Falha do cancelamento de cobrança Asaas (DA5/C31). A `message` é
- * deliberadamente operacional — cita id de cobrança, conta Asaas e ledger de
- * migração — porque o destinatário é quem opera a migração, pelo
- * `console.error` e pelo Sentry.
- *
- * O tipo existe para que essa copy **não** seja confundida com copy de negócio
- * ao atravessar o UseCase: `cancelAsaasPayments` só é alcançado por
- * `createCheckout`, que é a rota **pública** do token de adesão
- * (`app/api/v1/public-adhesions/[token]/checkout/route.ts`). Sem o marcador, o
- * cliente que troca de forma de pagamento leria "cancele manualmente no painel
- * Asaas e registre a exceção no ledger" num toast. Ver
- * `BackofficeAdhesionUseCase.createCheckout`.
+ * Falha ao encerrar uma cobrança anterior da adesão. A `message` é operacional (id da cobrança,
+ * provider, conta) e vai só para log/Sentry: o UseCase troca por copy pública, porque quem lê o
+ * erro do checkout é o cliente pagando. Nada é reemitido enquanto o encerramento não confirma.
  */
-export class AsaasPaymentCancellationError extends Error {
+export class ChargeCancellationError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = "AsaasPaymentCancellationError"
+    this.name = "ChargeCancellationError"
   }
 }
 
 export const CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE = "Parcelamento inválido para este pagamento."
 export const PIX_PENDING_SWITCH_BLOCKED_MESSAGE =
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
-export const ASAAS_ADHESION_PIX_MISMATCH_MESSAGE =
-  "Esta adesão possui parcelas no Asaas e deve ser paga pelo checkout padrão."
+export const NO_DUE_INSTALLMENT_MESSAGE =
+  "Não há parcela vencida para pagar agora. A próxima cobrança fica disponível no vencimento."
+export const ALREADY_PAID_CHARGE_MESSAGE =
+  "O pagamento anterior desta adesão já foi recebido e está sendo confirmado. Aguarde alguns minutos."
+
+/** Resolve quem encerra uma cobrança emitida, pela chave e conta gravadas com ela. */
+export type ChargeCancellationResolver = (selection: {
+  provider: PaymentProviderKey
+  externalAccountContext: string
+}) => ChargeCancellationCapability
+
+type LiveCharge = { provider: PaymentProviderKey; externalId: string }
+
+/** O que o checkout interno cobra: a adesão inteira (`null`) ou as parcelas vencidas do ledger. */
+type CheckoutTarget = {
+  adhesion: BackofficeAdhesionWithRelations
+  amountCents: number
+  ledgerInstallmentIndexes: number[] | null
+}
+
+/** Atraso de parcela (webhook de origem) não fecha o link: depois do vencimento é que se paga aqui. */
+const PAYABLE_STATUSES: BackofficeAdhesionStatus[] = ["pending", "overdue"]
 
 const CRM_MODULES = ["crm"]
 const CRM_PRODUCT_SLUG = "crm"
@@ -174,19 +195,6 @@ function parseAdhesionExternalReference(
     return { adhesionId: legacyMatch[1], installmentIndex: null }
   }
   return null
-}
-
-function usesCustomInstallmentCheckout(
-  adhesion: BackofficeAdhesionWithRelations,
-  paymentRules: BackofficeProductPaymentRule[],
-  billingType: string
-): boolean {
-  if (billingType !== "CREDIT_CARD") return false
-  const cardRule = paymentRules.find(
-    (rule) => rule.billingCycle === adhesion.cycle && rule.paymentMethod === "CREDIT_CARD"
-  )
-  if (cardRule?.installmentSplitMode === "CUSTOM") return true
-  return false
 }
 
 function roundCurrency(value: number): number {
@@ -505,6 +513,15 @@ function readAdhesionCouponRule(adhesion: {
 
 const PUBLIC_EXTRAS_MAX = 50
 
+/** Condição comercial negociada (cupom, desconto, valor fechado): o lead não reprecifica por cima dela. */
+function hasNegotiatedTerms(adhesion: {
+  couponId?: string | null
+  discountPercent?: unknown
+  negotiatedTotalAmount?: unknown
+}): boolean {
+  return Boolean(adhesion.couponId) || adhesion.discountPercent != null || adhesion.negotiatedTotalAmount != null
+}
+
 /** Auto-checkout público: adicionais em valor único e adesão sem operador. O cadastro do backoffice tem operador. */
 function isSelfCheckoutAdhesion(adhesion: {
   extrasTotalAmount?: unknown
@@ -526,10 +543,11 @@ function mapPublicAdhesion(
   paymentRules?: BackofficeProductPaymentRule[],
   context: {
     availableBillingTypes: BillingType[]
-    cardPublicKey?: string | null
+    cardCheckout?: CardCheckoutProvider | null
     productName?: string | null
     extraUserMonthlyPrice?: number | null
     extraTeamMonthlyPrice?: number | null
+    installmentCharge?: AdhesionInstallmentChargeDTO | null
   } = {
     availableBillingTypes: ["PIX"],
   }
@@ -611,19 +629,21 @@ function mapPublicAdhesion(
   const resolvedMonthlyTotalAmount =
     presetBillingType === "PIX" ? pixMonthlyTotalAmount : creditCardMonthlyTotalAmount
   const resolvedTotalAmount = presetBillingType === "PIX" ? pixTotalAmount : creditCardTotalAmount
+  const installmentCharge = context.installmentCharge ?? null
+  // Parcela vencida do ledger é cobrada à vista; a adesão inteira segue o parcelamento do cadastro.
+  if (installmentCharge) maxCardInstallments = 1
   const resolvedMaxInstallments =
-    presetBillingType === "PIX"
+    presetBillingType === "PIX" || installmentCharge
       ? 1
       : installmentSplitMode === "CUSTOM"
         ? Math.max(1, installmentSchedule.length)
         : Math.max(1, Math.trunc(maxCardInstallments || 1))
-  const chargeAmount =
-    presetBillingType === "PIX"
-      ? ledger.length > 0
-        ? remainingBalance
-        : pixTotalAmount
-      : ledger.length > 0
-        ? remainingBalance
+  const chargeAmount = installmentCharge
+    ? installmentCharge.amount
+    : ledger.length > 0
+      ? remainingBalance
+      : presetBillingType === "PIX"
+        ? pixTotalAmount
         : creditCardTotalAmount
 
   return {
@@ -656,6 +676,7 @@ function mapPublicAdhesion(
     canEditExtras:
       adhesion.status === "pending" &&
       !isSelfCheckoutAdhesion(adhesion) &&
+      !hasNegotiatedTerms(adhesion) &&
       adhesion.billingType !== "EXTERNAL" &&
       (context.extraUserMonthlyPrice != null || context.extraTeamMonthlyPrice != null),
     extraTeams: adhesion.extraTeams ?? 0,
@@ -675,12 +696,12 @@ function mapPublicAdhesion(
     installmentSchedule,
     remainingBalance,
     chargeAmount,
-    cardPublicKey: context.cardPublicKey ?? null,
+    cardCheckout: context.cardCheckout ?? null,
     extrasTotalAmount: fixedExtrasTotal,
     isSelfCheckout: isSelfCheckoutAdhesion(adhesion),
     companyName: adhesion.lead?.qualificationLeadOrganization?.trim() || null,
     availableBillingTypes: context.availableBillingTypes,
-    pixProvider: resolvePixProvider(adhesion),
+    installmentCharge,
     createdAt: adhesion.createdAt.toISOString(),
     paidAt: adhesion.paidAt?.toISOString() ?? null,
     expiresAt: adhesion.expiresAt.toISOString(),
@@ -734,28 +755,6 @@ function tokenError(status: BackofficeAdhesionTokenError["tokenStatus"]): Backof
   return { tokenStatus: status }
 }
 
-function mapSyncedPaymentEvent(payment: BackofficeAdhesionPaymentWebhookInput): string {
-  const status = payment.status?.toUpperCase() ?? ""
-
-  if (status === "OVERDUE") {
-    return "PAYMENT_OVERDUE"
-  }
-
-  if (status === "REFUSED") {
-    return "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED"
-  }
-
-  if (status === "CANCELED" || status === "CANCELLED" || status === "REFUNDED" || status === "CHARGEBACK") {
-    return "PAYMENT_DELETED"
-  }
-
-  if (status === "APPROVED") {
-    return "PAYMENT_APPROVED"
-  }
-
-  return "PAYMENT_CONFIRMED"
-}
-
 export class BackofficeAdhesionService implements IBackofficeAdhesionService {
   constructor(
     private readonly repo: IBackofficeAdhesionRepository = new BackofficeAdhesionRepository(),
@@ -765,7 +764,9 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     private readonly sponsorAuthorizationRepo: IBackofficeSponsorAuthorizationRepository = new BackofficeSponsorAuthorizationRepository(),
     private readonly backofficeUserRepo: IBackofficeUserRepository = new BackofficeUserRepository(),
     private readonly pixPayments: IBackofficeAdhesionPixPaymentService = createBackofficeAdhesionPixPaymentService(),
-    private readonly couponService: IBackofficeCouponService = new BackofficeCouponService()
+    private readonly couponService: IBackofficeCouponService = new BackofficeCouponService(),
+    private readonly resolveChargeCancellation: ChargeCancellationResolver = defaultChargeCancellationResolver,
+    private readonly now: () => Date = () => new Date()
   ) {}
 
   private async resolveAssignedByProfileId(
@@ -893,11 +894,10 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
   }
 
-  /** Cartão do Abacate pronto para uso: chave pública presente, cartão ligado e sem kill switch. */
-  private async resolveCardCheckout(): Promise<{ provider: "ABACATE_PAY"; publicKey: string } | null> {
+  /** Cartão pronto para uso: ligado, sem kill switch e com a chave do provedor que cobra agora. */
+  private async resolveCardCheckout(): Promise<CardCheckoutProvider | null> {
     const availability = await resolveCardAvailability()
-    const publicKey = availability.card ? await resolveConfiguredAbacatePublicKey() : null
-    return publicKey ? { provider: "ABACATE_PAY", publicKey } : null
+    return availability.card ? readCardCheckoutProvider() : null
   }
 
   private async loadSelfCheckoutAddOns(): Promise<SelfCheckoutAddOns> {
@@ -1101,17 +1101,20 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         ? schedule.map((_, index) => index)
         : (normalized.externalInstallmentIndexes ?? [])
     )
-    const ledger = schedule.map((amount, index) => ({
+    // Parcela pendente nasce sem cobrança: no vencimento ela é paga pelo checkout interno, no
+    // provider ativo (nenhuma cobrança é emitida antecipadamente em provider algum).
+    const ledger: AdhesionInstallmentLedgerEntry[] = schedule.map((amount, index) => ({
       index,
       amount,
-      paymentSource: externalIndexes.has(index) ? ("EXTERNAL" as const) : ("ASAAS" as const),
-      status: externalIndexes.has(index) ? ("paid" as const) : ("pending" as const),
-      asaasPaymentId: null as string | null,
+      paymentSource: externalIndexes.has(index) ? "EXTERNAL" : "PROVIDER",
+      status: externalIndexes.has(index) ? "paid" : "pending",
+      provider: null,
+      externalId: null,
       paidAt: externalIndexes.has(index) ? new Date().toISOString() : null,
     }))
     const allExternal = ledger.length > 0 && ledger.every((entry) => entry.paymentSource === "EXTERNAL")
     const anyExternal = ledger.some((entry) => entry.paymentSource === "EXTERNAL")
-    const pendingAsaas = ledger.filter((entry) => entry.status === "pending")
+    const pendingInstallments = ledger.filter((entry) => entry.status === "pending")
 
     const token = generateBackofficeAdhesionToken()
     const adhesion = await this.repo.createAndMoveLeadToAdhesion({
@@ -1152,7 +1155,9 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       additionalUsersData: normalized.additionalUsers ?? [],
       additionalTeamsData: normalized.additionalTeams ?? [],
       installmentSchedule: schedule,
-      installmentLedger: ledger,
+      // Cobrança pelo link segue o provider ativo (roteador) e as parcelas do cartão são escolhidas no
+      // pagamento: sem livro por provider. Só pagamento por fora (parcelas já pagas) grava o livro.
+      installmentLedger: anyExternal ? ledger : [],
     })
 
     if (normalized.userType === "guest") {
@@ -1197,27 +1202,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       }
       const paidAt = new Date()
       try {
-        const asaasCustomerId = await this.createExternalAsaasCustomer({
-          adhesionId: adhesion.id,
-          fullName: normalized.fullName,
-          email: externalEmail,
-          cpfCnpj: normalizedCpfCnpj,
-          phone: normalized.phone ?? "",
-        })
+        // Pagamento por fora não cria cliente em provider nenhum: cobrança futura sai pelo checkout interno.
+        const asaasCustomerId = null
+        const nextLedger = ledger
 
-        let nextLedger = ledger
-        if (pendingAsaas.length > 0) {
-          nextLedger = await this.chargePendingInstallments({
-            adhesion,
-            customerId: asaasCustomerId,
-            email: externalEmail,
-            billingType: resolvedBillingType === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX",
-            ledger,
-            pending: pendingAsaas,
-          })
-        }
-
-        if (allExternal || pendingAsaas.length === 0) {
+        if (allExternal || pendingInstallments.length === 0) {
           const paidAdhesion = await this.repo.markExternalPaid(adhesion.id, {
             fullName: normalized.fullName,
             phone: normalized.phone ?? "",
@@ -1369,16 +1358,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         next.activationMode === "external_paid")
 
     if (shouldResetPaymentData && existing.asaasPaymentId) {
-      try {
-        // C33: cancela na conta em que a cobrança foi de fato criada, não
-        // sempre na primary.
-        const asaasClient = createAsaasClient(existing.asaasAccount)
-        await asaasClient.request(`${asaasClient.endpoints.payments}/${existing.asaasPaymentId}`, {
-          method: "DELETE",
-        })
-      } catch (cancelErr) {
-        console.error("[BackofficeAdhesionService][update][cancel-payment]", cancelErr)
-      }
+      // A cobrança antiga com o valor anterior não pode seguir pagável depois da recotação.
+      await this.cancelMainChargeOrThrow(existing, existing.asaasPaymentId)
     }
 
     const updated = await this.repo.update(id, {
@@ -1436,13 +1417,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       }
 
       const paidAt = new Date()
-      const asaasCustomerId = await this.createExternalAsaasCustomer({
-        adhesionId: persisted.id,
-        fullName: next.fullName,
-        email: next.email,
-        cpfCnpj: normalizedCpfCnpj,
-        phone: next.phone ?? "",
-      })
+      // Pagamento por fora não cria cliente em provider nenhum: cobrança futura sai pelo checkout interno.
+      const asaasCustomerId = null
       const paidAdhesion = await this.repo.markExternalPaid(persisted.id, {
         fullName: next.fullName,
         phone: next.phone ?? "",
@@ -1544,6 +1520,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     return { email: fresh.email }
   }
 
+  /**
+   * Link de cobrança das parcelas vencidas de uma adesão já ativada: aplica o corte no vencimento e
+   * emite um link novo do checkout interno (`/adesao/[token]`), que cobra pelo provider ativo. Parcela
+   * que ainda não venceu segue liquidável no provider de origem e não gera link.
+   */
   async getPendingInvoiceUrls(id: string): Promise<{
     invoices: Array<{ installmentIndex: number; amount: number; invoiceUrl: string }>
   }> {
@@ -1555,63 +1536,28 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       throw new Error("Checkout de fatura disponível apenas para assinaturas já ativadas")
     }
 
-    let ledger = readInstallmentLedger(adhesion.installmentLedger)
-    let pendingAsaas = ledger.filter(
-      (entry) => entry.status === "pending" && entry.paymentSource === "ASAAS"
-    )
-
-    if (pendingAsaas.length === 0) {
-      throw new Error("Não há parcelas pendentes para cobrança")
+    const now = this.now()
+    await this.cutoverDueCharges(adhesion, now)
+    const current = (await this.repo.findById(id)) ?? adhesion
+    const due = findDueUnchargedInstallments(current.installmentLedger, current.createdAt, now)
+    if (due.length === 0) {
+      throw new Error("Não há parcela vencida para cobrança agora")
     }
 
-    const missingPayments = pendingAsaas.filter((entry) => !entry.asaasPaymentId)
-    if (missingPayments.length > 0) {
-      if (!adhesion.asaasCustomerId) {
-        throw new Error("Cliente Asaas não configurado para esta adesão")
-      }
-      if (!adhesion.email) {
-        throw new Error("E-mail não configurado para esta adesão")
-      }
-
-      ledger = await this.chargePendingInstallments({
-        adhesion,
-        customerId: adhesion.asaasCustomerId,
-        email: adhesion.email,
-        billingType: adhesion.billingType === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX",
-        ledger,
-        pending: missingPayments,
-      })
-      await this.persistInstallmentLedger(adhesion.id, ledger, {
-        email: adhesion.email,
-        cpfCnpj: adhesion.cpfCnpj,
-        asaasCustomerId: adhesion.asaasCustomerId,
-      })
-      pendingAsaas = ledger.filter(
-        (entry) => entry.status === "pending" && entry.paymentSource === "ASAAS"
-      )
+    const { token, fields } = issueAdhesionToken()
+    await this.repo.update(id, {
+      ...fields,
+      ...(current.status === "expired" ? { status: "pending" as const } : {}),
+    })
+    return {
+      invoices: [
+        {
+          installmentIndex: due[0].index,
+          amount: roundCurrency(due.reduce((sum, entry) => sum + entry.amount, 0)),
+          invoiceUrl: getPublicUrl(token),
+        },
+      ],
     }
-
-    // C33: as faturas pertencem à conta da própria adesão.
-    const asaasClient = createAsaasClient(adhesion.asaasAccount)
-    const invoices: Array<{ installmentIndex: number; amount: number; invoiceUrl: string }> = []
-    for (const entry of pendingAsaas) {
-      if (!entry.asaasPaymentId) continue
-      const payment = await asaasClient.request(`${asaasClient.endpoints.payments}/${entry.asaasPaymentId}`)
-      const invoiceUrl = (payment.invoiceUrl as string | undefined)?.trim()
-      if (invoiceUrl) {
-        invoices.push({
-          installmentIndex: entry.index,
-          amount: entry.amount,
-          invoiceUrl,
-        })
-      }
-    }
-
-    if (invoices.length === 0) {
-      throw new Error("Nenhuma fatura pendente com link de pagamento disponível")
-    }
-
-    return { invoices }
   }
 
   async getPublicUrl(id: string): Promise<{ publicUrl: string; expiresAt: string }> {
@@ -1647,7 +1593,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
   async getPublicDetails(
     token: string
   ): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError> {
-    const validation = await validateBackofficeAdhesionToken(token)
+    const validation = await validateBackofficeAdhesionToken(token, { allowedStatuses: PAYABLE_STATUSES })
     if (validation.status !== "valid") {
       return tokenError(validation.status)
     }
@@ -1670,10 +1616,36 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const addOnPrices = await this.loadAddOnMonthlyPrices(adhesion.cycle)
     return mapPublicAdhesion(adhesion, paymentRules, {
       availableBillingTypes: cardCheckout ? ["PIX", "CREDIT_CARD"] : ["PIX"],
-      cardPublicKey: cardCheckout?.publicKey ?? null,
+      cardCheckout,
       productName: crmProduct?.name ?? null,
+      installmentCharge: this.describeDueInstallmentCharge(adhesion),
       ...addOnPrices,
     })
+  }
+
+  /**
+   * Parcelas que o checkout cobraria agora numa adesão já ativada: vencidas e pendentes, inclusive as
+   * que o corte ainda vai liberar do provider de origem. Só leitura; o corte roda ao gerar a cobrança.
+   */
+  private describeDueInstallmentCharge(
+    adhesion: BackofficeAdhesionWithRelations
+  ): AdhesionInstallmentChargeDTO | null {
+    if (!isAdhesionAccountActivated(adhesion)) return null
+    const now = this.now()
+    const ledger = readInstallmentLedger(adhesion.installmentLedger)
+    const dueIndexes = new Set(
+      [
+        ...findDueUnchargedInstallments(ledger, adhesion.createdAt, now),
+        ...findDueLedgerCharges(ledger, adhesion.createdAt, now),
+      ].map((entry) => entry.index)
+    )
+    const due = ledger.filter((entry) => dueIndexes.has(entry.index))
+    if (due.length === 0) return null
+    return {
+      installmentNumbers: due.map((entry) => entry.index + 1),
+      installmentCount: ledger.length,
+      amount: roundCurrency(due.reduce((sum, entry) => sum + entry.amount, 0)),
+    }
   }
 
   /** Preço mensal dos adicionais no ciclo; `null` quando o cadastro não os precifica ali. */
@@ -1704,6 +1676,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     if (
       existing.status !== "pending" ||
       isSelfCheckoutAdhesion(existing) ||
+      hasNegotiatedTerms(existing) ||
       existing.billingType === "EXTERNAL" ||
       ledgerHasPaid
     ) {
@@ -1756,375 +1729,157 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     )
   }
 
-  async createCheckout(
-    token: string,
-    input: BackofficeAdhesionCheckoutInput
-  ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError> {
-    const validation = await validateBackofficeAdhesionToken(token)
-    if (validation.status !== "valid") {
-      return tokenError(validation.status)
-    }
-    if (!validation.adhesionId) {
-      return tokenError("not_found")
-    }
-
-    let adhesion = await this.repo.findById(validation.adhesionId)
-    if (!adhesion) {
-      return tokenError("not_found")
-    }
-
-    if (isAdhesionAccountActivated(adhesion)) {
-      throw new Error(
-        "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento."
-      )
-    }
-
-    await assertBillingTypeAllowed(input.billingType)
-    // Um PIX do provider ainda válido pode ser pago a qualquer momento: trocar o método agora
-    // abriria uma segunda cobrança para a mesma adesão.
-    if (await this.pixPayments.hasLivePendingPix(adhesion.id)) {
-      throw new Error(PIX_PENDING_SWITCH_BLOCKED_MESSAGE)
-    }
-
-    await this.registerTermsAcceptance(adhesion.leadId)
-    if (adhesion.asaasPaymentId) {
-      if (adhesion.status === "paid") {
-        return mapPayment(adhesion)
-      }
-
-      const requestedBillingType = input.billingType ?? "PIX"
-      const isSameBillingType = adhesion.billingType === requestedBillingType
-
-      if (isSameBillingType && requestedBillingType === "PIX") {
-        return mapPayment(adhesion)
-      }
-
-      adhesion = await this.cancelExistingCheckoutPayments(adhesion)
-    } else if (readInstallmentLedger(adhesion.installmentLedger).some((entry) => entry.asaasPaymentId)) {
-      adhesion = await this.cancelExistingCheckoutPayments(adhesion)
-    }
-
-    const crmProduct = await this.getProductForAdhesion(
-      CRM_PRODUCT_SLUG,
-      adhesion.productId
-    )
-    const paymentRules = crmProduct?.paymentRules ?? []
-    const cardRule = paymentRules.find(
-      (rule) => rule.billingCycle === adhesion.cycle && rule.paymentMethod === "CREDIT_CARD"
-    )
-    const maxCardInstallments =
-      cardRule?.maxInstallments ?? BACKOFFICE_ADHESION_CYCLE_MONTHS[adhesion.cycle] ?? 1
-
-    const normalized = this.normalizeCheckoutInput(input, adhesion.cycle, maxCardInstallments)
-    const existingProfileId = await this.repo.findProfileIdByEmail(normalized.email)
-    if (existingProfileId) {
-      throw new Error("Já existe uma conta cadastrada com este e-mail")
-    }
-
-    const publicDetails = mapPublicAdhesion(adhesion, paymentRules)
-    const customerId = await this.ensureAsaasCustomer(adhesion, normalized)
-
-    if (usesCustomInstallmentCheckout(adhesion, paymentRules, normalized.billingType)) {
-      const ledger = readInstallmentLedger(adhesion.installmentLedger)
-      const pending = ledger.filter((entry) => entry.status === "pending")
-      if (pending.length === 0) {
-        throw new Error("Não há parcelas pendentes para checkout")
-      }
-
-      const [firstPending, ...remainingPending] = pending
-      const firstResult = await this.createAsaasPayment(
-        adhesion,
-        customerId,
-        normalized,
-        firstPending.amount,
-        { singleCharge: true }
-      )
-
-      let nextLedger = ledger.map((entry) =>
-        entry.index === firstPending.index
-          ? { ...entry, asaasPaymentId: firstResult.paymentId }
-          : entry
-      )
-
-      if (remainingPending.length > 0) {
-        try {
-          nextLedger = await this.chargePendingInstallments({
-            adhesion,
-            customerId,
-            email: normalized.email,
-            billingType: "CREDIT_CARD",
-            ledger: nextLedger,
-            pending: remainingPending,
-          })
-        } catch (chargeError) {
-          try {
-            const asaasClient = createAsaasClient(adhesion.asaasAccount)
-            await asaasClient.request(`${asaasClient.endpoints.payments}/${firstResult.paymentId}`, {
-              method: "DELETE",
-            })
-          } catch (rollbackErr) {
-            console.error(
-              "[BackofficeAdhesionService][createCheckout][rollback-first-payment]",
-              rollbackErr
-            )
-          }
-          throw chargeError
-        }
-      }
-
-      await this.persistInstallmentLedger(adhesion.id, nextLedger, {
-        email: normalized.email,
-        cpfCnpj: normalized.cpfCnpj,
-        asaasCustomerId: customerId,
-        billingType: normalized.billingType,
-      })
-
-      const quoteSnapshot = {
-        adhesionId: adhesion.id,
-        productId: adhesion.productId,
-        cycle: adhesion.cycle,
-        billingType: normalized.billingType,
-        amount: firstPending.amount,
-        installmentIndex: firstPending.index,
-        createdAt: new Date().toISOString(),
-      }
-      const updated = await this.repo.updateCheckoutData(adhesion.id, {
-        fullName: normalized.fullName,
-        phone: normalized.phone,
-        email: normalized.email,
-        cpfCnpj: normalized.cpfCnpj,
-        postalCode: normalized.postalCode,
-        address: normalized.address,
-        addressNumber: normalized.addressNumber,
-        neighborhood: normalized.neighborhood,
-        complement: normalized.complement,
-        city: normalized.city,
-        state: normalized.state,
-        asaasCustomerId: customerId,
-        asaasPaymentId: firstResult.paymentId,
-        asaasInstallmentId: null,
-        installmentCount: pending.length,
-        billingType: normalized.billingType,
-        paymentDueDate: firstResult.paymentDueDate,
-        invoiceUrl: firstResult.invoiceUrl,
-        bankSlipUrl: firstResult.bankSlipUrl,
-        pixQrCode: firstResult.pix?.encodedImage ?? null,
-        pixPayload: firstResult.pix?.payload ?? null,
-        quoteSnapshot,
-        quoteHash: hashBillingQuote(quoteSnapshot),
-        quoteCreatedAt: new Date(),
-      })
-
-      return {
-        ...mapPayment(updated),
-        pix: firstResult.pix,
-        boleto: firstResult.boleto,
-      }
-    }
-
-    const chargeAmount = resolveCheckoutChargeAmount(publicDetails, normalized.billingType)
-
-    const paymentResult = await this.createAsaasPayment(adhesion, customerId, normalized, chargeAmount)
-    const quoteSnapshot = {
-      adhesionId: adhesion.id,
-      productId: adhesion.productId,
-      cycle: adhesion.cycle,
-      billingType: normalized.billingType,
-      amount: chargeAmount,
-      createdAt: new Date().toISOString(),
-    }
-    const updated = await this.repo.updateCheckoutData(adhesion.id, {
-      fullName: normalized.fullName,
-      phone: normalized.phone,
-      email: normalized.email,
-      cpfCnpj: normalized.cpfCnpj,
-      postalCode: normalized.postalCode,
-      address: normalized.address,
-      addressNumber: normalized.addressNumber,
-      neighborhood: normalized.neighborhood,
-      complement: normalized.complement,
-      city: normalized.city,
-      state: normalized.state,
-      asaasCustomerId: customerId,
-      asaasPaymentId: paymentResult.paymentId,
-      asaasInstallmentId: paymentResult.installmentId ?? null,
-      installmentCount: normalized.billingType === "CREDIT_CARD" ? (normalized.installments ?? null) : null,
-      billingType: normalized.billingType,
-      paymentDueDate: paymentResult.paymentDueDate,
-      invoiceUrl: paymentResult.invoiceUrl,
-      bankSlipUrl: paymentResult.bankSlipUrl,
-      pixQrCode: paymentResult.pix?.encodedImage ?? null,
-      pixPayload: paymentResult.pix?.payload ?? null,
-      quoteSnapshot,
-      quoteHash: hashBillingQuote(quoteSnapshot),
-      quoteCreatedAt: new Date(),
-    })
-
-    return {
-      ...mapPayment(updated),
-      pix: paymentResult.pix,
-      boleto: paymentResult.boleto,
-    }
-  }
-
   /**
-   * PIX do provider (Abacate): grava o pagador na adesão, encerra a cobrança Asaas pendente e
-   * cria o PIX transparente. O valor é o PIX congelado da adesão (saldo restante do ledger ou
-   * total PIX), nunca um valor vindo do cliente.
+   * PIX do provider ativo. O valor nunca vem do cliente: é o PIX congelado da adesão ou, na adesão já
+   * ativada, a soma das parcelas vencidas do ledger (`resolveCheckoutTarget`).
    */
   async createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,
     idempotencyKey: string
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError> {
-    const validation = await validateBackofficeAdhesionToken(token)
+    const validation = await validateBackofficeAdhesionToken(token, { allowedStatuses: PAYABLE_STATUSES })
     if (validation.status !== "valid") return tokenError(validation.status)
     if (!validation.adhesionId) return tokenError("not_found")
 
-    let adhesion = await this.repo.findById(validation.adhesionId)
-    if (!adhesion) return tokenError("not_found")
+    const found = await this.repo.findById(validation.adhesionId)
+    if (!found) return tokenError("not_found")
 
-    if (isAdhesionAccountActivated(adhesion)) {
-      throw new Error(
-        "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento."
-      )
-    }
-    if (resolvePixProvider(adhesion) !== "ABACATE_PAY") {
-      throw new Error(ASAAS_ADHESION_PIX_MISMATCH_MESSAGE)
-    }
-
-    await this.registerTermsAcceptance(adhesion.leadId)
+    await this.registerTermsAcceptance(found.leadId)
     const payer = this.normalizePixPayer(input)
-    const existingProfileId = await this.repo.findProfileIdByEmail(payer.email)
-    if (existingProfileId) {
-      throw new Error("Já existe uma conta cadastrada com este e-mail")
-    }
-
-    const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, adhesion.productId)
-    const publicDetails = mapPublicAdhesion(adhesion, crmProduct?.paymentRules ?? [])
-    const amountCents = Math.round(resolveCheckoutChargeAmount(publicDetails, "PIX") * 100)
-
-    const hasLegacyCharge =
-      Boolean(adhesion.asaasPaymentId) ||
-      readInstallmentLedger(adhesion.installmentLedger).some((entry) => entry.asaasPaymentId)
-    if (hasLegacyCharge) {
-      adhesion = await this.cancelExistingCheckoutPayments(adhesion)
-    }
-
-    const quoteSnapshot = {
-      adhesionId: adhesion.id,
-      productId: adhesion.productId,
-      cycle: adhesion.cycle,
-      billingType: "PIX",
-      provider: "ABACATE_PAY",
-      amount: amountCents / 100,
-      createdAt: new Date().toISOString(),
-    }
-    // Os dados do pagador NÃO sobrescrevem a adesão aqui: ficam congelados na linha do pagamento
-    // e só viram a conta depois da confirmação (markPaidFromProvider).
-    adhesion = await this.repo.updateCheckoutData(adhesion.id, {
-      billingType: "PIX",
-      quoteSnapshot,
-      quoteHash: hashBillingQuote(quoteSnapshot),
-      quoteCreatedAt: new Date(),
-    })
+    const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, found.productId)
+    const target = await this.resolveCheckoutTarget(found, payer.email, () =>
+      resolveCheckoutChargeAmount(mapPublicAdhesion(found, crmProduct?.paymentRules ?? []), "PIX")
+    )
+    const adhesion = await this.freezeCheckoutQuote(target, "PIX")
 
     const payment = await this.pixPayments.createPixPayment({
       adhesionId: adhesion.id,
-      amountCents,
+      amountCents: target.amountCents,
       payer,
       idempotencyKey,
+      ...(target.ledgerInstallmentIndexes ? { ledgerInstallmentIndexes: target.ledgerInstallmentIndexes } : {}),
     })
     return toAdhesionPixView(adhesion, payment)
   }
 
   /**
-   * Cartão transparente do Abacate. O token da URL define a adesão e o valor: o corpo só traz o token
-   * do cartão, as parcelas e o pagador. Aprovado na hora ou depois (webhook `transparent.completed`),
-   * o fluxo de ativação da conta é o mesmo do PIX do Abacate (`markPaidFromProvider`).
+   * Cartão transparente do provider ativo. O token da URL define a adesão e o valor: o corpo só traz o
+   * token do cartão, as parcelas e o pagador. Aprovado na hora ou depois (webhook), a liquidação é a
+   * mesma do PIX (`markPaidFromProvider`).
    */
   async createCardCheckout(
     token: string,
     input: BackofficeAdhesionCardCheckoutInput,
     idempotencyKey: string
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError> {
-    const validation = await validateBackofficeAdhesionToken(token)
+    const validation = await validateBackofficeAdhesionToken(token, { allowedStatuses: PAYABLE_STATUSES })
     if (validation.status !== "valid") return tokenError(validation.status)
     if (!validation.adhesionId) return tokenError("not_found")
 
-    let adhesion = await this.repo.findById(validation.adhesionId)
-    if (!adhesion) return tokenError("not_found")
+    const found = await this.repo.findById(validation.adhesionId)
+    if (!found) return tokenError("not_found")
 
-    if (isAdhesionAccountActivated(adhesion)) {
-      throw new Error(
-        "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento."
-      )
-    }
     const cardCheckout = await this.resolveCardCheckout()
     if (!cardCheckout) throw new PaymentMethodUnavailableError()
-    if (resolvePixProvider(adhesion) !== "ABACATE_PAY") {
-      throw new Error(ASAAS_ADHESION_PIX_MISMATCH_MESSAGE)
-    }
 
-    await this.registerTermsAcceptance(adhesion.leadId)
+    await this.registerTermsAcceptance(found.leadId)
     const payer = this.normalizePixPayer(input.payer)
-    const existingProfileId = await this.repo.findProfileIdByEmail(payer.email)
-    if (existingProfileId) {
-      throw new Error("Já existe uma conta cadastrada com este e-mail")
-    }
-
-    const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, adhesion.productId)
-    const publicDetails = mapPublicAdhesion(adhesion, crmProduct?.paymentRules ?? [], {
+    const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, found.productId)
+    const publicDetails = mapPublicAdhesion(found, crmProduct?.paymentRules ?? [], {
       availableBillingTypes: ["PIX", "CREDIT_CARD"],
-      cardPublicKey: cardCheckout.publicKey,
+      cardCheckout,
     })
-    // O valor vem sempre da adesão (total de cartão com cupom e adicionais), nunca do navegador.
-    const amountCents = Math.round(resolveCheckoutChargeAmount(publicDetails, "CREDIT_CARD") * 100)
     const installments = input.installments
-    if (
-      !Number.isInteger(installments) ||
-      installments < 1 ||
-      installments > Math.max(1, publicDetails.maxCardInstallments)
-    ) {
+    // Parcela do ledger é cobrada à vista; a adesão inteira segue o parcelamento do cadastro.
+    const maxInstallments = isAdhesionAccountActivated(found) ? 1 : Math.max(1, publicDetails.maxCardInstallments)
+    if (!Number.isInteger(installments) || installments < 1 || installments > maxInstallments) {
       throw new Error(CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE)
     }
-
-    const hasLegacyCharge =
-      Boolean(adhesion.asaasPaymentId) ||
-      readInstallmentLedger(adhesion.installmentLedger).some((entry) => entry.asaasPaymentId)
-    if (hasLegacyCharge) {
-      adhesion = await this.cancelExistingCheckoutPayments(adhesion)
-    }
-
-    const quoteSnapshot = {
-      adhesionId: adhesion.id,
-      productId: adhesion.productId,
-      cycle: adhesion.cycle,
-      billingType: "CREDIT_CARD",
-      provider: "ABACATE_PAY",
-      amount: amountCents / 100,
-      installments,
-      createdAt: new Date().toISOString(),
-    }
-    adhesion = await this.repo.updateCheckoutData(adhesion.id, {
-      billingType: "CREDIT_CARD",
-      quoteSnapshot,
-      quoteHash: hashBillingQuote(quoteSnapshot),
-      quoteCreatedAt: new Date(),
-    })
+    // O valor vem sempre da adesão (total de cartão com cupom e adicionais), nunca do navegador.
+    const target = await this.resolveCheckoutTarget(found, payer.email, () =>
+      resolveCheckoutChargeAmount(publicDetails, "CREDIT_CARD")
+    )
+    let adhesion = await this.freezeCheckoutQuote(target, "CREDIT_CARD", installments)
 
     const { payment, providerStatus } = await this.pixPayments.createCardPayment({
       adhesionId: adhesion.id,
-      amountCents,
+      amountCents: target.amountCents,
       installments,
       cardToken: input.cardToken,
       payer,
       idempotencyKey,
+      ...(target.ledgerInstallmentIndexes ? { ledgerInstallmentIndexes: target.ledgerInstallmentIndexes } : {}),
     })
     if (providerStatus === "CONFIRMED") {
       adhesion = await this.settleApprovedCardPayment(adhesion, payment)
     }
     return toAdhesionPixView(adhesion, payment)
+  }
+
+  /**
+   * O que o checkout interno cobra. Adesão ainda não ativada: a adesão inteira, depois de encerrar as
+   * cobranças anteriores. Já ativada: só as parcelas vencidas do ledger, depois do corte no vencimento;
+   * parcela que não venceu segue liquidável no provider de origem e não entra aqui.
+   */
+  private async resolveCheckoutTarget(
+    adhesion: BackofficeAdhesionWithRelations,
+    payerEmail: string,
+    fullAmount: () => number
+  ): Promise<CheckoutTarget> {
+    if (!isAdhesionAccountActivated(adhesion)) {
+      if (await this.repo.findProfileIdByEmail(payerEmail)) {
+        throw new Error("Já existe uma conta cadastrada com este e-mail")
+      }
+      const amountCents = Math.round(fullAmount() * 100)
+      const current =
+        this.collectLiveCharges(adhesion).length > 0 ? await this.cancelExistingCheckoutPayments(adhesion) : adhesion
+      return { adhesion: current, amountCents, ledgerInstallmentIndexes: null }
+    }
+
+    const now = this.now()
+    await this.cutoverDueCharges(adhesion, now)
+    const current = (await this.repo.findById(adhesion.id)) ?? adhesion
+    const due = findDueUnchargedInstallments(current.installmentLedger, current.createdAt, now)
+    if (due.length === 0) throw new Error(NO_DUE_INSTALLMENT_MESSAGE)
+    const ledgerInstallmentIndexes = due.map((entry) => entry.index)
+    await this.assertNoLivePaymentForOtherInstallments(current.id, ledgerInstallmentIndexes)
+    const amountCents = Math.round(due.reduce((sum, entry) => sum + entry.amount, 0) * 100)
+    return { adhesion: current, amountCents, ledgerInstallmentIndexes }
+  }
+
+  /** PIX vivo de outro conjunto de parcelas ainda pode ser pago: abrir outro cobraria duas vezes. */
+  private async assertNoLivePaymentForOtherInstallments(adhesionId: string, indexes: number[]): Promise<void> {
+    if (!(await this.pixPayments.hasLivePendingPix(adhesionId))) return
+    const latest = await this.pixPayments.findLatest(adhesionId)
+    const covered = [...(latest?.ledgerInstallmentIndexes ?? [])].sort((a, b) => a - b).join(",")
+    if (covered !== [...indexes].sort((a, b) => a - b).join(",")) throw new Error(PIX_PENDING_SWITCH_BLOCKED_MESSAGE)
+  }
+
+  /** Congela o valor cobrado na adesão: a liquidação só ativa/quita se o pagamento bater com ele. */
+  private freezeCheckoutQuote(
+    target: CheckoutTarget,
+    billingType: "PIX" | "CREDIT_CARD",
+    installments?: number
+  ): Promise<BackofficeAdhesionWithRelations> {
+    const quoteSnapshot = {
+      adhesionId: target.adhesion.id,
+      productId: target.adhesion.productId,
+      cycle: target.adhesion.cycle,
+      billingType,
+      amount: target.amountCents / 100,
+      ...(installments !== undefined ? { installments } : {}),
+      ...(target.ledgerInstallmentIndexes ? { ledgerInstallmentIndexes: target.ledgerInstallmentIndexes } : {}),
+      createdAt: new Date().toISOString(),
+    }
+    // Os dados do pagador NÃO sobrescrevem a adesão aqui: ficam congelados na linha do pagamento
+    // e só viram a conta depois da confirmação (markPaidFromProvider).
+    return this.repo.updateCheckoutData(target.adhesion.id, {
+      billingType,
+      quoteSnapshot,
+      quoteHash: hashBillingQuote(quoteSnapshot),
+      quoteCreatedAt: new Date(),
+    })
   }
 
   /**
@@ -2186,12 +1941,12 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       return tokenError("not_found")
     }
 
-    let adhesion = await this.repo.findById(validation.adhesionId)
+    const adhesion = await this.repo.findById(validation.adhesionId)
     if (!adhesion) {
       return tokenError("not_found")
     }
 
-    const providerPayment = await this.findCurrentProviderPayment(adhesion)
+    const providerPayment = await this.pixPayments.findLatest(adhesion.id)
     if (providerPayment) {
       // Fonte de verdade é o webhook (e o cron de reparo): o polling só lê o banco; só o cartão
       // pendente, a pedido (`sync`), consulta o provider.
@@ -2202,19 +1957,9 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       return toAdhesionPixView(adhesion, providerPayment)
     }
 
-    if (options?.sync && adhesion.asaasPaymentId) {
-      adhesion = await this.syncPaymentStatusFromAsaas(adhesion)
-    }
-
-    return mapPayment(adhesion)
-  }
-
-  /** O PIX do provider é o vigente enquanto a adesão não tiver cobrança Asaas ativa. */
-  private async findCurrentProviderPayment(
-    adhesion: BackofficeAdhesionWithRelations
-  ): Promise<BackofficeAdhesionPayment | null> {
-    if (adhesion.asaasPaymentId) return null
-    return this.pixPayments.findLatest(adhesion.id)
+    // Sem pagamento do provider ativo: só o status. A fatura da cobrança antiga não é reexibida
+    // (nenhum checkout legado); ela segue liquidável até o vencimento pelo provider de origem.
+    return { ...mapPayment(adhesion), invoiceUrl: null, bankSlipUrl: null, pix: undefined }
   }
 
   async markPaidFromProvider(
@@ -2259,14 +2004,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         return
       }
 
-      const paid =
-        current.status === "paid"
-          ? current
-          : await this.repo.updateStatus(adhesionId, "paid", { paidAt: input.paidAt })
-      const withPayer = await this.applyPayerToUnprovisionedAdhesion(paid, payment)
-      // Idempotente: com a conta já criada só garante a assinatura; a falha propaga para o
-      // webhook/cron tentar de novo (a linha do pagamento só conclui depois do efeito).
-      await this.ensureAccountForPaidAdhesion(withPayer)
+      const withPayer =
+        confirmed.ledgerInstallmentIndexes.length > 0
+          ? await this.settleLedgerInstallments(current, confirmed, input)
+          : await this.activatePaidAdhesion(current, payment, input.paidAt)
+      if (!withPayer) return
       await this.pixPayments.markCompleted(payment.id)
       const { emitPurchaseConfirmedNotification } = await import(
         "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
@@ -2281,13 +2023,67 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         planName: adhesionPlanName(withPayer),
         amountCents: input.amountInCents ?? payment.amountCents,
         paymentMethod: withPayer.billingType ?? "PIX",
-        provider: "ABACATE_PAY",
+        provider: payment.provider as PaymentProviderKey,
         confirmedAt: input.paidAt,
       })
     } catch (error) {
       await this.sendPaymentProcessingEmail(adhesion, payment)
       throw error
     }
+  }
+
+  private async activatePaidAdhesion(
+    current: BackofficeAdhesionWithRelations,
+    payment: BackofficeAdhesionPayment,
+    paidAt: Date
+  ): Promise<BackofficeAdhesionWithRelations> {
+    const paid =
+      current.status === "paid" ? current : await this.repo.updateStatus(current.id, "paid", { paidAt })
+    const withPayer = await this.applyPayerToUnprovisionedAdhesion(paid, payment)
+    // Idempotente: com a conta já criada só garante a assinatura; a falha propaga para o
+    // webhook/cron tentar de novo (a linha do pagamento só conclui depois do efeito).
+    await this.ensureAccountForPaidAdhesion(withPayer)
+    return withPayer
+  }
+
+  /**
+   * Pagamento de parcelas vencidas do ledger: quita só as parcelas cobradas, gravando quem cobrou
+   * (`{ provider, externalId }`). Parcela já quitada por outro meio no intervalo manda o pagamento
+   * para revisão manual (o dinheiro entrou duas vezes). A adesão fecha quando todas estão pagas.
+   */
+  private async settleLedgerInstallments(
+    current: BackofficeAdhesionWithRelations,
+    payment: BackofficeAdhesionPayment,
+    input: BackofficeAdhesionProviderPaymentInput
+  ): Promise<BackofficeAdhesionWithRelations | null> {
+    const targets = new Set(payment.ledgerInstallmentIndexes)
+    const paidAt = input.paidAt.toISOString()
+    const updated = await this.repo.mutateInstallmentLedger(current.id, (raw) =>
+      readInstallmentLedger(raw).map((entry) =>
+        targets.has(entry.index) && entry.status === "pending" && entry.externalId === null
+          ? {
+              ...entry,
+              status: "paid" as const,
+              paymentSource: "PROVIDER" as const,
+              provider: payment.provider as PaymentProviderKey,
+              externalId: input.providerPaymentId,
+              paidAt,
+            }
+          : entry
+      )
+    )
+    const ledger = readInstallmentLedger(updated.installmentLedger)
+    const settledHere = ledger.filter(
+      (entry) => targets.has(entry.index) && entry.externalId === input.providerPaymentId
+    )
+    if (settledHere.length !== targets.size) {
+      await this.sendPaymentToManualReview(updated, payment, "installment_already_settled")
+      return null
+    }
+    if (updated.status === "paid" || !ledger.every((entry) => entry.status === "paid")) return updated
+    const paidAdhesion = await this.repo.updateStatus(updated.id, "paid", { paidAt: input.paidAt })
+    await this.ensureAccountForPaidAdhesion(paidAdhesion)
+    return paidAdhesion
   }
 
   /** Motivo pelo qual o pagamento confirmado NÃO pode ativar a conta sozinho; null = pode. */
@@ -2415,12 +2211,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
 
     const ledger = readInstallmentLedger(adhesion.installmentLedger)
-    const installmentIndexFromLedger = ledger.findIndex(
-      (entry) => entry.asaasPaymentId === payment.id
-    )
     const installmentIndex =
-      parsedRef?.installmentIndex ??
-      (installmentIndexFromLedger >= 0 ? installmentIndexFromLedger : null)
+      parsedRef?.installmentIndex ?? ledger.find((entry) => entry.externalId === payment.id)?.index ?? null
 
     if (installmentIndex != null && ledger.length > 0) {
       return this.processInstallmentPaymentWebhook({
@@ -2494,6 +2286,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       return { processed: true, adhesionId: adhesion.id }
     }
 
+    // Cobrança principal já encerrada pelo corte/checkout interno: o eco do encerramento é ignorado.
+    if (adhesion.asaasPaymentId !== payment.id) {
+      return { processed: true, adhesionId: adhesion.id }
+    }
+
     if (isOverdue) {
       await this.repo.updateStatus(adhesion.id, "overdue", { overdueAt: new Date() })
       return { processed: true, adhesionId: adhesion.id }
@@ -2547,6 +2344,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     if (!isPaid && entryPreview.paymentSource === "EXTERNAL" && entryPreview.status === "paid") {
       return { processed: true, adhesionId: adhesion.id }
     }
+    // Cobrança já desligada da parcela (corte no vencimento ou troca pelo checkout interno): o
+    // cancelamento/atraso dela é eco do próprio encerramento e não reabre nem cancela a adesão.
+    if (!isPaid && entryPreview.externalId !== paymentId) {
+      return { processed: true, adhesionId: adhesion.id }
+    }
 
     const updated = await this.repo.mutateInstallmentLedger(adhesion.id, (raw) => {
       const ledger = readInstallmentLedger(raw)
@@ -2562,23 +2364,16 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
           return {
             ...item,
             status: "paid" as const,
-            paymentSource: "ASAAS" as const,
-            asaasPaymentId: paymentId,
+            paymentSource: "PROVIDER" as const,
+            provider: item.provider ?? LEGACY_LEDGER_CHARGE_PROVIDER,
+            externalId: paymentId,
             paidAt,
           }
         }
         if (isCanceled) {
-          return {
-            ...item,
-            status: "pending" as const,
-            asaasPaymentId: item.asaasPaymentId === paymentId ? null : item.asaasPaymentId,
-            paidAt: null,
-          }
+          return { ...item, status: "pending" as const, provider: null, externalId: null, paidAt: null }
         }
-        return {
-          ...item,
-          asaasPaymentId: paymentId,
-        }
+        return item
       })
     })
 
@@ -2650,7 +2445,7 @@ amountCents:
     const adhesion = await this.repo.findById(input.adhesionId)
     const entry = adhesion
       ? readInstallmentLedger(adhesion.installmentLedger).find(
-          (item) => item.asaasPaymentId === input.asaasPaymentId
+          (item) => item.externalId === input.asaasPaymentId
         )
       : undefined
     if (!adhesion || !entry) return { ok: false, error: "Parcela da adesão não encontrada" }
@@ -2802,232 +2597,6 @@ amountCents:
       additionalTeams: input.additionalTeams ?? [],
       externalInstallmentIndexes: input.externalInstallmentIndexes ?? [],
     }
-  }
-
-  private normalizeCheckoutInput(
-    input: BackofficeAdhesionCheckoutInput,
-    cycle: BackofficeAdhesionBillingCycle,
-    maxCardInstallments: number
-  ): BackofficeAdhesionCheckoutInput {
-    const fullName = normalizeText(input.fullName)
-    const email = normalizeText(input.email)?.toLowerCase()
-    const phone = normalizeDigits(input.phone, 11)
-    const cpfCnpj = normalizeDigits(input.cpfCnpj, 14)
-    const postalCode = normalizeDigits(input.postalCode, 8)
-    const address = normalizeText(input.address)
-    const addressNumber = normalizeText(input.addressNumber)
-    const neighborhood = normalizeText(input.neighborhood)
-    const city = normalizeText(input.city)
-    const state = normalizeText(input.state)?.toUpperCase()
-
-    if (!fullName || fullName.length < 2) throw new Error("Nome completo inválido")
-    if (!email || !isValidEmail(email)) throw new Error("E-mail inválido")
-    if (!/^\d{10,11}$/.test(phone)) throw new Error("Telefone inválido")
-    if (!/^\d{11}$|^\d{14}$/.test(cpfCnpj)) throw new Error("CPF/CNPJ inválido")
-    if (!/^\d{8}$/.test(postalCode)) throw new Error("CEP inválido")
-    if (!address || !addressNumber || !neighborhood || !city || !state || state.length !== 2) {
-      throw new Error("Endereço incompleto")
-    }
-
-    if (input.billingType === "CREDIT_CARD" && !input.creditCard) {
-      throw new Error("Dados do cartão são obrigatórios")
-    }
-
-    const maxInstallments = Math.max(1, Math.trunc(maxCardInstallments || 1))
-    const installments = Math.min(
-      Math.max(1, Math.trunc(input.installments || maxInstallments)),
-      maxInstallments
-    )
-
-    return {
-      ...input,
-      fullName,
-      email,
-      phone,
-      cpfCnpj,
-      postalCode,
-      address,
-      addressNumber,
-      neighborhood,
-      city,
-      state,
-      complement: normalizeText(input.complement),
-      installments,
-    }
-  }
-
-  /**
-   * E5 de [[10 — Fundações Multi-conta — Backend]] (DA5/M4.8): criação de
-   * customer via AsaasCustomerGateway — nunca POST /customers direto. Estes
-   * dois caminhos criam o customer ANTES de existir um Profile (checkout de
-   * adesão pré-conversão), por isso usam `adhesionId` em vez de `profileId`
-   * — o gateway resolve o mesmo `externalReference` que já era montado à
-   * mão aqui (`backoffice-adhesion-<id>`), e agora também fixa
-   * `notificationDisabled: true`, que faltava nos dois (§4 da auditoria).
-   */
-  private async ensureAsaasCustomer(
-    adhesion: BackofficeAdhesionWithRelations,
-    input: BackofficeAdhesionCheckoutInput
-  ): Promise<string> {
-    if (adhesion.asaasCustomerId) {
-      return adhesion.asaasCustomerId
-    }
-
-    const customer = await asaasCustomerGateway.createCustomer({
-      adhesionId: adhesion.id,
-      name: input.fullName,
-      email: input.email,
-      cpfCnpj: input.cpfCnpj,
-      mobilePhone: input.phone,
-      postalCode: input.postalCode,
-      address: input.address,
-      addressNumber: input.addressNumber,
-      complement: input.complement ?? undefined,
-      province: input.neighborhood,
-    })
-
-    return customer.id
-  }
-
-  private async createExternalAsaasCustomer(input: {
-    adhesionId: string
-    fullName: string
-    email: string
-    cpfCnpj: string
-    phone: string
-  }): Promise<string> {
-    const customer = await asaasCustomerGateway.createCustomer({
-      adhesionId: input.adhesionId,
-      name: input.fullName,
-      email: input.email,
-      cpfCnpj: input.cpfCnpj,
-      mobilePhone: input.phone,
-      observations: "Cliente criado via adesão com pagamento externo (sem fatura Asaas).",
-    })
-
-    return customer.id
-  }
-
-  private async createAsaasPayment(
-    adhesion: BackofficeAdhesionWithRelations,
-    customerId: string,
-    input: BackofficeAdhesionCheckoutInput,
-    chargeAmount: number,
-    options?: { singleCharge?: boolean }
-  ): Promise<{
-    paymentId: string
-    installmentId: string | null
-    paymentDueDate: Date | null
-    invoiceUrl: string | null
-    bankSlipUrl: string | null
-    pix?: { encodedImage: string; payload: string; expirationDate: string | null }
-    boleto?: {
-      bankSlipUrl: string | null
-      identificationField: string
-      barCode: string
-      dueDate: string | null
-    }
-  }> {
-    const ownerTz = DEFAULT_TZ
-    const dueDate = formatIntimezone(new Date(), "yyyy-MM-dd", ownerTz)
-    const payload: Record<string, unknown> = {
-      customer: customerId,
-      billingType: input.billingType,
-      value: chargeAmount,
-      dueDate,
-      description: `Corretor Studio - Nova adesão ${BACKOFFICE_ADHESION_CYCLE_LABELS[adhesion.cycle]}`,
-      externalReference: `backoffice-adhesion-${adhesion.id}`,
-    }
-
-    if (input.billingType === "CREDIT_CARD" && input.creditCard) {
-      payload.creditCard = input.creditCard
-      payload.creditCardHolderInfo = {
-        name: input.fullName,
-        email: input.email,
-        cpfCnpj: input.cpfCnpj,
-        postalCode: input.postalCode,
-        addressNumber: input.addressNumber,
-        addressComplement: input.complement ?? null,
-        phone: input.phone,
-        mobilePhone: input.phone,
-      }
-      payload.remoteIp = input.remoteIp
-      if (!options?.singleCharge && (input.installments ?? 1) > 1) {
-        payload.installmentCount = input.installments
-        payload.installmentValue = roundCurrency(chargeAmount / Math.max(input.installments ?? 1, 1))
-      }
-    }
-
-    // C33: a adesão pode já pertencer à conta legacy (pré-migration) — a
-    // cobrança nasce na mesma conta da adesão, nunca sempre na primary.
-    const asaasClient = createAsaasClient(adhesion.asaasAccount)
-    const payment = await asaasClient.request(asaasClient.endpoints.payments, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    })
-
-    const result = {
-      paymentId: String(payment.id),
-      installmentId: payment.installment ? String(payment.installment) : null,
-      paymentDueDate: payment.dueDate ? new Date(`${payment.dueDate}T00:00:00`) : null,
-      invoiceUrl: (payment.invoiceUrl as string | undefined) ?? null,
-      bankSlipUrl: (payment.bankSlipUrl as string | undefined) ?? null,
-      pix: undefined as
-        | { encodedImage: string; payload: string; expirationDate: string | null }
-        | undefined,
-      boleto: undefined as
-        | {
-            bankSlipUrl: string | null
-            identificationField: string
-            barCode: string
-            dueDate: string | null
-          }
-        | undefined,
-    }
-
-    if (input.billingType === "PIX") {
-      const pix = await asaasClient.request(asaasClient.endpoints.pixQrCode(result.paymentId), {
-        method: "GET",
-      })
-      result.pix = {
-        encodedImage: String(pix.encodedImage ?? ""),
-        payload: String(pix.payload ?? ""),
-        expirationDate: pix.expirationDate ? String(pix.expirationDate) : null,
-      }
-    }
-
-    return result
-  }
-
-  private async syncPaymentStatusFromAsaas(
-    adhesion: BackofficeAdhesionWithRelations
-  ): Promise<BackofficeAdhesionWithRelations> {
-    if (!adhesion.asaasPaymentId) {
-      return adhesion
-    }
-
-    // C33: a cobrança pertence à conta gravada na própria adesão, não
-    // sempre à primary — sync de uma adesão legacy contra a conta errada
-    // retorna 404 ou lê o pagamento de outra conta.
-    const asaasClient = createAsaasClient(adhesion.asaasAccount)
-    const payment = (await asaasClient.request(
-      `${asaasClient.endpoints.payments}/${adhesion.asaasPaymentId}`,
-      { method: "GET" }
-    )) as BackofficeAdhesionPaymentWebhookInput
-
-    const status = payment.status?.toUpperCase() ?? ""
-    if (status === "PENDING") {
-      return adhesion
-    }
-
-    await this.processPaymentWebhook(mapSyncedPaymentEvent(payment), payment, adhesion.asaasAccount)
-
-    const updated = await this.repo.findById(adhesion.id)
-    if (!updated) {
-      throw new Error("Adesão não encontrada após sincronização")
-    }
-
-    return updated
   }
 
   private resolvePaymentDate(payment: BackofficeAdhesionPaymentWebhookInput): Date | null {
@@ -3466,14 +3035,7 @@ amountCents:
 
   private async persistInstallmentLedger(
     adhesionId: string,
-    ledger: Array<{
-      index: number
-      amount: number
-      paymentSource: "EXTERNAL" | "ASAAS"
-      status: "paid" | "pending"
-      asaasPaymentId: string | null
-      paidAt: string | null
-    }>,
+    ledger: AdhesionInstallmentLedgerEntry[],
     extras?: {
       email?: string
       cpfCnpj?: string | null
@@ -3492,232 +3054,163 @@ amountCents:
     })
   }
 
-  private collectLedgerAsaasPaymentIds(ledger: AdhesionInstallmentLedgerEntry[]): string[] {
-    const ids = new Set<string>()
-    for (const entry of ledger) {
-      if (entry.asaasPaymentId) ids.add(entry.asaasPaymentId)
+  /** Cobranças emitidas e ainda vivas na adesão: a principal (checkout antigo) e as das parcelas. */
+  private collectLiveCharges(adhesion: BackofficeAdhesionWithRelations): LiveCharge[] {
+    const charges: LiveCharge[] = readInstallmentLedger(adhesion.installmentLedger).flatMap((entry) =>
+      entry.status === "pending" && entry.provider && entry.externalId
+        ? [{ provider: entry.provider, externalId: entry.externalId }]
+        : []
+    )
+    if (adhesion.asaasPaymentId && adhesion.status !== "paid") {
+      charges.push({ provider: LEGACY_LEDGER_CHARGE_PROVIDER, externalId: adhesion.asaasPaymentId })
     }
-    return [...ids]
+    return charges.filter(
+      (charge, position) => charges.findIndex((other) => other.externalId === charge.externalId) === position
+    )
   }
 
-  // E5 (C21) + E8/DA5/C31: o DELETE não engole erro nenhum. Um 404 só é
-  // aceitável quando a própria conta confirma que a cobrança existe ali e já
-  // está removida (`deleted: true`). 404 sem essa confirmação significa "a
-  // cobrança não está nesta conta" — no mundo multi-conta ela provavelmente
-  // vive na outra conta e segue PENDING/pagável, que é exatamente a dupla
-  // cobrança que o DA5 manda bloquear e encaminhar ao painel Asaas.
-  private async cancelAsaasPayments(paymentIds: string[], account: AsaasAccountId): Promise<void> {
-    // C33: cancela na conta em que as cobranças foram criadas.
-    const asaasClient = createAsaasClient(account)
-    const failures: string[] = []
-
-    for (const paymentId of [...new Set(paymentIds)]) {
-      const failure = await this.cancelSingleAsaasPayment(asaasClient, paymentId, account)
-      if (failure) {
-        failures.push(failure)
-      }
-    }
-
-    if (failures.length > 0) {
-      throw new AsaasPaymentCancellationError(
-        `Falha ao cancelar ${failures.length} cobrança(s) Asaas (conta ${account}): ` +
-          failures.join(" | ")
+  private async cancelMainChargeOrThrow(adhesion: BackofficeAdhesionWithRelations, externalId: string) {
+    let outcome: string
+    try {
+      outcome = (await this.cancelLiveCharge(adhesion, { provider: LEGACY_LEDGER_CHARGE_PROVIDER, externalId }))
+        .outcome
+    } catch (error) {
+      throw new ChargeCancellationError(
+        `Falha ao encerrar a cobrança ${externalId} da adesão ${adhesion.id} (conta ${adhesion.asaasAccount}): ` +
+          (error instanceof Error ? error.message : "erro")
       )
     }
+    if (outcome === "ALREADY_PAID") throw new Error(ALREADY_PAID_CHARGE_MESSAGE)
   }
 
-  /** `null` quando o cancelamento foi confirmado; a descrição da falha caso contrário. */
-  private async cancelSingleAsaasPayment(
-    asaasClient: AsaasClient,
-    paymentId: string,
-    account: AsaasAccountId
-  ): Promise<string | null> {
-    try {
-      await asaasClient.request(`${asaasClient.endpoints.payments}/${paymentId}`, {
-        method: "DELETE",
-      })
-      return null
-    } catch (error) {
-      const statusCode = (error as { statusCode?: number } | null)?.statusCode
-      if (statusCode !== 404) {
-        console.error("[BackofficeAdhesionService][cancelAsaasPayments]", {
-          paymentId,
-          account,
-          error,
-        })
-        return `${paymentId}: ${(error as Error | null)?.message ?? "erro desconhecido"}`
-      }
-      return this.describeUnconfirmedAsaasCancellation(asaasClient, paymentId, account)
-    }
+  /** Encerra a cobrança pelo adapter de quem a emitiu, na conta gravada com a adesão. */
+  private cancelLiveCharge(adhesion: BackofficeAdhesionWithRelations, charge: LiveCharge) {
+    return this.resolveChargeCancellation({
+      provider: charge.provider,
+      externalAccountContext: adhesion.asaasAccount,
+    }).closeIssuedCharge({ externalId: charge.externalId })
+  }
+
+  /** Parcelas pendentes cujas cobranças foram encerradas voltam a ser cobráveis pelo provider ativo. */
+  private releaseLedgerCharges(
+    ledger: AdhesionInstallmentLedgerEntry[],
+    released: Set<string>
+  ): AdhesionInstallmentLedgerEntry[] {
+    return ledger.map((entry) =>
+      entry.status === "pending" && entry.externalId && released.has(entry.externalId)
+        ? { ...entry, provider: null, externalId: null, paidAt: null }
+        : entry
+    )
   }
 
   /**
-   * Discrimina os dois 404 possíveis no DELETE (DA5/C31):
-   * - a cobrança existe nesta conta e já está removida → cancelamento legítimo
-   *   já efetivado (retry de um cancelamento parcial), segue sem falhar;
-   * - a cobrança não existe nesta conta (ou ainda está viva) → o cancelamento
-   *   NÃO aconteceu, a cobrança pode seguir pagável na outra conta e recriar
-   *   aqui é dupla cobrança. Bloqueia com mensagem operacional.
+   * O cliente escolheu pagar pelo checkout interno: as cobranças anteriores da adesão são encerradas
+   * antes da nova. Nada é reemitido se o encerramento não confirmar ou se a anterior já foi paga.
    */
-  private async describeUnconfirmedAsaasCancellation(
-    asaasClient: AsaasClient,
-    paymentId: string,
-    account: AsaasAccountId
-  ): Promise<string | null> {
-    const payment = await this.findAsaasPaymentOrNull(asaasClient, paymentId)
-
-    if (payment?.deleted === true) {
-      console.info(
-        "[BackofficeAdhesionService][cancelAsaasPayments] cobrança já removida na mesma conta (404 confirmado)",
-        { paymentId, account }
-      )
-      return null
-    }
-
-    console.error(
-      "[BackofficeAdhesionService][cancelAsaasPayments] 404 sem cancelamento confirmado (DA5/C31)",
-      {
-        paymentId,
-        account,
-        existeNaConta: payment !== null,
-        status: payment?.status ?? null,
-      }
-    )
-
-    return (
-      `${paymentId}: DELETE retornou 404 e a conta "${account}" não confirma a remoção — ` +
-      "o cancelamento NÃO aconteceu. A cobrança pode estar viva na outra conta Asaas e seguir pagável " +
-      "(risco de dupla cobrança). Cancele manualmente no painel Asaas da conta correta, registre a " +
-      "exceção operacional no ledger de migração e só então repita a operação."
-    )
-  }
-
-  private async findAsaasPaymentOrNull(
-    asaasClient: AsaasClient,
-    paymentId: string
-  ): Promise<{ deleted?: boolean; status?: string } | null> {
-    try {
-      // O 404 aqui é um resultado esperado da sonda, não um ponteiro morto —
-      // sem o opt-out ele dobraria a contagem do alerta `asaas-legacy-404` de
-      // E7/X3 (o DELETE que originou a sonda já alertou).
-      return await asaasClient.request(`${asaasClient.endpoints.payments}/${paymentId}`, {
-        suppressLegacy404Alert: true,
-      })
-    } catch {
-      // 404 (não existe nesta conta) ou indisponibilidade: em ambos os casos a
-      // remoção não pôde ser confirmada, e não confirmar é bloquear.
-      return null
-    }
-  }
-
-  private resetPendingLedgerPaymentIds(
-    ledger: AdhesionInstallmentLedgerEntry[]
-  ): AdhesionInstallmentLedgerEntry[] {
-    return ledger.map((entry) =>
-      entry.status === "paid"
-        ? entry
-        : { ...entry, asaasPaymentId: null, paidAt: null }
-    )
-  }
-
   private async cancelExistingCheckoutPayments(
     adhesion: BackofficeAdhesionWithRelations
   ): Promise<BackofficeAdhesionWithRelations> {
+    const charges = this.collectLiveCharges(adhesion)
+    const failures: string[] = []
+    for (const charge of charges) {
+      try {
+        const result = await this.cancelLiveCharge(adhesion, charge)
+        if (result.outcome === "ALREADY_PAID") throw new Error(ALREADY_PAID_CHARGE_MESSAGE)
+      } catch (error) {
+        if (error instanceof Error && error.message === ALREADY_PAID_CHARGE_MESSAGE) throw error
+        failures.push(`${charge.provider}:${charge.externalId}: ${error instanceof Error ? error.message : "erro"}`)
+      }
+    }
+    if (failures.length > 0) {
+      throw new ChargeCancellationError(
+        `Falha ao encerrar ${failures.length} cobrança(s) da adesão ${adhesion.id} ` +
+          `(conta ${adhesion.asaasAccount}): ${failures.join(" | ")}`
+      )
+    }
+
     const ledger = readInstallmentLedger(adhesion.installmentLedger)
-    const paymentIds = this.collectLedgerAsaasPaymentIds(ledger)
-    if (adhesion.asaasPaymentId) {
-      paymentIds.push(adhesion.asaasPaymentId)
+    const releasedLedger = this.releaseLedgerCharges(
+      ledger,
+      new Set(charges.map((charge) => charge.externalId))
+    )
+    if (JSON.stringify(releasedLedger) !== JSON.stringify(ledger)) {
+      await this.repo.update(adhesion.id, { installmentLedger: releasedLedger })
     }
-
-    if (paymentIds.length > 0) {
-      await this.cancelAsaasPayments(paymentIds, adhesion.asaasAccount)
-    }
-
-    const resetLedger = this.resetPendingLedgerPaymentIds(ledger)
-    const ledgerChanged = JSON.stringify(resetLedger) !== JSON.stringify(ledger)
     const hadMainPayment =
-      Boolean(adhesion.asaasPaymentId) ||
-      Boolean(adhesion.pixPayload) ||
-      Boolean(adhesion.invoiceUrl)
-
-    if (hadMainPayment) {
-      await this.repo.update(adhesion.id, { installmentLedger: resetLedger })
-      return this.repo.clearPaymentArtifacts(adhesion.id)
-    }
-
-    if (ledgerChanged) {
-      return this.repo.update(adhesion.id, { installmentLedger: resetLedger })
-    }
-
-    return adhesion
+      Boolean(adhesion.asaasPaymentId) || Boolean(adhesion.pixPayload) || Boolean(adhesion.invoiceUrl)
+    if (hadMainPayment) return this.repo.clearPaymentArtifacts(adhesion.id)
+    return (await this.repo.findById(adhesion.id)) ?? adhesion
   }
 
-  private async chargePendingInstallments(input: {
-    adhesion: BackofficeAdhesionWithRelations
-    customerId: string
-    email: string
-    billingType: "PIX" | "CREDIT_CARD"
-    ledger: Array<{
-      index: number
-      amount: number
-      paymentSource: "EXTERNAL" | "ASAAS"
-      status: "paid" | "pending"
-      asaasPaymentId: string | null
-      paidAt: string | null
-    }>
-    pending: Array<{
-      index: number
-      amount: number
-      paymentSource: "EXTERNAL" | "ASAAS"
-      status: "paid" | "pending"
-      asaasPaymentId: string | null
-      paidAt: string | null
-    }>
-  }): Promise<typeof input.ledger> {
-    const next = [...input.ledger]
-    const scheduleBaseDate = input.adhesion.createdAt
-    const createdPaymentIds: string[] = []
-    // C33: as parcelas nascem na conta da própria adesão.
-    const asaasClient = createAsaasClient(input.adhesion.asaasAccount)
-    try {
-      for (const entry of input.pending) {
-        const dueDate = resolveAdhesionInstallmentDueDate(scheduleBaseDate, entry.index)
-        const payment = await asaasClient.request(asaasClient.endpoints.payments, {
-          method: "POST",
-          body: JSON.stringify({
-            customer: input.customerId,
-            billingType: input.billingType,
-            value: entry.amount,
-            dueDate,
-            description: `Corretor Studio - Parcela ${entry.index + 1} adesão ${BACKOFFICE_ADHESION_CYCLE_LABELS[input.adhesion.cycle]}`,
-            externalReference: `backoffice-adhesion-${input.adhesion.id}-installment-${entry.index}`,
-          }),
+  /**
+   * Corte no vencimento (decisões 26–28): cobrança emitida por outro provider segue liquidável até
+   * vencer; no vencimento é cancelada pelo adapter de origem e a parcela passa a ser cobrada pelo
+   * provider ativo no checkout interno. Cobrança já paga nunca é cancelada nem reemitida.
+   */
+  async cutoverDueLedgerCharges(
+    adhesionId: string,
+    now: Date = this.now()
+  ): Promise<{ canceled: number; failed: number }> {
+    const adhesion = await this.repo.findById(adhesionId)
+    if (!adhesion) return { canceled: 0, failed: 0 }
+    return this.cutoverDueCharges(adhesion, now)
+  }
+
+  private async cutoverDueCharges(
+    adhesion: BackofficeAdhesionWithRelations,
+    now: Date
+  ): Promise<{ canceled: number; failed: number }> {
+    const released = new Set<string>()
+    let failed = 0
+    for (const entry of findDueLedgerCharges(adhesion.installmentLedger, adhesion.createdAt, now)) {
+      if (!entry.provider || !entry.externalId) continue
+      try {
+        const result = await this.cancelLiveCharge(adhesion, { provider: entry.provider, externalId: entry.externalId })
+        if (result.outcome === "CANCELED") released.add(entry.externalId)
+      } catch (error) {
+        failed += 1
+        console.error("[BackofficeAdhesionService][cutoverDueCharges] cancelamento não confirmado", {
+          adhesionId: adhesion.id,
+          installmentIndex: entry.index,
+          provider: entry.provider,
+          error: error instanceof Error ? error.message : "erro",
         })
-        const paymentId = payment?.id ? String(payment.id) : null
-        if (!paymentId) {
-          throw new Error(`Falha ao criar cobrança Asaas da parcela ${entry.index + 1}`)
-        }
-        createdPaymentIds.push(paymentId)
-        next[entry.index] = {
-          ...next[entry.index],
-          asaasPaymentId: paymentId,
-        }
       }
-      return next
+    }
+    if (released.size > 0) {
+      await this.repo.mutateInstallmentLedger(adhesion.id, (raw) =>
+        this.releaseLedgerCharges(readInstallmentLedger(raw), released)
+      )
+    }
+    const mainCanceled = await this.cutoverDueMainCharge(adhesion, now)
+    if (mainCanceled === null) failed += 1
+    return { canceled: released.size + (mainCanceled ? 1 : 0), failed }
+  }
+
+  /** Cobrança principal do checkout antigo vencida e não paga: mesmo corte das parcelas. null = falhou. */
+  private async cutoverDueMainCharge(
+    adhesion: BackofficeAdhesionWithRelations,
+    now: Date
+  ): Promise<boolean | null> {
+    const dueDate = adhesion.paymentDueDate
+    if (!adhesion.asaasPaymentId || adhesion.status === "paid" || !dueDate) return false
+    if (formatIntimezone(dueDate, "yyyy-MM-dd", DEFAULT_TZ) > formatIntimezone(now, "yyyy-MM-dd", DEFAULT_TZ)) {
+      return false
+    }
+    try {
+      const result = await this.cancelLiveCharge(adhesion, {
+        provider: LEGACY_LEDGER_CHARGE_PROVIDER,
+        externalId: adhesion.asaasPaymentId,
+      })
+      if (result.outcome !== "CANCELED") return false
+      await this.repo.clearPaymentArtifacts(adhesion.id)
+      return true
     } catch (error) {
-      for (const paymentId of createdPaymentIds) {
-        try {
-          await asaasClient.request(`${asaasClient.endpoints.payments}/${paymentId}`, {
-            method: "DELETE",
-          })
-        } catch (rollbackErr) {
-          console.error(
-            "[BackofficeAdhesionService][chargePendingInstallments][rollback]",
-            { paymentId, rollbackErr }
-          )
-        }
-      }
-      throw error
+      console.error("[BackofficeAdhesionService][cutoverDueMainCharge] cancelamento não confirmado", {
+        adhesionId: adhesion.id,
+        error: error instanceof Error ? error.message : "erro",
+      })
+      return null
     }
   }
 

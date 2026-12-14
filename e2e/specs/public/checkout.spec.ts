@@ -60,7 +60,7 @@ const ADHESION_DETAILS = {
   remainingBalance: 0,
   chargeAmount: 0,
   availableBillingTypes: ["PIX"],
-  pixProvider: "ABACATE_PAY",
+  installmentCharge: null,
   extrasTotalAmount: 0,
   isSelfCheckout: true,
   companyName: "Corretora Exemplo Ltda",
