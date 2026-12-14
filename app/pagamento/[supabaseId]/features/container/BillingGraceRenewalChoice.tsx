@@ -120,7 +120,7 @@ function ChargeGroup({ icon, title, total, children }: {
   );
 }
 
-const ROLE_LABEL: Record<string, string> = { manager: "Manager", operator: "Operador" };
+const ROLE_LABEL: Record<string, string> = { manager: "Manager", backoffice: "Backoffice", operator: "Operador" };
 
 export type AddedRenewalTeamDraft = {
   key: string

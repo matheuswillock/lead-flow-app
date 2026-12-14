@@ -1,11 +1,13 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BillingGracePayment, Prisma } from "@prisma/client"
 import {
+  isAnnualRenewalCycle,
   resolveActiveTeamAfterRevoke,
   resolveRenewedPeriod,
   type RenewalAddedUserInput,
   type RenewalBilledUser,
 } from "@/app/api/shared/billing/renewalQuote"
+import { isSupportBillingUser } from "@/app/api/shared/billing/supportUsers"
 import type {
   CreateBillingGracePaymentInput,
   IBillingGracePaymentRepository,
@@ -35,6 +37,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         hasMonthlyPixOffer: true,
         subscriptionCycle: true,
         subscriptionNextDueDate: true,
+        subscription: { select: { id: true, subscriptionCycle: true, subscriptionNextDueDate: true } },
         userTypeAssignment: { select: { userType: { select: { slug: true } } } },
         teamsOwned: {
           where: { deletedAt: null },
@@ -44,47 +47,69 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       },
     })
     if (!profile || !profile.isMaster) return null
-    // Member PRO marca o ilimitado como benefício do pacote de 100 dias, que não é mais vendido:
-    // na renovação esse ilimitado não segue. O concedido pelo time interno segue.
+    const currentCycle = profile.subscription?.subscriptionCycle ?? profile.subscriptionCycle
+    const currentDueDate = profile.subscriptionNextDueDate ?? profile.subscription?.subscriptionNextDueDate ?? null
+    // Member PRO e plano anual marcam ilimitado no perfil pelo pacote/ciclo:
+    // na renovação para outro prazo esse ilimitado não segue. O concedido pelo time interno segue.
     const isMemberPro = profile.userTypeAssignment?.userType.slug === "member_pro"
+    const isAnnualCycle = isAnnualRenewalCycle(currentCycle)
     const extraUsers = await this.findAccountExtraUsers(profile.id)
-    // profiles.subscriptionId é o id do provedor (texto); a FK de billing_grace_payments é a linha da assinatura.
-    const subscription = await prisma.profileSubscription.findUnique({
-      where: { profileId: profile.id },
-      select: { id: true },
-    })
     return {
       accountId: profile.id,
       teamId: profile.activeTeamId,
-      subscriptionId: subscription?.id ?? null,
+      // profiles.subscriptionId é o id do provedor (texto); a FK de billing_grace_payments é a linha da assinatura.
+      subscriptionId: profile.subscription?.id ?? null,
       name: profile.fullName ?? profile.email,
       email: profile.email,
       taxId: profile.cpfCnpj ?? "",
       cellphone: profile.phone ?? "",
       hasUnlimitedUsers: profile.hasUnlimitedUsers,
-      hasManualUnlimitedUsers: profile.hasUnlimitedUsers && !isMemberPro,
+      hasManualUnlimitedUsers: profile.hasUnlimitedUsers && !isMemberPro && !isAnnualCycle,
       hasPermanentSubscription: profile.hasPermanentSubscription,
       hasMonthlyPixOffer: profile.hasMonthlyPixOffer,
-      currentCycle: profile.subscriptionCycle,
-      currentDueDate: profile.subscriptionNextDueDate,
+      currentCycle,
+      currentDueDate,
       teams: profile.teamsOwned.map((team) => ({ id: team.id, name: team.name })),
       extraUsers,
     }
   }
 
   /**
-   * Usuários cobrados: membros distintos dos times do master, exceto ele, de qualquer papel
-   * (manager conta como usuário comum). Mesma regra do resumo de cobrança.
+   * Usuários cobrados: membros distintos dos times do master, exceto ele e contas de suporte,
+   * de qualquer papel (operator, manager ou backoffice do cliente).
    */
   private async findAccountExtraUsers(masterId: string): Promise<RenewalBilledUser[]> {
     const members = await prisma.teamMember.findMany({
-      where: { team: { masterId, deletedAt: null }, profileId: { not: masterId } },
-      select: { role: true, createdAt: true, profile: { select: { id: true, fullName: true, email: true } } },
+      where: {
+        team: { masterId, deletedAt: null },
+        profileId: { not: masterId },
+        profile: { deletedAt: null },
+      },
+      select: {
+        role: true,
+        createdAt: true,
+        profile: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            backofficeUser: { select: { id: true } },
+          },
+        },
+      },
       orderBy: { createdAt: "asc" },
     })
     const byProfile = new Map<string, RenewalBilledUser>()
     for (const member of members) {
       if (byProfile.has(member.profile.id)) continue
+      if (
+        isSupportBillingUser({
+          email: member.profile.email,
+          hasBackofficeUser: Boolean(member.profile.backofficeUser),
+        })
+      ) {
+        continue
+      }
       byProfile.set(member.profile.id, {
         id: member.profile.id,
         name: member.profile.fullName || member.profile.email,
@@ -184,17 +209,37 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         where: { id: payment.accountId },
         select: {
           subscriptionNextDueDate: true,
+          subscriptionCycle: true,
+          hasUnlimitedUsers: true,
           functions: true,
           activeTeamId: true,
+          subscription: { select: { subscriptionCycle: true, subscriptionNextDueDate: true } },
+          userTypeAssignment: { select: { userType: { select: { slug: true } } } },
         },
       })
-      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate: account?.subscriptionNextDueDate ?? null, now })
+      const currentCycle = account?.subscription?.subscriptionCycle ?? account?.subscriptionCycle ?? null
+      const currentDueDate = account?.subscriptionNextDueDate ?? account?.subscription?.subscriptionNextDueDate ?? null
+      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate, now })
+      const isMemberPro = account?.userTypeAssignment?.userType.slug === "member_pro"
+      const hadCycleOrPackageUnlimited = isMemberPro || isAnnualRenewalCycle(currentCycle)
+      const nextHasUnlimitedUsers =
+        renewal.cycle === "annual"
+          ? true
+          : renewal.cycle && account?.hasUnlimitedUsers && hadCycleOrPackageUnlimited
+            ? false
+            : undefined
       const data = {
         subscriptionStatus: "active" as const,
         subscriptionNextDueDate: renewal.nextDueDate,
         ...(renewal.cycle ? { subscriptionCycle: renewal.cycle } : {}),
       }
-      await transaction.profile.update({ where: { id: payment.accountId }, data })
+      await transaction.profile.update({
+        where: { id: payment.accountId },
+        data: {
+          ...data,
+          ...(nextHasUnlimitedUsers !== undefined ? { hasUnlimitedUsers: nextHasUnlimitedUsers } : {}),
+        },
+      })
       await transaction.profileSubscription.updateMany({ where: { profileId: payment.accountId }, data })
       if (payment.revokedTeamIds.length > 0) {
         await deactivateAccountTeams(transaction, payment.accountId, payment.revokedTeamIds, now)

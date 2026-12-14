@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
+import { join } from "node:path"
 import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 import { injectE2eAuthCookie } from "../../fixtures/auth"
+import { disconnectPrisma, getPrisma } from "../../support/db"
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids"
 import { runResponsiveChecks } from "../../support/responsive"
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
@@ -334,6 +336,180 @@ test.describe("acesso ao checkout de regularização", () => {
     if (process.env.CAPTURE_PRINTS === "1") {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.screenshot({ path: ".playwright-prints/checkout-lais-pix.png", fullPage: true })
+    }
+
+    await runResponsiveChecks(page)
+  })
+})
+
+const SUPPORT_EMAILS = [
+  "matheuswillock@gmail.com",
+  "bruno@onsidemarketing.com.br",
+  "dtaytson@gmail.com",
+  "bgeovanaa234@gmail.com",
+  "thuane@onsidemarketing.com.br",
+  "marketing@onsidemarketing.com.br",
+  "dudagora@gmail.com",
+] as const
+
+test.describe("cálculo de usuários adicionais e exclusão de suporte (DB real)", () => {
+  const createdProfileIds: string[] = []
+  let masterSupabaseId = ""
+  let masterEmail = ""
+
+  test.beforeAll(async () => {
+    const prisma = getPrisma()
+    masterSupabaseId = randomUUID()
+    masterEmail = `e2e.renewal.${randomUUID().slice(0, 8)}@corretora.com.br`
+
+    const crmProduct = await prisma.backofficeProduct.findFirstOrThrow({
+      where: { isActive: true, featureSlugs: { has: "crm" } },
+    })
+
+    const master = await prisma.profile.create({
+      data: {
+        email: masterEmail,
+        supabaseId: masterSupabaseId,
+        fullName: "Corretora Teste Renovação",
+        cpfCnpj: "52998224725",
+        phone: "11999998888",
+        isMaster: true,
+        hasUnlimitedUsers: true,
+        subscriptionCycle: "annual",
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: new Date(Date.now() - 5 * 86_400_000),
+      },
+    })
+    createdProfileIds.push(master.id)
+
+    const team = await prisma.team.create({
+      data: { name: "Time Matriz", masterId: master.id, isDefault: true },
+    })
+    await prisma.teamMember.create({ data: { teamId: team.id, profileId: master.id, role: "manager" } })
+    await prisma.profile.update({ where: { id: master.id }, data: { activeTeamId: team.id } })
+    await prisma.profileSubscription.create({
+      data: {
+        profileId: master.id,
+        productId: crmProduct.id,
+        subscriptionStatus: "past_due",
+        subscriptionCycle: "annual",
+        subscriptionNextDueDate: new Date(Date.now() - 5 * 86_400_000),
+      },
+    })
+
+    const ana = await prisma.profile.create({
+      data: {
+        email: `ana.${randomUUID().slice(0, 6)}@corretora.com.br`,
+        fullName: "Ana Operadora",
+        role: "operator",
+      },
+    })
+    const clara = await prisma.profile.create({
+      data: {
+        email: `clara.${randomUUID().slice(0, 6)}@corretora.com.br`,
+        fullName: "Clara Backoffice",
+        role: "backoffice",
+      },
+    })
+    createdProfileIds.push(ana.id, clara.id)
+    await prisma.teamMember.createMany({
+      data: [
+        { teamId: team.id, profileId: ana.id, role: "operator" },
+        { teamId: team.id, profileId: clara.id, role: "backoffice" },
+      ],
+    })
+
+    const boEmail = `joao.${randomUUID().slice(0, 6)}@corretorstudio.com.br`
+    const boProfile = await prisma.profile.create({
+      data: { email: boEmail, fullName: "Joao Suporte Interno", role: "backoffice" },
+    })
+    createdProfileIds.push(boProfile.id)
+    await prisma.backofficeUser.create({
+      data: { profileId: boProfile.id, email: boEmail, fullAccess: true, isActive: true },
+    })
+    await prisma.teamMember.create({ data: { teamId: team.id, profileId: boProfile.id, role: "manager" } })
+
+    for (const supportEmail of SUPPORT_EMAILS) {
+      const existing = await prisma.profile.findUnique({ where: { email: supportEmail } })
+      const supportProfile =
+        existing ??
+        (await prisma.profile.create({
+          data: { email: supportEmail, fullName: `Suporte ${supportEmail.split("@")[0]}`, role: "operator" },
+        }))
+      if (!existing) createdProfileIds.push(supportProfile.id)
+      await prisma.teamMember.create({ data: { teamId: team.id, profileId: supportProfile.id, role: "operator" } })
+    }
+  })
+
+  test.afterAll(async () => {
+    const prisma = getPrisma()
+    if (createdProfileIds.length > 0) {
+      await prisma.teamMember.deleteMany({
+        where: {
+          OR: [
+            { profileId: { in: createdProfileIds } },
+            { team: { masterId: { in: createdProfileIds } } },
+          ],
+        },
+      })
+      await prisma.backofficeUser.deleteMany({ where: { profileId: { in: createdProfileIds } } })
+      await prisma.profileSubscription.deleteMany({ where: { profileId: { in: createdProfileIds } } })
+      await prisma.team.deleteMany({ where: { masterId: { in: createdProfileIds } } })
+      await prisma.profile.deleteMany({ where: { id: { in: createdProfileIds } } })
+    }
+    await disconnectPrisma()
+  })
+
+  test("não exibe nem cobra usuários de suporte e mantém ciclo anual com usuários ilimitados", async ({ context, page }) => {
+    test.setTimeout(120_000)
+    await injectE2eAuthCookie(context, { supabaseId: masterSupabaseId, email: masterEmail })
+    await context.addInitScript(
+      ({ supabaseId, version }: { supabaseId: string; version: string }) => {
+        window.localStorage.setItem(`whats-new:seen:${version}:${supabaseId}`, "true")
+      },
+      { supabaseId: masterSupabaseId, version: WHATS_NEW_VERSION },
+    )
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    await page.goto(`/pagamento/${masterSupabaseId}`, { waitUntil: "domcontentloaded" })
+    await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible({ timeout: 30_000 })
+
+    // Na conta vinda do ciclo anual, seleciona Mensal para conferir usuários adicionais cobráveis
+    await page.getByRole("radio", { name: /Mensal/i }).click()
+    const renewalItems = page.getByRole("region", { name: "O que está sendo renovado" })
+    const orderSummary = page.getByRole("complementary", { name: "Resumo do pedido" })
+    await expect(renewalItems.getByText("Usuários adicionais (2)")).toBeVisible()
+    await expect(renewalItems.getByRole("checkbox", { name: /Ana Operadora/i })).toBeVisible()
+    await expect(renewalItems.getByRole("checkbox", { name: /Clara Backoffice/i })).toBeVisible()
+    await expect(orderSummary.getByText("Usuários adicionais (2)")).toBeVisible()
+
+    // Nenhum usuário de suporte (backoffice/corretorstudio ou lista explícita) aparece no checkout
+    await expect(renewalItems.getByText("Joao Suporte Interno")).toHaveCount(0)
+    await expect(renewalItems.getByText(/@corretorstudio\.com\.br/i)).toHaveCount(0)
+    for (const supportEmail of SUPPORT_EMAILS) {
+      await expect(renewalItems.getByText(supportEmail)).toHaveCount(0)
+    }
+
+    const screenshotDir = process.env.BILLING_GRACE_SCREENSHOT_DIR?.trim()
+    if (screenshotDir) {
+      await page.screenshot({ path: join(screenshotDir, "checkout-renovacao-mensal.png"), fullPage: true })
+    }
+
+    // Desmarcar 1 usuário adicional atualiza a contagem e o valor
+    await renewalItems.getByRole("checkbox", { name: /Ana Operadora/i }).uncheck()
+    await expect(renewalItems.getByText("Usuários adicionais (1)")).toBeVisible()
+    await expect(orderSummary.getByText("Usuários adicionais (1)")).toBeVisible()
+    if (screenshotDir) {
+      await page.screenshot({ path: join(screenshotDir, "checkout-renovacao-mensal-desmarcado.png"), fullPage: true })
+    }
+    await renewalItems.getByRole("checkbox", { name: /Ana Operadora/i }).check()
+
+    // Ciclo anual continua com usuários ilimitados
+    await page.getByRole("radio", { name: /Anual/i }).click()
+    await expect(renewalItems.getByText("Usuários ilimitados incluídos neste prazo, sem cobrança por usuário.")).toBeVisible()
+    await expect(orderSummary.getByText(/Usuários adicionais/i)).toHaveCount(0)
+    if (screenshotDir) {
+      await page.screenshot({ path: join(screenshotDir, "checkout-renovacao-anual.png"), fullPage: true })
     }
 
     await runResponsiveChecks(page)
