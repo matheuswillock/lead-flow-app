@@ -3,7 +3,7 @@ import { prisma } from "@/app/api/infra/data/prisma"
 import type { CatalogTable } from "@/lib/planSimulator/planSimulator"
 import { ACCENTED_CHARS, PLAIN_CHARS, toLikePattern } from "@/lib/planSimulator/providerSearch"
 
-type ProviderSearchRow = { id: number; nome: string; cidade: string | null; uf: string | null; bairro: string | null }
+export type ProviderSearchRow = { id: number; nome: string; cidade: string | null; uf: string | null; bairro: string | null }
 
 export type CatalogTableRecord = CatalogTable & {
   produto: string
@@ -140,6 +140,31 @@ export class PrismaPlanCatalogReadRepository {
       ORDER BY nome ASC
       LIMIT ${limit}
     `
+  }
+
+  /** Como `searchProviders`, mas só credenciados que aparecem como hospital em alguma rede. */
+  async searchHospitals(query: string, uf: string, limit: number) {
+    if (query.trim().length < 2) return []
+    return prisma.$queryRaw<ProviderSearchRow[]>`
+      SELECT p.id, p.nome, p.cidade, p.uf, p.bairro
+      FROM corretor_studio_health_plan_providers p
+      WHERE p.uf = ${uf}
+        AND lower(translate(p.nome, ${ACCENTED_CHARS}::text, ${PLAIN_CHARS}::text)) LIKE ${toLikePattern(query)}::text
+        AND EXISTS (
+          SELECT 1 FROM corretor_studio_health_plan_network_entries n
+          WHERE n."providerId" = p.id AND n.kind = 'HOSPITAL'
+        )
+      ORDER BY p.nome ASC
+      LIMIT ${limit}
+    `
+  }
+
+  /** Um credenciado pelo id, para gravar o hospital de referência escolhido. */
+  async findProvider(id: number): Promise<ProviderSearchRow | null> {
+    return prisma.healthPlanProvider.findUnique({
+      where: { id },
+      select: { id: true, nome: true, cidade: true, uf: true, bairro: true },
+    })
   }
 
   async tablesByChaves(chaves: string[]): Promise<CatalogTableRecord[]> {

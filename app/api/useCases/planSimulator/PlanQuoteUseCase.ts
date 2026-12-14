@@ -1,6 +1,6 @@
-import type { Prisma } from "@prisma/client"
+import type { PlanQuoteSource, Prisma } from "@prisma/client"
 import { Output } from "@/lib/output"
-import { buildShareSnapshot, newShareToken, quoteStateSchema, summarizeQuote, QUOTE_LIMITS, type QuoteState } from "@/lib/planSimulator/quote"
+import { buildShareSnapshot, newShareToken, quoteStateSchema, summarizeQuote, QUOTE_LIMITS, type QuoteState, type ShareDiagnosis } from "@/lib/planSimulator/quote"
 import { PrismaPlanQuoteRepository, type PlanQuoteScope } from "@/app/api/infra/data/repositories/planCatalog/PrismaPlanQuoteRepository"
 import { PrismaPlanCatalogReadRepository } from "@/app/api/infra/data/repositories/planCatalog/PrismaPlanCatalogReadRepository"
 import { PlanSimulatorUseCase } from "./PlanSimulatorUseCase"
@@ -32,6 +32,8 @@ type QuoteRow = {
   lead?: LeadSummary | null
   state: Prisma.JsonValue
   resumo: Prisma.JsonValue | null
+  /** Ausente em dublês de teste antigos: tratado como "simulator". */
+  source?: PlanQuoteSource
   createdAt: Date
   updatedAt: Date
 }
@@ -81,7 +83,10 @@ export class PlanQuoteUseCase {
     }
   }
 
-  async create(scope: PlanQuoteScope, input: { nome: string; state: unknown; leadId?: string | null }): Promise<Output> {
+  async create(
+    scope: PlanQuoteScope,
+    input: { nome: string; state: unknown; leadId?: string | null; source?: PlanQuoteSource },
+  ): Promise<Output> {
     try {
       const nome = input.nome.trim().slice(0, QUOTE_LIMITS.maxNome)
       if (!nome) return new Output(false, [], [PLAN_QUOTE_MESSAGES.NAME_REQUIRED], null)
@@ -98,6 +103,7 @@ export class PlanQuoteUseCase {
         state: state as unknown as Prisma.InputJsonValue,
         resumo: resumo as unknown as Prisma.InputJsonValue,
         ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+        ...(input.source ? { source: input.source } : {}),
       })
       if (input.leadId) {
         await this.recordLeadQuoteActivity({
@@ -188,7 +194,7 @@ export class PlanQuoteUseCase {
   }
 
   /** Cria um link do cliente com snapshot imutável dos planos escolhidos. */
-  async share(id: string, scope: PlanQuoteScope, now = new Date()): Promise<Output> {
+  async share(id: string, scope: PlanQuoteScope, now = new Date(), diagnosis?: ShareDiagnosis): Promise<Output> {
     try {
       const existing = await this.quotes.findOwned(id, scope)
       if (!existing) return new Output(false, [], [PLAN_QUOTE_MESSAGES.NOT_FOUND], null)
@@ -208,6 +214,7 @@ export class PlanQuoteUseCase {
         filters: state.filters,
         plans,
         now,
+        diagnosis,
       })
       const token = newShareToken()
       await this.quotes.createShare(id, token, payload as unknown as Prisma.InputJsonValue)
@@ -225,6 +232,28 @@ export class PlanQuoteUseCase {
       console.error("[PlanQuoteUseCase][share]", error)
       return new Output(false, [], [PLAN_QUOTE_MESSAGES.INTERNAL], null)
     }
+  }
+
+  /**
+   * Cotação montada na aba Cotação do formulário de captação: cria já ligada ao lead,
+   * com origem própria, e gera o link do cliente com o diagnóstico congelado.
+   */
+  async createFromPublicForm(
+    scope: PlanQuoteScope,
+    input: { nome: string; state: QuoteState; leadId: string | null; diagnosis: ShareDiagnosis },
+    now = new Date(),
+  ): Promise<Output> {
+    const created = await this.create(scope, {
+      nome: input.nome,
+      state: input.state,
+      leadId: input.leadId,
+      source: "public_lead_form",
+    })
+    if (!created.isValid) return created
+    const quoteId = (created.result as { id: string }).id
+    const shared = await this.share(quoteId, scope, now, input.diagnosis)
+    if (!shared.isValid) return shared
+    return new Output(true, [], [], { quoteId, token: (shared.result as { token: string }).token })
   }
 
   /** Leitura pública pelo token. Sem autenticação: o token é o segredo. */
@@ -324,6 +353,7 @@ function toLeadQuoteItem(row: LeadQuoteRow) {
     resumo: row.resumo,
     shareToken: latestShare?.token ?? null,
     shareCreatedAt: latestShare ? latestShare.createdAt.toISOString() : null,
+    source: row.source ?? "simulator",
     ownerName: row.owner?.fullName ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -346,6 +376,7 @@ function toListItem(row: QuoteRow) {
     vidas: state ? state.lives.reduce((a, b) => a + b, 0) : 0,
     selecionados: state?.sel.length ?? 0,
     resumo: row.resumo,
+    source: row.source ?? "simulator",
     updatedAt: row.updatedAt.toISOString(),
   }
 }
@@ -358,6 +389,7 @@ function toDetail(row: QuoteRow) {
     lead: row.lead ?? null,
     state: parseState(row.state),
     resumo: row.resumo,
+    source: row.source ?? "simulator",
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

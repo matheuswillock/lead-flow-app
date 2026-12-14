@@ -28,6 +28,8 @@ export type QuoteListItem = {
   vidas: number;
   selecionados: number;
   resumo: QuoteSummary | null;
+  /** "public_lead_form" = montada na aba Cotação do formulário de captação. */
+  source?: "simulator" | "public_lead_form";
   updatedAt: string;
 };
 

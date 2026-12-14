@@ -1576,6 +1576,14 @@ model HealthPlanCatalogImport {
   @@map("corretor_studio_health_plan_catalog_imports")
 }
 
+/// Onde a cotação foi montada: no simulador ou na aba Cotação do formulário de captação.
+enum PlanQuoteSource {
+  simulator
+  public_lead_form
+
+  @@map("corretor_studio_plan_quote_source")
+}
+
 model PlanQuote {
   id             String           @id @default(uuid()) @db.Uuid
   teamId         String           @db.Uuid
@@ -1584,6 +1592,7 @@ model PlanQuote {
   nome           String           @db.Text
   state          Json
   resumo         Json?
+  source         PlanQuoteSource  @default(simulator)
   createdAt      DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
   team           Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -3331,6 +3340,8 @@ model Team {
   masterId               String    @db.Uuid
   isDefault              Boolean   @default(false)
   meetingDurationMinutes Int       @default(30) @map("meeting_duration_minutes")
+  /// Liga a aba Cotação (diagnóstico com o simulador) no formulário público de captação.
+  leadFormQuoteEnabled   Boolean   @default(false) @map("lead_form_quote_enabled")
   deletedAt              DateTime? @db.Timestamptz(6)
   deletedByProfileId     String?   @db.Uuid
   createdAt              DateTime  @default(now()) @db.Timestamptz(6)

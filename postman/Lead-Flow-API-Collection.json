@@ -6454,6 +6454,80 @@
               "name": "teams",
               "item": [
                 {
+                  "name": "GET /api/v1/teams/{{teamId}}/lead-form-settings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "x-supabase-user-id",
+                        "value": "{{supabaseId}}"
+                      },
+                      {
+                        "key": "x-team-id",
+                        "value": "{{teamId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/teams/{{teamId}}/lead-form-settings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "teams",
+                        "{{teamId}}",
+                        "lead-form-settings"
+                      ]
+                    },
+                    "description": "Estado da cotação no formulário de captação: quoteEnabled, simulatorAvailable e canEdit."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "PUT /api/v1/teams/{{teamId}}/lead-form-settings",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "x-supabase-user-id",
+                        "value": "{{supabaseId}}"
+                      },
+                      {
+                        "key": "x-team-id",
+                        "value": "{{teamId}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/teams/{{teamId}}/lead-form-settings",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "teams",
+                        "{{teamId}}",
+                        "lead-form-settings"
+                      ]
+                    },
+                    "description": "Liga ou desliga a aba Cotação. Só master, manager e backoffice. 422 se o time não tem o simulador.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"quoteEnabled\": true\n}"
+                    }
+                  },
+                  "response": []
+                },
+                {
                   "name": "GET /api/v1/teams",
                   "request": {
                     "method": "GET",
@@ -7733,6 +7807,111 @@
     {
       "name": "Integrations (Public)",
       "item": [
+        {
+          "name": "Lead Form Quote: buscar hospitais",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote/hospitals?teamId={{teamId}}&uf=SP&q=einstein",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote",
+                "hospitals"
+              ],
+              "query": [
+                {
+                  "key": "teamId",
+                  "value": "{{teamId}}"
+                },
+                {
+                  "key": "uf",
+                  "value": "SP"
+                },
+                {
+                  "key": "q",
+                  "value": "einstein"
+                }
+              ]
+            },
+            "description": "Aba Cotação do formulário de captação. Só hospitais do catálogo do simulador, na UF. 404 quando a cotação está desligada no time."
+          },
+          "response": []
+        },
+        {
+          "name": "Lead Form Quote: simular diagnóstico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote",
+                "simulate"
+              ]
+            },
+            "description": "Devolve até três planos na ordem do diagnóstico (com rede e preços por faixa), a mediana do mercado e o hospital de referência.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lead Form Quote: criar lead com cotação",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/lead-form/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "lead-form",
+                "quote"
+              ]
+            },
+            "description": "Cria o lead (ou usa o existente, se duplicado), anexa a cotação ao SDR e devolve só { token } do link /cotacao/<token>. O servidor recalcula os preços.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"assignedTo\": \"{{sdrProfileId}}\",\n  \"contact\": {\n    \"name\": \"Maria Souza\",\n    \"phone\": \"(11) 98765-4321\",\n    \"email\": \"maria@email.com\",\n    \"cnpj\": \"\"\n  },\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
+            }
+          },
+          "response": []
+        },
         {
           "name": "Submit Public Lead Form",
           "request": {

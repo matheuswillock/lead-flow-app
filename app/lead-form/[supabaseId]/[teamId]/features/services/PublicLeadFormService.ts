@@ -75,6 +75,7 @@ class PublicLeadFormService implements IPublicLeadFormService {
       customFieldDefinitions: Array.isArray(result.result?.customFieldDefinitions)
         ? result.result.customFieldDefinitions
         : [],
+      quoteEnabled: result.result?.quoteEnabled === true,
     };
   }
 
