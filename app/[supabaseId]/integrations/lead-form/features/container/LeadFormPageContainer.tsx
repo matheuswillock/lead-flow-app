@@ -6,11 +6,14 @@ import { Button } from "@/components/ui/button";
 import { useIntegrationsContext } from "@/app/[supabaseId]/integrations/features/context/IntegrationsContext";
 import { LeadFormIntegration } from "@/app/[supabaseId]/integrations/features/components/LeadFormIntegration";
 import { useLeadFormPage } from "../context/LeadFormPageHook";
+import { useLeadFormQuoteSettings } from "../context/LeadFormQuoteSettingsHook";
+import { LeadFormQuoteToggle, LeadFormQuoteToggleHelp } from "../components/LeadFormQuoteToggle";
 import { LeadFormPageSkeleton } from "../components/LeadFormPageSkeleton";
 
 export function LeadFormPageContainer() {
   const { supabaseId } = useIntegrationsContext();
   const { hasLeadFormAccess, isLoading } = useLeadFormPage();
+  const quote = useLeadFormQuoteSettings(supabaseId);
 
   if (isLoading) {
     return <LeadFormPageSkeleton />;
@@ -48,7 +51,17 @@ export function LeadFormPageContainer() {
         </p>
       </div>
 
-      <LeadFormIntegration />
+      <LeadFormIntegration
+        actions={
+          <LeadFormQuoteToggle
+            settings={quote.settings}
+            isLoading={quote.isLoading}
+            isSaving={quote.isSaving}
+            setQuoteEnabled={quote.setQuoteEnabled}
+          />
+        }
+        footer={<LeadFormQuoteToggleHelp settings={quote.settings} loadError={quote.loadError} retry={quote.retry} />}
+      />
     </div>
   );
 }

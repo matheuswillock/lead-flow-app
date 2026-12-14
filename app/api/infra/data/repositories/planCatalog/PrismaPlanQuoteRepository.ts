@@ -1,4 +1,4 @@
-import { ActivityType, type Prisma } from "@prisma/client"
+import { ActivityType, type PlanQuoteSource, type Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 
 export type PlanQuoteScope = { teamId: string; ownerProfileId: string }
@@ -8,6 +8,7 @@ export type PlanQuoteInput = {
   state: Prisma.InputJsonValue
   resumo?: Prisma.InputJsonValue
   leadId?: string | null
+  source?: PlanQuoteSource
 }
 
 const leadSummarySelect = {
@@ -26,6 +27,7 @@ const quoteSelect = {
   lead: { select: leadSummarySelect },
   state: true,
   resumo: true,
+  source: true,
   createdAt: true,
   updatedAt: true,
 } as const
