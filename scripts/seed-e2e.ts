@@ -424,6 +424,41 @@ async function grantE2eMasterIntegrationBeta(prisma: PrismaClient, profileId: st
   info("✓ Integration BETA liberado para o master E2E");
 }
 
+async function grantE2eMasterWhatsAppBeta(prisma: PrismaClient, profileId: string) {
+  step("Granting WhatsApp BETA to E2E master");
+
+  const whatsappFeature = await prisma.backofficeFeature.findUnique({
+    where: { slug: "whatsapp" },
+    select: { id: true },
+  });
+  if (!whatsappFeature) {
+    fail("Feature whatsapp ausente no catálogo após seed-backoffice-products.");
+  }
+
+  await prisma.backofficeFeatureGrant.upsert({
+    where: {
+      featureId_profileId_grantType: {
+        featureId: whatsappFeature.id,
+        profileId,
+        grantType: "BETA",
+      },
+    },
+    create: {
+      featureId: whatsappFeature.id,
+      profileId,
+      grantType: "BETA",
+      isActive: true,
+      betaTeamScope: "ALL_TEAMS",
+    },
+    update: {
+      isActive: true,
+      betaTeamScope: "ALL_TEAMS",
+    },
+  });
+
+  info("✓ WhatsApp BETA liberado para o master E2E");
+}
+
 async function main() {
   const dbUrl = LOCAL_DB_URL;
   const fromEnv = process.env.DATABASE_URL?.trim();
@@ -441,6 +476,7 @@ async function main() {
     await grantE2eMasterRadarBeta(prisma, profile.id);
     await grantE2eMasterEmailBeta(prisma, profile.id);
     await grantE2eMasterIntegrationBeta(prisma, profile.id);
+    await grantE2eMasterWhatsAppBeta(prisma, profile.id);
   } finally {
     await prisma.$disconnect();
   }
