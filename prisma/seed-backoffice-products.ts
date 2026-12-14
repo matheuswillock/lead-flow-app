@@ -120,6 +120,7 @@ const PRODUCTS = [
 const FEATURES_WITHOUT_PARENT_INHERITANCE = new Set([
   "crm-lead-transfers",
   "email-settings",
+  "discador",
 ])
 
 function resolveInheritParentSettings(slug: string, parentSlug?: string): boolean {
@@ -135,16 +136,20 @@ function resolveBilledSeparately(parentSlug?: string, inheritParentSettings?: bo
 const FEATURES: Array<{
   slug: string
   name: string
+  description?: string | null
   accessMode: BackofficeFeatureAccessMode
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled: boolean
+  waitlistEnabled?: boolean
   inheritParentSettings: boolean
+  isActive?: boolean
   sortOrder: number
   parentSlug?: string
   productSlug: string | null
 }> = [
   // ── CRM guarda-chuva ──────────────────────────────────────────────────────
   { slug: "crm", name: "CRM", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 10, productSlug: "crm" },
+  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, waitlistEnabled: true, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-dashboard",        name: "Dashboard",          accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 20, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-lead-transfers",   name: "Transferências",     accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 35, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-calendar",         name: "Calendário",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 40, parentSlug: "crm", productSlug: "crm" },
@@ -154,7 +159,7 @@ const FEATURES: Array<{
   { slug: "crm-time-manage-teams",name: "Gerenciar Times",    accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 80, parentSlug: "crm", productSlug: "extra-team" },
   { slug: "crm-time-manage-users",name: "Gerenciar Usuários", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 90, parentSlug: "crm", productSlug: "extra-user" },
   { slug: "crm-wallet",           name: "Carteira",           accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 95, parentSlug: "crm", productSlug: "crm" },
-  { slug: "crm-automations",      name: "Automações",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 96, parentSlug: "crm", productSlug: "crm" },
+  { slug: "crm-automations",      name: "Automações",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, isActive: false, sortOrder: 96, parentSlug: "crm", productSlug: "crm" },
 
   // ── Email guarda-chuva ────────────────────────────────────────────────────
   { slug: "email",               name: "Email",     accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 100, productSlug: "email" },
@@ -302,6 +307,10 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
     { principal: "OPERATOR", accessLevel: "FULL" },
     { principal: "SDR", accessLevel: "FULL" },
     { principal: "CLOSER", accessLevel: "FULL" },
+  ]),
+  discador: completeRuleSet([
+    { principal: "MASTER", accessLevel: "FULL" },
+    { principal: "MANAGER", accessLevel: "FULL" },
   ]),
   "crm-dashboard": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
@@ -522,33 +531,39 @@ async function main() {
   // 2. Upsert features without parentId first (resolve parents in second pass)
   for (const feature of FEATURES) {
     const inheritParentSettings = feature.inheritParentSettings
-    const betaEnabled = inheritParentSettings ? false : feature.betaEnabled
+    const waitlistEnabled = inheritParentSettings ? false : (feature.waitlistEnabled ?? false)
+    const betaEnabled = inheritParentSettings || waitlistEnabled ? false : feature.betaEnabled
     const billedSeparately = resolveBilledSeparately(feature.parentSlug, inheritParentSettings)
+    const isActive = feature.isActive ?? true
 
     await prisma.backofficeFeature.upsert({
       where: { slug: feature.slug },
       create: {
         slug: feature.slug,
         name: feature.name,
+        description: feature.description ?? null,
         accessMode: feature.accessMode,
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
+        waitlistEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,
         productSlug: feature.productSlug,
-        isActive: true,
+        isActive,
       },
       update: {
         name: feature.name,
+        ...(feature.description !== undefined ? { description: feature.description } : {}),
         accessMode: feature.accessMode,
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
+        waitlistEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,
         productSlug: feature.productSlug,
-        isActive: true,
+        isActive,
       },
     })
     console.info(`[seed:backoffice-products] Feature pronta: ${feature.slug}`)

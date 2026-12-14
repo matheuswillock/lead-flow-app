@@ -9,6 +9,7 @@ type RouteMatcher = {
 const PREFIX_TO_FEATURE_SLUGS: Record<string, string | string[]> = {
   "/dashboard": FEATURE_SLUGS.CRM_DASHBOARD,
   "/crm": FEATURE_SLUGS.CRM,
+  "/discador": FEATURE_SLUGS.DIALER,
   "/lead-transfers": FEATURE_SLUGS.CRM_LEAD_TRANSFERS,
   "/calendar": FEATURE_SLUGS.CRM_CALENDAR,
   "/performance": FEATURE_SLUGS.CRM_PERFORMANCE,

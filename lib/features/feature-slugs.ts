@@ -1,5 +1,6 @@
 export const FEATURE_SLUGS = {
   CRM: "crm",
+  DIALER: "discador",
   CRM_LEAD_TRANSFERS: "crm-lead-transfers",
   CRM_DASHBOARD: "crm-dashboard",
   CRM_CALENDAR: "crm-calendar",

@@ -2,6 +2,7 @@ import { FEATURE_SLUGS } from "./feature-slugs"
 
 export const FEATURE_PRODUCT_SLUG_MAP: Record<string, string> = {
   [FEATURE_SLUGS.CRM]: "crm",
+  [FEATURE_SLUGS.DIALER]: "crm",
   [FEATURE_SLUGS.CRM_DASHBOARD]: "crm",
   [FEATURE_SLUGS.CRM_CALENDAR]: "crm",
   [FEATURE_SLUGS.CRM_PERFORMANCE]: "crm",

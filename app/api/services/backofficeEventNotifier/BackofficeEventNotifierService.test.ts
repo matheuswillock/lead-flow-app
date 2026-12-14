@@ -99,5 +99,19 @@ describe("BackofficeEventNotifierService", () => {
       service.getSamplePayloadInput("critical_error")
     )
     expect(err.ok).toBe(true)
+
+    const waitlistDefault = service.renderEventBodyTemplate(
+      "waitlist_joined",
+      service.getDefaultBodyTemplate("waitlist_joined"),
+      service.getSamplePayloadInput("waitlist_joined")
+    )
+    expect(waitlistDefault.ok).toBe(true)
+
+    const waitlistDiscord = service.renderEventBodyTemplate(
+      "waitlist_joined",
+      service.getDiscordBodyTemplate("waitlist_joined"),
+      service.getSamplePayloadInput("waitlist_joined")
+    )
+    expect(waitlistDiscord.ok).toBe(true)
   })
 })

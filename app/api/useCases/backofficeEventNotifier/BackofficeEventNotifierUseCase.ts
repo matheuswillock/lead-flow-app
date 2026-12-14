@@ -10,6 +10,7 @@ import {
   NEW_OPPORTUNITY_EVENT_KEY,
   PURCHASE_CONFIRMED_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
+  WAITLIST_JOINED_EVENT_KEY,
   type BackofficeEventKey,
   type BackofficeEventPayloadByKey,
   type CriticalErrorEventInput,
@@ -17,6 +18,7 @@ import {
   type NewOpportunityEventInput,
   type PurchaseConfirmedEventInput,
   type StudioSignupEventInput,
+  type WaitlistJoinedEventInput,
 } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
 import { assertSafeWebhookTargetUrl } from "@/lib/webhooks/ssrfUrlGuard"
 import {
@@ -400,6 +402,16 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
       originCode: input.category,
       payloadInput: input,
       emptyMessage: "Nenhum webhook ativo para Erros críticos",
+    })
+  }
+
+  async notifyWaitlistJoined(input: WaitlistJoinedEventInput): Promise<Output> {
+    return this.dispatchEventToConfigs({
+      eventKey: WAITLIST_JOINED_EVENT_KEY,
+      idempotencySuffix: input.waitlistEntryId,
+      originCode: input.featureSlug,
+      payloadInput: input,
+      emptyMessage: "Nenhum webhook ativo para Lista de espera",
     })
   }
 

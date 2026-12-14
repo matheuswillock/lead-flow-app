@@ -42,6 +42,7 @@ const PUBLIC_PAGE_ROUTE_PREFIXES = [
 export const TENANT_ROUTE_PREFIXES = [
   "/dashboard",
   "/crm",
+  "/discador",
   "/lead-transfers",
   "/associados",
   "/calendar",

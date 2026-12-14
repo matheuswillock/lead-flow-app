@@ -4,12 +4,14 @@ export const PURCHASE_CONFIRMED_EVENT_KEY = "purchase_confirmed" as const
 export const NEW_OPPORTUNITY_EVENT_KEY = "new_opportunity" as const
 export const STUDIO_SIGNUP_EVENT_KEY = "studio_signup" as const
 export const CRITICAL_ERROR_EVENT_KEY = "critical_error" as const
+export const WAITLIST_JOINED_EVENT_KEY = "waitlist_joined" as const
 
 export const BACKOFFICE_EVENT_KEYS = [
   PURCHASE_CONFIRMED_EVENT_KEY,
   NEW_OPPORTUNITY_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
   CRITICAL_ERROR_EVENT_KEY,
+  WAITLIST_JOINED_EVENT_KEY,
 ] as const
 
 export type BackofficeEventKey = (typeof BACKOFFICE_EVENT_KEYS)[number]
@@ -75,11 +77,27 @@ export type CriticalErrorEventInput = {
   occurredAt?: Date
 }
 
+export type WaitlistJoinedEventInput = {
+  waitlistEntryId: string
+  featureSlug: string
+  featureName: string
+  profileId: string
+  userName: string
+  userEmail: string
+  userPhone?: string | null
+  userRole: "master" | "manager"
+  accountName?: string | null
+  teamName?: string | null
+  notes?: string | null
+  createdAt?: Date
+}
+
 export type BackofficeEventPayloadByKey = {
   [PURCHASE_CONFIRMED_EVENT_KEY]: PurchaseConfirmedEventInput
   [NEW_OPPORTUNITY_EVENT_KEY]: NewOpportunityEventInput
   [STUDIO_SIGNUP_EVENT_KEY]: StudioSignupEventInput
   [CRITICAL_ERROR_EVENT_KEY]: CriticalErrorEventInput
+  [WAITLIST_JOINED_EVENT_KEY]: WaitlistJoinedEventInput
 }
 
 export type EventNotifierVariableDescriptor = {

@@ -14,6 +14,7 @@ export interface BackofficeFeatureItem {
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled: boolean
   chargeDuringBeta: boolean
+  waitlistEnabled: boolean
   inheritParentSettings: boolean
   billedSeparately: boolean
   isActive: boolean
@@ -40,6 +41,7 @@ export interface BackofficeFeatureFormData {
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled: boolean
   chargeDuringBeta: boolean
+  waitlistEnabled: boolean
   inheritParentSettings: boolean
   billedSeparately: boolean
   isActive: boolean
@@ -56,6 +58,7 @@ export const EMPTY_FEATURE_FORM: BackofficeFeatureFormData = {
   defaultAccessLevel: "FULL",
   betaEnabled: false,
   chargeDuringBeta: false,
+  waitlistEnabled: false,
   inheritParentSettings: false,
   billedSeparately: false,
   isActive: true,

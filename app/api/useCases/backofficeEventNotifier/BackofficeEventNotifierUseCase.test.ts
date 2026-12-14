@@ -353,7 +353,7 @@ describe("BackofficeEventNotifierUseCase", () => {
     const result = output.result as { discordBodyTemplate: string; events: unknown[] }
     expect(result.discordBodyTemplate).toContain("\"content\"")
     expect(result.discordBodyTemplate).toContain("\"embeds\"")
-    expect(result.events).toHaveLength(4)
+    expect(result.events).toHaveLength(5)
   })
 
   it("dispara o mesmo evento para múltiplos webhooks configurados e cria logs independentes", async () => {
@@ -429,5 +429,47 @@ describe("BackofficeEventNotifierUseCase", () => {
     const deliveries = await repo.listDeliveries("new_opportunity", 25)
     expect(deliveries).toHaveLength(1)
     expect(deliveries[0]?.configName).toBe("Slack Oportunidades")
+  })
+
+  it("dispara evento waitlist_joined para webhooks configurados", async () => {
+    const repo = createRepoMock(null)
+    const deliver = mock(async () => ({
+      ok: true,
+      statusCode: 204,
+      responseBody: "",
+      errorMessage: null,
+    }))
+    const service = new BackofficeEventNotifierService({ deliver })
+    const useCase = new BackofficeEventNotifierUseCase(repo, service)
+
+    await useCase.createConfig({
+      eventKey: "waitlist_joined",
+      name: "Discord Lista de Espera",
+      isEnabled: true,
+      webhookUrl: "https://discord.com/api/webhooks/1/waitlist",
+      bodyTemplate: service.getDiscordBodyTemplate("waitlist_joined"),
+      updatedByBackofficeUserId: "bo-1",
+    })
+
+    const output = await useCase.notifyWaitlistJoined({
+      waitlistEntryId: "entry-waitlist-1",
+      featureSlug: "discador",
+      featureName: "Discador",
+      profileId: "prof-waitlist-1",
+      userName: "Marcos Silva",
+      userEmail: "marcos@corretora.com",
+      userPhone: "11999998888",
+      userRole: "master",
+      accountName: "Conta Alpha",
+      teamName: "Equipe Sul",
+      notes: "Interesse imediato",
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(deliver).toHaveBeenCalledTimes(1)
+    const deliveries = await repo.listDeliveries("waitlist_joined", 25)
+    expect(deliveries).toHaveLength(1)
+    expect(deliveries[0]?.configName).toBe("Discord Lista de Espera")
+    expect(deliveries[0]?.saleOrigin).toBe("discador")
   })
 })

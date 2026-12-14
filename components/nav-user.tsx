@@ -102,17 +102,18 @@ export function NavUser({
             trigger={
               <SidebarMenuButton
                 size="lg"
+                tooltip={userData.name}
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
                 <Avatar>
                   <AvatarImage src={userData.avatar} alt={userData.name} />
                   <AvatarFallback>{userData.initials}</AvatarFallback>
                 </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:sr-only">
                   <span className="truncate font-medium">{userData.name}</span>
                   <span className="text-muted-foreground truncate text-xs">{userData.email}</span>
                 </div>
-                <EllipsisVertical className="ml-auto size-4" />
+                <EllipsisVertical className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
               </SidebarMenuButton>
             }
           />
