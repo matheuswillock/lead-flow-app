@@ -1,5 +1,5 @@
 import type { NextResponse } from "next/server"
-import { createAsaasClient, type AsaasAccountId } from "@/lib/asaas"
+import { resolveLegacyRecurrenceBilling } from "@/app/api/infra/providers/legacyRecurrenceRegistry"
 import {
   assertCardChoiceAllowedForAccount,
   resolveBillingTypesForAccount,
@@ -10,20 +10,19 @@ import { resolveCardAvailability, type AvailableBillingTypes } from "@/lib/payme
 import { toPaymentMethodUnavailableResponse } from "@/lib/payment-methods/route-guard"
 
 /**
- * Lê a assinatura no Asaas (conta persistida no perfil) para saber se há cartão tokenizado.
- * É a mesma fonte que IncrementalBillingService usa para reaproveitar o token.
+ * Lê a recorrência antiga (conta persistida no perfil) pelo adapter para saber se há cartão
+ * guardado. É a mesma fonte que IncrementalBillingService usa para reaproveitar o token.
  */
 export const fetchAsaasSubscriptionCardInfo: FetchSubscriptionCardInfo = async ({
   asaasSubscriptionId,
   asaasSubscriptionAccount,
 }) => {
-  const client = createAsaasClient(asaasSubscriptionAccount as AsaasAccountId)
-  const subscription = await client.request(`${client.endpoints.subscriptions}/${asaasSubscriptionId}`, {
-    method: "GET",
-  })
+  const recurrence = await resolveLegacyRecurrenceBilling(asaasSubscriptionAccount).getRecurrence(asaasSubscriptionId)
+  // Recorrência parada (repasse no vencimento) não cobra mais o cartão: não conta como assinante com cartão.
+  const chargesCard = recurrence?.paymentMethod === "CARD" && recurrence.status !== "ended"
   return {
-    billingType: subscription?.billingType,
-    creditCardToken: subscription?.creditCard?.creditCardToken,
+    billingType: chargesCard ? "CREDIT_CARD" : undefined,
+    creditCardToken: chargesCard ? recurrence.storedCardToken : null,
   }
 }
 

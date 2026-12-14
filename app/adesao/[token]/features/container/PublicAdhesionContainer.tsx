@@ -187,9 +187,16 @@ function SharedPublicAdhesionContainer() {
 
     return {
       presetBillingType: preset,
+      // Parcela vencida de adesão já ativada: o total exibido é o que será cobrado agora, nos dois métodos.
       billingTypePrices: {
-        PIX: { monthly: details.pixMonthlyTotalAmount ?? 0, total: details.pixTotalAmount ?? 0 },
-        CREDIT_CARD: { monthly: details.creditCardMonthlyTotalAmount ?? 0, total: details.creditCardTotalAmount ?? 0 },
+        PIX: {
+          monthly: details.pixMonthlyTotalAmount ?? 0,
+          total: details.installmentCharge ? details.chargeAmount : details.pixTotalAmount ?? 0,
+        },
+        CREDIT_CARD: {
+          monthly: details.creditCardMonthlyTotalAmount ?? 0,
+          total: details.installmentCharge ? details.chargeAmount : details.creditCardTotalAmount ?? 0,
+        },
       },
       productTotals: {
         PIX: details.productPixTotalAmount ?? 0,
@@ -316,23 +323,17 @@ function SharedPublicAdhesionContainer() {
     />
   ) : null
 
-  const usesProviderPix = details?.pixProvider === "ABACATE_PAY"
-  const provider: CheckoutPaymentProvider | null = details
-    ? usesProviderPix
-      ? "ABACATE_PAY"
-      : "ASAAS"
-    : null
+  // A marca é a de quem cobra: o provider do pagamento emitido ou o que monta o cartão. Nunca fixa.
+  const provider = (payment?.provider ?? details?.cardCheckout?.provider ?? null) as CheckoutPaymentProvider | null
 
   return (
     <PublicCheckoutFlow
       provider={provider}
-      canRegeneratePix={usesProviderPix}
-      // PIX do Abacate dispensa endereço (pixOnly). Adesões que seguem no Asaas ainda exigem o
-      // endereço; nelas o cartão some via `availableMethods` e o servidor recusa o cartão com
-      // 4xx (assertBillingTypeAllowed). Sem o campo, a falha é fechada em PIX.
-      pixOnly={usesProviderPix}
+      canRegeneratePix
+      // Toda adesão é cobrada pelo provider ativo: PIX sem endereço, como antes no fluxo do provider.
+      pixOnly
       availableMethods={details?.availableBillingTypes}
-      abacatePublicKey={details?.cardPublicKey ?? null}
+      cardCheckout={details?.cardCheckout ?? null}
       attemptStorageKey={getAttemptStorageKey(token)}
       details={mappedDetails}
       payment={mappedPayment}

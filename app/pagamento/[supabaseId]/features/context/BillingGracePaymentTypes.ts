@@ -5,8 +5,10 @@ export type BillingGracePaymentMethod = "PIX" | "CREDIT_CARD"
  * renovação aceita só PIX; quando enviar, a tela libera o cartão sem outra mudança no front.
  */
 export type BillingGraceCardCheckout = {
+  /** Provedor que tokeniza o cartão; escolhe o formulário no registro de cartões. */
+  provider: string
   publicKey: string
-  /** Dados do master já cadastrados, usados na validação do cartão (o Abacate exige). */
+  /** Dados do master já cadastrados, usados na validação do cartão (o provedor exige). */
   payer: { name: string; email: string; taxId: string; cellphone: string }
 }
 

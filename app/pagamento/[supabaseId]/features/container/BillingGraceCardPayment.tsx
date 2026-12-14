@@ -3,10 +3,8 @@
 import type { ReactNode, RefObject } from "react";
 import { CreditCard, Loader2, QrCode } from "lucide-react";
 
-import {
-  AbacateCardField,
-  type AbacateCardFieldHandle,
-} from "@/app/adesao/[token]/features/components/AbacateCardField";
+import { CardTokenizationField } from "@/components/payments/CardTokenizationField";
+import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization";
 import { CheckoutInstallmentsSelect } from "@/components/checkout/CheckoutInstallmentsSelect";
 import { Button } from "@/components/ui/button";
 
@@ -41,11 +39,12 @@ export function BillingGraceSection({
 }
 
 /**
- * Dados do cartão pelo Abacate Pay: os campos ficam no iframe seguro e o token só é gerado no
+ * Dados do cartão: os campos ficam no formulário seguro do provedor e o token só é gerado no
  * envio, na lateral. Aqui ficam as parcelas.
  */
 export function BillingGraceCardForm({
   cardFieldRef,
+  provider,
   publicKey,
   amount,
   maxInstallments,
@@ -53,7 +52,8 @@ export function BillingGraceCardForm({
   disabled,
   onInstallmentsChange,
 }: {
-  cardFieldRef: RefObject<AbacateCardFieldHandle | null>
+  cardFieldRef: RefObject<CardTokenizerHandle | null>
+  provider: string
   publicKey: string
   amount: number
   /** Parcelas até o número de meses do prazo escolhido. */
@@ -68,7 +68,7 @@ export function BillingGraceCardForm({
       title="Dados do cartão"
       description="Crédito Visa ou Mastercard. O banco pode pedir uma confirmação no app."
     >
-      <AbacateCardField ref={cardFieldRef} publicKey={publicKey} amountInCents={Math.round(amount * 100)} />
+      <CardTokenizationField provider={provider} ref={cardFieldRef} publicKey={publicKey} amountInCents={Math.round(amount * 100)} />
       {maxInstallments > 1 ? (
         <CheckoutInstallmentsSelect
           total={amount}

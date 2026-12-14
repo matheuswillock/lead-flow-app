@@ -10642,36 +10642,6 @@
               }
             },
             {
-              "name": "POST Public Adhesion Checkout",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"fullName\": \"Cliente Nova Adesão\",\n  \"email\": \"cliente.adesao@example.com\",\n  \"phone\": \"11999999999\",\n  \"cpfCnpj\": \"12345678901\",\n  \"postalCode\": \"06440260\",\n  \"address\": \"Rua Exemplo\",\n  \"addressNumber\": \"123\",\n  \"neighborhood\": \"Centro\",\n  \"city\": \"Barueri\",\n  \"state\": \"SP\",\n  \"billingType\": \"PIX\"\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/public-adhesions/{{backofficeAdhesionToken}}/checkout",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "public-adhesions",
-                    "{{backofficeAdhesionToken}}",
-                    "checkout"
-                  ]
-                },
-                "description": "Cria a cobrança Asaas da adesão pública. Cartão aceita parcelas conforme ciclo; PIX cobra valor total."
-              }
-            },
-            {
               "name": "PATCH Public Adhesion Extras",
               "request": {
                 "method": "PATCH",
@@ -15448,6 +15418,32 @@
             {
               "name": "Cron",
               "item": [
+                {
+                  "name": "GET Cron: Corte das Parcelas de Adesão no Vencimento (Backoffice)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{cronSecret}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/backoffice/cron/adhesion-ledger-cutover",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "backoffice",
+                        "cron",
+                        "adhesion-ledger-cutover"
+                      ]
+                    },
+                    "description": "Cron diário (06h BRT): encerra no provider de origem as cobranças de adesão vencidas, para a parcela ser paga pelo provider ativo no checkout interno."
+                  }
+                },
                 {
                   "name": "GET Cron: Provisionar Campanha Live Semanal (Backoffice)",
                   "request": {

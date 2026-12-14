@@ -34,12 +34,12 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { maskPhone } from "@/lib/masks"
 import { normalizeAvailableBillingTypes } from "@/lib/payment-methods/availability-client"
-import { AbacateCardField } from "../components/AbacateCardField"
+import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
 import { AdhesionAddressFields, AdhesionPayerFields } from "../components/AdhesionPaymentFields"
 import { AdhesionCardStatusPanel } from "../components/AdhesionCardStatusPanel"
 import { AdhesionStatusScreen, type AdhesionStatusKind } from "../components/AdhesionStatusScreen"
 import { AdhesionSummaryLines } from "../components/AdhesionSummaryLines"
-import { useAbacateCard } from "../context/AbacateCardHook"
+import { useCardCheckout } from "@/components/payments/useCardCheckout"
 import { useAdhesionAttemptTimer } from "../context/AdhesionAttemptTimerHook"
 import { useAdhesionPaymentForm } from "../context/AdhesionPaymentFormHook"
 import { usePublicAdhesion } from "../context/PublicAdhesionHook"
@@ -147,13 +147,13 @@ function statusKindFor(input: {
   return null
 }
 
-function cardPublicKeyOf(details: PublicAdhesionDetails | null): string | null {
-  return details?.cardPublicKey ?? null
+function cardCheckoutOf(details: PublicAdhesionDetails | null) {
+  return details?.cardCheckout ?? null
 }
 
-/** Cartão só com o formulário seguro do Abacate Pay (chave pública); sem ela, só PIX. */
+/** Cartão só com o formulário seguro do provedor (chave pública); sem ela, só PIX. */
 function availableMethodsFor(details: PublicAdhesionDetails | null): PublicAdhesionBillingType[] {
-  const hasCardForm = Boolean(cardPublicKeyOf(details))
+  const hasCardForm = Boolean(cardCheckoutOf(details))
   return normalizeAvailableBillingTypes(details?.availableBillingTypes).filter(
     (method) => method !== "CREDIT_CARD" || hasCardForm,
   )
@@ -197,9 +197,10 @@ function PhaseHeading({
   )
 }
 
-/** Cartão pelo Abacate Pay: formulário seguro (iframe) e parcelas. */
+/** Cartão: formulário seguro do provedor e parcelas. */
 function CardSection({
   card,
+  provider,
   publicKey,
   total,
   maxInstallments,
@@ -207,7 +208,8 @@ function CardSection({
   installments,
   disabled,
 }: {
-  card: ReturnType<typeof useAbacateCard>
+  card: ReturnType<typeof useCardCheckout>
+  provider: string
   publicKey: string
   total: number
   maxInstallments: number
@@ -222,7 +224,8 @@ function CardSection({
         title="Dados do cartão"
         description="Crédito Visa ou Mastercard. O banco pode pedir uma confirmação no app."
       />
-      <AbacateCardField
+      <CardTokenizationField
+        provider={provider}
         ref={card.cardFieldRef}
         publicKey={publicKey}
         amountInCents={toCents(total)}
@@ -269,9 +272,9 @@ export function SelfCheckoutPaymentContainer() {
   const { token, details, payment, isSubmitting, error, submitCheckout, refreshPaymentStatus } =
     usePublicAdhesion()
 
-  const cardPublicKey = cardPublicKeyOf(details)
+  const cardCheckout = cardCheckoutOf(details)
   const methods = useMemo(() => availableMethodsFor(details), [details])
-  const abacateCard = useAbacateCard()
+  const card = useCardCheckout(cardCheckout?.provider ?? null)
   const [billingType, setBillingType] = useState<PublicAdhesionBillingType>(() =>
     pickInitialMethod(details?.billingType ?? null, methods),
   )
@@ -279,10 +282,9 @@ export function SelfCheckoutPaymentContainer() {
   const [isValidating, setIsValidating] = useState(false)
   const [isRegenerating, setIsRegenerating] = useState(false)
 
-  const usesProviderPix = details?.pixProvider === "ABACATE_PAY"
   const isCard = billingType === "CREDIT_CARD"
-  // PIX e cartão do Abacate dispensam endereço; só o PIX legado do Asaas ainda exige.
-  const needsAddress = !isCard && !usesProviderPix
+  // PIX e cartão do provider ativo dispensam endereço.
+  const needsAddress = false
   const formOptions = useMemo(() => ({ needsAddress }), [needsAddress])
   const form = useAdhesionPaymentForm(
     {
@@ -297,11 +299,7 @@ export function SelfCheckoutPaymentContainer() {
   const hasPayment = Boolean(payment?.invoiceUrl || payment?.pix || payment?.paymentId)
   const isLocked = isSubmitting || hasPayment
   const isPaid = payment?.status === "paid" || details?.status === "paid"
-  const pixExpired = Boolean(
-    usesProviderPix &&
-    payment?.status === "pending" &&
-    isPixExpired(payment.pix?.expirationDate, timer.now),
-  )
+  const pixExpired = Boolean(payment?.status === "pending" && isPixExpired(payment.pix?.expirationDate, timer.now))
 
   // Enquanto o pagamento está pendente, consulta o status a cada poucos segundos.
   useEffect(() => {
@@ -335,16 +333,16 @@ export function SelfCheckoutPaymentContainer() {
     details.installmentSplitMode === "CUSTOM" && details.installmentSchedule.length > 0
       ? details.installmentSchedule
       : null
-  const installments = isCard ? Math.min(abacateCard.installmentsChoice, maxInstallments) : 1
+  const installments = isCard ? Math.min(card.installmentsChoice, maxInstallments) : 1
 
-  const phases = adhesionPhasesFor({ isCard, hasCardForm: Boolean(cardPublicKey), needsAddress })
+  const phases = adhesionPhasesFor({ isCard, hasCardForm: Boolean(cardCheckout), needsAddress })
   const hasCardPhase = phases.includes("card")
   const activeIndex = clampPhaseIndex(phaseIndex, phases.length)
   const activePhase: AdhesionPhaseId = phases[activeIndex]
   const isLastPhase = activeIndex === phases.length - 1
-  const isBusy = isSubmitting || abacateCard.isTokenizing
+  const isBusy = isSubmitting || card.isTokenizing
   const submitText = submitLabelFor({
-    isTokenizing: abacateCard.isTokenizing,
+    isTokenizing: card.isTokenizing,
     isSubmitting,
     isCard,
   })
@@ -360,7 +358,7 @@ export function SelfCheckoutPaymentContainer() {
     }
     // Cartão: o token do Abacate é gerado agora (vale 60s); sem ele não há cobrança.
     const cardToken = isCard
-      ? await abacateCard.tokenizeCard({ ...payer, cnpj: payer.cpfCnpj })
+      ? await card.tokenizeCard({ ...payer, cnpj: payer.cpfCnpj })
       : null
     if (isCard && !cardToken) {
       document.getElementById("adhesion-card-title")?.scrollIntoView({ block: "center" })
@@ -497,8 +495,9 @@ export function SelfCheckoutPaymentContainer() {
     }
     return (
       <CardSection
-        card={abacateCard}
-        publicKey={cardPublicKey ?? ""}
+        card={card}
+        provider={cardCheckout?.provider ?? ""}
+        publicKey={cardCheckout?.publicKey ?? ""}
         total={summary.total}
         maxInstallments={maxInstallments}
         fixedSchedule={fixedSchedule}

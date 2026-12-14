@@ -197,6 +197,7 @@ function makeHarness(coupons: CouponRow[] = [buildCoupon()], validationEnabled =
         adhesionId: "adhesion-1",
         amountCents: input.amountCents,
         providerExternalId: "tx_card_1",
+        provider: "ABACATE_PAY",
         paymentInstructions: { method: "CARD" },
         status: "pending",
       },
@@ -269,7 +270,7 @@ describe("auto-checkout: opções com cartão e cupom", () => {
     expect(options.cycles.every((cycle) => cycle.creditCardTotal === undefined && cycle.maxInstallments === undefined)).toBe(true)
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ totalAmount: "269.70", monthlyBaseAmount: "89.90", monthlyTotalAmount: "89.90" }))
-    expect(await h.service.getPublicDetails("tok")).toMatchObject({ cardPublicKey: null, availableBillingTypes: ["PIX"] })
+    expect(await h.service.getPublicDetails("tok")).toMatchObject({ cardCheckout: null, availableBillingTypes: ["PIX"] })
 
     await expect(h.service.createSelfCheckout({ ...request, billingType: "CREDIT_CARD" })).rejects.toMatchObject({ code: "CYCLE_UNAVAILABLE" })
     await expect(h.service.createCardCheckout("tok", cardInput(1), "idem-k")).rejects.toThrow("temporariamente indisponível")
@@ -312,7 +313,7 @@ describe("auto-checkout: cartão sem regra de cartão no produto (mesmo valor do
     expect(details).toMatchObject({
       billingType: "CREDIT_CARD",
       availableBillingTypes: ["PIX", "CREDIT_CARD"],
-      cardPublicKey: "abc_pk_test_123",
+      cardCheckout: { provider: "ABACATE_PAY", publicKey: "abc_pk_test_123" },
       creditCardTotalAmount: 432,
       pixTotalAmount: 432,
       maxCardInstallments: 6,
@@ -711,7 +712,7 @@ describe("cartão transparente do Abacate na /adesao", () => {
     const h = makeHarness()
     const adhesion = await prepareCardAdhesion(h)
     h.pixPayments.createCardPayment.mockResolvedValueOnce({
-      payment: { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", paymentInstructions: { method: "CARD" }, status: "pending" },
+      payment: { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", provider: "ABACATE_PAY", paymentInstructions: { method: "CARD" }, status: "pending" },
       providerStatus: "CONFIRMED",
     })
     const markPaid = mock(async (_id: string, _input: unknown) => undefined)
@@ -756,7 +757,7 @@ describe("cartão transparente do Abacate na /adesao", () => {
     const h = makeHarness()
     await prepareCardAdhesion(h)
     h.pixPayments.createCardPayment.mockResolvedValueOnce({
-      payment: { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", paymentInstructions: { method: "CARD" }, status: "pending" },
+      payment: { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", provider: "ABACATE_PAY", paymentInstructions: { method: "CARD" }, status: "pending" },
       providerStatus: "CONFIRMED",
     })
     ;(h.service as unknown as { markPaidFromProvider: unknown }).markPaidFromProvider = mock(async () => {
@@ -792,19 +793,23 @@ describe("cartão transparente do Abacate na /adesao", () => {
     expect(h.pixPayments.createCardPayment).not.toHaveBeenCalled()
   })
 
-  it("adesão com parcela pendente do Asaas não passa pelo cartão do Abacate", async () => {
+  it("parcela do ledger de adesão já ativada é cobrada à vista no cartão: parcelamento é recusado", async () => {
     const h = makeHarness()
     await prepareCardAdhesion(h, {
-      installmentLedger: [{ index: 0, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null }],
+      installmentLedger: [
+        { index: 0, amount: 100, paymentSource: "EXTERNAL", status: "paid", asaasPaymentId: null, paidAt: "2026-10-01T00:00:00.000Z" },
+        { index: 1, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: null, paidAt: null },
+      ],
     })
 
-    await expect(h.service.createCardCheckout("tok", cardInput(3), "k4")).rejects.toThrow("parcelas no Asaas")
+    await expect(h.service.createCardCheckout("tok", cardInput(3), "k4")).rejects.toThrow("Parcelamento inválido")
+    expect(h.pixPayments.createCardPayment).not.toHaveBeenCalled()
   })
 
   it("polling com sync: cartão pendente confirmado no provider ativa a adesão; divergência de valor não ativa", async () => {
     const h = makeHarness()
     const adhesion = await prepareCardAdhesion(h)
-    const row = { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", paymentInstructions: { method: "CARD" }, status: "pending" }
+    const row = { id: "pay-card", adhesionId: "adhesion-1", amountCents: 26973, providerExternalId: "tx_1", provider: "ABACATE_PAY", paymentInstructions: { method: "CARD" }, status: "pending" }
     const extra = h.pixPayments as unknown as Record<string, unknown>
     extra.findLatest = mock(async () => row)
     extra.findById = mock(async () => ({ ...row, status: "confirmed" }))
