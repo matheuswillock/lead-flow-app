@@ -149,6 +149,16 @@ export interface BackofficeClientPendingActionsResult {
   totalItems: number
 }
 
+/** Aceite dos documentos legais: renovação (source "renewal") ou ação de add-on (source "pending_action"). */
+export interface BackofficeClientAcceptance {
+  id: string
+  source: "renewal" | "pending_action"
+  actionType: string | null
+  acceptedAt: string
+  version: string
+  documents: string[]
+}
+
 export interface BackofficeClientDetailsFilters {
   query: string
 }

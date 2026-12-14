@@ -165,6 +165,16 @@ export interface BackofficeAdhesionPublicDTO {
   cycleLabel: string
   cycleMonths: number
   modules: string[]
+  /** Nome do produto contratado (ex.: "Corretor Studio - On"); `null` quando não resolvido. */
+  productName: string | null
+  /** Preço mensal do usuário/time adicional neste ciclo; `null` quando o ciclo não os precifica. */
+  extraUserMonthlyPrice: number | null
+  extraTeamMonthlyPrice: number | null
+  /** Valor do produto sozinho (sem adicionais) em cada forma de pagamento: é o que as opções mostram. */
+  productPixTotalAmount: number
+  productCardTotalAmount: number
+  /** O lead ainda pode escolher usuários e times adicionais (adesão pendente, sem pagamento por fora). */
+  canEditExtras: boolean
   extraTeams: number
   extraUsers: number
   monthlyBaseAmount: number
@@ -348,6 +358,11 @@ export interface IBackofficeAdhesionService {
   }>
   getPublicUrl(id: string): Promise<{ publicUrl: string; expiresAt: string }>
   getPublicDetails(token: string): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError>
+  /** O lead escolhe usuários e times adicionais; o valor é recalculado no servidor pelo cadastro dos adicionais. */
+  updatePublicExtras(
+    token: string,
+    input: { extraUsers: number; extraTeams: number }
+  ): Promise<BackofficeAdhesionPublicDTO | BackofficeAdhesionTokenError>
   createCheckout(
     token: string,
     input: BackofficeAdhesionCheckoutInput

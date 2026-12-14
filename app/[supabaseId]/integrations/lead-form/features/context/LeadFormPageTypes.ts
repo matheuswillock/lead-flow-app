@@ -6,7 +6,7 @@ export interface LeadFormPageState {
 }
 
 export interface LeadFormPageActions {
-  copyLeadFormUrl: () => void;
+  copyLeadFormUrl: () => Promise<void>;
 }
 
 /** Configuração da aba Cotação do formulário público, como a API devolve. */

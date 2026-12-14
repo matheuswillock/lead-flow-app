@@ -4,6 +4,7 @@ import type {
   BackofficeClientInvoiceFilters,
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
+  BackofficeClientAcceptance,
 } from "../context/BackofficeClientDetailsTypes"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { ApiRequestError } from "@/lib/http/api-request-error";
@@ -196,6 +197,19 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
         period: "all",
       },
     }
+  }
+
+  async getAcceptancesByMasterId(masterId: string): Promise<BackofficeClientAcceptance[]> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/acceptances`, {
+      cache: "no-store",
+    })
+    const data = await res.json()
+
+    if (!data.isValid || !data.result) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao carregar aceites do cliente")
+    }
+
+    return data.result.items ?? []
   }
 
   async getPendingActionsByMasterId(

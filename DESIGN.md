@@ -126,6 +126,13 @@ Anti-patterns:
 - Do not mix more than two accent families in one component.
 - Do not use giant radius for every element.
 - Do not place bright accents on large background fills.
+- Do not stack boxes: no card inside a card, no bordered panel inside a bordered panel, no divider plus border plus tinted fill on the same edge. Use one surface level per region and separate content with spacing, typography and at most one hairline.
+- Icon-only controls (settings, status, attach) need `aria-label` and a tooltip (`components/ui/tooltip`); status that was written text becomes an icon with the text in the tooltip.
+
+Shared interaction components (decision 2026-12-10):
+- Copy actions use `components/smoothui/button-copy` (`size="compact"` next to inline text, default size elsewhere). No hand-rolled `Copy` icon plus `navigator.clipboard` buttons.
+- Empty states use `components/ui/empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) with a single primary action when there is one. A team with zero leads shows `Empty` in the CRM pipeline and in the board instead of empty columns; per-column "drop here" hints stay.
+- Avatars use `components/ui/avatar` (ReUI: `Avatar` with `size` sm/default/lg, `AvatarImage`, `AvatarFallback`, `AvatarBadge`), always circular. Do not put `border`, `rounded-*` or a square background on `Avatar`/`AvatarImage`/`AvatarFallback`; the component draws its own hairline ring. Unread messages on a contact use `components/avatar-message-count` (ReUI c-avatar-34 pattern: count bubble at the avatar's top-right, `semantic-danger`). `components/smoothui/avatar` and `components/reui/avatar` were removed.
 
 ---
 
@@ -311,7 +318,13 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--stage-operator-denied": "#c96060",
   "--stage-contract-finalized": "#3faa8a",
   "--stage-foreground-mix": "55%",
-  "--stage-solid-foreground": "#17171c"
+  "--stage-solid-foreground": "#17171c",
+  "--success-foreground": "var(--color-emerald-900)",
+  "--info-foreground": "var(--color-violet-900)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-900)",
+  "--invert": "var(--color-zinc-900)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:LIGHT:END -->
@@ -414,7 +427,13 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--sidebar-ring": "oklch(0.646 0.222 41.116)",
   "--btn-primary-bg": "#ff6900",
   "--btn-primary-foreground": "#ffffff",
-  "--stage-foreground-mix": "60%"
+  "--stage-foreground-mix": "60%",
+  "--success-foreground": "var(--color-emerald-600)",
+  "--info-foreground": "var(--color-violet-600)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-600)",
+  "--invert": "var(--color-zinc-700)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:DARK:END -->
@@ -487,7 +506,23 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--motion-duration-base": "var(--motion-duration-base)",
   "--motion-duration-slow": "var(--motion-duration-slow)",
   "--motion-ease-standard": "var(--motion-ease-standard)",
-  "--motion-ease-entrance": "var(--motion-ease-entrance)"
+  "--motion-ease-entrance": "var(--motion-ease-entrance)",
+  "--color-chart-5": "var(--chart-5)",
+  "--color-chart-4": "var(--chart-4)",
+  "--color-chart-3": "var(--chart-3)",
+  "--color-chart-2": "var(--chart-2)",
+  "--color-chart-1": "var(--chart-1)",
+  "--radius-2xl": "calc(var(--radius) * 1.8)",
+  "--radius-3xl": "calc(var(--radius) * 2.2)",
+  "--radius-4xl": "calc(var(--radius) * 2.6)",
+  "--color-invert-foreground": "var(--invert-foreground)",
+  "--color-invert": "var(--invert)",
+  "--color-warning-foreground": "var(--warning-foreground)",
+  "--color-warning": "var(--warning)",
+  "--color-info-foreground": "var(--info-foreground)",
+  "--color-info": "var(--info)",
+  "--color-success-foreground": "var(--success-foreground)",
+  "--color-success": "var(--success)"
 }
 ```
 <!-- TOKENS:THEME_INLINE_MAP:END -->

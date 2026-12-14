@@ -3,6 +3,7 @@ import type { RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuot
 import type { BillingGraceTermsAcceptance, IBillingGracePaymentService } from "@/app/api/services/BillingGracePayment/IBillingGracePaymentService"
 import type { IBillingGracePaymentUseCase } from "./IBillingGracePaymentUseCase"
 import { sendRenewalAddedUserInvites } from "./sendRenewalAddedUserInvites"
+import { PROCESSING_ERROR_MESSAGE } from "@/lib/errors/processing-error"
 
 export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
   constructor(private readonly service: IBillingGracePaymentService) {}
@@ -77,6 +78,7 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
     console.error(`[BillingGracePaymentUseCase][${operation}]`, {
       message: error instanceof Error ? error.message : "unknown",
     })
-    return new Output(false, [], [error instanceof Error ? error.message : "Erro interno"], null)
+    // Detalhe técnico (ex.: erro do Prisma) fica só no log; o cliente recebe a mensagem genérica.
+    return new Output(false, [], [PROCESSING_ERROR_MESSAGE], null)
   }
 }

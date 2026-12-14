@@ -89,7 +89,7 @@ const PRODUCTS = [
   {
     featureSlugs: ["whatsapp"],
     name: "WhatsApp",
-    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via Evolution API.",
+    description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via D-API.",
     type: BackofficeProductType.ADDON,
     billingMode: BackofficeProductBillingMode.RECURRING,
     priceMonthly: 39.9,
@@ -120,7 +120,6 @@ const PRODUCTS = [
 const FEATURES_WITHOUT_PARENT_INHERITANCE = new Set([
   "crm-lead-transfers",
   "email-settings",
-  "whatsapp-auto-responses",
 ])
 
 function resolveInheritParentSettings(slug: string, parentSlug?: string): boolean {
@@ -169,7 +168,6 @@ const FEATURES: Array<{
 
   // ── WhatsApp guarda-chuva ─────────────────────────────────────────────────
   { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
-  { slug: "whatsapp-auto-responses", name: "Auto-respostas",         accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 172, parentSlug: "whatsapp", productSlug: "whatsapp" },
   { slug: "whatsapp-settings",       name: "Configurações WhatsApp", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 175, parentSlug: "whatsapp", productSlug: "whatsapp" },
 
   // ── Radar guarda-chuva ────────────────────────────────────────────────────
@@ -416,10 +414,6 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
     { principal: "CLOSER",    accessLevel: "FULL" },
   ]),
   "whatsapp-settings": completeRuleSet([
-    { principal: "MASTER",  accessLevel: "FULL" },
-    { principal: "MANAGER", accessLevel: "FULL" },
-  ]),
-  "whatsapp-auto-responses": completeRuleSet([
     { principal: "MASTER",  accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
   ]),
@@ -850,6 +844,63 @@ async function main() {
     },
   })
   console.info("[seed:backoffice-products] Precificação CRM - RADAR - GERENCIADO pronta")
+
+  // 10. Corretor Studio - On (trimestral, R$ 6.000: PIX à vista ou cartão em até 3x; só via backoffice)
+  const studioOnData = {
+    featureSlugs: ["crm"],
+    name: "Corretor Studio - On",
+    description:
+      "Plano trimestral — R$ 6.000 no PIX à vista ou no cartão em até 3x iguais; libera o CRM. Vendido apenas por adesão criada no backoffice.",
+    type: BackofficeProductType.PLAN,
+    billingMode: BackofficeProductBillingMode.RECURRING,
+    priceMonthly: null as number | null,
+    priceQuarterly: 2000,
+    priceQuadrimester: null as number | null,
+    priceSemiannual: null as number | null,
+    priceAnnual: null as number | null,
+    priceLifetime: null as number | null,
+    isActive: true,
+    isDefault: false,
+    backofficeOnly: true,
+  }
+  let studioOnProduct = await prisma.backofficeProduct.findFirst({
+    where: { name: "Corretor Studio - On" },
+  })
+  if (studioOnProduct) {
+    studioOnProduct = await prisma.backofficeProduct.update({
+      where: { id: studioOnProduct.id },
+      data: studioOnData,
+    })
+  } else {
+    studioOnProduct = await prisma.backofficeProduct.create({ data: studioOnData })
+  }
+  for (const method of [BackofficePaymentMethod.PIX, BackofficePaymentMethod.CREDIT_CARD]) {
+    const isCard = method === BackofficePaymentMethod.CREDIT_CARD
+    const rule = {
+      price: 2000, // valor mensal × 3 meses = R$ 6.000
+      canInstallment: isCard,
+      maxInstallments: isCard ? 3 : 1,
+      installmentSplitMode: "EQUAL" as const,
+      installmentSchedule: [],
+    }
+    await prisma.backofficeProductPaymentRule.upsert({
+      where: {
+        productId_paymentMethod_billingCycle: {
+          productId: studioOnProduct.id,
+          paymentMethod: method,
+          billingCycle: BackofficeAdhesionBillingCycle.quarterly,
+        },
+      },
+      create: {
+        productId: studioOnProduct.id,
+        paymentMethod: method,
+        billingCycle: BackofficeAdhesionBillingCycle.quarterly,
+        ...rule,
+      },
+      update: rule,
+    })
+  }
+  console.info("[seed:backoffice-products] Precificação Corretor Studio - On pronta")
 
   console.info("[seed:backoffice-products] Concluído.")
 }

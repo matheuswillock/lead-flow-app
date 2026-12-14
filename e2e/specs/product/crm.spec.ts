@@ -339,9 +339,23 @@ test.describe("app/[supabaseId]/crm", () => {
   });
 
   test("paginação da tabela cabe no viewport de 360px", async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(210_000);
+    // Time sem leads mostra o estado vazio (sem tabela nem paginação): o lead
+    // seedado garante a tabela real.
+    const { teamId } = await seedCrmLead({
+      id: TOUCH_LEAD_ID,
+      leadCode: TOUCH_LEAD_CODE,
+      name: TOUCH_LEAD_NAME,
+      phone: TOUCH_LEAD_PHONE,
+    });
+    await invalidateTeamLeadsCache(page, {
+      leadId: TOUCH_LEAD_ID,
+      teamId,
+      name: TOUCH_LEAD_NAME,
+    });
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm?view=pipeline`);
+    await waitForSeededLeadOnBoard(page, TOUCH_LEAD_NAME);
 
     // Espera a tabela REAL (não o skeleton de loading) — a paginação só conta
     // quando renderizada de verdade.

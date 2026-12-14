@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Copy, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
@@ -23,15 +24,7 @@ export function LeadFormIntegration({ actions, footer }: { actions?: ReactNode; 
               value={leadFormUrl}
               className="min-w-0 basis-full font-mono text-xs sm:basis-auto"
             />
-            <Button
-              variant="outline"
-              size="icon"
-              className="min-h-11 min-w-11"
-              onClick={copyLeadFormUrl}
-              title="Copiar URL"
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
+            <ButtonCopy label="Copiar URL" onCopy={copyLeadFormUrl} />
             <Button
               variant="outline"
               size="icon"

@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { Copy, Video } from "lucide-react"
+import { Video } from "lucide-react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -36,6 +37,7 @@ export function EmailTemplateVideosPanel({ embedded = false }: { embedded?: bool
       toast.success(`${label} copiado`)
     } catch {
       toast.error("Não foi possível copiar")
+      throw new Error("copy-failed")
     }
   }, [])
 
@@ -79,16 +81,14 @@ export function EmailTemplateVideosPanel({ embedded = false }: { embedded?: bool
             height={315}
             className="w-full rounded-md border object-cover"
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 self-start px-2 text-xs"
-            onClick={() => void copyToClipboard(snippet, "HTML")}
-          >
-            <Copy data-icon="inline-start" />
-            Copiar HTML
-          </Button>
+          <span className="inline-flex items-center gap-0.5 self-start text-xs text-muted-foreground">
+            HTML
+            <ButtonCopy
+              size="compact"
+              label="Copiar HTML"
+              onCopy={() => copyToClipboard(snippet, "HTML")}
+            />
+          </span>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center">

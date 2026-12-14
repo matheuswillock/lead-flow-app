@@ -124,6 +124,7 @@ export function BackofficeProductTable({ products, onCreate }: Props) {
                       ))}
                     </div>
                     {product.isDefault && <Badge variant="secondary">Padrão</Badge>}
+                    {product.backofficeOnly && <Badge variant="outline">Só backoffice</Badge>}
                   </div>
                 </TableCell>
                 <TableCell className="font-medium">

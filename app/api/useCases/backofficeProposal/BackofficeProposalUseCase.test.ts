@@ -27,6 +27,7 @@ function makeFakeDeps() {
       priceLifetime: null,
       isDefault: false,
       isActive: true,
+      backofficeOnly: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -149,6 +150,7 @@ function makeFakeDeps() {
         priceLifetime: null,
         isDefault: false,
         isActive: true,
+        backofficeOnly: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       }

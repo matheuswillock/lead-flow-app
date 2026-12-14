@@ -112,6 +112,8 @@ function makeHarness(adhesion: BackofficeAdhesionWithRelations) {
   const productRepo = {
     findDefaultByFeatureSlugWithPaymentRules: mock(async () => ({ id: "prod-1", isActive: true, paymentRules: [] })),
     findByIdWithPaymentRules: mock(async () => null),
+    // Preço dos adicionais exibido no checkout: estes testes não os precificam.
+    findDefaultByFeatureSlug: mock(async () => null),
   }
   const pixPayments = {
     createPixPayment: mock(async () => buildPayment()),

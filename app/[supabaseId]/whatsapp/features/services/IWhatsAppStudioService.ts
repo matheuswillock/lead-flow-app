@@ -1,0 +1,66 @@
+import type {
+  WhatsAppConnectionStateResponse,
+  WhatsAppConversation,
+  WhatsAppMessage,
+  WhatsAppMessageType,
+  WhatsAppTeamLeadOption,
+  WhatsAppTeamOperatorOption,
+} from "../context/WhatsAppStudioTypes"
+
+export interface StartConversationPayload {
+  leadId?: string | null
+  phone?: string | null
+  initialMessage?: string | null
+}
+
+export interface SendMessagePayload {
+  type: WhatsAppMessageType
+  content?: string | null
+  mediaUrl?: string | null
+  fileName?: string | null
+  mimeType?: string | null
+}
+
+export interface AssignConversationPayload {
+  sdrProfileId?: string | null
+  closerProfileId?: string | null
+}
+
+export interface IWhatsAppStudioService {
+  getConnectionState(teamId: string): Promise<WhatsAppConnectionStateResponse>
+  connect(teamId: string): Promise<WhatsAppConnectionStateResponse>
+  disconnect(teamId: string): Promise<WhatsAppConnectionStateResponse>
+  toggleEnabled(teamId: string, isEnabled: boolean): Promise<WhatsAppConnectionStateResponse>
+  createAddonCheckout(teamId: string): Promise<{ checkoutUrl: string }>
+  listConversations(
+    teamId: string,
+    params?: { search?: string; leadId?: string; cursor?: string; limit?: number },
+  ): Promise<{ conversations: WhatsAppConversation[]; nextCursor: string | null }>
+  startOrGetConversation(
+    teamId: string,
+    payload: StartConversationPayload,
+  ): Promise<{ conversation: WhatsAppConversation; initialMessage: WhatsAppMessage | null }>
+  listMessages(
+    teamId: string,
+    conversationId: string,
+    params?: { cursor?: string; limit?: number },
+  ): Promise<{ messages: WhatsAppMessage[]; nextCursor: string | null }>
+  sendMessage(
+    teamId: string,
+    conversationId: string,
+    payload: SendMessagePayload,
+  ): Promise<WhatsAppMessage>
+  linkLead(
+    teamId: string,
+    conversationId: string,
+    leadId: string | null,
+  ): Promise<WhatsAppConversation>
+  assignConversation(
+    teamId: string,
+    conversationId: string,
+    payload: AssignConversationPayload,
+  ): Promise<WhatsAppConversation>
+  markAsRead(teamId: string, conversationId: string): Promise<void>
+  searchTeamLeads(supabaseId: string, teamId: string, search?: string): Promise<WhatsAppTeamLeadOption[]>
+  listTeamOperators(supabaseId: string, teamId: string): Promise<WhatsAppTeamOperatorOption[]>
+}

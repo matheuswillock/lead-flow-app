@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "@/components/smoothui/toast";
-import { AlertTriangle, Braces, CheckCircle2, Copy, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Braces, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,20 +124,19 @@ async function copyToken(key: string) {
     toast.success(`{{${key}}} copiado`);
   } catch {
     toast.error("Não foi possível copiar");
+    throw new Error("copy-failed");
   }
 }
 
 function VariableChip({ label, hint }: { label: string; hint?: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => void copyToken(label)}
-      title={hint ? `${hint} — clique para copiar` : "Clique para copiar"}
-      className="group inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium transition-colors hover:border-primary hover:bg-primary/5"
+    <span
+      title={hint}
+      className="inline-flex items-center gap-0.5 rounded-md border border-border bg-background pl-2 text-xs font-medium"
     >
       <code className="font-mono text-[11px]">{`{{${label}}}`}</code>
-      <Copy className="size-3 text-muted-foreground group-hover:text-primary" />
-    </button>
+      <ButtonCopy size="compact" label={`Copiar variável ${label}`} onCopy={() => copyToken(label)} />
+    </span>
   );
 }
 
