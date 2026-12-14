@@ -8,6 +8,7 @@ const TERMS = { termsAcceptedAt: "2026-11-23T12:00:00.000Z", termsVersion: "2026
 const CYCLE_OPTIONS: SelfCheckoutCycleOption[] = [
   { cycle: "monthly", label: "Mensal", months: 1, pixTotal: 59.9, monthlyEquivalent: 59.9, extraUserMonthlyPrice: 19.9, extraTeamMonthlyPrice: 29.9 },
   { cycle: "quarterly", label: "Trimestral", months: 3, pixTotal: 159.9, monthlyEquivalent: 53.3, extraUserMonthlyPrice: 19.9, extraTeamMonthlyPrice: 29.9 },
+  { cycle: "annual", label: "Anual", months: 12, pixTotal: 599, monthlyEquivalent: 49.92, extraUserMonthlyPrice: 19.9, extraTeamMonthlyPrice: 29.9 },
 ]
 
 type Account = {
@@ -246,7 +247,7 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
   it("a cotação lista cada prazo com quem está sendo cobrado", async () => {
     const quote = await newService().getQuote("sb-a")
 
-    expect(quote.cycles.map((cycle) => cycle.cycle)).toEqual(["monthly", "quarterly"])
+    expect(quote.cycles.map((cycle) => cycle.cycle)).toEqual(["monthly", "quarterly", "annual"])
     expect(quote.cycles[0].billedUsers.map((user) => user.id)).toEqual(["u-ana", "u-bia"])
     expect(quote.cycles[0].periodStart).toBe("2026-11-01T03:00:00.000Z")
   })
@@ -372,6 +373,48 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       amountCents: 12980,
       cycle: "monthly",
+    }))
+  })
+
+  it("não cobra nem expõe usuários de suporte e mantém anual ilimitado", async () => {
+    findAccountContext.mockResolvedValue({
+      ...accountA,
+      extraUsers: [
+        { id: "u-ana", name: "Ana", email: "ana@example.com", role: "operator" },
+        { id: "u-clara", name: "Clara", email: "clara@example.com", role: "backoffice" },
+        { id: "u-bo", name: "Joao", email: "joao@corretorstudio.com.br", role: "manager", hasBackofficeUser: true },
+        { id: "u-matheus", name: "Matheus", email: "matheuswillock@gmail.com", role: "operator" },
+        { id: "u-bruno", name: "Bruno", email: "bruno@onsidemarketing.com.br", role: "manager" },
+        { id: "u-debora", name: "Debora", email: "dtaytson@gmail.com", role: "operator" },
+        { id: "u-bruna", name: "Bruna", email: "bgeovanaa234@gmail.com", role: "operator" },
+        { id: "u-thuane", name: "Thuane", email: "thuane@onsidemarketing.com.br", role: "operator" },
+        { id: "u-marketing", name: "Marketing", email: "marketing@onsidemarketing.com.br", role: "operator" },
+        { id: "u-eduarda", name: "Eduarda", email: "dudagora@gmail.com", role: "operator" },
+      ],
+    })
+
+    const quote = await newService().getQuote("sb-a")
+    const monthlyQuote = quote.cycles.find((cycle) => cycle.cycle === "monthly")
+    const annualQuote = quote.cycles.find((cycle) => cycle.cycle === "annual")
+
+    expect(monthlyQuote?.accountUsers.map((user) => user.email)).toEqual(["ana@example.com", "clara@example.com"])
+    expect(monthlyQuote?.billedUsers.map((user) => user.email)).toEqual(["ana@example.com", "clara@example.com"])
+    expect(monthlyQuote?.extraUsersTotal).toBe(39.8)
+    expect(annualQuote?.unlimitedUsers).toBe(true)
+    expect(annualQuote?.billedUsers).toEqual([])
+    expect(annualQuote?.extraUsersTotal).toBe(0)
+
+    await newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "k-no-support",
+      cycle: "monthly",
+      keptUserIds: ["u-ana"],
+    })
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      revokedProfileIds: ["u-clara"],
+      amountCents: 7980,
     }))
   })
 })
