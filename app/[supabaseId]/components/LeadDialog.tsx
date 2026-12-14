@@ -3135,7 +3135,7 @@ export default function LeadDialog({
                 </div>
               )}
 
-              <div className="mt-4 flex-1 min-h-0 w-full overflow-hidden">
+              <div className="mt-3 flex-1 min-h-0 w-full overflow-hidden">
                 {!currentLead ? (
                   <div className="rounded-lg border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground">
                     Atividades disponíveis após criar o lead.

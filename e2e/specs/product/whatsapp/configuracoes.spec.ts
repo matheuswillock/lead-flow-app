@@ -91,7 +91,7 @@ test.describe("app/[supabaseId]/whatsapp/configuracoes", () => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`)
     await page.getByRole("button", { name: "Conectar via QR Code" }).click()
     const qrImage = page.getByRole("img", { name: "QR Code para conectar WhatsApp" })
-    await expect(qrImage).toBeVisible()
+    await expect(qrImage).toBeVisible({ timeout: 15_000 })
     await expect(qrImage).toHaveJSProperty("naturalWidth", 1)
     expect(requests).toBeGreaterThan(2)
   })

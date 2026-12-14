@@ -43,7 +43,7 @@ test.describe("app/[supabaseId]/email/campanhas", () => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
       waitUntil: "domcontentloaded",
     })
-    await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
       timeout: 30_000,
     })
     await expect(page.getByText("Acesso não liberado")).toHaveCount(0)
@@ -801,7 +801,7 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
       await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
         waitUntil: "domcontentloaded",
       })
-      await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
         timeout: 30_000,
       })
 
@@ -886,7 +886,7 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
       await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
         waitUntil: "domcontentloaded",
       })
-      await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
         timeout: 30_000,
       })
 
