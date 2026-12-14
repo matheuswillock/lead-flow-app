@@ -1,5 +1,6 @@
 import { Prisma, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import type {
   BackofficeDapiConfigRecord,
@@ -80,6 +81,8 @@ const connectionSelect = {
   status: true,
   isEnabled: true,
   phoneNumber: true,
+  phoneNumberCountry: true,
+  phoneNumberE164: true,
   displayName: true,
   qrCode: true,
   qrCodeImage: true,
@@ -224,7 +227,15 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
 
     return prisma.teamWhatsAppConnection.update({
       where: { sessionId },
-      data,
+      data: {
+        ...data,
+        ...(data.phoneNumber !== undefined
+          ? {
+              phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+              phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
+            }
+          : {}),
+      },
       select: connectionSelect,
     })
   }

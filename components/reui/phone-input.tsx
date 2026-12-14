@@ -72,6 +72,7 @@ function PhoneInput({
           "flex",
           props["aria-invalid"] &&
             "[&_*[data-slot=combobox-trigger]]:border-destructive [&_*[data-slot=combobox-trigger]]:ring-destructive/50",
+          "[&_input[aria-hidden=true]]:opacity-0!",
           className
         )}
         flagComponent={FlagComponent}
@@ -154,7 +155,7 @@ function CountrySelect({
             variant="outline"
             size={variant}
             className={cn(
-              "rounded-s-md flex gap-1 rounded-e-none border-e-0 px-2.5 py-0 leading-none hover:bg-transparent focus:z-10 data-pressed:bg-transparent max-lg:min-h-11",
+              "rounded-s-md flex min-w-11 shrink-0 gap-1 rounded-e-none border-e-0 px-2.5 py-0 leading-none hover:bg-transparent focus:z-10 data-pressed:bg-transparent max-lg:min-h-11",
               disabled && "opacity-50"
             )}
             disabled={disabled}

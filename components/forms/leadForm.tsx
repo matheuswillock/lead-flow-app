@@ -542,7 +542,14 @@ export function LeadForm({
             className={cn("grid gap-4 grid-cols-1 sm:grid-cols-2", className)}
         >            
             <LeadNameField control={form.control} disabled={isLoading || isUpdating} />
-            <LeadPhoneField control={form.control} disabled={isLoading || isUpdating} />
+            <LeadPhoneField
+                control={form.control}
+                disabled={isLoading || isUpdating}
+                country={form.watch("phoneCountry") as import("libphonenumber-js/min").CountryCode}
+                onCountryChange={(phoneCountry) =>
+                    form.setValue("phoneCountry", phoneCountry, { shouldDirty: true })
+                }
+            />
             <LeadEmailField control={form.control} disabled={isLoading || isUpdating} />
             <LeadCnpjField
                 control={form.control}

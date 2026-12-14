@@ -2,9 +2,12 @@
  * DTO for updating profile information
  * Allows updating email, phone, fullName, password, address fields, and cpfCnpj
  */
+import { isPhoneCountryCode } from "@/lib/phone-contact";
+
 export interface RequestToUpdateProfile {
   fullName?: string;
   phone?: string;
+  phoneCountry?: string;
   email?: string;
   password?: string;
   cpfCnpj?: string;
@@ -65,6 +68,14 @@ export function validateUpdateProfileRequest(data: any): RequestToUpdateProfile 
       throw new Error('Phone cannot exceed 20 characters');
     }
     result.phone = trimmedPhone;
+    hasValidField = true;
+  }
+
+  if (data.phoneCountry !== undefined) {
+    if (typeof data.phoneCountry !== "string" || !isPhoneCountryCode(data.phoneCountry)) {
+      throw new Error("Phone country must be an ISO 3166-1 alpha-2 code");
+    }
+    result.phoneCountry = data.phoneCountry;
     hasValidField = true;
   }
 

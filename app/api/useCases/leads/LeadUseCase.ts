@@ -469,6 +469,7 @@ export class LeadUseCase implements ILeadUseCase {
         name: data.name,
         email: data.email || null,
         phone: data.phone || null,
+        phoneCountry: data.phoneCountry || "BR",
         cnpj: data.cnpj || null,
         // Razão social é resolvida em background após a criação (ver enrichLeadRazaoSocial).
         razaoSocial: null,
@@ -1041,6 +1042,7 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.name !== undefined) updateData.name = data.name;
       if (data.email !== undefined) updateData.email = data.email || null;
       if (data.phone !== undefined) updateData.phone = data.phone || null;
+      if (data.phoneCountry !== undefined) updateData.phoneCountry = data.phoneCountry;
       if (data.cnpj !== undefined) {
         const nextCnpj = data.cnpj?.trim() || null;
         const previousCnpj = leadForDraft.cnpj?.trim() || null;
@@ -2368,6 +2370,8 @@ export class LeadUseCase implements ILeadUseCase {
       name: lead.name,
       email: lead.email,
       phone: lead.phone,
+      phoneCountry: lead.phoneCountry ?? null,
+      phoneE164: lead.phoneE164 ?? null,
       cnpj: lead.cnpj,
       razaoSocial: lead.razaoSocial ?? null,
       age: lead.age,

@@ -16,6 +16,8 @@ export interface LeadResponseDTO {
   name: string;
   email: string | null;
   phone: string | null;
+  phoneCountry?: string | null;
+  phoneE164?: string | null;
   cnpj: string | null;
   razaoSocial: string | null;
   age: string | null;

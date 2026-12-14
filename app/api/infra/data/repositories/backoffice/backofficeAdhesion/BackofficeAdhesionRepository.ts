@@ -2,6 +2,7 @@ import { Prisma, UserRole, SubscriptionStatus, SubscriptionPlan, type Backoffice
 import { prisma } from "@/app/api/infra/data/prisma"
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type { AsaasAccountId } from "@/lib/asaas"
 import type {
   BackofficeAdhesionLeadRelation,
@@ -87,6 +88,7 @@ function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.Ba
   return {
     ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
     ...(data.phone !== undefined ? { phone: data.phone } : {}),
+    ...(data.phone !== undefined ? phoneContactFields(data.phone, "BR") : {}),
     ...(data.email !== undefined ? { email: data.email } : {}),
     ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
     ...(data.productId !== undefined ? { productId: data.productId } : {}),
@@ -146,6 +148,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
           leadId: data.leadId,
           fullName: data.fullName,
           phone: data.phone,
+          ...phoneContactFields(data.phone, "BR"),
           email: data.email ?? null,
           cpfCnpj: data.cpfCnpj,
           billingType: data.billingType ?? null,
@@ -394,6 +397,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     const { quoteSnapshot, ...checkoutData } = data
     const updateData: Prisma.BackofficeAdhesionUncheckedUpdateInput = {
       ...checkoutData,
+      ...(checkoutData.phone !== undefined ? phoneContactFields(checkoutData.phone, "BR") : {}),
       ...(quoteSnapshot !== undefined
         ? { quoteSnapshot: quoteSnapshot as Prisma.InputJsonValue }
         : {}),
@@ -414,6 +418,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
       data: {
         fullName: data.fullName,
         phone: data.phone,
+        ...phoneContactFields(data.phone, "BR"),
         email: data.email,
         cpfCnpj: data.cpfCnpj ?? null,
         billingType: "EXTERNAL",
@@ -470,6 +475,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
         name: input.name,
         email: input.email,
         phone: input.phone,
+        ...phoneContactFields(input.phone, "BR"),
         origin: "landing_page",
         cpfCnpj: input.cnpj ?? null,
         // Preferência: nome fantasia; sem ele, a razão social. Vira o nome do time da conta.
@@ -511,6 +517,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
       supabaseId: data.supabaseId,
       fullName: data.fullName,
       phone: data.phone,
+      ...phoneContactFields(data.phone, "BR"),
       email: data.email,
       role: UserRole.manager,
       isMaster: true,

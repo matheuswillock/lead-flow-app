@@ -1,6 +1,7 @@
 import { ActivityType, ContractType, LeadStatus, Prisma, PortfolioSource, RenewalStatus } from '@prisma/client';
 import { prisma } from '@/app/api/infra/data/prisma';
 import { sanitizeDocumentDigits, sanitizeRgCpfDigits } from '@/lib/masks';
+import { phoneContactFields } from '@/lib/phone-contact';
 import { portfolioProfileName } from './portfolioProfileName';
 import type {
   CreatePortfolioEntryPayload,
@@ -418,6 +419,7 @@ export class PortfolioService implements IPortfolioService {
           name: data.name.trim(),
           email: data.email.trim(),
           phone: data.phone.trim(),
+          ...phoneContactFields(data.phone.trim(), "BR"),
           cnpj: sanitizeDocumentDigits(data.cnpj || '') || null,
           soldPlan: data.soldPlan?.trim() || null,
           contractDueDate,
@@ -569,6 +571,7 @@ export class PortfolioService implements IPortfolioService {
           name: data.name.trim(),
           email: data.email?.trim() || null,
           phone: data.phone.trim(),
+          ...phoneContactFields(data.phone.trim(), "BR"),
           cnpj: sanitizeDocumentDigits(data.cnpj || '') || null,
           contractDueDate: data.contractDueDate ?? null,
           ticket: amount,

@@ -9,6 +9,7 @@ import { emailService } from "@/lib/services/EmailService";
 import { isManagerLikeRole } from "@/lib/roles";
 import { getFullUrl } from "@/lib/utils/app-url";
 import { registrationPhoneError } from "@/lib/masks";
+import { phoneContactFields } from "@/lib/phone-contact";
 
 export async function POST(request: NextRequest) {
   try {
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
           email: operatorData.email,
           fullName: operatorData.name,
           phone: operatorData.phone,
+          ...phoneContactFields(operatorData.phone, "BR"),
           role: operatorData.role || "operator",
           functions: operatorData.functions ?? [],
         },
@@ -164,6 +166,7 @@ export async function POST(request: NextRequest) {
           email: operatorData.email,
           fullName: operatorData.name,
           phone: operatorData.phone,
+          ...phoneContactFields(operatorData.phone, "BR"),
           role: operatorData.role || "operator",
           functions: operatorData.functions ?? [],
         },

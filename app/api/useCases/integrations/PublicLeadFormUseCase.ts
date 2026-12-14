@@ -331,6 +331,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
         name: data.name,
         email: data.email,
         phone: data.phone,
+        phoneCountry: data.phoneCountry ?? "BR",
         cnpj: data.cnpj,
         age: data.age,
         currentHealthPlan: data.currentHealthPlan,

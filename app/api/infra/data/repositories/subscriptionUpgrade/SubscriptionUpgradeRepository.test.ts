@@ -221,6 +221,8 @@ describe("SubscriptionUpgradeRepository", () => {
       name: "New Operator",
       email: "new@test.com",
       phone: "11999998888",
+      phoneCountry: "BR",
+      phoneE164: "+5511999998888",
       role: "operator",
       functions: ["SDR"] as UserFunction[],
       paymentId: "pay_123",

@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type { Prisma, UserRole, UserFunction } from "@prisma/client"
 import { subscriptionCreditRepository } from "@/app/api/infra/data/repositories/billing/SubscriptionCreditRepository"
 import { isGoogleConnectionActive } from "@/lib/google/connection"
@@ -983,6 +984,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
           fullName: data.fullName,
           email: data.email,
           phone: data.phone ?? null,
+          ...phoneContactFields(data.phone, "BR"),
           role: data.role as UserRole,
           functions: data.functions as UserFunction[],
           managerId: masterProfileId,

@@ -126,6 +126,22 @@ async function mockAccountApi(
       })
     }
 
+    if (method === "PUT" && pathname === `/api/v1/profiles/${fixture.supabaseId}`) {
+      const updates = route.request().postDataJSON() as {
+        phone?: string
+        phoneCountry?: string
+      }
+      return route.fulfill({
+        status: 200,
+        json: {
+          isValid: true,
+          successMessages: [],
+          errorMessages: [],
+          result: updates,
+        },
+      })
+    }
+
     if (method === "POST" && pathname === "/api/v1/subscriptions/check") {
       return route.fulfill({
         status: 200,
@@ -208,6 +224,35 @@ test.describe("verificação de WhatsApp na conta", () => {
     await expect(
       page.getByRole("status").filter({ hasText: /^WhatsApp verificado$/ }),
     ).toBeVisible()
+    await runResponsiveChecks(page, { touchTargets: { selector: 'input[type="tel"]' } })
+  })
+
+  test("seleciona outro país e envia telefone nacional e país no perfil", async ({ page }) => {
+    const user = fixture!
+    await mockAccountApi(page, user)
+    await page.goto(accountPath(user.supabaseId))
+
+    const phone = page.getByRole("textbox", { name: "Telefone" })
+    await expect(phone).toBeVisible({ timeout: 30_000 })
+    await page.getByRole("combobox").first().click()
+    await page.getByPlaceholder("Buscar país").fill("Estados Unidos")
+    await page.getByRole("option", { name: "Estados Unidos" }).click()
+    await phone.fill("2025550123")
+    const saveButton = page.getByRole("button", { name: "Salvar alterações" })
+    await expect(phone).toHaveValue(/202.*555.*0123/)
+    await expect(saveButton).toBeEnabled()
+    const updateResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes(`/profiles/${user.supabaseId}`),
+    )
+    await saveButton.click()
+    const response = await updateResponse
+    expect(response.status()).toBe(200)
+    expect(response.request().postDataJSON()).toMatchObject({
+      phone: "2025550123",
+      phoneCountry: "US",
+    })
     await runResponsiveChecks(page, { touchTargets: { selector: 'input[type="tel"]' } })
   })
 

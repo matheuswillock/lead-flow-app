@@ -50,6 +50,7 @@ export function AccountForm({
       watchedValues.fullName !== initialData.fullName ||
       watchedValues.email !== initialData.email ||
       watchedValues.phone !== initialData.phone ||
+      watchedValues.phoneCountry !== initialData.phoneCountry ||
       watchedValues.cpfCnpj !== initialData.cpfCnpj ||
       watchedValues.postalCode !== initialData.postalCode ||
       watchedValues.address !== initialData.address ||
@@ -128,7 +129,14 @@ export function AccountForm({
                     className="h-11"
                     disabled={isLoading || isUpdating}
                     value={field.value}
+                    country={form.watch("phoneCountry") as import("libphonenumber-js/min").CountryCode}
+                    onCountryChange={(phoneCountry) =>
+                      form.setValue("phoneCountry", phoneCountry, { shouldDirty: true })
+                    }
                     onChange={field.onChange}
+                    onPhoneContactChange={(contact) => {
+                      if (contact) form.setValue("phoneCountry", contact.phoneCountry, { shouldDirty: true })
+                    }}
                     onBlur={field.onBlur}
                     name={field.name}
                   />

@@ -1,5 +1,7 @@
 import { prisma, withPrismaRetry } from "@/app/api/infra/data/prisma";
 import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
+import { phoneContactFields } from "@/lib/phone-contact";
+import type { Country } from "react-phone-number-input";
 import type { UserRole, Profile, Prisma } from "@prisma/client";
 import type { AsaasAccountId } from "@/lib/asaas";
 import { createClient } from "@supabase/supabase-js"
@@ -325,6 +327,7 @@ class PrismaProfileRepository implements IProfileRepository {
         supabaseId,
         fullName,
         phone,
+        ...phoneContactFields(phone, "BR"),
         email,
         role,
         // isMaster = true apenas se:
@@ -520,6 +523,7 @@ class PrismaProfileRepository implements IProfileRepository {
         supabaseId,
         fullName,
         phone,
+        ...phoneContactFields(phone, "BR"),
         email,
         role,
         isMaster: !managerId,
@@ -600,6 +604,7 @@ class PrismaProfileRepository implements IProfileRepository {
         updates: { 
             fullName?: string; 
             phone?: string; 
+            phoneCountry?: string;
             whatsappPhoneVerifiedAt?: Date | null;
             email?: string;
             cpfCnpj?: string;
@@ -647,6 +652,19 @@ class PrismaProfileRepository implements IProfileRepository {
             
             if (updates.phone !== undefined) {
                 updateData.phone = updates.phone;
+                Object.assign(
+                    updateData,
+                    phoneContactFields(updates.phone, (updates.phoneCountry as Country | undefined) ?? "BR")
+                );
+            } else if (updates.phoneCountry !== undefined) {
+                const profile = await prisma.profile.findUnique({
+                    where: { supabaseId },
+                    select: { phone: true },
+                });
+                Object.assign(
+                    updateData,
+                    phoneContactFields(profile?.phone, updates.phoneCountry as Country)
+                );
             }
 
             if (updates.whatsappPhoneVerifiedAt !== undefined) {
@@ -719,6 +737,7 @@ class PrismaProfileRepository implements IProfileRepository {
         updates: {
             fullName?: string;
             phone?: string;
+            phoneCountry?: string;
             email?: string;
             role?: string;
             functions?: ("SDR" | "CLOSER")[];
@@ -800,10 +819,19 @@ class PrismaProfileRepository implements IProfileRepository {
             
             if (updates.phone !== undefined) {
                 updateData.phone = updates.phone;
+                Object.assign(
+                    updateData,
+                    phoneContactFields(updates.phone, (updates.phoneCountry as Country | undefined) ?? "BR")
+                );
                 if (normalizePhone(existingProfile.phone ?? "") !== normalizePhone(updates.phone)) {
                     updateData.whatsappPhoneVerifiedAt = null;
                 }
                 console.info("📞 [updateProfileById] Atualizando phone:", updates.phone);
+            } else if (updates.phoneCountry !== undefined) {
+                Object.assign(
+                    updateData,
+                    phoneContactFields(existingProfile.phone, updates.phoneCountry as Country)
+                );
             }
             
             if (updates.email !== undefined) {
@@ -1122,6 +1150,7 @@ class PrismaProfileRepository implements IProfileRepository {
         fullName: input.fullName,
         email: input.email,
         phone: input.phone,
+        ...phoneContactFields(input.phone, "BR"),
         role: input.role,
         functions: input.functions,
         managerId: input.managerId,

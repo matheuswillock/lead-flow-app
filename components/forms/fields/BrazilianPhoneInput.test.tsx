@@ -17,10 +17,40 @@ describe("BrazilianPhoneInput", () => {
     )
 
     const input = screen.getByRole("textbox", { name: "Telefone" }) as HTMLInputElement
-    expect(input.value).toContain("99999")
+    expect(input.value).toBe("(11) 99999-8888")
     fireEvent.change(input, { target: { value: "(11) 98888-7777" } })
     expect(onChange).toHaveBeenCalledWith("11988887777")
     act(() => inputRef.current?.focus())
     expect(document.activeElement).toBe(input)
+  })
+
+  it("allows choosing an international country", async () => {
+    const onPhoneContactChange = mock(() => {})
+    const onCountryChange = mock((_country: string) => {})
+    render(
+      <>
+        <label htmlFor="international-phone">Telefone</label>
+        <BrazilianPhoneInput
+          id="international-phone"
+          value=""
+          onChange={() => {}}
+          onPhoneContactChange={onPhoneContactChange}
+          onCountryChange={onCountryChange}
+        />
+      </>,
+    )
+
+    fireEvent.click(screen.getByRole("combobox"))
+    fireEvent.click(await screen.findByText("Estados Unidos", { selector: "span" }))
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Telefone" }), {
+      target: { value: "2025550123" },
+    })
+
+    expect(onPhoneContactChange).toHaveBeenCalledWith({
+      phone: "2025550123",
+      phoneCountry: "US",
+      phoneE164: "+12025550123",
+    })
   })
 })
