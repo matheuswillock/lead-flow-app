@@ -67,7 +67,10 @@ export function QuotesHome() {
             return (
               <div key={q.id} className="qrow">
                 <button type="button" className="qopen" onClick={() => void ctx.openQuote(q.id)}>
-                  <span className="qn">{q.nome || "Sem nome"}</span>
+                  <span className="qn">
+                    {q.nome || "Sem nome"}
+                    {q.source === "public_lead_form" ? <span className="qsrc">Formulário</span> : null}
+                  </span>
                   <span className="qm">
                     {q.vidas} {q.vidas === 1 ? "vida" : "vidas"} · {uf}
                     {q.selecionados ? <> · <b style={{ color: "var(--accent-ink)", fontWeight: 500 }}>{q.selecionados} {q.selecionados === 1 ? "plano" : "planos"} na proposta</b></> : null}
