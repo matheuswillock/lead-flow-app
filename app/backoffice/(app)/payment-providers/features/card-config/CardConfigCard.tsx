@@ -149,9 +149,9 @@ export function CardConfigCard() {
                     config={providerConfig}
                     disabled={!canManage || saving[environment]}
                     onSave={async (variables) => {
-                      const saved = await saveProviderVariables(providerConfig.provider, environment, variables)
-                      if (saved) toast.success("Variáveis salvas.")
-                      else toast.error("Não foi possível salvar as variáveis.")
+                      const outcome = await saveProviderVariables(providerConfig.provider, environment, variables)
+                      if (outcome.ok) toast.success("Variáveis salvas.")
+                      else toast.error(outcome.message)
                     }}
                   />
                 ))}
@@ -227,7 +227,7 @@ function ProviderVariablesEditor({
         </Button>
       </div>
       {rows.map((row, index) => (
-        <div key={`${row.name}:${index}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)_auto]">
+        <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)_auto]">
           <Input
             aria-label="Nome da variável"
             value={row.name}

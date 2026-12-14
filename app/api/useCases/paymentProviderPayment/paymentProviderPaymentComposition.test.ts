@@ -159,6 +159,47 @@ describe("createAbacatePayProvider", () => {
       expect((provider as unknown as { config: { publicKey: string } }).config.publicKey).toBe("db-public-key")
     })
 
+    it("cria o provider de DEV usando apenas credenciais do backoffice, sem exigir env vars nem HMAC signing key", async () => {
+      const repository = repositoryWithStoredCredentials({
+        API_KEY: "dev-db-api-key",
+        WEBHOOK_SECRET: "dev-db-webhook-secret",
+        PUBLIC_KEY: "pk_dev_db_public_key",
+      })
+
+      const provider = await createAbacatePayProvider("DEV", "abacate-dev", repository, emptyConfigRepository)
+
+      expect((provider as unknown as { config: { apiKey: string } }).config.apiKey).toBe("dev-db-api-key")
+      expect((provider as unknown as { config: { webhookSecret: string } }).config.webhookSecret).toBe("dev-db-webhook-secret")
+      expect((provider as unknown as { config: { publicKey: string } }).config.publicKey).toBe("pk_dev_db_public_key")
+    })
+
+    it("prioriza a credencial salva no backoffice sobre variables legadas e env", async () => {
+      setProductionSecrets()
+      const repository = repositoryWithStoredCredentials({
+        API_KEY: "fresh-db-api-key",
+        WEBHOOK_SECRET: "fresh-db-webhook-secret",
+        PUBLIC_KEY: "pk_fresh_db",
+      })
+      const legacyVariablesConfigRepo = {
+        readRuntimeVariables: async () => ({
+          ABACATE_PAY_PRODUCTION_API_KEY: "stale-var-api-key",
+          ABACATE_PAY_PRODUCTION_WEBHOOK_SECRET: "stale-var-webhook-secret",
+          ABACATE_PAY_PRODUCTION_PUBLIC_KEY: "pk_stale_var",
+        }),
+      }
+
+      const provider = await createAbacatePayProvider(
+        "PRODUCTION",
+        "abacate-production",
+        repository,
+        legacyVariablesConfigRepo,
+      )
+
+      expect((provider as unknown as { config: { apiKey: string } }).config.apiKey).toBe("fresh-db-api-key")
+      expect((provider as unknown as { config: { webhookSecret: string } }).config.webhookSecret).toBe("fresh-db-webhook-secret")
+      expect((provider as unknown as { config: { publicKey: string } }).config.publicKey).toBe("pk_fresh_db")
+    })
+
     it("cai no env quando a instância não tem credencial cadastrada no banco", async () => {
       setProductionSecrets()
       const repository = repositoryWithStoredCredentials({})

@@ -149,6 +149,25 @@ async function readConfiguredAbacatePublicKeyForEnvironment(environment: Payment
   const configuration = configurations.find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
   if (!configuration) return envFallback()
   try {
+    const stored = await modules.paymentProviderCredentialRepository
+      .getEncrypted({
+        provider: "ABACATE_PAY",
+        environment,
+        externalAccountContext: configuration.externalAccountContext,
+        key: "PUBLIC_KEY",
+      })
+      .catch(() => null)
+    if (stored) {
+      const resolved = await modules.resolveOptionalProviderCredential({
+        stored: async () => stored,
+        fromEnvironment: () => undefined,
+      })
+      if (resolved.value?.trim()) return resolved.value.trim()
+    }
+  } catch {
+    return null
+  }
+  try {
     const configured = await modules.paymentProviderConfigRepository.readPublicVariable(
       "ABACATE_PAY",
       environment,
@@ -159,24 +178,7 @@ async function readConfiguredAbacatePublicKeyForEnvironment(environment: Payment
   } catch {
     return envFallback()
   }
-  try {
-    const resolved = await modules.resolveOptionalProviderCredential({
-      // Erro de leitura (infra) vira "não cadastrada" e cai no fallback de env; só uma
-      // credencial encontrada e corrompida (decifra falha) deve falhar fechado abaixo.
-      stored: () => modules.paymentProviderCredentialRepository
-        .getEncrypted({
-          provider: "ABACATE_PAY",
-          environment,
-          externalAccountContext: configuration.externalAccountContext,
-          key: "PUBLIC_KEY",
-        })
-        .catch(() => null),
-      fromEnvironment: () => envFallback() ?? undefined,
-    })
-    return resolved.value
-  } catch {
-    return null
-  }
+  return envFallback()
 }
 
 function loadCredentialModules() {

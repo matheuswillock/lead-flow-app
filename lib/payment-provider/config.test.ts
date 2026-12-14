@@ -51,10 +51,13 @@ describe("PaymentProviderConfig", () => {
       expect(config.fingerprint()).toBe("PRODUCTION:production:no-public-key")
     })
 
-    it("still requires public key and signing key in DEV", () => {
+    it("still requires public key in DEV while allowing null webhookSigningKey", () => {
       expect(() =>
         PaymentProviderConfig.create({ ...validConfig, publicKey: null, webhookSigningKey: null }),
       ).toThrow("incompleta")
+      const devConfig = PaymentProviderConfig.create({ ...validConfig, webhookSigningKey: null })
+      expect(devConfig.webhookSigningKey).toBeNull()
+      expect(devConfig.environment).toBe("DEV")
     })
 
     it("treats a blank key as broken configuration, not as absent", () => {

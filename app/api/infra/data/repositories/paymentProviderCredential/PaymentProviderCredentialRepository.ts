@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { summarizeStoredProviderConfigVariables } from "@/lib/payment-provider/config-variables"
 import { encryptProviderCredential } from "@/lib/payment-provider/credential-cipher"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import type {
@@ -22,6 +23,8 @@ const instanceSelect = {
   lastHealthCheckAt: true,
   logoUrl: true,
   logoAltText: true,
+  publicKey: true,
+  variables: true,
   credentials: { select: { key: true, last4: true, fingerprint: true } },
 } as const
 
@@ -61,6 +64,7 @@ export class PaymentProviderCredentialRepository implements IPaymentProviderCred
           data: { isDefault: false, configRevision: { increment: 1 } },
         })
       }
+      const publicKey = input.credentials.PUBLIC_KEY?.trim()
       return transaction.paymentProviderConfig.create({
         data: {
           providerKey: input.provider,
@@ -70,6 +74,7 @@ export class PaymentProviderCredentialRepository implements IPaymentProviderCred
           isDefault: input.isDefault,
           logoUrl: input.logoUrl,
           logoAltText: input.logoAltText,
+          ...(input.provider === "ABACATE_PAY" && publicKey ? { publicKey } : {}),
           credentials: { create: credentialRows },
         },
         select: instanceSelect,
@@ -101,6 +106,7 @@ export class PaymentProviderCredentialRepository implements IPaymentProviderCred
           data: { isDefault: false, configRevision: { increment: 1 } },
         })
       }
+      const nextPublicKey = input.credentials.PUBLIC_KEY?.trim()
       await transaction.paymentProviderConfig.update({
         where: { id: current.id },
         data: {
@@ -108,6 +114,7 @@ export class PaymentProviderCredentialRepository implements IPaymentProviderCred
           ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
           ...(input.logoAltText !== undefined ? { logoAltText: input.logoAltText } : {}),
           ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
+          ...(current.providerKey === "ABACATE_PAY" && nextPublicKey ? { publicKey: nextPublicKey } : {}),
           configRevision: { increment: 1 },
         },
       })
@@ -208,12 +215,24 @@ function toInstanceRecord(record: {
   lastHealthCheckAt: Date | null
   logoUrl: string | null
   logoAltText: string | null
+  publicKey?: string | null
+  variables?: unknown
   credentials: Array<{ key: string; last4: string | null; fingerprint: string }>
 }): PaymentProviderInstanceRecord {
+  const { publicKey, variables, ...rest } = record
+  const configuredVariables = summarizeStoredProviderConfigVariables(
+    variables,
+    publicKey,
+    `${record.providerKey}_${record.environment}_PUBLIC_KEY`,
+  )
+    .filter((variable) => variable.configured)
+    .map((variable) => variable.name)
+
   return {
-    ...record,
+    ...rest,
     provider: record.providerKey as PaymentProviderInstanceRecord["provider"],
     environment: record.environment as PaymentProviderInstanceRecord["environment"],
+    configuredVariables,
     credentials: Object.fromEntries(
       record.credentials.map(({ key, last4, fingerprint: credentialFingerprint }) => [key, {
         isSet: true as const,
