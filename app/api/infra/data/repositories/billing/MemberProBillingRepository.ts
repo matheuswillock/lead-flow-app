@@ -152,6 +152,7 @@ export class MemberProBillingRepository implements IMemberProBillingRepository {
         where: { id: profileId },
         select: {
           subscriptionStatus: true,
+          subscriptionNextDueDate: true,
           hasUnlimitedUsers: true,
           hasPermanentSubscription: true,
         },
@@ -161,8 +162,15 @@ export class MemberProBillingRepository implements IMemberProBillingRepository {
       }
       const profileSubscription = await tx.profileSubscription.findUnique({
         where: { profileId },
-        select: { subscriptionStatus: true },
+        select: { subscriptionStatus: true, subscriptionNextDueDate: true },
       });
+      const subscriptionStatus = profileSubscription?.subscriptionStatus ?? profile.subscriptionStatus;
+      const subscriptionNextDueDate =
+        profileSubscription?.subscriptionNextDueDate ?? profile.subscriptionNextDueDate;
+      // Member PRO can expire independently; a current paid subscription owns the later due date.
+      if (subscriptionStatus === "active" && subscriptionNextDueDate && subscriptionNextDueDate > now) {
+        return "skipped";
+      }
 
       const hasAnnualGrant = await tx.backofficeAdhesion.findFirst({
         where: { createdProfileId: profileId, status: "paid", cycle: "annual" },
