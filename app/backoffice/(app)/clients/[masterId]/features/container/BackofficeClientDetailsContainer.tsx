@@ -60,6 +60,7 @@ import { BackofficeClientDeleteDialog } from "../components/BackofficeClientDele
 import { BackofficeMemberProfileSheet } from "../components/BackofficeMemberProfileSheet"
 import { BackofficeMemberEditDialog } from "../components/BackofficeMemberEditDialog"
 import { BackofficeMemberDeleteDialog } from "../components/BackofficeMemberDeleteDialog"
+import { BackofficeMasterTransferDialog } from "../components/BackofficeMasterTransferDialog"
 import { BackofficeAddMemberDialog } from "../components/BackofficeAddMemberDialog"
 import { BackofficeAddTeamDialog } from "../components/BackofficeAddTeamDialog"
 import { BackofficeTeamEditDialog } from "../components/BackofficeTeamEditDialog"
@@ -319,6 +320,7 @@ export function BackofficeClientDetailsContainer() {
   const [memberSheetOpen, setMemberSheetOpen] = useState(false)
   const [memberEditOpen, setMemberEditOpen] = useState(false)
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false)
+  const [masterTransferMember, setMasterTransferMember] = useState<BackofficeClientTeamMember | null>(null)
   const [removeFromTeamTarget, setRemoveFromTeamTarget] = useState<{
     member: BackofficeClientTeamMember
     teamId: string
@@ -1135,6 +1137,12 @@ export function BackofficeClientDetailsContainer() {
                                             >
                                               <KeyRound />
                                               Enviar reset de senha
+                                            </DropdownMenuItem>
+                                          ) : null}
+                                          {canManage && !member.isAccountMaster ? (
+                                            <DropdownMenuItem onClick={() => setMasterTransferMember(member)}>
+                                              <Crown />
+                                              Tornar master da conta
                                             </DropdownMenuItem>
                                           ) : null}
                                           {canManage && !member.isAccountMaster ? (
@@ -2019,6 +2027,17 @@ export function BackofficeClientDetailsContainer() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <BackofficeMasterTransferDialog
+        open={masterTransferMember !== null}
+        onOpenChange={(open) => {
+          if (!open) setMasterTransferMember(null)
+        }}
+        masterId={masterId}
+        member={masterTransferMember}
+        service={service}
+        onTransferred={(newMasterId) => router.push(`/backoffice/clients/${newMasterId}?tab=teams`)}
+      />
 
       <BackofficeMemberDeleteDialog
         open={memberDeleteOpen}
