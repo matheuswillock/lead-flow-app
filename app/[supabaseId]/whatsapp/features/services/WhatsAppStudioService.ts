@@ -15,11 +15,29 @@ import type {
   WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
+import type {
+  ConversationListFilters,
+  LeadTagOption,
+  TeamMemberOption,
+} from "../context/WhatsAppStudioFilterTypes"
 
 interface ApiOutput<T> {
   isValid?: boolean
   errorMessages?: string[]
   result?: T
+}
+
+function appendConversationListFilters(query: URLSearchParams, filters: ConversationListFilters) {
+  const entries: Array<[string, string[]]> = [
+    ["tagIds", filters.tagIds],
+    ["leadStatuses", filters.leadStatuses],
+    ["responsibleIds", filters.responsibleIds],
+    ["sdrIds", filters.sdrIds],
+    ["closerIds", filters.closerIds],
+  ]
+  for (const [key, values] of entries) {
+    if (values.length > 0) query.set(key, values.join(","))
+  }
 }
 
 async function parseOutput<T>(response: Response, fallbackMessage: string): Promise<T> {
@@ -80,13 +98,20 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
 
   async listConversations(
     teamId: string,
-    params?: { search?: string; leadId?: string; cursor?: string; limit?: number },
+    params?: {
+      search?: string
+      leadId?: string
+      cursor?: string
+      limit?: number
+      filters?: ConversationListFilters
+    },
   ): Promise<{ conversations: WhatsAppConversation[]; nextCursor: string | null }> {
     const query = new URLSearchParams()
     if (params?.search) query.set("search", params.search)
     if (params?.leadId) query.set("leadId", params.leadId)
     if (params?.cursor) query.set("cursor", params.cursor)
     if (params?.limit) query.set("limit", String(params.limit))
+    if (params?.filters) appendConversationListFilters(query, params.filters)
     const suffix = query.toString() ? `?${query.toString()}` : ""
     const response = await fetch(
       `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations${suffix}`,
@@ -317,6 +342,69 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       { method: "DELETE", headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId } },
     )
     await parseOutput(response, "Erro ao remover etiqueta")
+  }
+
+  // --- conversation-list ---
+  async listTeamTags(supabaseId: string, teamId: string): Promise<LeadTagOption[]> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/tags`, {
+      headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
+      cache: "no-store",
+    })
+    return parseOutput<LeadTagOption[]>(response, "Erro ao carregar etiquetas")
+  }
+
+  async createTeamTag(
+    supabaseId: string,
+    teamId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/tags`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      body: JSON.stringify(payload),
+    })
+    return parseOutput<LeadTagOption>(response, "Erro ao criar etiqueta")
+  }
+
+  async deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/tags/${encodeURIComponent(tagId)}`, {
+      method: "DELETE",
+      headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
+    })
+    await parseOutput(response, "Erro ao apagar etiqueta")
+  }
+
+  async listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]> {
+    const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/members`, {
+      headers: { "x-supabase-user-id": supabaseId },
+      cache: "no-store",
+    })
+    const data = (await response.json().catch(() => null)) as
+      | ApiOutput<{
+          members?: Array<{
+            profileId: string
+            role: string
+            functions?: string[]
+            name?: string | null
+            email?: string | null
+            profileIconUrl?: string | null
+            profile?: { fullName?: string | null; email?: string; profileIconUrl?: string | null }
+          }>
+        }>
+      | null
+    if (!response.ok || !data?.isValid) return []
+    return (data.result?.members ?? []).map((member) => ({
+      profileId: member.profileId,
+      fullName: member.name ?? member.profile?.fullName ?? null,
+      email: member.email ?? member.profile?.email ?? "",
+      profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
+      role: member.role,
+      functions: member.functions ?? [],
+    }))
   }
 }
 

@@ -21,6 +21,12 @@ import type {
   WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "./WhatsAppStudioTypes"
+import {
+  EMPTY_CONVERSATION_LIST_FILTERS,
+  type ConversationListFilters,
+  type LeadTagOption,
+  type TeamMemberOption,
+} from "./WhatsAppStudioFilterTypes"
 
 export function useWhatsAppStudioHook() {
   const params = useParams<{ supabaseId: string }>()
@@ -38,6 +44,9 @@ export function useWhatsAppStudioHook() {
   const [operators, setOperators] = useState<WhatsAppTeamOperatorOption[]>([])
 
   const [searchQuery, setSearchQuery] = useState("")
+  const [conversationFilters, setConversationFilters] = useState<ConversationListFilters>(
+    EMPTY_CONVERSATION_LIST_FILTERS,
+  )
   const [isLoadingConnection, setIsLoadingConnection] = useState(true)
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
@@ -128,6 +137,7 @@ export function useWhatsAppStudioHook() {
         const result = await whatsAppStudioService.listConversations(activeTeamId, {
           search: searchOverride ?? searchQuery,
           limit: 50,
+          filters: conversationFilters,
         })
         setConversations(result.conversations)
         notifyUnreadChanges(result.conversations)
@@ -139,7 +149,7 @@ export function useWhatsAppStudioHook() {
         if (!options?.silent) setIsLoadingConversations(false)
       }
     },
-    [activeTeamId, notifyUnreadChanges, searchQuery],
+    [activeTeamId, notifyUnreadChanges, searchQuery, conversationFilters],
   )
 
   const loadMessages = useCallback(
@@ -593,7 +603,16 @@ export function useWhatsAppStudioHook() {
     [activeTeamId, selectedConversation?.lead?.id, supabaseId, updateSelectedLeadTags],
   )
 
+  const conversationListCatalog = useConversationListCatalog({
+    supabaseId,
+    teamId: activeTeamId ?? null,
+    enabled: Boolean(activeTeamId && connectionState?.hasAddonAccess),
+  })
+
   return {
+    ...conversationListCatalog,
+    conversationFilters,
+    setConversationFilters,
     supabaseId,
     activeTeamId,
     currentUser: user,
@@ -640,4 +659,64 @@ export function useWhatsAppStudioHook() {
     handleAddLeadTag,
     handleRemoveLeadTag,
   }
+}
+
+// --- conversation-list ---
+interface ConversationListCatalogOptions {
+  supabaseId: string
+  teamId: string | null
+  enabled: boolean
+}
+
+export function useConversationListCatalog({
+  supabaseId,
+  teamId,
+  enabled,
+}: ConversationListCatalogOptions) {
+  const [tags, setTags] = useState<LeadTagOption[]>([])
+  const [members, setMembers] = useState<TeamMemberOption[]>([])
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false)
+
+  const reloadCatalog = useCallback(async () => {
+    if (!teamId) return
+    setIsLoadingCatalog(true)
+    try {
+      const [loadedTags, loadedMembers] = await Promise.all([
+        whatsAppStudioService.listTeamTags(supabaseId, teamId),
+        whatsAppStudioService.listTeamMemberOptions(supabaseId, teamId),
+      ])
+      setTags(loadedTags)
+      setMembers(loadedMembers)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao carregar filtros")
+    } finally {
+      setIsLoadingCatalog(false)
+    }
+  }, [supabaseId, teamId])
+
+  useEffect(() => {
+    if (!enabled) return
+    void reloadCatalog()
+  }, [enabled, reloadCatalog])
+
+  const createTag = useCallback(
+    async (name: string, color: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      const created = await whatsAppStudioService.createTeamTag(supabaseId, teamId, { name, color })
+      setTags((prev) => [...prev, created])
+      return created
+    },
+    [supabaseId, teamId],
+  )
+
+  const deleteTag = useCallback(
+    async (tagId: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      await whatsAppStudioService.deleteTeamTag(supabaseId, teamId, tagId)
+      setTags((prev) => prev.filter((tag) => tag.id !== tagId))
+    },
+    [supabaseId, teamId],
+  )
+
+  return { tags, members, isLoadingCatalog, reloadCatalog, createTag, deleteTag }
 }

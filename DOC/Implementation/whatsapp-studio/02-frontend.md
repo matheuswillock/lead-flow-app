@@ -155,3 +155,29 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - [ ] F6.G3: Verificação renderizada em 375 px e 1440 px nos estados vazio, carregando, erro, foco visível e console limpo: **não executada** (exige usuário e conexão WhatsApp local com dados).
   - [ ] F6.G4: `impeccable harden/clarify/adapt/typeset/colorize/polish --target chat-thread`: **não executados**.
   - [ ] F6.G5: Pendências de código: avatar agrupado em mensagens consecutivas (`c-message-6`), foco do prompt ao escolher "Responder", reenvio de mensagem com falha, erro de download na bolha e alvo de 44 px no botão de remover do chip de dono.
+
+## F7 — Lista de conversas: filtros, etiquetas e atribuição (briefing `design/conversation-list.md`)
+
+- **Estado:** Implementado; gate de design e verificação renderizada incompletos (ver F7.G3).
+- **Arquivos:**
+  - `components/WhatsAppConversationList.tsx` (filtros abaixo da busca, responsável e etiquetas nas linhas)
+  - `components/ConversationFilters.tsx` (novo: campos do `Filters` basic, editor "+ Nova etiqueta", conversão `FilterQuery` → params)
+  - `components/TagsManagerSheet.tsx` (novo: `Sheet` à esquerda para criar e apagar etiquetas)
+  - `components/AssignConversationModal.tsx` (três `Select` com avatar: Responsável, SDR, Closer)
+  - `context/WhatsAppStudioFilterTypes.ts` (novo: tipos de filtro, `TAG_COLOR_PALETTE`)
+  - `context/WhatsAppStudioHook.ts`, `services/*` (blocos `// --- conversation-list ---`; três linhas de ligação no hook e no `listConversations`)
+  - `container/WhatsAppStudioContainer.tsx`, `components/leadStatusBadge.ts` (`LEAD_STATUS_VALUES`)
+  - `components/examples/c-select-18.tsx`, `c-badge-24.tsx`, `c-badge-25.tsx` (instalados com `shadcn add`; composição lida, sem importação direta)
+- **Decisões:**
+  - Paleta de etiquetas: 8 cores fixas, texto derivado com `--stage-foreground-mix` (mesmo padrão do `.lead-status-badge`). Contraste medido em OKLab: mínimo 4,88:1 (claro, `#8fb85a`) e 6,87:1 (escuro, `#6b7280`). Cores escolhidas por mim; confirmar com o usuário.
+  - Filtros de Responsável, SDR e Closer usam `exclusive` na opção `none` ("Sem atribuição").
+  - Escolher um responsável com função SDR ou CLOSER preenche o slot correspondente; os três slots continuam editáveis.
+- **Gates:**
+  - [x] F7.G1: Briefing `design/conversation-list.md` aprovado antes do JSX (aprovado em 2026-12-15).
+  - [x] F7.G2: `tsc --noEmit` (EXIT=0), ESLint nos arquivos alterados (0 erros; 1 aviso de tamanho do hook, já existente), `lint:pt-br:strict`, `governance:check-ui`, `governance:check-responsive` e `design:check` com exit code 0.
+  - [ ] F7.G3: NÃO concluído: `impeccable clarify/adapt/typeset/colorize/polish` (só `harden` foi aberto e aplicado parcialmente, com o quebra de texto do responsável); verificação renderizada em 375 px e 1440 px com dados não executada (exige sessão autenticada e dados reais do time). Estados vazio, carregando e erro não vistos no navegador. Foco visível e console limpo não verificados.
+  - [x] F7.G4: `validate_usage` da ReUI aprovado para `filters` (props `fields`, `query`, `onQueryChange`, `variant`, `size`, `showClear`, `labels`, `operatorLabels`, `editors`, `className`) e `badge`; `sheet` é componente shadcn, sem API documentada pela ReUI.
+- **Pendências de backend (não implementadas aqui):**
+  - Renomear e trocar a cor de uma etiqueta: `app/api/v1/leads/tags/[tagId]/route.ts` só tem `DELETE`. A aba "Renomear e trocar cor" do painel ficou fora; precisa de `PATCH`.
+  - Contagem exata por etiqueta no painel de exclusão: o `GET /leads/tags` não devolve contagem. Hoje o painel conta só as conversas carregadas na lista (mostrado como "conversas carregadas").
+  - Estado de erro da lista (faixa com "Tentar de novo"): o carregamento de conversas ainda só mostra toast (função existente do hook, fora do escopo).

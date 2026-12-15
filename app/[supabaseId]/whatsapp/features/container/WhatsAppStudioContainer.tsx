@@ -26,7 +26,12 @@ export function WhatsAppStudioContainer() {
     selectedConversationId,
     setSelectedConversationId,
     messages,
-    operators,
+    members,
+    tags,
+    createTag,
+    deleteTag,
+    conversationFilters,
+    setConversationFilters,
     searchQuery,
     setSearchQuery,
     isLoadingConnection,
@@ -132,9 +137,15 @@ export function WhatsAppStudioContainer() {
             selectedConversationId={selectedConversationId}
             searchQuery={searchQuery}
             isLoading={isLoadingConversations}
+            hasActiveFilters={Object.values(conversationFilters).some((values) => values.length > 0)}
+            tags={tags}
+            members={members}
             onSearchChange={setSearchQuery}
+            onFiltersChange={setConversationFilters}
             onSelectConversation={setSelectedConversationId}
             onOpenNewConversation={() => setIsNewConversationOpen(true)}
+            onCreateTag={createTag}
+            onDeleteTag={deleteTag}
           />
         </div>
 
@@ -189,7 +200,7 @@ export function WhatsAppStudioContainer() {
         onOpenChange={setIsAssignModalOpen}
         conversation={selectedConversation}
         isPrivilegedRole={isPrivilegedRole}
-        operators={operators}
+        members={members}
         onAssign={handleAssignConversation}
       />
     </div>

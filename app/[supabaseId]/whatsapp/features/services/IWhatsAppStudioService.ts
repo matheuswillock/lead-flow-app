@@ -8,6 +8,11 @@ import type {
   WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
+import type {
+  ConversationListFilters,
+  LeadTagOption,
+  TeamMemberOption,
+} from "../context/WhatsAppStudioFilterTypes"
 
 export interface StartConversationPayload {
   leadId?: string | null
@@ -46,7 +51,13 @@ export interface IWhatsAppStudioService {
   createAddonCheckout(teamId: string): Promise<{ checkoutUrl: string }>
   listConversations(
     teamId: string,
-    params?: { search?: string; leadId?: string; cursor?: string; limit?: number },
+    params?: {
+      search?: string
+      leadId?: string
+      cursor?: string
+      limit?: number
+      filters?: ConversationListFilters
+    },
   ): Promise<{ conversations: WhatsAppConversation[]; nextCursor: string | null }>
   startOrGetConversation(
     teamId: string,
@@ -91,4 +102,14 @@ export interface IWhatsAppStudioService {
   listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]>
   addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
   removeLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
+
+  // --- conversation-list ---
+  listTeamTags(supabaseId: string, teamId: string): Promise<LeadTagOption[]>
+  createTeamTag(
+    supabaseId: string,
+    teamId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption>
+  deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void>
+  listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]>
 }
