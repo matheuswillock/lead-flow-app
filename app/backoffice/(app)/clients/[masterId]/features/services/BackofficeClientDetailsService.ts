@@ -5,6 +5,7 @@ import type {
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
   BackofficeClientAcceptance,
+  BackofficeMasterTransferPreview,
 } from "../context/BackofficeClientDetailsTypes"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { ApiRequestError } from "@/lib/http/api-request-error";
@@ -102,6 +103,33 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
       throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao gerar link de renovação", res.status)
     }
     return json.result as { renewalUrl: string; email: string }
+  }
+
+  async getMasterTransferPreview(masterId: string, newMasterId: string): Promise<BackofficeMasterTransferPreview> {
+    const query = new URLSearchParams({ newMasterId })
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/master-transfer?${query}`)
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao carregar a prévia da troca de master", res.status)
+    }
+    return json.result as BackofficeMasterTransferPreview
+  }
+
+  async transferMaster(input: {
+    masterId: string
+    newMasterId: string
+    confirmEmail: string
+  }): Promise<{ newMasterId: string }> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${input.masterId}/master-transfer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newMasterId: input.newMasterId, confirmEmail: input.confirmEmail }),
+    })
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao trocar o master da conta", res.status)
+    }
+    return { newMasterId: (json.result as { newMasterId: string }).newMasterId }
   }
 
   async getByMasterId(

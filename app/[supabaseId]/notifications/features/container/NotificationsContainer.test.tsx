@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "@/components/smoothui/toast";
 import type { NotificationItem, NotificationsListResponse } from "../context/NotificationsTypes";
 
 const listNotificationsPageMock = mock(
@@ -55,6 +56,7 @@ mock.module("../components/NotificationsSettingsSheet", () => ({
 const { NotificationsContainer } = await import("./NotificationsContainer");
 
 afterEach(() => {
+  toast.close();
   cleanup();
   listNotificationsPageMock.mockClear();
   markAllAsReadMock.mockClear();
@@ -186,5 +188,80 @@ describe("NotificationsContainer", () => {
     await waitFor(() => {
       expect(deleteNotificationsMock).toHaveBeenCalledWith(["notif-single"]);
     });
+  });
+
+  it("exibe spinner na tabela, toast de processamento ao apagar e spinner no botão Atualizar", async () => {
+    const toastLoadingSpy = spyOn(toast, "loading").mockReturnValue("toast-loading-1");
+    const toastSuccessSpy = spyOn(toast, "success").mockReturnValue("toast-loading-1");
+
+    let resolveDelete!: (count: number) => void;
+    deleteNotificationsMock.mockImplementationOnce(
+      () =>
+        new Promise<number>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+
+    listNotificationsPageMock.mockImplementation(async ({ limit, offset }) => ({
+      notifications: [makeNotification({ id: "notif-loading-1" })],
+      total: 1,
+      limit,
+      offset,
+    }));
+
+    render(<NotificationsContainer />);
+
+    await waitFor(() => {
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0 });
+    });
+
+    const checkboxes = await screen.findAllByRole("checkbox", {
+      name: /Selecionar notificação: Reunião com Ana Costa/i,
+    });
+    fireEvent.click(checkboxes[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar selecionadas" }));
+    expect(await screen.findByText("Apagar notificações selecionadas?")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+    expect(await screen.findByText("Apagando notificações...")).toBeTruthy();
+    expect(toastLoadingSpy).toHaveBeenCalledWith("Apagando notificação...");
+
+    resolveDelete(1);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Apagando notificações...")).toBeNull();
+    });
+    expect(toastSuccessSpy).toHaveBeenCalledWith("Notificação apagada.", {
+      id: "toast-loading-1",
+    });
+
+    let resolveRefresh!: (res: NotificationsListResponse) => void;
+    listNotificationsPageMock.mockImplementationOnce(
+      () =>
+        new Promise<NotificationsListResponse>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    const refreshButton = screen.getByRole("button", { name: /Atualizar/i });
+    fireEvent.click(refreshButton);
+
+    expect(refreshButton.hasAttribute("disabled")).toBe(true);
+    expect(await screen.findByText("Atualizando notificações...")).toBeTruthy();
+
+    resolveRefresh({
+      notifications: [makeNotification({ id: "notif-loading-1" })],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+
+    await waitFor(() => {
+      expect(refreshButton.hasAttribute("disabled")).toBe(false);
+    });
+
+    toastLoadingSpy.mockRestore();
+    toastSuccessSpy.mockRestore();
   });
 });

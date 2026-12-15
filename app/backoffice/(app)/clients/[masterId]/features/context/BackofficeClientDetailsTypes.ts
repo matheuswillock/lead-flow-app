@@ -171,3 +171,22 @@ export interface BackofficePagination {
   hasNextPage: boolean
   hasPreviousPage: boolean
 }
+
+export interface BackofficeMasterTransferPerson {
+  id: string
+  name: string
+  email: string
+}
+
+/** Prévia da troca de master: o que passa para o novo master e o que impede a troca. */
+export interface BackofficeMasterTransferPreview {
+  from: BackofficeMasterTransferPerson
+  to: BackofficeMasterTransferPerson
+  teamCount: number
+  leadCount: number
+  operatorCount: number
+  subscriptionStatus: string | null
+  userTypeSlug: string | null
+  featureGrantCount: number
+  blockedReason: string | null
+}
