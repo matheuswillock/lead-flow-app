@@ -50,7 +50,9 @@ export class AssignConversationUseCase {
     const { conversation } = visible
     const isPrivileged = hasFullWhatsAppConversationVisibility(input.access)
 
-    if (!isPrivileged && input.responsibleProfileId !== undefined) {
+    // Responsável: só master ou manager (backoffice tem visão total, mas não define responsável).
+    const canSetResponsible = input.access.isMaster === true || input.access.teamMember.role === "manager"
+    if (!canSetResponsible && input.responsibleProfileId !== undefined) {
       return {
         output: new Output(false, [], ["Só gestores podem definir o responsável da conversa"], null),
         status: 403,
