@@ -3,6 +3,8 @@ import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 export interface ConversationOwnership {
   sdrProfileId: string | null
   closerProfileId: string | null
+  /** Responsável enxerga a conversa, mas não conta como dono para a regra de "sem dono". */
+  responsibleProfileId?: string | null
 }
 
 export interface ConversationAssignmentInput {
@@ -36,7 +38,8 @@ export function canViewWhatsAppConversation(
   if (isWhatsAppConversationUnowned(conversation)) return true
   return (
     conversation.sdrProfileId === access.profileId ||
-    conversation.closerProfileId === access.profileId
+    conversation.closerProfileId === access.profileId ||
+    (conversation.responsibleProfileId ?? null) === access.profileId
   )
 }
 

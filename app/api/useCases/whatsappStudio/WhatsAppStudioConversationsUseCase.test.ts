@@ -82,6 +82,8 @@ function makeConversation(
     lead: null,
     sdr: null,
     closer: null,
+    responsible: null,
+    responsibleProfileId: null,
     ...overrides,
   }
 }
@@ -124,6 +126,8 @@ function makeProviderMock(overrides: Partial<IDApiWhatsAppProvider> = {}): IDApi
     sendAudio: mock(async () => ({ messageId: "msg-ext-aud", status: "sent" })),
     sendVideo: mock(async () => ({ messageId: "msg-ext-vid", status: "sent" })),
     sendDocument: mock(async () => ({ messageId: "msg-ext-doc", status: "sent" })),
+    editMessage: mock(async () => {}),
+    deleteMessage: mock(async () => {}),
     ...overrides,
   }
 }
@@ -149,6 +153,11 @@ function makeRepositoryMock(
     upsertConversationFromWebhook: mock(async () => ({ id: "conv-1", contactAvatarUrl: null })),
     insertMessageIdempotent: mock(async () => ({ created: true, id: "msg-1" })),
     updateMessageStatusByExternalId: mock(async () => {}),
+    updateMessageContentByExternalId: mock(async () => {}),
+    markMessageDeletedByExternalId: mock(async () => {}),
+    findMessageForAction: mock(async () => null),
+    updateMessageContent: mock(async () => {}),
+    markMessageDeleted: mock(async () => {}),
     updateConversationAvatar: mock(async () => {}),
     updateMessageMediaUrl: mock(async () => {}),
     listConversations: mock(async () => ({ items: [makeConversation()], nextCursor: null })),

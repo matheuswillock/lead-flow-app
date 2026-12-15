@@ -22,6 +22,8 @@ export interface AssignConversationInput {
   conversationId: string
   sdrProfileId?: string | null
   closerProfileId?: string | null
+  /** Responsável: qualquer membro do time. Só quem tem visão total pode definir. */
+  responsibleProfileId?: string | null
 }
 
 function defaultFeatureAccessService(): IFeatureAccessService {
@@ -47,6 +49,15 @@ export class AssignConversationUseCase {
 
     const { conversation } = visible
     const isPrivileged = hasFullWhatsAppConversationVisibility(input.access)
+
+    // Responsável: só master ou manager (backoffice tem visão total, mas não define responsável).
+    const canSetResponsible = input.access.isMaster === true || input.access.teamMember.role === "manager"
+    if (!canSetResponsible && input.responsibleProfileId !== undefined) {
+      return {
+        output: new Output(false, [], ["Só gestores podem definir o responsável da conversa"], null),
+        status: 403,
+      }
+    }
 
     const targetAssignment =
       !isPrivileged &&
@@ -76,6 +87,7 @@ export class AssignConversationUseCase {
       const targets = [
         { profileId: targetAssignment.sdrProfileId, requiredFunction: "SDR" },
         { profileId: targetAssignment.closerProfileId, requiredFunction: "CLOSER" },
+        { profileId: input.responsibleProfileId, requiredFunction: null },
       ] as const
       for (const { profileId, requiredFunction } of targets) {
         if (!profileId) continue
@@ -89,7 +101,7 @@ export class AssignConversationUseCase {
             status: 400,
           }
         }
-        if (!functions.includes(requiredFunction)) {
+        if (requiredFunction && !functions.includes(requiredFunction)) {
           return {
             output: new Output(
               false,
@@ -109,6 +121,7 @@ export class AssignConversationUseCase {
       conversationId: conversation.id,
       sdrProfileId: targetAssignment.sdrProfileId,
       closerProfileId: targetAssignment.closerProfileId,
+      responsibleProfileId: input.responsibleProfileId,
     })
 
     return {

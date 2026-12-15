@@ -2,10 +2,17 @@ import type {
   WhatsAppConnectionStateResponse,
   WhatsAppConversation,
   WhatsAppMessage,
+  WhatsAppMessagePatch,
   WhatsAppMessageType,
   WhatsAppTeamLeadOption,
   WhatsAppTeamOperatorOption,
+  WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
+import type {
+  ConversationListFilters,
+  LeadTagOption,
+  TeamMemberOption,
+} from "../context/WhatsAppStudioFilterTypes"
 
 export interface StartConversationPayload {
   leadId?: string | null
@@ -19,6 +26,7 @@ export interface SendMessagePayload {
   mediaUrl?: string | null
   fileName?: string | null
   mimeType?: string | null
+  replyToMessageId?: string | null
 }
 
 export interface UploadedWhatsAppMedia {
@@ -30,6 +38,7 @@ export interface UploadedWhatsAppMedia {
 }
 
 export interface AssignConversationPayload {
+  responsibleProfileId?: string | null
   sdrProfileId?: string | null
   closerProfileId?: string | null
 }
@@ -42,7 +51,13 @@ export interface IWhatsAppStudioService {
   createAddonCheckout(teamId: string): Promise<{ checkoutUrl: string }>
   listConversations(
     teamId: string,
-    params?: { search?: string; leadId?: string; cursor?: string; limit?: number },
+    params?: {
+      search?: string
+      leadId?: string
+      cursor?: string
+      limit?: number
+      filters?: ConversationListFilters
+    },
   ): Promise<{ conversations: WhatsAppConversation[]; nextCursor: string | null }>
   startOrGetConversation(
     teamId: string,
@@ -76,4 +91,31 @@ export interface IWhatsAppStudioService {
   markAsRead(teamId: string, conversationId: string): Promise<void>
   searchTeamLeads(supabaseId: string, teamId: string, search?: string): Promise<WhatsAppTeamLeadOption[]>
   listTeamOperators(supabaseId: string, teamId: string): Promise<WhatsAppTeamOperatorOption[]>
+  // --- chat-thread ---
+  editMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+    content: string,
+  ): Promise<WhatsAppMessagePatch>
+  deleteMessage(teamId: string, conversationId: string, messageId: string): Promise<WhatsAppMessagePatch>
+  listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]>
+  addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
+  removeLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
+
+  // --- conversation-list ---
+  listTeamTags(supabaseId: string, teamId: string): Promise<LeadTagOption[]>
+  createTeamTag(
+    supabaseId: string,
+    teamId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption>
+  updateTeamTag(
+    supabaseId: string,
+    teamId: string,
+    tagId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption>
+  deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void>
+  listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]>
 }

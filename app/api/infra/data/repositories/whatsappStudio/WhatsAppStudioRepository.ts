@@ -1,13 +1,16 @@
-import { Prisma, type WhatsAppStudioMessageStatus } from "@prisma/client"
+import { Prisma, type LeadStatus, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { getStatusesAllowedToAdvanceTo } from "@/lib/whatsapp-studio/message-status"
+import { normalizeAssignmentFilter } from "@/lib/whatsapp-studio/conversation-filters"
 import type {
   BackofficeDapiConfigRecord,
   ConversationMessageRecord,
   ConversationSummaryRecord,
   InsertIdempotentMessageInput,
+  WhatsAppStudioMessageActionRecord,
+  WhatsAppStudioMessageWebhookScope,
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
   TeamLeadForWhatsApp,
@@ -24,6 +27,7 @@ const conversationSelect = {
   leadId: true,
   sdrProfileId: true,
   closerProfileId: true,
+  responsibleProfileId: true,
   contactPhone: true,
   contactJid: true,
   contactName: true,
@@ -39,6 +43,14 @@ const conversationSelect = {
       name: true,
       status: true,
       phone: true,
+      tagAssignments: { select: { tag: { select: { id: true, name: true, color: true } } } },
+    },
+  },
+  responsible: {
+    select: {
+      id: true,
+      fullName: true,
+      profileIconUrl: true,
     },
   },
   sdr: {
@@ -72,7 +84,40 @@ const messageSelect = {
   sentByProfileId: true,
   timestamp: true,
   createdAt: true,
+  editedAt: true,
+  deletedAt: true,
+  deliveredAt: true,
+  readAt: true,
+  sentBy: { select: { id: true, fullName: true, profileIconUrl: true } },
+  quotedMessage: {
+    select: {
+      id: true,
+      content: true,
+      direction: true,
+      sentBy: { select: { fullName: true } },
+    },
+  },
 } as const
+
+type AssignmentField = "responsibleProfileId" | "sdrProfileId" | "closerProfileId"
+
+/** Atribuição: ids reais em IN, `none` como campo nulo; os dois combinam por OR. */
+function assignmentWhere(
+  field: AssignmentField,
+  values: string[] | undefined,
+): Prisma.WhatsAppStudioConversationWhereInput | null {
+  const filter = normalizeAssignmentFilter(values)
+  if (!filter) return null
+
+  const branches: Prisma.WhatsAppStudioConversationWhereInput[] = []
+  if (filter.profileIds.length > 0) {
+    branches.push({ [field]: { in: filter.profileIds } })
+  }
+  if (filter.includeUnassigned) {
+    branches.push({ [field]: null })
+  }
+  return branches.length === 1 ? branches[0] : { OR: branches }
+}
 
 const connectionSelect = {
   id: true,
@@ -323,6 +368,20 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  /** Mensagem citada da mesma conversa, pelo id externo. Fora da conversa, não resolve. */
+  private async resolveQuotedMessageId(input: InsertIdempotentMessageInput): Promise<string | null> {
+    if (!input.quotedExternalMessageId) return null
+    const quoted = await prisma.whatsAppStudioMessage.findFirst({
+      where: {
+        teamId: input.teamId,
+        conversationId: input.conversationId,
+        externalMessageId: input.quotedExternalMessageId,
+      },
+      select: { id: true },
+    })
+    return quoted?.id ?? null
+  }
+
   async insertMessageIdempotent(
     input: InsertIdempotentMessageInput,
   ): Promise<{ created: boolean; id: string }> {
@@ -356,6 +415,9 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
           status: input.status,
           sentByProfileId: input.sentByProfileId,
           timestamp: input.timestamp,
+          quotedMessageId:
+            input.quotedMessageId ?? (await this.resolveQuotedMessageId(input)),
+          quotedExternalMessageId: input.quotedExternalMessageId ?? null,
         },
         select: { id: true },
       })
@@ -385,6 +447,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     teamId: string,
     externalMessageId: string,
     status: WhatsAppStudioMessageStatus,
+    at: Date = new Date(),
   ): Promise<void> {
     await prisma.whatsAppStudioMessage.updateMany({
       where: {
@@ -392,7 +455,98 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         externalMessageId,
         status: { in: getStatusesAllowedToAdvanceTo(status) },
       },
-      data: { status },
+      data: {
+        status,
+        ...(status === "delivered" ? { deliveredAt: at } : {}),
+        ...(status === "read" ? { readAt: at } : {}),
+      },
+    })
+  }
+
+  async updateMessageContentByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    content: string,
+    editedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        teamId,
+        externalMessageId,
+        direction: scope.direction,
+        conversation: { contactPhone: scope.contactPhone },
+      },
+      data: { content, editedAt },
+    })
+  }
+
+  async markMessageDeletedByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    deletedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        teamId,
+        externalMessageId,
+        direction: scope.direction,
+        conversation: { contactPhone: scope.contactPhone },
+        deletedAt: null,
+      },
+      data: { deletedAt, content: null, mediaUrl: null },
+    })
+  }
+
+  async findMessageForAction(
+    teamId: string,
+    messageId: string,
+  ): Promise<WhatsAppStudioMessageActionRecord | null> {
+    return prisma.whatsAppStudioMessage.findFirst({
+      where: { id: messageId, teamId },
+      select: {
+        id: true,
+        conversationId: true,
+        direction: true,
+        type: true,
+        content: true,
+        sentByProfileId: true,
+        deletedAt: true,
+        timestamp: true,
+        externalMessageId: true,
+        conversation: {
+          select: {
+            contactPhone: true,
+            contactJid: true,
+            connection: { select: { sessionId: true } },
+          },
+        },
+      },
+    }) as Promise<WhatsAppStudioMessageActionRecord | null>
+  }
+
+  async updateMessageContent(
+    teamId: string,
+    messageId: string,
+    content: string,
+    editedAt: Date,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId },
+      data: { content, editedAt },
+    })
+  }
+
+  async markMessageDeleted(
+    teamId: string,
+    messageId: string,
+    deletedByProfileId: string,
+    deletedAt: Date,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId, deletedAt: null },
+      data: { deletedAt, deletedByProfileId, content: null, mediaUrl: null },
     })
   }
 
@@ -415,6 +569,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     restrictToProfileId: string | null
     search?: string
     leadId?: string
+    tagIds?: string[]
+    leadStatuses?: string[]
+    responsibleIds?: string[]
+    sdrIds?: string[]
+    closerIds?: string[]
     cursor?: string
     limit: number
   }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }> {
@@ -425,6 +584,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         OR: [
           { sdrProfileId: input.restrictToProfileId },
           { closerProfileId: input.restrictToProfileId },
+          { responsibleProfileId: input.restrictToProfileId },
           { AND: [{ sdrProfileId: null }, { closerProfileId: null }] },
         ],
       })
@@ -442,6 +602,21 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         searchOr.push({ contactPhone: { contains: searchDigits } })
       }
       andFilters.push({ OR: searchOr })
+    }
+
+    if (input.tagIds && input.tagIds.length > 0) {
+      andFilters.push({ lead: { tagAssignments: { some: { tagId: { in: input.tagIds } } } } })
+    }
+    if (input.leadStatuses && input.leadStatuses.length > 0) {
+      andFilters.push({ lead: { status: { in: input.leadStatuses as LeadStatus[] } } })
+    }
+    const assignmentFilters = [
+      assignmentWhere("responsibleProfileId", input.responsibleIds),
+      assignmentWhere("sdrProfileId", input.sdrIds),
+      assignmentWhere("closerProfileId", input.closerIds),
+    ]
+    for (const filter of assignmentFilters) {
+      if (filter) andFilters.push(filter)
     }
 
     const where: Prisma.WhatsAppStudioConversationWhereInput = {
@@ -599,12 +774,16 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     conversationId: string
     sdrProfileId?: string | null
     closerProfileId?: string | null
+    responsibleProfileId?: string | null
   }): Promise<ConversationSummaryRecord> {
     return prisma.whatsAppStudioConversation.update({
       where: { id: input.conversationId },
       data: {
         ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
         ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+        ...(input.responsibleProfileId !== undefined
+          ? { responsibleProfileId: input.responsibleProfileId }
+          : {}),
       },
       select: conversationSelect,
     })

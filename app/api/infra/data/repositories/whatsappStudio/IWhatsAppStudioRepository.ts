@@ -68,6 +68,9 @@ export interface InsertIdempotentMessageInput {
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: Date
+  quotedMessageId?: string | null
+  /** Id externo da mensagem citada (resposta recebida). Resolvido só na mesma conversa. */
+  quotedExternalMessageId?: string | null
 }
 
 export interface BackofficeDapiConfigRecord {
@@ -83,12 +86,40 @@ export interface ConversationLeadSummary {
   name: string
   status: LeadStatus | null
   phone: string | null
+  tagAssignments: Array<{ tag: { id: string; name: string; color: string } }>
 }
 
 export interface ConversationAssigneeSummary {
   id: string
   fullName: string | null
   profileIconUrl: string | null
+}
+
+/**
+ * Escopo de um evento do webhook: só atinge a mensagem do mesmo sentido (enviada ou recebida)
+ * e da conversa com o contato indicado. Evita que um id repetido altere outra conversa.
+ */
+export interface WhatsAppStudioMessageWebhookScope {
+  direction: WhatsAppStudioMessageDirection
+  contactPhone: string
+}
+
+/** Mensagem com o contexto necessário para editar, apagar e chamar o provider. */
+export interface WhatsAppStudioMessageActionRecord {
+  id: string
+  conversationId: string
+  direction: WhatsAppStudioMessageDirection
+  type: WhatsAppStudioMessageType
+  content: string | null
+  sentByProfileId: string | null
+  deletedAt: Date | null
+  timestamp: Date
+  externalMessageId: string | null
+  conversation: {
+    contactPhone: string
+    contactJid: string | null
+    connection: { sessionId: string }
+  }
 }
 
 export interface ConversationSummaryRecord {
@@ -98,6 +129,7 @@ export interface ConversationSummaryRecord {
   leadId: string | null
   sdrProfileId: string | null
   closerProfileId: string | null
+  responsibleProfileId: string | null
   contactPhone: string
   contactJid: string | null
   contactName: string | null
@@ -110,6 +142,7 @@ export interface ConversationSummaryRecord {
   lead: ConversationLeadSummary | null
   sdr: ConversationAssigneeSummary | null
   closer: ConversationAssigneeSummary | null
+  responsible: ConversationAssigneeSummary | null
 }
 
 export interface ConversationMessageRecord {
@@ -127,6 +160,17 @@ export interface ConversationMessageRecord {
   sentByProfileId: string | null
   timestamp: Date
   createdAt: Date
+  editedAt: Date | null
+  deletedAt: Date | null
+  deliveredAt: Date | null
+  readAt: Date | null
+  sentBy: ConversationAssigneeSummary | null
+  quotedMessage: {
+    id: string
+    content: string | null
+    direction: WhatsAppStudioMessageDirection
+    sentBy: { fullName: string | null } | null
+  } | null
 }
 
 export interface TeamLeadForWhatsApp {
@@ -183,6 +227,28 @@ export interface IWhatsAppStudioRepository {
     teamId: string,
     externalMessageId: string,
     status: WhatsAppStudioMessageStatus,
+    at?: Date,
+  ): Promise<void>
+  updateMessageContentByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    content: string,
+    editedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void>
+  markMessageDeletedByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    deletedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void>
+  findMessageForAction(teamId: string, messageId: string): Promise<WhatsAppStudioMessageActionRecord | null>
+  updateMessageContent(teamId: string, messageId: string, content: string, editedAt: Date): Promise<void>
+  markMessageDeleted(
+    teamId: string,
+    messageId: string,
+    deletedByProfileId: string,
+    deletedAt: Date,
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
   updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
@@ -191,6 +257,11 @@ export interface IWhatsAppStudioRepository {
     restrictToProfileId: string | null
     search?: string
     leadId?: string
+    tagIds?: string[]
+    leadStatuses?: string[]
+    responsibleIds?: string[]
+    sdrIds?: string[]
+    closerIds?: string[]
     cursor?: string
     limit: number
   }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }>
@@ -230,6 +301,7 @@ export interface IWhatsAppStudioRepository {
     conversationId: string
     sdrProfileId?: string | null
     closerProfileId?: string | null
+    responsibleProfileId?: string | null
   }): Promise<ConversationSummaryRecord>
   /** Funções (SDR/CLOSER) do membro no time, ou `null` se ele não pertence ao time. */
   findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null>
