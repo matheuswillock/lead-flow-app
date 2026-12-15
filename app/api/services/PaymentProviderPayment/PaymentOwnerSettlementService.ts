@@ -1,5 +1,8 @@
 import type { IBackofficeAdhesionPaymentRepository } from "@/app/api/infra/data/repositories/backofficeAdhesionPayment/IBackofficeAdhesionPaymentRepository"
-import type { IBillingGracePaymentRepository } from "@/app/api/infra/data/repositories/billingGracePayment/IBillingGracePaymentRepository"
+import type {
+  IBillingGracePaymentRepository,
+  RevokedLeadRelease,
+} from "@/app/api/infra/data/repositories/billingGracePayment/IBillingGracePaymentRepository"
 import type { BackofficeAdhesionProviderPaymentInput } from "../backofficeAdhesion/IBackofficeAdhesionService"
 import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
 import type { Output } from "@/lib/output"
@@ -35,6 +38,10 @@ export type PaymentOwnerSettlementDependencies = {
    */
   readonly legacyAsaasCutover?: {
     cutOver(profileId: string, provider: string): Promise<void>
+  }
+  /** Avisa usuários revogados na renovação e master/gestores dos leads soltos. Opcional e nunca bloqueia a liquidação. */
+  readonly revokedUsersNotifier?: {
+    notify(notice: { revokedProfileIds: string[]; releasedLeads: RevokedLeadRelease[] }): Promise<void>
   }
   /** Avisa a central de notificações de vendas quando a regularização/renovação é paga. Opcional e nunca bloqueia a liquidação. */
   readonly renewalNotifier?: {
@@ -160,6 +167,17 @@ export class PaymentOwnerSettlementService implements PaymentOwnerSettlement {
       })
     } catch (error) {
       console.error("[PaymentOwnerSettlementService][renewalNotifier]", { paymentId: payment.id, error })
+    }
+    // Só na conclusão que aplicou a renovação: a reentrega do webhook (já "completed") não reenvia avisos.
+    if (completed) {
+      try {
+        await this.dependencies.revokedUsersNotifier?.notify({
+          revokedProfileIds: completed.revokedProfileIds,
+          releasedLeads: completed.releasedLeads,
+        })
+      } catch (error) {
+        console.error("[PaymentOwnerSettlementService][revokedUsersNotifier]", { paymentId: payment.id, error })
+      }
     }
   }
 }

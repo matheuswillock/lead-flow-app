@@ -1,6 +1,18 @@
 import type { BillingGracePayment, Prisma } from "@prisma/client"
 import type { RenewalAccount, RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuote"
 
+/** Lead que perdeu o responsável porque o usuário foi revogado na renovação. */
+export type RevokedLeadRelease = {
+  id: string
+  leadCode: string | null
+  name: string
+  status: string | null
+  teamId: string | null
+}
+
+/** Pagamento concluído agora, com os leads soltos nesta conclusão (vazio se já estava concluído). */
+export type CompletedBillingGracePayment = BillingGracePayment & { releasedLeads: RevokedLeadRelease[] }
+
 export type CreateBillingGracePaymentInput = {
   accountId: string
   teamId: string | null
@@ -59,5 +71,7 @@ export interface IBillingGracePaymentRepository {
     confirmedAt: Date
   }): Promise<BillingGracePayment | null>
   markFailed(id: string, reason: string): Promise<BillingGracePayment | null>
-  completeAndRestoreAccess(id: string, now?: Date): Promise<BillingGracePayment | null>
+  completeAndRestoreAccess(id: string, now?: Date): Promise<CompletedBillingGracePayment | null>
+  /** Contatos dos usuários revogados (o perfil permanece; só perde os times da conta). */
+  findProfilesForRenewalNotice(profileIds: string[]): Promise<Array<{ id: string; email: string; fullName: string | null }>>
 }

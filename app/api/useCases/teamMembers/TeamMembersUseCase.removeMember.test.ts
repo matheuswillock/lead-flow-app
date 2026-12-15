@@ -20,6 +20,7 @@ function build(order: string[]) {
   const repository = {
     findRequesterProfile: mock(async () => ({ id: "master-1", fullName: "Master", email: "m@x.com" })),
     findTeam: mock(async () => ({ id: "team-1", name: "Time", masterId: "master-1" })),
+    findMembers: mock(async () => []),
     findMemberSnapshot: mock(async () => null),
     deleteMember: mock(async () => {
       order.push("deleteMember")

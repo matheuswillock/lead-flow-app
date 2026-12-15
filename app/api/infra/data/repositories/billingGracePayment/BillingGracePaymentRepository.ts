@@ -9,11 +9,20 @@ import {
 } from "@/app/api/shared/billing/renewalQuote"
 import { isSupportBillingUser } from "@/app/api/shared/billing/supportUsers"
 import type {
+  CompletedBillingGracePayment,
   CreateBillingGracePaymentInput,
   IBillingGracePaymentRepository,
+  RevokedLeadRelease,
 } from "./IBillingGracePaymentRepository"
 
 export class BillingGracePaymentRepository implements IBillingGracePaymentRepository {
+  findProfilesForRenewalNotice(profileIds: string[]) {
+    return prisma.profile.findMany({
+      where: { id: { in: profileIds } },
+      select: { id: true, email: true, fullName: true },
+    })
+  }
+
   findAccountBuyer(accountId: string) {
     return prisma.profile.findUnique({
       where: { id: accountId },
@@ -198,7 +207,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     })
   }
 
-  async completeAndRestoreAccess(id: string, now = new Date()): Promise<BillingGracePayment | null> {
+  async completeAndRestoreAccess(id: string, now = new Date()): Promise<CompletedBillingGracePayment | null> {
     return prisma.$transaction(async (transaction) => {
       const payment = await transaction.billingGracePayment.findFirst({
         where: { id, status: "confirmed" },
@@ -251,9 +260,10 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
           masterFunctions: account?.functions ?? [],
         })
       }
-      if (payment.revokedProfileIds.length > 0) {
-        await revokeFromAccountTeams(transaction, payment.accountId, payment.revokedProfileIds)
-      }
+      const releasedLeads =
+        payment.revokedProfileIds.length > 0
+          ? await revokeFromAccountTeams(transaction, payment.accountId, payment.revokedProfileIds)
+          : []
 
       const addedUsers = parseAddedUsers(payment.addedUsers)
       if (addedUsers.length > 0) {
@@ -263,10 +273,11 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         })
       }
 
-      return transaction.billingGracePayment.update({
+      const completed = await transaction.billingGracePayment.update({
         where: { id },
         data: { status: "completed", completedAt: now },
       })
+      return { ...completed, releasedLeads }
     })
   }
 
@@ -491,17 +502,90 @@ async function createAddedAccountTeams(
  * contas em que a pessoa também está não são tocados; se o time ativo dela era desta conta, ela
  * passa para o time que sobrou (ou fica sem time ativo, se não sobrou nenhum).
  */
+/**
+ * Usuário revogado na renovação: solta leads (responsável e closer), tarefas, lembretes e
+ * elegibilidade de formulário público. Histórico (atividades, criador) permanece.
+ */
+async function releaseRevokedProfilesWork(
+  transaction: Prisma.TransactionClient,
+  accountId: string,
+  profileIds: string[],
+  accountTeamIds: string[],
+): Promise<RevokedLeadRelease[]> {
+  const leads = await transaction.lead.findMany({
+    where: {
+      managerId: accountId,
+      deletedAt: null,
+      OR: [{ assignedTo: { in: profileIds } }, { closerId: { in: profileIds } }],
+    },
+    select: { id: true, leadCode: true, name: true, status: true, teamId: true },
+  })
+  await transaction.lead.updateMany({
+    where: { managerId: accountId, deletedAt: null, assignedTo: { in: profileIds } },
+    data: { assignedTo: null },
+  })
+  await transaction.lead.updateMany({
+    where: { managerId: accountId, deletedAt: null, closerId: { in: profileIds } },
+    data: { closerId: null },
+  })
+  await transaction.taskAssignee.deleteMany({
+    where: { profileId: { in: profileIds }, task: { lead: { managerId: accountId } } },
+  })
+  await transaction.publicFormEligibleCloser.deleteMany({
+    where: { profileId: { in: profileIds }, form: { teamId: { in: accountTeamIds } } },
+  })
+  await reassignPendingFollowUpReminders(transaction, accountId, profileIds, accountTeamIds)
+
+  return leads.map((lead) => ({
+    id: lead.id,
+    leadCode: lead.leadCode,
+    name: lead.name,
+    status: lead.status,
+    teamId: lead.teamId,
+  }))
+}
+
+/**
+ * Lembretes pendentes do usuário revogado passam para o master da conta; os já processados
+ * mantêm o dono original (histórico). Quem era só notificado perde o aviso.
+ */
+async function reassignPendingFollowUpReminders(
+  transaction: Prisma.TransactionClient,
+  accountId: string,
+  profileIds: string[],
+  accountTeamIds: string[],
+): Promise<void> {
+  const reminders = await transaction.leadFollowUpReminder.findMany({
+    where: {
+      teamId: { in: accountTeamIds },
+      OR: [{ ownerProfileId: { in: profileIds } }, { notifyProfileIds: { hasSome: profileIds } }],
+    },
+    select: { id: true, ownerProfileId: true, notifyProfileIds: true, processedAt: true },
+  })
+  for (const reminder of reminders) {
+    const ownerRevoked = profileIds.includes(reminder.ownerProfileId)
+    await transaction.leadFollowUpReminder.update({
+      where: { id: reminder.id },
+      data: {
+        ownerProfileId: ownerRevoked && !reminder.processedAt ? accountId : reminder.ownerProfileId,
+        notifyProfileIds: reminder.notifyProfileIds.filter((id) => !profileIds.includes(id)),
+      },
+    })
+  }
+}
+
 async function revokeFromAccountTeams(
   transaction: Prisma.TransactionClient,
   accountId: string,
   profileIds: string[],
-): Promise<void> {
+): Promise<RevokedLeadRelease[]> {
   const targets = profileIds.filter((profileId) => profileId !== accountId)
-  if (targets.length === 0) return
+  if (targets.length === 0) return []
   const accountTeamIds = (
     await transaction.team.findMany({ where: { masterId: accountId }, select: { id: true } })
   ).map((team) => team.id)
-  if (accountTeamIds.length === 0) return
+  const released = await releaseRevokedProfilesWork(transaction, accountId, targets, accountTeamIds)
+  if (accountTeamIds.length === 0) return released
 
   await transaction.teamMember.deleteMany({
     where: { profileId: { in: targets }, teamId: { in: accountTeamIds } },
@@ -529,6 +613,7 @@ async function revokeFromAccountTeams(
       await transaction.profile.update({ where: { id: profile.id }, data: { activeTeamId: nextActiveTeamId } })
     }
   }
+  return released
 }
 
 export const billingGracePaymentRepository = new BillingGracePaymentRepository()
