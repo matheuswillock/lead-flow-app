@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { LeadStatus } from "@prisma/client"
 import { z } from "zod"
 import { Output } from "@/lib/output"
 import { listConversationsUseCase } from "@/app/api/useCases/whatsappStudio/ListConversationsUseCase"
@@ -12,7 +11,8 @@ const idListSchema = z.array(z.string().min(1)).max(MAX_FILTER_VALUES)
 
 const listConversationsFiltersSchema = z.object({
   tagIds: idListSchema,
-  leadStatuses: z.array(z.nativeEnum(LeadStatus)).max(MAX_FILTER_VALUES),
+  // Valores de status são validados no caso de uso (findConversationFilterError), que retorna 400.
+  leadStatuses: idListSchema,
   responsibleIds: idListSchema,
   sdrIds: idListSchema,
   closerIds: idListSchema,
