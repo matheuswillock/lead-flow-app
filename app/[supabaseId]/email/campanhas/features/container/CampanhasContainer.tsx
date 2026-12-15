@@ -1,17 +1,30 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
-import { BarChart3, Send, ShieldAlert, X } from "lucide-react"
+import { BarChart3, Calendar, Send, ShieldAlert, Tag } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { LeadsDateFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsDateFilter"
-import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout"
-import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter"
+import { HeaderFiltersBar } from "@/app/[supabaseId]/components/header-filters/HeaderFiltersBar"
+import {
+  DATE_BETWEEN_OPERATOR,
+  MULTI_ANY_OF_OPERATOR,
+} from "@/app/[supabaseId]/components/header-filters/filterPtBrLocale"
+import {
+  buildSemanticBadgeOptions,
+  dateRangeValueText,
+  renderDateRangeValue,
+  renderSemanticSelectionValue,
+} from "@/app/[supabaseId]/components/header-filters/filterOptionRenderers"
+import { useSyncedFilterQuery } from "@/app/[supabaseId]/components/header-filters/useSyncedFilterQuery"
+import { extractActivePathKeys } from "@/app/[supabaseId]/components/header-filters/adapters/adapterHelpers"
+import {
+  campanhasStateToFilterQuery,
+  filterQueryToCampanhasState,
+  type CampanhasFiltersState,
+} from "@/app/[supabaseId]/components/header-filters/adapters/campanhasFilterAdapter"
+import type { FilterField, FilterQuery } from "@/components/reui/filters/filters-types"
 import { useCampanhasContext } from "../context/CampanhasContext"
-import type { DateRange } from "react-day-picker"
-import { format } from "date-fns"
 import { CampaignList } from "../components/CampaignList"
 import { CampaignWizardDialog } from "../components/CampaignWizardDialog"
 import type { ComponentType } from "react"
@@ -41,16 +54,23 @@ const DefaultCampaignAnalyticsDialog = dynamic(
   { ssr: false }
 ) as ComponentType<AnalyticsDialogProps>
 
-const STATUS_FILTER_OPTIONS = [
-  { value: "draft", label: "Rascunhos" },
-  { value: "scheduled", label: "Agendadas" },
-  { value: "sending", label: "Enviando" },
-  { value: "sent", label: "Enviadas" },
-  { value: "partially_sent", label: "Parcialmente enviadas" },
-  { value: "canceled", label: "Canceladas" },
-  { value: "failed", label: "Falhou" },
-  { value: "archived", label: "Arquivadas" },
+const STATUS_FILTER_ITEMS = [
+  { value: "draft", label: "Rascunhos", tone: "neutral" as const },
+  { value: "scheduled", label: "Agendadas", tone: "info" as const },
+  { value: "sending", label: "Enviando", tone: "warning" as const },
+  { value: "sent", label: "Enviadas", tone: "success" as const },
+  { value: "partially_sent", label: "Parcialmente enviadas", tone: "warning" as const },
+  { value: "canceled", label: "Canceladas", tone: "neutral" as const },
+  { value: "failed", label: "Falhou", tone: "danger" as const },
+  { value: "archived", label: "Arquivadas", tone: "neutral" as const },
 ]
+
+const serializeCampanhasFilters = (state: CampanhasFiltersState) =>
+  JSON.stringify({
+    statusFilter: [...state.statusFilter].sort(),
+    dateFrom: state.dateFrom,
+    dateTo: state.dateTo,
+  })
 
 export function CampanhasContainer({
   AnalyticsDialogComponent = DefaultCampaignAnalyticsDialog,
@@ -79,22 +99,72 @@ export function CampanhasContainer({
   const [analyticsOpen, setAnalyticsOpen] = useState(false)
   const [analyticsDefaultTab, setAnalyticsDefaultTab] = useState<"metrics" | "logs">("metrics")
 
-  const dateRange: DateRange | undefined =
-    dateFrom || dateTo
-      ? {
-          from: dateFrom ? new Date(`${dateFrom}T00:00:00`) : undefined,
-          to: dateTo ? new Date(`${dateTo}T00:00:00`) : undefined,
-        }
-      : undefined
+  const campanhasFilterState = useMemo<CampanhasFiltersState>(
+    () => ({ statusFilter, dateFrom, dateTo }),
+    [dateFrom, dateTo, statusFilter]
+  )
 
-  function handleDateRangeChange(range: DateRange | undefined) {
-    handleDateFilter(
-      range?.from ? format(range.from, "yyyy-MM-dd") : "",
-      range?.to ? format(range.to, "yyyy-MM-dd") : "",
-    )
-  }
+  const handleCampanhasStateChange = useCallback(
+    (next: CampanhasFiltersState) => {
+      if (JSON.stringify(next.statusFilter) !== JSON.stringify(statusFilter)) {
+        handleStatusFilter(next.statusFilter)
+      }
+      if (next.dateFrom !== dateFrom || next.dateTo !== dateTo) {
+        handleDateFilter(next.dateFrom, next.dateTo)
+      }
+    },
+    [dateFrom, dateTo, handleDateFilter, handleStatusFilter, statusFilter]
+  )
 
-  const hasActiveFilters = nameFilter || dateFrom || dateTo || statusFilter.length > 0
+  const { query: filterQuery, handleQueryChange } = useSyncedFilterQuery({
+    state: campanhasFilterState,
+    toQuery: campanhasStateToFilterQuery,
+    fromQuery: (nextQuery: FilterQuery) => filterQueryToCampanhasState(nextQuery),
+    serializeState: serializeCampanhasFilters,
+    onStateChange: handleCampanhasStateChange,
+  })
+
+  const activePathKeys = useMemo(
+    () => extractActivePathKeys(filterQuery),
+    [filterQuery]
+  )
+
+  const statusOptions = useMemo(
+    () => buildSemanticBadgeOptions(STATUS_FILTER_ITEMS),
+    []
+  )
+
+  const filterFields = useMemo<FilterField[]>(
+    () => [
+      {
+        id: "status",
+        label: "Status",
+        type: "multiselect",
+        icon: <Tag className="size-3.5" />,
+        options: statusOptions,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        renderValue: renderSemanticSelectionValue as FilterField["renderValue"],
+        disabled: activePathKeys.has("status"),
+        data: { allowDuplicate: false },
+      },
+      {
+        id: "createdAt",
+        label: "Data de criação",
+        icon: <Calendar className="size-3.5" />,
+        operators: DATE_BETWEEN_OPERATOR,
+        defaultOperator: "between",
+        editor: "date-range",
+        renderValue: renderDateRangeValue as FilterField["renderValue"],
+        valueText: dateRangeValueText as FilterField["valueText"],
+        disabled: activePathKeys.has("createdAt"),
+        data: { allowFutureDates: false, allowDuplicate: false },
+      },
+    ],
+    [activePathKeys, statusOptions]
+  )
+
+  const hasActiveFilters = Boolean(nameFilter || dateFrom || dateTo || statusFilter.length > 0)
   const [analyticsCampaign, setAnalyticsCampaign] = useState<{
     id: string
     name: string
@@ -196,31 +266,22 @@ export function CampanhasContainer({
 
       <CampaignsOverviewPanel />
 
-      <LeadsFiltersLayout>
-        <Input
-          className="h-8 w-64 text-sm"
-          placeholder="Filtrar por nome..."
-          value={nameFilter}
-          onChange={(e) => handleNameFilter(e.target.value)}
-        />
-        <LeadsMultiFilter
-          title="Status"
-          options={STATUS_FILTER_OPTIONS}
-          selectedValues={statusFilter}
-          onChange={handleStatusFilter}
-        />
-        <LeadsDateFilter
-          title="Data de criação"
-          value={dateRange}
-          onChange={handleDateRangeChange}
-        />
-        {hasActiveFilters ? (
-          <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={clearFilters}>
-            <X className="h-3 w-3" />
-            Limpar filtros
-          </Button>
-        ) : null}
-      </LeadsFiltersLayout>
+      <HeaderFiltersBar
+        search={{
+          value: nameFilter,
+          onChange: handleNameFilter,
+          placeholder: "Filtrar por nome...",
+          className: "w-full sm:w-64",
+        }}
+        filters={{
+          fields: filterFields,
+          query: filterQuery,
+          onQueryChange: handleQueryChange,
+        }}
+        hasActiveFilters={hasActiveFilters}
+        onClearAll={clearFilters}
+        clearLabel="Limpar filtros"
+      />
 
       <CampaignList onOpenAnalytics={openCampaignAnalytics} />
       <CampaignWizardDialog />
