@@ -231,6 +231,7 @@ export interface IWhatsAppStudioRepository {
     sdrProfileId?: string | null
     closerProfileId?: string | null
   }): Promise<ConversationSummaryRecord>
-  isTeamOperator(teamId: string, profileId: string): Promise<boolean>
+  /** Funções (SDR/CLOSER) do membro no time, ou `null` se ele não pertence ao time. */
+  findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null>
   markConversationRead(conversationId: string): Promise<void>
 }
