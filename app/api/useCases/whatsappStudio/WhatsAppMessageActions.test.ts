@@ -170,8 +170,8 @@ describe("ProcessDApiWebhookUseCase: edição e exclusão", () => {
         updateConnectionBySessionId: async () => null,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: "x" }),
-        insertMessageIdempotent: async () => {
-          log.push("insert")
+        insertMessageIdempotent: async (input: { quotedExternalMessageId?: string | null }) => {
+          log.push(`insert:quoted=${input.quotedExternalMessageId ?? "none"}`)
           return { created: true, id: "new" }
         },
         updateMessageStatusByExternalId: async () => undefined,
@@ -206,6 +206,24 @@ describe("ProcessDApiWebhookUseCase: edição e exclusão", () => {
     })
     expect(result.isValid).toBe(true)
     expect(log).toEqual(["edit:ORIG-9:Reunião às 15h (corrigido):inbound:5511999999999"])
+  })
+
+  it("resposta recebida repassa o id citado de context_info", async () => {
+    const log: string[] = []
+    await makeWebhookUseCase(log).execute("valid-token", {
+      event: "messages.received",
+      sessionId: "team-team-1",
+      data: {
+        id: "MSG-2",
+        type: "text",
+        message: "Sim, confirmo!",
+        timestamp: 1769297088000,
+        fromMe: false,
+        from: { jid: "5511999999999@s.whatsapp.net" },
+        context_info: { stanza_id: "ORIG-1", quoted_message_id: "ORIG-1" },
+      },
+    })
+    expect(log).toContain("insert:quoted=ORIG-1")
   })
 
   it("message.deleted marca a mensagem como apagada", async () => {

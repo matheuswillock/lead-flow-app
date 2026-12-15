@@ -69,6 +69,8 @@ export interface InsertIdempotentMessageInput {
   sentByProfileId: string | null
   timestamp: Date
   quotedMessageId?: string | null
+  /** Id externo da mensagem citada (resposta recebida). Resolvido só na mesma conversa. */
+  quotedExternalMessageId?: string | null
 }
 
 export interface BackofficeDapiConfigRecord {
@@ -127,6 +129,7 @@ export interface ConversationSummaryRecord {
   leadId: string | null
   sdrProfileId: string | null
   closerProfileId: string | null
+  responsibleProfileId: string | null
   contactPhone: string
   contactJid: string | null
   contactName: string | null
@@ -224,6 +227,7 @@ export interface IWhatsAppStudioRepository {
     teamId: string,
     externalMessageId: string,
     status: WhatsAppStudioMessageStatus,
+    at?: Date,
   ): Promise<void>
   updateMessageContentByExternalId(
     teamId: string,

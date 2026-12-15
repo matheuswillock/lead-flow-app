@@ -56,6 +56,17 @@ function mapMessageType(rawType: unknown): WhatsAppStudioMessageType {
   }
 }
 
+/** Resposta recebida: a D-API manda o id citado em `context_info.quoted_message_id` (ou `stanza_id`). */
+function extractQuotedExternalId(contextInfo: unknown): string | null {
+  if (!contextInfo || typeof contextInfo !== "object") return null
+  const info = contextInfo as Record<string, unknown>
+  const raw =
+    (typeof info.quoted_message_id === "string" && info.quoted_message_id) ||
+    (typeof info.stanza_id === "string" && info.stanza_id) ||
+    null
+  return raw ? normalizeExternalMessageId(raw) : null
+}
+
 function extractPhoneFromJid(jid: unknown): string {
   if (typeof jid !== "string") return ""
   const base = jid.split("@")[0] ?? ""
@@ -262,6 +273,7 @@ export class ProcessDApiWebhookUseCase {
         status: fromMe ? "sent" : "delivered",
         sentByProfileId: null,
         timestamp: messageTimestamp,
+        quotedExternalMessageId: extractQuotedExternalId(data.context_info),
       })
 
       // O link da D-API expira: o download e a cópia para o bucket rodam na fila, fora deste

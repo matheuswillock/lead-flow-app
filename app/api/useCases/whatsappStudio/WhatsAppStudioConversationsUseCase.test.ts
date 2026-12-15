@@ -83,6 +83,7 @@ function makeConversation(
     sdr: null,
     closer: null,
     responsible: null,
+    responsibleProfileId: null,
     ...overrides,
   }
 }

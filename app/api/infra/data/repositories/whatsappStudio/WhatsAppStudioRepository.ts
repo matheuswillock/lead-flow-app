@@ -27,6 +27,7 @@ const conversationSelect = {
   leadId: true,
   sdrProfileId: true,
   closerProfileId: true,
+  responsibleProfileId: true,
   contactPhone: true,
   contactJid: true,
   contactName: true,
@@ -367,6 +368,20 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  /** Mensagem citada da mesma conversa, pelo id externo. Fora da conversa, não resolve. */
+  private async resolveQuotedMessageId(input: InsertIdempotentMessageInput): Promise<string | null> {
+    if (!input.quotedExternalMessageId) return null
+    const quoted = await prisma.whatsAppStudioMessage.findFirst({
+      where: {
+        teamId: input.teamId,
+        conversationId: input.conversationId,
+        externalMessageId: input.quotedExternalMessageId,
+      },
+      select: { id: true },
+    })
+    return quoted?.id ?? null
+  }
+
   async insertMessageIdempotent(
     input: InsertIdempotentMessageInput,
   ): Promise<{ created: boolean; id: string }> {
@@ -400,7 +415,9 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
           status: input.status,
           sentByProfileId: input.sentByProfileId,
           timestamp: input.timestamp,
-          quotedMessageId: input.quotedMessageId ?? null,
+          quotedMessageId:
+            input.quotedMessageId ?? (await this.resolveQuotedMessageId(input)),
+          quotedExternalMessageId: input.quotedExternalMessageId ?? null,
         },
         select: { id: true },
       })
@@ -430,6 +447,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     teamId: string,
     externalMessageId: string,
     status: WhatsAppStudioMessageStatus,
+    at: Date = new Date(),
   ): Promise<void> {
     await prisma.whatsAppStudioMessage.updateMany({
       where: {
@@ -437,7 +455,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         externalMessageId,
         status: { in: getStatusesAllowedToAdvanceTo(status) },
       },
-      data: { status },
+      data: {
+        status,
+        ...(status === "delivered" ? { deliveredAt: at } : {}),
+        ...(status === "read" ? { readAt: at } : {}),
+      },
     })
   }
 
@@ -562,6 +584,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         OR: [
           { sdrProfileId: input.restrictToProfileId },
           { closerProfileId: input.restrictToProfileId },
+          { responsibleProfileId: input.restrictToProfileId },
           { AND: [{ sdrProfileId: null }, { closerProfileId: null }] },
         ],
       })
