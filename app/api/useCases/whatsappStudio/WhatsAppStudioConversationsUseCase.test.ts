@@ -163,7 +163,7 @@ function makeRepositoryMock(
     updateConversationAssignment: mock(async () =>
       makeConversation({ sdrProfileId: "profile-1" }),
     ),
-    isTeamOperator: mock(async () => true),
+    findTeamMemberFunctions: mock(async () => ["SDR", "CLOSER"]),
     markConversationRead: mock(async () => {}),
     ...overrides,
   }
@@ -459,5 +459,46 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     })
 
     expect(denied.status).toBe(403)
+  })
+
+  it("AssignConversationUseCase aceita qualquer papel do time, desde que tenha a função SDR/CLOSER do campo escolhido", async () => {
+    const updateConversationAssignment = mock(async () =>
+      makeConversation({ sdrProfileId: "manager-sdr", closerProfileId: "op-closer" }),
+    )
+    const findTeamMemberFunctions = mock(async (_teamId: string, profileId: string) =>
+      profileId === "manager-sdr" ? ["SDR", "CLOSER"] : ["CLOSER"],
+    )
+    const repo = makeRepositoryMock({ updateConversationAssignment, findTeamMemberFunctions })
+    const useCase = new AssignConversationUseCase(repo, makeFeatureAccessService(true))
+    const access = makeAccess({ isMaster: true, teamMember: { role: "manager", functions: [] } })
+
+    const ok = await useCase.execute({
+      access,
+      conversationId: "conv-1",
+      sdrProfileId: "manager-sdr",
+      closerProfileId: "op-closer",
+    })
+    expect(ok.status).toBe(200)
+
+    const closerWithoutFunction = await useCase.execute({
+      access,
+      conversationId: "conv-1",
+      sdrProfileId: "op-closer",
+    })
+    expect(closerWithoutFunction.status).toBe(400)
+    expect(closerWithoutFunction.output.errorMessages[0]).toContain("função SDR")
+  })
+
+  it("AssignConversationUseCase recusa responsável que não pertence ao time", async () => {
+    const repo = makeRepositoryMock({ findTeamMemberFunctions: mock(async () => null) })
+    const useCase = new AssignConversationUseCase(repo, makeFeatureAccessService(true))
+
+    const result = await useCase.execute({
+      access: makeAccess({ isMaster: true, teamMember: { role: "manager", functions: [] } }),
+      conversationId: "conv-1",
+      closerProfileId: "stranger",
+    })
+
+    expect(result.status).toBe(400)
   })
 })
