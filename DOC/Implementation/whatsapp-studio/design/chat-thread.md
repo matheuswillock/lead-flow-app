@@ -1,6 +1,6 @@
 # Briefing de Design — Thread do chat do WhatsApp Studio (`chat-thread`)
 
-- **Status:** rascunho aguardando aprovação explícita do usuário. Nenhum JSX foi escrito.
+- **Status:** aprovado pelo usuário em 2026-12-15. As perguntas da seção 12 ficaram sem resposta explícita: a implementação usa as recomendações marcadas como padrão, e as perguntas 5 (prazo de edição e exclusão) e 7 (paleta de etiquetas) precisam de resposta antes do código. Nenhum JSX foi escrito.
 - **Superfície:** `app` (register `product`, modo `Operate`). Densidade operacional controlada, tokens de `DESIGN.md` (`Poppins + Inter`, laranja como acento primário, `--stage-*` para estágios da pipeline).
 - **Componente alvo:** `app/[supabaseId]/whatsapp/features/components/WhatsAppChatThread.tsx` e o prompt `components/smoothui/ai-prompt-input/index.tsx`.
 - **Base de componentes (ReUI, consultada em 2026-12-15):** `message` (shadcn), padrões `c-message-3` e `c-message-5`; `badge` (ReUI) com padrão `c-badge-24` (avatar + nome + X) e `c-badge-25` (ícone/flag); `context-menu` (shadcn, dependência do `c-context-menu`). Os componentes ReUI não quotam props do `message` e do `context-menu`: a API deve ser lida do `ui/message.tsx` e do `ui/context-menu.tsx` gerados pelo `npx shadcn@latest add` antes de escrever props.
