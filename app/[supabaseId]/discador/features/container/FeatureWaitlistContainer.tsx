@@ -20,8 +20,10 @@ export function FeatureWaitlistContainer({
     errorMessage,
     canAccess,
     contactPhone,
+    contactPhoneCountry,
     notes,
     setContactPhone,
+    setContactPhoneCountry,
     setNotes,
     joinWaitlist,
     refresh,
@@ -43,8 +45,10 @@ export function FeatureWaitlistContainer({
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
       contactPhone={contactPhone}
+      contactPhoneCountry={contactPhoneCountry}
       notes={notes}
       onChangeContactPhone={setContactPhone}
+      onChangeContactPhoneCountry={setContactPhoneCountry}
       onChangeNotes={setNotes}
       onSubmit={() => {
         void joinWaitlist()

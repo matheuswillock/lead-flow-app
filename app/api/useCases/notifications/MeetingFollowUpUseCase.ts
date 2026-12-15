@@ -14,50 +14,65 @@ type DigestGroup = {
   teamId: string;
   recipientProfileId: string;
   role: DigestRecipientRole;
-  leadCount: number;
+  leads: MeetingFollowUpLeadRow[];
 };
+
+function addLeadToGroup(
+  map: Map<string, DigestGroup>,
+  key: string,
+  base: Omit<DigestGroup, "leads">,
+  lead: MeetingFollowUpLeadRow,
+) {
+  const existing = map.get(key);
+  if (existing) {
+    existing.leads.push(lead);
+    return;
+  }
+  map.set(key, {
+    ...base,
+    leads: [lead],
+  });
+}
 
 function buildDigestGroups(
   leads: MeetingFollowUpLeadRow[],
   teamMasterById: Map<string, { masterId: string; name: string }>,
 ): DigestGroup[] {
-  const closerCounts = new Map<string, DigestGroup>();
-  const masterCounts = new Map<string, DigestGroup>();
+  const closerGroups = new Map<string, DigestGroup>();
+  const masterGroups = new Map<string, DigestGroup>();
 
   for (const lead of leads) {
     if (lead.closerId) {
-      const key = `${lead.teamId}:${lead.closerId}:closer`;
-      const existing = closerCounts.get(key);
-      if (existing) {
-        existing.leadCount += 1;
-      } else {
-        closerCounts.set(key, {
+      addLeadToGroup(
+        closerGroups,
+        `${lead.teamId}:${lead.closerId}:closer`,
+        {
           teamId: lead.teamId,
           recipientProfileId: lead.closerId,
           role: "closer",
-          leadCount: 1,
-        });
-      }
+        },
+        lead,
+      );
     }
 
     const team = teamMasterById.get(lead.teamId);
     if (team?.masterId) {
-      const key = `${lead.teamId}:${team.masterId}:master`;
-      const existing = masterCounts.get(key);
-      if (existing) {
-        existing.leadCount += 1;
-      } else {
-        masterCounts.set(key, {
+      addLeadToGroup(
+        masterGroups,
+        `${lead.teamId}:${team.masterId}:master`,
+        {
           teamId: lead.teamId,
           recipientProfileId: team.masterId,
           role: "master",
-          leadCount: 1,
-        });
-      }
+        },
+        lead,
+      );
     }
   }
 
-  return [...closerCounts.values(), ...masterCounts.values()].filter((group) => group.leadCount > 0);
+  return [...closerGroups.values(), ...masterGroups.values()].filter(
+    (group) => group.leads.length > 0,
+  );
 }
 
 export class MeetingFollowUpUseCase {
@@ -106,18 +121,23 @@ export class MeetingFollowUpUseCase {
           ? getFullUrl(`/${profile.supabaseId}/board`)
           : getFullUrl("/");
 
-        await notificationService.createMeetingFollowUpDigestNotification({
-          teamId: group.teamId,
-          recipientProfileId: group.recipientProfileId,
-          leadCount: group.leadCount,
-          role: group.role,
-        });
+        for (const lead of group.leads) {
+          await notificationService.createMeetingFollowUpDigestNotification({
+            teamId: group.teamId,
+            recipientProfileId: group.recipientProfileId,
+            leadCount: 1,
+            role: group.role,
+            leadId: lead.id,
+            leadCode: lead.leadCode,
+            leadName: lead.name,
+          });
+        }
 
         await meetingFollowUpRepository.createDigestLog({
           recipientProfileId: group.recipientProfileId,
           teamId: group.teamId,
           digestDate,
-          leadCount: group.leadCount,
+          leadCount: group.leads.length,
           sentAt: now,
           channel: "in_app",
         });
@@ -128,7 +148,7 @@ export class MeetingFollowUpUseCase {
             teamId: group.teamId,
             to: profile.email,
             recipientName,
-            leadCount: group.leadCount,
+            leadCount: group.leads.length,
             role: group.role,
             teamName,
             crmUrl,
@@ -138,7 +158,7 @@ export class MeetingFollowUpUseCase {
             recipientProfileId: group.recipientProfileId,
             teamId: group.teamId,
             digestDate,
-            leadCount: group.leadCount,
+            leadCount: group.leads.length,
             sentAt: now,
             channel: "email",
           });

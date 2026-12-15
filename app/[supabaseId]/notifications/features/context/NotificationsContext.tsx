@@ -12,7 +12,8 @@ import type {
   MarkAllAsReadOptions,
   NotificationItem,
   NotificationsContextState,
-} from "../types/notification.types";
+  NotificationsListResponse,
+} from "./NotificationsTypes";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 
@@ -77,6 +78,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isLoadingUnread, setIsLoadingUnread] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [realtimeRevision, setRealtimeRevision] = useState(0);
 
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef(0);
@@ -251,6 +253,41 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
     }
   }, [supabaseId, activeTeamId, user?.id, loadNotifications, isAuthBlocked, markAuthFailure]);
 
+  const listNotificationsPage = useCallback(
+    async (params: { limit: number; offset: number }): Promise<NotificationsListResponse> => {
+      if (!supabaseId || !activeTeamId || !user?.id) {
+        return {
+          notifications: [],
+          total: 0,
+          limit: params.limit,
+          offset: params.offset,
+        };
+      }
+
+      const [result, serverUnread] = await Promise.all([
+        notificationsService.list({
+          supabaseId,
+          teamId: activeTeamId,
+          limit: params.limit,
+          offset: params.offset,
+        }),
+        notificationsService.unreadCount({
+          supabaseId,
+          teamId: activeTeamId,
+        }),
+      ]);
+
+      setTotal(result.total ?? 0);
+      setUnreadCount(serverUnread);
+      lastUnreadKeyRef.current = `${supabaseId}:${activeTeamId}`;
+      lastUnreadAtRef.current = Date.now();
+      authBlockedUntilRef.current = 0;
+
+      return result;
+    },
+    [supabaseId, activeTeamId, user?.id],
+  );
+
   const markAllAsRead = useCallback(
     async (options?: MarkAllAsReadOptions) => {
       if (!supabaseId || !activeTeamId || !user?.id) return;
@@ -285,6 +322,64 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       }
     },
     [supabaseId, activeTeamId, user?.id, isAuthBlocked, markAuthFailure],
+  );
+
+  const markSelectedAsRead = useCallback(
+    async (notificationIds: string[]): Promise<number> => {
+      if (!supabaseId || !activeTeamId || !user?.id || notificationIds.length === 0) return 0;
+      if (isAuthBlocked()) return 0;
+
+      const idSet = new Set(notificationIds);
+      const markedCount = await notificationsService.markSelectedAsRead(
+        { supabaseId, teamId: activeTeamId },
+        notificationIds,
+      );
+
+      const nowIso = new Date().toISOString();
+      setNotifications((prev) =>
+        prev.map((item) =>
+          idSet.has(item.id)
+            ? { ...item, isRead: true, readAt: item.readAt || nowIso }
+            : item,
+        ),
+      );
+
+      const freshUnread = await fetchUnreadCount(true).catch(() => null);
+      if (freshUnread !== null) {
+        setUnreadCount(freshUnread);
+      } else {
+        setUnreadCount((prev) => Math.max(0, prev - markedCount));
+      }
+
+      authBlockedUntilRef.current = 0;
+      return markedCount;
+    },
+    [supabaseId, activeTeamId, user?.id, isAuthBlocked, fetchUnreadCount],
+  );
+
+  const deleteNotifications = useCallback(
+    async (notificationIds: string[]): Promise<number> => {
+      if (!supabaseId || !activeTeamId || !user?.id || notificationIds.length === 0) return 0;
+      if (isAuthBlocked()) return 0;
+
+      const idSet = new Set(notificationIds);
+      const deletedCount = await notificationsService.deleteNotifications(
+        { supabaseId, teamId: activeTeamId },
+        notificationIds,
+      );
+
+      setNotifications((prev) => prev.filter((item) => !idSet.has(item.id)));
+      setTotal((prev) => Math.max(0, prev - deletedCount));
+
+      const freshUnread = await fetchUnreadCount(true).catch(() => null);
+      if (freshUnread !== null) {
+        setUnreadCount(freshUnread);
+      }
+
+      authBlockedUntilRef.current = 0;
+      return deletedCount;
+    },
+    [supabaseId, activeTeamId, user?.id, isAuthBlocked, fetchUnreadCount],
   );
 
   useEffect(() => {
@@ -435,6 +530,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
 
               setUnreadCount((prev) => prev + (row.isRead ? 0 : 1));
               setTotal((prev) => prev + 1);
+              setRealtimeRevision((prev) => prev + 1);
               syncFromServer();
 
               const mapped = mapRealtimeRowToNotification(row);
@@ -478,6 +574,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
               } else if (oldRow.isRead === true && newRow.isRead === false) {
                 setUnreadCount((prev) => prev + 1);
               }
+              setRealtimeRevision((prev) => prev + 1);
               syncFromServer();
 
               if (!listWasLoadedRef.current) {
@@ -498,6 +595,28 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
                     : item,
                 ),
               );
+            },
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "DELETE",
+              schema: "public",
+              table: "corretor_studio_notifications",
+              filter: `recipientProfileId=eq.${user.id}`,
+            },
+            (payload) => {
+              const oldRow = normalizeRealtimeRow(payload.old as Partial<NotificationRealtimeRow>);
+              if (!oldRow || !oldRow.id) return;
+
+              const knownItem = notificationsRef.current.find((item) => item.id === oldRow.id);
+              if (knownItem && !knownItem.isRead) {
+                setUnreadCount((prev) => Math.max(0, prev - 1));
+              }
+              setTotal((prev) => Math.max(0, prev - 1));
+              setNotifications((prev) => prev.filter((item) => item.id !== oldRow.id));
+              setRealtimeRevision((prev) => prev + 1);
+              syncFromServer();
             },
           )
           .subscribe((status) => {
@@ -590,9 +709,13 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       isLoadingList,
       isLoadingUnread,
       error,
+      realtimeRevision,
       loadNotifications,
+      listNotificationsPage,
       refreshUnreadCount,
       markAllAsRead,
+      markSelectedAsRead,
+      deleteNotifications,
     }),
     [
       notifications,
@@ -601,9 +724,13 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       isLoadingList,
       isLoadingUnread,
       error,
+      realtimeRevision,
       loadNotifications,
+      listNotificationsPage,
       refreshUnreadCount,
       markAllAsRead,
+      markSelectedAsRead,
+      deleteNotifications,
     ],
   );
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test"
-import { buildNotificationPath, hasTeamExportDownloadLink } from "./build-notification-url"
+import {
+  buildNotificationPath,
+  hasLeadNotificationLink,
+  hasTeamExportDownloadLink,
+} from "./build-notification-url"
 
 describe("notificação da exportação do time", () => {
   const href = "/api/q/teams/exports/job-1/download"
@@ -20,3 +24,29 @@ describe("notificação da exportação do time", () => {
     )
   })
 })
+
+describe("MEETING_FOLLOW_UP_DIGEST com link do lead", () => {
+  it("direciona direto para o lead no CRM quando há leadCode no metadata", () => {
+    const metadata = { leadId: "lead-1", leadCode: "L-1029", leadName: "João Silva" }
+    expect(hasLeadNotificationLink("MEETING_FOLLOW_UP_DIGEST", metadata)).toBe(true)
+    expect(
+      buildNotificationPath({
+        supabaseId: "u1",
+        type: "MEETING_FOLLOW_UP_DIGEST",
+        metadata,
+      }),
+    ).toBe("/u1/crm?leadCode=L-1029")
+  })
+
+  it("mantém fallback para o board em notificações legadas sem leadCode", () => {
+    expect(hasLeadNotificationLink("MEETING_FOLLOW_UP_DIGEST", { leadCount: 1 })).toBe(false)
+    expect(
+      buildNotificationPath({
+        supabaseId: "u1",
+        type: "MEETING_FOLLOW_UP_DIGEST",
+        metadata: { leadCount: 1 },
+      }),
+    ).toBe("/u1/board")
+  })
+})
+

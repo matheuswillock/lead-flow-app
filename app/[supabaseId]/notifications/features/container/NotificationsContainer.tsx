@@ -1,191 +1,316 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Bell, CircleAlert, ExternalLink, Mail, RefreshCw, Settings } from "lucide-react";
+import { Bell, CheckCheck, CircleAlert, RefreshCw, Settings } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { toast } from "@/components/smoothui/toast";
 import { cn } from "@/lib/utils";
-import {
-  buildNotificationPath,
-  getMeetingLink,
-  hasStudioDomainDnsLink,
-  hasLeadNotificationLink,
-} from "@/lib/notifications/build-notification-url";
-import type { NotificationItem } from "../types/notification.types";
-import { useNotifications } from "../context/NotificationsHook";
+import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
+import { useTeamContext } from "@/app/context/TeamContext";
+import { useUser } from "@/app/context/UserContext";
 import { useTimezone } from "@/app/context/TimezoneContext";
-import { formatIntimezone } from "@/lib/dates";
+import type { NotificationItem } from "../context/NotificationsTypes";
+import { useNotifications } from "../context/NotificationsHook";
+import { NotificationsList } from "../components/NotificationsList";
+import { NotificationsPagination } from "../components/NotificationsPagination";
+import {
+  NotificationsBatchDeleteDialog,
+  NotificationsSelectionBar,
+} from "../components/NotificationsSelectionBar";
 import { NotificationsSettingsSheet } from "../components/NotificationsSettingsSheet";
 
-function formatCreatedAt(value: string, tz: string) {
-  try {
-    return formatIntimezone(new Date(value), "dd/MM/yyyy HH:mm", tz);
-  } catch {
-    return value;
-  }
-}
-
-function getLeadCode(notification: NotificationItem) {
-  const metadata = notification.metadata;
-  if (!metadata || typeof metadata !== "object") return null;
-  return typeof metadata.leadCode === "string" ? metadata.leadCode : null;
-}
-
-function getScheduleShareUrl(notification: NotificationItem) {
-  return getMeetingLink(notification.metadata);
-}
-
-function hasLeadLink(notification: NotificationItem) {
-  return hasLeadNotificationLink(notification.type, notification.metadata);
-}
-
-function isProposalPendingNotification(notification: NotificationItem) {
-  return notification.type === "LEAD_PROPOSAL_PENDING";
-}
-
-function isTransferActivatedNotification(notification: NotificationItem) {
-  return notification.type === "LEAD_TRANSFER_ACTIVATED";
-}
-
-function getSdrName(notification: NotificationItem) {
-  const metadata = notification.metadata;
-  if (!metadata || typeof metadata !== "object") return null;
-  return typeof metadata.sdrName === "string" && metadata.sdrName.trim()
-    ? metadata.sdrName.trim()
-    : null;
-}
-
-function getNotificationEvent(notification: NotificationItem) {
-  const metadata = notification.metadata;
-  if (!metadata || typeof metadata !== "object") return null;
-  return typeof metadata.event === "string" ? metadata.event : null;
-}
-
-function getGoogleNotificationBadge(notification: NotificationItem) {
-  const event = getNotificationEvent(notification);
-  if (event === "GOOGLE_CONNECTED") {
-    return {
-      label: "Google conectado",
-      className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200",
-    };
-  }
-
-  if (event === "GOOGLE_DISCONNECTED") {
-    return {
-      label: "Google desconectado",
-      className: "bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200",
-    };
-  }
-
-  return null;
-}
+const DEFAULT_PAGE_SIZE = 20;
 
 export function NotificationsContainer() {
   const params = useParams();
   const supabaseId = params.supabaseId as string;
+  const { activeTeamId } = useTeamContext();
+  const { user } = useUser();
   const { tz } = useTimezone();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const {
-    notifications,
-    total,
-    isLoadingList,
-    error,
-    loadNotifications,
+    unreadCount,
+    realtimeRevision,
+    listNotificationsPage,
     markAllAsRead,
+    markSelectedAsRead,
+    deleteNotifications,
   } = useNotifications();
-  const markedOnExitRef = useRef(false);
-  const canMarkOnExitRef = useRef(false);
 
-  const triggerMarkAllAsReadOnExit = useCallback((keepalive: boolean) => {
-    if (markedOnExitRef.current || !canMarkOnExitRef.current) return;
-    markedOnExitRef.current = true;
-    void markAllAsRead({ keepalive });
-  }, [markAllAsRead]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [rows, setRows] = useState<NotificationItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [isLoadingPage, setIsLoadingPage] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isMutating, setIsMutating] = useState(false);
+  const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
+
+  const requestCounterRef = useRef(0);
+
+  const fetchPage = useCallback(
+    async (targetPage: number, targetPageSize: number) => {
+      if (!supabaseId || !activeTeamId || !user?.id) {
+        setRows([]);
+        setTotal(0);
+        setIsLoadingPage(false);
+        return;
+      }
+
+      const requestId = ++requestCounterRef.current;
+      setIsLoadingPage(true);
+      setPageError(null);
+
+      try {
+        const result = await listNotificationsPage({
+          limit: targetPageSize,
+          offset: (targetPage - 1) * targetPageSize,
+        });
+
+        if (requestCounterRef.current !== requestId) return;
+
+        const nextTotal = result.total ?? 0;
+        const maxPage = Math.max(1, Math.ceil(nextTotal / targetPageSize));
+        if (targetPage > maxPage && nextTotal > 0) {
+          setPage(maxPage);
+          return;
+        }
+
+        const nextRows = result.notifications ?? [];
+        setRows(nextRows);
+        setTotal(nextTotal);
+        setSelectedIds((prev) => prev.filter((id) => nextRows.some((item) => item.id === id)));
+      } catch (err) {
+        if (requestCounterRef.current !== requestId) return;
+        setPageError(toUserToastMessage(err));
+      } finally {
+        if (requestCounterRef.current === requestId) {
+          setIsLoadingPage(false);
+        }
+      }
+    },
+    [supabaseId, activeTeamId, user?.id, listNotificationsPage],
+  );
 
   useEffect(() => {
-    const load = async () => {
-      await loadNotifications({ limit: 100, offset: 0 });
-    };
+    void fetchPage(page, pageSize);
+  }, [fetchPage, page, pageSize, realtimeRevision]);
 
-    void load();
-  }, [loadNotifications]);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allPageSelected = rows.length > 0 && rows.every((item) => selectedSet.has(item.id));
+  const somePageSelected = rows.some((item) => selectedSet.has(item.id)) && !allPageSelected;
+  const selectedUnreadCount = useMemo(
+    () => rows.filter((item) => selectedSet.has(item.id) && !item.isRead).length,
+    [rows, selectedSet],
+  );
 
-  useEffect(() => {
-    markedOnExitRef.current = false;
-    canMarkOnExitRef.current = false;
-    const activationTimeout = window.setTimeout(() => {
-      canMarkOnExitRef.current = true;
-    }, 0);
+  const toggleSelectAllOnPage = useCallback(() => {
+    setSelectedIds((prev) =>
+      allPageSelected && prev.length > 0 ? [] : rows.map((item) => item.id),
+    );
+  }, [allPageSelected, rows]);
 
-    const handlePageHide = () => {
-      triggerMarkAllAsReadOnExit(true);
-    };
+  const toggleSelectRow = useCallback((id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }, []);
 
-    window.addEventListener("pagehide", handlePageHide);
+  const handlePageSizeChange = useCallback((nextValue: string) => {
+    const parsed = Number(nextValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    setSelectedIds([]);
+    setPage(1);
+    setPageSize(parsed);
+  }, []);
 
-    return () => {
-      window.clearTimeout(activationTimeout);
-      window.removeEventListener("pagehide", handlePageHide);
-      triggerMarkAllAsReadOnExit(true);
-    };
-  }, [triggerMarkAllAsReadOnExit]);
+  const handlePageChange = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, Math.min(nextPage, totalPages));
+      if (clamped === page) return;
+      setSelectedIds([]);
+      setPage(clamped);
+    },
+    [page, totalPages],
+  );
+
+  const handleMarkAllAsRead = useCallback(async () => {
+    if (isMutating || unreadCount === 0) return;
+    setIsMutating(true);
+    try {
+      await markAllAsRead();
+      const nowIso = new Date().toISOString();
+      setRows((prev) =>
+        prev.map((item) => ({ ...item, isRead: true, readAt: item.readAt || nowIso })),
+      );
+      toast.success("Todas as notificações foram marcadas como vistas.");
+    } catch (err) {
+      toast.error(toUserToastMessage(err));
+    } finally {
+      setIsMutating(false);
+    }
+  }, [isMutating, unreadCount, markAllAsRead]);
+
+  const handleMarkIdsAsRead = useCallback(
+    async (ids: string[]) => {
+      if (isMutating || ids.length === 0) return;
+      setIsMutating(true);
+      try {
+        const markedCount = await markSelectedAsRead(ids);
+        const idSet = new Set(ids);
+        const nowIso = new Date().toISOString();
+        setRows((prev) =>
+          prev.map((item) =>
+            idSet.has(item.id) ? { ...item, isRead: true, readAt: item.readAt || nowIso } : item,
+          ),
+        );
+        setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
+        toast.success(
+          markedCount === 1
+            ? "Notificação marcada como vista."
+            : `${markedCount} notificações marcadas como vistas.`,
+        );
+      } catch (err) {
+        toast.error(toUserToastMessage(err));
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [isMutating, markSelectedAsRead],
+  );
+
+  const handleDeleteIds = useCallback(
+    async (ids: string[]) => {
+      if (isMutating || ids.length === 0) return;
+      setIsMutating(true);
+      try {
+        const deletedCount = await deleteNotifications(ids);
+        const nextTotal = Math.max(0, total - deletedCount);
+        const nextMaxPage = Math.max(1, Math.ceil(nextTotal / pageSize));
+        setSelectedIds([]);
+        setBatchDeleteDialogOpen(false);
+        toast.success(
+          deletedCount === 1
+            ? "Notificação apagada."
+            : `${deletedCount} notificações apagadas.`,
+        );
+
+        if (page > nextMaxPage) {
+          setPage(nextMaxPage);
+        } else {
+          await fetchPage(page, pageSize);
+        }
+      } catch (err) {
+        toast.error(toUserToastMessage(err));
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [isMutating, deleteNotifications, total, pageSize, page, fetchPage],
+  );
+
+  const subtitleText =
+    total > 0
+      ? `${total} ${total === 1 ? "notificação" : "notificações"} · ${unreadCount} não ${unreadCount === 1 ? "vista" : "vistas"}`
+      : "Sem notificações no momento";
 
   return (
-    <Card className="border-border/60 shadow-sm">
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="h-5 w-5" />
-            Notificações
-          </CardTitle>
-          <CardDescription>
-            {total > 0 ? `${total} notificação(ões)` : "Sem notificações no momento"}
-          </CardDescription>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings data-icon="inline-start" />
-            Configurar
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void loadNotifications({ limit: 100, offset: 0 });
-            }}
-          >
-            <RefreshCw data-icon="inline-start" />
-            Atualizar
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {isLoadingList && notifications.length === 0 ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
+    <TooltipProvider>
+      <div className="flex w-full flex-col gap-5">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2.5">
+              <Bell className="size-5 text-primary" aria-hidden />
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                Notificações
+              </h1>
+            </div>
+            <p className="text-sm text-muted-foreground tabular-nums">{subtitleText}</p>
           </div>
-        ) : null}
 
-        {!isLoadingList && error ? (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-lg:h-11"
+              disabled={isMutating || unreadCount === 0}
+              onClick={() => void handleMarkAllAsRead()}
+            >
+              <CheckCheck data-icon="inline-start" />
+              Marcar todas como vistas
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-lg:h-11"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <Settings data-icon="inline-start" />
+              Configurar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-lg:h-11"
+              disabled={isLoadingPage}
+              onClick={() => void fetchPage(page, pageSize)}
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(isLoadingPage && "motion-safe:animate-spin")}
+              />
+              Atualizar
+            </Button>
           </div>
-        ) : null}
+        </header>
 
-        {!isLoadingList && !error && notifications.length === 0 ? (
-          <Empty>
+        <NotificationsSelectionBar
+          selectedCount={selectedIds.length}
+          selectedUnreadCount={selectedUnreadCount}
+          isMutating={isMutating}
+          onClearSelection={() => setSelectedIds([])}
+          onMarkSelectedAsRead={() => void handleMarkIdsAsRead(selectedIds)}
+          onOpenBatchDelete={() => setBatchDeleteDialogOpen(true)}
+        />
+
+        {isLoadingPage && rows.length === 0 ? (
+          <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : pageError ? (
+          <Alert variant="destructive">
+            <CircleAlert className="size-4" aria-hidden />
+            <AlertTitle>Erro ao carregar notificações</AlertTitle>
+            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>{pageError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="max-lg:h-11"
+                onClick={() => void fetchPage(page, pageSize)}
+              >
+                <RefreshCw data-icon="inline-start" />
+                Tentar novamente
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : rows.length === 0 ? (
+          <Empty className="border border-border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <Bell />
@@ -194,105 +319,46 @@ export function NotificationsContainer() {
               <EmptyDescription>Você não tem notificações até o momento.</EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : null}
+        ) : (
+          <NotificationsList
+            rows={rows}
+            supabaseId={supabaseId}
+            tz={tz}
+            selectedSet={selectedSet}
+            allPageSelected={allPageSelected}
+            somePageSelected={somePageSelected}
+            isMutating={isMutating}
+            onToggleSelectAll={toggleSelectAllOnPage}
+            onToggleSelectRow={toggleSelectRow}
+            onMarkOneAsRead={(id) => void handleMarkIdsAsRead([id])}
+            onDeleteOne={(id) => void handleDeleteIds([id])}
+          />
+        )}
 
-        {notifications.map((notification) => {
-          const leadCode = getLeadCode(notification);
-          const scheduleShareUrl = getScheduleShareUrl(notification);
-          const leadHref = buildNotificationPath({
-            supabaseId,
-            type: notification.type,
-            metadata: notification.metadata,
-          });
-          const canOpenLead = hasLeadLink(notification) && !!leadCode && !leadHref.startsWith("http");
-          const canFixDns = hasStudioDomainDnsLink(notification.type, notification.metadata);
-          const isProposalPending = isProposalPendingNotification(notification);
-          const isTransferActivated = isTransferActivatedNotification(notification);
-          const sdrName = getSdrName(notification);
-          const googleBadge = getGoogleNotificationBadge(notification);
-          const actorName =
-            notification.actor?.fullName ||
-            notification.actor?.email ||
-            "Sistema";
+        <NotificationsPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          isLoading={isLoadingPage}
+          onPageSizeChange={handlePageSizeChange}
+          onPageChange={handlePageChange}
+        />
 
-          return (
-            <div
-              key={notification.id}
-              className={cn(
-                "rounded-lg border border-border/60 bg-card/60 p-4 transition",
-                isProposalPending && "border-amber-300/70 bg-amber-50/70 dark:border-amber-500/50 dark:bg-amber-500/10",
-                notification.isRead ? "opacity-60" : "opacity-100"
-              )}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  {isProposalPending ? (
-                    <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-                      <CircleAlert className="h-3.5 w-3.5" />
-                      Urgente
-                    </div>
-                  ) : null}
-                  {googleBadge ? (
-                    <div className={cn("mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", googleBadge.className)}>
-                      <Mail className="h-3.5 w-3.5" />
-                      {googleBadge.label}
-                    </div>
-                  ) : null}
-                  <p className="text-sm font-medium">{notification.message}</p>
-                  {isTransferActivated && sdrName ? (
-                    <p className="text-xs text-muted-foreground">SDR: {sdrName}</p>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground">
-                    {actorName} • {formatCreatedAt(notification.createdAt, tz)}
-                  </p>
-                </div>
-                {canFixDns ? (
-                  <Link href={leadHref} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                    Corrigir DNS
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                ) : canOpenLead ? (
-                  <div className="flex flex-col items-end gap-2">
-                    <Link
-                      href={leadHref}
-                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                    >
-                      Abrir lead
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
-                    {scheduleShareUrl ? (
-                      <a
-                        href={scheduleShareUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        Abrir agendamento
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    ) : null}
-                  </div>
-                ) : scheduleShareUrl ? (
-                  <a
-                    href={scheduleShareUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    Abrir agendamento
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-      </CardContent>
-      <NotificationsSettingsSheet
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        supabaseId={supabaseId}
-      />
-    </Card>
+        <NotificationsBatchDeleteDialog
+          open={batchDeleteDialogOpen}
+          selectedCount={selectedIds.length}
+          isMutating={isMutating}
+          onOpenChange={setBatchDeleteDialogOpen}
+          onConfirmDelete={() => void handleDeleteIds(selectedIds)}
+        />
+
+        <NotificationsSettingsSheet
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          supabaseId={supabaseId}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
