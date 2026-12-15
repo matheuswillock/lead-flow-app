@@ -33,6 +33,7 @@ export function WhatsAppStudioContainer() {
     isLoadingConversations,
     isLoadingMessages,
     isSendingMessage,
+    isUploadingMedia,
     isStartingCheckout,
     isNewConversationOpen,
     setIsNewConversationOpen,
@@ -43,6 +44,7 @@ export function WhatsAppStudioContainer() {
     handleStartAddonCheckout,
     handleStartConversation,
     handleSendMessage,
+    handleUploadMedia,
     handleLinkLead,
     handleAssignConversation,
     searchLeads,
@@ -144,12 +146,14 @@ export function WhatsAppStudioContainer() {
             messages={messages}
             isLoadingMessages={isLoadingMessages}
             isSending={isSendingMessage}
+            isUploadingMedia={isUploadingMedia}
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
             onOpenAssign={() => setIsAssignModalOpen(true)}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
+            onUploadMedia={handleUploadMedia}
           />
         </div>
       </div>

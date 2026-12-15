@@ -371,4 +371,44 @@ describe("WhatsAppStudioConnectionUseCase", () => {
     expect((await useCase.connect(makeAccess())).isValid).toBe(false)
     expect(saved.status).toBe("disconnected")
   })
+
+  it("promotes connecting session to connected during polling when getQrCode returns 404 and getSession is connected", async () => {
+    let saved = makeConnection({
+      status: "connecting",
+      qrCode: "2@qr",
+      qrCodeImage: "data:image/png;base64,abc",
+    })
+    const useCase = new WhatsAppStudioConnectionUseCase(
+      {
+        findConnectionByTeamId: async () => saved,
+        upsertConnection: async () => saved,
+        updateConnectionBySessionId: async (_sessionId, data) => {
+          saved = makeConnection({ ...saved, ...data })
+          return saved
+        },
+      },
+      {
+        createSession: async () => undefined,
+        reconnectSession: async () => undefined,
+        getQrCode: async () => {
+          throw new DApiProviderError("QR code not available", 404)
+        },
+        getSession: async () => ({
+          sessionId: saved.sessionId,
+          status: "connected",
+          phoneNumber: "5511999999999",
+          displayName: "Corretor Studio",
+        }),
+        disconnectSession: async () => undefined,
+      },
+      async () => true,
+    )
+
+    const result = (await useCase.getConnection(makeAccess())).result as {
+      connection: { status: string; phoneNumber: string | null; qrCodeImage: string | null }
+    }
+    expect(result.connection.status).toBe("connected")
+    expect(result.connection.phoneNumber).toBe("5511999999999")
+    expect(result.connection.qrCodeImage).toBeNull()
+  })
 })

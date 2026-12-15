@@ -85,6 +85,31 @@ export class BackofficeWhatsAppStudioConfigUseCase {
   }): Promise<Output> {
     const baseUrl = (input.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "")
     const trimmedKey = typeof input.apiKey === "string" ? input.apiKey.trim() : undefined
+    const trimmedSecret =
+      typeof input.webhookSecret === "string" ? input.webhookSecret.trim() : undefined
+
+    if (trimmedKey?.startsWith("pk_live_")) {
+      return new Output(
+        false,
+        [],
+        [
+          "A chave pk_live_... é uma Publishable Key da API Oficial SaaS e não autentica a API REST. Copie a Chave da conta em Integrações → Chaves de API na D-API.",
+        ],
+        null,
+      )
+    }
+
+    if (trimmedSecret?.startsWith("pk_live_")) {
+      return new Output(
+        false,
+        [],
+        [
+          "O segredo do webhook não pode ser uma Publishable Key (pk_live_...). Copie o segredo whsec_... em Integrações → Webhooks na D-API.",
+        ],
+        null,
+      )
+    }
+
     const secretChange = await this.resolveWebhookSecretChange(input)
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
