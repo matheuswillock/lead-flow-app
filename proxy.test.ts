@@ -499,6 +499,27 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe(`${BASE_URL}/${USER_A}/radar?tab=segments`)
   })
 
+  it("redirects unauthenticated /oauth/mcp/consent to /sign-in preserving OAuth query in next", async () => {
+    updateSessionSpy.mockResolvedValue(makeSession(null))
+
+    const response = await proxy(
+      makeRequest("/oauth/mcp/consent", { search: "?client_id=antigravity&state=xyz" }),
+    )
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get("location")).toBe(
+      `${BASE_URL}/sign-in?next=%2Foauth%2Fmcp%2Fconsent%3Fclient_id%3Dantigravity%26state%3Dxyz`,
+    )
+  })
+
+  it("allows authenticated users on /oauth/mcp/consent", async () => {
+    updateSessionSpy.mockResolvedValue(makeSession(makeUser(USER_A)))
+
+    const response = await proxy(makeRequest("/oauth/mcp/consent"))
+
+    expect(response.status).toBe(200)
+  })
+
   describe("host de formulários (domínio do time)", () => {
     const CUSTOM_HOST = "forms.imobiliariax.com.br"
     const FORM_ID = "22222222-2222-4222-8222-222222222222"

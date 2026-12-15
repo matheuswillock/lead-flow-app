@@ -162,7 +162,7 @@ export async function proxy(request: NextRequest) {
 
     if (requiresSessionPage(pathname) && !user) {
       const signIn = new URL("/sign-in", request.url)
-      signIn.searchParams.set("next", pathname)
+      signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`)
       return redirectWithSession(response, signIn)
     }
 
