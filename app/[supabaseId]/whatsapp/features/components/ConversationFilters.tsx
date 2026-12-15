@@ -239,7 +239,7 @@ export function ConversationFilters({
       labels={HEADER_FILTER_LABELS}
       operatorLabels={HEADER_FILTER_OPERATOR_LABELS}
       editors={CONVERSATION_FILTER_EDITORS}
-      className="flex-wrap"
+      className="flex-wrap max-md:[&_[data-slot=filter-chip]]:min-h-11"
     />
   )
 }

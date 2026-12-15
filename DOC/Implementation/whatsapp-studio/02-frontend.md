@@ -175,7 +175,15 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
 - **Gates:**
   - [x] F7.G1: Briefing `design/conversation-list.md` aprovado antes do JSX (aprovado em 2026-12-15).
   - [x] F7.G2: `tsc --noEmit` (EXIT=0), ESLint nos arquivos alterados (0 erros; 1 aviso de tamanho do hook, já existente), `lint:pt-br:strict`, `governance:check-ui`, `governance:check-responsive` e `design:check` com exit code 0.
-  - [ ] F7.G3: NÃO concluído: `impeccable clarify/adapt/typeset/colorize/polish` (só `harden` foi aberto e aplicado parcialmente, com o quebra de texto do responsável); verificação renderizada em 375 px e 1440 px com dados não executada (exige sessão autenticada e dados reais do time). Estados vazio, carregando e erro não vistos no navegador. Foco visível e console limpo não verificados.
+  - [~] F7.G3: gate impeccable executado em modo de código; verificação renderizada NÃO feita.
+    - `harden`: truncamento do nome do responsável na linha; estados de erro da lista continuam fora (função do hook).
+    - `clarify`: plural correto em "1 conversa carregada" / "N conversas carregadas"; placeholders mortos removidos dos selects.
+    - `adapt`: chips de filtro com altura mínima de 44 px em telas abaixo de `md` (`max-md:` no `Filters`).
+    - `typeset`: escala conferida no código (11 px de piso, 13–14 px de corpo); sem mudança necessária.
+    - `colorize`: cores de etiqueta só nos chips e no painel; sem mudança necessária.
+    - `polish`: sem mudança de código; depende de verificação renderizada.
+    - `impeccable detect` (escopos `type` e `layout`) nos quatro arquivos: sem achados.
+    - Não verificado: renderização em 375 px e 1440 px com dados, estados vazio/carregando/erro vistos, foco visível, console limpo, tema escuro. Exige sessão autenticada com dados do time.
   - [x] F7.G4: `validate_usage` da ReUI aprovado para `filters` (props `fields`, `query`, `onQueryChange`, `variant`, `size`, `showClear`, `labels`, `operatorLabels`, `editors`, `className`) e `badge`; `sheet` é componente shadcn, sem API documentada pela ReUI.
 - **Pendências de backend (não implementadas aqui):**
   - Renomear e trocar a cor de uma etiqueta: `app/api/v1/leads/tags/[tagId]/route.ts` só tem `DELETE`. A aba "Renomear e trocar cor" do painel ficou fora; precisa de `PATCH`.

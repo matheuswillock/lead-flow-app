@@ -52,14 +52,13 @@ function AssigneeItem({ member }: { member: TeamMemberOption }) {
 interface AssigneeSelectProps {
   id: string
   label: string
-  placeholder: string
   value: string | null
   options: TeamMemberOption[]
   onChange: (profileId: string | null) => void
   disabled?: boolean
 }
 
-function AssigneeSelect({ id, label, placeholder, value, options, onChange, disabled }: AssigneeSelectProps) {
+function AssigneeSelect({ id, label, value, options, onChange, disabled }: AssigneeSelectProps) {
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -69,7 +68,7 @@ function AssigneeSelect({ id, label, placeholder, value, options, onChange, disa
         disabled={disabled}
       >
         <SelectTrigger id={id} className="min-h-11 w-full">
-          <SelectValue placeholder={placeholder} />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper">
           <SelectItem value={NO_ASSIGNEE}>Sem atribuição</SelectItem>
@@ -163,7 +162,6 @@ export function AssignConversationModal({
             <AssigneeSelect
               id="assign-responsible-select"
               label="Responsável"
-              placeholder="Sem atribuição"
               value={responsibleId}
               options={members}
               onChange={handleResponsibleChange}
@@ -171,7 +169,6 @@ export function AssignConversationModal({
             <AssigneeSelect
               id="assign-sdr-select"
               label="SDR"
-              placeholder="Sem SDR"
               value={sdrProfileId}
               options={sdrOptions}
               onChange={setSdrProfileId}
@@ -179,7 +176,6 @@ export function AssignConversationModal({
             <AssigneeSelect
               id="assign-closer-select"
               label="Closer"
-              placeholder="Sem Closer"
               value={closerProfileId}
               options={closerOptions}
               onChange={setCloserProfileId}

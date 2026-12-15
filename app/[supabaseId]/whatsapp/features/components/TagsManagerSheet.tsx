@@ -38,6 +38,10 @@ interface TagsManagerSheetProps {
   onDeleteTag: (tagId: string) => Promise<unknown>
 }
 
+function formatLoadedCount(count: number): string {
+  return count === 1 ? "1 conversa carregada" : `${count} conversas carregadas`
+}
+
 export function TagsManagerSheet({
   open,
   onOpenChange,
@@ -168,7 +172,7 @@ export function TagsManagerSheet({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{tag.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {countLoadedWithTag(tag.id)} conversas carregadas
+                        {formatLoadedCount(countLoadedWithTag(tag.id))}
                       </p>
                     </div>
                     <Button
@@ -203,7 +207,7 @@ export function TagsManagerSheet({
             <AlertDialogTitle>Apagar etiqueta?</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete
-                ? `"${pendingDelete.name}" será removida de todos os leads que a usam. Nesta lista, ${countLoadedWithTag(pendingDelete.id)} conversas carregadas têm essa etiqueta. Não dá para desfazer.`
+                ? `"${pendingDelete.name}" será removida de todos os leads que a usam. Nesta lista, ${formatLoadedCount(countLoadedWithTag(pendingDelete.id))} com essa etiqueta. Não dá para desfazer.`
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
