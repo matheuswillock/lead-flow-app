@@ -12,6 +12,8 @@ mock.module("@/app/api/infra/data/prisma", () => ({
     teamMember: { findFirst: teamMemberFindFirst },
     team: { findFirst: teamFindFirst },
   },
+  // teamAccess -> BackofficeSupportAccessUseCase -> repositories importam withPrismaRetry.
+  withPrismaRetry: async <T>(operation: () => Promise<T>) => operation(),
 }))
 
 const execute = mock()

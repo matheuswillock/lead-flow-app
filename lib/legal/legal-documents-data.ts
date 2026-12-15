@@ -6,7 +6,7 @@ import type { LegalDocument } from "./legal-document-types"
 export const legalDocuments = {
   "privacy": {
     "title": "Política de Privacidade",
-    "updatedAt": "13/08/2026",
+    "updatedAt": "11/11/2026",
     "blocks": [
       {
         "type": "p",
@@ -429,6 +429,14 @@ export const legalDocuments = {
         "segments": [
           {
             "text": "O cliente é responsável por garantir que possui base legal adequada para coletar, armazenar e utilizar os dados inseridos na plataforma."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "segments": [
+          {
+            "text": "Para prestar atendimento e manter o serviço funcionando, a equipe de suporte do Corretor Studio pode acessar a sua conta, identificada pelo e-mail @corretorstudio.com.br. Esse acesso serve para dar suporte, configurar recursos, corrigir problemas e garantir a segurança da plataforma, e os dados visualizados seguem esta Política."
           }
         ]
       },
@@ -872,7 +880,7 @@ export const legalDocuments = {
   },
   "terms": {
     "title": "Termos de Uso",
-    "updatedAt": "13/08/2026",
+    "updatedAt": "11/11/2026",
     "blocks": [
       {
         "type": "p",
@@ -1091,6 +1099,14 @@ export const legalDocuments = {
         "segments": [
           {
             "text": "O Corretor Studio atua exclusivamente como operador dos dados necessários para prestação dos serviços contratados."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "segments": [
+          {
+            "text": "A equipe de suporte do Corretor Studio pode acessar a sua conta, identificada pelo e-mail @corretorstudio.com.br, para prestar suporte, configurar recursos, corrigir problemas e garantir a segurança da plataforma. Esse acesso é limitado a essas finalidades e segue a Política de Privacidade."
           }
         ]
       },

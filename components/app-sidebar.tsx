@@ -66,8 +66,17 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & { supabaseId?: string }) {
   const pathname = usePathname()
   const { state: sidebarState } = useSidebar()
-  const { teams, activeTeamId, activeTeam, setActiveTeamId, isTeamMaster, activeRole, activeFunctions } =
-    useTeamContext()
+  const {
+    teams,
+    activeTeamId,
+    activeTeam,
+    setActiveTeamId,
+    isTeamMaster,
+    activeRole,
+    activeFunctions,
+    canSupportSearch,
+    enterSupportTeam,
+  } = useTeamContext()
   const { hasAccess, showsBetaLabel, isWaitlist } = useFeatureAccess()
   const { access: operationalAccess } = useOperationalAccess()
   const { unreadMessages } = useWhatsAppUnreadCount({ enabled: hasAccess(FEATURE_SLUGS.WHATSAPP) })
@@ -276,7 +285,7 @@ export function AppSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
 
-        {teams.length > 0 ? (
+        {teams.length > 0 || canSupportSearch ? (
           <TeamSwitcher
             teams={teams.map((team) => ({
               id: team.id,
@@ -286,9 +295,15 @@ export function AppSidebar({
               isAccessible: team.isAccessible,
               isAssociateAccount: team.isAssociateAccount,
               isPending: team.isPending,
+              isSupportAccess: team.isSupportAccess,
             }))}
             activeTeamId={activeTeamId}
             onChange={setActiveTeamId}
+            supportSearch={
+              canSupportSearch && supabaseId
+                ? { supabaseId, onEnterTeam: enterSupportTeam }
+                : undefined
+            }
             variant="compact"
           />
         ) : null}
