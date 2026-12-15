@@ -49,3 +49,14 @@ export function getMessagePreview(message: Pick<WhatsAppMessage, "type" | "conte
   if (message.content) return message.content
   return `[${message.type === "text" ? "mensagem" : message.type}]`
 }
+
+// Mídia só é exibida ou baixada com esquemas http(s); impede javascript: e data: vindos do payload.
+export function isSafeMediaUrl(url: string | null | undefined): url is string {
+  if (!url) return false
+  try {
+    const { protocol } = new URL(url)
+    return protocol === "https:" || protocol === "http:"
+  } catch {
+    return false
+  }
+}

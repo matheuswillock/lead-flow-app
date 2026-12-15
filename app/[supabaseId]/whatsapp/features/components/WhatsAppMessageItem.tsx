@@ -31,6 +31,7 @@ import {
   formatMessageTime,
   getInitials,
   getMessagePreview,
+  isSafeMediaUrl,
 } from "./whatsAppMessageRules"
 
 interface WhatsAppMessageItemProps {
@@ -59,7 +60,9 @@ function openDownload(url: string) {
 }
 
 function renderAttachment(message: WhatsAppMessage) {
-  if (!message.mediaUrl) return null
+  // Sem URL http(s) não há prévia nem download: a ação some em vez de abrir um esquema arbitrário.
+  if (!isSafeMediaUrl(message.mediaUrl)) return null
+  const mediaUrl = message.mediaUrl
   const fileName = message.mediaFileName || `Arquivo de ${message.type}`
   const download = (
     <AttachmentActions>
@@ -69,7 +72,7 @@ function renderAttachment(message: WhatsAppMessage) {
         size="icon-sm"
         aria-label={`Baixar ${fileName}`}
         title="Baixar"
-        onClick={() => openDownload(message.mediaUrl as string)}
+        onClick={() => openDownload(mediaUrl)}
       >
         <Download aria-hidden="true" />
       </AttachmentAction>
@@ -80,7 +83,7 @@ function renderAttachment(message: WhatsAppMessage) {
     return (
       <Attachment orientation="vertical" className="w-full max-w-56">
         <AttachmentMedia variant="image">
-          <img src={message.mediaUrl} alt={fileName} loading="lazy" decoding="async" />
+          <img src={mediaUrl} alt={fileName} loading="lazy" decoding="async" />
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>{fileName}</AttachmentTitle>
