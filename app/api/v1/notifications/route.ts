@@ -2,7 +2,14 @@ import { NextRequest, NextResponse, connection } from "next/server";
 import { getTeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { notificationUseCase } from "@/app/api/useCases/notifications/NotificationUseCase";
 import { Output } from "@/lib/output";
-import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
+import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted";
+
+function parseNotificationIdsBody(body: unknown): string[] | null {
+  if (!body || typeof body !== "object") return null;
+  const rawIds = (body as { notificationIds?: unknown }).notificationIds;
+  if (!Array.isArray(rawIds)) return null;
+  return rawIds.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -33,7 +40,7 @@ export async function GET(request: NextRequest) {
     console.error("[NotificationsRoute][GET] Erro ao listar notificações:", error);
     return NextResponse.json(
       new Output(false, [], ["Erro interno ao listar notificações"], null),
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -43,6 +50,27 @@ export async function PATCH(request: NextRequest) {
     const teamAccess = await getTeamAccess(request, { allowReadOnlyWrites: true });
     if (teamAccess.error) {
       return NextResponse.json(teamAccess.error, { status: teamAccess.status });
+    }
+
+    const body = await request.json().catch(() => null);
+    const hasNotificationIdsField =
+      body !== null && typeof body === "object" && "notificationIds" in body;
+
+    if (hasNotificationIdsField) {
+      const notificationIds = parseNotificationIdsBody(body);
+      if (!notificationIds || notificationIds.length === 0) {
+        return NextResponse.json(
+          new Output(false, [], ["Selecione ao menos uma notificação válida"], null),
+          { status: 400 },
+        );
+      }
+
+      const output = await notificationUseCase.markSelectedAsRead({
+        recipientProfileId: teamAccess.access.profileId,
+        notificationIds,
+      });
+
+      return NextResponse.json(output, { status: output.isValid ? 200 : 400 });
     }
 
     const output = await notificationUseCase.markAllAsRead({
@@ -55,7 +83,39 @@ export async function PATCH(request: NextRequest) {
     console.error("[NotificationsRoute][PATCH] Erro ao marcar notificações:", error);
     return NextResponse.json(
       new Output(false, [], ["Erro interno ao atualizar notificações"], null),
-      { status: 500 }
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const teamAccess = await getTeamAccess(request, { allowReadOnlyWrites: true });
+    if (teamAccess.error) {
+      return NextResponse.json(teamAccess.error, { status: teamAccess.status });
+    }
+
+    const body = await request.json().catch(() => null);
+    const notificationIds = parseNotificationIdsBody(body);
+    if (!notificationIds || notificationIds.length === 0) {
+      return NextResponse.json(
+        new Output(false, [], ["Selecione ao menos uma notificação para apagar"], null),
+        { status: 400 },
+      );
+    }
+
+    const output = await notificationUseCase.deleteNotifications({
+      recipientProfileId: teamAccess.access.profileId,
+      notificationIds,
+    });
+
+    return NextResponse.json(output, { status: output.isValid ? 200 : 400 });
+  } catch (error) {
+    rethrowIfPrerenderInterrupted(error);
+    console.error("[NotificationsRoute][DELETE] Erro ao apagar notificações:", error);
+    return NextResponse.json(
+      new Output(false, [], ["Erro interno ao apagar notificações"], null),
+      { status: 500 },
     );
   }
 }

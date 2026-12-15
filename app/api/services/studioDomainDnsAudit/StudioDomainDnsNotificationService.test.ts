@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test"
-import type { INotificationRepository } from "@/app/api/infra/data/repositories/notification/INotificationRepository"
+import type { ISystemNotificationWriter } from "@/app/api/infra/data/repositories/notification/INotificationRepository"
 import type { ITeamMembersRepository } from "@/app/api/infra/data/repositories/teamMembers/ITeamMembersRepository"
 import type { StudioDomainDnsAuditResult } from "./StudioDomainDnsAuditTypes"
 import { StudioDomainDnsNotificationService } from "./StudioDomainDnsNotificationService"
@@ -36,7 +36,7 @@ function makeMembers(recipients: Array<{ profileId: string; supabaseId: string }
   } as unknown as ITeamMembersRepository
 }
 
-function makeNotifications(): INotificationRepository {
+function makeNotifications(): ISystemNotificationWriter {
   return { createSystemNotification: mock(async () => undefined) }
 }
 
