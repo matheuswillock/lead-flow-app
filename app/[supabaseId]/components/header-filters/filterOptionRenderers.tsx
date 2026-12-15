@@ -81,7 +81,7 @@ export function buildMemberFilterOptions(
       icon: (
         <Avatar className="size-4 shrink-0">
           {member.avatarUrl ? <AvatarImage src={member.avatarUrl} alt={label} /> : null}
-          <AvatarFallback className="text-[9px] font-semibold">
+          <AvatarFallback className="text-[11px] font-semibold">
             {getInitials(label)}
           </AvatarFallback>
         </Avatar>
