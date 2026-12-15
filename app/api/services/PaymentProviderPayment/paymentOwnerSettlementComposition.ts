@@ -24,6 +24,15 @@ export function createPaymentOwnerSettlement(): PaymentOwnerSettlement {
         await createLegacyAsaasRenewalCutover().cutOver(profileId, provider)
       },
     },
+    revokedUsersNotifier: {
+      async notify(notice) {
+        // Import dinâmico: o e-mail só carrega quando há usuário revogado para avisar.
+        const { renewalRevokedUsersNotifier } = await import(
+          "@/app/api/useCases/billingGracePayment/renewalRevokedUsersComposition"
+        )
+        await renewalRevokedUsersNotifier.notify(notice)
+      },
+    },
     renewalNotifier: {
       async notifyPaid(payment) {
         const profile = await billingGracePaymentRepository.findAccountBuyer(payment.accountId)
