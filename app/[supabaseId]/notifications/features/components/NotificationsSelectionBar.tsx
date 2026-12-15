@@ -9,8 +9,9 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/reui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
 type NotificationsSelectionBarProps = {
@@ -100,8 +101,11 @@ export function NotificationsBatchDeleteDialog({
 }: NotificationsBatchDeleteDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent size="sm">
         <AlertDialogHeader>
+          <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+            <Trash2 />
+          </AlertDialogMedia>
           <AlertDialogTitle>Apagar notificações selecionadas?</AlertDialogTitle>
           <AlertDialogDescription>
             {selectedCount === 1
@@ -110,8 +114,11 @@ export function NotificationsBatchDeleteDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isMutating}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel variant="ghost" disabled={isMutating}>
+            Cancelar
+          </AlertDialogCancel>
           <AlertDialogAction
+            variant="destructive"
             disabled={isMutating}
             onClick={(event) => {
               event.preventDefault();
