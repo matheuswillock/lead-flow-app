@@ -4,6 +4,7 @@ import { Output } from "@/lib/output"
 import { listConversationsUseCase } from "@/app/api/useCases/whatsappStudio/ListConversationsUseCase"
 import { startOrGetConversationUseCase } from "@/app/api/useCases/whatsappStudio/StartOrGetConversationUseCase"
 import { resolveTeamScopedAccess } from "../utils/resolveTeamScopedAccess"
+import { parseCsvParam } from "./filter-query"
 
 const MAX_FILTER_VALUES = 100
 
@@ -17,14 +18,6 @@ const listConversationsFiltersSchema = z.object({
   sdrIds: idListSchema,
   closerIds: idListSchema,
 })
-
-// Valores separados por vírgula; vazios são descartados e `none` segue como valor literal.
-function parseCsvParam(value: string | null): string[] {
-  return (value ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0)
-}
 
 const startConversationSchema = z
   .object({

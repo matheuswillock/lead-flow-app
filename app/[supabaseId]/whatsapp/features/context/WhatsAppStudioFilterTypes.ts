@@ -32,6 +32,7 @@ export interface LeadTagOption {
   id: string
   name: string
   color: string
+  assignmentCount: number
 }
 
 export interface TeamMemberOption {

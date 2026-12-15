@@ -49,6 +49,7 @@ export function useWhatsAppStudioHook() {
   )
   const [isLoadingConnection, setIsLoadingConnection] = useState(true)
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
+  const [conversationsError, setConversationsError] = useState<string | null>(null)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
   const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
@@ -134,6 +135,7 @@ export function useWhatsAppStudioHook() {
       if (!activeTeamId) return
       if (!options?.silent) setIsLoadingConversations(true)
       try {
+        if (!options?.silent) setConversationsError(null)
         const result = await whatsAppStudioService.listConversations(activeTeamId, {
           search: searchOverride ?? searchQuery,
           limit: 50,
@@ -143,7 +145,7 @@ export function useWhatsAppStudioHook() {
         notifyUnreadChanges(result.conversations)
       } catch (error) {
         if (!options?.silent) {
-          toast.error(error instanceof Error ? error.message : "Erro ao listar conversas")
+          setConversationsError(error instanceof Error ? error.message : "Erro ao listar conversas")
         }
       } finally {
         if (!options?.silent) setIsLoadingConversations(false)
@@ -629,6 +631,7 @@ export function useWhatsAppStudioHook() {
     setSearchQuery,
     isLoadingConnection,
     isLoadingConversations,
+    conversationsError,
     isLoadingMessages,
     isMutatingConnection,
     pendingConnectionAction,
@@ -709,6 +712,16 @@ export function useConversationListCatalog({
     [supabaseId, teamId],
   )
 
+  const updateTag = useCallback(
+    async (tagId: string, name: string, color: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      const updated = await whatsAppStudioService.updateTeamTag(supabaseId, teamId, tagId, { name, color })
+      setTags((prev) => prev.map((tag) => (tag.id === tagId ? updated : tag)))
+      return updated
+    },
+    [supabaseId, teamId],
+  )
+
   const deleteTag = useCallback(
     async (tagId: string) => {
       if (!teamId) throw new Error("Time não selecionado")
@@ -718,5 +731,5 @@ export function useConversationListCatalog({
     [supabaseId, teamId],
   )
 
-  return { tags, members, isLoadingCatalog, reloadCatalog, createTag, deleteTag }
+  return { tags, members, isLoadingCatalog, reloadCatalog, createTag, updateTag, deleteTag }
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Trash2 } from "lucide-react"
+import { Check, Pencil, Trash2 } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,32 +22,27 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
-import {
-  TAG_COLOR_PALETTE,
-  type ConversationListLeadTag,
-  type LeadTagOption,
-} from "../context/WhatsAppStudioFilterTypes"
+import { TAG_COLOR_PALETTE, type LeadTagOption } from "../context/WhatsAppStudioFilterTypes"
 
 interface TagsManagerSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   tags: LeadTagOption[]
-  /** Conversas carregadas na lista; a contagem da etiqueta vem daqui. */
-  loadedConversationLeadTags: ConversationListLeadTag[][]
   onCreateTag: (name: string, color: string) => Promise<unknown>
+  onUpdateTag: (tagId: string, name: string, color: string) => Promise<unknown>
   onDeleteTag: (tagId: string) => Promise<unknown>
 }
 
-function formatLoadedCount(count: number): string {
-  return count === 1 ? "1 conversa carregada" : `${count} conversas carregadas`
+function formatLeadCount(count: number): string {
+  return count === 1 ? "1 lead" : `${count} leads`
 }
 
 export function TagsManagerSheet({
   open,
   onOpenChange,
   tags,
-  loadedConversationLeadTags,
   onCreateTag,
+  onUpdateTag,
   onDeleteTag,
 }: TagsManagerSheetProps) {
   const [name, setName] = React.useState("")
@@ -57,9 +52,11 @@ export function TagsManagerSheet({
   const [pendingDelete, setPendingDelete] = React.useState<LeadTagOption | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
-
-  const countLoadedWithTag = (tagId: string) =>
-    loadedConversationLeadTags.filter((leadTags) => leadTags.some((tag) => tag.id === tagId)).length
+  const [editingTag, setEditingTag] = React.useState<LeadTagOption | null>(null)
+  const [editName, setEditName] = React.useState("")
+  const [editColor, setEditColor] = React.useState<string>(TAG_COLOR_PALETTE[4])
+  const [isUpdating, setIsUpdating] = React.useState(false)
+  const [updateError, setUpdateError] = React.useState<string | null>(null)
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -88,6 +85,21 @@ export function TagsManagerSheet({
       setDeleteError(error instanceof Error ? error.message : "Erro ao apagar etiqueta")
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  const handleUpdate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingTag || !editName.trim() || isUpdating) return
+    setIsUpdating(true)
+    setUpdateError(null)
+    try {
+      await onUpdateTag(editingTag.id, editName.trim(), editColor)
+      setEditingTag(null)
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : "Erro ao atualizar etiqueta")
+    } finally {
+      setIsUpdating(false)
     }
   }
 
@@ -163,31 +175,101 @@ export function TagsManagerSheet({
             ) : (
               <ul className="divide-y">
                 {tags.map((tag) => (
-                  <li key={tag.id} className="flex min-h-11 items-center gap-3 px-2 py-2">
-                    <span
-                      aria-hidden
-                      className="size-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: tag.color }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{tag.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatLoadedCount(countLoadedWithTag(tag.id))}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Apagar etiqueta ${tag.name}`}
-                      onClick={() => {
-                        setDeleteError(null)
-                        setPendingDelete(tag)
-                      }}
-                      className="size-11 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
+                  <li key={tag.id} className="flex min-h-11 items-start gap-2 px-2 py-2">
+                    {editingTag?.id === tag.id ? (
+                      <form onSubmit={handleUpdate} className="flex min-w-0 flex-1 flex-col gap-2">
+                        <Input
+                          aria-label="Nome da etiqueta"
+                          value={editName}
+                          maxLength={40}
+                          onChange={(event) => setEditName(event.target.value)}
+                          className="min-h-11"
+                        />
+                        <fieldset className="flex flex-wrap gap-1">
+                          <legend className="sr-only">Cor da etiqueta</legend>
+                          {TAG_COLOR_PALETTE.map((hex, index) => (
+                            <button
+                              key={hex}
+                              type="button"
+                              aria-label={`Cor ${index + 1} de ${TAG_COLOR_PALETTE.length}`}
+                              aria-pressed={hex === editColor}
+                              onClick={() => setEditColor(hex)}
+                              className={cn(
+                                "flex size-11 items-center justify-center rounded-md",
+                                hex === editColor && "bg-muted",
+                              )}
+                            >
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  "size-5 rounded-full",
+                                  hex === editColor && "ring-2 ring-ring ring-offset-2 ring-offset-background",
+                                )}
+                                style={{ backgroundColor: hex }}
+                              />
+                            </button>
+                          ))}
+                        </fieldset>
+                        {updateError ? <p role="alert" className="text-xs text-destructive">{updateError}</p> : null}
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-11"
+                            disabled={isUpdating}
+                            onClick={() => setEditingTag(null)}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button type="submit" className="min-h-11" disabled={!editName.trim() || isUpdating}>
+                            <Check aria-hidden="true" />
+                            Salvar
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <span
+                          aria-hidden
+                          className="mt-1 size-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{tag.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatLeadCount(tag.assignmentCount)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Editar etiqueta ${tag.name}`}
+                          onClick={() => {
+                            setEditingTag(tag)
+                            setEditName(tag.name)
+                            setEditColor(tag.color)
+                            setUpdateError(null)
+                          }}
+                          className="size-11 text-muted-foreground"
+                        >
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Apagar etiqueta ${tag.name}`}
+                          onClick={() => {
+                            setDeleteError(null)
+                            setPendingDelete(tag)
+                          }}
+                          className="size-11 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -207,7 +289,7 @@ export function TagsManagerSheet({
             <AlertDialogTitle>Apagar etiqueta?</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete
-                ? `"${pendingDelete.name}" será removida de todos os leads que a usam. Nesta lista, ${formatLoadedCount(countLoadedWithTag(pendingDelete.id))} com essa etiqueta. Não dá para desfazer.`
+                ? `"${pendingDelete.name}" será removida de todos os leads que a usam. ${formatLeadCount(pendingDelete.assignmentCount)} usam essa etiqueta. Não dá para desfazer.`
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>

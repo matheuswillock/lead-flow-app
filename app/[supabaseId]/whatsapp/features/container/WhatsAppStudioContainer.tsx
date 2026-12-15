@@ -30,12 +30,15 @@ export function WhatsAppStudioContainer() {
     tags,
     createTag,
     deleteTag,
+    updateTag,
     conversationFilters,
     setConversationFilters,
     searchQuery,
     setSearchQuery,
     isLoadingConnection,
     isLoadingConversations,
+    conversationsError,
+    loadConversations,
     isLoadingMessages,
     isSendingMessage,
     isUploadingMedia,
@@ -137,6 +140,7 @@ export function WhatsAppStudioContainer() {
             selectedConversationId={selectedConversationId}
             searchQuery={searchQuery}
             isLoading={isLoadingConversations}
+            loadError={conversationsError}
             hasActiveFilters={Object.values(conversationFilters).some((values) => values.length > 0)}
             tags={tags}
             members={members}
@@ -145,7 +149,9 @@ export function WhatsAppStudioContainer() {
             onSelectConversation={setSelectedConversationId}
             onOpenNewConversation={() => setIsNewConversationOpen(true)}
             onCreateTag={createTag}
+            onUpdateTag={updateTag}
             onDeleteTag={deleteTag}
+            onRetry={() => loadConversations()}
           />
         </div>
 

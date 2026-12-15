@@ -110,6 +110,12 @@ export interface IWhatsAppStudioService {
     teamId: string,
     payload: { name: string; color: string },
   ): Promise<LeadTagOption>
+  updateTeamTag(
+    supabaseId: string,
+    teamId: string,
+    tagId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption>
   deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void>
   listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]>
 }

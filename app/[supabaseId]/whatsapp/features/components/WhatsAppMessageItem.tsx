@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Download, FileText } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -22,6 +23,7 @@ import {
 import { cn } from "@/lib/utils"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { WhatsAppStatusTick } from "./WhatsAppStatusTick"
+import { toast } from "@/components/smoothui/toast"
 import {
   WhatsAppMessageContextMenu,
   WhatsAppMessageMoreMenu,
@@ -40,6 +42,7 @@ interface WhatsAppMessageItemProps {
   contactAvatarUrl: string | null
   contactPhone: string
   canEdit: boolean
+  showContactAvatar: boolean
   handlers: WhatsAppMessageActionHandlers
 }
 
@@ -56,7 +59,29 @@ function documentTypeLabel(mimeType: string | null, fileName: string | null): st
 }
 
 function openDownload(url: string) {
-  window.open(url, "_blank", "noopener,noreferrer")
+  if (!window.open(url, "_blank", "noopener,noreferrer")) {
+    toast.error("O navegador bloqueou o download. Permita a abertura de arquivos para este site.")
+  }
+}
+
+function ImagePreview({ url, name }: { url: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <div role="img" aria-label={`Prévia indisponível: ${name}`} className="flex aspect-video items-center justify-center text-xs text-muted-foreground">
+        Prévia indisponível
+      </div>
+    )
+  }
+  return (
+    <img
+      src={url}
+      alt={name}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  )
 }
 
 function renderAttachment(message: WhatsAppMessage) {
@@ -83,7 +108,7 @@ function renderAttachment(message: WhatsAppMessage) {
     return (
       <Attachment orientation="vertical" className="w-full max-w-56">
         <AttachmentMedia variant="image">
-          <img src={mediaUrl} alt={fileName} loading="lazy" decoding="async" />
+          <ImagePreview url={mediaUrl} name={fileName} />
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>{fileName}</AttachmentTitle>
@@ -111,7 +136,7 @@ function renderQuoted(message: WhatsAppMessage, contactName: string) {
   if (!message.quoted) return null
   const sender = message.quoted.senderName ?? (message.quoted.direction === "inbound" ? contactName : "Você")
   return (
-    <div className="rounded-md border-s-2 border-primary bg-muted/60 px-2 py-1 text-xs">
+    <div className="rounded-md border-s border-primary bg-muted/60 px-2 py-1 text-xs">
       <p className="truncate font-medium text-foreground">{sender}</p>
       <p className="line-clamp-2 break-words text-muted-foreground">
         {getMessagePreview({ type: message.type, content: message.quoted.content, deletedAt: null })}
@@ -126,6 +151,7 @@ export function WhatsAppMessageItem({
   contactAvatarUrl,
   contactPhone,
   canEdit,
+  showContactAvatar,
   handlers,
 }: WhatsAppMessageItemProps) {
   const isOutbound = message.direction === "outbound"
@@ -170,11 +196,13 @@ export function WhatsAppMessageItem({
   return (
     <Message align={isOutbound ? "end" : "start"}>
       {!isOutbound ? (
-        <MessageAvatar>
-          <Avatar className="size-7">
-            {contactAvatarUrl ? <AvatarImage src={contactAvatarUrl} alt={contactName} /> : null}
-            <AvatarFallback className="text-[11px]">{getInitials(contactName, contactPhone)}</AvatarFallback>
-          </Avatar>
+        <MessageAvatar className={!showContactAvatar ? "invisible" : undefined} aria-hidden={!showContactAvatar}>
+          {showContactAvatar ? (
+            <Avatar className="size-7">
+              {contactAvatarUrl ? <AvatarImage src={contactAvatarUrl} alt={contactName} /> : null}
+              <AvatarFallback className="text-[11px]">{getInitials(contactName, contactPhone)}</AvatarFallback>
+            </Avatar>
+          ) : null}
         </MessageAvatar>
       ) : null}
 

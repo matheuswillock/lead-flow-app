@@ -49,6 +49,18 @@ async function parseOutput<T>(response: Response, fallbackMessage: string): Prom
   return data.result as T
 }
 
+async function parseOutputOrValue<T>(response: Response, fallbackMessage: string): Promise<T> {
+  const data = (await response.json().catch(() => null)) as ApiOutput<T> | T | null
+  if (!response.ok || (data && typeof data === "object" && "isValid" in data && !data.isValid)) {
+    const output = data as ApiOutput<T> | null
+    throw new Error(output?.errorMessages?.[0] || fallbackMessage)
+  }
+  if (data && typeof data === "object" && "isValid" in data) {
+    return (data as ApiOutput<T>).result as T
+  }
+  return data as T
+}
+
 export class WhatsAppStudioService implements IWhatsAppStudioService {
   async getConnectionState(teamId: string): Promise<WhatsAppConnectionStateResponse> {
     const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection`, {
@@ -315,7 +327,7 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
       cache: "no-store",
     })
-    return parseOutput<WhatsAppTeamTag[]>(response, "Erro ao carregar etiquetas")
+    return parseOutputOrValue<WhatsAppTeamTag[]>(response, "Erro ao carregar etiquetas")
   }
 
   async addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void> {
@@ -350,7 +362,7 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
       cache: "no-store",
     })
-    return parseOutput<LeadTagOption[]>(response, "Erro ao carregar etiquetas")
+    return parseOutputOrValue<LeadTagOption[]>(response, "Erro ao carregar etiquetas")
   }
 
   async createTeamTag(
@@ -367,7 +379,7 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       },
       body: JSON.stringify(payload),
     })
-    return parseOutput<LeadTagOption>(response, "Erro ao criar etiqueta")
+    return parseOutputOrValue<LeadTagOption>(response, "Erro ao criar etiqueta")
   }
 
   async deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void> {
@@ -376,6 +388,24 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
     })
     await parseOutput(response, "Erro ao apagar etiqueta")
+  }
+
+  async updateTeamTag(
+    supabaseId: string,
+    teamId: string,
+    tagId: string,
+    payload: { name: string; color: string },
+  ): Promise<LeadTagOption> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/tags/${encodeURIComponent(tagId)}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      body: JSON.stringify(payload),
+    })
+    return parseOutputOrValue<LeadTagOption>(response, "Erro ao atualizar etiqueta")
   }
 
   async listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]> {

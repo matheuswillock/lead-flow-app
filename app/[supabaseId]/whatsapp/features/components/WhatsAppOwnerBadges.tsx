@@ -4,7 +4,6 @@ import { X } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import type { WhatsAppConversation, WhatsAppConversationAssignee } from "../context/WhatsAppStudioTypes"
 import type { AssignConversationPayload } from "../services/IWhatsAppStudioService"
 import { getFirstName, getInitials } from "./whatsAppMessageRules"
@@ -43,11 +42,11 @@ function OwnerChip({
 }) {
   const name = assignee.fullName ?? "Sem nome"
   return (
-    <Badge variant="outline" size="lg" radius="full" className="h-7 gap-1 ps-0.5 pe-0.5">
+    <Badge variant="outline" size="lg" radius="full" className="min-h-11 gap-1 ps-0.5 pe-0.5">
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-7 items-center gap-1.5 rounded-full px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 items-center gap-1.5 rounded-full px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${OWNER_LABELS[role]}: ${name}. Alterar atribuição`}
       >
         <Avatar className="size-5">
@@ -65,7 +64,7 @@ function OwnerChip({
         size="icon-sm"
         aria-label={`Remover ${OWNER_LABELS[role].toLowerCase()} ${name}`}
         onClick={onRemove}
-        className="size-5 rounded-full"
+        className="size-11 rounded-full"
       >
         <X aria-hidden="true" className="size-3" />
       </Button>
@@ -96,9 +95,7 @@ export function WhatsAppOwnerBadges({ conversation, onOpenAssign, onRemoveOwner 
             key={role}
             type="button"
             onClick={onOpenAssign}
-            className={cn(
-              "min-h-7 rounded-full px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-            )}
+            className="min-h-11 rounded-full px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {OWNER_LABELS[role]}: Sem atribuição
           </button>

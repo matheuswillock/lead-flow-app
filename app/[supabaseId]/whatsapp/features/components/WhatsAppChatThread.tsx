@@ -85,6 +85,7 @@ export function WhatsAppChatThread({
   const [detailsMessage, setDetailsMessage] = useState<WhatsAppMessage | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const composerRef = useRef<HTMLDivElement | null>(null)
   const dragDepthRef = useRef(0)
 
   useEffect(() => {
@@ -99,6 +100,12 @@ export function WhatsAppChatThread({
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (replyTo) {
+      composerRef.current?.querySelector("textarea")?.focus()
+    }
+  }, [replyTo])
 
   if (!conversation) {
     return (
@@ -278,7 +285,7 @@ export function WhatsAppChatThread({
               </EmptyHeader>
             </Empty>
           ) : (
-            messages.map((message) => (
+            messages.map((message, index) => (
               <WhatsAppMessageItem
                 key={message.id}
                 message={message}
@@ -286,6 +293,10 @@ export function WhatsAppChatThread({
                 contactAvatarUrl={conversation.contactAvatarUrl}
                 contactPhone={conversation.contactPhone}
                 canEdit={canEditMessage(message, now)}
+                showContactAvatar={
+                  message.direction !== "outbound" &&
+                  (index === 0 || messages[index - 1]?.direction === "outbound")
+                }
                 handlers={handlersFor(message)}
               />
             ))
@@ -324,28 +335,30 @@ export function WhatsAppChatThread({
           onChange={handleFileInputChange}
         />
 
-        <AIPromptInput
-          aria-label="Digite uma mensagem"
-          value={draft}
-          onValueChange={setDraft}
-          onSubmit={handleSubmit}
-          attachments={
-            pendingAttachment
-              ? [
-                  {
-                    id: pendingAttachment.mediaUrl,
-                    name: pendingAttachment.fileName,
-                    size: pendingAttachment.size,
-                  },
-                ]
-              : []
-          }
-          onRemoveAttachment={() => setPendingAttachment(null)}
-          onAttach={() => fileInputRef.current?.click()}
-          attachLabel="Anexar arquivo"
-          disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
-          placeholder="Digite uma mensagem ou arraste um arquivo..."
-        />
+        <div ref={composerRef}>
+          <AIPromptInput
+            aria-label="Digite uma mensagem"
+            value={draft}
+            onValueChange={setDraft}
+            onSubmit={handleSubmit}
+            attachments={
+              pendingAttachment
+                ? [
+                    {
+                      id: pendingAttachment.mediaUrl,
+                      name: pendingAttachment.fileName,
+                      size: pendingAttachment.size,
+                    },
+                  ]
+                : []
+            }
+            onRemoveAttachment={() => setPendingAttachment(null)}
+            onAttach={() => fileInputRef.current?.click()}
+            attachLabel="Anexar arquivo"
+            disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+            placeholder="Digite uma mensagem ou arraste um arquivo..."
+          />
+        </div>
       </div>
 
       <EditMessageDialog

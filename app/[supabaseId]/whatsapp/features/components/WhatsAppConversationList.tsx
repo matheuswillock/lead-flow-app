@@ -24,7 +24,6 @@ import {
   EMPTY_CONVERSATION_LIST_FILTERS,
   type ConversationListFilters,
   type ConversationListItem,
-  type ConversationListLeadTag,
   type LeadTagOption,
   type TeamMemberOption,
 } from "../context/WhatsAppStudioFilterTypes"
@@ -43,6 +42,7 @@ interface WhatsAppConversationListProps {
   selectedConversationId: string | null
   searchQuery: string
   isLoading: boolean
+  loadError: string | null
   hasActiveFilters: boolean
   tags: LeadTagOption[]
   members: TeamMemberOption[]
@@ -51,7 +51,9 @@ interface WhatsAppConversationListProps {
   onSelectConversation: (conversationId: string) => void
   onOpenNewConversation: () => void
   onCreateTag: (name: string, color: string) => Promise<unknown>
+  onUpdateTag: (tagId: string, name: string, color: string) => Promise<unknown>
   onDeleteTag: (tagId: string) => Promise<unknown>
+  onRetry: () => void
 }
 
 function formatTime(iso: string | null): string {
@@ -79,6 +81,7 @@ export function WhatsAppConversationList({
   selectedConversationId,
   searchQuery,
   isLoading,
+  loadError,
   hasActiveFilters,
   tags,
   members,
@@ -87,7 +90,9 @@ export function WhatsAppConversationList({
   onSelectConversation,
   onOpenNewConversation,
   onCreateTag,
+  onUpdateTag,
   onDeleteTag,
+  onRetry,
 }: WhatsAppConversationListProps) {
   const [query, setQuery] = React.useState<FilterQuery>(() => createFilterQuery())
   const [isTagsManagerOpen, setIsTagsManagerOpen] = React.useState(false)
@@ -107,11 +112,6 @@ export function WhatsAppConversationList({
   }, [onFiltersChange])
 
   const isFiltering = Boolean(searchQuery.trim()) || hasActiveFilters
-  const loadedLeadTags = React.useMemo<ConversationListLeadTag[][]>(
-    () => conversations.map((conversation) => conversation.lead?.tags ?? []),
-    [conversations],
-  )
-
   return (
     <aside className="flex h-full w-full flex-col md:w-[340px] md:shrink-0 md:border-r">
       <div className="flex flex-col gap-3 px-3 pb-3 pt-5">
@@ -139,13 +139,21 @@ export function WhatsAppConversationList({
       </div>
 
       <ScrollArea className="flex-1">
+        {loadError ? (
+          <div role="alert" className="mx-3 mt-3 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-sm text-foreground">{loadError}</p>
+            <Button type="button" variant="outline" className="min-h-11 self-start" onClick={onRetry}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : null}
         {isLoading && conversations.length === 0 ? (
           <div className="space-y-3 p-3">
             {[1, 2, 3, 4].map((item) => (
               <ContentSkeleton key={item} loading className="h-16 w-full rounded-xl" />
             ))}
           </div>
-        ) : conversations.length === 0 ? (
+        ) : conversations.length === 0 && loadError ? null : conversations.length === 0 ? (
           <Empty className="px-4 py-10">
             <EmptyHeader>
               <EmptyMedia variant="icon" className="bg-primary/10 text-primary">
@@ -270,8 +278,8 @@ export function WhatsAppConversationList({
         open={isTagsManagerOpen}
         onOpenChange={setIsTagsManagerOpen}
         tags={tags}
-        loadedConversationLeadTags={loadedLeadTags}
         onCreateTag={onCreateTag}
+        onUpdateTag={onUpdateTag}
         onDeleteTag={onDeleteTag}
       />
     </aside>
