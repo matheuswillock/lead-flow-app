@@ -56,7 +56,7 @@ export function WhatsAppConversationList({
 }: WhatsAppConversationListProps) {
   return (
     <aside className="flex h-full w-full flex-col md:w-[340px] md:shrink-0 md:border-r">
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-3 px-3 pb-3 pt-5">
         <FloatInput
           label="Buscar nome, telefone ou lead"
           value={searchQuery}

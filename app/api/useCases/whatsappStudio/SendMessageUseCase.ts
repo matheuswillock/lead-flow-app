@@ -1,7 +1,9 @@
 import type { WhatsAppStudioMessageType } from "@prisma/client"
 import { Output } from "@/lib/output"
+import { STORAGE_BUCKETS, SupabaseStorageService } from "@/lib/supabase/storage"
 import { isArchivedMediaRef, resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
+import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -41,6 +43,35 @@ export interface SendMessageInput {
   mimeType?: string | null
 }
 
+export interface UploadMediaInput {
+  access: TeamAccess
+  conversationId: string
+  file: File
+}
+
+export interface UploadMediaDeps {
+  uploadFile?: typeof SupabaseStorageService.uploadFile
+  createSignedUrl?: typeof SupabaseStorageService.createSignedUrl
+}
+
+const OUTBOUND_MEDIA_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7
+
+export function inferWhatsAppMediaType(
+  mimeType: string,
+  fileName?: string,
+): Exclude<WhatsAppStudioMessageType, "text"> {
+  const normalizedMime = mimeType.trim().toLowerCase()
+  if (normalizedMime.startsWith("image/")) return "image"
+  if (normalizedMime.startsWith("audio/")) return "audio"
+  if (normalizedMime.startsWith("video/")) return "video"
+
+  const ext = fileName?.split(".").pop()?.trim().toLowerCase() ?? ""
+  if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) return "image"
+  if (["mp3", "ogg", "wav", "m4a", "opus"].includes(ext)) return "audio"
+  if (["mp4", "webm", "mov"].includes(ext)) return "video"
+  return "document"
+}
+
 function defaultFeatureAccessService(): IFeatureAccessService {
   return new FeatureAccessService(new FeatureAccessRepository())
 }
@@ -51,7 +82,84 @@ export class SendMessageUseCase {
     private readonly provider: IDApiWhatsAppProvider = dApiWhatsAppProvider,
     private readonly featureAccessService: IFeatureAccessService = defaultFeatureAccessService(),
     private readonly resolveMedia: typeof resolveMediaUrl = resolveMediaUrl,
+    private readonly storageDeps: UploadMediaDeps = {},
+    private readonly broadcastEvent: typeof broadcastWhatsAppStudioEvent = broadcastWhatsAppStudioEvent,
   ) {}
+
+  async uploadMedia(input: UploadMediaInput): Promise<{ output: Output; status: number }> {
+    const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
+    if (accessFailure) return accessFailure
+
+    const visible = await requireVisibleConversation(
+      this.repository,
+      input.access,
+      input.conversationId,
+    )
+    if ("failure" in visible) return visible.failure as UseCaseFailure
+
+    if (!input.file || input.file.size <= 0) {
+      return {
+        output: new Output(false, [], ["Selecione um arquivo válido para enviar"], null),
+        status: 400,
+      }
+    }
+
+    const uploadFn =
+      this.storageDeps.uploadFile ??
+      SupabaseStorageService.uploadFile.bind(SupabaseStorageService)
+    const signFn =
+      this.storageDeps.createSignedUrl ??
+      SupabaseStorageService.createSignedUrl.bind(SupabaseStorageService)
+
+    const entityId = `${input.access.teamId}/${visible.conversation.id}`
+    const uploadResult = await uploadFn(
+      input.file,
+      STORAGE_BUCKETS.WHATSAPP_MEDIA,
+      entityId,
+      input.file.name || "arquivo",
+    )
+
+    if (!uploadResult.success || !uploadResult.fileId) {
+      return {
+        output: new Output(
+          false,
+          [],
+          [uploadResult.error || "Não foi possível fazer upload do arquivo"],
+          null,
+        ),
+        status: 400,
+      }
+    }
+
+    const signedResult = await signFn(
+      uploadResult.fileId,
+      STORAGE_BUCKETS.WHATSAPP_MEDIA,
+      OUTBOUND_MEDIA_SIGNED_URL_TTL_SECONDS,
+    )
+
+    if (!signedResult.success || !signedResult.signedUrl) {
+      return {
+        output: new Output(
+          false,
+          [],
+          [signedResult.error || "Não foi possível gerar o link do arquivo"],
+          null,
+        ),
+        status: 500,
+      }
+    }
+
+    return {
+      output: new Output(true, [], [], {
+        mediaUrl: signedResult.signedUrl,
+        type: inferWhatsAppMediaType(input.file.type, input.file.name),
+        fileName: input.file.name || "arquivo",
+        mimeType: input.file.type || "application/octet-stream",
+        size: input.file.size,
+      }),
+      status: 201,
+    }
+  }
 
   async listMessages(input: ListMessagesInput): Promise<{ output: Output; status: number }> {
     const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
@@ -160,6 +268,12 @@ export class SendMessageUseCase {
       lastMessagePreview: buildMessagePreview(input.type, input.content),
       lastMessageAt: now,
     })
+
+    await this.broadcastEvent(input.access.teamId, {
+      type: "message",
+      conversationId: visible.conversation.id,
+      direction: "outbound",
+    }).catch(() => null)
 
     return {
       output: new Output(true, ["Mensagem enviada"], [], {

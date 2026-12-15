@@ -64,6 +64,8 @@ export class FeatureWaitlistRepository implements IFeatureWaitlistRepository {
           fullName: true,
           email: true,
           phone: true,
+          phoneCountry: true,
+          phoneE164: true,
         },
       }),
       prisma.team.findUnique({
@@ -82,11 +84,16 @@ export class FeatureWaitlistRepository implements IFeatureWaitlistRepository {
 
     if (!profile) return null
 
+    const requesterPhone =
+      profile.phoneCountry && profile.phoneCountry !== "BR" && profile.phoneE164
+        ? profile.phoneE164
+        : profile.phone
+
     return {
       profileId: profile.id,
       fullName: profile.fullName,
       email: profile.email,
-      phone: profile.phone,
+      phone: requesterPhone,
       teamName: team?.name ?? null,
       accountName: team?.master?.fullName ?? team?.master?.email ?? null,
     }

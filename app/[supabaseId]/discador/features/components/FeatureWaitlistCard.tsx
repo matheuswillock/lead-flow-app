@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react"
+import type { CountryCode } from "libphonenumber-js/min"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,7 +20,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
@@ -30,8 +31,10 @@ interface FeatureWaitlistCardProps {
   isSubmitting: boolean
   errorMessage: string | null
   contactPhone: string
+  contactPhoneCountry?: CountryCode
   notes: string
   onChangeContactPhone: (value: string) => void
+  onChangeContactPhoneCountry?: (country: CountryCode) => void
   onChangeNotes: (value: string) => void
   onSubmit: () => void
   onRetry: () => void
@@ -54,8 +57,10 @@ export function FeatureWaitlistCard({
   isSubmitting,
   errorMessage,
   contactPhone,
+  contactPhoneCountry = "BR",
   notes,
   onChangeContactPhone,
+  onChangeContactPhoneCountry,
   onChangeNotes,
   onSubmit,
   onRetry,
@@ -183,15 +188,20 @@ export function FeatureWaitlistCard({
                 <FieldLabel htmlFor="waitlist-contact-phone">
                   WhatsApp / Telefone de contato (opcional)
                 </FieldLabel>
-                <Input
+                <BrazilianPhoneInput
                   id="waitlist-contact-phone"
                   name="contactPhone"
-                  type="tel"
                   value={contactPhone}
-                  onChange={(event) => onChangeContactPhone(event.target.value)}
-                  placeholder="(11) 99999-8888"
+                  country={contactPhoneCountry}
+                  onCountryChange={onChangeContactPhoneCountry}
+                  onChange={onChangeContactPhone}
+                  onPhoneContactChange={(contact) => {
+                    if (contact) onChangeContactPhoneCountry?.(contact.phoneCountry)
+                  }}
+                  placeholder="(11) 90000-0000"
+                  autoComplete="tel"
                   disabled={isSubmitting}
-                  className="max-lg:h-11"
+                  maxLength={20}
                 />
                 <FieldDescription className="text-xs">
                   Usaremos este número para avisar sobre o acesso antecipado quando a funcionalidade for ativada.

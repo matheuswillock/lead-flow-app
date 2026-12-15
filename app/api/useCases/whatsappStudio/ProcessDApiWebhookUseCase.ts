@@ -9,6 +9,7 @@ import {
 } from "@/lib/queues/whatsapp-studio-media-archive"
 import { isArchivedMediaRef } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
+import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
@@ -93,6 +94,7 @@ export class ProcessDApiWebhookUseCase {
     private readonly enqueueMediaArchive: (
       payload: WhatsAppStudioMediaArchivePayload,
     ) => Promise<unknown> = publishWhatsAppStudioMediaArchive,
+    private readonly broadcastEvent: typeof broadcastWhatsAppStudioEvent = broadcastWhatsAppStudioEvent,
   ) {}
 
   async execute(webhookToken: string, payload: DApiWebhookPayload): Promise<Output> {
@@ -128,6 +130,7 @@ export class ProcessDApiWebhookUseCase {
           : {}),
         ...(typeof data.reason === "string" ? { disconnectedReason: data.reason } : {}),
       })
+      await this.broadcastEvent(connection.teamId, { type: "connection", status: nextStatus }).catch(() => null)
       return new Output(true, ["Status de conexão atualizado"], [], { processed: true })
     }
 
@@ -237,6 +240,12 @@ export class ProcessDApiWebhookUseCase {
         }
       }
 
+      await this.broadcastEvent(connection.teamId, {
+        type: "message",
+        conversationId: conversation.id,
+        direction: fromMe ? "outbound" : "inbound",
+      }).catch(() => null)
+
       return new Output(true, ["Mensagem processada"], [], { processed: true })
     }
 
@@ -249,11 +258,16 @@ export class ProcessDApiWebhookUseCase {
         null
 
       if (rawMessageId) {
+        const nextMessageStatus = event === "message.read" ? "read" : "delivered"
         await this.repository.updateMessageStatusByExternalId(
           connection.teamId,
           normalizeExternalMessageId(rawMessageId),
-          event === "message.read" ? "read" : "delivered",
+          nextMessageStatus,
         )
+        await this.broadcastEvent(connection.teamId, {
+          type: "message_status",
+          status: nextMessageStatus,
+        }).catch(() => null)
       }
       return new Output(true, ["Status de mensagem atualizado"], [], { processed: true })
     }

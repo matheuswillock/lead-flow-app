@@ -32,6 +32,7 @@ const LEAD_LINK_TYPES = new Set([
   "LEAD_TRANSFER_ACTIVATED",
   "LEAD_TRANSFER_SCHEDULE_FAILED",
   "MEETING_REMINDER",
+  "MEETING_FOLLOW_UP_DIGEST",
   "LEAD_NEEDS_RESCHEDULE",
   "LEAD_ORPHANED",
 ]);
@@ -82,6 +83,15 @@ export function buildNotificationPath(input: NotificationLinkInput): string {
     return metadata!.href!;
   }
 
+  if (hasLeadNotificationLink(input.type, metadata) && metadata?.leadCode) {
+    const params = new URLSearchParams();
+    params.set("leadCode", metadata.leadCode);
+    if (typeof metadata.activityId === "string" && metadata.activityId.trim()) {
+      params.set("activityId", metadata.activityId);
+    }
+    return `/${input.supabaseId}/crm?${params.toString()}`;
+  }
+
   if (input.type === "MEETING_FOLLOW_UP_DIGEST") {
     return `/${input.supabaseId}/board`;
   }
@@ -91,15 +101,6 @@ export function buildNotificationPath(input: NotificationLinkInput): string {
     input.type === "EMAIL_SENDING_HEALTH_CHANGED"
   ) {
     return `/${input.supabaseId}/email/campanhas`;
-  }
-
-  if (hasLeadNotificationLink(input.type, metadata) && metadata?.leadCode) {
-    const params = new URLSearchParams();
-    params.set("leadCode", metadata.leadCode);
-    if (typeof metadata.activityId === "string" && metadata.activityId.trim()) {
-      params.set("activityId", metadata.activityId);
-    }
-    return `/${input.supabaseId}/crm?${params.toString()}`;
   }
 
   return `/${input.supabaseId}/notifications`;

@@ -149,8 +149,18 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
         }),
       })
     } catch (error) {
-      // Sessão já provisionada na D-API pode seguir para obtenção/renovação de QR.
+      // Sessão já provisionada na D-API pode seguir, mas garantimos o webhook atualizado.
       if (error instanceof DApiProviderError && error.statusCode === 409) {
+        await this.request(`/api/v1/sessions/${encodeURIComponent(input.sessionId)}/webhook-config`, {
+          method: "POST",
+          body: JSON.stringify({
+            enabled: true,
+            type: "single",
+            events,
+          }),
+        }).catch((webhookError) => {
+          console.warn("[DApiWhatsAppProvider.createSession] webhook-config sync failed", webhookError)
+        })
         return
       }
       throw error

@@ -1,3 +1,5 @@
+import type { CountryCode } from "libphonenumber-js/min"
+
 export interface WaitlistFeatureInfo {
   id: string
   slug: string
@@ -49,8 +51,10 @@ export interface FeatureWaitlistContextValue {
   errorMessage: string | null
   canAccess: boolean
   contactPhone: string
+  contactPhoneCountry: CountryCode
   notes: string
   setContactPhone: (value: string) => void
+  setContactPhoneCountry: (country: CountryCode) => void
   setNotes: (value: string) => void
   joinWaitlist: () => Promise<boolean>
   refresh: () => Promise<void>

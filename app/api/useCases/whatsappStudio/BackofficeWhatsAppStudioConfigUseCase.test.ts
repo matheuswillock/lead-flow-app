@@ -85,6 +85,30 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
     expect("webhookSecret" in upserted).toBe(false)
   })
 
+  it("rejects pk_live_ publishable key for apiKey and webhookSecret", async () => {
+    let called = false
+    const useCase = buildUseCase({
+      onUpsert: () => {
+        called = true
+      },
+    })
+
+    const apiKeyOutput = await useCase.updateConfig({
+      apiKey: "pk_live_1234567890",
+      actorProfileId: "bo-1",
+    })
+    expect(apiKeyOutput.isValid).toBe(false)
+    expect(apiKeyOutput.errorMessages[0]).toContain("pk_live_")
+
+    const webhookOutput = await useCase.updateConfig({
+      webhookSecret: "pk_live_1234567890",
+      actorProfileId: "bo-1",
+    })
+    expect(webhookOutput.isValid).toBe(false)
+    expect(webhookOutput.errorMessages[0]).toContain("pk_live_")
+    expect(called).toBe(false)
+  })
+
   describe("webhook secret", () => {
     it("masks the stored secret and never returns it", async () => {
       const output = await buildUseCase({

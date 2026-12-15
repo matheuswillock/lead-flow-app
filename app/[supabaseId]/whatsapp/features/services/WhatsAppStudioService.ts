@@ -4,6 +4,7 @@ import type {
   IWhatsAppStudioService,
   SendMessagePayload,
   StartConversationPayload,
+  UploadedWhatsAppMedia,
 } from "./IWhatsAppStudioService"
 import type {
   WhatsAppConnectionStateResponse,
@@ -139,6 +140,23 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     return parseOutput<WhatsAppMessage>(response, "Erro ao enviar mensagem")
   }
 
+  async uploadConversationMedia(
+    teamId: string,
+    conversationId: string,
+    file: File,
+  ): Promise<UploadedWhatsAppMedia> {
+    const formData = new FormData()
+    formData.append("file", file)
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/media`,
+      {
+        method: "POST",
+        body: formData,
+      },
+    )
+    return parseOutput<UploadedWhatsAppMedia>(response, "Erro ao enviar arquivo")
+  }
+
   async linkLead(
     teamId: string,
     conversationId: string,
@@ -217,6 +235,9 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
             profileId: string
             role: string
             functions?: string[]
+            name?: string | null
+            email?: string | null
+            profileIconUrl?: string | null
             profile?: { fullName?: string | null; email?: string; profileIconUrl?: string | null }
           }>
         }>
@@ -227,9 +248,9 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       .filter((member) => member.role === "operator")
       .map((member) => ({
         profileId: member.profileId,
-        fullName: member.profile?.fullName ?? null,
-        email: member.profile?.email ?? "",
-        profileIconUrl: member.profile?.profileIconUrl ?? null,
+        fullName: member.name ?? member.profile?.fullName ?? null,
+        email: member.email ?? member.profile?.email ?? "",
+        profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
         functions: member.functions ?? [],
       }))
   }
