@@ -16,9 +16,11 @@ const USER_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 const USER_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 
 describe("requiresSessionPage", () => {
-  it("exige sessão em /adquirir/creditos e a tira das páginas públicas", () => {
+  it("exige sessão em /adquirir/creditos e /oauth/mcp/consent e as tira das páginas públicas", () => {
     expect(requiresSessionPage("/adquirir/creditos")).toBe(true)
     expect(isPublicPageRoute("/adquirir/creditos")).toBe(false)
+    expect(requiresSessionPage("/oauth/mcp/consent")).toBe(true)
+    expect(isPublicPageRoute("/oauth/mcp/consent")).toBe(false)
   })
 
   it("não afeta rotas públicas nem o app autenticado", () => {

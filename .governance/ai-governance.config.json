@@ -453,7 +453,8 @@
       "app/checkout-return/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/operator-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
       "app/pix-confirmed/page.tsx": "e2e/specs/checkout/public-checkout-states.spec.ts",
-      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts"
+      "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts",
+      "app/oauth/mcp/consent/page.tsx": "e2e/specs/product/mcp-oauth-consent.spec.ts"
     }
   }
 }

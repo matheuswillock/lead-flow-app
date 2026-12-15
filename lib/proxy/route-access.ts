@@ -112,7 +112,7 @@ export function isPublicPageRoute(pathname: string): boolean {
 }
 
 /** Páginas fora do app tenant que só abrem com sessão; sem ela vão ao login e voltam. */
-const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos"] as const
+const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos", "/oauth/mcp/consent"] as const
 
 export function requiresSessionPage(pathname: string): boolean {
   return (SESSION_REQUIRED_PAGE_ROUTES as readonly string[]).includes(pathname)
