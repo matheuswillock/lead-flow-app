@@ -34,15 +34,25 @@ const ACCESS_CACHE_TTL_MS = 10 * 60_000
 // Após 401 (sessão ausente no proxy), evita storm em focus/visibility/effect.
 const AUTH_FAIL_COOLDOWN_MS = 60_000
 
+export interface WaitlistFeatureSummary {
+  slug: string
+  name: string
+  description: string | null
+}
+
 interface FeatureAccessContextValue {
   slugs: string[]
   betaSlugs: string[]
   betaLabelSlugs: string[]
+  waitlistSlugs: string[]
+  waitlistFeatures: WaitlistFeatureSummary[]
   userRole: UserRoleData
   isLoading: boolean
   hasAccess: (slug: string) => boolean
   isBeta: (slug: string) => boolean
   showsBetaLabel: (slug: string) => boolean
+  isWaitlist: (slug: string) => boolean
+  getWaitlistFeature: (slug: string) => WaitlistFeatureSummary | null
   refresh: (force?: boolean) => Promise<void>
 }
 
@@ -52,6 +62,8 @@ export interface FeatureAccessInitialData {
   slugs: string[]
   betaSlugs: string[]
   betaLabelSlugs: string[]
+  waitlistSlugs?: string[]
+  waitlistFeatures?: WaitlistFeatureSummary[]
   userRole: UserRoleData | null
   /** Chave da resolução server-side, para invalidar se o time ativo divergir. */
   profileId: string
@@ -70,6 +82,10 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
   const [slugs, setSlugs] = useState<string[]>(initialAccess?.slugs ?? [])
   const [betaSlugs, setBetaSlugs] = useState<string[]>(initialAccess?.betaSlugs ?? [])
   const [betaLabelSlugs, setBetaLabelSlugs] = useState<string[]>(initialAccess?.betaLabelSlugs ?? [])
+  const [waitlistSlugs, setWaitlistSlugs] = useState<string[]>(initialAccess?.waitlistSlugs ?? [])
+  const [waitlistFeatures, setWaitlistFeatures] = useState<WaitlistFeatureSummary[]>(
+    initialAccess?.waitlistFeatures ?? []
+  )
   const [userRole, setUserRole] = useState<UserRoleData>(initialAccess?.userRole ?? DEFAULT_USER_ROLE)
   const [isLoading, setIsLoading] = useState(!initialAccess)
   const lastRequestKeyRef = useRef<string>(
@@ -100,6 +116,8 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setSlugs([])
         setBetaSlugs([])
         setBetaLabelSlugs([])
+        setWaitlistSlugs([])
+        setWaitlistFeatures([])
         setUserRole(DEFAULT_USER_ROLE)
         lastRequestKeyRef.current = ""
         lastFetchedAtRef.current = 0
@@ -132,6 +150,8 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setSlugs([])
         setBetaSlugs([])
         setBetaLabelSlugs([])
+        setWaitlistSlugs([])
+        setWaitlistFeatures([])
         setUserRole(DEFAULT_USER_ROLE)
         setIsLoading(true)
       } else if (!hasResolvedAccessRef.current) {
@@ -169,6 +189,8 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
             setSlugs([])
             setBetaSlugs([])
             setBetaLabelSlugs([])
+            setWaitlistSlugs([])
+            setWaitlistFeatures([])
             setUserRole(DEFAULT_USER_ROLE)
           }
           return
@@ -180,6 +202,10 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setSlugs(Array.isArray(output.result?.slugs) ? output.result.slugs : [])
         setBetaSlugs(Array.isArray(output.result?.betaSlugs) ? output.result.betaSlugs : [])
         setBetaLabelSlugs(Array.isArray(output.result?.betaLabelSlugs) ? output.result.betaLabelSlugs : [])
+        setWaitlistSlugs(Array.isArray(output.result?.waitlistSlugs) ? output.result.waitlistSlugs : [])
+        setWaitlistFeatures(
+          Array.isArray(output.result?.waitlistFeatures) ? output.result.waitlistFeatures : []
+        )
         const rawRole = output.result?.userRole
         setUserRole(rawRole && typeof rawRole === "object" ? (rawRole as UserRoleData) : DEFAULT_USER_ROLE)
       } catch (error) {
@@ -193,6 +219,8 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
           setSlugs([])
           setBetaSlugs([])
           setBetaLabelSlugs([])
+          setWaitlistSlugs([])
+          setWaitlistFeatures([])
           setUserRole(DEFAULT_USER_ROLE)
         }
       } finally {
@@ -238,17 +266,26 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
   const hasAccess = useCallback((slug: string) => slugs.includes(slug), [slugs])
   const isBeta = useCallback((slug: string) => betaSlugs.includes(slug), [betaSlugs])
   const showsBetaLabel = useCallback((slug: string) => betaLabelSlugs.includes(slug), [betaLabelSlugs])
+  const isWaitlist = useCallback((slug: string) => waitlistSlugs.includes(slug), [waitlistSlugs])
+  const getWaitlistFeature = useCallback(
+    (slug: string) => waitlistFeatures.find((item) => item.slug === slug) ?? null,
+    [waitlistFeatures]
+  )
 
   const value = useMemo<FeatureAccessContextValue>(
     () => ({
       slugs,
       betaSlugs,
       betaLabelSlugs,
+      waitlistSlugs,
+      waitlistFeatures,
       userRole,
       isLoading,
       hasAccess,
       isBeta,
       showsBetaLabel,
+      isWaitlist,
+      getWaitlistFeature,
       refresh: async (force = true) => {
         if (force) {
           authBlockedUntilRef.current = 0
@@ -256,7 +293,21 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         await fetchAccess(force)
       },
     }),
-    [slugs, betaSlugs, betaLabelSlugs, userRole, isLoading, hasAccess, isBeta, showsBetaLabel, fetchAccess]
+    [
+      slugs,
+      betaSlugs,
+      betaLabelSlugs,
+      waitlistSlugs,
+      waitlistFeatures,
+      userRole,
+      isLoading,
+      hasAccess,
+      isBeta,
+      showsBetaLabel,
+      isWaitlist,
+      getWaitlistFeature,
+      fetchAccess,
+    ]
   )
 
   return <FeatureAccessContext.Provider value={value}>{children}</FeatureAccessContext.Provider>

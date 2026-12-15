@@ -15,11 +15,11 @@ const tx = {
   leadTransfer: { updateMany: manyMock() },
   leadAttachment: { updateMany: manyMock() },
   leadRequiredDocument: { updateMany: manyMock() },
-  whatsAppConversation: { updateMany: manyMock() },
-  whatsAppMessage: { updateMany: manyMock() },
+  whatsAppStudioConversation: { updateMany: manyMock() },
   publicFormSubmission: { updateMany: manyMock() },
   leadDocumentRequest: { updateMany: manyMock() },
   teamMeetingSlotReservation: { updateMany: manyMock() },
+  planQuote: { updateMany: manyMock() },
   leadRescheduleAlert: { updateMany: manyMock(), count: mock(async () => 0) },
   leadTagAssignment: {
     findMany: mock(async () => [] as Array<{ tagId: string }>),

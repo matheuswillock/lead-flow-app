@@ -1,6 +1,5 @@
 import type {
   PublicAdhesionCardInput,
-  PublicAdhesionCheckoutInput,
   PublicAdhesionDetails,
   PublicAdhesionPayment,
   PublicAdhesionPixInput,
@@ -8,11 +7,12 @@ import type {
 
 export interface IPublicAdhesionService {
   getDetails(token: string): Promise<PublicAdhesionDetails>
-  createCheckout(
+  /** Usuários e times adicionais escolhidos pelo lead; devolve os detalhes já recalculados. */
+  updateExtras(
     token: string,
-    input: PublicAdhesionCheckoutInput
-  ): Promise<PublicAdhesionPayment>
-  /** PIX cobrado pelo provider de pagamento (Abacate). */
+    extras: { extraUsers: number; extraTeams: number }
+  ): Promise<PublicAdhesionDetails>
+  /** PIX cobrado pelo provider ativo. */
   createPixCheckout(token: string, input: PublicAdhesionPixInput): Promise<PublicAdhesionPayment>
   /** Cartão do Abacate Pay com o token `ctok_` gerado no navegador pelo abacatepay.js. */
   createCardPayment(token: string, input: PublicAdhesionCardInput): Promise<PublicAdhesionPayment>

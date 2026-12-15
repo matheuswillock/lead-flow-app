@@ -5,34 +5,35 @@ const repository = {
   resolveProfileId: async () => "owner-1",
   resolveAccount: async () => ({
     billingOwnerId: "owner-1",
-    subscriptionStatus: "past_due" as const,
+    // Acesso pausado só existe para cancelada ou banida: atraso vira carência e leitura, suspensa vira leitura (D30).
+    subscriptionStatus: "canceled" as const,
     hasPermanentSubscription: false,
     isBanned: false,
   }),
 }
 
 describe("AccountAccessDecisionUseCase", () => {
-  it("bloqueia imediatamente uma assinatura past_due", async () => {
+  it("bloqueia imediatamente uma assinatura cancelada", async () => {
     const output = await new AccountAccessDecisionUseCase(repository).execute({
       profileId: "member-1",
     })
 
     expect(output.isValid).toBe(true)
-    expect(output.result).toEqual({ state: "restricted", reason: "past_due", isBillingOwner: false })
+    expect(output.result).toEqual({ state: "restricted", reason: "canceled", isBillingOwner: false })
   })
 
-  it("não expõe regularização por cartão durante o bloqueio", async () => {
+  it("assinatura suspensa vai para somente leitura e informa se é o master da cobrança", async () => {
     const output = await new AccountAccessDecisionUseCase({
       resolveProfileId: async () => "owner-1",
       resolveAccount: async () => ({
         billingOwnerId: "owner-1",
-        subscriptionStatus: "past_due",
+        subscriptionStatus: "suspended",
         hasPermanentSubscription: false,
         isBanned: false,
       }),
     }).execute({ profileId: "owner-1" })
 
-    expect(output.result).toEqual({ state: "restricted", reason: "past_due", isBillingOwner: true })
+    expect(output.result).toEqual({ state: "read_only", reason: "suspended", isBillingOwner: true })
   })
 
   it("prioriza banimento mesmo para assinatura permanente", async () => {

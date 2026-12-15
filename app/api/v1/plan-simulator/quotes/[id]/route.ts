@@ -4,7 +4,11 @@ import { Output } from "@/lib/output"
 import { PlanQuoteUseCase, PLAN_QUOTE_MESSAGES } from "@/app/api/useCases/planSimulator/PlanQuoteUseCase"
 import { requirePlanSimulatorScope } from "../../guard"
 
-const patchSchema = z.object({ nome: z.string().min(1).max(200).optional(), state: z.unknown().optional() })
+const patchSchema = z.object({
+  nome: z.string().min(1).max(200).optional(),
+  state: z.unknown().optional(),
+  leadId: z.string().uuid().nullable().optional(),
+})
 
 function statusFor(output: Output): number {
   if (output.isValid) return 200

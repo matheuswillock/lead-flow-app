@@ -26,6 +26,8 @@ interface PublicAdhesionContextValue {
   isLoading: boolean
   isSubmitting: boolean
   error: string | null
+  isUpdatingExtras: boolean
+  updateExtras: (extras: { extraUsers: number; extraTeams: number }) => Promise<void>
   submitCheckout: (input: PublicAdhesionCheckoutInput) => Promise<void>
   refreshPaymentStatus: (options?: { sync?: boolean }) => Promise<void>
 }
@@ -44,6 +46,7 @@ export function PublicAdhesionProvider({
   const [payment, setPayment] = useState<PublicAdhesionPayment | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isUpdatingExtras, setIsUpdatingExtras] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlightKey = useRef<string | null>(null)
   const paymentRefreshInFlightKey = useRef<string | null>(null)
@@ -69,34 +72,46 @@ export function PublicAdhesionProvider({
     }
   }, [service, token])
 
+  const updateExtras = useCallback(
+    async (extras: { extraUsers: number; extraTeams: number }) => {
+      if (isUpdatingExtras) return
+      setIsUpdatingExtras(true)
+      try {
+        setDetails(await service.updateExtras(token, extras))
+      } catch (err) {
+        console.error("[PublicAdhesionContext][updateExtras]", err)
+        throw new Error(toUserToastMessage(err))
+      } finally {
+        setIsUpdatingExtras(false)
+      }
+    },
+    [isUpdatingExtras, service, token]
+  )
+
   const submitCheckout = useCallback(
     async (input: PublicAdhesionCheckoutInput) => {
       if (isSubmitting) return
       setIsSubmitting(true)
       try {
-        // PIX e cartão do Abacate têm endpoints próprios; o resto segue o checkout padrão (Asaas).
+        // PIX e cartão são cobrados pelo provider ativo, cada um no seu endpoint.
         const payer = {
           fullName: input.fullName,
           email: input.email,
           phone: input.phone,
           cpfCnpj: input.cpfCnpj,
         }
-        const useProviderPix =
-          details?.pixProvider === "ABACATE_PAY" && input.billingType === "PIX"
-        const useAbacateCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
-        const response = useAbacateCard
+        const payByCard = input.billingType === "CREDIT_CARD" && Boolean(input.cardToken)
+        const response = payByCard
           ? await service.createCardPayment(token, {
               cardToken: input.cardToken!,
               installments: input.installments ?? 1,
               payer,
               idempotencyKey: `adhesion-card:${crypto.randomUUID()}`,
             })
-          : useProviderPix
-            ? await service.createPixCheckout(token, {
-                ...payer,
-                idempotencyKey: `adhesion-pix:${crypto.randomUUID()}`,
-              })
-            : await service.createCheckout(token, input)
+          : await service.createPixCheckout(token, {
+              ...payer,
+              idempotencyKey: `adhesion-pix:${crypto.randomUUID()}`,
+            })
         setPayment(response)
       } catch (err) {
         console.error("[PublicAdhesionContext][submitCheckout]", err)
@@ -105,7 +120,7 @@ export function PublicAdhesionProvider({
         setIsSubmitting(false)
       }
     },
-    [details?.pixProvider, isSubmitting, service, token]
+    [isSubmitting, service, token]
   )
 
   const refreshPaymentStatus = useCallback(
@@ -140,6 +155,8 @@ export function PublicAdhesionProvider({
         isLoading,
         isSubmitting,
         error,
+        isUpdatingExtras,
+        updateExtras,
         submitCheckout,
         refreshPaymentStatus,
       }}

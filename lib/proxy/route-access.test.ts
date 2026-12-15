@@ -10,6 +10,7 @@ import {
   requiresAuth,
   requiresManagerRole,
   requiresSessionPage,
+  resolveLegacyBillingGracePaymentPath,
 } from "@/lib/proxy/route-access"
 
 const USER_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -23,10 +24,30 @@ describe("requiresSessionPage", () => {
     expect(isPublicPageRoute("/oauth/mcp/consent")).toBe(false)
   })
 
+  it("exige sessão no checkout de regularização e no checkout de add-on", () => {
+    expect(requiresSessionPage(`/pagamento/${USER_A}`)).toBe(true)
+    expect(requiresSessionPage("/addon-checkout/pending-1")).toBe(true)
+    expect(isPublicPageRoute("/addon-checkout/pending-1")).toBe(false)
+  })
+
   it("não afeta rotas públicas nem o app autenticado", () => {
-    expect(requiresSessionPage("/prime")).toBe(false)
+    expect(requiresSessionPage("/recursos")).toBe(false)
     expect(requiresSessionPage("/adquirir/creditos/outra")).toBe(false)
     expect(requiresSessionPage(`/${USER_A}/crm`)).toBe(false)
+    expect(requiresSessionPage("/pagamentos")).toBe(false)
+  })
+})
+
+describe("resolveLegacyBillingGracePaymentPath", () => {
+  it("manda a rota antiga da regularização para a página própria do checkout", () => {
+    expect(resolveLegacyBillingGracePaymentPath(`/${USER_A}/billing-grace-payment`)).toBe(`/pagamento/${USER_A}`)
+    expect(resolveLegacyBillingGracePaymentPath(`/${USER_A}/billing-grace-payment/`)).toBe(`/pagamento/${USER_A}`)
+  })
+
+  it("ignora outros caminhos e segmentos que não são UUID", () => {
+    expect(resolveLegacyBillingGracePaymentPath(`/${USER_A}/radar`)).toBeNull()
+    expect(resolveLegacyBillingGracePaymentPath("/nao-uuid/billing-grace-payment")).toBeNull()
+    expect(resolveLegacyBillingGracePaymentPath(`/pagamento/${USER_A}`)).toBeNull()
   })
 })
 
@@ -89,7 +110,13 @@ describe("isPublicPageRoute", () => {
   })
 
   it("allows public offer share paths", () => {
-    expect(isPublicPageRoute("/oferta/some-token")).toBe(true)
+    expect(isPublicPageRoute("/proposta/expirada")).toBe(true)
+  })
+
+  it("allows private commercial proposal links without a session", () => {
+    expect(isPublicPageRoute("/proposta/some-token")).toBe(true)
+    expect(requiresAuth("/proposta/some-token")).toBe(false)
+    expect(isPublicPageRoute("/proposta")).toBe(false)
   })
 
   it("allows public document request paths", () => {
@@ -122,6 +149,10 @@ describe("requiresManagerRole", () => {
 
   it("requires manager for legacy integrations route", () => {
     expect(requiresManagerRole("/integrations")).toBe(true)
+  })
+
+  it("comissões são só do gestor", () => {
+    expect(requiresManagerRole(`/${USER_A}/comissoes`)).toBe(true)
   })
 
 

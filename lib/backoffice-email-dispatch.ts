@@ -87,7 +87,46 @@ export function getBackofficeEmailCategoryLabel(category: string): string {
       return "Convite de operador"
     case "meeting_invite":
       return "Convite de reunião"
+    case "subscription_notification":
+      return "Assinatura e plano"
+    case "delinquency_reminder":
+      return "Cobrança / inadimplência"
+    case "adhesion_notification":
+      return "Adesão"
+    case "account_deletion":
+      return "Exclusão de conta"
+    case "lead_notification":
+      return "Notificação de lead"
+    case "campaign":
+      return "Campanha Backoffice"
     default:
       return "Outro"
+  }
+}
+
+export function getBackofficeEmailEventTypeLabel(type: string): string {
+  switch (type) {
+    case "sent":
+      return "Disparado"
+    case "delivered":
+      return "Entregue"
+    case "opened":
+      return "Aberto"
+    case "clicked":
+      return "Clicado"
+    case "bounced":
+      return "Recusado (bounce)"
+    case "complained":
+      return "Marcado como spam"
+    case "delivery_delayed":
+      return "Entrega atrasada"
+    case "unsubscribed":
+      return "Descadastrado"
+    case "suppressed":
+      return "Suprimido"
+    case "failed":
+      return "Falhou"
+    default:
+      return type
   }
 }

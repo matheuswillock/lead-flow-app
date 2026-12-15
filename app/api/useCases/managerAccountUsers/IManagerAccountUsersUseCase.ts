@@ -57,6 +57,7 @@ export type AccountUserFunction = "SDR" | "CLOSER";
 export interface CreateAccountUserInput {
   name: string;
   email: string;
+  phone: string;
   role: AccountUserRole;
   functions?: AccountUserFunction[];
   billingType?: "PIX" | "CREDIT_CARD";
@@ -65,6 +66,7 @@ export interface CreateAccountUserInput {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
 }
 
 export interface UpdateAccountUserInput {
@@ -77,6 +79,7 @@ export interface UpdateAccountUserInput {
   canManageAccountTeams?: boolean;
   canTransferAccountLeads?: boolean;
   canViewAllTeams?: boolean;
+  canManageTeamWhatsApp?: boolean;
 }
 
 export interface AssociateAccountUserInput {

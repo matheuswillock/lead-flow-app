@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addOnCheckoutUseCase } from "@/app/api/useCases/addOnCheckout/AddOnCheckoutUseCase";
 import { failedOutputStatus } from "@/lib/payment-methods/route-guard";
+import { requireAddOnCheckoutAccess } from "../../requireAddOnCheckoutAccess";
 
 export async function PATCH(
   request: NextRequest,
@@ -8,6 +9,10 @@ export async function PATCH(
 ) {
   try {
     const { pendingActionId } = await params;
+
+    const denied = await requireAddOnCheckoutAccess(request, pendingActionId);
+    if (denied) return denied;
+
     const body = await request.json().catch(() => ({}));
 
     const result = await addOnCheckoutUseCase.updateBillingType(

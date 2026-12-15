@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test"
 import { BillingGracePaymentUseCase } from "./BillingGracePaymentUseCase"
+import { PROCESSING_ERROR_MESSAGE } from "@/lib/errors/processing-error"
 
 describe("BillingGracePaymentUseCase", () => {
   it("devolve a quote calculada pelo service", async () => {
@@ -77,5 +78,27 @@ describe("BillingGracePaymentUseCase", () => {
     })
     expect(output.isValid).toBe(false)
     expect(service.createCardPayment).not.toHaveBeenCalled()
+  })
+
+  it("não expõe o erro técnico do servidor ao cliente: devolve a mensagem genérica", async () => {
+    const service = {
+      getQuote: mock(async () => ({} as never)),
+      createPixPayment: mock(async () => {
+        throw new Error("Inconsistent column data: Error creating UUID, invalid character found at 2")
+      }),
+      createCardPayment: mock(async () => ({} as never)),
+      getPayment: mock(async () => ({} as never)),
+    }
+
+    const output = await new BillingGracePaymentUseCase(service).createPixPayment({
+      supabaseId: "supabase-1",
+      idempotencyKey: "key-1",
+      cycle: "monthly",
+      termsAcceptedAt: "2026-11-23T12:00:00.000Z",
+      termsVersion: "2026-08-27",
+    })
+
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages).toEqual([PROCESSING_ERROR_MESSAGE])
   })
 })

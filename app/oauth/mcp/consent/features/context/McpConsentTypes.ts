@@ -9,7 +9,8 @@ export type McpScopeId =
   | "meetings:read"
   | "meetings:write"
   | "attachments:read"
-  | "attachments:write";
+  | "attachments:write"
+  | "simulator:read";
 
 export type McpPermissionCategory = "write" | "read";
 
@@ -17,7 +18,7 @@ export type McpConsentPanelView = "overview" | "configure";
 
 export interface McpScopeDefinition {
   id: McpScopeId;
-  resource: "teams" | "leads" | "tasks" | "meetings" | "attachments";
+  resource: "teams" | "leads" | "tasks" | "meetings" | "attachments" | "simulator";
   category: McpPermissionCategory;
   title: string;
   description: string;
@@ -34,6 +35,7 @@ export interface McpOAuthRequestContext {
   state: string | null;
   codeChallenge: string | null;
   codeChallengeMethod: string | null;
+  resource: string | null;
   requestedScopes: McpScopeId[];
   isPreviewMode: boolean;
 }

@@ -5,12 +5,10 @@ import { Info, Loader2, Lock } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
-import {
-  AbacateCardField,
-  type AbacateCardFieldHandle,
-} from "@/app/adesao/[token]/features/components/AbacateCardField"
+import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
+import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization"
 import { toCents } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook"
+import { useCardCheckout } from "@/components/payments/useCardCheckout"
 import { PublicAdhesionProvider } from "@/app/adesao/[token]/features/context/PublicAdhesionContext"
 import { buildAdhesionCheckoutInput } from "@/app/adesao/[token]/features/utils/adhesionCheckoutInput"
 import type { PublicAdhesionCheckoutInput } from "@/app/adesao/[token]/features/context/PublicAdhesionTypes"
@@ -46,6 +44,12 @@ import { CheckoutPaymentMethod } from "@/components/checkout/CheckoutPaymentMeth
 import { CheckoutSuccess } from "@/components/checkout/CheckoutSuccess"
 import { pixSavingsAmount } from "@/components/checkout/checkoutPaymentMath"
 import { computeOrderAmounts, formatBRL } from "../utils/selfCheckoutForm"
+import {
+  isPayBlockedByTerms,
+  isTermsAcceptanceRequired,
+  MOBILE_TERMS_HINT,
+  termsHintFor,
+} from "../utils/selfCheckoutTermsGate"
 import { formatDocumentInput } from "@/lib/masks"
 
 type PhaseId = "plan" | "data" | "card"
@@ -122,6 +126,8 @@ const FIELD_ELEMENT_ID: Record<SelfCheckoutFieldName, string> = {
   termsAccepted: "self-checkout-terms",
 }
 
+const TERMS_HINT_ID = "self-checkout-terms-hint"
+
 function focusElement(id: string) {
   const element = document.getElementById(id)
   if (!element) return
@@ -167,6 +173,7 @@ function PhaseHeading({ id, title, description }: { id: string; title: string; d
 /** Cartão pelo Abacate Pay: formulário seguro (iframe) e escolha de parcelas. */
 function CardPaymentSection({
   cardFieldRef,
+  provider,
   publicKey,
   total,
   maxInstallments,
@@ -175,7 +182,8 @@ function CardPaymentSection({
   disabled,
   onInstallmentsChange,
 }: {
-  cardFieldRef: RefObject<AbacateCardFieldHandle | null>
+  cardFieldRef: RefObject<CardTokenizerHandle | null>
+  provider: string
   publicKey: string
   total: number
   maxInstallments: number
@@ -191,7 +199,7 @@ function CardPaymentSection({
         title="Dados do cartão"
         description="Crédito Visa ou Mastercard. O banco pode pedir uma confirmação no app."
       />
-      <AbacateCardField ref={cardFieldRef} publicKey={publicKey} amountInCents={toCents(total)} />
+      <CardTokenizationField provider={provider} ref={cardFieldRef} publicKey={publicKey} amountInCents={toCents(total)} />
       {error ? (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
@@ -320,7 +328,7 @@ export function SelfCheckoutFormContainer() {
   } = useSelfCheckout()
 
   const isCard = values.billingType === "CREDIT_CARD"
-  // Cartão do Abacate Pay: os dados ficam no iframe seguro; aqui só parcelas e o token gerado.
+  // Cartão: os dados ficam no formulário seguro do provedor; aqui só parcelas e o token gerado.
   const {
     cardFieldRef,
     installmentsChoice,
@@ -330,7 +338,7 @@ export function SelfCheckoutFormContainer() {
     cardError,
     isTokenizing,
     tokenizeCard: tokenizeWithPayer,
-  } = useAbacateCard()
+  } = useCardCheckout(options?.cardCheckout?.provider ?? null)
   const [isPaid, setIsPaid] = useState(false)
   const handlePaid = useCallback(() => setIsPaid(true), [])
   // Cartão recusado: o cliente volta ao formulário para corrigir o pagamento, no mesmo pedido.
@@ -380,11 +388,12 @@ export function SelfCheckoutFormContainer() {
   const phaseIds: PhaseId[] = hasCardPhase ? ["plan", "data", "card"] : ["plan", "data"]
   const phases = phaseIds.map((id) => ({ label: PHASE_LABEL[id], fields: PHASE_FIELDS[id] }))
   const cycles = options.cycles
-  const cardPublicKey = options.cardCheckout?.publicKey ?? null
+  const cardCheckout = options.cardCheckout ?? null
   const activePhaseIndex = clampPhaseIndex(phaseIndex, phaseIds.length)
   const activePhaseId = phaseIds[activePhaseIndex]
   const isLastPhase = activePhaseIndex === phaseIds.length - 1
   const isLocked = isBusy || Boolean(orderToken)
+  const payBlockedByTerms = isPayBlockedByTerms({ termsAccepted: values.termsAccepted, hasOrder: Boolean(orderToken) })
 
   function retryPayment() {
     setIsEditingPayment(false)
@@ -507,7 +516,8 @@ export function SelfCheckoutFormContainer() {
     return (
       <CardPaymentSection
         cardFieldRef={cardFieldRef}
-        publicKey={cardPublicKey ?? ""}
+        provider={cardCheckout?.provider ?? ""}
+        publicKey={cardCheckout?.publicKey ?? ""}
         total={cardTotal}
         maxInstallments={maxInstallments}
         installments={installments}
@@ -562,12 +572,15 @@ export function SelfCheckoutFormContainer() {
           <CheckoutOrderSummary
             footer={
               <>
-                <SelfCheckoutTermsAcceptance
-                  checked={values.termsAccepted}
-                  error={fieldErrors.termsAccepted}
-                  disabled={isBusy}
-                  onChange={setTermsAccepted}
-                />
+                {/* Com o pedido criado o aceite já foi enviado (o servidor o exige): o retry não pede de novo. */}
+                {isTermsAcceptanceRequired({ hasOrder: Boolean(orderToken) }) ? (
+                  <SelfCheckoutTermsAcceptance
+                    checked={values.termsAccepted}
+                    error={fieldErrors.termsAccepted}
+                    disabled={isBusy}
+                    onChange={setTermsAccepted}
+                  />
+                ) : null}
 
                 <SelfCheckoutHoneypot value={values.website} onChange={(next) => setFieldValue("website", next)} />
 
@@ -575,7 +588,19 @@ export function SelfCheckoutFormContainer() {
 
                 <div className="flex flex-col gap-3">
                   {/* No celular o botão fica na barra fixa do rodapé, junto com o total. */}
-                  <Button type="submit" size="lg" className="w-full max-lg:hidden" disabled={isBusy} aria-busy={isBusy}>
+                  {payBlockedByTerms ? (
+                    <p id={TERMS_HINT_ID} className="text-center text-sm text-muted-foreground max-lg:hidden">
+                      {termsHintFor(isCard)}
+                    </p>
+                  ) : null}
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full max-lg:hidden"
+                    disabled={isBusy || payBlockedByTerms}
+                    aria-busy={isBusy}
+                    aria-describedby={payBlockedByTerms ? TERMS_HINT_ID : undefined}
+                  >
                     {isBusy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : null}
                     {submitText}
                   </Button>
@@ -637,8 +662,14 @@ export function SelfCheckoutFormContainer() {
             caption={payCaption(isCard, installments)}
             label={isLastPhase ? submitText : "Continuar"}
             isBusy={isBusy}
-            disabled={isBusy}
+            // "Continuar" só avança de fase, então só a última fase (a que paga) espera o aceite.
+            disabled={isBusy || (isLastPhase && payBlockedByTerms)}
             onContinue={isLastPhase ? undefined : goNext}
+            hint={
+              isLastPhase && payBlockedByTerms
+                ? { label: MOBILE_TERMS_HINT, onAction: () => focusElement(FIELD_ELEMENT_ID.termsAccepted) }
+                : undefined
+            }
           />
         )}
       </form>

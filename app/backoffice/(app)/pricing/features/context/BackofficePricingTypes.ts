@@ -42,6 +42,7 @@ export interface BackofficeProductItem {
   priceLifetime: number | null
   isDefault: boolean
   isActive: boolean
+  backofficeOnly: boolean
   createdAt: string
   updatedAt: string
   paymentRules: BackofficeProductPaymentRuleItem[]
@@ -82,6 +83,7 @@ export interface BackofficeProductFormData {
   priceLifetime: string
   isDefault: boolean
   isActive: boolean
+  backofficeOnly: boolean
   /** Ciclos opt-in incluídos nesta precificação (RECURRING). */
   activeCycles: BackofficeAdhesionBillingCycleKey[]
   paymentRules: {
@@ -115,6 +117,7 @@ export const EMPTY_PRODUCT_FORM: BackofficeProductFormData = {
   priceLifetime: "",
   isDefault: false,
   isActive: true,
+  backofficeOnly: false,
   activeCycles: [],
   paymentRules: {
     monthly: { ...EMPTY_RULE_ENTRY, maxInstallments: "1" },

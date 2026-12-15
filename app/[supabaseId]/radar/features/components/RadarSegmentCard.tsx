@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import type { RadarExportFormat } from "@/lib/radar/exportRadarProfiles"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type RadarSegmentCardProps = {
   name: string
@@ -58,11 +59,13 @@ export function RadarSegmentCard({
         </div>
         {!isSystem ? (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" disabled={mutationLock}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
+            <ReadOnlyActionGuard>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-8" disabled={mutationLock}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+            </ReadOnlyActionGuard>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onEdit}>
                 <Pencil data-icon="inline-start" />
@@ -105,15 +108,17 @@ export function RadarSegmentCard({
           </DropdownMenu>
         ) : null}
         {onCreateContactList ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={mutationLock || count === 0}
-            onClick={onCreateContactList}
-          >
-            <ListPlus data-icon="inline-start" />
-            Criar lista de contatos
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={mutationLock || count === 0}
+              onClick={onCreateContactList}
+            >
+              <ListPlus data-icon="inline-start" />
+              Criar lista de contatos
+            </Button>
+          </ReadOnlyActionGuard>
         ) : null}
       </div>
     </div>

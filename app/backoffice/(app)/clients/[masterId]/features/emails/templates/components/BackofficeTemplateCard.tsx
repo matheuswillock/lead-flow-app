@@ -14,20 +14,20 @@ function getBannerGradientIndex(id: string): number {
 function StatusBadge({ template }: { template: StudioEmailTemplate }) {
   if (template.status === "published") {
     return (
-      <Badge variant="outline" className="h-5 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-[10px] text-semantic-success">
+      <Badge variant="outline" className="h-5 border-semantic-success/30 bg-semantic-success/10 px-1.5 text-semantic-success">
         Publicado
       </Badge>
     )
   }
   if (template.approvalStatus === "pending_approval") {
     return (
-      <Badge variant="outline" className="h-5 border-warning/30 bg-warning/10 px-1.5 text-[10px] text-warning">
+      <Badge variant="outline" className="h-5 border-warning/30 bg-warning/10 px-1.5 text-warning">
         Aguardando
       </Badge>
     )
   }
   return (
-    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+    <Badge variant="secondary" className="h-5 px-1.5">
       Rascunho
     </Badge>
   )

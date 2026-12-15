@@ -6,6 +6,7 @@ import type {
 } from "@/app/api/infra/data/repositories/paymentProviderSession/IPaymentProviderSessionRepository"
 import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import type { PaymentMethod } from "@/lib/payment-provider/types"
+import { paymentMethodFromFingerprint } from "@/lib/payment-provider/attempt-method"
 import { PaymentProviderReconciliationService } from "./PaymentProviderReconciliationService"
 import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository"
 import { createPaymentOwnerSettlement } from "./paymentOwnerSettlementComposition"
@@ -196,7 +197,24 @@ export class PaymentProviderMaintenanceService {
           externalId: attempt.externalId,
           paidAt: this.now(),
         })
-        if (activated) purchasesActivated += 1
+        if (activated) {
+          purchasesActivated += 1
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          )
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "platform_purchase",
+            saleId: purchase.id,
+            paymentId: attempt.externalId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: purchase.description || purchase.productSlug || purchase.purchaseType,
+            amountCents: purchase.amount ? Math.round(Number(purchase.amount) * 100) : null,
+            paymentMethod: "PIX",
+            provider: attempt.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+            confirmedAt: this.now(),
+          })
+        }
       } catch (error) {
         purchaseActivationFailures += 1
         console.error("[PaymentProviderMaintenanceService][activation] Error", {
@@ -297,13 +315,4 @@ function paymentMethodFromBillingType(billingType: string | null): PaymentMethod
   if (billingType === "PIX") return "PIX"
   if (billingType === "CREDIT_CARD") return "CARD"
   return null
-}
-
-function paymentMethodFromFingerprint(fingerprint: string): PaymentMethod | null {
-  try {
-    const parsed = JSON.parse(fingerprint) as { method?: unknown }
-    return parsed.method === "CARD" || parsed.method === "PIX" ? parsed.method : null
-  } catch {
-    return null
-  }
 }

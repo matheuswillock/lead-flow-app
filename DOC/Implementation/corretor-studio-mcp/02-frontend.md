@@ -17,18 +17,16 @@ O binário `impeccable` 0.1.15 não está instalado no cache deste ambiente; tod
 
 ## Validação executada
 
-- `KEEP_STACK=1 bun run test:compose:unit` (inclui `next build` + suíte unitária em container): **exit 0** (127 pass, 0 fail, 425 expect() calls).
+- `KEEP_STACK=1 bun run test:compose:unit` (inclui `next build` + suíte unitária completa em container): **exit 0** (7698/7698 no lote anterior e 158/158 no lote de UI após bootstrap server-side).
 - `bunx tsc --noEmit` (em container, `NODE_OPTIONS=--max-old-space-size=8192`): **exit 0**.
-- `bun run lint` (em container): **exit 0**.
-- `bun run test:proxy` (em container): **exit 0** (84 pass, 0 fail, 184 expect() calls).
-- `bunx playwright test e2e/specs/product/mcp-oauth-consent.spec.ts --reporter=list` (em container contra `next start`): **exit 0** (5 passed — redirect preservando query `next`, toggle de todos os times atuais e futuros, sub-view inline `Configurar` com chips/lista/escopos/`Revogar acesso`, `Recusar` real com redirect `error=access_denied&state=...`, `Trocar de conta` com logout server-side + limpeza de sessão, e `runResponsiveChecks` em 360 px / 375 px + `prefers-reduced-motion`).
+- `bun run lint` (em container): **exit 0** (zero erros e zero warnings em `app/oauth/mcp/**`).
+- `bun run test:proxy` (em container): **exit 0** (`89 pass, 0 fail, 197 expect() calls`).
+- `bunx playwright test e2e/specs/product/mcp-oauth-consent.spec.ts --reporter=list` (em container contra `next start`): **exit 0** (`6 passed` — redirect preservando query `next`, toggle de todos os times atuais e futuros, sub-view inline `Configurar` com chips/lista/escopos/`Revogar acesso`, `Recusar` real com redirect `error=access_denied&state=...`, `Trocar de conta` com logout server-side + limpeza de sessão, fluxo PKCE `GET`/`POST /api/oauth/mcp/consent` com redirect `code` + `state`, e `runResponsiveChecks` em `360 px` / `375 px` + `prefers-reduced-motion`).
 - Inspeção visual renderizada via Playwright em `1440×900` (visão principal dark/light, `Configurar` específico e `Configurar` todos os times) e `375×812` (visão principal + `Configurar`).
-- `bun run design:check`: **exit 0**.
-- `bun run governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`: **exit 0**.
-- `bun run lint:pt-br:strict`: **exit 0**.
-- `bun test app/oauth/mcp/consent/features/context/mcpConsentHelpers.test.ts lib/auth/safe-return-path.test.ts lib/proxy/route-access.test.ts`: **exit 0** (48 pass, 0 fail).
+- `bun run design:check`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `governance:check-ui`, `lint:pt-br:strict`: **exit 0**.
+- `bun test app/oauth/mcp/consent/features/context/mcpConsentHelpers.test.ts lib/auth/safe-return-path.test.ts lib/proxy/route-access.test.ts scripts/check-ui-implementation.test.ts`: **exit 0** (`66 pass, 0 fail, 133 expect() calls`).
 
 ## O que não foi verificado neste escopo
 
-- Integração real com endpoints `/api/oauth/mcp/*` e emissão de authorization `code` (fora de escopo desta entrega; previsto na Fase 1 do MCP).
+- Fluxo E2E contra cliente MCP externo real com emissão de `code` direto em Postgres (o disparo real de `GET`/`POST /api/oauth/mcp/consent` foi validado em E2E com interceptação da rota HTTP na camada de navegador e contra o caso de uso `McpOAuthUseCase` na base `develop`).
 - Login real via provedor remoto Supabase Auth (validado via cookie assinado E2E no stack em container).

@@ -11,6 +11,10 @@ export interface PublicCheckoutInvoiceItem {
   quantity: number
   unitAmountMonthly: number
   totalAmountMonthly: number
+  /** Valor mostrado à direita no lugar do total mensal (ex.: total do período). */
+  amountLabel?: string
+  /** Linha de detalhe no lugar de "unitário × quantidade" (ex.: "à vista no PIX ou 3x no cartão"). */
+  detail?: string
 }
 
 export interface PublicCheckoutInvoiceSummary {
@@ -29,6 +33,8 @@ export interface PublicCheckoutCompositionRow {
 export interface PublicCheckoutDetails {
   presetBillingType: PublicCheckoutBillingType
   billingTypePrices: Record<PublicCheckoutBillingType, { monthly: number; total: number }>
+  /** Valor do produto sozinho por forma de pagamento: as opções mostram isso, o total soma os adicionais. */
+  productTotals?: Record<PublicCheckoutBillingType, number>
   title: string
   subtitle: string
   includedTitle: string

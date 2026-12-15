@@ -111,7 +111,7 @@ test.describe("app/[supabaseId]/integrations/webhooks/inbound", () => {
     // Suprime o modal "Novidades" (não relacionado a esta SPEC) para não
     // cobrir os elementos que os testes verificam.
     await context.addInitScript((supabaseId: string) => {
-      window.localStorage.setItem(`whats-new:seen:v1:${supabaseId}`, "true");
+      window.localStorage.setItem(`whats-new:seen:v2:${supabaseId}`, "true");
     }, E2E_MASTER_SUPABASE_ID);
     await seedInboundWebhook();
   });

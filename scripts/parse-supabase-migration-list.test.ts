@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import {
+  isSupabaseMigrationHistorySynced,
   parseSupabaseMigrationList,
   stripMigrationCell,
 } from "./parse-supabase-migration-list"
@@ -103,5 +104,28 @@ describe("parseSupabaseMigrationList", () => {
       tabela(pendente("20260824010431"), soNoRemoto("20260824011707")),
     )
     expect(verdict.ok).toBe(false)
+  })
+})
+
+describe("isSupabaseMigrationHistorySynced", () => {
+  it("retorna true quando todas as migrations estão aplicadas mesmo com avisos no stderr e crases", () => {
+    const cliOutput = [
+      "Skipping migration 20261015144450_billing-access-graces-rls.test.ts... (file name must match pattern \"<timestamp>_name.sql\")",
+      tabela(aplicada("20260524185819"), aplicada("20261130141515")),
+    ].join("\n")
+
+    expect(isSupabaseMigrationHistorySynced(cliOutput)).toBe(true)
+  })
+
+  it("retorna false quando há migration pendente ou inconsistência", () => {
+    expect(
+      isSupabaseMigrationHistorySynced(
+        tabela(aplicada("20260524185819"), pendente("20261130141515")),
+      ),
+    ).toBe(false)
+
+    expect(
+      isSupabaseMigrationHistorySynced(tabela(soNoRemoto("20261130141515"))),
+    ).toBe(false)
   })
 })

@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { useTemplateEditorContext } from "../context/TemplateEditorContext";
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime";
 import { EmailEditorStudio, type EmailEditorStudioRef } from "../components/EmailEditorStudio";

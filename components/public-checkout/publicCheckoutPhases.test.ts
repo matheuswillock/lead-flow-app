@@ -2,7 +2,12 @@ import { describe, expect, it } from "bun:test"
 
 import { errorsForPhase, phaseIndexForField } from "@/components/checkout/checkoutPhases"
 import type { PublicCheckoutPayerPrefill } from "./publicCheckoutTypes"
-import { PUBLIC_CHECKOUT_PHASES, firstPaymentField, validatePaymentForm } from "./publicCheckoutPhases"
+import {
+  PUBLIC_CHECKOUT_PHASES,
+  firstPaymentField,
+  publicCheckoutPhases,
+  validatePaymentForm,
+} from "./publicCheckoutPhases"
 
 const valid: PublicCheckoutPayerPrefill = {
   fullName: "Maria Souza",
@@ -57,5 +62,18 @@ describe("roteamento de erros pelas fases do checkout", () => {
 
   it("não há campo com erro quando o formulário está válido", () => {
     expect(firstPaymentField({})).toBeNull()
+  })
+})
+
+describe("fases do checkout por forma de pagamento", () => {
+  it("PIX tem 2 etapas e cartão tem 3, com os dados do pagador antes do cartão", () => {
+    expect(publicCheckoutPhases(false).map((phase) => phase.label)).toEqual(["Plano", "Seus dados"])
+    expect(publicCheckoutPhases(true).map((phase) => phase.label)).toEqual(["Plano", "Seus dados", "Pagamento"])
+  })
+
+  it("no cartão o erro de campo do pagador leva à etapa Seus dados, e a etapa Pagamento não valida campos", () => {
+    const phases = publicCheckoutPhases(true)
+    expect(phaseIndexForField(phases, "cpfCnpj")).toBe(1)
+    expect(phases[2].fields).toEqual([])
   })
 })

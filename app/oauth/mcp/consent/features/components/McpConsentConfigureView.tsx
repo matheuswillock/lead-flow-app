@@ -141,7 +141,7 @@ export function McpConsentConfigureView({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+                        "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
                         getTeamToneClass(team.id),
                       )}
                     >

@@ -85,7 +85,7 @@ export function TemplateHistoryPanel({
                 <span className="text-xs font-semibold">Versão {version.versionNumber}.0</span>
                 <Badge variant="outline">{version.name}</Badge>
               </div>
-              <div className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+              <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                 <p>
                   Publicado em:{" "}
                   {version.publishedAt ? formatHistoryDate(version.publishedAt) : "—"}
@@ -121,11 +121,11 @@ export function TemplateHistoryPanel({
                   <span className="text-xs font-semibold">
                     {HISTORY_LABELS[item.eventType] ?? item.eventType}
                   </span>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {formatHistoryDate(item.createdAt)}
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">Por {displayName(item.actor)}</p>
+                <p className="text-xs text-muted-foreground">Por {displayName(item.actor)}</p>
               </div>
             ))}
           </div>

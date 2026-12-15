@@ -4,8 +4,20 @@ import { injectE2eAuthCookie } from "../../fixtures/auth"
 import { disconnectPrisma, getPrisma } from "../../support/db"
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
 import { runResponsiveChecks } from "../../support/responsive"
+import { GRACE_ROLLOUT_UNTIL } from "../../../lib/billing/grace-rollout"
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+// Virada da carência (D30): até o fim do dia 09/12/2026 em Brasília toda conta vencida está em
+// carência (acesso completo), então "vencido há N dias" não vira somente leitura. Estes testes
+// voltam a rodar sozinhos depois da janela; a regra da virada tem testes de unidade.
+const ROLLOUT_ACTIVE = Date.now() < GRACE_ROLLOUT_UNTIL.getTime()
+const ROLLOUT_SKIP_REASON = "Virada da carência (D30): sem somente leitura por atraso antes de 10/12/2026"
+
+function fakeVerifiedPhone(supabaseId: string) {
+  const suffix = supabaseId.replace(/\D/g, "").slice(-7).padStart(7, "0")
+  return `+1555${suffix}`
+}
 
 async function createPastDueMaster(dueDaysAgo: number) {
   const prisma = getPrisma()
@@ -23,6 +35,8 @@ async function createPastDueMaster(dueDaysAgo: number) {
       fullName: "E2E Account Access Calendar",
       isMaster: true,
       subscriptionStatus: "past_due",
+      phone: fakeVerifiedPhone(supabaseId),
+      whatsappPhoneVerifiedAt: new Date(),
     },
   })
   const team = await prisma.team.create({
@@ -60,7 +74,11 @@ test.describe.serial("gate de acesso da conta", () => {
         supabaseId: isolatedSupabaseId,
         fullName: "E2E Account Access",
         isMaster: true,
-        subscriptionStatus: "past_due",
+        // Acesso pausado só existe para assinatura cancelada (ou conta banida): atraso, Member PRO
+        // perdido e assinatura suspensa viram carência/somente leitura, nunca pausa.
+        subscriptionStatus: "canceled",
+        phone: fakeVerifiedPhone(isolatedSupabaseId),
+        whatsappPhoneVerifiedAt: new Date(),
       },
     })
     isolatedProfileId = profile.id
@@ -73,7 +91,7 @@ test.describe.serial("gate de acesso da conta", () => {
     })
     await prisma.profile.update({ where: { id: profile.id }, data: { activeTeamId: team.id } })
     await prisma.profileSubscription.create({
-      data: { profileId: profile.id, subscriptionStatus: "past_due" },
+      data: { profileId: profile.id, subscriptionStatus: "canceled" },
     })
 
     const allowedMaster = await prisma.profile.create({
@@ -143,6 +161,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("vencido há 10 dias: somente leitura em tudo que já tinha contratado (CRM); o que não tinha segue de fora", async ({ baseURL, context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(240_000)
     await injectE2eAuthCookie(context, { supabaseId: readOnlyAccount.supabaseId, email: readOnlyAccount.email })
     // O app abre a barra lateral pelo cookie; num navegador novo ela começa recolhida.
@@ -165,7 +184,7 @@ test.describe.serial("gate de acesso da conta", () => {
     await expect(page.getByTestId("read-only-banner")).toBeVisible()
     await expect(page.getByRole("link", { name: "Regularizar pagamento" })).toHaveAttribute(
       "href",
-      `/${readOnlyAccount.supabaseId}/billing-grace-payment`
+      `/pagamento/${readOnlyAccount.supabaseId}`
     )
 
     // Dashboard faz parte do produto CRM contratado: continua acessível em leitura.
@@ -179,6 +198,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("somente leitura: CRM e Carteira sem ações de escrita e o lead abre só para ler", async ({ baseURL, context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(360_000)
     const prisma = getPrisma()
     // Sem nenhuma liberação manual: em somente leitura a própria regra de cobrança abre CRM e Carteira.
@@ -198,7 +218,10 @@ test.describe.serial("gate de acesso da conta", () => {
 
       await page.goto(`/${readOnlyAccount.supabaseId}/crm`, { waitUntil: "domcontentloaded" })
       await expect(page.getByText(leadName).first()).toBeVisible({ timeout: 90_000 })
-      await expect(page.getByRole("button", { name: "Adicionar novo lead" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "Adicionar novo lead" })).toBeDisabled()
+      await expect(page.getByRole("button", { name: "Importar leads" })).toBeDisabled()
+      await page.getByTestId("read-only-action-guard").first().focus()
+      await expect(page.getByRole("tooltip")).toContainText("Conta em modo somente leitura")
       await expect(page.locator('[draggable="true"]').filter({ hasText: leadName })).toHaveCount(0)
 
       // Aviso compacto: no desktop o texto fica à mostra; no celular (375px) ficam só o título e o
@@ -247,8 +270,8 @@ test.describe.serial("gate de acesso da conta", () => {
 
       await page.goto(`/${readOnlyAccount.supabaseId}/carteira`, { waitUntil: "domcontentloaded" })
       await expect(page.getByRole("tab", { name: /Renovações/ })).toBeVisible({ timeout: 90_000 })
-      await expect(page.getByRole("button", { name: "Adicionar cliente" })).toHaveCount(0)
-      await expect(page.getByRole("button", { name: "Importar clientes" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "Adicionar cliente" })).toBeDisabled()
+      await expect(page.getByRole("button", { name: "Importar clientes" })).toBeDisabled()
 
       // Renovações em kanban: as colunas vazias não convidam a soltar cartões.
       // Espera a lista carregar (página hidratada) antes de clicar, senão o clique se perde.
@@ -257,12 +280,21 @@ test.describe.serial("gate de acesso da conta", () => {
       await page.getByRole("tab", { name: "Kanban" }).click()
       await expect(page.getByText("A renovar").first()).toBeVisible({ timeout: 30_000 })
       await expect(page.getByText("Soltar aqui")).toHaveCount(0)
+
+      // Agenda (parte do CRM contratado): abre para leitura, mas agendar reunião fica desabilitado
+      // com a mesma explicação das demais telas, em vez de falhar com erro ao clicar.
+      await page.goto(`/${readOnlyAccount.supabaseId}/calendar`, { waitUntil: "domcontentloaded" })
+      const scheduleMeetingButton = page.getByRole("button", { name: "Agendar Reunião" })
+      await expect(scheduleMeetingButton).toBeDisabled({ timeout: 90_000 })
+      await page.getByTestId("read-only-action-guard").first().focus()
+      await expect(page.getByRole("tooltip")).toContainText("Conta em modo somente leitura")
     } finally {
       await prisma.lead.deleteMany({ where: { id: { in: readOnlyLeadIds } } })
     }
   })
 
   test("vencido há 60 dias: sem corte fixo, continua em somente leitura (não vira acesso pausado)", async ({ context, page }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(90_000)
     await injectE2eAuthCookie(context, { supabaseId: overdueAccount.supabaseId, email: overdueAccount.email })
     await context.addInitScript(
@@ -279,6 +311,7 @@ test.describe.serial("gate de acesso da conta", () => {
   })
 
   test("a API recusa escrita de leads e carteira em somente leitura, mesmo muito vencida, e deixa ler", async ({ context }) => {
+    test.skip(ROLLOUT_ACTIVE, ROLLOUT_SKIP_REASON)
     test.setTimeout(90_000)
 
     for (const account of [readOnlyAccount, overdueAccount]) {
@@ -335,6 +368,7 @@ test.describe.serial("gate de acesso da conta", () => {
                 unlimitedUsers: false,
                 billedUsers: [],
                 accountUsers: [],
+                accountTeams: [{ id: "team-1", name: "Time Principal" }],
                 billedTeams: [],
                 extraUserPrice: 0,
                 extraTeamPrice: 0,
@@ -362,7 +396,7 @@ test.describe.serial("gate de acesso da conta", () => {
     await page.goto(await paymentLink.evaluate((link) => (link as HTMLAnchorElement).href), {
       waitUntil: "domcontentloaded",
     })
-    await expect(page).toHaveURL(new RegExp(`/${isolatedSupabaseId}/billing-grace-payment$`))
+    await expect(page).toHaveURL(new RegExp(`/pagamento/${isolatedSupabaseId}$`))
     await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("heading", { name: "Seu acesso está pausado" })).toHaveCount(0)
 
@@ -390,7 +424,7 @@ test.describe.serial("gate de acesso da conta", () => {
     // O master (quem paga) tem uma única ação: reativar pela renovação.
     const paymentLink = page.getByRole("link", { name: "Reativar assinatura" })
     await expect(paymentLink).toHaveCount(1)
-    await expect(paymentLink).toHaveAttribute("href", `/${isolatedSupabaseId}/billing-grace-payment`)
+    await expect(paymentLink).toHaveAttribute("href", `/pagamento/${isolatedSupabaseId}`)
     await expect(page.getByRole("link", { name: /Fale com o time de assinaturas/ })).toHaveCount(0)
     await expect(page.getByRole("link")).toHaveCount(1)
     await expect(page.locator("header")).toHaveCount(0)

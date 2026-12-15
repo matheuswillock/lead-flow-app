@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { BadgeCheck, CalendarClock, Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"

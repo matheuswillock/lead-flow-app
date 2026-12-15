@@ -23,6 +23,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
   const [customFieldDefinitions, setCustomFieldDefinitions] = useState<
     import("@/lib/leadCustomFields/types").LeadCustomFieldDefinitionDTO[]
   >([]);
+  const [quoteEnabled, setQuoteEnabled] = useState(false);
   const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus>("loading");
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [availableTimes, setAvailableTimes] = useState<string[]>([]);
@@ -73,6 +74,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
         setTimezone(bootstrapData.timezone);
         setHasTransferTargets(bootstrapData.hasTransferTargets);
         setCustomFieldDefinitions(bootstrapData.customFieldDefinitions);
+        setQuoteEnabled(bootstrapData.quoteEnabled);
         setBootstrapStatus("ready");
       } catch (error) {
         if (bootstrapInFlightKeyRef.current !== requestKey) {
@@ -86,6 +88,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
         setTimezone(DEFAULT_TZ);
         setHasTransferTargets(false);
         setCustomFieldDefinitions([]);
+        setQuoteEnabled(false);
         setBootstrapStatus("error");
         setBootstrapError(
           toUserToastMessage(error)
@@ -239,6 +242,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
     timezone,
     hasTransferTargets,
     customFieldDefinitions,
+    quoteEnabled,
     availableTimes,
     availabilityLoading,
     preScheduleOccupiedSlots,

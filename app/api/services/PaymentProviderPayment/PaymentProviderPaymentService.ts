@@ -119,7 +119,24 @@ export class PaymentProviderPaymentService implements IPaymentProviderPaymentSer
           externalId: attempt.externalId!,
           paidAt: this.now(),
         })
-        if (activated) purchaseStatus = "paid"
+        if (activated) {
+          purchaseStatus = "paid"
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          )
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "platform_purchase",
+            saleId: purchase.id,
+            paymentId: attempt.externalId!,
+            buyerName: input.customer.name,
+            buyerEmail: input.customer.email,
+            planName: purchase.description || purchase.productSlug || purchase.purchaseType,
+            amountCents: amountInCents,
+            paymentMethod: method === "CARD" ? "CREDIT_CARD" : "PIX",
+            provider: selected.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+            confirmedAt: this.now(),
+          })
+        }
       }
       return toStartedPayment(attempt, method, amountInCents, purchaseStatus, {
         ...(attempt.paymentInstructions ? { pix: attempt.paymentInstructions } : {}),
@@ -217,6 +234,21 @@ export class PaymentProviderPaymentService implements IPaymentProviderPaymentSer
         paidAt: this.now(),
       })
       purchaseStatus = "paid"
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      )
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "platform_purchase",
+        saleId: purchase.id,
+        paymentId: outcome.externalId,
+        buyerName: input.customer.name,
+        buyerEmail: input.customer.email,
+        planName: purchase.description || purchase.productSlug || purchase.purchaseType,
+        amountCents: amountInCents,
+        paymentMethod: method === "CARD" ? "CREDIT_CARD" : "PIX",
+        provider: selected.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+        confirmedAt: this.now(),
+      })
     }
 
     return toStartedPayment(updated, method, amountInCents, purchaseStatus, outcome)

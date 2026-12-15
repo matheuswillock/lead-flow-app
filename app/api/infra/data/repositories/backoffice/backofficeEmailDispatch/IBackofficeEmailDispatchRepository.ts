@@ -18,6 +18,9 @@ export interface CreateBackofficeEmailDispatchRepositoryInput {
   provider: BackofficeEmailDispatchProvider
   category: BackofficeEmailDispatchCategory
   subject: string
+  htmlContent?: string | null
+  textContent?: string | null
+  templateName?: string | null
   sourceType?: string | null
   sourceId?: string | null
 }

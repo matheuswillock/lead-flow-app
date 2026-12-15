@@ -1,5 +1,11 @@
 import type { Output } from "@/lib/output"
 
+export interface BackofficeExternalPaymentInput {
+  reference: string
+  proofUrl?: string | null
+  paidAt?: string | null
+}
+
 export interface BackofficeAuditActor {
   profileId: string
   backofficeUserId: string | null
@@ -68,6 +74,13 @@ export interface IBackofficePlatformUsersUseCase {
     invoiceId: string
   ): Promise<Output>
 
+  markMasterUserInvoicePaidExternally(
+    masterProfileId: string,
+    invoiceId: string,
+    input: BackofficeExternalPaymentInput,
+    actor: BackofficeAuditActor
+  ): Promise<Output>
+
   updateMasterUser(
     masterProfileId: string,
     data: {
@@ -83,6 +96,8 @@ export interface IBackofficePlatformUsersUseCase {
       state?: string | null
       functions?: string[]
       hasPermanentSubscription?: boolean
+      hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<Output>

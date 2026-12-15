@@ -34,12 +34,14 @@ env:
 jobs:
   ci-light:
     name: CI Light (VPS)
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/develop-to-main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       governance-sync: ${{ steps.ci-light-checks.outputs['governance-sync'] }}
       governance-check: ${{ steps.ci-light-checks.outputs['governance-check'] }}
       api-masking-check: ${{ steps.ci-light-checks.outputs['api-masking-check'] }}
+      ui-check: ${{ steps.ci-light-checks.outputs['ui-check'] }}
       lint: ${{ steps.ci-light-checks.outputs.lint }}
       passed: ${{ steps.ci-light-checks.outputs.passed }}
       tests-result: ${{ steps.ci-light-checks.outputs['tests-result'] }}
@@ -91,37 +93,43 @@ jobs:
         with:
           version: 2.109.1
 
-      - name: Check Migration Status
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun-deps
+        with:
+          install: "false"
+
+      - name: Check Migration Status (wait for Supabase GitHub integration)
         shell: bash
         run: |
           set -euo pipefail
 
-          migration_list="$(supabase migration list --db-url "$DIRECT_URL")"
+          # A integração nativa do Supabase com o GitHub aplica as migrations
+          # em produção de forma assíncrona após o merge na `main`. Este loop
+          # evita race condition caso o `ci-main` chegue aqui antes do runner
+          # do Supabase concluir, sem abrir mão da trava antes do deploy.
+          max_attempts=24
+          sleep_seconds=10
+
+          for attempt in $(seq 1 "$max_attempts"); do
+            migration_list="$(supabase migration list --db-url "$DIRECT_URL" 2>&1)" && status_cmd=0 || status_cmd=$?
+
+            if [ "$status_cmd" -eq 0 ]; then
+              has_pending="$(MIGRATION_LIST="$migration_list" bun scripts/parse-supabase-migration-list.ts)" && parse_cmd=0 || parse_cmd=$?
+              if [ "$parse_cmd" -eq 0 ] && [ "$has_pending" = "false" ]; then
+                echo "$migration_list"
+                echo "All migrations are in sync (attempt $attempt/$max_attempts)."
+                exit 0
+              fi
+            fi
+
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Migrations not yet in sync (attempt $attempt/$max_attempts). Waiting ${sleep_seconds}s for Supabase GitHub integration..."
+              sleep "$sleep_seconds"
+            fi
+          done
+
           echo "$migration_list"
-
-          if MIGRATION_LIST="$migration_list" node -e '
-            const input = process.env.MIGRATION_LIST ?? "";
-            let bad = false;
-
-            for (const line of input.split(/\r?\n/)) {
-              if (!/\d{14}/.test(line)) {
-                continue;
-              }
-
-              const [local = "", remote = ""] = line.split(/[│|]/).map((value) => value.trim());
-
-              if (!local || !remote || local !== remote) {
-                bad = true;
-                break;
-              }
-            }
-
-            process.exit(bad ? 1 : 0);
-          '; then
-            exit 0
-          fi
-
-          echo "Migration history is out of sync. Apply the missing migrations or repair the remote history before merging."
+          echo "Migration history is out of sync after $((max_attempts * sleep_seconds))s. Check the Supabase GitHub integration logs or repair the remote history."
           exit 1
         env:
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
@@ -143,8 +151,13 @@ jobs:
       - name: Setup Bun & deps
         uses: ./.github/actions/setup-bun-deps
 
-      - name: Generate Prisma Client
-        run: bun run prisma:generate
+      - name: Cache Next.js build
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-next-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}-
 
       # Quality gate em todo evento. Este job NÃO gera mais artefato de
       # deploy: `vercel build` + transferência do `.vercel/output` entre
@@ -162,10 +175,15 @@ jobs:
         uses: ./.github/actions/validate-build-output
 
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright ${{ matrix.shard }}/4)
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/develop-to-main' }}
     runs-on: ubuntu-latest
-    # VM isolada: E2E pode rodar em paralelo ao CI Light e a outros workflows.
-    timeout-minutes: 30
+    # VM isolada: os 4 shards de E2E rodam em paralelo ao CI Light e a outros workflows.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -183,12 +201,14 @@ jobs:
         with:
           include-slow: "true"
           asaas-sandbox-api-key: ${{ secrets.ASAAS_SANDBOX_API_KEY }}
+          skip-integration: ${{ matrix.shard != 1 }}
+          playwright-shard: ${{ matrix.shard }}/4
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 7

@@ -1,4 +1,5 @@
 import { Output } from "@/lib/output"
+import { diagnoseEmptySimulation } from "@/lib/planSimulator/emptySimulation"
 import { facetCounts, priceFor, simulate, type Facets, type LivesByBand, type SimulationFilters } from "@/lib/planSimulator/planSimulator"
 import type { SnapshotPlan } from "@/lib/planSimulator/quote"
 import { PrismaPlanCatalogReadRepository, type CatalogTableRecord } from "@/app/api/infra/data/repositories/planCatalog/PrismaPlanCatalogReadRepository"
@@ -74,6 +75,12 @@ export class PlanSimulatorUseCase {
       console.error("[PlanSimulatorUseCase][simulate]", error)
       return new Output(false, [], [PLAN_SIMULATOR_MESSAGES.INTERNAL], null)
     }
+  }
+
+  /** Só para simulação vazia: diz se o pedido estava errado ou se apenas não há plano. */
+  async diagnoseEmpty(input: SimulateInput, result: { totalVidas: number; ocultosPorVidas: number; ocultosPorValor: number }) {
+    const tables = await this.catalog.listTablesByState(input.uf)
+    return diagnoseEmptySimulation({ tables, uf: input.uf, filters: input.filters, result })
   }
 
   /** Detalhe de um plano: regras em texto e rede credenciada, resolvidos. */

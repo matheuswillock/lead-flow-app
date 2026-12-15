@@ -1,12 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { BarChart3, Briefcase, Calculator } from "lucide-react"
+import { Bot, Calculator, CalendarDays, Search } from "lucide-react"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
-export const WHATS_NEW_VERSION = "v1"
+export const WHATS_NEW_VERSION = "v2"
 
 type TeamRole = "manager" | "backoffice" | "operator"
 
@@ -25,28 +25,36 @@ interface WhatsNewItem {
 
 const WHATS_NEW_ITEMS: WhatsNewItem[] = [
   {
-    id: "wallet",
-    title: "Carteira",
+    id: "studio-mcp",
+    title: "Corretor Studio MCP (Beta)",
     description:
-      "Agora ficou mais fácil acompanhar sua carteira com uma visão clara dos clientes e oportunidades para priorizar melhor suas ações.",
-    roles: ["manager", "backoffice"],
-    icon: Briefcase,
+      "Conecte Gemini (Antigravity), Claude, ChatGPT e Cursor ao seu time via OAuth 2.1 para consultar leads, agenda e simular planos por IA.",
+    roles: ["manager", "backoffice", "operator"],
+    icon: Bot,
   },
   {
-    id: "performance",
-    title: "Performance",
+    id: "plan-simulator-lead-quotes",
+    title: "Simulador com Cotação no Lead",
     description:
-      "Acompanhe resultados com mais clareza por meio de métricas de desempenho para identificar gargalos e agir mais rápido.",
-    roles: ["manager", "backoffice"],
-    icon: BarChart3,
-  },
-  {
-    id: "plan-simulator",
-    title: "Simulador de Planos",
-    description:
-      "Faça simulações de planos de forma prática e rápida para apoiar suas conversas comerciais com mais confiança.",
+      "Envie simulações de planos diretamente para o lead e acompanhe o histórico na nova aba Cotações e no feed de atividades.",
     roles: ["manager", "backoffice", "operator"],
     icon: Calculator,
+  },
+  {
+    id: "calendar-redesign",
+    title: "Novo Calendário de Agendamentos",
+    description:
+      "Visualize e gerencie seus agendamentos e horários em uma agenda remodelada, mais limpa e rápida no dia a dia.",
+    roles: ["manager", "backoffice", "operator"],
+    icon: CalendarDays,
+  },
+  {
+    id: "smart-lead-search",
+    title: "Busca Inteligente de Leads",
+    description:
+      "Encontre leads rapidamente por nome, telefone, e-mail, código ou CNPJ/dígitos em todas as buscas do CRM.",
+    roles: ["manager", "backoffice", "operator"],
+    icon: Search,
   },
 ]
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { CalendarClock, X } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Badge } from "@/components/ui/badge"

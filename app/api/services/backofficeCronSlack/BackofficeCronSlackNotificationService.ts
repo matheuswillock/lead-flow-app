@@ -86,6 +86,18 @@ export class BackofficeCronSlackNotificationService {
   }
 
   async sendFailureAlertBestEffort(input: CronFailureAlertInput): Promise<void> {
+    const { notifyCriticalErrorSafe } = await import(
+      "@/app/api/useCases/backofficeEventNotifier/notifyBackofficeEventSafe"
+    )
+    await notifyCriticalErrorSafe({
+      category: "cron_failure",
+      source: input.cronPath,
+      title: `Falha na rotina ${input.cronKey}`,
+      errorMessage: input.error,
+      referenceId: input.executionId,
+      occurredAt: new Date(),
+    })
+
     try {
       const result = await this.sendFailureAlert(input)
       if (!result.success) {

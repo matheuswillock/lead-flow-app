@@ -16,6 +16,7 @@ export function useStudioEmailRuntime(explicitHost?: StudioEmailHost | null) {
     hideRadarSegments: host?.flags?.hideRadarSegments ?? false,
     bypassCreditsCheck: host?.flags?.bypassCreditsCheck ?? false,
     skipBetaGate: host?.flags?.skipBetaGate ?? false,
-    readOnly: host?.flags?.readOnly ?? false,
+    // Com host (backoffice) vale a flag dele; no app do cliente, a cobrança em atraso da própria conta.
+    readOnly: host ? (host.flags?.readOnly ?? false) : teamCtx?.accountAccessDecision?.state === "read_only",
   }
 }

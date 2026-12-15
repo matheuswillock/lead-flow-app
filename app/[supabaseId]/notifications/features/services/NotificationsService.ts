@@ -1,19 +1,14 @@
 import { Output } from "@/lib/output";
 import { ApiRequestError } from "@/lib/http/api-request-error";
-import type { MarkAllAsReadOptions, NotificationsListResponse } from "../types/notification.types";
+import type { MarkAllAsReadOptions, NotificationsListResponse } from "../context/NotificationsTypes";
+import type {
+  INotificationsService,
+  ListNotificationsParams,
+  NotificationRequestContext,
+} from "./INotificationsService";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
-type RequestContext = {
-  supabaseId: string;
-  teamId: string;
-};
-
-type ListParams = RequestContext & {
-  limit?: number;
-  offset?: number;
-};
-
-export class NotificationsService {
+export class NotificationsService implements INotificationsService {
   private baseUrl = `${API_CLIENT_BASE}/notifications`;
 
   /**
@@ -47,7 +42,7 @@ export class NotificationsService {
     );
   }
 
-  async list(params: ListParams): Promise<NotificationsListResponse> {
+  async list(params: ListNotificationsParams): Promise<NotificationsListResponse> {
     const searchParams = new URLSearchParams();
     if (typeof params.limit === "number") {
       searchParams.set("limit", String(params.limit));
@@ -74,7 +69,7 @@ export class NotificationsService {
     return output.result as NotificationsListResponse;
   }
 
-  async unreadCount(context: RequestContext): Promise<number> {
+  async unreadCount(context: NotificationRequestContext): Promise<number> {
     const response = await fetch(`${this.baseUrl}/unread-count`, {
       method: "GET",
       cache: "no-store",
@@ -92,7 +87,7 @@ export class NotificationsService {
     return Number((output.result as { unreadCount?: number }).unreadCount ?? 0);
   }
 
-  async markAllAsRead(context: RequestContext, options?: MarkAllAsReadOptions): Promise<number> {
+  async markAllAsRead(context: NotificationRequestContext, options?: MarkAllAsReadOptions): Promise<number> {
     const response = await fetch(this.baseUrl, {
       method: "PATCH",
       keepalive: options?.keepalive ?? false,
@@ -108,6 +103,48 @@ export class NotificationsService {
     }
 
     return Number((output.result as { markedCount?: number }).markedCount ?? 0);
+  }
+
+  async markSelectedAsRead(
+    context: NotificationRequestContext,
+    notificationIds: string[],
+  ): Promise<number> {
+    const response = await fetch(this.baseUrl, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-team-id": context.teamId,
+      },
+      body: JSON.stringify({ notificationIds }),
+    });
+
+    const output = await this.parseOutput(response);
+    if (!response.ok || !output.isValid || !output.result) {
+      this.throwFromResponse(response, output, "Erro ao marcar notificações como vistas");
+    }
+
+    return Number((output.result as { markedCount?: number }).markedCount ?? 0);
+  }
+
+  async deleteNotifications(
+    context: NotificationRequestContext,
+    notificationIds: string[],
+  ): Promise<number> {
+    const response = await fetch(this.baseUrl, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "x-team-id": context.teamId,
+      },
+      body: JSON.stringify({ notificationIds }),
+    });
+
+    const output = await this.parseOutput(response);
+    if (!response.ok || !output.isValid || !output.result) {
+      this.throwFromResponse(response, output, "Erro ao apagar notificações");
+    }
+
+    return Number((output.result as { deletedCount?: number }).deletedCount ?? 0);
   }
 }
 

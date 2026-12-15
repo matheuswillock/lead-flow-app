@@ -2,6 +2,7 @@ import type {
   McpAuthorizedTeamPayload,
   McpConsentSubmissionResult,
   McpOAuthRequestContext,
+  McpScopeId,
   McpTeamOption,
   McpUserAccount,
 } from "../context/McpConsentTypes";
@@ -9,6 +10,8 @@ import type {
 export interface McpConsentBootstrapData {
   account: McpUserAccount;
   teams: McpTeamOption[];
+  resolvedClientName?: string | null;
+  resolvedScopes?: McpScopeId[] | null;
 }
 
 export interface SubmitMcpConsentInput {
@@ -26,6 +29,8 @@ export interface IMcpConsentService {
   loadConsentBootstrap(
     supabaseId: string,
     fallbackEmail?: string | null,
+    oauth?: McpOAuthRequestContext,
+    initialBootstrap?: McpConsentBootstrapData | null,
   ): Promise<McpConsentBootstrapData>;
   switchAccount(returnPathWithSearch: string): Promise<void>;
   submitAuthorization(input: SubmitMcpConsentInput): Promise<McpConsentSubmissionResult>;

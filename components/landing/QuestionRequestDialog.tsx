@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react"
 import { ArrowRight, CheckCircle2, X } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import {
   Dialog,
   DialogClose,

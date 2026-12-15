@@ -7,6 +7,7 @@ import { getFullUrl } from "@/lib/utils/app-url";
 import { toBillingCycle } from "@/lib/billing/resolvePrice";
 import { addMonthsInTz, formatIntimezone, resolveTimezone, startOfDayInTz } from "@/lib/dates";
 import { invalidateAccountAccessStatusCache } from "@/lib/cache/invalidation";
+import { registrationPhoneError } from "@/lib/masks";
 import type { UserRole } from "@prisma/client";
 import {
   profileRepository as defaultProfileRepository,
@@ -81,6 +82,7 @@ export interface CreateOperatorCheckoutData {
   operatorData: {
     name: string;
     email: string;
+    phone: string;
     role: string;
     functions?: ("SDR" | "CLOSER")[];
   };
@@ -409,6 +411,11 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
         operatorEmail: data.operatorData.email
       });
 
+      const phoneError = registrationPhoneError(data.operatorData.phone);
+      if (phoneError) {
+        return new Output(false, [], [phoneError], null);
+      }
+
       // 1. Buscar manager e validar
       const manager = await this.profileRepository.findBySupabaseId(data.managerId);
 
@@ -488,6 +495,7 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
           teamId: resolvedTeamId ?? null,
           name: data.operatorData.name,
           email: data.operatorData.email,
+          phone: data.operatorData.phone,
           role: data.operatorData.role,
           functions: data.operatorData.functions ?? [],
           paymentId: 'pending',
@@ -931,6 +939,7 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
           supabaseId: authUserId,
           fullName: pendingOperator.name,
           email: pendingOperator.email,
+          phone: pendingOperator.phone,
           role: pendingOperator.role as UserRole,
           functions: (pendingOperator.functions ?? []) as ("SDR" | "CLOSER")[],
           managerId: manager.id,
@@ -987,6 +996,23 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
       await this.pendingOperatorRepository.deleteById(pendingOperator.id);
 
       console.info('✅ [processOperatorCheckoutPaid] PendingOperator removido da fila');
+
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      );
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: "operator_checkout",
+        saleId: pendingOperator.id,
+        paymentId,
+        buyerName: manager.fullName || manager.email,
+        buyerEmail: manager.email,
+        buyerPhone: null,
+        planName: `Novo operador (${pendingOperator.name})`,
+        amountCents: payment.value != null ? Math.round(Number(payment.value) * 100) : null,
+        paymentMethod: payment.billingType ?? "ASAAS",
+        provider: "ASAAS",
+        confirmedAt: new Date(),
+      });
 
       // 8. Enviar e-mail de convite para operador
       try {
@@ -1154,6 +1180,8 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
         });
       }
 
+      const wasAlreadyActive = profile.subscriptionStatus === "active" && !intent;
+
       // Atualizar status da assinatura para ativa
       await this.profileRepository.activateSubscription(profile.id);
 
@@ -1162,6 +1190,23 @@ export class CheckoutAsaasUseCase implements ICheckoutAsaasUseCase {
       invalidateAccountAccessStatusCache({ accountMasterId: profile.id });
 
       console.info('✅ [processCheckoutPaid] Assinatura ativada para:', profile.email);
+
+      const { emitPurchaseConfirmedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+      );
+      await emitPurchaseConfirmedNotification({
+        saleOrigin: wasAlreadyActive ? "subscription_renewal" : "self_checkout",
+        saleId: subscriptionId || profile.id,
+        paymentId: payment.id || checkoutId,
+        buyerName: profile.fullName || profile.email,
+        buyerEmail: profile.email,
+        buyerPhone: profile.phone ?? null,
+        planName: wasAlreadyActive ? "Renovação Corretor Studio" : "Assinatura Corretor Studio",
+        amountCents: payment.value != null ? Math.round(Number(payment.value) * 100) : null,
+        paymentMethod: payment.billingType ?? "ASAAS",
+        provider: "ASAAS",
+        confirmedAt: new Date(),
+      });
 
       // Enviar e-mail de boas-vindas
       try {

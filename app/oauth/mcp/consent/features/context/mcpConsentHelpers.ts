@@ -90,6 +90,15 @@ export const MCP_SCOPE_DEFINITIONS: readonly McpScopeDefinition[] = [
     operationsCount: 1,
     operationsSummary: ["Listar anexos"],
   },
+  {
+    id: "simulator:read",
+    resource: "simulator",
+    category: "read",
+    title: "Simulador de planos (leitura)",
+    description: "Consultar operadoras, tabelas e simular cotações de planos.",
+    operationsCount: 2,
+    operationsSummary: ["Listar operadoras", "Simular cotação"],
+  },
 ] as const;
 
 export const ALL_MCP_SCOPES: McpScopeId[] = MCP_SCOPE_DEFINITIONS.map((item) => item.id);
@@ -122,6 +131,7 @@ export function parseMcpOAuthParams(
   const rawState = searchParams.get("state")?.trim() || null;
   const rawCodeChallenge = searchParams.get("code_challenge")?.trim() || null;
   const rawCodeChallengeMethod = searchParams.get("code_challenge_method")?.trim() || null;
+  const rawResource = searchParams.get("resource")?.trim() || null;
   const rawScope = searchParams.get("scope")?.trim() || "";
 
   const parsedScopes = rawScope
@@ -144,9 +154,47 @@ export function parseMcpOAuthParams(
     state: rawState,
     codeChallenge: rawCodeChallenge,
     codeChallengeMethod: rawCodeChallengeMethod,
+    resource: rawResource,
     requestedScopes,
     isPreviewMode: !rawClientId || !rawRedirectUri,
   };
+}
+
+export function buildOAuthApproveRedirectUrl(
+  redirectUri: string | null,
+  code: string,
+  state: string | null,
+): string | null {
+  const safeRedirect = parseSafeHttpUrl(redirectUri);
+  if (!safeRedirect || !code.trim()) return null;
+
+  safeRedirect.searchParams.set("code", code.trim());
+  if (state) {
+    safeRedirect.searchParams.set("state", state);
+  }
+  return safeRedirect.toString();
+}
+
+export function normalizeServerMcpScopes(
+  rawScopes: readonly string[] | undefined,
+): McpScopeId[] | null {
+  if (!Array.isArray(rawScopes) || rawScopes.length === 0) return null;
+  const valid = rawScopes.filter((scope): scope is McpScopeId => VALID_SCOPE_SET.has(scope));
+  return valid.length > 0 ? Array.from(new Set(valid)) : null;
+}
+
+export function buildGrantedScopeString(
+  authorizedTeams: readonly McpAuthorizedTeamPayload[],
+  fallbackScopes: readonly McpScopeId[],
+): string {
+  const unique = new Set<McpScopeId>();
+  for (const team of authorizedTeams) {
+    for (const scope of team.scopes) {
+      unique.add(scope);
+    }
+  }
+  const scopes = unique.size > 0 ? Array.from(unique) : fallbackScopes;
+  return scopes.join(" ");
 }
 
 export function buildOAuthDenyRedirectUrl(oauth: McpOAuthRequestContext): string | null {

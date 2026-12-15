@@ -42,11 +42,6 @@ import {
   type RadarBulkImportPayload,
 } from "@/lib/queues/radar-bulk-import"
 import {
-  publishWhatsappRadarEvent,
-  WHATSAPP_RADAR_EVENTS_TOPIC,
-  type WhatsappRadarEventPayload,
-} from "@/lib/queues/whatsapp-radar-events"
-import {
   publishEmailCampaignDispatchWake,
   publishEmailCampaignDispatchOverflowWake,
   EMAIL_CAMPAIGN_DISPATCH_TOPIC,
@@ -59,6 +54,11 @@ import {
   type ResendWebhookEmailLogEventPayload,
 } from "@/lib/queues/resend-webhook-emaillog-events"
 import { ASAAS_WEBHOOK_EVENTS_TOPIC } from "@/lib/queues/asaas-webhook-events"
+import {
+  publishWhatsAppStudioMediaArchive,
+  WHATSAPP_STUDIO_MEDIA_ARCHIVE_TOPIC,
+  type WhatsAppStudioMediaArchivePayload,
+} from "@/lib/queues/whatsapp-studio-media-archive"
 import {
   publishBackofficeEmailCampaignDispatchWake,
   BACKOFFICE_EMAIL_CAMPAIGN_DISPATCH_TOPIC,
@@ -138,6 +138,13 @@ export const QUEUE_PROCESSING_FAILURE_REPUBLISHERS: Record<string, QueueProcessi
           { idempotencyKey },
         ),
       ),
+    [WHATSAPP_STUDIO_MEDIA_ARCHIVE_TOPIC]: (payload, idempotencyKey) =>
+      publishOrThrow(() =>
+        publishWhatsAppStudioMediaArchive(
+          parseJsonPayload<WhatsAppStudioMediaArchivePayload>(payload),
+          { idempotencyKey },
+        ),
+      ),
     [RADAR_PROFILE_SYNC_TOPIC]: (payload, idempotencyKey) =>
       publishOrThrow(() =>
         publishRadarProfileSync(parseJsonPayload<RadarProfileSyncPayload>(payload), {
@@ -153,12 +160,6 @@ export const QUEUE_PROCESSING_FAILURE_REPUBLISHERS: Record<string, QueueProcessi
     [RADAR_BULK_IMPORT_TOPIC]: (payload, idempotencyKey) =>
       publishOrThrow(() =>
         publishRadarBulkImportBatch(parseJsonPayload<RadarBulkImportPayload>(payload), {
-          idempotencyKey,
-        }),
-      ),
-    [WHATSAPP_RADAR_EVENTS_TOPIC]: (payload, idempotencyKey) =>
-      publishOrThrow(() =>
-        publishWhatsappRadarEvent(parseJsonPayload<WhatsappRadarEventPayload>(payload), {
           idempotencyKey,
         }),
       ),

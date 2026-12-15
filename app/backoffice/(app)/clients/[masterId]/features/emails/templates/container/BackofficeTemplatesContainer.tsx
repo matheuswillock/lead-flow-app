@@ -93,7 +93,7 @@ export function BackofficeTemplatesContainer() {
               {counts[tab.key] > 0 && (
                 <span
                   className={cn(
-                    "rounded px-1.5 py-0.5 text-[10px] font-bold",
+                    "rounded px-1.5 py-0.5 text-[11px] font-bold",
                     activeTab === tab.key
                       ? "bg-primary/10 text-primary"
                       : "bg-muted text-muted-foreground"

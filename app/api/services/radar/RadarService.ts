@@ -11,13 +11,29 @@ import {
   radarRepository,
   type RadarTeamScope,
 } from "@/app/api/infra/data/repositories/radar/RadarRepository"
-import {
-  whatsAppRepository,
-} from "@/app/api/infra/data/repositories/whatsapp/WhatsAppRepository"
-import type {
-  WhatsAppConversationSelect,
-  WhatsAppMessageSelect,
-} from "@/app/api/infra/data/repositories/whatsapp/IWhatsAppRepository"
+type WhatsAppConversationSelect = {
+  id: string
+  contactPhone: string
+  contactName: string | null
+  contactNameSource: string | null
+  lastMessageAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+  [key: string]: unknown
+}
+
+type WhatsAppMessageSelect = {
+  id: string
+  conversationId: string
+  direction: string
+  providerMessageId: string | null
+  contentText: string | null
+  caption: string | null
+  messageType: string
+  sentAt: Date | null
+  createdAt: Date
+  [key: string]: unknown
+}
 import {
   PORTFOLIO_RENEWAL_WINDOW_DAYS,
   RECENT_CAMPAIGN_WINDOW_DAYS,
@@ -989,53 +1005,10 @@ export class RadarService {
   }
 
   async syncFromWhatsapp(
-    teamId: string,
-    options?: { since?: Date }
+    _teamId: string,
+    _options?: { since?: Date }
   ): Promise<SyncCounters> {
-    const counters = emptyCounters()
-    const since =
-      options?.since ??
-      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-
-    const conversations = await whatsAppRepository.listConversationsForTeam(teamId)
-    const conversationById = new Map(conversations.map((item) => [item.id, item]))
-
-    for (const conversation of conversations) {
-      try {
-        await this.syncWhatsappConversationToRadar(teamId, conversation)
-        counters.enriched += 1
-      } catch (error) {
-        counters.errors.push(`conversation:${conversation.id}`)
-        console.error("[RadarService][syncFromWhatsapp] conversation", conversation.id, error)
-      }
-    }
-
-    const messages = await whatsAppRepository.listMessagesSince({
-      teamId,
-      since,
-    })
-
-    for (const message of messages) {
-      const conversation = conversationById.get(message.conversationId)
-      if (!conversation) {
-        counters.skipped += 1
-        continue
-      }
-
-      try {
-        await this.syncWhatsappMessageToRadar({
-          teamId,
-          message,
-          conversation,
-        })
-        counters.enriched += 1
-      } catch (error) {
-        counters.errors.push(`message:${message.id}`)
-        console.error("[RadarService][syncFromWhatsapp] message", message.id, error)
-      }
-    }
-
-    return counters
+    return emptyCounters()
   }
 
   async countSegments(scope: RadarTeamScope): Promise<SegmentCount[]> {

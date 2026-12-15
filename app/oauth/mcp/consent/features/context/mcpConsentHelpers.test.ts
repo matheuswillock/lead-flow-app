@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   ALL_MCP_SCOPES,
   applyConfigureSelection,
+  buildGrantedScopeString,
+  buildOAuthApproveRedirectUrl,
   buildOAuthDenyRedirectUrl,
   createInitialTeamAuthorizations,
   filterTeamsByQuery,
@@ -117,8 +119,8 @@ describe("mcpConsentHelpers", () => {
 
     expect(write.scopes.length).toBe(4);
     expect(write.operationsCount).toBe(11);
-    expect(read.scopes.length).toBe(5);
-    expect(read.operationsCount).toBe(9);
+    expect(read.scopes.length).toBe(6);
+    expect(read.operationsCount).toBe(11);
   });
 
   it("preselects default accessible team and blocks toggling inaccessible teams", () => {
@@ -179,5 +181,32 @@ describe("mcpConsentHelpers", () => {
     expect(filterTeamsByQuery(SAMPLE_TEAMS, "NORTE").map((team) => team.id)).toEqual([
       "team-3",
     ]);
+  });
+
+  it("builds safe OAuth approve redirect URL and merges granted scopes including simulator:read", () => {
+    const approveUrl = buildOAuthApproveRedirectUrl(
+      "http://127.0.0.1:4321/callback",
+      "code-xyz",
+      "st-1",
+    );
+    expect(approveUrl).toBe("http://127.0.0.1:4321/callback?code=code-xyz&state=st-1");
+    expect(buildOAuthApproveRedirectUrl("javascript:void(0)", "code-xyz", "st-1")).toBeNull();
+
+    const parsed = parseMcpOAuthParams(
+      new URLSearchParams({
+        client_id: "c-1",
+        redirect_uri: "http://127.0.0.1:4321/callback",
+        resource: "https://corretorstudio.com/api/mcp",
+        scope: "leads:read simulator:read",
+      }),
+    );
+    expect(parsed.resource).toBe("https://corretorstudio.com/api/mcp");
+    expect(parsed.requestedScopes).toEqual(["leads:read", "simulator:read"]);
+
+    const scopeStr = buildGrantedScopeString(
+      [{ teamId: "team-1", teamName: "Alfa", scopes: ["leads:read", "simulator:read"] }],
+      ALL_MCP_SCOPES,
+    );
+    expect(scopeStr).toBe("leads:read simulator:read");
   });
 });

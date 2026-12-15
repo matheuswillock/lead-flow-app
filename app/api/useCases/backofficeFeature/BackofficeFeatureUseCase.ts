@@ -25,6 +25,7 @@ export interface CreateBackofficeFeatureInput {
   accessMode?: BackofficeFeatureAccessMode
   defaultAccessLevel?: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
+  waitlistEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean
@@ -41,6 +42,7 @@ export interface UpdateBackofficeFeatureInput {
   accessMode?: BackofficeFeatureAccessMode
   defaultAccessLevel?: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
+  waitlistEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean
@@ -132,18 +134,19 @@ export class BackofficeFeatureUseCase {
       const createInheritParentSettings = input.inheritParentSettings ?? false
       const createBilledSeparately =
         createInheritParentSettings ? false : (input.billedSeparately ?? false)
-      const createBetaEnabled = createInheritParentSettings ? false : (input.betaEnabled ?? false)
-      const createChargeDuringBeta = createInheritParentSettings
-        ? false
-        : (input.chargeDuringBeta ?? false)
+      const createWaitlistEnabled = createInheritParentSettings ? false : (input.waitlistEnabled ?? false)
+      const createBetaEnabled =
+        createInheritParentSettings || createWaitlistEnabled ? false : (input.betaEnabled ?? false)
+      const createChargeDuringBeta =
+        createInheritParentSettings || createWaitlistEnabled ? false : (input.chargeDuringBeta ?? false)
       const createAccessMode = input.accessMode ?? "PUBLIC"
       const createProductSlug = input.productSlug ?? null
 
-      if (createInheritParentSettings && input.betaEnabled) {
+      if (createInheritParentSettings && (input.betaEnabled || input.waitlistEnabled)) {
         return new Output(
           false,
           [],
-          ["Funcionalidades que herdam do pai não podem ter beta próprio"],
+          ["Funcionalidades que herdam do pai não podem ter beta ou lista de espera próprios"],
           null
         )
       }
@@ -176,6 +179,7 @@ export class BackofficeFeatureUseCase {
         accessMode: createAccessMode,
         defaultAccessLevel: input.defaultAccessLevel ?? "FULL",
         betaEnabled: createBetaEnabled,
+        waitlistEnabled: createWaitlistEnabled,
         chargeDuringBeta: createChargeDuringBeta,
         inheritParentSettings: createInheritParentSettings,
         billedSeparately: input.parentId ? createBilledSeparately : false,
@@ -237,31 +241,41 @@ export class BackofficeFeatureUseCase {
         )
       }
 
-      const effectiveBetaEnabled =
-        input.betaEnabled !== undefined ? input.betaEnabled : existing.betaEnabled
+      const effectiveWaitlistEnabled = effectiveInheritParentSettings
+        ? false
+        : input.waitlistEnabled !== undefined
+          ? input.waitlistEnabled
+          : input.betaEnabled === true
+            ? false
+            : existing.waitlistEnabled
+      const effectiveBetaEnabled = effectiveInheritParentSettings || effectiveWaitlistEnabled
+        ? false
+        : input.betaEnabled !== undefined
+          ? input.betaEnabled
+          : existing.betaEnabled
       const effectiveAccessMode =
         input.accessMode !== undefined ? input.accessMode : existing.accessMode
       const effectiveProductSlug = Object.prototype.hasOwnProperty.call(input, "productSlug")
         ? (input.productSlug ?? null)
         : (existing.productSlug ?? null)
-      const effectiveChargeDuringBeta = effectiveInheritParentSettings
+      const effectiveChargeDuringBeta = effectiveInheritParentSettings || effectiveWaitlistEnabled
         ? false
         : input.chargeDuringBeta !== undefined
           ? input.chargeDuringBeta
           : existing.chargeDuringBeta
 
-      if (effectiveInheritParentSettings && effectiveBetaEnabled) {
+      if (effectiveInheritParentSettings && (input.betaEnabled === true || input.waitlistEnabled === true)) {
         return new Output(
           false,
           [],
-          ["Funcionalidades que herdam do pai não podem ter beta próprio"],
+          ["Funcionalidades que herdam do pai não podem ter beta ou lista de espera próprios"],
           null
         )
       }
 
       const chargeDuringBetaError = validateChargeDuringBetaPolicy({
         chargeDuringBeta: effectiveChargeDuringBeta,
-        betaEnabled: effectiveInheritParentSettings ? false : effectiveBetaEnabled,
+        betaEnabled: effectiveBetaEnabled,
         accessMode: effectiveAccessMode,
         productSlug: effectiveProductSlug,
       })
@@ -277,9 +291,12 @@ export class BackofficeFeatureUseCase {
 
       const normalizedInput: UpdateBackofficeFeatureInput = {
         ...input,
+        betaEnabled: effectiveBetaEnabled,
+        waitlistEnabled: effectiveWaitlistEnabled,
+        chargeDuringBeta: effectiveChargeDuringBeta,
         ...(effectiveInheritParentSettings
-          ? { betaEnabled: false, billedSeparately: false, chargeDuringBeta: false }
-          : { chargeDuringBeta: effectiveChargeDuringBeta }),
+          ? { billedSeparately: false }
+          : {}),
         ...(!effectiveParentId ? { billedSeparately: false } : { billedSeparately: effectiveBilledSeparately }),
       }
 

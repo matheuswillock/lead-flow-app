@@ -113,6 +113,7 @@ export class AccountAccessDecisionRepository implements IAccountAccessDecisionRe
       annualSubscriptionActive,
       memberProActive: isActiveMemberProAssignment(memberProAssignment),
       memberProBlocked: isBlockingMemberProAssignment(memberProAssignment),
+      memberProAccessExpiresAt: memberProAssignment?.accessExpiresAt ?? null,
       temporaryAccessGranted: Boolean(temporaryAccessGrace),
       temporaryAccessUntil: temporaryAccessGrace?.expiresAt ?? null,
       isBanned,

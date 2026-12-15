@@ -1,10 +1,11 @@
 import { NotificationType, type Prisma } from "@prisma/client";
-import { cacheLife, cacheTag } from "next/cache";
-import { prisma } from "@/app/api/infra/data/prisma";
-import { cacheTags } from "@/lib/cache/cacheTags";
 import { invalidateNotificationsCache } from "@/lib/cache/invalidation";
 import type { NotificationLinkMetadata } from "@/lib/notifications/build-notification-url";
 import { dispatchWebPushToProfile } from "@/app/api/infra/webPush/dispatchWebPush";
+import {
+  notificationRepository,
+} from "@/app/api/infra/data/repositories/notification/NotificationRepository";
+import type { INotificationRepository } from "@/app/api/infra/data/repositories/notification/INotificationRepository";
 
 type MentionNotificationInput = {
   teamId: string;
@@ -97,6 +98,11 @@ type RecipientNotificationsInput = {
   recipientProfileId: string;
 };
 
+type RecipientNotificationIdsInput = {
+  recipientProfileId: string;
+  notificationIds: string[];
+};
+
 type TaskAssignmentNotificationInput = {
   teamId: string;
   actorProfileId: string;
@@ -144,6 +150,9 @@ type MeetingFollowUpDigestNotificationInput = {
   recipientProfileId: string;
   leadCount: number;
   role: "closer" | "master";
+  leadId?: string;
+  leadCode?: string | null;
+  leadName?: string | null;
 };
 
 type WebPushDispatchItem = {
@@ -155,43 +164,11 @@ type WebPushDispatchItem = {
   notificationId?: string;
 };
 
-async function listNotificationsCached(input: ListNotificationsInput) {
-  "use cache";
-  cacheTag(cacheTags.notifications(input.recipientProfileId));
-  cacheLife({ revalidate: 15 });
+export class NotificationService {
+  constructor(
+    private readonly repository: INotificationRepository = notificationRepository,
+  ) {}
 
-  // Promise.all em vez de $transaction: leituras independentes não precisam
-  // segurar uma transação (e uma conexão extra) no pooler.
-  const [notifications, total] = await Promise.all([
-    prisma.notification.findMany({
-      where: {
-        recipientProfileId: input.recipientProfileId,
-      },
-      include: {
-        actor: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            profileIconUrl: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-      take: input.limit,
-      skip: input.offset,
-    }),
-    prisma.notification.count({
-      where: {
-        recipientProfileId: input.recipientProfileId,
-      },
-    }),
-  ]);
-
-  return { notifications, total };
-}
-
-class NotificationService {
   private invalidateRecipients(recipientProfileIds: string[]) {
     const uniqueIds = Array.from(new Set(recipientProfileIds.filter(Boolean)));
     if (uniqueIds.length === 0) return;
@@ -201,49 +178,46 @@ class NotificationService {
   private dispatchWebPushForItems(items: WebPushDispatchItem[]) {
     for (const item of items) {
       void dispatchWebPushToProfile({
-          profileId: item.recipientProfileId,
-          teamId: item.teamId,
-          type: item.type,
-          message: item.message,
-          metadata: item.metadata,
-          notificationId: item.notificationId,
-        })
-        .catch((error) => {
-          console.error("[NotificationService] Erro ao disparar web push:", error);
-        });
+        profileId: item.recipientProfileId,
+        teamId: item.teamId,
+        type: item.type,
+        message: item.message,
+        metadata: item.metadata,
+        notificationId: item.notificationId,
+      }).catch((error) => {
+        console.error("[NotificationService] Erro ao disparar web push:", error);
+      });
     }
   }
 
-  private metadataAsLinkMetadata(metadata: Prisma.InputJsonValue | undefined): NotificationLinkMetadata | null {
+  private metadataAsLinkMetadata(metadata: Prisma.JsonValue | Prisma.InputJsonValue | undefined | null): NotificationLinkMetadata | null {
     if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
       return null;
     }
     return metadata as NotificationLinkMetadata;
   }
+
   async createTaskAssignmentNotifications(input: TaskAssignmentNotificationInput) {
     const uniqueRecipients = Array.from(
       new Set(
         input.recipientProfileIds.filter(
-          (profileId) => profileId && profileId !== input.actorProfileId
-        )
-      )
+          (profileId) => profileId && profileId !== input.actorProfileId,
+        ),
+      ),
     );
 
     if (uniqueRecipients.length === 0) {
       return { createdCount: 0 };
     }
 
-    const profiles = await prisma.profile.findMany({
-      where: { id: { in: uniqueRecipients } },
-      select: { id: true, fullName: true, email: true },
-    });
+    const profiles = await this.repository.findProfileDisplayNames(uniqueRecipients);
     const profileMap = new Map(
-      profiles.map((profile) => [profile.id, profile.fullName?.trim() || profile.email])
+      profiles.map((profile) => [profile.id, profile.fullName?.trim() || profile.email]),
     );
     const preview = input.body.trim().slice(0, 120);
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         actorProfileId: input.actorProfileId,
         teamId: input.teamId,
@@ -258,8 +232,7 @@ class NotificationService {
           preview,
         },
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -280,7 +253,7 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async createTaskCompletedNotification(input: TaskCompletedNotificationInput) {
@@ -288,21 +261,19 @@ class NotificationService {
       return null;
     }
 
-    const created = await prisma.notification.create({
-      data: {
-        recipientProfileId: input.recipientProfileId,
-        actorProfileId: input.actorProfileId,
-        teamId: input.teamId,
-        type: NotificationType.ACTIVITY_MENTION,
-        message: `${input.actorName} concluiu a task "${input.taskTitle}" no lead ${input.leadName}.`,
-        metadata: {
-          event: "TASK_COMPLETED",
-          leadId: input.leadId,
-          leadCode: input.leadCode,
-          leadName: input.leadName,
-          taskId: input.taskId,
-          preview: input.taskTitle,
-        },
+    const created = await this.repository.createNotification({
+      recipientProfileId: input.recipientProfileId,
+      actorProfileId: input.actorProfileId,
+      teamId: input.teamId,
+      type: NotificationType.ACTIVITY_MENTION,
+      message: `${input.actorName} concluiu a task "${input.taskTitle}" no lead ${input.leadName}.`,
+      metadata: {
+        event: "TASK_COMPLETED",
+        leadId: input.leadId,
+        leadCode: input.leadCode,
+        leadName: input.leadName,
+        taskId: input.taskId,
+        preview: input.taskTitle,
       },
     });
 
@@ -314,7 +285,7 @@ class NotificationService {
         teamId: input.teamId,
         type: NotificationType.ACTIVITY_MENTION,
         message: created.message,
-        metadata: this.metadataAsLinkMetadata(created.metadata ?? undefined),
+        metadata: this.metadataAsLinkMetadata(created.metadata),
         notificationId: created.id,
       },
     ]);
@@ -323,15 +294,13 @@ class NotificationService {
   }
 
   async createSystemNotification(input: SystemNotificationInput) {
-    const created = await prisma.notification.create({
-      data: {
-        recipientProfileId: input.recipientProfileId,
-        actorProfileId: null,
-        teamId: input.teamId,
-        type: input.type ?? NotificationType.TEAM_MEMBER_ADDED,
-        message: input.message,
-        metadata: input.metadata,
-      },
+    const created = await this.repository.createNotification({
+      recipientProfileId: input.recipientProfileId,
+      actorProfileId: null,
+      teamId: input.teamId,
+      type: input.type ?? NotificationType.TEAM_MEMBER_ADDED,
+      message: input.message,
+      metadata: input.metadata,
     });
 
     this.invalidateRecipients([input.recipientProfileId]);
@@ -342,7 +311,7 @@ class NotificationService {
         teamId: input.teamId,
         type: created.type,
         message: created.message,
-        metadata: this.metadataAsLinkMetadata(created.metadata ?? undefined),
+        metadata: this.metadataAsLinkMetadata(created.metadata),
         notificationId: created.id,
       },
     ]);
@@ -354,9 +323,9 @@ class NotificationService {
     const uniqueRecipients = Array.from(
       new Set(
         input.recipientProfileIds.filter(
-          (profileId) => profileId && profileId !== input.actorProfileId
-        )
-      )
+          (profileId) => profileId && profileId !== input.actorProfileId,
+        ),
+      ),
     );
 
     if (uniqueRecipients.length === 0) {
@@ -366,8 +335,8 @@ class NotificationService {
     const preview = input.body.trim().slice(0, 120);
     const message = `${input.actorName} marcou você em uma atividade do lead ${input.leadName}.`;
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         actorProfileId: input.actorProfileId,
         teamId: input.teamId,
@@ -381,8 +350,7 @@ class NotificationService {
           preview,
         },
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -402,7 +370,7 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async createTeamMembershipNotification(input: TeamMembershipNotificationInput) {
@@ -415,17 +383,15 @@ class NotificationService {
         ? `${input.actorName} adicionou você ao time ${input.teamName}.`
         : `${input.actorName} removeu você do time ${input.teamName}.`;
 
-    const created = await prisma.notification.create({
-      data: {
-        recipientProfileId: input.recipientProfileId,
-        actorProfileId: input.actorProfileId,
+    const created = await this.repository.createNotification({
+      recipientProfileId: input.recipientProfileId,
+      actorProfileId: input.actorProfileId,
+      teamId: input.teamId,
+      type: input.type,
+      message,
+      metadata: {
         teamId: input.teamId,
-        type: input.type,
-        message,
-        metadata: {
-          teamId: input.teamId,
-          teamName: input.teamName,
-        },
+        teamName: input.teamName,
       },
     });
 
@@ -437,7 +403,7 @@ class NotificationService {
         teamId: input.teamId,
         type: created.type,
         message: created.message,
-        metadata: this.metadataAsLinkMetadata(created.metadata ?? undefined),
+        metadata: this.metadataAsLinkMetadata(created.metadata),
         notificationId: created.id,
       },
     ]);
@@ -449,9 +415,9 @@ class NotificationService {
     const uniqueRecipients = Array.from(
       new Set(
         input.recipientProfileIds.filter(
-          (profileId) => profileId && profileId !== input.actorProfileId
-        )
-      )
+          (profileId) => profileId && profileId !== input.actorProfileId,
+        ),
+      ),
     );
 
     if (uniqueRecipients.length === 0) {
@@ -461,8 +427,8 @@ class NotificationService {
     const actionLabel = input.isReschedule ? "reagendou" : "criou";
     const message = `${input.actorName} ${actionLabel} um agendamento para o lead ${input.leadName}.`;
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         actorProfileId: input.actorProfileId,
         teamId: input.teamId,
@@ -476,8 +442,7 @@ class NotificationService {
           isReschedule: input.isReschedule,
         },
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -497,7 +462,7 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async createActivityReactionNotification(input: ActivityReactionNotificationInput) {
@@ -515,15 +480,13 @@ class NotificationService {
     };
 
     try {
-      const created = await prisma.notification.create({
-        data: {
-          recipientProfileId: input.recipientProfileId,
-          actorProfileId: input.actorProfileId,
-          teamId: input.teamId,
-          type: "ACTIVITY_REACTION" as NotificationType,
-          message,
-          metadata,
-        },
+      const created = await this.repository.createNotification({
+        recipientProfileId: input.recipientProfileId,
+        actorProfileId: input.actorProfileId,
+        teamId: input.teamId,
+        type: "ACTIVITY_REACTION" as NotificationType,
+        message,
+        metadata,
       });
 
       this.invalidateRecipients([input.recipientProfileId]);
@@ -550,27 +513,14 @@ class NotificationService {
         throw error;
       }
 
-      const inserted = await prisma.$queryRaw<Array<{ id: string }>>`
-        INSERT INTO "corretor_studio_notifications" (
-          "recipientProfileId",
-          "actorProfileId",
-          "teamId",
-          "type",
-          "message",
-          "metadata"
-        )
-        VALUES (
-          ${input.recipientProfileId}::uuid,
-          ${input.actorProfileId}::uuid,
-          ${input.teamId}::uuid,
-          'ACTIVITY_REACTION'::"notification_type",
-          ${message},
-          ${JSON.stringify(metadata)}::jsonb
-        )
-        RETURNING "id";
-      `;
+      const created = await this.repository.insertActivityReactionNotificationRaw({
+        recipientProfileId: input.recipientProfileId,
+        actorProfileId: input.actorProfileId,
+        teamId: input.teamId,
+        message,
+        metadata,
+      });
 
-      const created = inserted[0] ?? null;
       if (created) {
         this.invalidateRecipients([input.recipientProfileId]);
         this.dispatchWebPushForItems([
@@ -591,7 +541,7 @@ class NotificationService {
 
   async createLeadProposalPendingNotification(input: LeadProposalPendingNotificationInput) {
     const uniqueRecipients = Array.from(
-      new Set(input.recipientProfileIds.filter((profileId) => !!profileId))
+      new Set(input.recipientProfileIds.filter((profileId) => !!profileId)),
     );
 
     if (uniqueRecipients.length === 0) {
@@ -600,8 +550,8 @@ class NotificationService {
 
     const message = `${input.actorName} moveu o lead ${input.leadName} para proposta pendente.`;
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         actorProfileId: input.actorProfileId,
         teamId: input.teamId,
@@ -620,8 +570,7 @@ class NotificationService {
           nextStatus: input.nextStatus,
         },
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -639,37 +588,47 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async listByRecipient(input: ListNotificationsInput) {
-    return listNotificationsCached(input);
+    // Sem "use cache": a lista muda a cada escrita e o `unread-count` (mesma tela)
+    // não é cacheado — cachear só a lista faz o menu divergir do contador por 15s.
+    return this.repository.listByRecipient(input);
   }
 
   async countUnreadByRecipient(input: RecipientNotificationsInput) {
-    return prisma.notification.count({
-      where: {
-        recipientProfileId: input.recipientProfileId,
-        isRead: false,
-      },
-    });
+    return this.repository.countUnreadByRecipient(input.recipientProfileId);
   }
 
   async markAllAsReadByRecipient(input: RecipientNotificationsInput) {
-    const result = await prisma.notification.updateMany({
-      where: {
-        recipientProfileId: input.recipientProfileId,
-        isRead: false,
-      },
-      data: {
-        isRead: true,
-        readAt: new Date(),
-      },
-    });
-
+    const count = await this.repository.markAllAsReadByRecipient(input.recipientProfileId);
     this.invalidateRecipients([input.recipientProfileId]);
+    return count;
+  }
 
-    return result.count;
+  async markSelectedAsReadByRecipient(input: RecipientNotificationIdsInput) {
+    const uniqueIds = Array.from(new Set(input.notificationIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return 0;
+
+    const count = await this.repository.markSelectedAsReadByRecipient(
+      input.recipientProfileId,
+      uniqueIds,
+    );
+    this.invalidateRecipients([input.recipientProfileId]);
+    return count;
+  }
+
+  async deleteByRecipient(input: RecipientNotificationIdsInput) {
+    const uniqueIds = Array.from(new Set(input.notificationIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return 0;
+
+    const count = await this.repository.deleteByRecipient(
+      input.recipientProfileId,
+      uniqueIds,
+    );
+    this.invalidateRecipients([input.recipientProfileId]);
+    return count;
   }
 
   /** @deprecated use listByRecipient */
@@ -689,7 +648,7 @@ class NotificationService {
 
   async createLeadTransferActivatedNotification(input: LeadTransferActivatedNotificationInput) {
     const uniqueRecipients = Array.from(
-      new Set(input.recipientProfileIds.filter((id) => !!id))
+      new Set(input.recipientProfileIds.filter((id) => !!id)),
     );
 
     if (uniqueRecipients.length === 0) {
@@ -699,8 +658,8 @@ class NotificationService {
     const sdrName = input.sdrName?.trim() || "Não informado";
     const message = `Lead ${input.leadName} foi adicionado para transferência. SDR: ${sdrName}.`;
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         teamId: input.teamId,
         type: NotificationType.LEAD_TRANSFER_ACTIVATED,
@@ -713,8 +672,7 @@ class NotificationService {
           scheduleShareUrl: input.scheduleShareUrl ?? null,
         },
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -734,25 +692,23 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async createTransferScheduleFailedNotification(input: LeadTransferScheduleFailedNotificationInput) {
     const message = `Lead ${input.leadName} foi transferido, mas o agendamento falhou: ${input.errorMessage}`;
 
-    const created = await prisma.notification.create({
-      data: {
-        recipientProfileId: input.recipientProfileId,
-        actorProfileId: null,
-        teamId: input.teamId,
-        type: NotificationType.LEAD_TRANSFER_SCHEDULE_FAILED,
-        message,
-        metadata: {
-          leadId: input.leadId,
-          leadCode: input.leadCode,
-          leadName: input.leadName,
-          errorMessage: input.errorMessage,
-        },
+    const created = await this.repository.createNotification({
+      recipientProfileId: input.recipientProfileId,
+      actorProfileId: null,
+      teamId: input.teamId,
+      type: NotificationType.LEAD_TRANSFER_SCHEDULE_FAILED,
+      message,
+      metadata: {
+        leadId: input.leadId,
+        leadCode: input.leadCode,
+        leadName: input.leadName,
+        errorMessage: input.errorMessage,
       },
     });
 
@@ -795,16 +751,15 @@ class NotificationService {
       meetingLink: input.meetingLink ?? null,
     };
 
-    const result = await prisma.notification.createMany({
-      data: uniqueRecipients.map((recipientProfileId) => ({
+    const createdCount = await this.repository.createNotificationsMany(
+      uniqueRecipients.map((recipientProfileId) => ({
         recipientProfileId,
         teamId: input.teamId,
         type: NotificationType.MEETING_REMINDER,
         message,
         metadata,
       })),
-      skipDuplicates: false,
-    });
+    );
 
     this.invalidateRecipients(uniqueRecipients);
 
@@ -818,29 +773,35 @@ class NotificationService {
       })),
     );
 
-    return { createdCount: result.count };
+    return { createdCount };
   }
 
   async createMeetingFollowUpDigestNotification(input: MeetingFollowUpDigestNotificationInput) {
-    const message =
-      input.role === "closer"
+    const hasLeadTarget = Boolean(input.leadId || input.leadCode);
+    const leadLabel = input.leadName?.trim() || input.leadCode?.trim() || "o lead";
+    const message = hasLeadTarget
+      ? input.role === "closer"
+        ? `Reunião com ${leadLabel} aguarda confirmação. Marque como realizada ou no-show.`
+        : `Reunião do lead ${leadLabel} aguarda confirmação há mais de 3 dias.`
+      : input.role === "closer"
         ? `Você tem ${input.leadCount} reunião${input.leadCount === 1 ? "" : "ões"} aguardando confirmação. Marque como realizada ou no-show.`
         : `Seu time tem ${input.leadCount} reunião${input.leadCount === 1 ? "" : "ões"} aguardando confirmação há mais de 3 dias.`;
 
-    const metadata = {
+    const metadata: NotificationLinkMetadata & Record<string, unknown> = {
       leadCount: input.leadCount,
       role: input.role,
       filter: "meeting_follow_up",
+      ...(input.leadId ? { leadId: input.leadId } : {}),
+      ...(input.leadCode ? { leadCode: input.leadCode } : {}),
+      ...(input.leadName ? { leadName: input.leadName } : {}),
     };
 
-    const created = await prisma.notification.create({
-      data: {
-        recipientProfileId: input.recipientProfileId,
-        teamId: input.teamId,
-        type: NotificationType.MEETING_FOLLOW_UP_DIGEST,
-        message,
-        metadata,
-      },
+    const created = await this.repository.createNotification({
+      recipientProfileId: input.recipientProfileId,
+      teamId: input.teamId,
+      type: NotificationType.MEETING_FOLLOW_UP_DIGEST,
+      message,
+      metadata: metadata as Prisma.InputJsonValue,
     });
 
     this.invalidateRecipients([input.recipientProfileId]);

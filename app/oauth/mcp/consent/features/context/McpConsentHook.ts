@@ -20,8 +20,11 @@ import type {
   McpTeamOption,
   McpUserAccount,
 } from "./McpConsentTypes";
-import { mcpConsentService } from "../services/McpConsentService";
-import type { IMcpConsentService } from "../services/IMcpConsentService";
+import { isPkceOAuthFlow, mcpConsentService } from "../services/McpConsentService";
+import type {
+  IMcpConsentService,
+  McpConsentBootstrapData,
+} from "../services/IMcpConsentService";
 
 export interface McpInitialSessionUser {
   supabaseId: string;
@@ -39,6 +42,7 @@ function isNextRedirectError(error: unknown): boolean {
 
 export function useMcpConsentController(
   initialSessionUser: McpInitialSessionUser | null = null,
+  initialBootstrap: McpConsentBootstrapData | null = null,
   service: IMcpConsentService = mcpConsentService,
 ) {
   const searchParams = useSearchParams();
@@ -48,24 +52,47 @@ export function useMcpConsentController(
   const sessionResolving = !initialSessionUser && authLoading;
 
   const searchString = searchParams.toString();
-  const oauth = useMemo(
+  const parsedOauth = useMemo(
     () => parseMcpOAuthParams(new URLSearchParams(searchString)),
     [searchString],
   );
+  const needsClientOAuthValidation = isPkceOAuthFlow(parsedOauth);
+  const canHydrateSynchronously = Boolean(initialBootstrap && !needsClientOAuthValidation);
+  const initialLoadKey =
+    canHydrateSynchronously && resolvedSupabaseId ? `${resolvedSupabaseId}|${searchString}` : null;
 
-  const [account, setAccount] = useState<McpUserAccount | null>(null);
-  const [teams, setTeams] = useState<McpTeamOption[]>([]);
-  const [authorizations, setAuthorizations] = useState<McpTeamAuthorizationMap>({});
+  const [serverClientName, setServerClientName] = useState<string | null>(null);
+  const [serverScopes, setServerScopes] = useState<typeof parsedOauth.requestedScopes | null>(null);
+  const oauth = useMemo(
+    () => ({
+      ...parsedOauth,
+      clientName: serverClientName || parsedOauth.clientName,
+      requestedScopes: serverScopes ?? parsedOauth.requestedScopes,
+    }),
+    [parsedOauth, serverClientName, serverScopes],
+  );
+
+  const [account, setAccount] = useState<McpUserAccount | null>(() =>
+    canHydrateSynchronously ? (initialBootstrap?.account ?? null) : null,
+  );
+  const [teams, setTeams] = useState<McpTeamOption[]>(() =>
+    canHydrateSynchronously ? (initialBootstrap?.teams ?? []) : [],
+  );
+  const [authorizations, setAuthorizations] = useState<McpTeamAuthorizationMap>(() =>
+    canHydrateSynchronously && initialBootstrap
+      ? createInitialTeamAuthorizations(initialBootstrap.teams, parsedOauth.requestedScopes)
+      : {},
+  );
   const [allCurrentAndFutureTeams, setAllCurrentAndFutureTeams] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !canHydrateSynchronously);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<McpConsentSubmissionResult | null>(null);
 
   const inFlightKeyRef = useRef<string | null>(null);
-  const lastLoadedKeyRef = useRef<string | null>(null);
+  const lastLoadedKeyRef = useRef<string | null>(initialLoadKey);
   const submitLockRef = useRef(false);
 
   const loadBootstrap = useCallback(
@@ -76,7 +103,7 @@ export function useMcpConsentController(
         return;
       }
 
-      const loadKey = `${resolvedSupabaseId}`;
+      const loadKey = `${resolvedSupabaseId}|${searchString}`;
       if (!force && (inFlightKeyRef.current === loadKey || lastLoadedKeyRef.current === loadKey)) {
         return;
       }
@@ -86,10 +113,18 @@ export function useMcpConsentController(
       setLoadError(null);
 
       try {
-        const data = await service.loadConsentBootstrap(resolvedSupabaseId, resolvedEmail);
+        const data = await service.loadConsentBootstrap(
+          resolvedSupabaseId,
+          resolvedEmail,
+          parsedOauth,
+          initialBootstrap,
+        );
+        const effectiveScopes = data.resolvedScopes ?? parsedOauth.requestedScopes;
+        setServerClientName(data.resolvedClientName ?? null);
+        setServerScopes(data.resolvedScopes ?? null);
         setAccount(data.account);
         setTeams(data.teams);
-        setAuthorizations(createInitialTeamAuthorizations(data.teams, oauth.requestedScopes));
+        setAuthorizations(createInitialTeamAuthorizations(data.teams, effectiveScopes));
         setAllCurrentAndFutureTeams(false);
         lastLoadedKeyRef.current = loadKey;
       } catch (error) {
@@ -105,7 +140,15 @@ export function useMcpConsentController(
         setIsLoading(false);
       }
     },
-    [oauth.requestedScopes, resolvedEmail, resolvedSupabaseId, service, sessionResolving],
+    [
+      initialBootstrap,
+      parsedOauth,
+      resolvedEmail,
+      resolvedSupabaseId,
+      searchString,
+      service,
+      sessionResolving,
+    ],
   );
 
   useEffect(() => {
@@ -229,13 +272,17 @@ export function useMcpConsentController(
         authorizedTeams,
       });
       setSubmissionResult(result);
-      toast.success(
-        allCurrentAndFutureTeams
-          ? "Acesso preparado para todos os times atuais e futuros."
-          : authorizedTeams.length === 1
-            ? `Acesso preparado para o time ${authorizedTeams[0].teamName}.`
-            : `Acesso preparado para ${authorizedTeams.length} times.`,
-      );
+      if (result.mode === "redirected") {
+        toast.success("Autorização concedida. Redirecionando para o cliente MCP...");
+      } else {
+        toast.success(
+          allCurrentAndFutureTeams
+            ? "Acesso preparado para todos os times atuais e futuros."
+            : authorizedTeams.length === 1
+              ? `Acesso preparado para o time ${authorizedTeams[0].teamName}.`
+              : `Acesso preparado para ${authorizedTeams.length} times.`,
+        );
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Não foi possível concluir a autorização.";

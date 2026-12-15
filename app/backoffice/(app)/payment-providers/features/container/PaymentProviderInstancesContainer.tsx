@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useEffect, useMemo, useState } from "react"
 import { Check, CreditCard, KeyRound, Pencil, ShieldCheck, X } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,23 +18,15 @@ import { usePaymentProviderInstances } from "../context/PaymentProviderInstances
 import type { CreatePaymentProviderInstance, PaymentProviderInstance } from "../services/IPaymentProviderInstancesService"
 import { paymentProviderInstancesService } from "../services/PaymentProviderInstancesService"
 import { CardConfigCard } from "../card-config/CardConfigCard"
+import {
+  getEditableCredentialDescriptors,
+  type CredentialVariableStatus,
+} from "@/lib/payment-provider/credential-schema"
 
 const PROVIDERS = [
   { key: "ABACATE_PAY", name: "Abacate Pay", description: "PIX e cartão de crédito" },
   { key: "ASAAS", name: "Asaas", description: "Credenciais de integração" },
 ] as const satisfies ReadonlyArray<{ key: PaymentProviderInstance["provider"]; name: string; description: string }>
-
-const CREDENTIAL_FIELDS: Record<PaymentProviderInstance["provider"], Array<{ key: string; label: string }>> = {
-  ABACATE_PAY: [
-    { key: "API_KEY", label: "Chave de API" },
-    { key: "WEBHOOK_SECRET", label: "Segredo do webhook" },
-    { key: "PUBLIC_KEY", label: "Chave pública" },
-  ],
-  ASAAS: [
-    { key: "API_KEY", label: "Chave de API" },
-    { key: "WEBHOOK_TOKEN", label: "Token do webhook" },
-  ],
-}
 
 const ENVIRONMENTS = [
   { value: "DEV", label: "Desenvolvimento", detail: "testes e validações" },
@@ -345,7 +337,10 @@ function EnvironmentPanel({
   const [externalAccountContext, setExternalAccountContext] = useState(instance?.externalAccountContext ?? siblingInstance?.externalAccountContext ?? defaultContext)
   const [accordionValue, setAccordionValue] = useState("")
   const [localSaving, setLocalSaving] = useState(false)
-  const credentialsSummary = Object.entries(instance?.credentials ?? {})
+  const credentialStatuses = useMemo(
+    () => resolveCredentialStatuses(provider, environment, instance),
+    [provider, environment, instance],
+  )
 
   useEffect(() => {
     setExternalAccountContext(instance?.externalAccountContext ?? siblingInstance?.externalAccountContext ?? defaultContext)
@@ -412,7 +407,7 @@ function EnvironmentPanel({
   }
 
   const isSaving = saving || localSaving
-  const required = (key: string) => !instance && (key !== "PUBLIC_KEY" || environment === "DEV")
+  const required = (key: string, defaultRequired: boolean) => !instance && defaultRequired
   const needsHealthCheck = provider === "ABACATE_PAY" && instance?.isDefault
 
   return (
@@ -438,22 +433,26 @@ function EnvironmentPanel({
         </div>
       </div>
 
-      {instance && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">Credenciais cadastradas</p>
-          {credentialsSummary.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma credencial salva.</p> : (
-            <div className="flex flex-wrap gap-2">
-              {credentialsSummary.map(([key, value]) => (
-                <Badge key={key} variant="outline" className="gap-1.5 px-2.5 py-1.5 font-normal">
-                  <KeyRound aria-hidden="true" className="size-3.5" />
-                  <span>{CREDENTIAL_FIELDS[provider].find((field) => field.key === key)?.label ?? key}</span>
-                  <span className="text-muted-foreground">{value.isSet ? (value.last4 ? `Final ${value.last4}` : "configurada") : "não configurada"}</span>
-                </Badge>
-              ))}
-            </div>
-          )}
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">Credenciais e variáveis do ambiente</p>
+        <p className="text-xs text-muted-foreground">
+          Valores salvos no backoffice têm prioridade; as variáveis de ambiente só entram como fallback quando não houver definição salva aqui.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {credentialStatuses.map((item) => (
+            <Badge key={item.key} variant="outline" className="h-auto max-w-full flex-wrap gap-1.5 px-2.5 py-1.5 font-normal">
+              <KeyRound aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="font-medium">{item.label}</span>
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground break-all">
+                {item.envVarName}
+              </code>
+              <span className="text-muted-foreground">
+                {formatCredentialSource(item)}
+              </span>
+            </Badge>
+          ))}
         </div>
-      )}
+      </div>
 
       <AccordionRoot type="multiple" multiple value={accordionValue ? [accordionValue] : []} onValueChange={(values) => setAccordionValue(values[0] ?? "")} className="rounded-lg border border-border">
         <AccordionItem value="environment-settings" className="border-0">
@@ -466,7 +465,7 @@ function EnvironmentPanel({
             </AccordionTrigger>
           </AccordionHeader>
           <AccordionPanel>
-            <form onSubmit={saveEnvironment} className="space-y-5">
+            <form onSubmit={saveEnvironment} className="flex flex-col gap-5">
               <Field>
                 <FieldLabel htmlFor={`${provider}-${environment}-context`}>Identificador técnico do ambiente</FieldLabel>
                 <Input
@@ -478,23 +477,32 @@ function EnvironmentPanel({
                   disabled={Boolean(instance)}
                   readOnly={Boolean(instance)}
                 />
-                <FieldDescription>Código interno usado para associar notificações do provider a esta configuração. Não é uma credencial nem o nome visível da integração.</FieldDescription>
+                <FieldDescription>Identificador interno usado pela aplicação para vincular cobranças, sessões e webhooks a esta conta. Não é uma credencial nem o nome visível da integração.</FieldDescription>
               </Field>
               <FieldGroup>
-                {CREDENTIAL_FIELDS[provider].map(({ key, label }) => (
+                {credentialStatuses.map(({ key, label, envVarName, required: defaultRequired, source }) => (
                   <Field key={key}>
-                    <FieldLabel htmlFor={`${provider}-${environment}-${key}`}>{label}{required(key) ? " *" : ""}</FieldLabel>
+                    <FieldLabel htmlFor={`${provider}-${environment}-${key}`} className="flex flex-wrap items-center gap-2">
+                      <span>{label}{required(key, defaultRequired) ? " *" : ""}</span>
+                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-normal text-foreground break-all">
+                        {envVarName}
+                      </code>
+                    </FieldLabel>
                     <Input
                       id={`${provider}-${environment}-${key}`}
                       type="password"
                       autoComplete="new-password"
                       value={credentials[key] ?? ""}
                       onChange={(event) => setCredentials((current) => ({ ...current, [key]: event.target.value }))}
-                      required={required(key)}
-                      placeholder={instance ? "Deixe vazio para manter a credencial salva" : "Cole a credencial deste ambiente"}
-                      aria-describedby={instance ? `${provider}-${environment}-${key}-help` : undefined}
+                      required={required(key, defaultRequired)}
+                      placeholder={instance ? "Deixe vazio para manter a definição atual" : "Cole a credencial deste ambiente"}
+                      aria-describedby={`${provider}-${environment}-${key}-help`}
                     />
-                    {instance && <FieldDescription id={`${provider}-${environment}-${key}-help`}>O segredo salvo nunca é revelado. Um novo valor substitui o atual.</FieldDescription>}
+                    <FieldDescription id={`${provider}-${environment}-${key}-help`}>
+                      {source === "backoffice"
+                        ? `Definida no backoffice (substitui ${envVarName}). O segredo salvo nunca é revelado; preencha apenas para atualizar.`
+                        : `Quando salva aqui, dispensa ${envVarName}. Sem definição no backoffice, a aplicação usa a variável de ambiente como fallback.`}
+                    </FieldDescription>
                   </Field>
                 ))}
               </FieldGroup>
@@ -511,6 +519,38 @@ function EnvironmentPanel({
       </AccordionRoot>
     </div>
   )
+}
+
+function resolveCredentialStatuses(
+  provider: Provider,
+  environment: Environment,
+  instance: PaymentProviderInstance | null,
+): CredentialVariableStatus[] {
+  if (instance?.credentialVariables?.length) {
+    return [...instance.credentialVariables]
+  }
+  return getEditableCredentialDescriptors(provider, environment).map(([key, descriptor]) => {
+    const credential = instance?.credentials[key]
+    return {
+      key,
+      label: descriptor.label,
+      envVarName: descriptor.envVarName,
+      visibility: descriptor.visibility,
+      required: descriptor.required,
+      source: credential?.isSet ? "backoffice" : "missing",
+      last4: credential?.last4 ?? null,
+    }
+  })
+}
+
+function formatCredentialSource(item: CredentialVariableStatus): string {
+  if (item.source === "backoffice") {
+    return item.last4 ? `Backoffice · Final ${item.last4}` : "Salva no backoffice"
+  }
+  if (item.source === "environment") {
+    return "Fallback via env"
+  }
+  return "Não configurada"
 }
 
 function ProviderLogo({ logoUrl, alt, large = false }: { logoUrl?: string | null; alt: string; large?: boolean }) {

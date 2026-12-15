@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { AlertTriangle, Loader2, Lock } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
-import { useAbacateCard } from "@/app/adesao/[token]/features/context/AbacateCardHook"
+import { useCardCheckout } from "@/components/payments/useCardCheckout"
 import { ForceLightDocument } from "@/app/forms/[publicId]/features/components/ForceLightDocument"
 import { SelfCheckoutSkeleton } from "@/app/checkout/features/components/SelfCheckoutSkeleton"
 import {
@@ -20,6 +20,7 @@ import { CheckoutStepper } from "@/components/checkout/CheckoutStepper"
 import { CheckoutSuccess } from "@/components/checkout/CheckoutSuccess"
 import { CheckoutTermsNotice } from "@/components/checkout/CheckoutTermsNotice"
 import {
+  clampPhaseIndex,
   errorsForPhase,
   nextPhaseIndex,
   phaseIndexForField,
@@ -30,10 +31,10 @@ import { Button } from "@/components/ui/button"
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability"
 import { pickBillingType, resolveCheckoutMethods } from "./checkoutMethods"
 import { isPixExpired } from "./pixExpiry"
-import { getProviderBranding, type CheckoutPaymentProvider } from "./providerBranding"
+import type { CheckoutPaymentProvider } from "./providerBranding"
 import {
-  PUBLIC_CHECKOUT_PHASES,
   firstPaymentField,
+  publicCheckoutPhases,
   validatePaymentForm,
   type PaymentFieldErrors,
   type PaymentFieldName,
@@ -51,7 +52,6 @@ import type {
 import { usePublicCheckoutPayer } from "./usePublicCheckoutPayer"
 
 const DEFAULT_ATTEMPT_DURATION_MS = 25 * 60 * 1000
-const LAST_PHASE = PUBLIC_CHECKOUT_PHASES.length - 1
 
 /** O cartão vai só como token do Abacate Pay; os campos crus do contrato antigo ficam vazios. */
 const EMPTY_CREDIT_CARD: PublicCheckoutPaymentInput["creditCard"] = {
@@ -100,10 +100,13 @@ export function PublicCheckoutFlow({
   availableMethods,
   successVariant = "newContract",
   successDescription,
+  successHref = "/",
+  showSignOut = false,
   provider,
   canRegeneratePix = false,
-  abacatePublicKey,
+  cardCheckout,
   skipAddress = false,
+  planExtras,
   onRetry,
 }: {
   /**
@@ -115,15 +118,21 @@ export function PublicCheckoutFlow({
   provider?: CheckoutPaymentProvider | null
   /** Quando true, PIX/tentativa expirados oferecem "Gerar novo PIX" reaproveitando os dados do pagador. */
   canRegeneratePix?: boolean
-  /** Chave pública do Abacate Pay. Sem ela o cartão não é oferecido. */
-  abacatePublicKey?: string | null
+  /** Provedor e chave pública que montam o campo de cartão. Sem eles o cartão não é oferecido. */
+  cardCheckout?: { provider: string; publicKey: string } | null
   skipAddress?: boolean
+  /** Bloco da etapa do plano abaixo do resumo (ex.: usuários e times adicionais). */
+  planExtras?: ReactNode
   /** Legado: PIX sem coleta de endereço. Implica `availableMethods = ["PIX"]`. */
   pixOnly?: boolean
   /** Copy da tela de sucesso: contratação nova (padrão) ou add-on. */
   successVariant?: "newContract" | "addon"
   /** Texto extra abaixo da tela de sucesso (ex.: prazo de crédito). A copy da variante já vem no CheckoutSuccess. */
   successDescription?: string
+  /** Para onde a confirmação do add-on leva após alguns segundos (padrão: página inicial pública). */
+  successHref?: string
+  /** Checkout logado (add-on): mostra "Sair" no cabeçalho. */
+  showSignOut?: boolean
   attemptStorageKey: string
   attemptDurationMs?: number
   details: PublicCheckoutDetails | null
@@ -138,7 +147,7 @@ export function PublicCheckoutFlow({
   /** Nova tentativa após erro de carregamento. Sem ele, recarrega a página. */
   onRetry?: () => void
 }) {
-  const [phaseIndex, setPhaseIndex] = useState(0)
+  const [requestedPhaseIndex, setPhaseIndex] = useState(0)
   const [chosenBillingType, setChosenBillingType] = useState<PublicCheckoutBillingType | null>(null)
   const [attemptStartedAt, setAttemptStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now())
@@ -147,7 +156,7 @@ export function PublicCheckoutFlow({
   const lastInputRef = useRef<PublicCheckoutPaymentInput | null>(null)
 
   const payer = usePublicCheckoutPayer({ prefill, ready: details !== null })
-  const card = useAbacateCard()
+  const card = useCardCheckout(cardCheckout?.provider ?? null)
 
   const methods = useMemo(
     () => resolveCheckoutMethods({ availableMethods, pixOnly }),
@@ -156,7 +165,7 @@ export function PublicCheckoutFlow({
   )
   // O cartão só é oferecido com o formulário seguro configurado; sem chave, só PIX.
   const offeredMethods: AvailableBillingTypes = methods.filter(
-    (method) => method === "PIX" || (method === "CREDIT_CARD" && Boolean(abacatePublicKey)),
+    (method) => method === "PIX" || (method === "CREDIT_CARD" && Boolean(cardCheckout)),
   )
   const billingType = pickBillingType(chosenBillingType ?? details?.presetBillingType, offeredMethods)
   const isCard = billingType === "CREDIT_CARD"
@@ -169,13 +178,20 @@ export function PublicCheckoutFlow({
   const isPaid = payment?.status === "paid"
   const isLocked = isSubmitting || Boolean(payment)
   const isBusy = isSubmitting || card.isTokenizing || isRegeneratingPix
-  const isLastPhase = phaseIndex === LAST_PHASE
+  // PIX tem 2 etapas e cartão 3: trocar a forma de pagamento nunca deixa a fase fora da lista.
+  const phases = publicCheckoutPhases(isCard)
+  const lastPhase = phases.length - 1
+  const phaseIndex = clampPhaseIndex(requestedPhaseIndex, phases.length)
+  const isLastPhase = phaseIndex === lastPhase
   const isPixExpiredNow =
     canRegeneratePix && payment?.status === "pending" && isPixExpired(payment.pix?.expirationDate, now)
 
   const pixTotal = details?.billingTypePrices.PIX.total ?? 0
   const cardTotal = details?.billingTypePrices.CREDIT_CARD.total ?? 0
   const orderTotal = details?.billingTypePrices[billingType].total ?? 0
+  // As opções de pagamento mostram só o valor do produto; os adicionais entram apenas no total do pedido.
+  const optionPixTotal = details?.productTotals?.PIX ?? pixTotal
+  const optionCardTotal = details?.productTotals?.CREDIT_CARD ?? cardTotal
   const payerEmail = payer.form.email.trim()
 
   useEffect(() => {
@@ -227,7 +243,7 @@ export function PublicCheckoutFlow({
 
   /** Leva à fase do campo com erro e foca o campo. */
   function goToField(field: PaymentFieldName) {
-    const index = phaseIndexForField(PUBLIC_CHECKOUT_PHASES, field)
+    const index = phaseIndexForField(phases, field)
     if (index >= 0) setPhaseIndex(index)
     focusWhenReady(publicCheckoutFieldId(field))
   }
@@ -235,11 +251,11 @@ export function PublicCheckoutFlow({
   /** Continuar valida só a fase atual; o Resumo não tem campos, então sempre avança. */
   function goNext() {
     const errors = validate()
-    const phaseErrors = errorsForPhase(PUBLIC_CHECKOUT_PHASES[phaseIndex], errors) as PaymentFieldErrors
+    const phaseErrors = errorsForPhase(phases[phaseIndex], errors) as PaymentFieldErrors
     payer.setFieldErrors(phaseErrors)
     const field = firstPaymentField(phaseErrors)
     if (field) return goToField(field)
-    setPhaseIndex(nextPhaseIndex(phaseIndex, PUBLIC_CHECKOUT_PHASES.length))
+    setPhaseIndex(nextPhaseIndex(phaseIndex, phases.length))
   }
 
   function goBack() {
@@ -277,7 +293,7 @@ export function PublicCheckoutFlow({
     payer.setFieldErrors(errors)
     const field = firstPaymentField(errors)
     if (field) return goToField(field)
-    if (isCard && !isLastPhase) return setPhaseIndex(LAST_PHASE)
+    if (isCard && !isLastPhase) return setPhaseIndex(lastPhase)
 
     let cardToken: string | undefined
     if (isCard) {
@@ -335,7 +351,24 @@ export function PublicCheckoutFlow({
 
   function renderPhase(index: number) {
     if (!details) return null
-    if (index === 0) return <PublicCheckoutSummaryStep details={details} />
+    if (index === 0) return <PublicCheckoutSummaryStep details={details}>{planExtras}</PublicCheckoutSummaryStep>
+    if (isCard && cardCheckout && index === lastPhase) {
+      return (
+        <PublicCheckoutCardSection
+          provider={cardCheckout.provider}
+          publicKey={cardCheckout.publicKey}
+          amountInCents={Math.round(cardTotal * 100)}
+          cardFieldRef={card.cardFieldRef}
+          error={card.cardError}
+          disabled={isBusy}
+          total={cardTotal}
+          maxInstallments={maxInstallments}
+          installments={installments}
+          onInstallmentsChange={card.setInstallmentsChoice}
+          installmentSchedule={details.installmentSplitMode === "CUSTOM" ? details.installmentSchedule : null}
+        />
+      )
+    }
     return (
       <PublicCheckoutPaymentStep
         form={payer.form}
@@ -344,41 +377,23 @@ export function PublicCheckoutFlow({
         addressLocked={isLocked || !payer.cepResolved}
         showAddress={requiresAddress}
         onFieldChange={payer.setField}
-      >
-        {isCard && abacatePublicKey ? (
-          <PublicCheckoutCardSection
-            publicKey={abacatePublicKey}
-            amountInCents={Math.round(cardTotal * 100)}
-            cardFieldRef={card.cardFieldRef}
-            error={card.cardError}
-            disabled={isBusy}
-            total={cardTotal}
-            maxInstallments={maxInstallments}
-            installments={installments}
-            onInstallmentsChange={card.setInstallmentsChoice}
-            installmentSchedule={details.installmentSplitMode === "CUSTOM" ? details.installmentSchedule : null}
-          />
-        ) : null}
-      </PublicCheckoutPaymentStep>
+      />
     )
   }
 
   function renderOutcome() {
     if (payment?.pix) {
       return (
-        <div className="flex flex-col gap-3">
-          <CheckoutPixPayment
-            pix={payment.pix}
-            email={payerEmail || null}
-            now={now}
-            isExpired={isPixExpiredNow}
-            isValidating={isValidatingPayment}
-            isRegenerating={isRegeneratingPix}
-            onValidate={() => void validatePayment()}
-            onRegenerate={() => void handleRegeneratePix()}
-          />
-          {provider ? <p className="text-center text-xs text-muted-foreground">{getProviderBranding(provider).label}</p> : null}
-        </div>
+        <CheckoutPixPayment
+          pix={payment.pix}
+          email={payerEmail || null}
+          now={now}
+          isExpired={isPixExpiredNow}
+          isValidating={isValidatingPayment}
+          isRegenerating={isRegeneratingPix}
+          onValidate={() => void validatePayment()}
+          onRegenerate={() => void handleRegeneratePix()}
+        />
       )
     }
     if (payment?.billingType === "CREDIT_CARD" && payment.status === "pending") {
@@ -393,7 +408,7 @@ export function PublicCheckoutFlow({
 
   if (isPaid && details) {
     return (
-      <PublicCheckoutShell variant="light" provider={provider} issuedLabel={details.issuedLabel} issuedValue={details.issuedValue}>
+      <PublicCheckoutShell variant="light" showSignOut={showSignOut} provider={provider} issuedLabel={details.issuedLabel} issuedValue={details.issuedValue}>
         <ForceLightDocument />
         {successVariant === "addon" ? (
           <CheckoutSuccess
@@ -402,7 +417,7 @@ export function PublicCheckoutFlow({
             planLabel={details.includedTitle}
             paymentLabel={isCard ? `Cartão de crédito em ${installments}x` : "PIX à vista"}
             total={orderTotal}
-            ctaHref="/"
+            ctaHref={successHref}
           />
         ) : (
           <CheckoutSuccess
@@ -421,7 +436,7 @@ export function PublicCheckoutFlow({
   }
 
   return (
-    <PublicCheckoutShell variant="light" provider={provider} issuedLabel={details?.issuedLabel} issuedValue={details?.issuedValue}>
+    <PublicCheckoutShell variant="light" showSignOut={showSignOut} provider={provider} issuedLabel={details?.issuedLabel} issuedValue={details?.issuedValue}>
       <ForceLightDocument />
 
       {isLoading ? <SelfCheckoutSkeleton /> : null}
@@ -464,7 +479,7 @@ export function PublicCheckoutFlow({
                 renderOutcome()
               ) : (
                 <>
-                  <CheckoutStepper labels={PUBLIC_CHECKOUT_PHASES.map((phase) => phase.label)} currentIndex={phaseIndex}>
+                  <CheckoutStepper labels={phases.map((phase) => phase.label)} currentIndex={phaseIndex}>
                     {renderPhase(phaseIndex)}
                   </CheckoutStepper>
                   <CheckoutPhaseNav
@@ -481,9 +496,9 @@ export function PublicCheckoutFlow({
                 <CheckoutPaymentMethod
                   methods={offeredMethods}
                   value={billingType}
-                  pixTotal={pixTotal}
-                  cardTotal={cardTotal}
-                  pixSavings={Math.max(0, cardTotal - pixTotal)}
+                  pixTotal={optionPixTotal}
+                  cardTotal={optionCardTotal}
+                  pixSavings={Math.max(0, optionCardTotal - optionPixTotal)}
                   maxInstallments={Math.max(1, maxInstallmentsOfContract)}
                   disabled={isLocked}
                   onChange={setChosenBillingType}

@@ -58,4 +58,9 @@ export const cacheTags = {
   /** Dominio de formularios do time, chaveado por hostname (resolucao no serving publico). */
   teamFormDomain: (hostname: string) => `team-form-domain:${hostname}`,
   teamStudioDomain: (hostname: string) => `team-studio-domain:${hostname}`,
+  profileBySupabaseId: (supabaseId: string) => `profile-by-supabase:${supabaseId}`,
+  userTeams: (supabaseId: string) => `user-teams:${supabaseId}`,
+  operationalAccess: (profileId: string, teamId?: string | null) =>
+    `operational-access:${profileId}:${teamId ?? "none"}`,
+  subscriptionCheck: (identifier: string) => `subscription-check:${identifier}`,
 } as const;

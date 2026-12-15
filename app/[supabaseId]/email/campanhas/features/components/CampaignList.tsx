@@ -46,6 +46,7 @@ import { useTimezone } from "@/app/context/TimezoneContext"
 import { formatIntimezone } from "@/lib/dates"
 import { formatEmailCreatorLabel } from "@/lib/email/format-email-creator"
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { getCampaignSendBlockReason } from "../utils/getCampaignSendBlockReason"
 import {
   CAMPAIGN_CANCEL_SENDING_ACCEPTED_COPY,
@@ -481,15 +482,17 @@ export function CampaignList({
                         Crie uma campanha para disparar comunicações para a sua base.
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="max-lg:h-11"
-                      onClick={() => void openWizard()}
-                      disabled={readOnly}
-                    >
-                      Criar campanha
-                    </Button>
+                    <ReadOnlyActionGuard>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="max-lg:h-11"
+                        onClick={() => void openWizard()}
+                        disabled={readOnly}
+                      >
+                        Criar campanha
+                      </Button>
+                    </ReadOnlyActionGuard>
                   </div>
                 </TableCell>
               </TableRow>

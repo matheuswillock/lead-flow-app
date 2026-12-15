@@ -19,7 +19,7 @@ const accentClass: Record<AccentToken, string> = {
 export function StatTile({ label, value, suffix, sub, accent, icon }: StatTileProps) {
   return (
     <div className="rounded-lg border border-border bg-muted/40 p-3">
-      <div className="flex items-center justify-between text-foreground/55 text-[10.5px] uppercase tracking-wider font-semibold mb-1.5">
+      <div className="flex items-center justify-between text-foreground/55 text-[11px] uppercase tracking-wider font-semibold mb-1.5">
         <span>{label}</span>
         {icon && <span className="text-foreground/55">{icon}</span>}
       </div>

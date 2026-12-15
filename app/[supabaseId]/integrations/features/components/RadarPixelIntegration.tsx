@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import { Code, Copy, Radio, RefreshCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { Code, Radio, RefreshCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -31,6 +32,8 @@ import { useIntegrationsContext } from "../context/IntegrationsContext";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates";
 import type { RadarPixelHitLogItem } from "../services/IIntegrationsService";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 const LOG_EVENT_TYPE_LABEL: Record<string, string> = {
   "pixel.pageview": "Pageview",
@@ -63,6 +66,7 @@ function PixelHitLogRow({ log, isSelected, onSelect }: { log: RadarPixelHitLogIt
 }
 
 export function RadarPixelIntegration() {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const {
     radarPixelConfig,
     radarPixelAllowedOriginsInput,
@@ -138,15 +142,17 @@ export function RadarPixelIntegration() {
                     <AlertDescription>
                       Qualquer site pode disparar este pixel. Adicione domínios permitidos para restringir.
                     </AlertDescription>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0 max-lg:h-11"
-                      onClick={focusOriginsInput}
-                    >
-                      Adicionar domínios
-                    </Button>
+                    <ReadOnlyActionGuard>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 max-lg:h-11"
+                        onClick={focusOriginsInput}
+                      >
+                        Adicionar domínios
+                      </Button>
+                    </ReadOnlyActionGuard>
                   </div>
                 </Alert>
               )}
@@ -163,7 +169,7 @@ export function RadarPixelIntegration() {
                   placeholder={"https://seusite.com\nhttps://blog.seusite.com"}
                   value={radarPixelAllowedOriginsInput}
                   onChange={(e) => setRadarPixelAllowedOriginsInput(e.target.value)}
-                  disabled={radarPixelSaving || radarPixelDeleting}
+                  disabled={radarPixelSaving || radarPixelDeleting || isReadOnlyAccess}
                 />
                 <p className="text-xs text-muted-foreground">
                   Deixe vazio para aceitar qualquer origem (não recomendado em produção).
@@ -171,41 +177,40 @@ export function RadarPixelIntegration() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Button
-                  onClick={saveRadarPixelConfig}
-                  disabled={radarPixelSaving || radarPixelDeleting}
-                  size="sm"
-                  className="max-lg:h-11"
-                >
-                  <Save />
-                  {radarPixelSaving ? "Salvando…" : radarPixelConfig?.configured ? "Atualizar pixel" : "Ativar pixel"}
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    onClick={saveRadarPixelConfig}
+                    disabled={radarPixelSaving || radarPixelDeleting}
+                    size="sm"
+                    className="max-lg:h-11"
+                  >
+                    <Save />
+                    {radarPixelSaving ? "Salvando…" : radarPixelConfig?.configured ? "Atualizar pixel" : "Ativar pixel"}
+                  </Button>
+                </ReadOnlyActionGuard>
 
                 {radarPixelConfig?.configured && (
                   <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="max-lg:h-11"
-                      onClick={copyRadarPixelSnippet}
+                    <ButtonCopy
+                      label="Copiar snippet"
+                      onCopy={copyRadarPixelSnippet}
                       disabled={radarPixelSaving || radarPixelDeleting}
-                    >
-                      <Copy />
-                      Copiar snippet
-                    </Button>
+                    />
 
                     <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="max-lg:h-11"
-                          disabled={radarPixelDeleting || radarPixelSaving}
-                        >
-                          <Trash2 />
-                          {radarPixelDeleting ? "Removendo…" : "Remover pixel"}
-                        </Button>
-                      </AlertDialogTrigger>
+                      <ReadOnlyActionGuard>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="max-lg:h-11"
+                            disabled={radarPixelDeleting || radarPixelSaving}
+                          >
+                            <Trash2 />
+                            {radarPixelDeleting ? "Removendo…" : "Remover pixel"}
+                          </Button>
+                        </AlertDialogTrigger>
+                      </ReadOnlyActionGuard>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>Remover pixel de rastreamento?</AlertDialogTitle>

@@ -17,6 +17,8 @@ export type AsaasWebhookBody = {
   payment?: {
     id?: string;
     status?: string;
+    billingType?: string;
+    value?: number;
     externalReference?: string;
     checkoutSession?: string;
     subscription?: string;
@@ -278,6 +280,23 @@ export async function processAsaasWebhookEvent(
             eventId,
             errorMessages: actionResult.errorMessages,
           });
+        } else {
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          );
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "pending_action",
+            saleId: externalReference ?? paymentId,
+            paymentId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: "Ação pendente / Upgrade",
+            amountCents:
+              body.payment.value != null ? Math.round(Number(body.payment.value) * 100) : null,
+            paymentMethod: body.payment.billingType ?? "PIX",
+            provider: "ASAAS",
+            confirmedAt: new Date(),
+          });
         }
       } catch (error) {
         rethrowIfPrerenderInterrupted(error);
@@ -347,9 +366,32 @@ export async function processAsaasWebhookEvent(
           });
 
           const details = purchaseResult.result as
-            | { purchaseType?: string; checkoutId?: string; productSlug?: string }
+            | {
+                purchaseType?: string;
+                checkoutId?: string;
+                productSlug?: string;
+                amount?: number;
+                billingType?: string | null;
+                description?: string | null;
+              }
             | null
             | undefined;
+
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          );
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "platform_purchase",
+            saleId: details?.checkoutId ?? externalReference ?? paymentId,
+            paymentId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: details?.description || details?.productSlug || details?.purchaseType || "Add-on",
+            amountCents: typeof details?.amount === "number" ? Math.round(details.amount * 100) : null,
+            paymentMethod: details?.billingType ?? "ASAAS",
+            provider: "ASAAS",
+            confirmedAt: new Date(),
+          });
 
           if (details?.purchaseType === "email_credits") {
             const { applyEmailCreditsPaidPurchaseUseCase } = await import(
@@ -406,6 +448,29 @@ export async function processAsaasWebhookEvent(
             errorMessages: applyResult.errorMessages,
             paymentId,
             externalReference,
+          });
+        } else {
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          );
+          const changeOrderAmount =
+            (applyResult.result as { targetAmount?: unknown; amount?: unknown } | null)?.targetAmount ??
+            (applyResult.result as { amount?: unknown } | null)?.amount ??
+            body.payment.value;
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "subscription_change_order",
+            saleId: externalReference ?? paymentId,
+            paymentId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: "Alteração de assinatura",
+            amountCents:
+              changeOrderAmount != null && Number.isFinite(Number(changeOrderAmount))
+                ? Math.round(Number(changeOrderAmount) * 100)
+                : null,
+            paymentMethod: body.payment.billingType ?? "PIX",
+            provider: "ASAAS",
+            confirmedAt: new Date(),
           });
         }
       } catch (error) {

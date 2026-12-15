@@ -58,6 +58,16 @@ no no
     
 
 
+        BethaniaOutboxStatus {
+            pending pending
+sending sending
+sent sent
+failed failed
+suppressed suppressed
+        }
+    
+
+
         TeamMeetingSlotReservationSource {
             internal internal
 public_form public_form
@@ -499,6 +509,11 @@ schedule_invite schedule_invite
 welcome welcome
 operator_invite operator_invite
 meeting_invite meeting_invite
+subscription_notification subscription_notification
+delinquency_reminder delinquency_reminder
+adhesion_notification adhesion_notification
+account_deletion account_deletion
+lead_notification lead_notification
 other other
         }
     
@@ -790,6 +805,7 @@ add_member add_member
 add_user add_user
 transfer_team transfer_team
 update_subscription_credits update_subscription_credits
+upgrade_subscription_cycle upgrade_subscription_cycle
         }
     
 
@@ -1127,9 +1143,25 @@ LAB LAB
     
 
 
+        corretor_studio_plan_quote_source {
+            simulator simulator
+public_lead_form public_lead_form
+        }
+    
+
+
         BackofficeOperationalCapability {
             ASSOCIADOS_QUEUE ASSOCIADOS_QUEUE
 MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
+        }
+    
+
+
+        backoffice_proposal_status {
+            active active
+accepted accepted
+expired expired
+revoked revoked
         }
     
 
@@ -1139,6 +1171,7 @@ MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
 TEAM TEAM
 TEAM_MEMBER TEAM_MEMBER
 PAYMENT_PROVIDER_CONFIG PAYMENT_PROVIDER_CONFIG
+LEAD LEAD
         }
     
 
@@ -1164,6 +1197,13 @@ FAILED FAILED
             LOGIN LOGIN
 ACCOUNT ACCOUNT
 BACKOFFICE BACKOFFICE
+        }
+    
+
+
+        CommissionInstallmentStatus {
+            pending pending
+received received
         }
     
 
@@ -1279,176 +1319,6 @@ failed failed
 pending pending
 failed failed
 inconclusive inconclusive
-        }
-    
-
-
-        WhatsAppProvider {
-            EVOLUTION EVOLUTION
-        }
-    
-
-
-        WhatsAppEngine {
-            OPENWA OPENWA
-META META
-        }
-    
-
-
-        WhatsAppConnectionStatus {
-            PENDING PENDING
-INITIALIZING INITIALIZING
-QR_READY QR_READY
-CONNECTED CONNECTED
-DISCONNECTED DISCONNECTED
-ERROR ERROR
-BANNED BANNED
-        }
-    
-
-
-        WhatsAppMessageDirection {
-            INBOUND INBOUND
-OUTBOUND OUTBOUND
-        }
-    
-
-
-        WhatsAppMessageType {
-            TEXT TEXT
-IMAGE IMAGE
-AUDIO AUDIO
-VIDEO VIDEO
-DOCUMENT DOCUMENT
-STICKER STICKER
-LOCATION LOCATION
-CONTACT CONTACT
-UNKNOWN UNKNOWN
-        }
-    
-
-
-        WhatsAppMessageStatus {
-            PENDING PENDING
-SENT SENT
-DELIVERED DELIVERED
-READ READ
-PLAYED PLAYED
-UNKNOWN UNKNOWN
-FAILED FAILED
-RECEIVED RECEIVED
-        }
-    
-
-
-        WhatsAppMediaStatus {
-            PROCESSING PROCESSING
-AVAILABLE AVAILABLE
-EXPIRED EXPIRED
-FAILED FAILED
-        }
-    
-
-
-        WhatsAppMessageActionCommandKind {
-            REACT REACT
-UNREACT UNREACT
-DELETE_FOR_EVERYONE DELETE_FOR_EVERYONE
-        }
-    
-
-
-        WhatsAppMessageActionCommandStatus {
-            PENDING PENDING
-APPLIED APPLIED
-UNKNOWN UNKNOWN
-FAILED FAILED
-        }
-    
-
-
-        WhatsAppOutboundCommandStatus {
-            PENDING PENDING
-SENT SENT
-UNKNOWN UNKNOWN
-FAILED FAILED
-        }
-    
-
-
-        WhatsAppWebhookEventStatus {
-            PENDING PENDING
-PROCESSING PROCESSING
-PROCESSED PROCESSED
-DEAD_LETTER DEAD_LETTER
-        }
-    
-
-
-        WhatsAppUsageEventType {
-            OUTBOUND_MESSAGE OUTBOUND_MESSAGE
-INBOUND_MESSAGE INBOUND_MESSAGE
-CONNECTION_EVENT CONNECTION_EVENT
-RECONNECTION_EVENT RECONNECTION_EVENT
-        }
-    
-
-
-        WhatsAppHistorySyncStatus {
-            IDLE IDLE
-RUNNING RUNNING
-COMPLETED COMPLETED
-FAILED FAILED
-        }
-    
-
-
-        WhatsAppHandoffMode {
-            BOT BOT
-HUMAN HUMAN
-        }
-    
-
-
-        WhatsAppContactNameSource {
-            MANUAL MANUAL
-LEAD LEAD
-PHONE_BOOK PHONE_BOOK
-PUSH_NAME PUSH_NAME
-PHONE_NUMBER PHONE_NUMBER
-        }
-    
-
-
-        WhatsAppAutoResponseRuleType {
-            WELCOME WELCOME
-OFF_HOURS OFF_HOURS
-KEYWORD KEYWORD
-        }
-    
-
-
-        WhatsAppAutoResponseMatchMode {
-            CONTAINS CONTAINS
-EXACT EXACT
-STARTS_WITH STARTS_WITH
-        }
-    
-
-
-        TeamWhatsAppContactSource {
-            PHONE_CONTACTS PHONE_CONTACTS
-GROUP_PARTICIPANT GROUP_PARTICIPANT
-        }
-    
-
-
-        WhatsAppContactSyncState {
-            FRESH FRESH
-STALE STALE
-UNRESOLVED UNRESOLVED
-CONFLICT CONFLICT
         }
     
 
@@ -1840,6 +1710,52 @@ completed completed
 fixed fixed
         }
     
+
+
+        backoffice_event_notifier_delivery_status {
+            pending pending
+processing processing
+sent sent
+failed failed
+        }
+    
+
+
+        whatsapp_studio_connection_status {
+            disconnected disconnected
+connecting connecting
+connected connected
+logged_out logged_out
+qrcode_timeout qrcode_timeout
+        }
+    
+
+
+        whatsapp_studio_message_direction {
+            inbound inbound
+outbound outbound
+        }
+    
+
+
+        whatsapp_studio_message_type {
+            text text
+image image
+audio audio
+video video
+document document
+        }
+    
+
+
+        whatsapp_studio_message_status {
+            pending pending
+sent sent
+delivered delivered
+read read
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -1847,6 +1763,9 @@ fixed fixed
     String supabaseId "❓"
     String fullName "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
+    DateTime whatsappPhoneVerifiedAt "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
     String address "❓"
@@ -1862,6 +1781,7 @@ fixed fixed
     Boolean isMaster 
     Boolean hasPermanentSubscription 
     Boolean hasUnlimitedUsers 
+    Boolean hasMonthlyPixOffer 
     Boolean multiskillEnabled 
     String asaasCustomerId "❓"
     AsaasAccount asaasCustomerAccount 
@@ -2002,6 +1922,7 @@ fixed fixed
     String nome 
     Json state 
     Json resumo "❓"
+    PlanQuoteSource source 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2123,6 +2044,23 @@ fixed fixed
     }
   
 
+  "invoice_external_payments" {
+    String id "🗝️"
+    String profile_id 
+    String asaas_payment_id 
+    AsaasAccount asaas_account 
+    String reference 
+    String proof_url "❓"
+    String operator_id 
+    DateTime paid_at 
+    Decimal amount 
+    DateTime due_date "❓"
+    String description "❓"
+    String asaas_subscription_id "❓"
+    DateTime created_at 
+    }
+  
+
   "billing_grace_payments" {
     String id "🗝️"
     String account_id 
@@ -2146,6 +2084,9 @@ fixed fixed
     DateTime terms_accepted_at "❓"
     String terms_version "❓"
     String revoked_profile_ids 
+    String revoked_team_ids 
+    String added_team_names 
+    Json added_users 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -2238,6 +2179,8 @@ fixed fixed
     String fullName 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     String asaasCustomerId "❓"
@@ -2261,6 +2204,7 @@ fixed fixed
     String invoiceUrl "❓"
     String pixQrCode "❓"
     String pixPayload "❓"
+    Json externalPayment "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2295,6 +2239,8 @@ fixed fixed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cpfCnpj "❓"
     String notes "❓"
     BackofficeLeadStatus status 
@@ -2333,10 +2279,34 @@ fixed fixed
     }
   
 
+  "backoffice_proposals" {
+    String id "🗝️"
+    String publicCode 
+    String title 
+    String recipients 
+    Json deliverablesJson 
+    String inclusions 
+    Int termMonths 
+    Int totalCents 
+    Int maxInstallments 
+    String whatsappPhone 
+    String whatsappMessage 
+    BackofficeProposalStatus status 
+    DateTime expiresAt 
+    DateTime sentAt "❓"
+    DateTime viewedAt "❓"
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "backoffice_adhesions" {
     String id "🗝️"
     String fullName 
     String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String email "❓"
     String cpfCnpj "❓"
     String postalCode "❓"
@@ -2417,10 +2387,13 @@ fixed fixed
     String payer_email 
     String payer_tax_id 
     String payer_cellphone 
+    String payer_cellphone_country "❓"
+    String payer_cellphone_e164 "❓"
     Json payment_instructions "❓"
     DateTime confirmed_at "❓"
     DateTime completed_at "❓"
     String failure_reason "❓"
+    Int ledger_installment_indexes 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -2461,6 +2434,9 @@ fixed fixed
     BackofficeEmailDispatchProvider provider 
     BackofficeEmailDispatchCategory category 
     String subject 
+    String htmlContent "❓"
+    String textContent "❓"
+    String templateName "❓"
     BackofficeEmailDispatchStatus status 
     String resendEmailId "❓"
     String sourceType "❓"
@@ -2679,6 +2655,8 @@ fixed fixed
     String name 
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String cnpj "❓"
     String razaoSocial "❓"
     String age "❓"
@@ -2832,6 +2810,38 @@ fixed fixed
     }
   
 
+  "corretor_studio_commission_entry" {
+    String id "🗝️"
+    String clientName 
+    String operadora 
+    String origin "❓"
+    String production "❓"
+    Decimal saleAmount 
+    Decimal commissionPercent 
+    DateTime startDate 
+    Boolean isAdvanced 
+    Decimal advanceFeePercent "❓"
+    String notes "❓"
+    String createdBy "❓"
+    String updatedBy "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_commission_installment" {
+    String id "🗝️"
+    Int number 
+    Decimal percent 
+    Decimal amount 
+    DateTime dueMonth 
+    CommissionInstallmentStatus status 
+    DateTime receivedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "corretor_studio_lead_finalized_holders" {
     String id "🗝️"
     String name 
@@ -2905,6 +2915,9 @@ fixed fixed
     String id "🗝️"
     String name 
     String email 
+    String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String role 
     UserFunction functions 
     String paymentId "❓"
@@ -2924,6 +2937,7 @@ fixed fixed
     String name 
     Boolean isDefault 
     Int meeting_duration_minutes 
+    Boolean lead_form_quote_enabled 
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -3028,6 +3042,44 @@ fixed fixed
     Json requestPayload "❓"
     Json responsePayload "❓"
     String errorMessage "❓"
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_clients" {
+    String id "🗝️"
+    String clientId 
+    String clientSecret "❓"
+    String name 
+    String redirectUris 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_team_mcp_oauth_grants" {
+    String id "🗝️"
+    String teamIds 
+    String resource "❓"
+    String scopes 
+    String refreshTokenHash "❓"
+    DateTime revokedAt "❓"
+    DateTime lastUsedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_mcp_oauth_codes" {
+    String id "🗝️"
+    String codeHash 
+    String teamIds 
+    String redirectUri 
+    String resource "❓"
+    String codeChallenge 
+    String scopes 
+    DateTime expiresAt 
+    DateTime consumedAt "❓"
     DateTime createdAt 
     }
   
@@ -3196,6 +3248,68 @@ fixed fixed
     }
   
 
+  "bethania_verification_challenges" {
+    String id "🗝️"
+    String phone 
+    String phoneCountry "❓"
+    String phoneE164 "❓"
+    String codeHash 
+    DateTime expiresAt 
+    Int attempts 
+    DateTime consumedAt "❓"
+    DateTime createdAt 
+    }
+  
+
+  "bethania_sender_configs" {
+    String id "🗝️"
+    String webhookUrl 
+    String signingSecret "❓"
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_global_controls" {
+    String id "🗝️"
+    Boolean paused 
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_event_controls" {
+    String eventType "🗝️"
+    Boolean paused 
+    DateTime updatedAt 
+    }
+  
+
+  "bethania_outbox" {
+    String id "🗝️"
+    String idempotencyKey 
+    String eventType 
+    String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
+    String message "❓"
+    BethaniaOutboxStatus status 
+    Int attempts 
+    DateTime nextAttemptAt 
+    DateTime lockedAt "❓"
+    String lastErrorCode "❓"
+    DateTime createdAt 
+    DateTime deliveredAt "❓"
+    }
+  
+
+  "bethania_delivery_logs" {
+    String id "🗝️"
+    String eventType 
+    BethaniaOutboxStatus status 
+    String errorCode "❓"
+    DateTime createdAt 
+    }
+  
+
   "corretor_studio_profile_web_push_subscriptions" {
     String id "🗝️"
     String endpoint 
@@ -3261,7 +3375,7 @@ fixed fixed
     Json payload 
     String checkoutId "❓"
     String paymentId "❓"
-    AsaasAccount asaasAccount 
+    AsaasAccount asaasAccount "❓"
     String provider "❓"
     String provider_environment "❓"
     String provider_session_id "❓"
@@ -3280,6 +3394,7 @@ fixed fixed
     Boolean canManageAccountTeams 
     Boolean canTransferAccountLeads 
     Boolean canViewAllTeams 
+    Boolean canManageTeamWhatsApp 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -3616,6 +3731,7 @@ fixed fixed
     Decimal priceLifetime "❓"
     Boolean isDefault 
     Boolean isActive 
+    Boolean backofficeOnly 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -3662,6 +3778,7 @@ fixed fixed
     BackofficeFeatureAccessMode accessMode 
     BackofficeFeatureAccessLevel defaultAccessLevel 
     Boolean betaEnabled 
+    Boolean waitlist_enabled 
     Boolean charge_during_beta 
     Boolean inheritParentSettings 
     Boolean billedSeparately 
@@ -3669,6 +3786,21 @@ fixed fixed
     Int sortOrder 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "backoffice_feature_waitlist_entries" {
+    String id "🗝️"
+    String feature_id 
+    String profile_id 
+    String team_id "❓"
+    String team_name "❓"
+    String account_name "❓"
+    String requester_role 
+    String contact_phone "❓"
+    String notes "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -3844,6 +3976,27 @@ fixed fixed
     Boolean hasPermanentSubscription 
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "legacy_recurrence_cutovers" {
+    String id "🗝️"
+    String profile_id 
+    String provider 
+    String recurrence_id 
+    String external_account_context 
+    DateTime stopped_at "❓"
+    String routed_cycle_key "❓"
+    String routed_provider "❓"
+    DateTime routed_at "❓"
+    DateTime notified_at "❓"
+    String next_check_on "❓"
+    Int attempt_count 
+    String last_error "❓"
+    String lease_owner "❓"
+    DateTime lease_expires_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -4113,261 +4266,6 @@ fixed fixed
     }
   
 
-  "team_whatsapp_contacts" {
-    String id "🗝️"
-    String remoteJid 
-    String opaqueId 
-    String phoneNumber "❓"
-    String displayName "❓"
-    String pushName "❓"
-    TeamWhatsAppContactSource source 
-    String phoneE164 "❓"
-    String name "❓"
-    WhatsAppContactNameSource nameSource 
-    String searchText "❓"
-    WhatsAppContactSyncState syncState 
-    DateTime lastSeenAt "❓"
-    DateTime lastSyncedAt 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_contact_identities" {
-    String id "🗝️"
-    String remoteJid 
-    String identityType 
-    String phoneE164 "❓"
-    String mappingSource 
-    DateTime verifiedAt "❓"
-    Boolean sendable 
-    DateTime firstSeenAt 
-    DateTime lastSeenAt 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "team_whatsapp_configs" {
-    String id "🗝️"
-    WhatsAppProvider provider 
-    WhatsAppEngine engine 
-    String instanceName 
-    String instanceId "❓"
-    String phoneNumber "❓"
-    String normalizedPhone "❓"
-    String lastConnectedNormalizedPhone "❓"
-    String displayName "❓"
-    WhatsAppConnectionStatus status 
-    String qrCodeText "❓"
-    String qrCodeImageUrl "❓"
-    String webhookSecret 
-    DateTime lastConnectedAt "❓"
-    DateTime lastDisconnectedAt "❓"
-    DateTime lastSyncAt "❓"
-    WhatsAppHistorySyncStatus historySyncStatus 
-    DateTime historySyncStartedAt "❓"
-    DateTime historySyncCompletedAt "❓"
-    String historySyncError "❓"
-    Int usageLimitMonthly 
-    Boolean billingEnabled 
-    Int webhookConsecutiveFailures 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_conversations" {
-    String id "🗝️"
-    String externalChatId "❓"
-    String contactPhone 
-    String contactName "❓"
-    WhatsAppContactNameSource contactNameSource 
-    String contactAvatarUrl "❓"
-    String normalizedPhone 
-    DateTime lastMessageAt "❓"
-    DateTime lastInboundAt "❓"
-    DateTime lastOutboundAt "❓"
-    String lastMessagePreview "❓"
-    Int unreadCount 
-    Boolean isArchived 
-    WhatsAppHandoffMode handoffMode 
-    DateTime welcomeSentAt "❓"
-    DateTime deletedAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_messages" {
-    String id "🗝️"
-    String providerMessageId "❓"
-    String providerEventId "❓"
-    String clientMessageId "❓"
-    WhatsAppMessageDirection direction 
-    WhatsAppMessageType messageType 
-    WhatsAppMessageStatus status 
-    String contentText "❓"
-    String mediaUrl "❓"
-    String mediaMimeType "❓"
-    String mediaFileName "❓"
-    Json linkPreview "❓"
-    String caption "❓"
-    String senderDisplayName "❓"
-    String senderPhone "❓"
-    String recipientPhone "❓"
-    DateTime sentAt "❓"
-    DateTime deliveredAt "❓"
-    DateTime readAt "❓"
-    DateTime playedAt "❓"
-    DateTime failedAt "❓"
-    Boolean isAutoResponse 
-    BigInt providerTimestamp "❓"
-    Json rawPayload 
-    String storagePath "❓"
-    String mediaSha256 "❓"
-    Int mediaSizeBytes "❓"
-    Int mediaDurationMs "❓"
-    WhatsAppMediaStatus mediaStatus "❓"
-    Int mediaAttemptCount 
-    String mediaLastErrorCode "❓"
-    DateTime mediaRetrievedAt "❓"
-    String quotedProviderMessageId "❓"
-    DateTime deletedForEveryoneAt "❓"
-    DateTime deletedAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_message_reactions" {
-    String id "🗝️"
-    String actorPhone "❓"
-    String emoji 
-    String providerReactionId "❓"
-    DateTime removedAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_message_favorites" {
-    String id "🗝️"
-    DateTime createdAt 
-    }
-  
-
-  "whatsapp_message_pins" {
-    String id "🗝️"
-    DateTime pinnedAt 
-    DateTime expiresAt "❓"
-    DateTime removedAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_message_visibility" {
-    String id "🗝️"
-    DateTime hiddenAt 
-    }
-  
-
-  "whatsapp_message_action_commands" {
-    String id "🗝️"
-    String clientActionId 
-    WhatsAppMessageActionCommandKind kind 
-    WhatsAppMessageActionCommandStatus status 
-    String requestHash "❓"
-    String emoji "❓"
-    Int attemptCount 
-    DateTime claimedAt "❓"
-    String lastError "❓"
-    DateTime reconciledAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_outbound_commands" {
-    String id "🗝️"
-    String clientMessageId 
-    String messageId "❓"
-    WhatsAppOutboundCommandStatus status 
-    Int attemptCount 
-    String requestHash "❓"
-    DateTime claimedAt "❓"
-    DateTime nextReconcileAt "❓"
-    String lastError "❓"
-    DateTime reconciledAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_sync_jobs" {
-    String id "🗝️"
-    String status 
-    Json checkpoint 
-    String leaseOwner "❓"
-    DateTime leaseExpiresAt "❓"
-    DateTime startedAt "❓"
-    DateTime completedAt "❓"
-    String lastError "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_webhook_events" {
-    String id "🗝️"
-    String providerEventId "❓"
-    String eventType 
-    Json payload 
-    WhatsAppWebhookEventStatus status 
-    Int attemptCount 
-    String lastError "❓"
-    DateTime nextAttemptAt "❓"
-    DateTime processingStartedAt "❓"
-    DateTime processedAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_audit_events" {
-    String id "🗝️"
-    String action 
-    Json metadata 
-    DateTime createdAt 
-    }
-  
-
-  "whatsapp_usage_events" {
-    String id "🗝️"
-    String conversationId "❓"
-    String messageId "❓"
-    String providerMessageId "❓"
-    String periodKey 
-    WhatsAppProvider provider 
-    WhatsAppUsageEventType eventType 
-    WhatsAppMessageDirection direction "❓"
-    Boolean billable 
-    Boolean countedTowardsQuota 
-    Int quantity 
-    Json rawPayload "❓"
-    DateTime createdAt 
-    }
-  
-
-  "whatsapp_send_rate_limit_windows" {
-    DateTime windowStart "🗝️"
-    Int count 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
   "billing_rate_limit_windows" {
     String key "🗝️"
     DateTime windowStart "🗝️"
@@ -4383,47 +4281,6 @@ fixed fixed
     Int count 
     DateTime createdAt 
     DateTime updatedAt 
-    }
-  
-
-  "whatsapp_auto_response_rules" {
-    String id "🗝️"
-    WhatsAppAutoResponseRuleType type 
-    String replyMessage 
-    String triggerKeywords 
-    WhatsAppAutoResponseMatchMode matchMode 
-    Json offHoursSchedule "❓"
-    Boolean isActive 
-    Int priority 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_auto_response_logs" {
-    String id "🗝️"
-    WhatsAppAutoResponseRuleType ruleType 
-    String inboundMessageId "❓"
-    String outboundMessageId "❓"
-    String triggerText "❓"
-    String sentText 
-    DateTime createdAt 
-    }
-  
-
-  "whatsapp_conversation_tags" {
-    String id "🗝️"
-    String name 
-    String color 
-    Int sortOrder 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "whatsapp_conversation_tag_assignments" {
-    String id "🗝️"
-    DateTime createdAt 
     }
   
 
@@ -4555,6 +4412,8 @@ fixed fixed
     String avatarStoragePath "❓"
     String aboutText "❓"
     String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
     DateTime lastProfileSyncAt "❓"
     BackofficeBotChannelType channelType 
     BackofficeBotChannelStatus status 
@@ -5257,6 +5116,8 @@ fixed fixed
     String tradeName "❓"
     String email "❓"
     String phone "❓"
+    String phoneCountry "❓"
+    String phoneE164 "❓"
     String city "❓"
     String state "❓"
     String cnae "❓"
@@ -5382,6 +5243,104 @@ fixed fixed
     DateTime purgedAt "❓"
     }
   
+
+  "backoffice_event_notifier_configs" {
+    String id "🗝️"
+    String event_key 
+    String name 
+    Boolean is_enabled 
+    String webhook_url "❓"
+    String signing_secret_cipher "❓"
+    String signing_secret_preview "❓"
+    String body_template 
+    String updated_by_backoffice_user_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "backoffice_event_notifier_deliveries" {
+    String id "🗝️"
+    String config_id "❓"
+    String config_name "❓"
+    String event_key 
+    String idempotency_key 
+    String sale_origin 
+    BackofficeEventNotifierDeliveryStatus status 
+    String target_url 
+    Json payload 
+    Int attempt_count 
+    Int last_status_code "❓"
+    String last_response_body "❓"
+    String last_error "❓"
+    DateTime next_attempt_at "❓"
+    DateTime sent_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "team_whatsapp_connections" {
+    String id "🗝️"
+    String sessionId 
+    String webhookToken 
+    WhatsAppStudioConnectionStatus status 
+    Boolean isEnabled 
+    String phoneNumber "❓"
+    String phoneNumberCountry "❓"
+    String phoneNumberE164 "❓"
+    String displayName "❓"
+    String qrCode "❓"
+    String qrCodeImage "❓"
+    DateTime connectedAt "❓"
+    String disconnectedReason "❓"
+    String createdByProfileId 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "whatsapp_studio_conversations" {
+    String id "🗝️"
+    String contactPhone 
+    String contactJid "❓"
+    String contactName "❓"
+    String contactAvatarUrl "❓"
+    String lastMessagePreview "❓"
+    DateTime lastMessageAt "❓"
+    Int unreadCount 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "whatsapp_studio_messages" {
+    String id "🗝️"
+    String externalMessageId "❓"
+    WhatsAppStudioMessageDirection direction 
+    WhatsAppStudioMessageType type 
+    String content "❓"
+    String mediaUrl "❓"
+    String mediaMimeType "❓"
+    String mediaFileName "❓"
+    WhatsAppStudioMessageStatus status 
+    DateTime timestamp 
+    DateTime createdAt 
+    }
+  
+
+  "backoffice_whatsapp_studio_configs" {
+    String id "🗝️"
+    String key 
+    String apiKey "❓"
+    String baseUrl 
+    String webhookSecret "❓"
+    String webhookSecretPrevious "❓"
+    String updatedByProfileId "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -5400,8 +5359,10 @@ fixed fixed
     "corretor_studio_health_plan_tables" }o--|| corretor_studio_health_plan_operators : "operator"
     "corretor_studio_health_plan_network_entries" |o--|| "HealthPlanNetworkKind" : "enum:kind"
     "corretor_studio_health_plan_network_entries" }o--|| corretor_studio_health_plan_providers : "provider"
+    "corretor_studio_plan_quotes" |o--|| "PlanQuoteSource" : "enum:source"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_teams : "team"
     "corretor_studio_plan_quotes" }o--|| corretor_studio_profiles : "owner"
+    "corretor_studio_plan_quotes" }o--|o corretor_studio_leads : "lead"
     "corretor_studio_plan_quote_shares" }o--|| corretor_studio_plan_quotes : "quote"
     "backoffice_users" |o--|| corretor_studio_profiles : "profile"
     "backoffice_users" }o--|o corretor_studio_profiles : "creator"
@@ -5427,6 +5388,8 @@ fixed fixed
     "backoffice_authorized_sponsors" }o--|o corretor_studio_profiles : "grantedBy"
     "backoffice_authorized_sponsors" }o--|o corretor_studio_profiles : "revokedBy"
     "billing_access_graces" }o--|| corretor_studio_teams : "team"
+    "invoice_external_payments" |o--|| "AsaasAccount" : "enum:asaas_account"
+    "invoice_external_payments" }o--|| corretor_studio_profiles : "profile"
     "backoffice_operational_access_grants" |o--|| "BackofficeOperationalCapability" : "enum:capability"
     "backoffice_operational_access_grants" }o--|o corretor_studio_profiles : "profile"
     "backoffice_operational_access_grants" }o--|o corretor_studio_teams : "team"
@@ -5454,6 +5417,10 @@ fixed fixed
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
     "backoffice_lead_offers" }o--|| backoffice_leads : "lead"
     "backoffice_lead_offers" }o--|o corretor_studio_profiles : "shareGeneratedBy"
+    "backoffice_proposals" |o--|| "BackofficeProposalStatus" : "enum:status"
+    "backoffice_proposals" }o--|o backoffice_leads : "lead"
+    "backoffice_proposals" }o--|| backoffice_products : "product"
+    "backoffice_proposals" }o--|o corretor_studio_profiles : "createdBy"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionPlan" : "enum:plan"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionBillingCycle" : "enum:cycle"
     "backoffice_adhesions" |o--|| "BackofficeAdhesionStatus" : "enum:status"
@@ -5541,6 +5508,12 @@ fixed fixed
     "corretor_studio_lead_finalized" |o--|| "ContractType" : "enum:contractType"
     "corretor_studio_lead_finalized" }o--|| corretor_studio_leads : "lead"
     "corretor_studio_lead_finalized" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_entry" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_commission_entry" |o--|o corretor_studio_lead_finalized : "leadFinalized"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "sdr"
+    "corretor_studio_commission_entry" }o--|o corretor_studio_profiles : "closer"
+    "corretor_studio_commission_installment" |o--|| "CommissionInstallmentStatus" : "enum:status"
+    "corretor_studio_commission_installment" }o--|| corretor_studio_commission_entry : "entry"
     "corretor_studio_lead_finalized_holders" |o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_finalized_dependents" }o--|| corretor_studio_lead_finalized : "leadFinalized"
     "corretor_studio_lead_portfolio" |o--|| "PortfolioStatus" : "enum:portfolioStatus"
@@ -5590,6 +5563,12 @@ fixed fixed
     "corretor_studio_team_studio_webhook_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_studio_webhook_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_studio_webhook_request_logs" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_team_mcp_oauth_grants" }o--|| corretor_studio_mcp_oauth_clients : "client"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_mcp_oauth_codes" }o--|| corretor_studio_mcp_oauth_clients : "client"
     "corretor_studio_team_radar_pixel_configs" |o--|| corretor_studio_teams : "team"
     "corretor_studio_team_radar_pixel_configs" }o--|| corretor_studio_profiles : "updatedBy"
     "corretor_studio_team_radar_pixel_hit_logs" }o--|| corretor_studio_teams : "team"
@@ -5623,6 +5602,15 @@ fixed fixed
     "corretor_studio_notifications" }o--|| corretor_studio_teams : "team"
     "meeting_follow_up_digest_logs" }o--|| corretor_studio_profiles : "recipient"
     "meeting_follow_up_digest_logs" }o--|| corretor_studio_teams : "team"
+    "bethania_verification_challenges" }o--|| corretor_studio_profiles : "profile"
+    "bethania_sender_configs" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_global_controls" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_event_controls" }o--|o corretor_studio_profiles : "updatedBy"
+    "bethania_outbox" |o--|| "BethaniaOutboxStatus" : "enum:status"
+    "bethania_outbox" }o--|| corretor_studio_profiles : "profile"
+    "bethania_delivery_logs" |o--|| "BethaniaOutboxStatus" : "enum:status"
+    "bethania_delivery_logs" }o--|o bethania_outbox : "outbox"
+    "bethania_delivery_logs" }o--|o corretor_studio_profiles : "recipient"
     "corretor_studio_profile_web_push_subscriptions" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_profile_web_push_consents" |o--|| "WebPushConsentStatus" : "enum:status"
     "corretor_studio_profile_web_push_consents" |o--|| corretor_studio_profiles : "profile"
@@ -5634,7 +5622,7 @@ fixed fixed
     "corretor_studio_asaas_notification_backfill" |o--|| "AsaasNotificationBackfillStatus" : "enum:status"
     "corretor_studio_pending_actions" |o--|| "PendingActionType" : "enum:actionType"
     "corretor_studio_pending_actions" |o--|| "PendingActionStatus" : "enum:status"
-    "corretor_studio_pending_actions" |o--|| "AsaasAccount" : "enum:asaasAccount"
+    "corretor_studio_pending_actions" |o--|o "AsaasAccount" : "enum:asaasAccount"
     "corretor_studio_pending_actions" }o--|| corretor_studio_profiles : "master"
     "corretor_studio_pending_actions" }o--|o corretor_studio_teams : "team"
     "corretor_studio_team_members" |o--|| "UserRole" : "enum:role"
@@ -5723,6 +5711,8 @@ fixed fixed
     "backoffice_features" |o--|| "BackofficeFeatureAccessMode" : "enum:accessMode"
     "backoffice_features" |o--|| "BackofficeFeatureAccessLevel" : "enum:defaultAccessLevel"
     "backoffice_features" |o--|o backoffice_features : "parent"
+    "backoffice_feature_waitlist_entries" }o--|| backoffice_features : "feature"
+    "backoffice_feature_waitlist_entries" }o--|| corretor_studio_profiles : "profile"
     "backoffice_feature_access_rules" |o--|| "BackofficeAccessPrincipal" : "enum:principal"
     "backoffice_feature_access_rules" |o--|| "BackofficeFeatureAccessLevel" : "enum:accessLevel"
     "backoffice_feature_access_rules" }o--|| backoffice_features : "feature"
@@ -5762,6 +5752,7 @@ fixed fixed
     "corretor_studio_profile_subscriptions" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_profile_subscriptions" |o--|o backoffice_adhesions : "adhesion"
     "corretor_studio_profile_subscriptions" }o--|o backoffice_products : "product"
+    "legacy_recurrence_cutovers" |o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" |o--|o "SubscriptionLifecycleEvent" : "enum:eventType"
     "corretor_studio_subscription_change_logs" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_subscription_change_logs" }o--|o corretor_studio_profiles : "actor"
@@ -5790,85 +5781,6 @@ fixed fixed
     "profile_user_type_assignments" |o--|| corretor_studio_profiles : "profile"
     "profile_user_type_assignments" }o--|| profile_user_types : "userType"
     "profile_user_type_assignments" }o--|o corretor_studio_profiles : "assignedBy"
-    "team_whatsapp_contacts" |o--|| "TeamWhatsAppContactSource" : "enum:source"
-    "team_whatsapp_contacts" |o--|| "WhatsAppContactNameSource" : "enum:nameSource"
-    "team_whatsapp_contacts" |o--|| "WhatsAppContactSyncState" : "enum:syncState"
-    "team_whatsapp_contacts" }o--|| corretor_studio_teams : "team"
-    "whatsapp_contact_identities" }o--|| corretor_studio_teams : "team"
-    "whatsapp_contact_identities" }o--|o team_whatsapp_configs : "config"
-    "whatsapp_contact_identities" }o--|| team_whatsapp_contacts : "contact"
-    "team_whatsapp_configs" |o--|| "WhatsAppProvider" : "enum:provider"
-    "team_whatsapp_configs" |o--|| "WhatsAppEngine" : "enum:engine"
-    "team_whatsapp_configs" |o--|| "WhatsAppConnectionStatus" : "enum:status"
-    "team_whatsapp_configs" |o--|| "WhatsAppHistorySyncStatus" : "enum:historySyncStatus"
-    "team_whatsapp_configs" |o--|| corretor_studio_teams : "team"
-    "team_whatsapp_configs" }o--|| corretor_studio_profiles : "createdBy"
-    "team_whatsapp_configs" }o--|| corretor_studio_profiles : "updatedBy"
-    "team_whatsapp_configs" |o--|o team_whatsapp_configs : "primaryConfig"
-    "whatsapp_conversations" |o--|| "WhatsAppContactNameSource" : "enum:contactNameSource"
-    "whatsapp_conversations" |o--|| "WhatsAppHandoffMode" : "enum:handoffMode"
-    "whatsapp_conversations" }o--|| corretor_studio_teams : "team"
-    "whatsapp_conversations" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_conversations" }o--|o team_whatsapp_contacts : "contact"
-    "whatsapp_conversations" }o--|o corretor_studio_leads : "lead"
-    "whatsapp_conversations" }o--|o corretor_studio_profiles : "assignedProfile"
-    "whatsapp_conversations" }o--|o corretor_studio_profiles : "createdByProfile"
-    "whatsapp_messages" |o--|| "WhatsAppMessageDirection" : "enum:direction"
-    "whatsapp_messages" |o--|| "WhatsAppMessageType" : "enum:messageType"
-    "whatsapp_messages" |o--|| "WhatsAppMessageStatus" : "enum:status"
-    "whatsapp_messages" |o--|o "WhatsAppMediaStatus" : "enum:mediaStatus"
-    "whatsapp_messages" }o--|| whatsapp_conversations : "conversation"
-    "whatsapp_messages" }o--|| corretor_studio_teams : "team"
-    "whatsapp_messages" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_messages" }o--|o corretor_studio_leads : "lead"
-    "whatsapp_messages" }o--|o corretor_studio_profiles : "sentByProfile"
-    "whatsapp_messages" }o--|o corretor_studio_profiles : "deletedByProfile"
-    "whatsapp_messages" }o--|o whatsapp_auto_response_rules : "autoResponseRule"
-    "whatsapp_messages" |o--|o whatsapp_messages : "quotedMessage"
-    "whatsapp_message_reactions" }o--|| whatsapp_messages : "message"
-    "whatsapp_message_reactions" }o--|| corretor_studio_teams : "team"
-    "whatsapp_message_reactions" }o--|o corretor_studio_profiles : "profile"
-    "whatsapp_message_favorites" }o--|| whatsapp_messages : "message"
-    "whatsapp_message_favorites" }o--|| corretor_studio_teams : "team"
-    "whatsapp_message_favorites" }o--|| corretor_studio_profiles : "profile"
-    "whatsapp_message_pins" }o--|| whatsapp_messages : "message"
-    "whatsapp_message_pins" }o--|| corretor_studio_teams : "team"
-    "whatsapp_message_pins" }o--|| whatsapp_conversations : "conversation"
-    "whatsapp_message_pins" }o--|| corretor_studio_profiles : "pinnedBy"
-    "whatsapp_message_visibility" }o--|| whatsapp_messages : "message"
-    "whatsapp_message_visibility" }o--|| corretor_studio_teams : "team"
-    "whatsapp_message_visibility" }o--|| corretor_studio_profiles : "profile"
-    "whatsapp_message_action_commands" |o--|| "WhatsAppMessageActionCommandKind" : "enum:kind"
-    "whatsapp_message_action_commands" |o--|| "WhatsAppMessageActionCommandStatus" : "enum:status"
-    "whatsapp_message_action_commands" }o--|| whatsapp_messages : "message"
-    "whatsapp_message_action_commands" }o--|| corretor_studio_teams : "team"
-    "whatsapp_message_action_commands" }o--|| corretor_studio_profiles : "profile"
-    "whatsapp_outbound_commands" |o--|| "WhatsAppOutboundCommandStatus" : "enum:status"
-    "whatsapp_outbound_commands" }o--|| corretor_studio_teams : "team"
-    "whatsapp_outbound_commands" }o--|| whatsapp_conversations : "conversation"
-    "whatsapp_sync_jobs" }o--|| corretor_studio_teams : "team"
-    "whatsapp_sync_jobs" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_webhook_events" |o--|| "WhatsAppWebhookEventStatus" : "enum:status"
-    "whatsapp_webhook_events" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_webhook_events" }o--|| corretor_studio_teams : "team"
-    "whatsapp_audit_events" }o--|| corretor_studio_teams : "team"
-    "whatsapp_audit_events" }o--|o whatsapp_conversations : "conversation"
-    "whatsapp_audit_events" }o--|o corretor_studio_profiles : "actorProfile"
-    "whatsapp_usage_events" |o--|| "WhatsAppProvider" : "enum:provider"
-    "whatsapp_usage_events" |o--|| "WhatsAppUsageEventType" : "enum:eventType"
-    "whatsapp_usage_events" |o--|o "WhatsAppMessageDirection" : "enum:direction"
-    "whatsapp_usage_events" }o--|| corretor_studio_teams : "team"
-    "whatsapp_usage_events" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_send_rate_limit_windows" }o--|| corretor_studio_teams : "team"
-    "whatsapp_auto_response_rules" |o--|| "WhatsAppAutoResponseRuleType" : "enum:type"
-    "whatsapp_auto_response_rules" |o--|| "WhatsAppAutoResponseMatchMode" : "enum:matchMode"
-    "whatsapp_auto_response_rules" }o--|| team_whatsapp_configs : "config"
-    "whatsapp_auto_response_logs" |o--|| "WhatsAppAutoResponseRuleType" : "enum:ruleType"
-    "whatsapp_auto_response_logs" }o--|| whatsapp_conversations : "conversation"
-    "whatsapp_auto_response_logs" }o--|o whatsapp_auto_response_rules : "rule"
-    "whatsapp_conversation_tags" }o--|| corretor_studio_teams : "team"
-    "whatsapp_conversation_tag_assignments" }o--|| whatsapp_conversations : "conversation"
-    "whatsapp_conversation_tag_assignments" }o--|| whatsapp_conversation_tags : "tag"
     "corretor_studio_radar_profiles" }o--|| corretor_studio_teams : "team"
     "corretor_studio_radar_identities" |o--|| "RadarIdentityType" : "enum:type"
     "corretor_studio_radar_identities" }o--|| corretor_studio_radar_profiles : "profile"
@@ -6028,4 +5940,19 @@ fixed fixed
     "corretor_studio_lead_document_request_items" }o--|| corretor_studio_lead_document_requests : "request"
     "corretor_studio_lead_document_request_items" }o--|o corretor_studio_lead_attachments : "attachment"
     "backoffice_coupons" |o--|| "BackofficeCouponDiscountType" : "enum:discountType"
+    "backoffice_event_notifier_deliveries" |o--|| "BackofficeEventNotifierDeliveryStatus" : "enum:status"
+    "backoffice_event_notifier_deliveries" }o--|o backoffice_event_notifier_configs : "config"
+    "team_whatsapp_connections" |o--|| "WhatsAppStudioConnectionStatus" : "enum:status"
+    "team_whatsapp_connections" |o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_conversations" }o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_conversations" }o--|| team_whatsapp_connections : "connection"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_leads : "lead"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "sdr"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "closer"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
+    "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
+    "whatsapp_studio_messages" }o--|| whatsapp_studio_conversations : "conversation"
+    "whatsapp_studio_messages" }o--|| corretor_studio_teams : "team"
+    "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
 ```

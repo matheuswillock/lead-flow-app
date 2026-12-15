@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Calendar, CreditCard, Users, AlertCircle, Layers } from 'lucide-react';
 import type { SubscriptionData } from '../types/subscription.types';
-import { toast } from 'sonner';
+import { toast } from '@/components/smoothui/toast';
 import { useState } from 'react';
 
 interface SubscriptionCardProps {

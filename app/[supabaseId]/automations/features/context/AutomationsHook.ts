@@ -8,7 +8,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 
 export function useAutomationsHook(service: IAutomationsService = automationsService) {

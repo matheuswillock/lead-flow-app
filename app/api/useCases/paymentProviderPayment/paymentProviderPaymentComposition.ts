@@ -5,8 +5,10 @@ import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/pl
 import { profileRepository } from "@/app/api/infra/data/repositories/profile/ProfileRepository"
 import { AbacatePayProvider } from "@/app/api/infra/providers/AbacatePayProvider"
 import { PaymentProviderConfig } from "@/lib/payment-provider/config"
+import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import { PaymentProviderRegistry } from "@/lib/payment-provider/registry"
 import { PaymentProviderRouter } from "@/lib/payment-provider/router"
+import { createChargeCancellationResolver, createProviderResolver } from "@/lib/payment-provider/provider-resolver"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import { PaymentProviderPaymentService } from "@/app/api/services/PaymentProviderPayment/PaymentProviderPaymentService"
 import { PaymentProviderPaymentUseCase } from "./PaymentProviderPaymentUseCase"
@@ -19,10 +21,7 @@ import { applyEmailCreditsPaidPurchaseUseCase } from "@/app/api/useCases/email/A
 import { readAbacatePublicKey } from "@/lib/payment-provider/public-key"
 import { paymentProviderCredentialRepository } from "@/app/api/infra/data/repositories/paymentProviderCredential/PaymentProviderCredentialRepository"
 import type { IPaymentProviderCredentialRepository } from "@/app/api/infra/data/repositories/paymentProviderCredential/IPaymentProviderCredentialRepository"
-import {
-  resolveOptionalProviderCredential,
-  resolveProviderCredential,
-} from "@/lib/payment-provider/credential-resolver"
+import { decryptProviderCredential } from "@/lib/payment-provider/credential-cipher"
 
 const ABACATE_CAPABILITIES = [
   "ONE_TIME_PAYMENT",
@@ -47,6 +46,43 @@ function readProviderSecretFromEnvironment(environment: PaymentProviderEnvironme
   return value?.trim() || undefined
 }
 
+async function resolveAbacateAccountContext(
+  environment: PaymentProviderEnvironment,
+  externalAccountContext?: string,
+): Promise<string> {
+  if (externalAccountContext) return externalAccountContext
+  const instance = (await paymentProviderConfigRepository.list(environment)).find(
+    (item) => item.provider === "ABACATE_PAY" && item.isDefault,
+  )
+  return instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
+}
+
+async function resolveOptionalAbacateCredential(
+  environment: PaymentProviderEnvironment,
+  suffix: string,
+  externalAccountContext?: string,
+  credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
+  configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
+): Promise<string | null> {
+  const context = await resolveAbacateAccountContext(environment, externalAccountContext)
+  const stored = await credentialRepository.getEncrypted({
+    provider: "ABACATE_PAY",
+    environment,
+    externalAccountContext: context,
+    key: suffix,
+  })
+  if (stored) {
+    return decryptProviderCredential(stored.valueCiphertext, stored.keyId)
+  }
+
+  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
+    `ABACATE_PAY_${environment}_${suffix}`
+  ]
+  if (configuredVariable?.trim()) return configuredVariable.trim()
+
+  return readProviderSecretFromEnvironment(environment, suffix) ?? null
+}
+
 // Em PRODUCTION a chave pública só existe depois que a loja tem "Checkout próprio" (cartão)
 // liberado. Em DEV ela é sempre obrigatória.
 async function readProviderSecret(
@@ -56,24 +92,15 @@ async function readProviderSecret(
   credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
   configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
 ): Promise<string> {
-  const instance = externalAccountContext
-    ? null
-    : (await paymentProviderConfigRepository.list(environment)).find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
-  const context = externalAccountContext ?? instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
-  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
-    `ABACATE_PAY_${environment}_${suffix}`
-  ]
-  if (configuredVariable?.trim()) return configuredVariable
-  const resolved = await resolveProviderCredential({
-    stored: () => credentialRepository.getEncrypted({
-      provider: "ABACATE_PAY",
-      environment,
-      externalAccountContext: context,
-      key: suffix,
-    }),
-    fromEnvironment: () => readProviderSecretFromEnvironment(environment, suffix),
-  })
-  return resolved.value
+  const value = await resolveOptionalAbacateCredential(
+    environment,
+    suffix,
+    externalAccountContext,
+    credentialRepository,
+    configRepository,
+  )
+  if (!value?.trim()) throw new Error("Credencial obrigatória do provider não configurada")
+  return value
 }
 
 async function readOptionalProviderSecret(
@@ -83,24 +110,13 @@ async function readOptionalProviderSecret(
   credentialRepository: IPaymentProviderCredentialRepository = paymentProviderCredentialRepository,
   configRepository: Pick<typeof paymentProviderConfigRepository, "readRuntimeVariables"> = paymentProviderConfigRepository,
 ): Promise<string | null> {
-  const instance = externalAccountContext
-    ? null
-    : (await paymentProviderConfigRepository.list(environment)).find((item) => item.provider === "ABACATE_PAY" && item.isDefault)
-  const context = externalAccountContext ?? instance?.externalAccountContext ?? `abacate-${environment.toLowerCase()}`
-  const configuredVariable = (await configRepository.readRuntimeVariables("ABACATE_PAY", environment, context))[
-    `ABACATE_PAY_${environment}_${suffix}`
-  ]
-  if (configuredVariable?.trim()) return configuredVariable
-  const resolved = await resolveOptionalProviderCredential({
-    stored: () => credentialRepository.getEncrypted({
-      provider: "ABACATE_PAY",
-      environment,
-      externalAccountContext: context,
-      key: suffix,
-    }),
-    fromEnvironment: () => readProviderSecretFromEnvironment(environment, suffix),
-  })
-  return resolved.value
+  return resolveOptionalAbacateCredential(
+    environment,
+    suffix,
+    externalAccountContext,
+    credentialRepository,
+    configRepository,
+  )
 }
 
 export function resolveAbacateCapabilities(environment: PaymentProviderEnvironment) {
@@ -158,6 +174,28 @@ export async function createPaymentProviderRouter(
   )
 }
 
+/** Registro de provedores: o resto do sistema só conhece a chave que o roteador escolheu. */
+export const resolvePaymentProvider = createProviderResolver({
+  ABACATE_PAY: (environment, externalAccountContext) => createAbacatePayProvider(environment, externalAccountContext),
+})
+
+/**
+ * Registro de quem encerra uma cobrança já emitida, pela chave e pelo contexto de conta gravados
+ * com ela. Provider sem a capacidade não está aqui: a cobrança dele não é cancelada automaticamente.
+ */
+export const resolveChargeCancellation = createChargeCancellationResolver({
+  ASAAS: (externalAccountContext) => ({
+    // Import tardio: o gateway de migração só carrega quando há uma cobrança legada a encerrar.
+    async closeIssuedCharge(input) {
+      const [{ asaasMigrationGateway }, { createAsaasPaymentProviderForAccount }] = await Promise.all([
+        import("@/app/api/infra/gateways/asaasMigration/AsaasMigrationGateway"),
+        import("@/app/api/infra/providers/AsaasPaymentProvider"),
+      ])
+      return createAsaasPaymentProviderForAccount(asaasMigrationGateway, externalAccountContext).closeIssuedCharge(input)
+    },
+  }),
+})
+
 async function createUseCase() {
   const environment = resolvePaymentProviderEnvironment()
   const router = await createPaymentProviderRouter(environment)
@@ -169,10 +207,7 @@ async function createUseCase() {
     sessions: paymentProviderSessionRepository,
     identities: paymentProviderIdentityRepository,
     environment,
-    resolveProvider: ({ provider, environment: providerEnvironment, externalAccountContext }) => {
-      if (provider !== "ABACATE_PAY") throw new Error("Provider não suportado nesta fase")
-      return createAbacatePayProvider(providerEnvironment, externalAccountContext)
-    },
+    resolveProvider: resolvePaymentProvider,
   })
   return new PaymentProviderPaymentUseCase(service)
 }
@@ -195,8 +230,23 @@ export async function getPaymentProviderRefundUseCase(): Promise<PaymentProvider
   })
 }
 
+/** Consulta de status de uma tentativa persistida: resolve o provedor pela chave guardada na tentativa. */
+export async function resolvePaymentQueryProvider({
+  provider,
+  environment: providerEnvironment,
+  externalAccountContext,
+}: {
+  readonly provider: string
+  readonly environment: PaymentProviderEnvironment
+  readonly externalAccountContext: string
+}): Promise<PaymentQueryCapability> {
+  if (provider !== "ABACATE_PAY" || providerEnvironment !== resolvePaymentProviderEnvironment()) {
+    throw new Error("Provider não suportado nesta fase")
+  }
+  return createAbacatePayProvider(providerEnvironment, externalAccountContext)
+}
+
 export function getPaymentProviderMaintenanceUseCase(): PaymentProviderMaintenanceUseCase {
-  const environment = resolvePaymentProviderEnvironment()
   const reconciliation = new PaymentProviderReconciliationService({
     sessions: paymentProviderSessionRepository,
     identities: paymentProviderIdentityRepository,
@@ -209,12 +259,7 @@ export function getPaymentProviderMaintenanceUseCase(): PaymentProviderMaintenan
       markPaidOnceForProvider: platformPurchaseRepository.markPaidOnceForProvider.bind(platformPurchaseRepository),
     },
     reconciliation,
-    resolveQueryProvider: ({ provider, environment: providerEnvironment, externalAccountContext }) => {
-      if (provider !== "ABACATE_PAY" || providerEnvironment !== environment) {
-        throw new Error("Provider não suportado nesta fase")
-      }
-      return createAbacatePayProvider(providerEnvironment, externalAccountContext)
-    },
+    resolveQueryProvider: resolvePaymentQueryProvider,
     applyEmailCredits: ({ paymentId, checkoutId, productSlug }) =>
       applyEmailCreditsPaidPurchaseUseCase.apply({
         paymentId,

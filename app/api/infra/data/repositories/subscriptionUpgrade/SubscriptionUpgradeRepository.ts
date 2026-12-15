@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { phoneContactFields } from "@/lib/phone-contact";
 import type { AsaasAccountId } from "@/lib/asaas";
 import type { Profile } from "@prisma/client";
 import type {
@@ -55,6 +56,9 @@ export class SubscriptionUpgradeRepository implements ISubscriptionUpgradeReposi
     teamId: true,
     name: true,
     email: true,
+    phone: true,
+    phoneCountry: true,
+    phoneE164: true,
     role: true,
     functions: true,
     paymentId: true,
@@ -131,7 +135,10 @@ export class SubscriptionUpgradeRepository implements ISubscriptionUpgradeReposi
   }): Promise<SubscriptionUpgradeOperatorProfile> {
     return prisma.$transaction(async (tx) => {
       const operator = await tx.profile.create({
-        data: input.operator,
+        data: {
+          ...input.operator,
+          ...phoneContactFields(input.operator.phone, "BR"),
+        },
         select: this.operatorSelect,
       });
 
@@ -206,6 +213,7 @@ export class SubscriptionUpgradeRepository implements ISubscriptionUpgradeReposi
     teamId: string | null;
     name: string;
     email: string;
+    phone: string;
     role: string;
     functions: import("@prisma/client").UserFunction[];
     paymentId: string;
@@ -220,6 +228,8 @@ export class SubscriptionUpgradeRepository implements ISubscriptionUpgradeReposi
         teamId: input.teamId,
         name: input.name,
         email: input.email,
+        phone: input.phone,
+        ...phoneContactFields(input.phone, "BR"),
         role: input.role as any,
         functions: input.functions,
         paymentId: input.paymentId,

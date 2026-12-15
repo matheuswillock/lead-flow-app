@@ -27,6 +27,8 @@ export const INCOMPLETE_PAYER_MESSAGE = "Dados do pagador incompletos"
 export const PAYER_MISMATCH_MESSAGE =
   "Já existe um PIX aguardando pagamento para outro pagador. Aguarde o vencimento ou fale com o suporte."
 export const INVALID_AMOUNT_MESSAGE = "Valor da adesão inválido para PIX"
+export const LIVE_PIX_BLOCKS_NEW_CHARGE_MESSAGE =
+  "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
 /** Mensagem genérica de recusa: nunca repassa o detalhe do provider ao cliente. */
 export const CARD_REFUSED_MESSAGE = "Não foi possível processar o pagamento com este cartão."
 export const CARD_UNCONFIRMED_MESSAGE =
@@ -98,6 +100,7 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
       provider: selected.provider,
       providerEnvironment: selected.environment,
       idempotencyKey: input.idempotencyKey,
+      ledgerInstallmentIndexes: input.ledgerInstallmentIndexes ?? [],
     })
     const started = await this.startProviderAttempt(payment, selected, input, {
       method: "PIX",
@@ -126,7 +129,10 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
 
     const latest = await this.dependencies.payments.findLatestByAdhesion(input.adhesionId)
     if (latest) {
-      if (latest.status === "confirmed" || latest.status === "completed") {
+      if (
+        (latest.status === "confirmed" || latest.status === "completed") &&
+        coversSameInstallments(latest, input.ledgerInstallmentIndexes)
+      ) {
         return { payment: latest, providerStatus: "CONFIRMED" }
       }
       if (this.isPendingCard(latest)) throw new Error(CARD_PROCESSING_MESSAGE)
@@ -145,6 +151,7 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
       provider: selected.provider,
       providerEnvironment: selected.environment,
       idempotencyKey: input.idempotencyKey,
+      ledgerInstallmentIndexes: input.ledgerInstallmentIndexes ?? [],
     })
     const started = await this.startProviderAttempt(
       payment,
@@ -223,9 +230,13 @@ export class BackofficeAdhesionPixPaymentService implements IBackofficeAdhesionP
   ): Promise<BackofficeAdhesionPayment | null> {
     const latest = await this.dependencies.payments.findLatestByAdhesion(input.adhesionId)
     if (!latest) return null
-    if (latest.status === "confirmed" || latest.status === "completed") return latest
+    // Cada parcela do ledger é uma cobrança própria: pagamento de outra parcela nunca é reaproveitado.
+    const sameInstallments = coversSameInstallments(latest, input.ledgerInstallmentIndexes)
+    if (latest.status === "confirmed" || latest.status === "completed") return sameInstallments ? latest : null
     if (!this.isLivePending(latest)) return null
     if (!isSamePayer(latest, input.payer)) throw new Error(PAYER_MISMATCH_MESSAGE)
+    // PIX vivo de outras parcelas ainda pode ser pago: abrir outro cobraria a mesma parcela duas vezes.
+    if (!sameInstallments) throw new Error(LIVE_PIX_BLOCKS_NEW_CHARGE_MESSAGE)
     return latest.amountCents === input.amountCents ? latest : null
   }
 
@@ -407,6 +418,12 @@ export function readPaymentMethod(instructions: unknown): "CARD" | "PIX" {
     return "CARD"
   }
   return "PIX"
+}
+
+function coversSameInstallments(payment: BackofficeAdhesionPayment, indexes: number[] | undefined): boolean {
+  const current = [...(payment.ledgerInstallmentIndexes ?? [])].sort((a, b) => a - b)
+  const requested = [...(indexes ?? [])].sort((a, b) => a - b)
+  return current.length === requested.length && current.every((index, position) => index === requested[position])
 }
 
 function isSamePayer(payment: BackofficeAdhesionPayment, payer: AdhesionPixPayer): boolean {

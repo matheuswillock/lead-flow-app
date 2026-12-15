@@ -38,7 +38,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useTemplateEditorStudioContext } from "@/components/email/template-editor/TemplateEditorStudioContext"
 import { EmailEditorStudio, type EmailEditorStudioRef } from "@/app/[supabaseId]/email/templates/[id]/features/components/EmailEditorStudio"
 import { TemplateTestDialog } from "@/app/[supabaseId]/email/templates/[id]/features/components/TemplateTestDialog"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 function StatusBadge({
   approvalStatus,

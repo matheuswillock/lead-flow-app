@@ -169,6 +169,13 @@ export const envSchema = z.object({
   // Encryption keys
   ENCRYPTION_KEY: hexKeySchema.describe('Server-side encryption key'),
   NEXT_PUBLIC_ENCRYPTION_KEY: hexKeySchema.describe('Client-side encryption key'),
+  // Assina o link de convite reutilizável (lib/auth/invite-link-token.ts).
+  INVITE_LINK_SECRET: z
+    .string()
+    .min(32, {
+      message: 'Must be at least 32 characters (generate with: openssl rand -hex 32)',
+    })
+    .describe('HMAC secret for the reusable invite link'),
   PASSWORD_RESET_AUDIT_IP_HASH_SECRET: z
     .string()
     .min(1)
@@ -236,6 +243,22 @@ export const envSchema = z.object({
     .regex(/^\d+$/, { message: 'Must be a positive integer' })
     .optional()
     .describe('TTL in minutes for action tokens (default: 15)'),
+
+  // MCP OAuth 2.1
+  MCP_OAUTH_JWT_SECRET: z.string().optional().describe('HMAC secret for MCP OAuth 2.1 access tokens'),
+  MCP_OAUTH_ISSUER: urlSchema.optional().describe('OAuth 2.1 issuer URL for Corretor Studio MCP'),
+
+  // WhatsApp Studio (D-API)
+  DAPI_API_KEY: z.string().optional().describe('D-API secret API key for WhatsApp Studio'),
+  DAPI_BASE_URL: urlSchema.optional().describe('D-API base URL (default: https://api.d-api.cloud)'),
+  DAPI_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .describe('Fallback do segredo HMAC (whsec_...) do webhook da D-API; o salvo no Backoffice vence'),
+  DAPI_WEBHOOK_SECRET_PREVIOUS: z
+    .string()
+    .optional()
+    .describe('Fallback do segredo HMAC anterior, aceito só durante a rotação; ignorado se houver segredo no Backoffice'),
 });
 
 // Infer the type from the schema

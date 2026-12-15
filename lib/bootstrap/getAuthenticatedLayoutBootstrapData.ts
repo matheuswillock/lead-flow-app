@@ -15,7 +15,7 @@ import type { OperationalAccessInitialData } from "@/app/context/OperationalAcce
 import { GET as getTeamsRouteHandler } from "@/app/api/v1/teams/route";
 import type { UserData } from "@/app/context/UserContext";
 import type { TeamSummary } from "@/app/context/TeamContext";
-import type { UserRoleData } from "@/app/context/FeatureAccessContext";
+import type { UserRoleData, WaitlistFeatureSummary } from "@/app/context/FeatureAccessContext";
 import type { AccountAccessDecision } from "@/app/api/shared/accountAccessDecision/types";
 import { accountAccessDecisionUseCase } from "@/app/api/useCases/accountAccessDecision/AccountAccessDecisionUseCase";
 
@@ -23,6 +23,8 @@ export type LayoutFeatureAccessBootstrap = {
   slugs: string[];
   betaSlugs: string[];
   betaLabelSlugs: string[];
+  waitlistSlugs: string[];
+  waitlistFeatures: WaitlistFeatureSummary[];
   userRole: UserRoleData | null;
   /** Chave usada na resolução server-side — permite ao provider validar o cache. */
   profileId: string;
@@ -54,9 +56,12 @@ async function fetchTeamsViaRoute(
 ): Promise<{ teams: TeamSummary[]; activeTeamId: string | null } | null> {
   try {
     // Reusa o handler da rota (fonte única da lógica de listagem de times)
-    // sem round-trip HTTP.
+    // sem round-trip HTTP e sem bloquear o SSR em chamadas externas (Asaas).
     const request = new NextRequest(getFullUrl("/api/v1/teams"), {
-      headers: { "x-supabase-user-id": supabaseId },
+      headers: {
+        "x-supabase-user-id": supabaseId,
+        "x-skip-pending-payment-check": "1",
+      },
     });
     const response = await getTeamsRouteHandler(request);
     if (!response.ok) return null;
@@ -108,6 +113,8 @@ async function fetchFeatureAccess(
       slugs: string[];
       betaSlugs: string[];
       betaLabelSlugs: string[];
+      waitlistSlugs?: string[];
+      waitlistFeatures?: WaitlistFeatureSummary[];
       userRole: UserRoleData | null;
     };
 
@@ -115,6 +122,8 @@ async function fetchFeatureAccess(
       slugs: result.slugs ?? [],
       betaSlugs: result.betaSlugs ?? [],
       betaLabelSlugs: result.betaLabelSlugs ?? [],
+      waitlistSlugs: result.waitlistSlugs ?? [],
+      waitlistFeatures: result.waitlistFeatures ?? [],
       userRole: result.userRole ?? null,
       profileId: user.id,
       teamId: activeTeamId,

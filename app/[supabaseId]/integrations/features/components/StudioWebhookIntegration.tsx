@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CircleAlert, Copy, FileText, Info, RefreshCcw, Save, Settings2, ShieldAlert, Webhook } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { CircleAlert, FileText, Info, RefreshCcw, Save, Settings2, ShieldAlert, Webhook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,9 @@ import { useIntegrationsContext } from "../context/IntegrationsContext";
 import type { StudioWebhookLogItem } from "../services/IIntegrationsService";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 const expiryModeLabel: Record<"hours_24" | "months_6" | "indeterminate", string> = {
   hours_24: "24 horas",
@@ -186,6 +190,7 @@ const getWebhookLogStatusBadgeVariant = (statusCode: number): "default" | "secon
 };
 
 export function StudioWebhookIntegration() {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { tz } = useTimezone();
   const {
     activeTeamId,
@@ -321,15 +326,7 @@ export function StudioWebhookIntegration() {
                 className="font-mono text-xs"
                 placeholder="Salve a configuração para gerar a URL completa"
               />
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={copyStudioWebhookUrl}
-                title="Copiar URL do webhook"
-                disabled={!urlToDisplay}
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
+              <ButtonCopy label="Copiar URL do webhook" onCopy={copyStudioWebhookUrl} disabled={!urlToDisplay} />
             </div>
             {!activeTeamId ? (
               <p className="text-xs text-muted-foreground">
@@ -344,6 +341,7 @@ export function StudioWebhookIntegration() {
 
           <AccordionContent className="pt-4">
             {activeTeamId ? (
+              <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
               <div className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
@@ -475,14 +473,16 @@ export function StudioWebhookIntegration() {
                   </div>
                 ) : null}
 
-                <Button onClick={requestSaveStudioWebhookConfig} disabled={!canSaveWebhookConfig}>
-                  <Save className="h-4 w-4 mr-2" />
-                  {studioWebhookSaving
-                    ? "Salvando..."
-                    : hasExistingConfig
-                      ? "Rotacionar token"
-                      : "Salvar Configuração do Webhook"}
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button onClick={requestSaveStudioWebhookConfig} disabled={!canSaveWebhookConfig}>
+                    <Save className="h-4 w-4 mr-2" />
+                    {studioWebhookSaving
+                      ? "Salvando..."
+                      : hasExistingConfig
+                        ? "Rotacionar token"
+                        : "Salvar Configuração do Webhook"}
+                  </Button>
+                </ReadOnlyActionGuard>
 
                 {/* SPEC 10, B-E1 (DA1, T-10.20): rotacionar com configuração
                     existente exige confirmação explícita — cancelar mantém
@@ -512,22 +512,20 @@ export function StudioWebhookIntegration() {
                   </AlertDialogContent>
                 </AlertDialog>
               </div>
+              </ReadOnlyFieldset>
             ) : null}
 
             <div className="mt-4 space-y-3 border-t pt-4">
               <h4 className="text-sm font-semibold">Contrato JSON do webhook</h4>
               <p className="text-sm text-muted-foreground">Use este para enviar eventos ao webhook do seu corretor studio.</p>
               <div className="group relative overflow-x-auto rounded-md border border-border bg-muted/70 p-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="pointer-events-none absolute right-3 top-3 z-10 h-8 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-                  onClick={copyStudioWebhookContract}
-                >
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copiar modelo
-                </Button>
-                <pre className="pr-24 font-mono text-xs">{renderedContractJson}</pre>
+                <ButtonCopy
+                  size="compact"
+                  className="absolute right-3 top-3 z-10"
+                  label="Copiar modelo"
+                  onCopy={copyStudioWebhookContract}
+                />
+                <pre className="pr-12 font-mono text-xs">{renderedContractJson}</pre>
               </div>
               <Alert>
                 <CircleAlert className="h-4 w-4" />

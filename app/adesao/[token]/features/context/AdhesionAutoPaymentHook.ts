@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 import { isPixExpired } from "@/components/public-checkout/pixExpiry"
 import { usePublicAdhesion } from "./PublicAdhesionHook"
@@ -26,11 +26,7 @@ export function useAdhesionAutoPayment(input: PublicAdhesionCheckoutInput, onPai
   const [now, setNow] = useState(() => Date.now())
 
   const isPaid = payment?.status === "paid" || details?.status === "paid"
-  const pixExpired = Boolean(
-    details?.pixProvider === "ABACATE_PAY" &&
-      payment?.status === "pending" &&
-      isPixExpired(payment.pix?.expirationDate, now),
-  )
+  const pixExpired = Boolean(payment?.status === "pending" && isPixExpired(payment.pix?.expirationDate, now))
 
   const pay = useCallback(async () => {
     setFailure(null)

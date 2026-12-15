@@ -43,7 +43,7 @@ function CrmViewModeSwitch() {
 }
 
 export function CrmContainer() {
-  const { viewMode, isReady, crmFilters } = useCrmContext();
+  const { viewMode, isReady, crmFilters, setDraftCount } = useCrmContext();
 
   if (!isReady) {
     return (
@@ -60,7 +60,7 @@ export function CrmContainer() {
 
   if (viewMode === "kanban") {
     return (
-      <BoardProvider externalFilters={crmFilters}>
+      <BoardProvider externalFilters={crmFilters} onDraftCountChange={setDraftCount}>
         <BoardContainer
           title="CRM"
           viewModeToggle={viewModeSwitch}
@@ -71,7 +71,7 @@ export function CrmContainer() {
   }
 
   return (
-    <PipelineProvider externalFilters={crmFilters}>
+    <PipelineProvider externalFilters={crmFilters} onDraftCountChange={setDraftCount}>
       <PipelineContainer
         title="CRM"
         viewModeToggle={viewModeSwitch}

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowLeft } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,7 @@ import {
   validateInboundCreateForm,
   type InboundCreateFormState,
 } from "./inboundWebhookCreateForm";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 /**
  * SPEC 10, R10-5 (revisão Opus, decisão do owner) — a chamada real de
@@ -107,6 +109,7 @@ export function InboundWebhookCreateContainer({ supabaseId, listPath, buildDetai
       toast.success(`${label} copiado`);
     } catch {
       toast.error(`Não foi possível copiar ${label.toLowerCase()}`);
+      throw new Error("copy-failed");
     }
   };
 
@@ -132,17 +135,11 @@ export function InboundWebhookCreateContainer({ supabaseId, listPath, buildDetai
             <Label htmlFor="created-url">URL do webhook</Label>
             <div className="flex gap-2">
               <Input id="created-url" readOnly value={created.webhookUrl ?? ""} />
-              <Button
-                type="button"
-                variant="outline"
+              <ButtonCopy
+                label="Copiar URL do webhook"
                 disabled={!created.webhookUrl}
-                onClick={() => {
-                  if (created.webhookUrl) void copyText(created.webhookUrl, "URL");
-                }}
-              >
-                <Copy data-icon="inline-start" />
-                Copiar
-              </Button>
+                onCopy={() => (created.webhookUrl ? copyText(created.webhookUrl, "URL") : undefined)}
+              />
             </div>
           </Field>
           {created.token ? (
@@ -150,16 +147,7 @@ export function InboundWebhookCreateContainer({ supabaseId, listPath, buildDetai
               <Label htmlFor="created-token">Token</Label>
               <div className="flex gap-2">
                 <Input id="created-token" readOnly value={created.token} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void copyText(created.token!, "Token");
-                  }}
-                >
-                  <Copy data-icon="inline-start" />
-                  Copiar
-                </Button>
+                <ButtonCopy label="Copiar token" onCopy={() => copyText(created.token!, "Token")} />
               </div>
             </Field>
           ) : null}
@@ -254,9 +242,11 @@ export function InboundWebhookCreateContainer({ supabaseId, listPath, buildDetai
         <Button variant="outline" asChild disabled={saving}>
           <Link href={listPath}>Cancelar</Link>
         </Button>
-        <Button onClick={onSubmit} disabled={!canSubmit}>
-          {saving ? "Salvando..." : "Criar"}
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button onClick={onSubmit} disabled={!canSubmit}>
+            {saving ? "Salvando..." : "Criar"}
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
     </div>
   );

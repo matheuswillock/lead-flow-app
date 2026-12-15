@@ -18,7 +18,12 @@ import { runResponsiveChecks } from "../../support/responsive";
 const OAUTH_QUERY =
   "?client_id=antigravity-mcp&client_name=Google+Antigravity&client_uri=https%3A%2F%2Fantigravity.google&redirect_uri=http%3A%2F%2F127.0.0.1%3A4321%2Fcallback&state=e2e-state";
 
-const KNOWN_NOISE_URL_PATTERNS = ["realtime/auth-token", "_vercel/insights", "/monitoring?"];
+const KNOWN_NOISE_URL_PATTERNS = [
+  "realtime/auth-token",
+  "_vercel/insights",
+  "_vercel/speed-insights",
+  "/monitoring?",
+];
 
 function isKnownNoiseUrl(url: string): boolean {
   return KNOWN_NOISE_URL_PATTERNS.some((pattern) => url.includes(pattern));
@@ -74,7 +79,7 @@ test.describe("app/oauth/mcp/consent", () => {
         name: /Google Antigravity está solicitando acesso ao MCP do Corretor Studio com sua conta/i,
       }),
     ).toBeVisible();
-    await expect(page.getByText(E2E_MASTER_EMAIL)).toBeVisible();
+    await expect(page.getByRole("main").getByText(E2E_MASTER_EMAIL)).toBeVisible();
     await expect(page.getByText("antigravity.google")).toBeVisible();
 
     // Expande permissões de leitura e escrita
@@ -161,6 +166,76 @@ test.describe("app/oauth/mcp/consent", () => {
     // Sessão foi realmente limpa no servidor — voltar à tela exige login novamente
     await page.goto(`/oauth/mcp/consent${OAUTH_QUERY}`);
     await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fmcp%2Fconsent/);
+  });
+
+  test("integra fluxo PKCE real via /api/oauth/mcp/consent e redireciona com code e state", async ({
+    context,
+    page,
+  }) => {
+    await injectE2eAuthCookie(context);
+    const profile = await findE2eMasterProfile();
+    if (!profile) {
+      throw new Error("Seed E2E ausente — rode `bun run db:seed:e2e`");
+    }
+
+    let postedTeamIds: string[] = [];
+
+    await page.route("**/api/oauth/mcp/consent*", async (route) => {
+      const req = route.request();
+      if (req.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            clientName: "Claude Desktop (PKCE)",
+            clientId: "cs_mcp_e2e_pkce",
+            scopes: ["leads:read", "leads:write", "simulator:read"],
+            user: { profileId: profile.id, name: profile.fullName, email: profile.email },
+            teams: [{ id: profile.id, name: E2E_TEAM_NAME, role: "master" }],
+          }),
+        });
+        return;
+      }
+
+      if (req.method() === "POST") {
+        const body = req.postDataJSON() as { teamIds?: string[]; codeChallenge?: string };
+        postedTeamIds = Array.isArray(body.teamIds) ? body.teamIds : [];
+        expect(body.codeChallenge).toBe("challenge-s256-e2e");
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "auth_code_e2e_123" }),
+        });
+        return;
+      }
+
+      await route.continue();
+    });
+
+    await page.route("http://127.0.0.1:4321/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<html><body>OAuth Code recebido</body></html>",
+      });
+    });
+
+    await page.goto(
+      "/oauth/mcp/consent?client_id=cs_mcp_e2e_pkce&redirect_uri=http%3A%2F%2F127.0.0.1%3A4321%2Fcallback&code_challenge=challenge-s256-e2e&code_challenge_method=S256&state=pkce-state&scope=leads%3Aread+simulator%3Aread",
+    );
+
+    await expect(
+      page.getByRole("heading", {
+        name: /Claude Desktop \(PKCE\) está solicitando acesso ao MCP do Corretor Studio com sua conta/i,
+      }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Permitir acesso" }).click();
+
+    await expect(page).toHaveURL(
+      /http:\/\/127\.0\.0\.1:4321\/callback\?.*code=auth_code_e2e_123.*state=pkce-state/,
+    );
+    expect(postedTeamIds.length).toBeGreaterThan(0);
   });
 
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion", async ({
