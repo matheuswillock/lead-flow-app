@@ -111,7 +111,7 @@ export function isPublicPageRoute(pathname: string): boolean {
 }
 
 /** Páginas fora do app tenant que só abrem com sessão; sem ela vão ao login e voltam. */
-const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos"] as const
+const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos", "/oauth/mcp/consent"] as const
 
 /** Checkouts fora do shell da conta: o usuário precisa estar logado para pagar e voltar ao app. */
 const SESSION_REQUIRED_PAGE_PREFIXES = ["/pagamento/", "/addon-checkout/"] as const
