@@ -2,18 +2,36 @@
 
 import * as React from "react"
 import {
+  AlertTriangle,
+  CalendarCheck2,
   ChevronLeft,
   ChevronRight,
   CirclePlus,
+  Layers,
   Search,
   SlidersHorizontal,
-  X,
+  UserCheck,
 } from "lucide-react"
-import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter"
+import type { FilterField, FilterQuery } from "@/components/reui/filters/filters-types"
+import { HeaderFiltersBar } from "@/app/[supabaseId]/components/header-filters/HeaderFiltersBar"
+import { MULTI_ANY_OF_OPERATOR } from "@/app/[supabaseId]/components/header-filters/filterPtBrLocale"
+import {
+  buildMemberFilterOptions,
+  buildSemanticBadgeOptions,
+  renderMemberSelectionValue,
+  renderSemanticSelectionValue,
+} from "@/app/[supabaseId]/components/header-filters/filterOptionRenderers"
+import { useSyncedFilterQuery } from "@/app/[supabaseId]/components/header-filters/useSyncedFilterQuery"
+import { extractActivePathKeys } from "@/app/[supabaseId]/components/header-filters/adapters/adapterHelpers"
+import {
+  calendarStateToFilterQuery,
+  filterQueryToCalendarState,
+  serializeCalendarFilters,
+  type CalendarFiltersState,
+} from "@/app/[supabaseId]/components/header-filters/adapters/calendarFilterAdapter"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -28,14 +46,8 @@ import {
   nowInTz,
   startOfMonthInTz,
 } from "@/lib/dates"
-import { cn } from "@/lib/utils"
 import { useCalendarContext } from "../context/CalendarContext"
-import type {
-  CalendarMeetingStatusFilterValue,
-  CalendarPriorityFilterValue,
-  CalendarSourceFilterValue,
-  CalendarViewMode,
-} from "../context/CalendarTypes"
+import type { CalendarViewMode } from "../context/CalendarTypes"
 import { getWeekGridDays, getWeekOfMonthNumber } from "../utils/calendarHelpers"
 
 const SOURCE_OPTIONS = [
@@ -43,16 +55,16 @@ const SOURCE_OPTIONS = [
   { value: "tasks", label: "Tarefas" },
 ]
 
-const PRIORITY_OPTIONS = [
-  { value: "urgent", label: "Urgentes" },
-  { value: "overdue", label: "Vencidas" },
+const PRIORITY_ITEMS = [
+  { value: "urgent", label: "Urgentes", tone: "warning" as const },
+  { value: "overdue", label: "Vencidas", tone: "danger" as const },
 ]
 
-const MEETING_STATUS_OPTIONS = [
-  { value: "scheduled", label: "Agendada" },
-  { value: "completed", label: "Concluída" },
-  { value: "canceled", label: "Cancelada" },
-  { value: "overdue", label: "Vencida" },
+const MEETING_STATUS_ITEMS = [
+  { value: "scheduled", label: "Agendada", tone: "info" as const },
+  { value: "completed", label: "Concluída", tone: "success" as const },
+  { value: "canceled", label: "Cancelada", tone: "neutral" as const },
+  { value: "overdue", label: "Vencida", tone: "danger" as const },
 ]
 
 type CalendarToolbarProps = {
@@ -129,6 +141,142 @@ export function CalendarToolbar({ onOpenSchedulePicker }: CalendarToolbarProps) 
   }, [closerFilter, sourceFilter, priorityFilter, meetingStatusFilter])
 
   const hasAnyFilter = activeFiltersCount > 0 || leadSearchFilter.trim().length > 0
+
+  const calendarFilterState = React.useMemo<CalendarFiltersState>(
+    () => ({
+      closerFilter,
+      sourceFilter,
+      priorityFilter,
+      meetingStatusFilter,
+    }),
+    [closerFilter, meetingStatusFilter, priorityFilter, sourceFilter]
+  )
+
+  const handleCalendarStateChange = React.useCallback(
+    (next: CalendarFiltersState) => {
+      if (JSON.stringify(next.closerFilter) !== JSON.stringify(closerFilter)) {
+        setCloserFilter(next.closerFilter)
+      }
+      if (JSON.stringify(next.sourceFilter) !== JSON.stringify(sourceFilter)) {
+        setSourceFilter(next.sourceFilter)
+      }
+      if (JSON.stringify(next.priorityFilter) !== JSON.stringify(priorityFilter)) {
+        setPriorityFilter(next.priorityFilter)
+      }
+      if (
+        JSON.stringify(next.meetingStatusFilter) !==
+        JSON.stringify(meetingStatusFilter)
+      ) {
+        setMeetingStatusFilter(next.meetingStatusFilter)
+      }
+    },
+    [
+      closerFilter,
+      meetingStatusFilter,
+      priorityFilter,
+      setCloserFilter,
+      setMeetingStatusFilter,
+      setPriorityFilter,
+      setSourceFilter,
+      sourceFilter,
+    ]
+  )
+
+  const { query: calendarFilterQuery, handleQueryChange: handleCalendarFilterQueryChange } =
+    useSyncedFilterQuery({
+      state: calendarFilterState,
+      toQuery: calendarStateToFilterQuery,
+      fromQuery: (nextQuery: FilterQuery) => filterQueryToCalendarState(nextQuery),
+      serializeState: serializeCalendarFilters,
+      onStateChange: handleCalendarStateChange,
+    })
+
+  const activeCalendarPathKeys = React.useMemo(
+    () => extractActivePathKeys(calendarFilterQuery),
+    [calendarFilterQuery]
+  )
+
+  const memberCloserOptions = React.useMemo(
+    () =>
+      buildMemberFilterOptions(
+        closerOptions.map((closer) => ({
+          id: closer.value,
+          name: closer.label,
+        }))
+      ),
+    [closerOptions]
+  )
+
+  const priorityOptions = React.useMemo(
+    () => buildSemanticBadgeOptions(PRIORITY_ITEMS),
+    []
+  )
+
+  const meetingStatusOptions = React.useMemo(
+    () => buildSemanticBadgeOptions(MEETING_STATUS_ITEMS),
+    []
+  )
+
+  const calendarFilterFields = React.useMemo<FilterField[]>(() => {
+    const nextFields: FilterField[] = []
+    if (memberCloserOptions.length > 0) {
+      nextFields.push({
+        id: "closer",
+        label: "Closer",
+        type: "multiselect",
+        icon: <UserCheck className="size-3.5" />,
+        options: memberCloserOptions,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        renderValue: renderMemberSelectionValue as FilterField["renderValue"],
+        disabled: activeCalendarPathKeys.has("closer"),
+        data: { allowDuplicate: false },
+      })
+    }
+    nextFields.push(
+      {
+        id: "source",
+        label: "Tipo",
+        type: "multiselect",
+        icon: <Layers className="size-3.5" />,
+        options: SOURCE_OPTIONS,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        disabled: activeCalendarPathKeys.has("source"),
+        data: { allowDuplicate: false },
+      },
+      {
+        id: "priority",
+        label: "Prioridade",
+        type: "multiselect",
+        icon: <AlertTriangle className="size-3.5" />,
+        options: priorityOptions,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        renderValue: renderSemanticSelectionValue as FilterField["renderValue"],
+        disabled: activeCalendarPathKeys.has("priority"),
+        data: { allowDuplicate: false },
+      },
+      {
+        id: "meetingStatus",
+        label: "Status reunião",
+        type: "multiselect",
+        icon: <CalendarCheck2 className="size-3.5" />,
+        options: meetingStatusOptions,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        renderValue: renderSemanticSelectionValue as FilterField["renderValue"],
+        disabled: activeCalendarPathKeys.has("meetingStatus"),
+        data: { allowDuplicate: false },
+      }
+    )
+    return nextFields
+  }, [
+    activeCalendarPathKeys,
+    meetingStatusOptions,
+    memberCloserOptions,
+    priorityOptions,
+  ])
 
   return (
     <div className="flex flex-col bg-card">
@@ -264,96 +412,32 @@ export function CalendarToolbar({ onOpenSchedulePicker }: CalendarToolbarProps) 
       {(searchOpen || filtersExpanded || hasAnyFilter) && (
         <>
           <Separator />
-          <div className="flex flex-wrap items-center gap-2 bg-muted/25 px-4 py-2.5 sm:px-5">
-            {(searchOpen || leadSearchFilter) && (
-              <div className="relative w-full sm:w-72">
-                <Input
-                  id="lead-search-filter"
-                  value={leadSearchFilter}
-                  onChange={(event) => setLeadSearchFilter(event.target.value)}
-                  placeholder="Nome, ID, código ou e-mail..."
-                  className="h-9 pr-8 bg-card"
-                />
-                {leadSearchFilter && (
-                  <button
-                    type="button"
-                    aria-label="Limpar busca"
-                    onClick={() => setLeadSearchFilter("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {(filtersExpanded || activeFiltersCount > 0) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {closerOptions.length > 0 && (
-                  <LeadsMultiFilter
-                    title="Closer"
-                    options={closerOptions}
-                    selectedValues={closerFilter}
-                    onChange={setCloserFilter}
-                  />
-                )}
-                <LeadsMultiFilter
-                  title="Tipo"
-                  options={SOURCE_OPTIONS}
-                  selectedValues={sourceFilter}
-                  onChange={(values) => {
-                    const typed = values.filter(
-                      (v): v is CalendarSourceFilterValue =>
-                        v === "meetings" || v === "tasks"
-                    )
-                    setSourceFilter(
-                      typed.length === 0 ? ["meetings", "tasks"] : typed
-                    )
-                  }}
-                />
-                <LeadsMultiFilter
-                  title="Prioridade"
-                  options={PRIORITY_OPTIONS}
-                  selectedValues={priorityFilter}
-                  onChange={(values) =>
-                    setPriorityFilter(
-                      values.filter(
-                        (v): v is CalendarPriorityFilterValue =>
-                          v === "urgent" || v === "overdue"
-                      )
-                    )
-                  }
-                />
-                <LeadsMultiFilter
-                  title="Status reunião"
-                  options={MEETING_STATUS_OPTIONS}
-                  selectedValues={meetingStatusFilter}
-                  onChange={(values) =>
-                    setMeetingStatusFilter(
-                      values.filter(
-                        (v): v is CalendarMeetingStatusFilterValue =>
-                          v === "scheduled" ||
-                          v === "completed" ||
-                          v === "canceled" ||
-                          v === "overdue"
-                      )
-                    )
-                  }
-                />
-              </div>
-            )}
-
-            {hasAnyFilter && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearFilters}
-                className={cn("text-xs text-muted-foreground max-lg:h-11")}
-              >
-                Limpar filtros
-              </Button>
-            )}
+          <div className="bg-muted/25 px-4 py-2.5 sm:px-5">
+            <HeaderFiltersBar
+              search={
+                searchOpen || leadSearchFilter
+                  ? {
+                      id: "lead-search-filter",
+                      value: leadSearchFilter,
+                      onChange: setLeadSearchFilter,
+                      placeholder: "Nome, ID, código ou e-mail...",
+                      className: "w-full sm:w-72",
+                    }
+                  : undefined
+              }
+              filters={
+                filtersExpanded || activeFiltersCount > 0
+                  ? {
+                      fields: calendarFilterFields,
+                      query: calendarFilterQuery,
+                      onQueryChange: handleCalendarFilterQueryChange,
+                    }
+                  : undefined
+              }
+              hasActiveFilters={hasAnyFilter}
+              onClearAll={clearFilters}
+              clearLabel="Limpar filtros"
+            />
           </div>
         </>
       )}
