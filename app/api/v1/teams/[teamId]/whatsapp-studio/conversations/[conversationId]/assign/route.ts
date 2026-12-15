@@ -7,6 +7,7 @@ import { resolveTeamScopedAccess } from "../../../utils/resolveTeamScopedAccess"
 const assignSchema = z.object({
   sdrProfileId: z.string().uuid().nullable().optional(),
   closerProfileId: z.string().uuid().nullable().optional(),
+  responsibleProfileId: z.string().uuid().nullable().optional(),
 })
 
 export async function PATCH(
@@ -37,6 +38,7 @@ export async function PATCH(
     conversationId,
     sdrProfileId: parsed.data.sdrProfileId,
     closerProfileId: parsed.data.closerProfileId,
+    responsibleProfileId: parsed.data.responsibleProfileId,
   })
 
   return NextResponse.json(result.output, { status: result.status })

@@ -1373,6 +1373,8 @@ model Profile {
   whatsappStudioSdrConversations    WhatsAppStudioConversation[]       @relation("WhatsAppStudioSdr")
   whatsappStudioCloserConversations WhatsAppStudioConversation[]       @relation("WhatsAppStudioCloser")
   whatsappStudioMessagesSent        WhatsAppStudioMessage[]            @relation("WhatsAppStudioSentBy")
+  whatsappStudioMessagesDeleted     WhatsAppStudioMessage[]            @relation("WhatsAppStudioDeletedBy")
+  whatsappStudioResponsibleConversations WhatsAppStudioConversation[]  @relation("WhatsAppStudioResponsible")
   operationalAccessGrantsRevoked    BackofficeOperationalAccessGrant[] @relation("OperationalAccessRevokedBy")
   teamEmailLimitGrantsGranted       BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitGrantedBy")
   teamEmailLimitGrantsRevoked       BackofficeTeamEmailLimitGrant[]    @relation("TeamEmailLimitRevokedBy")
@@ -7861,6 +7863,7 @@ model WhatsAppStudioConversation {
   leadId             String?   @db.Uuid
   sdrProfileId       String?   @db.Uuid
   closerProfileId    String?   @db.Uuid
+  responsibleProfileId String? @db.Uuid
   contactPhone       String    @db.Text
   contactJid         String?   @db.Text
   contactName        String?   @db.Text
@@ -7876,12 +7879,14 @@ model WhatsAppStudioConversation {
   lead       Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
   sdr        Profile?                @relation("WhatsAppStudioSdr", fields: [sdrProfileId], references: [id], onDelete: SetNull)
   closer     Profile?                @relation("WhatsAppStudioCloser", fields: [closerProfileId], references: [id], onDelete: SetNull)
+  responsible Profile?               @relation("WhatsAppStudioResponsible", fields: [responsibleProfileId], references: [id], onDelete: SetNull)
   messages   WhatsAppStudioMessage[]
 
   @@unique([teamId, contactPhone])
   @@index([teamId, leadId])
   @@index([teamId, sdrProfileId])
   @@index([teamId, closerProfileId])
+  @@index([teamId, responsibleProfileId])
   @@index([teamId, lastMessageAt(sort: Desc)])
   @@map("whatsapp_studio_conversations")
 }
@@ -7899,12 +7904,22 @@ model WhatsAppStudioMessage {
   mediaFileName     String?                        @db.Text
   status            WhatsAppStudioMessageStatus    @default(sent)
   sentByProfileId   String?                        @db.Uuid
+  deletedByProfileId String?                      @db.Uuid
+  editedAt          DateTime?                      @db.Timestamptz(6)
+  deletedAt         DateTime?                      @db.Timestamptz(6)
+  deliveredAt       DateTime?                      @db.Timestamptz(6)
+  readAt            DateTime?                      @db.Timestamptz(6)
+  quotedMessageId   String?                        @db.Uuid
+  quotedExternalMessageId String?                  @db.Text
   timestamp         DateTime                       @db.Timestamptz(6)
   createdAt         DateTime                       @default(now()) @db.Timestamptz(6)
 
   conversation WhatsAppStudioConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
   sentBy       Profile?                   @relation("WhatsAppStudioSentBy", fields: [sentByProfileId], references: [id], onDelete: SetNull)
+  deletedBy    Profile?                   @relation("WhatsAppStudioDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
+  quotedMessage WhatsAppStudioMessage?   @relation("WhatsAppStudioQuoted", fields: [quotedMessageId], references: [id], onDelete: SetNull)
+  quotedBy     WhatsAppStudioMessage[]   @relation("WhatsAppStudioQuoted")
 
   @@unique([teamId, externalMessageId])
   @@index([conversationId, timestamp(sort: Asc)])

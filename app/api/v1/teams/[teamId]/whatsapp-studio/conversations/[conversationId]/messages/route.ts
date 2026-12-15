@@ -10,6 +10,7 @@ const sendMessageSchema = z.object({
   mediaUrl: z.string().url().nullable().optional(),
   fileName: z.string().max(255).nullable().optional(),
   mimeType: z.string().max(120).nullable().optional(),
+  replyToMessageId: z.string().uuid().nullable().optional(),
 })
 
 export async function GET(
@@ -65,6 +66,7 @@ export async function POST(
     mediaUrl: parsed.data.mediaUrl,
     fileName: parsed.data.fileName,
     mimeType: parsed.data.mimeType,
+    replyToMessageId: parsed.data.replyToMessageId,
   })
 
   return NextResponse.json(result.output, { status: result.status })
