@@ -267,7 +267,7 @@ export function NotificationsContainer() {
             >
               <RefreshCw
                 data-icon="inline-start"
-                className={cn(isLoadingPage && "animate-spin")}
+                className={cn(isLoadingPage && "motion-safe:animate-spin")}
               />
               Atualizar
             </Button>
