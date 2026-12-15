@@ -51,18 +51,21 @@ export interface IDApiWhatsAppProvider {
     to: string
     image: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult>
   sendAudio(input: {
     sessionId: string
     to: string
     audio: string
     ptt?: boolean
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult>
   sendVideo(input: {
     sessionId: string
     to: string
     video: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult>
   sendDocument(input: {
     sessionId: string
@@ -71,5 +74,6 @@ export interface IDApiWhatsAppProvider {
     fileName?: string
     mimetype?: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult>
 }

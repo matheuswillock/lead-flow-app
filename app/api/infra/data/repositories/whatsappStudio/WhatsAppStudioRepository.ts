@@ -1,8 +1,9 @@
-import { Prisma, type WhatsAppStudioMessageStatus } from "@prisma/client"
+import { Prisma, type LeadStatus, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { getStatusesAllowedToAdvanceTo } from "@/lib/whatsapp-studio/message-status"
+import { normalizeAssignmentFilter } from "@/lib/whatsapp-studio/conversation-filters"
 import type {
   BackofficeDapiConfigRecord,
   ConversationMessageRecord,
@@ -96,6 +97,26 @@ const messageSelect = {
     },
   },
 } as const
+
+type AssignmentField = "responsibleProfileId" | "sdrProfileId" | "closerProfileId"
+
+/** Atribuição: ids reais em IN, `none` como campo nulo; os dois combinam por OR. */
+function assignmentWhere(
+  field: AssignmentField,
+  values: string[] | undefined,
+): Prisma.WhatsAppStudioConversationWhereInput | null {
+  const filter = normalizeAssignmentFilter(values)
+  if (!filter) return null
+
+  const branches: Prisma.WhatsAppStudioConversationWhereInput[] = []
+  if (filter.profileIds.length > 0) {
+    branches.push({ [field]: { in: filter.profileIds } })
+  }
+  if (filter.includeUnassigned) {
+    branches.push({ [field]: null })
+  }
+  return branches.length === 1 ? branches[0] : { OR: branches }
+}
 
 const connectionSelect = {
   id: true,
@@ -379,6 +400,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
           status: input.status,
           sentByProfileId: input.sentByProfileId,
           timestamp: input.timestamp,
+          quotedMessageId: input.quotedMessageId ?? null,
         },
         select: { id: true },
       })
@@ -466,6 +488,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         conversationId: true,
         direction: true,
         type: true,
+        content: true,
         sentByProfileId: true,
         deletedAt: true,
         timestamp: true,
@@ -524,6 +547,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     restrictToProfileId: string | null
     search?: string
     leadId?: string
+    tagIds?: string[]
+    leadStatuses?: string[]
+    responsibleIds?: string[]
+    sdrIds?: string[]
+    closerIds?: string[]
     cursor?: string
     limit: number
   }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }> {
@@ -551,6 +579,21 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         searchOr.push({ contactPhone: { contains: searchDigits } })
       }
       andFilters.push({ OR: searchOr })
+    }
+
+    if (input.tagIds && input.tagIds.length > 0) {
+      andFilters.push({ lead: { tagAssignments: { some: { tagId: { in: input.tagIds } } } } })
+    }
+    if (input.leadStatuses && input.leadStatuses.length > 0) {
+      andFilters.push({ lead: { status: { in: input.leadStatuses as LeadStatus[] } } })
+    }
+    const assignmentFilters = [
+      assignmentWhere("responsibleProfileId", input.responsibleIds),
+      assignmentWhere("sdrProfileId", input.sdrIds),
+      assignmentWhere("closerProfileId", input.closerIds),
+    ]
+    for (const filter of assignmentFilters) {
+      if (filter) andFilters.push(filter)
     }
 
     const where: Prisma.WhatsAppStudioConversationWhereInput = {

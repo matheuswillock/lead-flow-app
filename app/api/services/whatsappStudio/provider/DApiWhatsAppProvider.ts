@@ -339,12 +339,14 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     to: string
     image: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
     return this.postMessage("/api/v1/messages/send/image", {
       sessionId: input.sessionId,
       to: normalizeDapiPhone(input.to),
       image: input.image,
       ...(input.caption ? { caption: input.caption } : {}),
+      ...(input.quoted ? { contextInfo: buildQuotedContextInfo(input.quoted) } : {}),
     })
   }
 
@@ -353,12 +355,14 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     to: string
     audio: string
     ptt?: boolean
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
     return this.postMessage("/api/v1/messages/send/audio", {
       sessionId: input.sessionId,
       to: normalizeDapiPhone(input.to),
       audio: input.audio,
       ptt: input.ptt ?? true,
+      ...(input.quoted ? { contextInfo: buildQuotedContextInfo(input.quoted) } : {}),
     })
   }
 
@@ -367,12 +371,14 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     to: string
     video: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
     return this.postMessage("/api/v1/messages/send/video", {
       sessionId: input.sessionId,
       to: normalizeDapiPhone(input.to),
       video: input.video,
       ...(input.caption ? { caption: input.caption } : {}),
+      ...(input.quoted ? { contextInfo: buildQuotedContextInfo(input.quoted) } : {}),
     })
   }
 
@@ -383,6 +389,7 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     fileName?: string
     mimetype?: string
     caption?: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
     return this.postMessage("/api/v1/messages/send/document", {
       sessionId: input.sessionId,
@@ -391,6 +398,7 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
       ...(input.fileName ? { fileName: input.fileName } : {}),
       ...(input.mimetype ? { mimetype: input.mimetype } : {}),
       ...(input.caption ? { caption: input.caption } : {}),
+      ...(input.quoted ? { contextInfo: buildQuotedContextInfo(input.quoted) } : {}),
     })
   }
 

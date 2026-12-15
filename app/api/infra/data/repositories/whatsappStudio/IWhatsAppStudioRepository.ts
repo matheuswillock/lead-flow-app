@@ -68,6 +68,7 @@ export interface InsertIdempotentMessageInput {
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: Date
+  quotedMessageId?: string | null
 }
 
 export interface BackofficeDapiConfigRecord {
@@ -107,6 +108,7 @@ export interface WhatsAppStudioMessageActionRecord {
   conversationId: string
   direction: WhatsAppStudioMessageDirection
   type: WhatsAppStudioMessageType
+  content: string | null
   sentByProfileId: string | null
   deletedAt: Date | null
   timestamp: Date
@@ -251,6 +253,11 @@ export interface IWhatsAppStudioRepository {
     restrictToProfileId: string | null
     search?: string
     leadId?: string
+    tagIds?: string[]
+    leadStatuses?: string[]
+    responsibleIds?: string[]
+    sdrIds?: string[]
+    closerIds?: string[]
     cursor?: string
     limit: number
   }): Promise<{ items: ConversationSummaryRecord[]; nextCursor: string | null }>
