@@ -1,10 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Tag } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -22,13 +22,24 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
-import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout"
-import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter"
+import { HeaderFiltersBar } from "@/app/[supabaseId]/components/header-filters/HeaderFiltersBar"
+import { MULTI_ANY_OF_OPERATOR } from "@/app/[supabaseId]/components/header-filters/filterPtBrLocale"
+import {
+  buildSemanticBadgeOptions,
+  renderSemanticSelectionValue,
+  type SemanticTone,
+} from "@/app/[supabaseId]/components/header-filters/filterOptionRenderers"
+import { useSyncedFilterQuery } from "@/app/[supabaseId]/components/header-filters/useSyncedFilterQuery"
+import { extractActivePathKeys } from "@/app/[supabaseId]/components/header-filters/adapters/adapterHelpers"
+import {
+  campaignLogsStateToFilterQuery,
+  filterQueryToCampaignLogsStatuses,
+} from "@/app/[supabaseId]/components/header-filters/adapters/campanhasFilterAdapter"
+import type { FilterField, FilterQuery } from "@/components/reui/filters/filters-types"
 import { CampanhasService } from "../services/CampanhasService"
 import type {
   CampaignEmailLog,
   CampaignLogDetail,
-  CampaignLogStatus,
 } from "../context/CampanhasTypes"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useTimezone } from "@/app/context/TimezoneContext"
@@ -54,7 +65,22 @@ const EVENT_LABELS: Record<string, string> = {
   suppressed: "Recusado",
 }
 
-const STATUS_FILTER_OPTIONS = EMAIL_LOG_STATUS_FILTER_OPTIONS
+const LOG_STATUS_TONES: Record<string, SemanticTone> = {
+  queued: "neutral",
+  sent: "info",
+  delivered: "success",
+  opened: "success",
+  clicked: "info",
+  bounced: "danger",
+  complained: "danger",
+  failed: "danger",
+  suppressed: "warning",
+}
+
+const STATUS_FILTER_OPTIONS = EMAIL_LOG_STATUS_FILTER_OPTIONS.map((opt) => ({
+  ...opt,
+  tone: LOG_STATUS_TONES[opt.value] ?? ("neutral" as SemanticTone),
+}))
 
 function getAudienceLabel(log: CampaignEmailLog): string {
   if (log.dispatch?.radarSegmentSlug) return `Segmento Radar: ${log.dispatch.radarSegmentSlug}`
@@ -163,11 +189,53 @@ export function CampaignLogsTab({ campaignId, dispatchProgressKey }: CampaignLog
     void fetchLogs(pageRef.current, searchRef.current, statusFilterRef.current, { force: true })
   }, [dispatchProgressKey, fetchLogs])
 
-  function handleStatusFilterChange(values: string[]) {
+  const handleStatusFilterChange = useCallback((values: string[]) => {
     setStatusFilter(values)
     setPage(1)
     lastKeyRef.current = ""
-  }
+  }, [])
+
+  const serializeStatuses = useCallback(
+    (statuses: string[]) => JSON.stringify([...statuses].sort()),
+    []
+  )
+
+  const { query: logFilterQuery, handleQueryChange: handleLogFilterQueryChange } =
+    useSyncedFilterQuery({
+      state: statusFilter,
+      toQuery: campaignLogsStateToFilterQuery,
+      fromQuery: (nextQuery: FilterQuery) => filterQueryToCampaignLogsStatuses(nextQuery),
+      serializeState: serializeStatuses,
+      onStateChange: handleStatusFilterChange,
+    })
+
+  const activeLogPathKeys = useMemo(
+    () => extractActivePathKeys(logFilterQuery),
+    [logFilterQuery]
+  )
+
+  const logStatusOptions = useMemo(
+    () => buildSemanticBadgeOptions(STATUS_FILTER_OPTIONS),
+    []
+  )
+
+  const logFilterFields = useMemo<FilterField[]>(
+    () => [
+      {
+        id: "status",
+        label: "Status",
+        type: "multiselect",
+        icon: <Tag className="size-3.5" />,
+        options: logStatusOptions,
+        operators: MULTI_ANY_OF_OPERATOR,
+        defaultOperator: "is_any_of",
+        renderValue: renderSemanticSelectionValue as FilterField["renderValue"],
+        disabled: activeLogPathKeys.has("status"),
+        data: { allowDuplicate: false },
+      },
+    ],
+    [activeLogPathKeys, logStatusOptions]
+  )
 
   async function handleOpenDetail(logId: string) {
     if (!activeTeamId || !supabaseId || loadingDetail) return
@@ -185,20 +253,24 @@ export function CampaignLogsTab({ campaignId, dispatchProgressKey }: CampaignLog
 
   return (
     <div className="flex flex-col gap-3">
-      <LeadsFiltersLayout>
-        <Input
-          className="h-8 w-full max-w-xs text-sm"
-          placeholder="Buscar por nome ou e-mail..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <LeadsMultiFilter
-          title="Status"
-          options={STATUS_FILTER_OPTIONS}
-          selectedValues={statusFilter}
-          onChange={handleStatusFilterChange}
-        />
-      </LeadsFiltersLayout>
+      <HeaderFiltersBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Buscar por nome ou e-mail...",
+          className: "w-full sm:w-72",
+        }}
+        filters={{
+          fields: logFilterFields,
+          query: logFilterQuery,
+          onQueryChange: handleLogFilterQueryChange,
+        }}
+        hasActiveFilters={Boolean(search || statusFilter.length > 0)}
+        onClearAll={() => {
+          setSearch("")
+          handleStatusFilterChange([])
+        }}
+      />
 
       <div className="rounded-md border">
         <Table>
