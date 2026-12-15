@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, ShieldBan, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { BanUserDialog } from "@/app/backoffice/(app)/clients/all-users/features/components/BanUserDialog"
 import { Button } from "@/components/ui/button"
@@ -26,7 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { maskPhone, maskCEP, unmask, formatDocumentInput } from "@/lib/masks"
+import { maskCEP, unmask, formatDocumentInput } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type { BackofficeClientDetails } from "../context/BackofficeClientDetailsTypes"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 import {
@@ -265,12 +266,11 @@ export function BackofficeClientEditDialog({
 
               <div className="space-y-2">
                 <Label htmlFor="edit-phone">Telefone</Label>
-                <Input
+                <BrazilianPhoneInput
                   id="edit-phone"
-                  type="tel"
                   placeholder="(11) 99999-9999"
-                  value={maskPhone(form.phone)}
-                  onChange={(e) => setField("phone", unmask(maskPhone(e.target.value)))}
+                  value={form.phone}
+                  onChange={(digits) => setField("phone", digits)}
                   disabled={isSubmitting}
                 />
               </div>

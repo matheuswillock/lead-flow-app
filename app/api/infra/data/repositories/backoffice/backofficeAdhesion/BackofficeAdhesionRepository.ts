@@ -1,6 +1,9 @@
 import { Prisma, UserRole, SubscriptionStatus, SubscriptionPlan, type BackofficeAdhesionStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
+import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
+import { phoneContactFields } from "@/lib/phone-contact"
+import { readInstallmentLedger } from "@/lib/backoffice-adhesions/installment-ledger"
 import type { AsaasAccountId } from "@/lib/asaas"
 import type {
   BackofficeAdhesionLeadRelation,
@@ -43,6 +46,7 @@ const backofficeAdhesionLeadSelect = {
   status: true,
   sdrBackofficeUserId: true,
   closerBackofficeUserId: true,
+  qualificationLeadOrganization: true,
 } satisfies Prisma.BackofficeLeadSelect
 
 const backofficeAdhesionInclude = {
@@ -55,7 +59,12 @@ const backofficeAdhesionInclude = {
   closerBackofficeUser: {
     select: backofficeAdhesionUserSelect,
   },
+  product: {
+    select: { name: true },
+  },
 } satisfies Prisma.BackofficeAdhesionInclude
+
+const MAX_TEAM_NAME_LENGTH = 120
 
 /** Marca os leads que nasceram do auto-checkout; é o que separa o reaproveitamento do lead de operador. */
 export const SELF_CHECKOUT_LEAD_NOTES = "auto-checkout"
@@ -64,6 +73,66 @@ const eligibleLeadStatuses = ["new_opportunity", "scheduled", "no_show", "new_ad
 
 function toDecimal(value: number): Prisma.Decimal {
   return new Prisma.Decimal(value)
+}
+
+/** Parcela já paga ou com cobrança emitida no provider: o livro guarda a referência dela. */
+function ledgerHasIssuedCharge(ledger: unknown): boolean {
+  // Lê os dois formatos (registro antigo e { provider, externalId }) pela mesma regra do domínio.
+  return readInstallmentLedger(ledger).some((entry) => entry.status === "paid" || entry.externalId !== null)
+}
+
+function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.BackofficeAdhesionUpdateInput {
+  return {
+    ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+    ...(data.phone !== undefined ? { phone: data.phone } : {}),
+    ...(data.phone !== undefined ? phoneContactFields(data.phone, "BR") : {}),
+    ...(data.email !== undefined ? { email: data.email } : {}),
+    ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
+    ...(data.productId !== undefined ? { productId: data.productId } : {}),
+    ...(data.cycle !== undefined ? { cycle: data.cycle } : {}),
+    ...(data.modules !== undefined ? { modules: data.modules } : {}),
+    ...(data.extraTeams !== undefined ? { extraTeams: data.extraTeams } : {}),
+    ...(data.extraUsers !== undefined ? { extraUsers: data.extraUsers } : {}),
+    ...(data.monthlyBaseAmount !== undefined
+      ? { monthlyBaseAmount: toDecimal(data.monthlyBaseAmount) }
+      : {}),
+    ...(data.monthlyExtraTeamsAmount !== undefined
+      ? { monthlyExtraTeamsAmount: toDecimal(data.monthlyExtraTeamsAmount) }
+      : {}),
+    ...(data.monthlyExtraUsersAmount !== undefined
+      ? { monthlyExtraUsersAmount: toDecimal(data.monthlyExtraUsersAmount) }
+      : {}),
+    ...(data.monthlyTotalAmount !== undefined
+      ? { monthlyTotalAmount: toDecimal(data.monthlyTotalAmount) }
+      : {}),
+    ...(data.totalAmount !== undefined ? { totalAmount: toDecimal(data.totalAmount) } : {}),
+    ...(data.sdrBackofficeUserId !== undefined
+      ? { sdrBackofficeUserId: data.sdrBackofficeUserId }
+      : {}),
+    ...(data.closerBackofficeUserId !== undefined
+      ? { closerBackofficeUserId: data.closerBackofficeUserId }
+      : {}),
+    ...(data.billingType !== undefined ? { billingType: data.billingType } : {}),
+    ...(data.status !== undefined ? { status: data.status } : {}),
+    ...(data.hasUnlimitedUsers !== undefined
+      ? { hasUnlimitedUsers: data.hasUnlimitedUsers }
+      : {}),
+    ...(data.tokenHash !== undefined ? { tokenHash: data.tokenHash } : {}),
+    ...(data.tokenPreview !== undefined ? { tokenPreview: data.tokenPreview } : {}),
+    ...(data.tokenPlain !== undefined ? ({ tokenPlain: data.tokenPlain } as object) : {}),
+    ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
+    ...(data.installmentLedger !== undefined
+      ? { installmentLedger: data.installmentLedger as Prisma.InputJsonValue }
+      : {}),
+    ...(data.installmentSchedule !== undefined
+      ? { installmentSchedule: data.installmentSchedule as Prisma.InputJsonValue }
+      : {}),
+    ...(data.asaasCustomerId !== undefined ? { asaasCustomerId: data.asaasCustomerId } : {}),
+    ...(data.paidAt !== undefined ? { paidAt: data.paidAt } : {}),
+    ...(data.extrasTotalAmount !== undefined
+      ? { extrasTotalAmount: data.extrasTotalAmount == null ? null : toDecimal(data.extrasTotalAmount) }
+      : {}),
+  }
 }
 
 export class BackofficeAdhesionRepository implements IBackofficeAdhesionRepository {
@@ -76,6 +145,8 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
           leadId: data.leadId,
           fullName: data.fullName,
           phone: data.phone,
+          ...phoneContactFields(data.phone, "BR"),
+          email: data.email ?? null,
           cpfCnpj: data.cpfCnpj,
           billingType: data.billingType ?? null,
           plan: data.plan,
@@ -105,6 +176,14 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
           additionalTeamsData: (data.additionalTeamsData ?? []) as Prisma.InputJsonValue,
           installmentSchedule: (data.installmentSchedule ?? []) as Prisma.InputJsonValue,
           installmentLedger: (data.installmentLedger ?? []) as Prisma.InputJsonValue,
+          couponId: data.couponId ?? null,
+          couponCode: data.couponCode ?? null,
+          couponDiscountType: data.couponDiscountType ?? null,
+          couponDiscountValue:
+            data.couponDiscountValue == null ? null : toDecimal(data.couponDiscountValue),
+          couponDiscountAmount:
+            data.couponDiscountAmount == null ? null : toDecimal(data.couponDiscountAmount),
+          extrasTotalAmount: data.extrasTotalAmount == null ? null : toDecimal(data.extrasTotalAmount),
           // E4/E5 de [[10 — Fundações Multi-conta — Backend]] (C33): toda
           // adesão nova nasce na conta primary — as cobranças que essa
           // adesão vai gerar (createCheckout/chargePendingInstallments)
@@ -188,11 +267,14 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     paymentId: string,
     account: AsaasAccountId
   ): Promise<BackofficeAdhesionWithRelations | null> {
-    const payload = JSON.stringify([{ asaasPaymentId: paymentId }])
+    // Registro antigo grava `asaasPaymentId`; a entrada nova grava `externalId`.
+    const legacyPayload = JSON.stringify([{ asaasPaymentId: paymentId }])
+    const payload = JSON.stringify([{ externalId: paymentId }])
     const rows = await prisma.$queryRaw<Array<{ id: string }>>`
       SELECT id
       FROM backoffice_adhesions
-      WHERE "installmentLedger" @> CAST(${payload} AS jsonb)
+      WHERE ("installmentLedger" @> CAST(${legacyPayload} AS jsonb)
+          OR "installmentLedger" @> CAST(${payload} AS jsonb))
         AND "asaasAccount" = ${account}::"asaas_account"
       LIMIT 1
     `
@@ -265,54 +347,48 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
   ): Promise<BackofficeAdhesionWithRelations> {
     return prisma.backofficeAdhesion.update({
       where: { id },
-      data: {
-        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
-        ...(data.phone !== undefined ? { phone: data.phone } : {}),
-        ...(data.email !== undefined ? { email: data.email } : {}),
-        ...(data.cpfCnpj !== undefined ? { cpfCnpj: data.cpfCnpj } : {}),
-        ...(data.productId !== undefined ? { productId: data.productId } : {}),
-        ...(data.cycle !== undefined ? { cycle: data.cycle } : {}),
-        ...(data.modules !== undefined ? { modules: data.modules } : {}),
-        ...(data.extraTeams !== undefined ? { extraTeams: data.extraTeams } : {}),
-        ...(data.extraUsers !== undefined ? { extraUsers: data.extraUsers } : {}),
-        ...(data.monthlyBaseAmount !== undefined
-          ? { monthlyBaseAmount: toDecimal(data.monthlyBaseAmount) }
-          : {}),
-        ...(data.monthlyExtraTeamsAmount !== undefined
-          ? { monthlyExtraTeamsAmount: toDecimal(data.monthlyExtraTeamsAmount) }
-          : {}),
-        ...(data.monthlyExtraUsersAmount !== undefined
-          ? { monthlyExtraUsersAmount: toDecimal(data.monthlyExtraUsersAmount) }
-          : {}),
-        ...(data.monthlyTotalAmount !== undefined
-          ? { monthlyTotalAmount: toDecimal(data.monthlyTotalAmount) }
-          : {}),
-        ...(data.totalAmount !== undefined ? { totalAmount: toDecimal(data.totalAmount) } : {}),
-        ...(data.sdrBackofficeUserId !== undefined
-          ? { sdrBackofficeUserId: data.sdrBackofficeUserId }
-          : {}),
-        ...(data.closerBackofficeUserId !== undefined
-          ? { closerBackofficeUserId: data.closerBackofficeUserId }
-          : {}),
-        ...(data.billingType !== undefined ? { billingType: data.billingType } : {}),
-        ...(data.status !== undefined ? { status: data.status } : {}),
-        ...(data.hasUnlimitedUsers !== undefined
-          ? { hasUnlimitedUsers: data.hasUnlimitedUsers }
-          : {}),
-        ...(data.tokenHash !== undefined ? { tokenHash: data.tokenHash } : {}),
-        ...(data.tokenPreview !== undefined ? { tokenPreview: data.tokenPreview } : {}),
-        ...(data.tokenPlain !== undefined ? ({ tokenPlain: data.tokenPlain } as object) : {}),
-        ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
-        ...(data.installmentLedger !== undefined
-          ? { installmentLedger: data.installmentLedger as Prisma.InputJsonValue }
-          : {}),
-        ...(data.installmentSchedule !== undefined
-          ? { installmentSchedule: data.installmentSchedule as Prisma.InputJsonValue }
-          : {}),
-        ...(data.asaasCustomerId !== undefined ? { asaasCustomerId: data.asaasCustomerId } : {}),
-        ...(data.paidAt !== undefined ? { paidAt: data.paidAt } : {}),
-      },
+      data: buildAdhesionUpdateData(data),
       include: backofficeAdhesionInclude,
+    })
+  }
+
+  async updateIfUnsettled(
+    id: string,
+    data: UpdateBackofficeAdhesionInput
+  ): Promise<BackofficeAdhesionWithRelations | null> {
+    return prisma.$transaction(async (tx) => {
+      // A trava da linha serializa com quem cria pagamento (a FK da tentativa pega a mesma linha):
+      // a checagem e a gravação acontecem sobre o mesmo estado.
+      const locked = await tx.$queryRaw<
+        Array<{ status: string; asaasPaymentId: string | null; invoiceUrl: string | null; installmentLedger: unknown }>
+      >`
+        SELECT status::text AS status, "asaasPaymentId", "invoiceUrl", "installmentLedger"
+        FROM backoffice_adhesions
+        WHERE id = ${id}::uuid
+        FOR UPDATE
+      `
+      const row = locked[0]
+      if (row?.status !== "pending") return null
+      // Cobrança já emitida (referência na adesão ou parcela paga/com cobrança viva no livro): o
+      // livro não pode ser zerado nem o valor trocado por baixo dela. Falha fechada.
+      if (row.asaasPaymentId || row.invoiceUrl || ledgerHasIssuedCharge(row.installmentLedger)) return null
+      // Pagamento já confirmado, concluído ou em revisão (qualquer provider): o valor não pode mais mudar.
+      const settled = await tx.backofficeAdhesionPayment.count({
+        where: { adhesionId: id, status: { in: ["confirmed", "completed", "review"] } },
+      })
+      if (settled > 0) return null
+      // Cobranças em aberto ou que falharam deixam de valer com o novo valor: uma confirmação tardia
+      // de qualquer uma delas cai em revisão manual em vez de ativar com o valor antigo.
+      await tx.backofficeAdhesionPayment.updateMany({
+        where: { adhesionId: id, status: { in: ["pending", "failed"] } },
+        data: { status: "superseded", failureReason: "superseded_by_adhesion_change" },
+      })
+      return tx.backofficeAdhesion.update({
+        where: { id },
+        // A cotação gravada era do valor antigo: sem ela nenhum pagamento anterior casa com a adesão.
+        data: { ...buildAdhesionUpdateData(data), quoteSnapshot: Prisma.DbNull, quoteHash: null },
+        include: backofficeAdhesionInclude,
+      })
     })
   }
 
@@ -323,6 +399,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     const { quoteSnapshot, ...checkoutData } = data
     const updateData: Prisma.BackofficeAdhesionUncheckedUpdateInput = {
       ...checkoutData,
+      ...(checkoutData.phone !== undefined ? phoneContactFields(checkoutData.phone, "BR") : {}),
       ...(quoteSnapshot !== undefined
         ? { quoteSnapshot: quoteSnapshot as Prisma.InputJsonValue }
         : {}),
@@ -343,6 +420,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
       data: {
         fullName: data.fullName,
         phone: data.phone,
+        ...phoneContactFields(data.phone, "BR"),
         email: data.email,
         cpfCnpj: data.cpfCnpj ?? null,
         billingType: "EXTERNAL",
@@ -399,11 +477,38 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
         name: input.name,
         email: input.email,
         phone: input.phone,
+        ...phoneContactFields(input.phone, "BR"),
         origin: "landing_page",
-        notes: SELF_CHECKOUT_LEAD_NOTES,
+        cpfCnpj: input.cnpj ?? null,
+        // Preferência: nome fantasia; sem ele, a razão social. Vira o nome do time da conta.
+        qualificationLeadOrganization:
+          input.companyTradeName?.trim() || input.companyLegalName?.trim() || null,
+        notes: [
+          SELF_CHECKOUT_LEAD_NOTES,
+          input.companyLegalName ? `Razão social: ${input.companyLegalName}` : null,
+          input.companyTradeName ? `Nome fantasia: ${input.companyTradeName}` : null,
+          input.cnpj ? `CNPJ: ${input.cnpj}` : null,
+          input.termsAcceptedAt
+            ? buildTermsAcceptanceNote(input.termsAcceptedAt, input.termsVersion ?? "não informada")
+            : null,
+        ]
+          .filter((line): line is string => Boolean(line))
+          .join("\n"),
         createdByProfileId: null,
       },
       select: backofficeAdhesionLeadSelect,
+    })
+  }
+
+  async appendLeadNote(leadId: string, note: string): Promise<void> {
+    // shortcut: leitura e escrita separadas; duas tentativas simultâneas podem perder uma linha de aceite. Upgrade: concatenar no SQL.
+    const lead = await prisma.backofficeLead.findUniqueOrThrow({
+      where: { id: leadId },
+      select: { notes: true },
+    })
+    await prisma.backofficeLead.update({
+      where: { id: leadId },
+      data: { notes: [lead.notes, note].filter(Boolean).join("\n") },
     })
   }
 
@@ -414,6 +519,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
       supabaseId: data.supabaseId,
       fullName: data.fullName,
       phone: data.phone,
+      ...phoneContactFields(data.phone, "BR"),
       email: data.email,
       role: UserRole.manager,
       isMaster: true,
@@ -442,7 +548,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
       const createdProfile = await tx.profile.create({ data: profileData })
       const team = await tx.team.create({
         data: {
-          name: "Meu Time",
+          name: data.teamName?.trim().slice(0, MAX_TEAM_NAME_LENGTH) || "Meu Time",
           masterId: createdProfile.id,
           isDefault: true,
         },

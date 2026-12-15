@@ -1,0 +1,125 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import { toast } from "sonner"
+import { backofficeWhatsAppStudioService } from "../services/BackofficeWhatsAppStudioService"
+import type {
+  BackofficeDapiConfig,
+  SaveBackofficeDapiConfigInput,
+} from "./BackofficeWhatsAppStudioTypes"
+
+const DEFAULT_BASE_URL = "https://api.d-api.cloud"
+
+export function useBackofficeWhatsAppStudioHook() {
+  const [config, setConfig] = useState<BackofficeDapiConfig | null>(null)
+  const [apiKeyInput, setApiKeyInput] = useState("")
+  const [webhookSecretInput, setWebhookSecretInput] = useState("")
+  const [baseUrlInput, setBaseUrlInput] = useState(DEFAULT_BASE_URL)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isEndingRotation, setIsEndingRotation] = useState(false)
+  const [rotationEndedAt, setRotationEndedAt] = useState<string | null>(null)
+
+  const loadConfig = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const data = await backofficeWhatsAppStudioService.getConfig()
+      setConfig(data)
+      setBaseUrlInput(data.baseUrl)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao carregar configuração D-API")
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadConfig()
+  }, [loadConfig])
+
+  const save = useCallback(
+    async (input: SaveBackofficeDapiConfigInput, successMessage: string) => {
+      setIsSaving(true)
+      try {
+        const updated = await backofficeWhatsAppStudioService.saveConfig(input)
+        setConfig(updated)
+        setApiKeyInput("")
+        setWebhookSecretInput("")
+        toast.success(successMessage)
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao salvar configuração D-API")
+        return false
+      } finally {
+        setIsSaving(false)
+      }
+    },
+    [],
+  )
+
+  const handleSave = useCallback(
+    async (event: React.FormEvent) => {
+      event.preventDefault()
+      const trimmedKey = apiKeyInput.trim()
+      const trimmedSecret = webhookSecretInput.trim()
+
+      if (trimmedKey.startsWith("pk_live_")) {
+        toast.error(
+          "A chave pk_live_... é uma Publishable Key da API Oficial SaaS. Use a Chave da conta em Integrações → Chaves de API na D-API.",
+        )
+        return
+      }
+
+      if (trimmedSecret.startsWith("pk_live_")) {
+        toast.error(
+          "O segredo do webhook não pode ser uma Publishable Key (pk_live_...). Copie o segredo whsec_... em Integrações → Webhooks na D-API.",
+        )
+        return
+      }
+
+      setRotationEndedAt(null)
+      await save(
+        {
+          baseUrl: baseUrlInput.trim() || DEFAULT_BASE_URL,
+          ...(trimmedKey ? { apiKey: trimmedKey } : {}),
+          ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
+        },
+        "Credenciais da D-API salvas com sucesso",
+      )
+    },
+    [apiKeyInput, baseUrlInput, save, webhookSecretInput],
+  )
+
+  const handleEndSecretRotation = useCallback(async () => {
+    setIsEndingRotation(true)
+    try {
+      const ok = await save(
+        { baseUrl: baseUrlInput.trim() || DEFAULT_BASE_URL, clearPreviousWebhookSecret: true },
+        "Rotação encerrada: apenas o segredo atual é aceito",
+      )
+      if (ok) {
+        setRotationEndedAt(
+          new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        )
+      }
+    } finally {
+      setIsEndingRotation(false)
+    }
+  }, [baseUrlInput, save])
+
+  return {
+    config,
+    apiKeyInput,
+    setApiKeyInput,
+    webhookSecretInput,
+    setWebhookSecretInput,
+    baseUrlInput,
+    setBaseUrlInput,
+    isLoading,
+    isSaving,
+    isEndingRotation,
+    rotationEndedAt,
+    handleSave,
+    handleEndSecretRotation,
+  }
+}

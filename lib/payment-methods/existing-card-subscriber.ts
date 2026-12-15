@@ -21,7 +21,8 @@ export type FetchSubscriptionCardInfo = (subscription: {
 
 const PLACEHOLDER_SUBSCRIPTION_PREFIXES = ["external-adhesion-", "adhesion-"]
 
-function hasRealSubscriptionId(id: string | null | undefined): id is string {
+/** Id de assinatura que existe no provedor (não um marcador de adesão gravado no lugar dele). */
+export function hasRealSubscriptionId(id: string | null | undefined): id is string {
   if (!id) return false
   return !PLACEHOLDER_SUBSCRIPTION_PREFIXES.some((prefix) => id.startsWith(prefix))
 }

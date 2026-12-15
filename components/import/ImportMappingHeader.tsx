@@ -12,8 +12,8 @@ export function ImportMappingHeader({ left, right, sticky }: ImportMappingHeader
     <div
       className={
         sticky
-          ? "sticky top-0 z-10 -mt-1 flex items-center justify-between gap-2 border-b border-border bg-background py-2 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-          : "flex items-center justify-between gap-2 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+          ? "sticky top-0 z-10 -mt-1 flex items-center justify-between gap-2 border-b border-border bg-background py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+          : "flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
       }
     >
       <span>{left}</span>

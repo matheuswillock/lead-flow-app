@@ -51,6 +51,7 @@ export interface MasterPlatformUserRecord {
   createdAt: Date
   hasPermanentSubscription: boolean
   hasUnlimitedUsers: boolean
+  hasMonthlyPixOffer: boolean
   multiskillEnabled: boolean
   subscriptionPlan: SubscriptionPlan | null
   planSubscription: MasterPlatformUserPlanSubscriptionRecord | null
@@ -87,10 +88,14 @@ export interface MasterPlatformUserDetailsRecord {
   createdAt: Date
   hasPermanentSubscription: boolean
   hasUnlimitedUsers: boolean
+  hasMonthlyPixOffer: boolean
   multiskillEnabled: boolean
   subscriptionPlan: SubscriptionPlan | null
   subscriptionStatus: SubscriptionStatus | null
   subscriptionId: string | null
+  subscriptionNextDueDate: Date | null
+  /** Vencimento na própria `ProfileSubscription` (pode divergir do de `Profile` acima). */
+  profileSubscriptionNextDueDate: Date | null
   planSubscription: MasterPlatformUserPlanSubscriptionRecord | null
   operatorCount: number
   googleCalendarConnected: boolean
@@ -194,6 +199,7 @@ export interface IBackofficePlatformUsersRepository {
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<{ id: string; hasUnlimitedUsers: boolean } | null>

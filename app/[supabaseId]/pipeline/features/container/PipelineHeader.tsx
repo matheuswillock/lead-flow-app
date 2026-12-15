@@ -2,10 +2,12 @@ import { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { Filter, Table2, User, Plus } from "lucide-react";
 import usePipelineContext from "../context/PipelineHook";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { LeadsSingleFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsSingleFilter";
 import { LEAD_ORIGIN_FILTER_OPTIONS, parseLeadOriginFilter } from "@/lib/leads/origin-filter";
 
@@ -39,6 +41,7 @@ export default function PipelineHeader({
         openNewLeadDialog,
         refreshLeads
     } = usePipelineContext();
+    const isReadOnlyAccess = useIsReadOnlyAccess();
 
     // Calcular total de leads
     const totalLeads = allLeads.length;
@@ -125,13 +128,15 @@ export default function PipelineHeader({
             onChange={(value) => setOriginFilter(parseLeadOriginFilter(value))}
           />
 
-          <Button
-            onClick={openNewLeadDialog}
-            className="ml-2 cursor-pointer max-lg:h-11"
-          >
-            <Plus className="mr-2 size-4" />
-            Adicionar novo lead
-          </Button>
+          <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess} className="ml-2">
+            <Button
+              onClick={openNewLeadDialog}
+              className="cursor-pointer max-lg:h-11"
+            >
+              <Plus className="mr-2 size-4" />
+              Adicionar novo lead
+            </Button>
+          </ReadOnlyActionGuard>
           {viewModeToggle}
           <LeadImportButton onImportComplete={refreshLeads} />
         </div>

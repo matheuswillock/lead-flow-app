@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, Info, RefreshCw, TrendingDown, TrendingUp } from '
 import { differenceInCalendarDays, format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -64,7 +65,7 @@ export function DueDateCell({ date }: { date: string | null }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className={cn('text-sm font-medium', colorClass)}>{formatDate(date)}</span>
-      {label && <span className={cn('text-[10px] font-semibold', colorClass)}>{label}</span>}
+      {label && <span className={cn('text-xs font-semibold', colorClass)}>{label}</span>}
     </div>
   );
 }
@@ -85,7 +86,7 @@ function DueDateBadge({ date }: { date: string | null }) {
     <Badge
       variant="outline"
       className={cn(
-        'px-1.5 text-[10px] font-semibold',
+        'px-1.5 font-semibold',
         isExpired
           ? 'border-semantic-danger-border bg-semantic-danger-surface text-semantic-danger'
           : 'border-semantic-warning-border bg-semantic-warning-surface text-semantic-warning',
@@ -142,7 +143,7 @@ function RenewalStatsRow({ renewalClients }: { renewalClients: CarteiraRow[] }) 
               </Tooltip>
             </div>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-semantic-warning">{total}</p>
-            <p className="mt-auto text-[10px] text-semantic-warning">vencem em até 90 dias</p>
+            <p className="mt-auto text-xs text-semantic-warning">vencem em até 90 dias</p>
           </CardContent>
         </Card>
 
@@ -163,7 +164,7 @@ function RenewalStatsRow({ renewalClients }: { renewalClients: CarteiraRow[] }) 
               </Tooltip>
             </div>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{aTrabalhar}</p>
-            <p className="mt-auto text-[10px] text-muted-foreground">aguardando ação</p>
+            <p className="mt-auto text-xs text-muted-foreground">aguardando ação</p>
           </CardContent>
         </Card>
 
@@ -184,7 +185,7 @@ function RenewalStatsRow({ renewalClients }: { renewalClients: CarteiraRow[] }) 
               </Tooltip>
             </div>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-semantic-success">{renovados}</p>
-            <p className="mt-auto text-[10px] text-semantic-success">{perdidos} perdido{perdidos !== 1 ? 's' : ''}</p>
+            <p className="mt-auto text-xs text-semantic-success">{perdidos} perdido{perdidos !== 1 ? 's' : ''}</p>
           </CardContent>
         </Card>
 
@@ -207,7 +208,7 @@ function RenewalStatsRow({ renewalClients }: { renewalClients: CarteiraRow[] }) 
             <p className={cn('mt-1 text-2xl font-semibold tabular-nums', retention !== null ? 'text-semantic-success' : 'text-foreground')}>
               {retention === null ? '—' : `${retention}%`}
             </p>
-            <p className={cn('mt-auto text-[10px]', retentionDenominator > 0 ? 'text-semantic-success' : 'text-muted-foreground')}>
+            <p className={cn('mt-auto text-xs', retentionDenominator > 0 ? 'text-semantic-success' : 'text-muted-foreground')}>
               {retentionDenominator > 0 ? `${renovados}/${retentionDenominator} fechados` : 'sem fechamentos'}
             </p>
           </CardContent>
@@ -311,12 +312,13 @@ function KanbanCard({
   onCardClick: (row: CarteiraRow) => void;
   onDragStart: (e: React.DragEvent, portfolioId: string) => void;
 }) {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const reajuste = computeReajustePercent(row.saleValue, row.renewalAmount);
   const displayValue = row.renewalAmount ?? row.saleValue;
 
   return (
     <Card
-      draggable
+      draggable={!isReadOnlyAccess}
       onDragStart={(e) => onDragStart(e, row.portfolioId)}
       onClick={() => onCardClick(row)}
       className="cursor-grab shadow-none transition-shadow hover:shadow-md active:cursor-grabbing active:opacity-50"
@@ -361,9 +363,11 @@ function KanbanColumn({
   onCardClick: (row: CarteiraRow) => void;
   onDragStart: (e: React.DragEvent, portfolioId: string) => void;
 }) {
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const [isOver, setIsOver] = useState(false);
 
   const handleDragOver = (e: React.DragEvent) => {
+    if (isReadOnlyAccess) return;
     e.preventDefault();
     setIsOver(true);
   };
@@ -373,6 +377,7 @@ function KanbanColumn({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsOver(false);
+    if (isReadOnlyAccess) return;
     const portfolioId = e.dataTransfer.getData('portfolioId');
     if (portfolioId) onStatusChange(portfolioId, col);
   };
@@ -385,7 +390,7 @@ function KanbanColumn({
           <span className="text-xs font-semibold">{RENEWAL_STATUS_LABELS[col]}</span>
         </div>
         <span className={cn(
-          'rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none',
+          'rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none',
           clients.length > 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
         )}>
           {clients.length}
@@ -413,7 +418,7 @@ function KanbanColumn({
             'flex h-14 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground transition-colors',
             isOver && 'border-primary/50 bg-primary/5 text-primary',
           )}>
-            Soltar aqui
+            {isReadOnlyAccess ? 'Nenhum cliente' : 'Soltar aqui'}
           </div>
         )}
       </div>

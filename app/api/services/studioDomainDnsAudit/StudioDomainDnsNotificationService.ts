@@ -1,5 +1,5 @@
 import { notificationRepository } from "@/app/api/infra/data/repositories/notification/NotificationRepository"
-import type { INotificationRepository } from "@/app/api/infra/data/repositories/notification/INotificationRepository"
+import type { ISystemNotificationWriter } from "@/app/api/infra/data/repositories/notification/INotificationRepository"
 import { teamMembersRepository } from "@/app/api/infra/data/repositories/teamMembers/TeamMembersRepository"
 import type { ITeamMembersRepository, TeamMemberNotificationRecipient } from "@/app/api/infra/data/repositories/teamMembers/ITeamMembersRepository"
 import type { IStudioDomainDnsNotificationService, StudioDomainDnsNotificationInput } from "./IStudioDomainDnsNotificationService"
@@ -11,7 +11,7 @@ import { getResendOwnerEmail } from "@/lib/email/resend-owner-email"
 export class StudioDomainDnsNotificationService implements IStudioDomainDnsNotificationService {
   constructor(
     private readonly members: Pick<ITeamMembersRepository, "findNotificationRecipients"> = teamMembersRepository,
-    private readonly notifications: INotificationRepository = notificationRepository,
+    private readonly notifications: ISystemNotificationWriter = notificationRepository,
   ) {}
 
   async notify(input: StudioDomainDnsNotificationInput): Promise<void> {

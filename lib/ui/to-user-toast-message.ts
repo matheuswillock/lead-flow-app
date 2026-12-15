@@ -1,4 +1,4 @@
-import { toast, type ExternalToast } from "sonner";
+import { toast, type ExternalToast } from "@/components/smoothui/toast";
 import { isApiRequestError } from "@/lib/http/api-request-error";
 
 export const USER_TOAST_GENERIC_ERROR = "Ocorreu um erro.";
@@ -145,9 +145,19 @@ export function toUserToastMessage(error: unknown): string {
   return USER_TOAST_GENERIC_ERROR;
 }
 
-export function toastUserError(error: unknown, data?: ExternalToast): void {
+export type ToastUserErrorOptions = Omit<ExternalToast, "id"> & {
+  id?: string | number
+}
+
+export function toastUserError(error: unknown, data?: ToastUserErrorOptions): void {
   if (!isApiRequestError(error)) {
     console.error(error);
   }
-  toast.error(toUserToastMessage(error), data);
+  const normalizedData: ExternalToast | undefined = data
+    ? {
+        ...data,
+        ...(data.id !== undefined ? { id: String(data.id) } : {}),
+      }
+    : undefined;
+  toast.error(toUserToastMessage(error), normalizedData);
 }

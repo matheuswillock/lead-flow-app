@@ -22,11 +22,21 @@ export interface ResolveFeatureAccessInput {
   teamContext?: FeatureAccessTeamContext | null
 }
 
+export interface WaitlistFeatureSummary {
+  slug: string
+  name: string
+  description: string | null
+}
+
 export interface FeatureAccessResult {
   slugs: string[]
   betaSlugs: string[]
   betaLabelSlugs: string[]
+  waitlistSlugs?: string[]
+  waitlistFeatures?: WaitlistFeatureSummary[]
   userRole: UserRoleInfo
+  /** Ausente/"full" = acesso normal. "read_only" = carência expirada; API recusa mutações. */
+  mode?: "full" | "read_only"
 }
 
 export interface IFeatureAccessService {

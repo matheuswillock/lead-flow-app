@@ -1,8 +1,8 @@
 import Link from "next/link"
 import Image from "next/image"
-import { ArrowRight, LogIn } from "lucide-react"
-import { DemoRequestDialogButton } from "./DemoRequestDialog"
+import { ArrowRight } from "lucide-react"
 import { MobileNavMenu } from "./MobileNavMenu"
+import { LandingSignInLink } from "./LandingSignInLink"
 
 export function LandingHeader() {
   return (
@@ -38,20 +38,16 @@ export function LandingHeader() {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Link
-            href="/sign-in"
+          <LandingSignInLink
             className="hidden min-h-11 min-w-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold text-landing-body transition-colors hover:text-[var(--landing-ink)] sm:inline-flex"
-            aria-label="Entrar na conta"
+          />
+          <Link
+            href="/checkout"
+            className="landing-primary-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <LogIn className="size-4" aria-hidden />
-            Entrar
-          </Link>
-          <DemoRequestDialogButton
-            className="landing-secondary-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            Solicitar demonstração
+            Contratar online
             <ArrowRight className="size-4" aria-hidden />
-          </DemoRequestDialogButton>
+          </Link>
         </div>
       </div>
     </header>

@@ -6,6 +6,7 @@ import type {
 } from "@/app/api/infra/data/repositories/paymentProviderSession/IPaymentProviderSessionRepository"
 import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import type { PaymentMethod } from "@/lib/payment-provider/types"
+import { paymentMethodFromFingerprint } from "@/lib/payment-provider/attempt-method"
 import { PaymentProviderReconciliationService } from "./PaymentProviderReconciliationService"
 import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository"
 import { createPaymentOwnerSettlement } from "./paymentOwnerSettlementComposition"
@@ -16,7 +17,8 @@ const DEFAULT_BATCH_SIZE = 50
 type QueryProviderResolver = (input: {
   readonly provider: StoredPaymentProviderAttemptRecord["provider"]
   readonly environment: StoredPaymentProviderAttemptRecord["environment"]
-}) => PaymentQueryCapability
+  readonly externalAccountContext: string
+}) => PaymentQueryCapability | Promise<PaymentQueryCapability>
 
 /** Owners sem compra (adesão, regularização): reparo do efeito de domínio e reconciliação. */
 export type PaymentProviderOwnerMaintenance = {
@@ -101,9 +103,10 @@ export class PaymentProviderMaintenanceService {
         const result = await this.dependencies.reconciliation.reconcile({
           attempt,
           method,
-          provider: this.dependencies.resolveQueryProvider({
+          provider: await this.dependencies.resolveQueryProvider({
             provider: attempt.provider,
             environment: attempt.environment,
+            externalAccountContext: attempt.externalAccountContext,
           }),
         })
         if (result.requiresReconciliation) stillUnknown += 1
@@ -194,7 +197,24 @@ export class PaymentProviderMaintenanceService {
           externalId: attempt.externalId,
           paidAt: this.now(),
         })
-        if (activated) purchasesActivated += 1
+        if (activated) {
+          purchasesActivated += 1
+          const { emitPurchaseConfirmedNotification } = await import(
+            "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+          )
+          await emitPurchaseConfirmedNotification({
+            saleOrigin: "platform_purchase",
+            saleId: purchase.id,
+            paymentId: attempt.externalId,
+            buyerName: "Cliente Corretor Studio",
+            buyerEmail: "",
+            planName: purchase.description || purchase.productSlug || purchase.purchaseType,
+            amountCents: purchase.amount ? Math.round(Number(purchase.amount) * 100) : null,
+            paymentMethod: "PIX",
+            provider: attempt.provider === "ABACATE_PAY" ? "ABACATE_PAY" : "EXTERNAL",
+            confirmedAt: this.now(),
+          })
+        }
       } catch (error) {
         purchaseActivationFailures += 1
         console.error("[PaymentProviderMaintenanceService][activation] Error", {
@@ -225,8 +245,7 @@ export class PaymentProviderMaintenanceService {
     return { ownerAttemptsReconciled, ...repair }
   }
 
-  // Tentativas UNKNOWN de adesão/regularização: sempre PIX. A reconciliação aplica o efeito
-  // de domínio antes de fechar a tentativa quando o provider confirma o pagamento.
+  // O método da tentativa fica no fingerprint para preservar o contrato persistido.
   private async reconcileOwnerAttempts(limit: number): Promise<number> {
     const attempts = await this.owners.sessions.listOwnerAttemptsPendingReconciliation({ limit })
     let reconciled = 0
@@ -234,10 +253,11 @@ export class PaymentProviderMaintenanceService {
       try {
         const result = await this.dependencies.reconciliation.reconcile({
           attempt,
-          method: "PIX",
-          provider: this.dependencies.resolveQueryProvider({
+          method: paymentMethodFromFingerprint(attempt.requestFingerprint) ?? "PIX",
+          provider: await this.dependencies.resolveQueryProvider({
             provider: attempt.provider,
             environment: attempt.environment,
+            externalAccountContext: attempt.externalAccountContext,
           }),
         })
         if (!result.requiresReconciliation) reconciled += 1
@@ -262,9 +282,11 @@ export class PaymentProviderMaintenanceService {
       if (!attempt.externalId) continue
       try {
         // O valor pago vem da consulta ao provider (a tentativa persistida não guarda o valor).
-        const remote = await this.dependencies
-          .resolveQueryProvider({ provider: attempt.provider, environment: attempt.environment })
-          .getStatus({ externalId: attempt.externalId, method: "PIX" })
+        const queryProvider = await this.dependencies.resolveQueryProvider({ provider: attempt.provider, environment: attempt.environment, externalAccountContext: attempt.externalAccountContext })
+        const remote = await queryProvider.getStatus({
+          externalId: attempt.externalId,
+          method: paymentMethodFromFingerprint(attempt.requestFingerprint) ?? "PIX",
+        })
         if (remote.status !== "CONFIRMED") {
           throw new Error(`Provider não confirma o pagamento (${remote.status})`)
         }

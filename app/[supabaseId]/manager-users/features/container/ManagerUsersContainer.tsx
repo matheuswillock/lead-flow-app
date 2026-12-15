@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 
 import { useManagerUsers } from "../context/useManagerUsers";
@@ -18,10 +18,12 @@ import { DeleteUserDialog } from "./DeleteUserDialog";
 import { DeletePendingOperatorDialog } from "./DeletePendingOperatorDialog";
 import { PendingOperatorsAlert } from "./PendingOperatorsAlert";
 import { PendingPaymentEditDialog } from "./PendingPaymentEditDialog";
+import { ManagerUserDetailSheet, type ManagerUserDetailActions } from "./ManagerUserDetailSheet";
 import type { ManagerUserTableRow } from "../types";
-import { createColumns } from "./ManagerUsersColumns";
+import { createColumns, MANAGER_USERS_HIDDEN_COLUMNS } from "./ManagerUsersColumns";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { notifyManagerUsersError } from "../utils/managerUsersErrors";
 import { isManagerLikeRole } from "@/lib/roles";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -49,10 +51,14 @@ export function ManagerUsersContainer({
   const resolvedRole = activeRole ?? currentUserRole;
   const resolvedIsMaster = isTeamMaster ?? currentUserIsMaster;
   const canCreateUser = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
-  const canDeleteUser = resolvedIsMaster;
-  const canManagePendingPayments = resolvedIsMaster || (resolvedRole === "manager" && activeTeam?.canCreateAccountUsers === true);
+  // Editar, remover e reenviar acesso seguem a mesma regra de criar: master ou manager com delegação.
+  const canDeleteUser = canCreateUser;
+  // Só o master paga o usuário pendente; o gerente que o criou recebe a confirmação de que o link foi ao master.
+  const canManagePendingPayments = resolvedIsMaster;
   const { hasAvailableUserSlot } = useBillingSlots(supabaseId, resolvedIsMaster);
   const [isDeletePendingDialogOpen, setIsDeletePendingDialogOpen] = useState(false);
+  // Usuário aberto no painel lateral (clique na linha).
+  const [detailUser, setDetailUser] = useState<ManagerUserTableRow | null>(null);
   const [pendingOperatorToDelete, setPendingOperatorToDelete] = useState<ManagerUserTableRow | null>(null);
   const [isEditPendingPaymentOpen, setIsEditPendingPaymentOpen] = useState(false);
   const [pendingPaymentTarget, setPendingPaymentTarget] = useState<ManagerUserTableRow | null>(null);
@@ -89,6 +95,10 @@ export function ManagerUsersContainer({
     updateUser,
     deleteUser,
     resendInvite,
+    loadAccessHistory,
+    accessSummaryById,
+    isAccessSummaryLoading,
+    loadAccessSummary,
     refreshData,
     
     // Controle de UI
@@ -260,17 +270,25 @@ export function ManagerUsersContainer({
   }
 
   const columns = createColumns({
-    onEdit: openEditModal,
-    onDelete: openDeleteDialog,
-    onDeletePendingOperator: handleDeletePendingOperator,
-    onViewPendingCheckout: handleViewPendingCheckout,
-    onEditPendingPayment: handleOpenEditPendingPayment,
-    onResendInvite: resendInvite,
-    currentUserIsMaster: resolvedIsMaster,
-    canDelete: canDeleteUser,
-    canManagePendingPayments,
+    accessSummaryById,
+    isAccessSummaryLoading,
     tz,
   });
+
+  const detailActions: ManagerUserDetailActions = {
+    loadHistory: loadAccessHistory,
+    onResend: async (email, userId) => {
+      await resendInvite(email, userId);
+      void loadAccessSummary();
+    },
+    onEdit: openEditModal,
+    onDelete: openDeleteDialog,
+    onDeletePending: handleDeletePendingOperator,
+    onViewPendingCheckout: handleViewPendingCheckout,
+    onEditPendingPayment: handleOpenEditPendingPayment,
+    canDelete: canDeleteUser,
+    canManagePendingPayments,
+  };
 
   // O usuário logado não deve se ver na tabela de gerenciamento.
   const visibleTableData = user?.id ? tableData.filter((row) => row.id !== user.id) : tableData;
@@ -292,14 +310,16 @@ export function ManagerUsersContainer({
             </div>
 
             {canCreateUser && (
-              <Button 
-                  onClick={openCreateModal} 
-                  className="gap-2 text-base cursor-pointer font-medium" 
-                  variant="outline"
-              >
-                  <UserRoundPlusIcon />
-                  Adicionar Usuário
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button 
+                    onClick={openCreateModal} 
+                    className="gap-2 text-base cursor-pointer font-medium" 
+                    variant="outline"
+                >
+                    <UserRoundPlusIcon />
+                    Adicionar Usuário
+                </Button>
+              </ReadOnlyActionGuard>
             )}
         </div>
 
@@ -367,6 +387,9 @@ export function ManagerUsersContainer({
             columns={columns}
             data={visibleTableData}
             loading={loading}
+            onRowClick={setDetailUser}
+            initialHiddenColumns={MANAGER_USERS_HIDDEN_COLUMNS}
+            getRowLabel={(row) => `Abrir ${row.name}`}
             toolbar={{
               search: { columnId: "name", placeholder: "Buscar por nome ou e-mail..." },
               selectFilters: [
@@ -433,6 +456,14 @@ export function ManagerUsersContainer({
           />
         </>
       )}
+
+      <ManagerUserDetailSheet
+        user={detailUser}
+        onOpenChange={(open) => {
+          if (!open) setDetailUser(null);
+        }}
+        actions={detailActions}
+      />
 
       <PendingPaymentEditDialog
         open={isEditPendingPaymentOpen}

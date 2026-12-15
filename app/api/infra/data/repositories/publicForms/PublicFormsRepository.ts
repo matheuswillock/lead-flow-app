@@ -1,6 +1,7 @@
 import { ActivityType, Prisma } from "@prisma/client"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
 import type { PublicFormDraftInput, PublicFormListFilters } from "@/lib/public-forms/types"
 import { isThankYouRuleTarget, normalizeThankYouPages } from "@/lib/public-forms/thank-you-pages"
@@ -586,6 +587,16 @@ export class PublicFormsRepository implements IPublicFormsRepository {
       select: { teamId: true },
     })
     return row?.teamId ?? null
+  }
+
+  async findFormController(
+    teamId: string,
+  ): Promise<{ fullName: string | null; cpfCnpj: string | null; email: string } | null> {
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      select: { master: { select: { fullName: true, cpfCnpj: true, email: true } } },
+    })
+    return team?.master ?? null
   }
 
   async findPublishedByPublicId(publicId: string): Promise<PublicFormPublishedSnapshot | null> {
@@ -1514,7 +1525,15 @@ export class PublicFormsRepository implements IPublicFormsRepository {
   }
 
   updateLead(leadId: string, data: Prisma.LeadUncheckedUpdateInput) {
-    return prisma.lead.update({ where: { id: leadId }, data })
+    return prisma.lead.update({
+      where: { id: leadId },
+      data: {
+        ...data,
+        ...(typeof data.phone === "string" || data.phone === null
+          ? phoneContactFields(data.phone, "BR")
+          : {}),
+      },
+    })
   }
 
   async findCustomFieldDefinitionId(teamId: string, key: string) {

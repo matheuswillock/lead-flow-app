@@ -1,6 +1,9 @@
 import { Output } from "@/lib/output"
-import type { IBillingGracePaymentService } from "@/app/api/services/BillingGracePayment/IBillingGracePaymentService"
+import type { RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuote"
+import type { BillingGraceTermsAcceptance, IBillingGracePaymentService } from "@/app/api/services/BillingGracePayment/IBillingGracePaymentService"
 import type { IBillingGracePaymentUseCase } from "./IBillingGracePaymentUseCase"
+import { sendRenewalAddedUserInvites } from "./sendRenewalAddedUserInvites"
+import { PROCESSING_ERROR_MESSAGE } from "@/lib/errors/processing-error"
 
 export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
   constructor(private readonly service: IBillingGracePaymentService) {}
@@ -13,14 +16,53 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
     }
   }
 
-  async createPixPayment(input: { supabaseId: string; idempotencyKey: string }): Promise<Output> {
+  async createPixPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+  }): Promise<Output> {
     try {
       if (!input.idempotencyKey.trim()) {
         return new Output(false, [], ["Idempotency key é obrigatória"], null)
       }
+      if (!input.cycle.trim()) {
+        return new Output(false, [], ["Escolha o prazo da renovação"], null)
+      }
       return new Output(true, ["Pagamento PIX iniciado"], [], await this.service.createPixPayment(input))
     } catch (error) {
       return this.failure("createPixPayment", error)
+    }
+  }
+
+  async createCardPayment(input: BillingGraceTermsAcceptance & {
+    supabaseId: string
+    idempotencyKey: string
+    cycle: string
+    keptUserIds?: string[]
+    keptTeamIds?: string[]
+    addedTeamNames?: string[]
+    addedUsers?: RenewalAddedUserInput[]
+    cardToken: string
+    installments: number
+  }): Promise<Output> {
+    try {
+      if (!input.idempotencyKey.trim() || !input.cycle.trim() || !input.cardToken.startsWith("ctok_")) {
+        return new Output(false, [], ["Dados do pagamento com cartão inválidos"], null)
+      }
+      if (!Number.isInteger(input.installments) || input.installments < 1 || input.installments > 12) {
+        return new Output(false, [], ["Parcelamento inválido"], null)
+      }
+      const payment = await this.service.createCardPayment(input)
+      if (payment.status === "completed") {
+        await sendRenewalAddedUserInvites(payment.id)
+      }
+      return new Output(true, ["Pagamento com cartão iniciado"], [], payment)
+    } catch (error) {
+      return this.failure("createCardPayment", error)
     }
   }
 
@@ -36,6 +78,7 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
     console.error(`[BillingGracePaymentUseCase][${operation}]`, {
       message: error instanceof Error ? error.message : "unknown",
     })
-    return new Output(false, [], [error instanceof Error ? error.message : "Erro interno"], null)
+    // Detalhe técnico (ex.: erro do Prisma) fica só no log; o cliente recebe a mensagem genérica.
+    return new Output(false, [], [PROCESSING_ERROR_MESSAGE], null)
   }
 }

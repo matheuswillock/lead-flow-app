@@ -9,16 +9,17 @@ import {
  * O provider é resolvido sob demanda (import dinâmico): construir o serviço não exige as
  * credenciais do provider nem carrega a composition de pagamentos nos fluxos que não geram PIX.
  */
-export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
+export function createAdhesionPixGateway(): AdhesionPixGateway {
   return {
-    async select() {
+    async select(method = "PIX") {
       const composition = await import(
         "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
       )
       const environment = composition.resolvePaymentProviderEnvironment()
-      const selected = await composition.createPaymentProviderRouter(environment).select({
+      const router = await composition.createPaymentProviderRouter(environment)
+      const selected = await router.select({
         environment,
-        requiredCapabilities: ["ONE_TIME_PAYMENT", "PIX"],
+        requiredCapabilities: ["ONE_TIME_PAYMENT", method],
       })
       return {
         provider: selected.provider,
@@ -31,7 +32,35 @@ export function createAbacateAdhesionPixGateway(): AdhesionPixGateway {
         "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
       )
       const environment = composition.resolvePaymentProviderEnvironment()
-      return composition.createAbacatePayProvider(environment).createPixPayment(input)
+      const selected = await (await composition.createPaymentProviderRouter(environment)).select({
+        environment,
+        requiredCapabilities: ["ONE_TIME_PAYMENT", "PIX"],
+      })
+      return (await composition.resolvePaymentProvider(selected)).createPixPayment(input)
+    },
+    async createCard(input) {
+      const composition = await import(
+        "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
+      )
+      const environment = composition.resolvePaymentProviderEnvironment()
+      const selected = await (await composition.createPaymentProviderRouter(environment)).select({
+        environment,
+        requiredCapabilities: ["ONE_TIME_PAYMENT", "CARD"],
+      })
+      return (await composition.resolvePaymentProvider(selected)).createCardPayment(input)
+    },
+    async getCardStatus(externalId) {
+      const composition = await import(
+        "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
+      )
+      const environment = composition.resolvePaymentProviderEnvironment()
+      const selected = await (await composition.createPaymentProviderRouter(environment)).select({
+        environment,
+        requiredCapabilities: ["ONE_TIME_PAYMENT", "CARD"],
+      })
+      const provider = await composition.resolvePaymentQueryProvider(selected)
+      const status = await provider.getStatus({ externalId, method: "CARD" })
+      return { status: status.status, amountInCents: status.amountInCents }
     },
   }
 }
@@ -40,6 +69,6 @@ export function createBackofficeAdhesionPixPaymentService() {
   return new BackofficeAdhesionPixPaymentService({
     payments: backofficeAdhesionPaymentRepository,
     sessions: paymentProviderSessionRepository,
-    gateway: createAbacateAdhesionPixGateway(),
+    gateway: createAdhesionPixGateway(),
   })
 }

@@ -17,9 +17,11 @@ const activeFeatureSelect = {
   id: true,
   slug: true,
   name: true,
+  description: true,
   parentId: true,
   inheritParentSettings: true,
   betaEnabled: true,
+  waitlistEnabled: true,
   chargeDuringBeta: true,
   accessMode: true,
   defaultAccessLevel: true,
@@ -117,6 +119,19 @@ export class FeatureAccessRepository implements IFeatureAccessRepository {
         teamId,
         isActive: true,
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      select: { id: true },
+    })
+    return Boolean(grace)
+  }
+
+  async hasActiveExpiredMemberProCrmGrace(teamId: string): Promise<boolean> {
+    const grace = await prisma.billingAccessGrace.findFirst({
+      where: {
+        teamId,
+        isActive: true,
+        allowExpiredMemberProCrm: true,
+        expiresAt: { gt: new Date() },
       },
       select: { id: true },
     })

@@ -49,6 +49,7 @@ export class AddOnCheckoutServiceImpl implements IAddOnCheckoutService {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({
+        termsAccepted: true,
         method: "PIX",
         customer: {
           name: input.fullName,
@@ -66,6 +67,25 @@ export class AddOnCheckoutServiceImpl implements IAddOnCheckoutService {
     const paymentData = mapStartedPixPaymentToPaymentData(result.result as StartedPixPaymentResult)
     rememberPixExpiry(storage, purchaseId, paymentData.pix.expirationDate)
     return paymentData
+  }
+
+  async createPlatformCardPayment(purchaseId: string, input: AddOnCheckoutSubmitInput): Promise<PlatformPixPaymentData> {
+    const idempotencyKey = resolvePixIdempotencyKey(this.getStorage(), purchaseId, Date.now(), this.createId, "CARD")
+    const response = await fetch(`${API_CLIENT_BASE}/payment-provider-payment/${purchaseId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({
+        termsAccepted: true,
+        method: "CARD",
+        customer: { name: input.fullName, email: input.email, taxId: input.cpfCnpj, cellphone: input.phone },
+        cardToken: input.cardToken,
+        tokenIssuedAt: new Date().toISOString(),
+        installments: input.installments,
+      }),
+    })
+    const result = await response.json()
+    if (!response.ok || !result.isValid) throw new ApiRequestError(result.errorMessages?.[0] || "Erro ao cobrar o cartão", response.status)
+    return result.result as PlatformPixPaymentData
   }
 
   private async tryFetchPlatformCheckout(
@@ -115,6 +135,8 @@ export class AddOnCheckoutServiceImpl implements IAddOnCheckoutService {
 
   async createPayment(pendingActionId: string, input: AddOnCheckoutSubmitInput): Promise<any> {
     const body: Record<string, unknown> = {
+      // Pagar implica o aceite dos termos (aviso ao lado do botão de pagar).
+      termsAccepted: true,
       billingType: input.billingType,
       fullName: input.fullName,
       email: input.email,
@@ -130,14 +152,9 @@ export class AddOnCheckoutServiceImpl implements IAddOnCheckoutService {
     };
 
     if (input.billingType === "CREDIT_CARD") {
+      // Achado Codex (PR #1407, P2): o cartão vai tokenizado no navegador; dados crus nunca saem daqui.
       body.installments = input.installments;
-      body.creditCard = {
-        holderName: input.cardHolderName,
-        number: input.cardNumber,
-        expiryMonth: input.cardExpiryMonth,
-        expiryYear: input.cardExpiryYear,
-        ccv: input.cardCcv,
-      };
+      body.cardToken = input.cardToken;
     }
 
     const response = await fetch(`${API_CLIENT_BASE}/addon-checkout/${pendingActionId}/pay`, {

@@ -10,8 +10,10 @@ import {
   requiresAuth,
   requiresSessionPage,
   requiresManagerRole,
+  resolveLegacyBillingGracePaymentPath,
 } from "@/lib/proxy/route-access"
 import { resolveProfileRoleForProxy } from "@/lib/proxy/resolve-profile-role"
+import { guardAccountWrite, shouldGuardAccountWrite } from "@/lib/proxy/account-write-guard"
 import { isBackofficeRole, isManagerLikeRole } from "@/lib/roles"
 import {
   nextWithSession,
@@ -106,7 +108,14 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    if (pathname.startsWith("/api/webhooks")) {
+    if (
+      pathname.startsWith("/api/webhooks") ||
+      pathname === "/api/mcp" ||
+      pathname.startsWith("/api/mcp/") ||
+      (pathname.startsWith("/api/oauth/mcp") && pathname !== "/api/oauth/mcp/consent") ||
+      pathname.startsWith("/.well-known/oauth-") ||
+      pathname === "/llms.txt"
+    ) {
       return NextResponse.next()
     }
 
@@ -153,7 +162,7 @@ export async function proxy(request: NextRequest) {
 
     if (requiresSessionPage(pathname) && !user) {
       const signIn = new URL("/sign-in", request.url)
-      signIn.searchParams.set("next", pathname)
+      signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`)
       return redirectWithSession(response, signIn)
     }
 
@@ -206,6 +215,18 @@ export async function proxy(request: NextRequest) {
         requestHeaders.set("x-supabase-user-id", incomingHeader)
       }
 
+      const realApiPath = isClientApiSlug
+        ? REAL_API_PREFIX + pathname.slice(SLUG_PREFIX.length)
+        : pathname
+      if (
+        user &&
+        realApiPath.startsWith(REAL_API_PREFIX) &&
+        shouldGuardAccountWrite(realApiPath.slice(REAL_API_PREFIX.length), request.method)
+      ) {
+        const blocked = await guardAccountWrite(user.id)
+        if (blocked) return blocked
+      }
+
       if (isClientApiSlug) {
         const rest = pathname.slice(SLUG_PREFIX.length)
         const rewrittenUrl = request.nextUrl.clone()
@@ -232,6 +253,14 @@ export async function proxy(request: NextRequest) {
     const cdpRedirectMatch = /^\/([0-9a-f-]{36})(\/cdp)(\/.*)?$/i.exec(pathname)
     if (cdpRedirectMatch) {
       const redirectUrl = new URL(`/${cdpRedirectMatch[1]}/radar${cdpRedirectMatch[3] ?? ""}`, request.url)
+      redirectUrl.search = request.nextUrl.search
+      return NextResponse.redirect(redirectUrl, { status: 308 })
+    }
+
+    // Checkout de regularização saiu do shell da conta: a rota antiga aponta para a página própria.
+    const legacyBillingGracePath = resolveLegacyBillingGracePaymentPath(pathname)
+    if (legacyBillingGracePath) {
+      const redirectUrl = new URL(legacyBillingGracePath, request.url)
       redirectUrl.search = request.nextUrl.search
       return NextResponse.redirect(redirectUrl, { status: 308 })
     }

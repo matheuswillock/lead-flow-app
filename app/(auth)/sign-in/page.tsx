@@ -6,7 +6,7 @@ import { useLoginForm } from "@/hooks/useForms"
 import { SignInForm } from "@/components/forms/SignInForm"
 import { loginFormData } from "@/lib/validations/validationForms"
 import { PageLoading } from "@/components/global-loading"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 
 function isNextRedirectError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;

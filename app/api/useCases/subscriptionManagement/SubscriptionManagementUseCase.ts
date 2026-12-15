@@ -4,6 +4,10 @@ import { getBillingSummary } from "@/app/api/services/billing/TeamBillingService
 import { asaasSubscriptionSyncService } from "@/app/api/services/billing/AsaasSubscriptionSyncService";
 import { subscriptionCreditService } from "@/app/api/services/billing/SubscriptionCreditService";
 import { incrementalBillingService } from "@/app/api/services/billing/IncrementalBillingService";
+import {
+  calculateProportionalAddonCharge,
+  ProportionalChargeError,
+} from "@/app/api/services/billing/proportionalAddonCharge";
 import { billingRepository } from "@/app/api/infra/data/repositories/billing/BillingRepository";
 import { getFullUrl } from "@/lib/utils/app-url";
 import {
@@ -54,6 +58,7 @@ type ProfileSubscriptionSnapshot = {
   subscriptionCycle: string | null;
   hasPermanentSubscription: boolean;
   subscriptionLastSyncedAt?: Date | null;
+  product?: { name: string } | null;
 };
 
 const SYNC_STALE_MS = 60 * 60 * 1000;
@@ -80,8 +85,6 @@ function shouldSync(lastSyncedAt: Date | null | undefined): boolean {
   if (!lastSyncedAt) return true;
   return Date.now() - lastSyncedAt.getTime() > SYNC_STALE_MS;
 }
-
-const roundCurrency = (value: number) => Number(value.toFixed(2));
 
 export class SubscriptionManagementUseCase implements ISubscriptionManagementUseCase {
   private async getBillingOwnerBySupabaseId(supabaseId: string, options?: { masterOnly?: boolean }) {
@@ -140,6 +143,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
           hasPermanentSubscription: true,
           subscriptionLastSyncedAt: true,
           asaasSubscriptionAccount: true,
+          product: { select: { name: true } },
         },
       });
     } catch (error) {
@@ -302,11 +306,16 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
       }
 
       const endDate = await billingRepository.getSubscriptionEndDate(owner.id);
-      const now = new Date();
-      const remainingMonths = endDate
-        ? Math.max(1, Math.round((endDate.getFullYear() - now.getFullYear()) * 12 + (endDate.getMonth() - now.getMonth())))
-        : 1;
-      const totalCharge = roundCurrency(projection.billingDelta * remainingMonths);
+      let charge: ReturnType<typeof calculateProportionalAddonCharge>;
+      try {
+        charge = calculateProportionalAddonCharge({ billingDelta: projection.billingDelta, endDate });
+      } catch (error) {
+        if (error instanceof ProportionalChargeError) {
+          return new Output(false, [], [error.message], null);
+        }
+        throw error;
+      }
+      const { remainingMonths, totalCharge } = charge;
       const addonLabel = resource === "team" ? "Créditos de times" : "Créditos de usuários";
       const addonDetail = `${quantity} ${quantity === 1 ? "crédito" : "créditos"} de ${
         resource === "team" ? "time" : "usuário"
@@ -465,8 +474,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
         lastSyncedAt: lastSyncedAt?.toISOString(),
         description: hasPermanentSubscription ? 'Assinatura Vitalícia (Sem Custo)' :
                      subscriptionPlan === 'free_trial' ? 'Período de teste' :
-                     subscriptionPlan === 'manager_base' ? 'Plano Manager Base' :
-                     `Plano Manager Base`,
+                     profileSubscription?.product?.name ?? 'Plano Manager Base',
         billingType: 'CREDIT_CARD',
         hasPermanentSubscription,
         customer: {
@@ -621,7 +629,7 @@ export class SubscriptionManagementUseCase implements ISubscriptionManagementUse
           value: this.normalizeMoney(item.value),
           dueDate: item.dueDate ?? '',
           paymentDate: item.clientPaymentDate ?? item.paymentDate ?? undefined,
-          description: item.description ?? 'Fatura de assinatura',
+          description: item.description ?? profileSubscription?.product?.name ?? 'Fatura de assinatura',
           billingType: item.billingType ?? 'UNDEFINED',
           invoiceUrl: item.invoiceUrl ?? undefined,
           bankSlipUrl: item.bankSlipUrl ?? undefined,

@@ -25,6 +25,7 @@ import {
   buildLeadTransferActivatedEmailTemplate,
 } from "@/lib/email/lead-notification-templates";
 import { escapeIcsText } from "@/lib/email/escape-ics-text";
+import { getDelinquencyReminderCopy, type ReminderTier } from "@/lib/billing/delinquency-reminder-copy";
 
 export interface EmailTrackingMeta {
   teamId: string;
@@ -145,8 +146,12 @@ export interface SubscriptionConfirmationData {
 export interface DelinquencyReminderEmailData {
   userName: string;
   userEmail: string;
-  tier: "crm_only" | "cut_off";
+  tier: ReminderTier;
   manageUrl?: string;
+  /** Data limite da carência já formatada (dd/mm/aaaa); só usada nos avisos da carência. */
+  graceUntilLabel?: string;
+  /** Dias inteiros restantes até o fim da carência (usado na contagem regressiva diária). */
+  remainingDays?: number;
   idempotencyKey?: string;
 }
 
@@ -296,6 +301,8 @@ export interface BackofficeAdhesionCheckoutEmailData {
   userEmail: string;
   checkoutUrl: string;
   expiresAt: Date;
+  /** Nome do produto contratado; ausente mantém o texto genérico. */
+  productName?: string | null;
 }
 
 /** G2 de [[50 — Backoffice de Cobrança — Backend]] E6 — nunca notificação do Asaas (DA5/§9 do Diagnóstico). */
@@ -575,6 +582,44 @@ export class EmailService {
     return this.sendEmailDirect(options);
   }
 
+  /**
+   * Envio transacional direcionado a um usuário/cliente com registro automático
+   * em BackofficeEmailDispatch (resolvendo profileId por e-mail quando omitido)
+   * e snapshot do conteúdo para exibição no Backoffice.
+   */
+  async sendEmailWithProfileTracking(
+    options: UntrackedEmailOptions,
+    meta: {
+      category: BackofficeEmailDispatchCategory;
+      sourceType?: string;
+      sourceId?: string;
+      profileId?: string;
+    }
+  ) {
+    const result = await this.sendEmailDirect(options);
+    const resendEmailId =
+      result.success && result.data && typeof result.data === "object"
+        ? ((result.data as { data?: { id?: string } }).data?.id ?? null)
+        : null;
+
+    await logResendDispatchesForRecipients({
+      recipients: options.to,
+      subject: options.subject,
+      category: meta.category,
+      htmlContent: options.html ?? null,
+      textContent: options.text ?? null,
+      sourceType: meta.sourceType,
+      sourceId: meta.sourceId,
+      resendEmailId,
+      errorMessage: result.success ? null : (result.error ?? "Falha ao enviar e-mail"),
+      profileId: meta.profileId,
+    }).catch((err) => {
+      console.error("[EmailService][sendEmailWithProfileTracking] Falha ao registrar dispatch:", err);
+    });
+
+    return result;
+  }
+
   private async sendEmailWithTeamTrackingPerRecipient(options: TrackedEmailOptions) {
     const recipients = options.to.filter(Boolean);
     const tracking = options.tracking;
@@ -822,6 +867,8 @@ export class EmailService {
         provider: "resend",
         category: dispatch.category,
         subject: options.subject,
+        htmlContent: options.html ?? null,
+        textContent: options.text ?? null,
         sourceType: dispatch.sourceType,
         sourceId: dispatch.sourceId,
       });
@@ -1106,11 +1153,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: 'Corretor Studio — Assinatura confirmada',
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: 'Corretor Studio — Assinatura confirmada',
+        html,
+      },
+      { category: "subscription_notification", sourceType: "subscription_confirmation" }
+    );
   }
 
   /**
@@ -1126,9 +1176,10 @@ export class EmailService {
     const appUrl = getAppUrl({ removeTrailingSlash: true });
     const manageUrl = data.manageUrl || `${appUrl}/sign-in`;
 
-    const subject = 'Corretor Studio — Acesso pausado por falta de pagamento';
-    const headline = 'Seu acesso está pausado';
-    const bodyText = 'Sua assinatura está em atraso e o acesso à plataforma está pausado. Fale com o time de assinaturas para receber orientação e renovar o Corretor Studio.';
+    const { subject, headline, bodyText, readOnlyDisclaimer } = getDelinquencyReminderCopy(data.tier, {
+      graceUntilLabel: data.graceUntilLabel,
+      remainingDays: data.remainingDays,
+    });
 
     const html = `
       <!DOCTYPE html>
@@ -1159,6 +1210,11 @@ export class EmailService {
                         Regularizar pagamento
                       </a>
                     </div>
+                    <div style="margin-top: 24px; padding: 16px 20px; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;">
+                      <p style="margin: 0; color: #525252; font-size: 13px; line-height: 1.5; text-align: center;">
+                        ${readOnlyDisclaimer}
+                      </p>
+                    </div>
                   </td>
                 </tr>
                 <tr>
@@ -1179,12 +1235,87 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject,
-      html,
-      idempotencyKey: data.idempotencyKey,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject,
+        html,
+        idempotencyKey: data.idempotencyKey,
+      },
+      { category: "delinquency_reminder", sourceType: "delinquency_reminder" }
+    );
+  }
+
+  /**
+   * Envia ao master o link direto da tela de renovação (/pagamento/[supabaseId]), disparado pelo backoffice.
+   */
+  async sendRenewalLinkEmail(data: {
+    userName: string;
+    userEmail: string;
+    renewalUrl: string;
+  }) {
+    const subject = "Renove sua assinatura no Corretor Studio";
+    const html = `
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td align="center" style="padding: 40px 20px;">
+              <table role="presentation" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden;">
+                <tr>
+                  <td style="background: linear-gradient(135deg, #ff6900 0%, #e65f00 100%); padding: 40px 32px; text-align: center;">
+                    <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Corretor Studio</h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 48px 32px;">
+                    <h2 style="margin: 0 0 16px 0; color: #171717; font-size: 22px; font-weight: 600; text-align: center;">Renove sua assinatura</h2>
+                    <p style="margin: 0 0 24px 0; color: #525252; font-size: 16px; line-height: 1.6; text-align: center;">
+                      Olá <strong>${data.userName}</strong>, acesse o link abaixo para revisar os times e usuários da sua conta e concluir a renovação da sua assinatura.
+                    </p>
+                    <div style="text-align: center; margin: 32px 0;">
+                      <a href="${data.renewalUrl}"
+                         style="display: inline-block; background: linear-gradient(135deg, #ff6900 0%, #e65f00 100%); color: #ffffff; text-decoration: none; padding: 16px 40px; border-radius: 8px; font-weight: 600; font-size: 16px;">
+                        Acessar renovação
+                      </a>
+                    </div>
+                    <p style="margin: 24px 0 0 0; color: #737373; font-size: 13px; line-height: 1.5; text-align: center; word-break: break-all;">
+                      Se o botão não funcionar, copie e cole este link no navegador:<br />
+                      <a href="${data.renewalUrl}" style="color: #e65f00;">${data.renewalUrl}</a>
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #fafafa; padding: 24px 32px; border-top: 1px solid #e5e5e5;">
+                    <p style="margin: 0 0 8px 0; color: #a3a3a3; font-size: 12px; text-align: center;">
+                      Este é um e-mail automático do Corretor Studio
+                    </p>
+                    <p style="margin: 0; color: #a3a3a3; font-size: 12px; text-align: center;">
+                      © ${new Date().getFullYear()} Corretor Studio. Todos os direitos reservados.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject,
+        html,
+      },
+      { category: "delinquency_reminder", sourceType: "renewal_link" }
+    );
   }
 
   async sendAdhesionCompletedEmail(data: AdhesionCompletedEmailData) {
@@ -1300,8 +1431,19 @@ export class EmailService {
         recipients: [data.userEmail],
         subject,
         category: "adhesion_invite",
+        htmlContent: html,
         sourceType: "backoffice_adhesion",
         sourceId: data.adhesionId,
+        resendEmailId,
+        errorMessage: result.success ? null : result.error,
+      })
+    } else {
+      await logResendDispatchesForRecipients({
+        recipients: [data.userEmail],
+        subject,
+        category: "adhesion_notification",
+        htmlContent: html,
+        sourceType: "adhesion_completed",
         resendEmailId,
         errorMessage: result.success ? null : result.error,
       })
@@ -1312,11 +1454,12 @@ export class EmailService {
 
   async sendAdhesionPaymentProcessingEmail(data: AdhesionPaymentProcessingEmailData) {
     const safeName = escapeHtml(data.userName)
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Pagamento recebido: estamos concluindo sua adesão",
-      idempotencyKey: `adhesion-payment-processing/${data.adhesionId}`,
-      html: `
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Pagamento recebido: estamos concluindo sua adesão",
+        idempotencyKey: `adhesion-payment-processing/${data.adhesionId}`,
+        html: `
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -1331,7 +1474,9 @@ export class EmailService {
         </body>
         </html>
       `,
-    })
+      },
+      { category: "adhesion_notification", sourceType: "adhesion_payment_processing", sourceId: data.adhesionId }
+    )
   }
 
   // Notificação de novo lead para managers
@@ -1617,11 +1762,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [data.operatorEmail],
-      subject,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.operatorEmail],
+        subject,
+        html,
+      },
+      { category: "operator_invite", sourceType: "operator_invite" }
+    );
   }
 
   async sendPendingAccountUserPaymentEmail(data: PendingAccountUserPaymentEmailData) {
@@ -1720,11 +1868,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: `Pagamento pendente para adicionar ${data.requestedUserName} à conta`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: `Pagamento pendente para adicionar ${data.requestedUserName} à conta`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "pending_account_user_payment" }
+    );
   }
 
   // Email de recuperação de senha
@@ -1841,11 +1992,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [userEmail],
-      subject: "Redefinição de Senha - Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [userEmail],
+        subject: "Redefinição de Senha - Corretor Studio",
+        html,
+      },
+      { category: "access_reset", sourceType: "password_reset" }
+    );
   }
 
   // Email de notificação de remoção de acesso
@@ -1930,11 +2084,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.operatorEmail],
-      subject: "Acesso Removido - Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.operatorEmail],
+        subject: "Acesso Removido - Corretor Studio",
+        html,
+      },
+      { category: "other", sourceType: "operator_access_removed" }
+    );
   }
 
   async sendMeetingInviteEmail(data: MeetingInviteEmailData) {
@@ -2148,11 +2305,14 @@ export class EmailService {
       </html>
     `;
 
-    return this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Conta encerrada — Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Conta encerrada — Corretor Studio",
+        html,
+      },
+      { category: "account_deletion", sourceType: "account_deletion_farewell" }
+    );
   }
 
   async sendSubscriptionChangeOrderPaymentEmail(data: SubscriptionChangeOrderPaymentEmailData) {
@@ -2173,11 +2333,14 @@ export class EmailService {
       ],
     });
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: "Alteração de assinatura pendente de pagamento — Corretor Studio",
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: "Alteração de assinatura pendente de pagamento — Corretor Studio",
+        html,
+      },
+      { category: "subscription_notification", sourceType: "subscription_change_order_payment" }
+    );
   }
 
   async sendAddOnPendingPaymentEmail(data: AddOnPendingPaymentEmailData) {
@@ -2207,11 +2370,14 @@ export class EmailService {
       ],
     });
 
-    return this.sendEmailUntracked({
-      to: [data.masterEmail],
-      subject: `${data.addonLabel} pendente de pagamento — Corretor Studio`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.masterEmail],
+        subject: `${data.addonLabel} pendente de pagamento — Corretor Studio`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "addon_pending_payment" }
+    );
   }
 
   async sendAddOnConfirmedEmail(data: AddOnConfirmedEmailData) {
@@ -2284,11 +2450,14 @@ export class EmailService {
       recipientsList.push(data.requesterEmail);
     }
 
-    return this.sendEmailUntracked({
-      to: recipientsList,
-      subject: `${data.addonLabel} ativado com sucesso — Corretor Studio`,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: recipientsList,
+        subject: `${data.addonLabel} ativado com sucesso — Corretor Studio`,
+        html,
+      },
+      { category: "subscription_notification", sourceType: "addon_confirmed" }
+    );
   }
 
   async sendBackofficeAdhesionCheckoutEmail(data: BackofficeAdhesionCheckoutEmailData) {
@@ -2297,20 +2466,25 @@ export class EmailService {
 
     const html = this.buildCheckoutLinkEmailHtml({
       title: "Seu link para finalizar a adesão está pronto.",
-      subtitle: "Finalize sua adesão no Corretor Studio",
+      subtitle: data.productName
+        ? `Finalize sua adesão ao ${data.productName}`
+        : "Finalize sua adesão no Corretor Studio",
       recipientName: data.userName,
       checkoutUrl: data.checkoutUrl,
       expiresAtLabel: "Validade",
       expiresAtValue: expiresAt,
     })
 
-    await this.sendEmailUntracked({
-      to: [data.userEmail],
-      subject: "Finalize sua adesão no Corretor Studio",
-      html,
-      text: `Olá, ${data.userName}.\n\nSeu link para finalizar a adesão está pronto: ${data.checkoutUrl}\n\nValidade: ${expiresAt}\n`,
-      from: PLATFORM_FROM_HEADER,
-    })
+    await this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject: "Finalize sua adesão no Corretor Studio",
+        html,
+        text: `Olá, ${data.userName}.\n\nSeu link para finalizar a adesão está pronto: ${data.checkoutUrl}\n\nValidade: ${expiresAt}\n`,
+        from: PLATFORM_FROM_HEADER,
+      },
+      { category: "adhesion_invite", sourceType: "backoffice_adhesion_checkout" }
+    )
   }
 
   async sendLeadTransferActivatedEmail(data: LeadTransferActivatedEmailData) {
@@ -2432,11 +2606,14 @@ export class EmailService {
       });
     }
 
-    return this.sendEmailUntracked({
-      to: [data.to],
-      subject,
-      html,
-    });
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.to],
+        subject,
+        html,
+      },
+      { category: "meeting_invite", sourceType: "meeting_follow_up_digest" }
+    );
   }
 }
 

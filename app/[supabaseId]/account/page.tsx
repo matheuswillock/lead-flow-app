@@ -3,8 +3,6 @@
 import * as React from "react";
 import type { SignInWithOAuthCredentials } from "@supabase/supabase-js";
 import {
-  Upload,
-  Camera,
   Eye,
   EyeOff,
   Trash2,
@@ -18,16 +16,15 @@ import {
   CircleX,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUser } from "@/app/context/UserContext";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { useUpdateAccountForm } from "@/hooks/useForms";
 import { AccountForm } from "@/components/forms/accountForm";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { updateAccountFormData } from "@/lib/validations/validationForms";
 import {
   AlertDialog,
@@ -51,7 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 import { CircleCheckBig } from "@/components/animate-ui/icons/circle-check-big";
 import { GOOGLE_CALENDAR_SCOPES } from "@/lib/googleOAuth";
@@ -59,8 +56,11 @@ import { getProfileTimezoneOptions, type TimezoneOption } from "@/lib/dates";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { MemberProCountdownBadge } from "./features/components/MemberProCountdownBadge";
-import { BethaniaConnectionCard } from "./features/components/BethaniaConnectionCard";
 import { API_CLIENT_BASE } from "@/lib/route-map";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { ProfileIconUpload } from "@/components/reui/c-file-upload-2";
+import { WhatsAppVerificationPanel } from "./features/components/WhatsAppVerificationPanel";
+import { getAccountReturnPath } from "./whatsappVerification.client";
 
 const ALL_GOOGLE_SCOPES = [
   {
@@ -99,7 +99,8 @@ export default function AccountProfilePage() {
   const memberProExpired = isMemberPro && !memberProActive;
   const memberProBadgeLabel = memberProExpired ? "MEMBER PRO (EXPIRADO)" : "MEMBER PRO";
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
+  const [isCropDialogOpen, setIsCropDialogOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -122,6 +123,7 @@ export default function AccountProfilePage() {
   
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const supabaseId = params.supabaseId as string;
 
   const form = useUpdateAccountForm();
@@ -214,6 +216,7 @@ export default function AccountProfilePage() {
         fullName: user.fullName || "",
         email: user.email || "",
         phone: user.phone || "",
+        phoneCountry: user.phoneCountry || "BR",
         cpfCnpj: user.cpfCnpj || "",
         postalCode: user.postalCode || "",
         address: user.address || "",
@@ -244,17 +247,9 @@ export default function AccountProfilePage() {
     return () => { cancelled = true; };
   }, [user?.googleCalendarConnected]);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  function handleSelectedFile(file: File) {
+    if (isUploadingIcon) return;
 
-  function onFilePickerClick() {
-    fileInputRef.current?.click();
-  }
-
-  async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    
-    const file = files[0];
-    
     // Validar tipo de arquivo
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     if (!validTypes.includes(file.type)) {
@@ -268,14 +263,17 @@ export default function AccountProfilePage() {
       return;
     }
 
-    // Preview local
-    const url = URL.createObjectURL(file);
+    setCropCandidateFile(file);
+    setIsCropDialogOpen(true);
+  }
+
+  async function handleConfirmCroppedIcon(croppedFile: File) {
+    const url = URL.createObjectURL(croppedFile);
     setAvatarPreview(url);
 
-    // Upload para servidor
     setIsUploadingIcon(true);
     try {
-      const result = await uploadProfileIcon(file);
+      const result = await uploadProfileIcon(croppedFile);
       if (result.isValid) {
         toast.success("Ícone de perfil atualizado com sucesso!");
       } else {
@@ -309,25 +307,6 @@ export default function AccountProfilePage() {
     }
   }
 
-  function onDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    handleFiles(e.dataTransfer.files);
-  }
-
-  function onDragOver(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isDragging) setIsDragging(true);
-  }
-
-  function onDragLeave(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  }
-
   async function onSubmit(data: updateAccountFormData) {
     setIsUpdating(true);
 
@@ -346,6 +325,10 @@ export default function AccountProfilePage() {
       }
       if (data.phone !== (user?.phone || "")) {
         updates.phone = data.phone;
+        updates.phoneCountry = data.phoneCountry || "BR";
+        hasChanges = true;
+      } else if (data.phoneCountry !== (user?.phoneCountry || "BR")) {
+        updates.phoneCountry = data.phoneCountry;
         hasChanges = true;
       }
       if (data.cpfCnpj !== (user?.cpfCnpj || "")) {
@@ -569,7 +552,7 @@ export default function AccountProfilePage() {
       if (error) {
         sessionStorage.removeItem("googleConnectContext");
         if (error.message === "Manual linking is disabled") {
-          toast.error("Vinculacao manual desativada no Supabase. Ative em Auth > Providers.");
+          toast.error("Vinculação manual desativada no Supabase. Ative em Auth > Providers.");
         } else {
           toastUserError(error);
         }
@@ -623,6 +606,12 @@ export default function AccountProfilePage() {
     }
   }
 
+  async function handleWhatsAppVerified() {
+    await refreshUser();
+    const returnPath = getAccountReturnPath(searchParams.get("returnTo"), supabaseId);
+    if (returnPath) router.replace(returnPath);
+  }
+
   async function handleDeleteAccount() {
     if (!deletePassword) {
       toast.error("Digite sua senha para confirmar a exclusão");
@@ -669,37 +658,37 @@ export default function AccountProfilePage() {
 
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <div className="container mx-auto max-w-3xl px-4 py-10">
-        <Card className="border-border/60 shadow-sm">
-          <CardHeader className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-2xl">Minha conta</CardTitle>
-              {isMemberPro && (
-                <Badge
-                  variant={memberProExpired ? "secondary" : "default"}
-                  className="uppercase"
-                >
-                  {memberProBadgeLabel}
-                </Badge>
-              )}
-              {isMemberPro && memberProActive && memberProExpiresAt && (
-                <MemberProCountdownBadge expiresAt={memberProExpiresAt} />
-              )}
+    <div className="min-h-dvh w-full bg-background text-foreground">
+      <div className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <header className="space-y-1.5 border-b border-border/60 pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">Minha conta</h1>
+            {isMemberPro && (
+              <Badge
+                variant={memberProExpired ? "secondary" : "default"}
+                className="uppercase"
+              >
+                {memberProBadgeLabel}
+              </Badge>
+            )}
+            {isMemberPro && memberProActive && memberProExpiresAt && (
+              <MemberProCountdownBadge expiresAt={memberProExpiresAt} />
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Gerencie seu perfil e configurações de segurança.
+          </p>
+        </header>
+
+        <section className="w-full space-y-6">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+              <span className="ml-3 text-muted-foreground">Carregando dados...</span>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Gerencie seu perfil e configurações de segurança.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
-                <span className="ml-3 text-muted-foreground">Carregando dados...</span>
-              </div>
-            ) : (
-              <Tabs defaultValue="profile" className="w-full">
-                <TabsList className="mb-6 grid w-full grid-cols-3">
+          ) : (
+            <Tabs defaultValue="profile" className="w-full">
+              <TabsList className="mb-6 grid w-full max-w-md grid-cols-3">
                   <TabsTrigger value="profile" className="w-full">
                     Perfil
                   </TabsTrigger>
@@ -718,102 +707,38 @@ export default function AccountProfilePage() {
                       Ícone de perfil
                     </h2>
 
-                    <div className="flex items-center gap-6">
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-border">
-                        {avatarPreview ? (
-                          <img
-                            src={avatarPreview}
-                            alt="Pré-visualização do avatar"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : user?.profileIconId ? (
-                          <img
-                            src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-icons/${user.profileIconId}`}
-                            alt="Ícone de perfil atual"
-                            className="h-full w-full object-cover"
-                            onError={(e) => {
-                              // Fallback se a imagem não carregar
-                              e.currentTarget.style.display = "none"
-                              e.currentTarget.nextElementSibling?.classList.remove("hidden")
-                            }}
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-muted">
-                            <Camera className="h-7 w-7 text-muted-foreground" aria-hidden />
-                            <span className="sr-only">Sem imagem de perfil</span>
-                          </div>
-                        )}
-                        {/* Fallback div - inicialmente oculto */}
-                        <div className="hidden h-full w-full items-center justify-center bg-muted">
-                          <Camera className="h-7 w-7 text-muted-foreground" aria-hidden />
-                          <span className="sr-only">Erro ao carregar imagem</span>
-                        </div>
-                      </div>
+                    <ImageCropDialog
+                      open={isCropDialogOpen}
+                      file={cropCandidateFile}
+                      onOpenChange={(open) => {
+                        setIsCropDialogOpen(open);
+                        if (!open) setCropCandidateFile(null);
+                      }}
+                      onConfirm={handleConfirmCroppedIcon}
+                    />
+                    <div className="flex min-h-72 flex-col items-center justify-center gap-5 text-center">
+                      <ProfileIconUpload
+                        previewUrl={
+                          avatarPreview ??
+                          (user?.profileIconId
+                            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile-icons/${user.profileIconId}`
+                            : null)
+                        }
+                        isUploading={isUploadingIcon}
+                        onFileSelect={handleSelectedFile}
+                      />
 
-                      <div className="grow">
-                        <div
-                          onDrop={onDrop}
-                          onDragOver={onDragOver}
-                          onDragLeave={onDragLeave}
-                          role="button"
-                          tabIndex={0}
-                          onClick={onFilePickerClick}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") onFilePickerClick()
-                          }}
-                          className={[
-                            "group flex min-h-24 w-full cursor-pointer items-center gap-4 rounded-xl border border-dashed p-4 transition",
-                            isDragging
-                              ? "border-primary bg-primary/5"
-                              : "border-border hover:border-primary/60 hover:bg-muted/50",
-                            isUploadingIcon ? "pointer-events-none opacity-50" : "",
-                          ].join(" ")}
-                          aria-label="Área para soltar arquivo do ícone de perfil"
+                      {/* Botão para remover ícone */}
+                      {(user?.profileIconId || avatarPreview) && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteIcon}
+                          disabled={isUploadingIcon}
+                          className="text-xs text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
-                          <div className="grid place-items-center rounded-lg bg-muted p-3">
-                            {isUploadingIcon ? (
-                              <div className="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-                            ) : (
-                              <Upload className="h-5 w-5 text-muted-foreground transition group-hover:scale-110" />
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium">
-                              {isUploadingIcon ? "Enviando..." : "Arraste e solte a imagem aqui"}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              PNG, JPG, WebP, GIF até 5MB. Ou
-                              <button
-                                type="button"
-                                className="ml-1 underline decoration-dotted underline-offset-4 hover:text-primary"
-                                disabled={isUploadingIcon}
-                              >
-                                clique para selecionar
-                              </button>
-                            </p>
-                          </div>
-                        </div>
-
-                        <Input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleFiles(e.target.files)}
-                        />
-
-                        {/* Botão para remover ícone */}
-                        {(user?.profileIconId || avatarPreview) && (
-                          <button
-                            type="button"
-                            onClick={handleDeleteIcon}
-                            disabled={isUploadingIcon}
-                            className="mt-2 text-xs text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                          >
-                            {isUploadingIcon ? "Processando..." : "Remover ícone atual"}
-                          </button>
-                        )}
-                      </div>
+                          {isUploadingIcon ? "Processando..." : "Remover ícone atual"}
+                        </button>
+                      )}
                     </div>
                   </section>
 
@@ -827,6 +752,15 @@ export default function AccountProfilePage() {
                     onCancel={onCancel}
                     showPasswordField={false}
                     hasExtraChanges={hasFunctionChanges}
+                    phoneVerificationSlot={
+                      <WhatsAppVerificationPanel
+                        supabaseId={supabaseId}
+                        phone={form.watch("phone") ?? ""}
+                        savedPhone={user?.phone ?? null}
+                        verifiedAt={user?.whatsappPhoneVerifiedAt ?? null}
+                        onVerified={() => void handleWhatsAppVerified()}
+                      />
+                    }
                     extraContent={
                       <>
                         {user?.isMaster ? (
@@ -879,6 +813,7 @@ export default function AccountProfilePage() {
                       fullName: user?.fullName || "",
                       email: user?.email || "",
                       phone: user?.phone || "",
+                      phoneCountry: user?.phoneCountry || "BR",
                       cpfCnpj: user?.cpfCnpj || "",
                       postalCode: user?.postalCode || "",
                       address: user?.address || "",
@@ -1031,13 +966,6 @@ export default function AccountProfilePage() {
                       </div>
                     )}
                   </section>
-
-                  <Separator />
-
-                  <BethaniaConnectionCard
-                    supabaseId={supabaseId}
-                    teamId={user?.activeTeamId ?? null}
-                  />
 
                   <Separator />
 
@@ -1442,8 +1370,7 @@ export default function AccountProfilePage() {
                 </TabsContent>
               </Tabs>
             )}
-          </CardContent>
-        </Card>
+        </section>
       </div>
     </div>
   )

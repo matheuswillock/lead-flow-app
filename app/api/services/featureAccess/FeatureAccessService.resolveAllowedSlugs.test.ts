@@ -94,6 +94,10 @@ class FakeFeatureAccessRepository implements IFeatureAccessRepository {
     return this.temporaryBillingGrace
   }
 
+  async hasActiveExpiredMemberProCrmGrace() {
+    return false
+  }
+
   async listActiveBetaGrantsForProfile() {
     return []
   }
@@ -199,5 +203,35 @@ describe("FeatureAccessService.resolveAllowedSlugs beta gate", () => {
     ).resolves.toBe(true)
 
     expect(repository.teamMasterId).toBe(PROFILE_ID)
+  })
+
+  it("expõe feature com waitlistEnabled=true em waitlistSlugs e a mantém fora de slugs e betaSlugs", async () => {
+    repository.features = [
+      makeFeature({
+        id: "feature-discador",
+        slug: "discador",
+        name: "Discador",
+        description: "Discador integrado ao CRM",
+        betaEnabled: false,
+        waitlistEnabled: true,
+        accessMode: "PAID",
+        productSlug: "crm",
+      }),
+    ]
+    repository.ownerSubscriptions = [{ product: { featureSlugs: ["crm"] } }]
+
+    const access = await service.resolveAllowedSlugs({
+      profileId: PROFILE_ID,
+      managerId: MANAGER_ID,
+      activeTeamId: TEAM_ID,
+    })
+
+    expect(access.waitlistSlugs).toContain("discador")
+    expect(access.waitlistFeatures).toEqual([
+      { slug: "discador", name: "Discador", description: "Discador integrado ao CRM" },
+    ])
+    expect(access.slugs).not.toContain("discador")
+    expect(access.betaSlugs).not.toContain("discador")
+    expect(access.betaLabelSlugs).not.toContain("discador")
   })
 })

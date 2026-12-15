@@ -1,3 +1,4 @@
+import { API_CLIENT_BASE } from "@/lib/route-map";
 import { getFullUrl } from "@/lib/utils/app-url";
 
 export type NotificationLinkMetadata = {
@@ -31,7 +32,9 @@ const LEAD_LINK_TYPES = new Set([
   "LEAD_TRANSFER_ACTIVATED",
   "LEAD_TRANSFER_SCHEDULE_FAILED",
   "MEETING_REMINDER",
+  "MEETING_FOLLOW_UP_DIGEST",
   "LEAD_NEEDS_RESCHEDULE",
+  "LEAD_ORPHANED",
 ]);
 
 export function hasLeadNotificationLink(type: string, metadata?: NotificationLinkMetadata | null) {
@@ -44,6 +47,15 @@ export function hasStudioDomainDnsLink(type: string, metadata?: NotificationLink
     (type === "STUDIO_DOMAIN_DNS_ACTION_REQUIRED" || type === "STUDIO_DOMAIN_DNS_RECOVERED") &&
     typeof metadata?.href === "string" &&
     metadata.href.startsWith("/")
+  );
+}
+
+/** Exportação do time excluído: a notificação leva direto ao download (só para quem pediu, logado). */
+export function hasTeamExportDownloadLink(type: string, metadata?: NotificationLinkMetadata | null) {
+  return (
+    type === "TEAM_EXPORT_READY" &&
+    typeof metadata?.href === "string" &&
+    metadata.href.startsWith(`${API_CLIENT_BASE}/teams/exports/`)
   );
 }
 
@@ -67,15 +79,8 @@ export function buildNotificationPath(input: NotificationLinkInput): string {
     return metadata!.href!;
   }
 
-  if (input.type === "MEETING_FOLLOW_UP_DIGEST") {
-    return `/${input.supabaseId}/board`;
-  }
-
-  if (
-    input.type === "EMAIL_CAMPAIGN_DISPATCH_FAILED" ||
-    input.type === "EMAIL_SENDING_HEALTH_CHANGED"
-  ) {
-    return `/${input.supabaseId}/email/campanhas`;
+  if (hasTeamExportDownloadLink(input.type, metadata)) {
+    return metadata!.href!;
   }
 
   if (hasLeadNotificationLink(input.type, metadata) && metadata?.leadCode) {
@@ -85,6 +90,17 @@ export function buildNotificationPath(input: NotificationLinkInput): string {
       params.set("activityId", metadata.activityId);
     }
     return `/${input.supabaseId}/crm?${params.toString()}`;
+  }
+
+  if (input.type === "MEETING_FOLLOW_UP_DIGEST") {
+    return `/${input.supabaseId}/board`;
+  }
+
+  if (
+    input.type === "EMAIL_CAMPAIGN_DISPATCH_FAILED" ||
+    input.type === "EMAIL_SENDING_HEALTH_CHANGED"
+  ) {
+    return `/${input.supabaseId}/email/campanhas`;
   }
 
   return `/${input.supabaseId}/notifications`;

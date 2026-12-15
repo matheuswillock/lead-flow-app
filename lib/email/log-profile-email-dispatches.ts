@@ -34,6 +34,9 @@ export async function logResendDispatchesForRecipients(input: {
   recipients: string[]
   subject: string
   category: BackofficeEmailDispatchCategory
+  htmlContent?: string | null
+  textContent?: string | null
+  templateName?: string | null
   sourceType?: string
   sourceId?: string
   resendEmailId?: string | null
@@ -59,6 +62,9 @@ export async function logResendDispatchesForRecipients(input: {
         provider: "resend",
         category: input.category,
         subject: input.subject,
+        htmlContent: input.htmlContent ?? null,
+        textContent: input.textContent ?? null,
+        templateName: input.templateName ?? null,
         sourceType: input.sourceType,
         sourceId: input.sourceId,
       })

@@ -4,6 +4,7 @@ import type {
   BackofficeClientInvoiceFilters,
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
+  BackofficeClientAcceptance,
 } from "../context/BackofficeClientDetailsTypes"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { ApiRequestError } from "@/lib/http/api-request-error";
@@ -75,6 +76,32 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
       throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao gerar link de convite", res.status)
     }
     return json.result as { actionLink: string; email: string }
+  }
+
+  async sendRenewalLinkEmail(masterId: string): Promise<{ renewalUrl: string; email: string }> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/renewal-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliver: "email" }),
+    })
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao enviar link de renovação", res.status)
+    }
+    return json.result as { renewalUrl: string; email: string }
+  }
+
+  async generateRenewalLink(masterId: string): Promise<{ renewalUrl: string; email: string }> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/renewal-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliver: "link" }),
+    })
+    const json = await res.json()
+    if (!json.isValid || !json.result) {
+      throw new ApiRequestError(json.errorMessages?.[0] ?? "Erro ao gerar link de renovação", res.status)
+    }
+    return json.result as { renewalUrl: string; email: string }
   }
 
   async getByMasterId(
@@ -172,6 +199,19 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
     }
   }
 
+  async getAcceptancesByMasterId(masterId: string): Promise<BackofficeClientAcceptance[]> {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/acceptances`, {
+      cache: "no-store",
+    })
+    const data = await res.json()
+
+    if (!data.isValid || !data.result) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao carregar aceites do cliente")
+    }
+
+    return data.result.items ?? []
+  }
+
   async getPendingActionsByMasterId(
     masterId: string
   ): Promise<BackofficeClientPendingActionsResult> {
@@ -210,6 +250,54 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
     }
   }
 
+  async cancelInvoice(
+    masterId: string,
+    invoiceId: string
+  ): Promise<{ message: string }> {
+    const res = await fetch(
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
+      { method: "DELETE" }
+    )
+    const data = await res.json()
+
+    if (!data.isValid) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao cancelar a cobrança")
+    }
+
+    return {
+      message: data.successMessages?.[0] ?? "Cobrança cancelada com sucesso",
+    }
+  }
+
+  async markInvoicePaidExternally(
+    masterId: string,
+    invoiceId: string,
+    input: { reference: string; proofUrl?: string | null }
+  ): Promise<{ message: string }> {
+    const res = await fetch(
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}/external-payment`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reference: input.reference,
+          proofUrl: input.proofUrl ?? null,
+        }),
+      }
+    )
+    const data = await res.json()
+
+    if (!data.isValid) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao marcar a fatura como paga externamente")
+    }
+
+    return {
+      message: data.successMessages?.[0] ?? "Fatura marcada como paga externamente com sucesso",
+    }
+  }
+
   async updateClient(
     masterId: string,
     data: {
@@ -226,6 +314,7 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<void> {

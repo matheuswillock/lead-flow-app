@@ -133,6 +133,7 @@ export const updateAccountFormSchema = z.object({
     .string()
     .min(8, "Telefone inválido")
     .max(20, "Telefone inválido"),
+  phoneCountry: z.string().regex(/^[A-Z]{2}$/).optional(),
   cpfCnpj: z
     .string()
     .optional()
@@ -163,6 +164,7 @@ export type updateAccountFormData = z.infer<typeof updateAccountFormSchema>;
 export const leadFormSchema = z.object({
   name: z.string().min(2, "Nome inválido"),
   phone: z.string().min(8, "Telefone inválido").max(20, "Telefone inválido"),
+  phoneCountry: z.string().regex(/^[A-Z]{2}$/).optional(),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
   cnpj: z
     .string()
@@ -230,6 +232,18 @@ export const leadFormSchema = z.object({
   referrerLeadId: z.string().uuid().optional().or(z.literal("")),
   referrerName: z.string().optional().or(z.literal("")),
   referrerPhone: z.string().optional().or(z.literal("")),
+});
+
+export const leadDraftFormSchema = leadFormSchema.extend({
+  phone: z
+    .string()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || value.trim() === "" || (value.length >= 8 && value.length <= 20),
+      "Telefone inválido"
+    ),
+  responsible: z.string().optional().or(z.literal("")),
 });
 
 export type leadFormData = z.infer<typeof leadFormSchema>;

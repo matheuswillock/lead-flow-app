@@ -26,19 +26,24 @@ export type BackofficeAdhesionLeadRelation = Pick<
   | "status"
   | "sdrBackofficeUserId"
   | "closerBackofficeUserId"
->
+> & {
+  /** Empresa do lead (nome fantasia ou razão social); vira o nome do time padrão da conta. */
+  qualificationLeadOrganization?: string | null
+}
 
 export type BackofficeAdhesionWithRelations = BackofficeAdhesion & {
   tokenPlain?: string | null
   lead: BackofficeAdhesionLeadRelation
   sdrBackofficeUser: BackofficeAdhesionUserRelation | null
   closerBackofficeUser: BackofficeAdhesionUserRelation | null
+  product: { name: string } | null
 }
 
 export interface CreateBackofficeAdhesionInput {
   leadId: string
   fullName: string
   phone: string
+  email?: string | null
   cpfCnpj?: string | null
   billingType?: string | null
   plan: BackofficeAdhesionPlan
@@ -68,6 +73,14 @@ export interface CreateBackofficeAdhesionInput {
   additionalTeamsData?: unknown[]
   installmentSchedule?: number[]
   installmentLedger?: unknown[]
+  /** Cupom do auto-checkout: o uso já foi reservado pelo serviço antes da criação. */
+  couponId?: string | null
+  couponCode?: string | null
+  couponDiscountType?: "percent" | "fixed" | null
+  couponDiscountValue?: number | null
+  couponDiscountAmount?: number | null
+  /** Auto-checkout: valor único dos adicionais no período inteiro (nulo no cadastro administrativo). */
+  extrasTotalAmount?: number | null
 }
 
 export interface UpdateBackofficeAdhesionInput {
@@ -98,6 +111,8 @@ export interface UpdateBackofficeAdhesionInput {
   installmentSchedule?: number[]
   asaasCustomerId?: string | null
   paidAt?: Date | null
+  /** Valor único dos adicionais no período (usuário mensal x meses + time); `null` zera. */
+  extrasTotalAmount?: number | null
 }
 
 export interface UpdateBackofficeAdhesionCheckoutInput {
@@ -137,6 +152,8 @@ export interface MarkBackofficeAdhesionExternalPaidInput {
 }
 
 export interface CreateBackofficeAdhesionManagerProfileInput {
+  /** Nome do time padrão da conta (nome fantasia ou razão social); vazio mantém "Meu Time". */
+  teamName?: string | null
   supabaseId: string
   fullName: string
   phone: string
@@ -182,6 +199,14 @@ export interface SelfCheckoutLeadContact {
   name: string
   email: string
   phone: string
+  /** Momento (ISO) em que o cliente declarou ter lido e concordado com os documentos legais. */
+  termsAcceptedAt?: string
+  /** Versão dos documentos legais aceitos. */
+  termsVersion?: string
+  /** CNPJ da empresa contratante (dígitos). */
+  cnpj?: string
+  companyLegalName?: string
+  companyTradeName?: string
 }
 
 export interface BackofficeAdhesionInvoiceSource {
@@ -232,6 +257,14 @@ export interface IBackofficeAdhesionRepository {
     id: string,
     data: UpdateBackofficeAdhesionInput
   ): Promise<BackofficeAdhesionWithRelations>
+  /**
+   * Grava só se a adesão segue pendente e sem pagamento confirmado, tudo sob trava da linha.
+   * `null` quando já não dá para alterar. Cobranças em aberto são invalidadas na mesma transação.
+   */
+  updateIfUnsettled(
+    id: string,
+    data: UpdateBackofficeAdhesionInput
+  ): Promise<BackofficeAdhesionWithRelations | null>
   updateCheckoutData(
     id: string,
     data: UpdateBackofficeAdhesionCheckoutInput
@@ -252,6 +285,8 @@ export interface IBackofficeAdhesionRepository {
   findProfileIdByEmail(email: string): Promise<string | null>
   /** Sempre cria um lead novo (origem landing_page); nunca reaproveita o de outra pessoa pelo e-mail. */
   createSelfCheckoutLead(input: SelfCheckoutLeadContact): Promise<BackofficeAdhesionLeadRelation>
+  /** Acrescenta uma linha às notas do lead, sem apagar o que já existe (ex.: aceite dos termos). */
+  appendLeadNote(leadId: string, note: string): Promise<void>
   createPaidManagerProfile(
     data: CreateBackofficeAdhesionManagerProfileInput
   ): Promise<{ profileId: string; supabaseId: string }>

@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { CircleCheckBig, CircleX, Clipboard, X } from "lucide-react"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { CircleCheckBig, CircleX, Clipboard, Mail, X } from "lucide-react"
+import { AvatarFallback, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,7 +17,7 @@ import {
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { formatIntimezone } from "@/lib/dates"
 import { maskPhone } from "@/lib/masks"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import type { BackofficeClientTeamMember } from "../context/BackofficeClientDetailsTypes"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
@@ -63,6 +63,7 @@ interface BackofficeMemberProfileSheetProps {
   member: BackofficeClientTeamMember | null
   accountMasterId: string
   service: IBackofficeClientDetailsService
+  onOpenEmailDispatches?: (member: BackofficeClientTeamMember) => void
 }
 
 export function BackofficeMemberProfileSheet({
@@ -71,6 +72,7 @@ export function BackofficeMemberProfileSheet({
   member,
   accountMasterId,
   service,
+  onOpenEmailDispatches,
 }: BackofficeMemberProfileSheetProps) {
   const { tz } = useTimezone()
   const [grantedScopes, setGrantedScopes] = useState<string[]>([])
@@ -298,6 +300,16 @@ export function BackofficeMemberProfileSheet({
                     disabled={accessAction !== null}
                   >
                     Enviar reset de senha
+                  </Button>
+                ) : null}
+                {onOpenEmailDispatches ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onOpenEmailDispatches(member)}
+                  >
+                    <Mail className="size-4" />
+                    Ver e-mails enviados
                   </Button>
                 ) : null}
               </div>

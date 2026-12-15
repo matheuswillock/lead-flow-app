@@ -1,8 +1,10 @@
-import { describe, expect, it, mock } from "bun:test"
+import { afterAll, beforeAll, describe, expect, it, mock, setSystemTime } from "bun:test"
 
 mock.module("server-only", () => ({}))
 
-const { getPlanInfo, resolveBackofficeHasAccess } = await import("./BackofficePlatformUsersUseCase")
+const { getPlanInfo, resolveBackofficeHasAccess, resolveBackofficeAccessMode } = await import(
+  "./BackofficePlatformUsersUseCase"
+)
 
 describe("resolveBackofficeHasAccess", () => {
   it("mantém acesso para Member PRO vigente mesmo com assinatura suspensa", () => {
@@ -34,6 +36,95 @@ describe("resolveBackofficeHasAccess", () => {
       memberProBlocked: true,
       isBanned: false,
     })).toBe(false)
+  })
+})
+
+describe("resolveBackofficeAccessMode", () => {
+  // Relógio fixo depois da janela da virada de 30/11 (D30): estes testes cobrem a regra normal.
+  beforeAll(() => setSystemTime(new Date("2027-03-01T12:00:00.000Z")))
+  afterAll(() => setSystemTime())
+
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS)
+  const base = {
+    hasPermanentSubscription: false,
+    subscriptionId: null as string | null,
+    memberProActive: false,
+    isBanned: false,
+  }
+
+  it("conta ativa → full", () => {
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionId: "subscription-1",
+        subscriptionStatus: "active",
+        subscriptionNextDueDate: null,
+        profileSubscriptionNextDueDate: null,
+      })
+    ).toBe("full")
+  })
+
+  it("past_due dentro da carência (dia 2) → full, não 'Sem acesso'", () => {
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: daysAgo(2),
+        profileSubscriptionNextDueDate: null,
+      })
+    ).toBe("full")
+  })
+
+  it("past_due com carência expirada (dia 10, sem corte superior) → read_only", () => {
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: daysAgo(10),
+        profileSubscriptionNextDueDate: null,
+      })
+    ).toBe("read_only")
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: daysAgo(60),
+        profileSubscriptionNextDueDate: null,
+      })
+    ).toBe("read_only")
+  })
+
+  it("suspensa → read_only (sem carência); cancelada e banida → none (decisão de 01/12)", () => {
+    const common = {
+      ...base,
+      subscriptionNextDueDate: daysAgo(2),
+      profileSubscriptionNextDueDate: null,
+    }
+
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended" })).toBe("read_only")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "canceled" })).toBe("none")
+    expect(resolveBackofficeAccessMode({ ...common, subscriptionStatus: "suspended", isBanned: true })).toBe("none")
+  })
+
+  it("past_due sem data de vencimento não é 'sem acesso' (D30): depois da virada fica em leitura; banido/bloqueado → none", () => {
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: null,
+        profileSubscriptionNextDueDate: null,
+      })
+    ).toBe("read_only")
+    expect(
+      resolveBackofficeAccessMode({
+        ...base,
+        subscriptionStatus: "past_due",
+        subscriptionNextDueDate: daysAgo(10),
+        profileSubscriptionNextDueDate: null,
+        isBanned: true,
+      })
+    ).toBe("none")
   })
 })
 

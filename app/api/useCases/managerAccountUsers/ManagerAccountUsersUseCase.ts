@@ -19,12 +19,24 @@ import type {
   IManagerAccountUserRepository,
 } from "@/app/api/infra/data/repositories/managerAccountUser/IManagerAccountUserRepository";
 import { profileRepository } from "@/app/api/infra/data/repositories/profile/ProfileRepository";
+import { teamMemberAccessHistoryRepository } from "@/app/api/infra/data/repositories/teamMemberAccessHistory/TeamMemberAccessHistoryRepository";
+import type {
+  ITeamMemberAccessHistoryRepository,
+  RecordAccessEmailInput,
+} from "@/app/api/infra/data/repositories/teamMemberAccessHistory/ITeamMemberAccessHistoryRepository";
+import { getDispatchId } from "@/lib/email/dispatch-id";
 import type { IProfileRepository } from "@/app/api/infra/data/repositories/profile/IProfileRepository";
 import { notificationService } from "@/app/api/services/notifications/NotificationService";
 import { incrementalBillingService } from "@/app/api/services/billing/IncrementalBillingService";
+import { ProportionalChargeError } from "@/app/api/services/billing/proportionalAddonCharge";
+import type { ProportionalChargeData } from "@/app/api/services/billing/IIncrementalBillingService";
 import type { IIncrementalBillingService } from "@/app/api/services/billing/IIncrementalBillingService";
 import { subscriptionCreditService } from "@/app/api/services/billing/SubscriptionCreditService";
 import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBillingUseCase";
+import {
+  memberRemovalFollowUpService,
+  type MemberRemovalFollowUpService,
+} from "@/app/api/services/memberRemoval/MemberRemovalFollowUpService";
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter";
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor";
 import type {
@@ -56,6 +68,7 @@ function resolveDelegatedPermissions(
     canManageAccountTeams?: boolean;
     canTransferAccountLeads?: boolean;
     canViewAllTeams?: boolean;
+    canManageTeamWhatsApp?: boolean;
   },
   options: {
     canManageDelegation: boolean;
@@ -67,6 +80,7 @@ function resolveDelegatedPermissions(
       canManageAccountTeams: false,
       canTransferAccountLeads: false,
       canViewAllTeams: false,
+      canManageTeamWhatsApp: false,
     };
   }
 
@@ -77,6 +91,7 @@ function resolveDelegatedPermissions(
     canManageAccountTeams: role === "manager" && requestedPermissions.canManageAccountTeams === true,
     canTransferAccountLeads: isManagerLike && requestedPermissions.canTransferAccountLeads === true,
     canViewAllTeams: isManagerLike && requestedPermissions.canViewAllTeams === true,
+    canManageTeamWhatsApp: role === "manager" && requestedPermissions.canManageTeamWhatsApp === true,
   };
 }
 
@@ -90,8 +105,24 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
     private readonly billing: IIncrementalBillingService = incrementalBillingService,
     private readonly capacity: AccountUserBillingCapacityPort = subscriptionCreditService,
     private readonly notifications: AccountUserNotificationPort = notificationService,
-    private readonly memberProBilling: MemberProBillingPort = memberProBillingUseCase
+    private readonly memberProBilling: MemberProBillingPort = memberProBillingUseCase,
+    private readonly accessEmailHistory: Pick<ITeamMemberAccessHistoryRepository, "recordAccessEmail"> =
+      teamMemberAccessHistoryRepository,
+    private readonly memberRemovalFollowUp: Pick<MemberRemovalFollowUpService, "handle"> =
+      memberRemovalFollowUpService
   ) {}
+
+  /** Liga o convite à conta; falhar aqui não desfaz a criação, só deixa o envio fora do histórico. */
+  private async recordAccessEmail(input: Omit<RecordAccessEmailInput, "dispatchId"> & { dispatchId: string | null }) {
+    if (!input.dispatchId) return;
+    try {
+      await this.accessEmailHistory.recordAccessEmail({ ...input, dispatchId: input.dispatchId });
+    } catch (error) {
+      console.error("[ManagerAccountUsersUseCase][recordAccessEmail]", {
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  }
 
   private async getTeamName(teamId: string) {
     const team = await this.repository.findTeamNameById(teamId);
@@ -210,12 +241,24 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
       const requesterProfile = await this.repository.findProfileLabelById(args.requesterProfileId);
 
       const emailService = getEmailService();
-      await emailService.sendOperatorInviteEmail({
+      // Com profileId o envio é registrado (entregue, aberto, devolvido) e entra no histórico de
+      // acesso desta conta; quem cria vê o que aconteceu com o convite sem pedir ao suporte.
+      const inviteResult = await emailService.sendOperatorInviteEmail({
         operatorName: args.userData.name,
         operatorEmail: email,
         operatorRole: args.userData.role,
         managerName: requesterProfile?.fullName || requesterProfile?.email || "Manager",
         inviteUrl: inviteLink,
+        profileId: profile.id,
+        sourceType: "team_member_access",
+        sourceId: profile.id,
+      });
+      await this.recordAccessEmail({
+        accountId: args.masterId,
+        teamId: args.teamId,
+        profileId: profile.id,
+        dispatchId: getDispatchId(inviteResult),
+        requestedByProfileId: args.requesterProfileId,
       });
 
       try {
@@ -334,7 +377,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
 
     if (
       !isMaster &&
-      (validatedData.canCreateAccountUsers || validatedData.canManageAccountTeams || validatedData.canTransferAccountLeads || validatedData.canViewAllTeams)
+      (validatedData.canCreateAccountUsers || validatedData.canManageAccountTeams || validatedData.canTransferAccountLeads || validatedData.canViewAllTeams || validatedData.canManageTeamWhatsApp)
     ) {
       return {
         output: new Output(
@@ -373,6 +416,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
       masterId: managerId,
       fullName: validatedData.name,
       email,
+      phone: validatedData.phone,
       role: validatedData.role as UserRole,
       functions: validatedData.functions ?? [],
       hasPermanentSubscription: validatedData.hasPermanentSubscription ?? false,
@@ -484,6 +528,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
     const payload = {
       name: validatedData.name,
       email,
+      phone: validatedData.phone,
       role: validatedData.role,
       functions: validatedData.functions ?? [],
       teamId,
@@ -499,14 +544,23 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
       targetRecurringTotal: projectedBilling.targetRecurringTotal,
     };
 
+    // Antes de criar a pending action: sem data de fim do ciclo não deve sobrar registro pendente.
+    let proportionalData: ProportionalChargeData;
+    try {
+      proportionalData = await this.billing.calculateProportionalAmount(managerId, "user");
+    } catch (error) {
+      if (error instanceof ProportionalChargeError) {
+        return { output: new Output(false, [], [error.message], null), status: 422 };
+      }
+      throw error;
+    }
+    const totalCharge = proportionalData.totalCharge ?? projectedBilling.billingDelta;
+
     const pendingAction = await this.repository.createPendingAddUserAction({
       masterId: managerId,
       teamId,
       payload,
     });
-
-    const proportionalData = await this.billing.calculateProportionalAmount(managerId, "user");
-    const totalCharge = proportionalData.totalCharge ?? projectedBilling.billingDelta;
 
     await this.repository.updatePendingActionPayload(pendingAction.id, {
       ...payload,
@@ -588,6 +642,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         canManageAccountTeams: member.canManageAccountTeams,
         canTransferAccountLeads: member.canTransferAccountLeads,
         canViewAllTeams: member.canViewAllTeams,
+        canManageTeamWhatsApp: member.canManageTeamWhatsApp ?? false,
         leadsCount: member.profile._count?.leadsAsAssignee ?? 0,
         meetingsCount: member.profile._count?.leadsAsCloser ?? 0,
         createdAt: member.createdAt,
@@ -800,6 +855,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
     }
 
     await this.repository.deleteTeamMember(teamId, validatedData.profileId);
+    await this.memberRemovalFollowUp.handle({ teamId, removedProfileId: validatedData.profileId });
 
     return {
       output: new Output(true, ["Usuário removido do time com sucesso"], [], null),
@@ -838,7 +894,8 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined
       )
     ) {
       return {
@@ -858,7 +915,8 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined
       )
     ) {
       return {
@@ -888,13 +946,15 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
       validatedData.canCreateAccountUsers !== undefined ||
       validatedData.canManageAccountTeams !== undefined ||
       validatedData.canTransferAccountLeads !== undefined ||
-      validatedData.canViewAllTeams !== undefined
+      validatedData.canViewAllTeams !== undefined ||
+      validatedData.canManageTeamWhatsApp !== undefined
     ) {
       const hasDelegationFieldUpdate =
         validatedData.canCreateAccountUsers !== undefined ||
         validatedData.canManageAccountTeams !== undefined ||
         validatedData.canTransferAccountLeads !== undefined ||
-        validatedData.canViewAllTeams !== undefined;
+        validatedData.canViewAllTeams !== undefined ||
+        validatedData.canManageTeamWhatsApp !== undefined;
 
       if (validatedData.role || validatedData.functions) {
         await this.repository.updateTeamMembersByMaster({
@@ -914,10 +974,11 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
           canManageAccountTeams?: boolean;
           canTransferAccountLeads?: boolean;
           canViewAllTeams?: boolean;
+          canManageTeamWhatsApp?: boolean;
         } = {};
 
         const assignDelegation = (
-          field: "canCreateAccountUsers" | "canManageAccountTeams" | "canTransferAccountLeads" | "canViewAllTeams",
+          field: "canCreateAccountUsers" | "canManageAccountTeams" | "canTransferAccountLeads" | "canViewAllTeams" | "canManageTeamWhatsApp",
           requestedValue: boolean | undefined,
           allowed: boolean,
           currentValue: boolean
@@ -955,6 +1016,12 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
           effectiveRole === "manager" || effectiveRole === "backoffice",
           targetMember.canViewAllTeams
         );
+        assignDelegation(
+          "canManageTeamWhatsApp",
+          validatedData.canManageTeamWhatsApp,
+          effectiveRole === "manager",
+          targetMember.canManageTeamWhatsApp ?? false
+        );
 
         if (Object.keys(delegationData).length > 0) {
           await this.repository.updateTeamMembersByMaster({
@@ -982,6 +1049,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
         canManageAccountTeams: updatedMember?.canManageAccountTeams ?? false,
         canTransferAccountLeads: updatedMember?.canTransferAccountLeads ?? false,
         canViewAllTeams: updatedMember?.canViewAllTeams ?? false,
+        canManageTeamWhatsApp: updatedMember?.canManageTeamWhatsApp ?? false,
       }),
       status: 200,
     };
@@ -1033,6 +1101,8 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
     }
 
     await this.repository.deleteTeamMember(teamId, userId);
+    // Leads sem responsável + aviso aos managers + sessão encerrada (cada etapa falha sozinha).
+    await this.memberRemovalFollowUp.handle({ teamId, removedProfileId: userId });
 
     await this.memberProBilling.syncBillingAfterUsageChange(managerId, "remove_user");
 

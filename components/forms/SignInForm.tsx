@@ -2,6 +2,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SpinnerDots } from "@/components/ui/spinner-dots"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form"
 import Link from "next/link"
 import Image from "next/image"
@@ -128,7 +129,14 @@ export function SignInForm({
               className="w-full cursor-pointer text-lg font-medium max-lg:h-11"
               disabled={!form.formState.isValid || form.formState.isSubmitting || isRedirecting}
             >
-              {form.formState.isSubmitting || isRedirecting ? "Entrando..." : "Entrar"}
+              {form.formState.isSubmitting || isRedirecting ? (
+                <>
+                  Entrando
+                  <SpinnerDots className="mt-2" />
+                </>
+              ) : (
+                "Entrar"
+              )}
             </Button>
           </div>
           <div className="flex items-center gap-4">

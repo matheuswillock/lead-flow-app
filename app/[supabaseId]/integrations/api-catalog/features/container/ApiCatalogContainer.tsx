@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Copy, KeyRound, RefreshCcw } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowLeft, KeyRound, RefreshCcw } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { toast } from "@/components/smoothui/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { formatIntimezone } from "@/lib/dates";
 import { useApiCatalogContext } from "../context/ApiCatalogContext";
 import { AvailabilityGuide } from "../components/AvailabilityGuide";
 import { AvailabilityUsage } from "../components/AvailabilityUsage";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 const AVAILABILITY_PATH = "/api/studio/v1/availability";
 
@@ -31,6 +33,7 @@ async function copy(value: string, label: string) {
     toast.success(`${label} copiado`);
   } catch {
     toast.error(`Não foi possível copiar ${label.toLowerCase()}`);
+    throw new Error("copy-failed");
   }
 }
 
@@ -101,10 +104,7 @@ export function ApiCatalogContainer() {
             </div>
             <div className="flex gap-2">
               <Input id="availability-token" readOnly value={revealedToken} className="font-mono text-sm" />
-              <Button type="button" variant="outline" className="max-lg:h-11" onClick={() => void copy(revealedToken, "Token")}>
-                <Copy data-icon="inline-start" />
-                Copiar
-              </Button>
+              <ButtonCopy label="Copiar token" onCopy={() => copy(revealedToken, "Token")} />
             </div>
             <Label htmlFor="availability-example">Exemplo de chamada</Label>
             <pre
@@ -114,16 +114,14 @@ export function ApiCatalogContainer() {
               {buildExample(origin, revealedToken)}
             </pre>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="max-lg:h-11"
-                onClick={() => void copy(buildExample(origin, revealedToken), "Exemplo")}
-              >
-                <Copy data-icon="inline-start" />
-                Copiar exemplo
-              </Button>
+              <span className="inline-flex items-center gap-0.5 text-sm text-muted-foreground">
+                Exemplo
+                <ButtonCopy
+                  size="compact"
+                  label="Copiar exemplo"
+                  onCopy={() => copy(buildExample(origin, revealedToken), "Exemplo")}
+                />
+              </span>
               <Button type="button" size="sm" className="max-lg:h-11" onClick={dismissToken}>
                 Já copiei o token
               </Button>
@@ -151,25 +149,31 @@ export function ApiCatalogContainer() {
         {!loading && !error ? (
           <div className="flex flex-wrap gap-2">
             {!activation ? (
-              <Button type="button" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
-                <KeyRound data-icon="inline-start" />
-                {pending ? "Gerando..." : "Ativar e gerar token"}
-              </Button>
+              <ReadOnlyActionGuard>
+                <Button type="button" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
+                  <KeyRound data-icon="inline-start" />
+                  {pending ? "Gerando..." : "Ativar e gerar token"}
+                </Button>
+              </ReadOnlyActionGuard>
             ) : (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="max-lg:h-11"
-                  disabled={pending}
-                  onClick={() => void toggleStatus()}
-                >
-                  {isActive ? "Desativar" : "Reativar"}
-                </Button>
-                <Button type="button" variant="outline" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
-                  <RefreshCcw data-icon="inline-start" />
-                  Gerar novo token
-                </Button>
+                <ReadOnlyActionGuard>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="max-lg:h-11"
+                    disabled={pending}
+                    onClick={() => void toggleStatus()}
+                  >
+                    {isActive ? "Desativar" : "Reativar"}
+                  </Button>
+                </ReadOnlyActionGuard>
+                <ReadOnlyActionGuard>
+                  <Button type="button" variant="outline" className="max-lg:h-11" disabled={pending} onClick={() => void activate()}>
+                    <RefreshCcw data-icon="inline-start" />
+                    Gerar novo token
+                  </Button>
+                </ReadOnlyActionGuard>
               </>
             )}
           </div>

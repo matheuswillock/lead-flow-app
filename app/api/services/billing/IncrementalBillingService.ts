@@ -1,9 +1,13 @@
 import { billingRepository } from "@/app/api/infra/data/repositories/billing/BillingRepository";
+import { pendingActionRepository } from "@/app/api/infra/data/repositories/pendingAction/PendingActionRepository";
 import { BILLING_PRICES, type BillingSummary } from "@/app/api/shared/billing/billingConfig";
 import { asaasApi, asaasFetch, createAsaasClient, type AsaasAccountId } from "@/lib/asaas";
 import { asaasCustomerGateway } from "@/app/api/infra/gateways/asaasCustomer/AsaasCustomerGateway";
 import { addMonthsInTz, formatIntimezone, DEFAULT_TZ } from "@/lib/dates";
 import { buildBillingSummary } from "./TeamBillingService";
+import { createRoutedProviderCharge } from "@/lib/payment-provider/routed-charge";
+import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types";
+import { calculateProportionalAddonCharge, resolveAddonMaxInstallments } from "./proportionalAddonCharge";
 import type {
   BillingOwnerProfile,
   CreateIncrementalChargeInput,
@@ -241,123 +245,66 @@ export class IncrementalBillingService implements IIncrementalBillingService {
   }
 
   async createIncrementalCharge(input: CreateIncrementalChargeInput): Promise<IncrementalChargeResult> {
-    const customerId = await this.ensureCustomer(input.master, input.customerOverride);
-
-    let billingType: IncrementalBillingType = "UNDEFINED";
-    let creditCardToken: string | undefined;
-    const hasCreditCardForm = input.billingType === "CREDIT_CARD" && Boolean(input.creditCard);
-
-    if (input.billingType === "PIX") {
-      billingType = "PIX";
-    } else if (input.billingType === "CREDIT_CARD") {
-      billingType = "CREDIT_CARD";
-      if (!hasCreditCardForm && input.master.asaasSubscriptionId) {
-        const subscription = await this.getCurrentSubscription(input.master);
-        if (subscription.billingType === "CREDIT_CARD") {
-          assertCreditCardTokenTransferable(input.master.asaasSubscriptionAccount);
-          creditCardToken = subscription.creditCard?.creditCardToken;
-        }
-      }
-    } else if (input.master.asaasSubscriptionId) {
-      const subscription = await this.getCurrentSubscription(input.master);
-      billingType = normalizeBillingType(subscription.billingType);
-      if (billingType === "CREDIT_CARD") {
-        assertCreditCardTokenTransferable(input.master.asaasSubscriptionAccount);
-        creditCardToken = subscription.creditCard?.creditCardToken;
-        if (!creditCardToken) {
-          throw new Error(
-            "A assinatura em cartão não possui tokenização ativa para cobrança incremental imediata."
-          );
-        }
-      }
+    if (!input.billingType) {
+      throw new Error("billingType é obrigatório; use PIX ou CREDIT_CARD");
     }
 
+    const billingType: IncrementalBillingType = input.billingType;
+    if (billingType === "CREDIT_CARD" && !input.cardToken) {
+      throw new Error("Token do cartão ausente: o checkout precisa tokenizar o cartão antes de cobrar");
+    }
     const ownerTz = input.master.timezone ?? DEFAULT_TZ;
     const dueDate = formatIntimezone(new Date(), "yyyy-MM-dd", ownerTz);
     const externalReference = `pending-action-${input.pendingActionId}`;
-    const paymentPayload: Record<string, unknown> = {
-      customer: customerId,
+    const amountInCents = Math.round(input.amount * 100);
+
+    const { selected, session, attempt: updated, outcome } = await createRoutedProviderCharge({
+      ownerType: PAYMENT_PROVIDER_OWNER_TYPES.PENDING_ACTION_ADDON,
+      ownerId: input.pendingActionId,
+      tenantId: input.master.id,
+      idempotencyKey: `add-on-charge-${input.pendingActionId}-${billingType}`,
+      routeVersion: "ADD-ON-CHARGE-PHASE-1",
       billingType,
-      value: roundCurrency(input.amount),
-      dueDate,
-      description: input.description,
+      amountInCents,
       externalReference,
-    };
-
-    if (billingType === "CREDIT_CARD") {
-      if (hasCreditCardForm && input.creditCard) {
-        const holder = input.customerOverride ?? {
-          fullName: input.master.fullName ?? "",
-          email: input.master.email,
-          cpfCnpj: input.master.cpfCnpj ?? "",
-          phone: input.master.phone ?? "",
-          postalCode: input.master.postalCode ?? "",
-          addressNumber: input.master.addressNumber ?? "",
-          complement: input.master.complement ?? undefined,
-        };
-        paymentPayload.creditCard = {
-          holderName: input.creditCard.holderName,
-          number: input.creditCard.number,
-          expiryMonth: input.creditCard.expiryMonth,
-          expiryYear: input.creditCard.expiryYear,
-          ccv: input.creditCard.ccv,
-        };
-        paymentPayload.creditCardHolderInfo = {
-          name: holder.fullName,
-          email: holder.email,
-          cpfCnpj: holder.cpfCnpj,
-          postalCode: holder.postalCode,
-          addressNumber: holder.addressNumber,
-          addressComplement: holder.complement,
-          phone: holder.phone,
-          mobilePhone: holder.phone,
-        };
-        if (input.remoteIp) {
-          paymentPayload.remoteIp = input.remoteIp;
-        }
-        if ((input.installments ?? 1) > 1) {
-          paymentPayload.installmentCount = input.installments;
-          paymentPayload.installmentValue = roundCurrency(
-            input.amount / Math.max(input.installments ?? 1, 1)
-          );
-        }
-      } else if (creditCardToken) {
-        paymentPayload.creditCardToken = creditCardToken;
-      }
-    }
-
-    // O pagamento pertence ao customer resolvido em ensureCustomer — precisa
-    // ir para a mesma conta onde esse customer vive (DA2), nunca para o
-    // transporte global primary-only.
-    const chargeAccount = input.master.asaasCustomerAccount;
-    const chargeClient = createAsaasClient(chargeAccount);
-    const payment = await chargeClient.request(chargeClient.endpoints.payments, {
-      method: "POST",
-      body: JSON.stringify(paymentPayload),
+      customer: {
+        name: input.customerOverride?.fullName || input.master.fullName || input.master.email,
+        email: input.customerOverride?.email || input.master.email,
+        taxId: input.customerOverride?.cpfCnpj || input.master.cpfCnpj || "",
+        cellphone: input.customerOverride?.phone || input.master.phone || "",
+      },
+      metadata: { pendingActionId: input.pendingActionId },
+      cardToken: input.cardToken,
+      installments: input.installments,
     });
 
+    // Registrar provider + attempt no PendingAction
+    await pendingActionRepository.attachProviderAttempt({
+      id: input.pendingActionId,
+      provider: selected.provider,
+      providerEnvironment: selected.environment,
+      providerSessionId: session.id,
+      providerAttemptId: updated.id,
+      providerExternalId: updated.externalId || "",
+    });
+
+    // Resultado espelhando AbacatePay (sem Asaas)
     const result: IncrementalChargeResult = {
-      paymentId: payment.id,
-      paymentStatus: payment.status || "PENDING",
+      paymentId: `provider-${updated.externalId}`,
+      paymentStatus: outcome.status,
       billingType,
       amount: roundCurrency(input.amount),
       dueDate,
       externalReference,
     };
 
-    if (billingType === "PIX") {
-      result.pix = await getPixQrCode(payment.id, chargeAccount);
-      result.invoiceUrl = payment.invoiceUrl || null;
-    }
-
-    if (billingType === "BOLETO") {
-      const boleto = await getBoletoIdentificationField(payment.id, chargeAccount);
-      result.boleto = {
-        bankSlipUrl: payment.bankSlipUrl || payment.invoiceUrl || null,
-        identificationField: boleto.identificationField,
-        barCode: boleto.barCode,
-        dueDate: payment.dueDate || null,
+    if (billingType === "PIX" && "pix" in outcome && outcome.pix) {
+      result.pix = {
+        encodedImage: outcome.pix.brCodeBase64,
+        payload: outcome.pix.brCode,
+        expirationDate: outcome.pix.expiresAt,
       };
+      result.invoiceUrl = updated.externalId ? `https://pay.abacate.app/invoice/${updated.externalId}` : null;
     }
 
     return result;
@@ -644,24 +591,16 @@ export class IncrementalBillingService implements IIncrementalBillingService {
     });
     const billingDelta = projection.billingDelta;
 
+    // Lança ProportionalChargeError quando o master não tem data de fim do ciclo.
     const endDate = await billingRepository.getSubscriptionEndDate(masterId);
-    const now = new Date();
-
-    let remainingMonths = 1;
-    if (endDate && !Number.isNaN(endDate.getTime())) {
-      const monthsRemaining = Math.round(
-        (endDate.getFullYear() - now.getFullYear()) * 12 + (endDate.getMonth() - now.getMonth())
-      );
-      remainingMonths = Math.max(1, monthsRemaining);
-    }
-
-    const totalCharge = roundCurrency(billingDelta * remainingMonths);
+    const { remainingMonths, totalCharge } = calculateProportionalAddonCharge({ billingDelta, endDate });
+    const cycle = await billingRepository.getSubscriptionCycle(masterId);
 
     return {
       billingDelta,
       remainingMonths,
       totalCharge,
-      maxInstallments: remainingMonths,
+      maxInstallments: resolveAddonMaxInstallments({ cycle, remainingMonths }),
     };
   }
 }

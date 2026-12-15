@@ -5,7 +5,7 @@ import Link from "next/link"
 import { Menu } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DemoRequestDialogButton } from "./DemoRequestDialog"
+import { LandingSignInLink } from "./LandingSignInLink"
 
 const navLinks = [
   { label: "Plataforma", href: "/#crm" },
@@ -45,12 +45,17 @@ export function MobileNavMenu() {
                 {link.label}
               </Link>
             ))}
-            <DemoRequestDialogButton
+            <Link
+              href="/checkout"
               onClick={() => setOpen(false)}
-              className="landing-secondary-cta min-h-11 rounded-2xl px-4 py-3 text-left text-base font-medium transition-colors hover:bg-muted"
+              className="landing-primary-cta mt-2 inline-flex min-h-11 items-center rounded-2xl px-4 py-3 text-base font-semibold"
             >
-              Demonstração
-            </DemoRequestDialogButton>
+              Contratar online
+            </Link>
+            <LandingSignInLink
+              onClick={() => setOpen(false)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-3 text-base font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            />
           </nav>
         </SheetContent>
       </Sheet>

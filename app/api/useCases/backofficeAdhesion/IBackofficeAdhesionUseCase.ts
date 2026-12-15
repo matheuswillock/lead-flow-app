@@ -1,10 +1,10 @@
 import type { BackofficeAdhesionStatus } from "@prisma/client"
 import type { Output } from "@/lib/output"
 import type {
-  BackofficeAdhesionCheckoutInput,
+  BackofficeAdhesionCardCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionPaymentWebhookInput,
-  BackofficeAdhesionPixCheckoutInput,
+  BackofficeAdhesionPixCheckoutRequest,
   BackofficeAdhesionUpdateInput,
 } from "@/app/api/services/backofficeAdhesion/IBackofficeAdhesionService"
 import type { AsaasAccountId } from "@/lib/asaas"
@@ -25,12 +25,12 @@ export interface IBackofficeAdhesionUseCase {
   getPendingInvoiceUrls(id: string): Promise<Output>
   getPublicUrl(id: string): Promise<Output>
   getPublicDetails(token: string): Promise<Output>
-  createCheckout(token: string, input: BackofficeAdhesionCheckoutInput): Promise<Output>
   createPixCheckout(
     token: string,
-    input: BackofficeAdhesionPixCheckoutInput,
+    input: BackofficeAdhesionPixCheckoutRequest,
     idempotencyKey: string
   ): Promise<Output>
+  createCardCheckout(token: string, input: BackofficeAdhesionCardCheckoutInput, idempotencyKey: string): Promise<Output>
   getPaymentStatus(token: string, options?: { sync?: boolean }): Promise<Output>
   processPaymentWebhook(
     event: string,

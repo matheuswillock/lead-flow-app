@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Plus, RefreshCcw, Search } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { WebhookStatusBadge } from "./WebhookStatusBadge";
 import { WebhookListPlayPauseButton } from "./WebhookListPlayPauseButton";
 import { WebhooksTablePagination } from "./WebhooksTablePagination";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 
 type Props = {
   supabaseId: string;
@@ -129,20 +130,22 @@ export function WebhooksListContainer({ supabaseId, direction }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
           <Button variant="ghost" size="sm" asChild className="w-fit px-0">
-            <Link href={`/${supabaseId}/integrations`}>
+            <Link href={`/${supabaseId}/integrations/webhooks`}>
               <ArrowLeft data-icon="inline-start" />
-              Integrações
+              Webhooks
             </Link>
           </Button>
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
-        <Button asChild>
-          <Link href={`${basePath}/new`}>
-            <Plus data-icon="inline-start" />
-            Criar webhook
-          </Link>
-        </Button>
+        <ReadOnlyActionGuard>
+          <Button asChild>
+            <Link href={`${basePath}/new`}>
+              <Plus data-icon="inline-start" />
+              Criar webhook
+            </Link>
+          </Button>
+        </ReadOnlyActionGuard>
       </div>
 
       <div className="relative max-w-md">
@@ -227,11 +230,13 @@ export function WebhooksListContainer({ supabaseId, direction }: Props) {
                       : "—"}
                   </TableCell>
                   <TableCell className="text-center">
-                    <WebhookListPlayPauseButton
-                      status={item.status}
-                      disabled={togglingId === item.id}
-                      onToggle={() => void handleToggleStatus(item)}
-                    />
+                    <ReadOnlyActionGuard>
+                      <WebhookListPlayPauseButton
+                        status={item.status}
+                        disabled={togglingId === item.id}
+                        onToggle={() => void handleToggleStatus(item)}
+                      />
+                    </ReadOnlyActionGuard>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button variant="outline" size="sm" asChild>

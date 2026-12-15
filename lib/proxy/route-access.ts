@@ -13,16 +13,15 @@ export const PUBLIC_PAGE_ROUTES = [
   "/privacy-policy",
   "/cookies",
   "/recursos",
-  "/prime",
   "/checkout-return",
   "/lead-form",
   "/backoffice-lead-form",
   "/agendamento",
   "/backoffice-agendamento",
-  "/addon-checkout",
   "/checkout",
   "/sentry-example-page",
   "/documentos",
+  "/llm",
 ] as const
 
 /** Prefixos públicos (match por startsWith). */
@@ -34,28 +33,34 @@ const PUBLIC_PAGE_ROUTE_PREFIXES = [
   "/conversation/",
   "/agendamento/",
   "/backoffice-agendamento/",
-  "/addon-checkout/",
-  "/oferta/",
+  "/proposta/",
   "/adesao/",
+  "/cotacao/",
   "/documentos/",
 ] as const
 
 export const TENANT_ROUTE_PREFIXES = [
   "/dashboard",
   "/crm",
+  "/discador",
   "/lead-transfers",
   "/associados",
   "/calendar",
   "/performance",
   "/pme-simulador",
   "/carteira",
+  "/comissoes",
   "/teams",
   "/manager-users",
+  "/integrations/webhooks",
+  "/integrations/api-catalog",
+  "/integrations/mcp",
+  "/integrations/pixel",
+  "/integrations/lead-form",
   "/integrations",
   "/forms",
   "/landing-pages",
   "/whatsapp/configuracoes",
-  "/whatsapp/auto-respostas",
   "/whatsapp",
   "/radar",
   "/email/templates",
@@ -73,7 +78,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/subscription",
 ] as const
 
-export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations"] as const
+export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes"] as const
 
 export const AUTH_REDIRECT_ROUTES = ["/sign-in"] as const
 
@@ -106,10 +111,24 @@ export function isPublicPageRoute(pathname: string): boolean {
 }
 
 /** Páginas fora do app tenant que só abrem com sessão; sem ela vão ao login e voltam. */
-const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos"] as const
+const SESSION_REQUIRED_PAGE_ROUTES = ["/adquirir/creditos", "/oauth/mcp/consent"] as const
+
+/** Checkouts fora do shell da conta: o usuário precisa estar logado para pagar e voltar ao app. */
+const SESSION_REQUIRED_PAGE_PREFIXES = ["/pagamento/", "/addon-checkout/"] as const
 
 export function requiresSessionPage(pathname: string): boolean {
-  return (SESSION_REQUIRED_PAGE_ROUTES as readonly string[]).includes(pathname)
+  if ((SESSION_REQUIRED_PAGE_ROUTES as readonly string[]).includes(pathname)) return true
+  return SESSION_REQUIRED_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
+/**
+ * Rota antiga da regularização, dentro do shell da conta. Redireciona para `/pagamento/{id}`,
+ * a página própria do checkout. Retorna null quando o caminho não é a rota antiga.
+ */
+export function resolveLegacyBillingGracePaymentPath(pathname: string): string | null {
+  const match = /^\/([^/]+)\/billing-grace-payment\/?$/.exec(pathname)
+  if (!match || !UUID_RE.test(match[1])) return null
+  return `/pagamento/${match[1]}`
 }
 
 export function isLegacyTenantRoute(pathname: string): boolean {

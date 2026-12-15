@@ -3,8 +3,9 @@
 import { Settings2, UserPlus, X, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { AvatarFallback, Avatar } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
+import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import type { BetaFeatureItem, BetaGrantItem } from "../context/BackofficeBetaTypes"
 import { useBackofficeBeta } from "../context/BackofficeBetaContext"
 import { betaBillingLabel, scopeLabel } from "../utils/betaScopeLabel"
@@ -28,20 +29,22 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
   const { openAddDialog, openEditScopeDialog, removeBetaUser, isRemoving } = useBackofficeBeta()
 
   const activeGrants = feature.grants.filter((g) => g.isActive)
+  const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
 
   return (
     <div className="rounded-lg border bg-card flex flex-col">
+      {confirmDeleteDialog}
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-sm">{feature.name}</span>
-            <Badge variant="outline" className="text-orange-500 border-orange-500/40 text-[10px]">
+            <Badge variant="outline" className="text-orange-500 border-orange-500/40">
               Beta
             </Badge>
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary">
               {betaBillingLabel(feature.chargeDuringBeta)}
             </Badge>
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary">
               {activeGrants.length}
             </Badge>
           </div>
@@ -78,7 +81,7 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
             >
               <div className="flex items-center gap-2 min-w-0">
                 <Avatar className="size-7 shrink-0">
-                  <AvatarFallback className="text-[10px]">
+                  <AvatarFallback className="text-[11px]">
                     {initials(grant.profile.fullName)}
                   </AvatarFallback>
                 </Avatar>
@@ -89,7 +92,7 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
                   <p className="truncate text-xs text-muted-foreground">
                     {grant.profile.email ?? "—"}
                   </p>
-                  <Badge variant="outline" className="mt-1 text-[10px] font-normal">
+                  <Badge variant="outline" className="mt-1 font-normal">
                     {scopeLabel(grant)}
                   </Badge>
                 </div>
@@ -110,7 +113,14 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
                   size="icon"
                   className="size-7 text-muted-foreground hover:text-destructive"
                   disabled={removing}
-                  onClick={() => removeBetaUser(feature.id, grant.profileId)}
+                  onClick={() =>
+                    confirmDelete({
+                      title: `Remover ${grant.profile.fullName ?? grant.profile.email ?? "este master"} do beta?`,
+                      description: `A conta perde o acesso a ${feature.name}.`,
+                      confirmLabel: "Remover",
+                      onConfirm: () => removeBetaUser(feature.id, grant.profileId),
+                    })
+                  }
                   aria-label={`Remover ${grant.profile.fullName ?? grant.profileId} do grupo beta`}
                 >
                   {removing ? (

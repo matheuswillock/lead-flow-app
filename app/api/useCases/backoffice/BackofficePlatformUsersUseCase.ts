@@ -1,4 +1,6 @@
 import type { SubscriptionPlan } from "@prisma/client"
+import { resolveBillingGraceUntil } from "@/app/api/shared/billing/billingGraceWindow"
+import { resolveEffectiveNextDueDate } from "@/lib/billing/delinquency-tier"
 import { createSupabaseAdmin as createGuardedSupabaseAdmin } from "@/lib/supabase/server"
 import { Output } from "@/lib/output"
 import { createAsaasClient, type AsaasAccountId } from "@/lib/asaas"
@@ -8,8 +10,16 @@ import { getAppUrl, getFullUrl } from "@/lib/utils/app-url"
 import { buildSetPasswordEmailAuthLink } from "@/lib/supabase/email-auth-link"
 import type {
   BackofficeAuditActor,
+  BackofficeExternalPaymentInput,
   IBackofficePlatformUsersUseCase,
 } from "./IBackofficePlatformUsersUseCase"
+import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository"
+import { resolvePaymentQueryProvider } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
+import {
+  pendingActionUseCase,
+  type ExternalPaymentMetadata,
+} from "@/app/api/useCases/pendingActions/PendingActionUseCase"
+import { executeMarkMasterUserInvoicePaidExternally } from "./markInvoicePaidExternally"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
 import {
@@ -29,9 +39,12 @@ import { BackofficePlatformUsersRepository } from "../../infra/data/repositories
 import { incrementalBillingService } from "../../services/billing/IncrementalBillingService"
 import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBillingUseCase"
 import type { BillingOwnerProfile } from "../../services/billing/IIncrementalBillingService"
+import { ProportionalChargeError } from "@/app/api/services/billing/proportionalAddonCharge"
 import { backofficeIncrementalBillingCoordinator } from "./BackofficeIncrementalBillingCoordinator"
 import { backofficeBannedUsersRepository } from "../../infra/data/repositories/backoffice/BannedUsersRepository/BackofficeBannedUsersRepository"
 import { pendingActionRepository } from "@/app/api/infra/data/repositories/pendingAction/PendingActionRepository"
+import { billingGracePaymentRepository } from "@/app/api/infra/data/repositories/billingGracePayment/BillingGracePaymentRepository"
+import { buildMasterAcceptances } from "./masterAcceptances"
 import { BackofficeAdhesionRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/BackofficeAdhesionRepository"
 import type { BackofficeAdhesionInvoiceSource } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/IBackofficeAdhesionRepository"
 import {
@@ -45,6 +58,18 @@ import {
   classifyPendingActionInvoice,
   parsePendingActionInvoiceId,
 } from "@/app/api/shared/billing/invoiceClassification"
+import {
+  buildExternalPaymentRows,
+  parseExternalPaymentInvoiceId,
+  resolveExternalPaymentOrigin,
+  type ExternalPaymentInvoiceRow,
+  type ExternalPaymentOrigin,
+} from "@/app/api/shared/billing/externalPaymentInvoice"
+import { platformCheckoutUseCase } from "@/app/api/useCases/platformCheckout/PlatformCheckoutUseCase"
+import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
+import { invoiceExternalPaymentRepository } from "@/app/api/infra/data/repositories/invoiceExternalPayment/InvoiceExternalPaymentRepository"
+import { backofficeSubscriptionChangeOrderRepository } from "@/app/api/infra/data/repositories/backoffice/SubscriptionChangeOrderRepository/BackofficeSubscriptionChangeOrderRepository"
+import { backofficeSubscriptionChangeOrderUseCase } from "./BackofficeSubscriptionChangeOrderUseCase"
 
 function buildMasterNotificationEmail(params: {
   masterName: string
@@ -179,7 +204,7 @@ type UnifiedInvoiceRow = {
   invoiceIdDisplay: string
   invoiceName: string
   invoiceKind: "subscription" | "addon_user" | "addon_team" | "other"
-  source: "asaas" | "pending_action" | "adhesion_external"
+  source: "asaas" | "pending_action" | "adhesion_external" | "external_payment"
   status: string
   statusGroup: "paid" | "overdue" | "upcoming" | "other"
   value: number
@@ -196,6 +221,8 @@ type UnifiedInvoiceRow = {
   sortDate: number
   /** Conta de origem (E3/C19) — só preenchido para `source: "asaas"`. */
   account: AsaasAccountId | null
+  /** Registro local que recebe a baixa externa; `null` quando a fatura não tem onde gravá-la. */
+  externalPaymentOrigin: ExternalPaymentOrigin | null
 }
 
 function readPayloadCharge(payload: Record<string, unknown>): number {
@@ -205,9 +232,24 @@ function readPayloadCharge(payload: Record<string, unknown>): number {
   return Number.isFinite(billingDelta) && billingDelta > 0 ? billingDelta : 0
 }
 
+function readExternalPaymentFromPayload(
+  payload: Record<string, unknown>
+): ExternalPaymentMetadata | null {
+  const raw = payload.externalPayment
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  const reference = typeof record.reference === "string" ? record.reference.trim() : ""
+  const paidAt = typeof record.paidAt === "string" ? record.paidAt.trim() : ""
+  const operatorId = typeof record.operatorId === "string" ? record.operatorId.trim() : ""
+  const proofUrl = typeof record.proofUrl === "string" && record.proofUrl.trim() ? record.proofUrl.trim() : null
+  if (!reference || !paidAt) return null
+  return { reference, proofUrl, operatorId, paidAt }
+}
+
 function mapPendingActionStatus(action: {
   status: string
   paymentId: string | null
+  provider?: string | null
   payload: Record<string, unknown>
 }): { status: string; statusGroup: "paid" | "overdue" | "upcoming" | "other" } {
   if (action.status === "pending") {
@@ -220,7 +262,10 @@ function mapPendingActionStatus(action: {
     if (action.payload.paymentStatus === "WAIVED") {
       return { status: "WAIVED", statusGroup: "other" }
     }
-    if (action.paymentId) {
+    if (action.payload.paymentStatus === "EXTERNAL" || readExternalPaymentFromPayload(action.payload)) {
+      return { status: "EXTERNAL", statusGroup: "paid" }
+    }
+    if (action.paymentId || action.provider) {
       return { status: "CONFIRMED", statusGroup: "paid" }
     }
     return { status: "APPLIED", statusGroup: "other" }
@@ -293,12 +338,13 @@ const UPCOMING_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS"])
 const OVERDUE_STATUSES = new Set(["OVERDUE"])
 const CANCELABLE_ASAAS_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS", "OVERDUE"])
 
-async function cancelOpenAsaasPayment(
+export async function cancelOpenAsaasPayment(
   paymentId: string,
-  account: AsaasAccountId = "primary"
+  account: AsaasAccountId = "primary",
+  clientFactory: (account: AsaasAccountId) => AsaasClientLike = (acc) => createAsaasClient(acc)
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const client = createAsaasClient(account)
+    const client = clientFactory(account)
     const payment = (await client.request(`${client.endpoints.payments}/${paymentId}`, {
       method: "GET",
     })) as AsaasPaymentItem
@@ -477,7 +523,7 @@ export function guardLegacyInvoiceWrite(
   )
 }
 
-function isLegacyInvoiceWritesEnabled(): boolean {
+export function isLegacyInvoiceWritesEnabled(): boolean {
   return process.env.BACKOFFICE_LEGACY_INVOICE_WRITES_ENABLED === "true"
 }
 
@@ -721,6 +767,38 @@ export function resolveBackofficeHasAccess(input: {
     (!!input.subscriptionId && input.subscriptionStatus === "active")
 }
 
+/**
+ * Tri-estado do badge do backoffice ("Acesso total"/"Acesso (leitura)"/"Sem acesso"),
+ * considerando a mesma janela de carência (vencimento + BILLING_GRACE_DAYS) que
+ * AccountAccessDecisionService/FeatureAccessService já usam — sem isso, o badge
+ * mostra "Sem acesso" para contas que já têm acesso liberado (full ou read_only).
+ */
+export function resolveBackofficeAccessMode(input: {
+  hasPermanentSubscription: boolean
+  subscriptionId: string | null
+  subscriptionStatus: string | null
+  subscriptionNextDueDate: Date | null
+  profileSubscriptionNextDueDate: Date | null
+  memberProActive: boolean
+  memberProBlocked?: boolean
+  isBanned: boolean
+}): "full" | "read_only" | "none" {
+  if (resolveBackofficeHasAccess(input)) return "full"
+  if (input.isBanned || input.memberProBlocked) return "none"
+  // Suspensa vai direto para leitura, sem carência (decisão do dono, 2026-12-01); cancelada segue sem acesso.
+  if (input.subscriptionStatus === "suspended") return "read_only"
+
+  const graceUntil = resolveBillingGraceUntil({
+    subscriptionStatus: input.subscriptionStatus,
+    subscriptionNextDueDate: resolveEffectiveNextDueDate(
+      input.profileSubscriptionNextDueDate,
+      input.subscriptionNextDueDate
+    ),
+  })
+  if (!graceUntil) return "none"
+  return graceUntil.getTime() > Date.now() ? "full" : "read_only"
+}
+
 export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersUseCase {
   constructor(
     private readonly platformUsersRepository: IBackofficePlatformUsersRepository,
@@ -836,14 +914,17 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         }
 
       const activeBan = await backofficeBannedUsersRepository.findActiveByProfileId(masterProfileId)
-      const hasAccess = resolveBackofficeHasAccess({
+      const accessMode = resolveBackofficeAccessMode({
         hasPermanentSubscription: master.hasPermanentSubscription,
         subscriptionId: master.subscriptionId,
         subscriptionStatus: master.subscriptionStatus,
+        subscriptionNextDueDate: master.subscriptionNextDueDate,
+        profileSubscriptionNextDueDate: master.profileSubscriptionNextDueDate,
         memberProActive: master.userType.isActive,
         memberProBlocked: master.userType.slug === "member_pro" && !master.userType.isActive,
         isBanned: Boolean(activeBan),
       })
+      const hasAccess = accessMode !== "none"
 
       return new Output(true, [], [], {
         id: master.id,
@@ -865,6 +946,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         plan,
         subscription: {
           hasAccess,
+          accessMode,
           status: master.subscriptionStatus,
         },
         accessStatus: masterAccess.accessStatus,
@@ -872,6 +954,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         lastSignInAt: masterAccess.lastSignInAt,
         userType: master.userType,
         hasUnlimitedUsers: master.hasUnlimitedUsers || master.hasPermanentSubscription,
+        hasMonthlyPixOffer: master.hasMonthlyPixOffer,
         multiskillEnabled: master.multiskillEnabled,
         isBanned: Boolean(activeBan),
         allTeams: master.allTeams,
@@ -937,6 +1020,30 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
+  /**
+   * Compras e ordens de alteração regularizadas por baixa externa: a cobrança do Asaas foi cancelada,
+   * então a fatura passa a vir do registro local (senão sumiria da aba Faturas).
+   */
+  private async listExternalPaymentRows(
+    masterProfileId: string
+  ): Promise<Array<ExternalPaymentInvoiceRow & { account: null; externalPaymentOrigin: null }>> {
+    try {
+      const [purchases, orderEvents, asaasCharges] = await Promise.all([
+        platformPurchaseRepository.listPaidByProfileId(masterProfileId),
+        backofficeSubscriptionChangeOrderRepository.listExternallyPaidByMaster(masterProfileId),
+        invoiceExternalPaymentRepository.listByProfileId(masterProfileId),
+      ])
+      return buildExternalPaymentRows({ purchases, orderEvents, asaasCharges }).map((row) => ({
+        ...row,
+        account: null,
+        externalPaymentOrigin: null,
+      }))
+    } catch (error) {
+      console.error("[BackofficePlatformUsersUseCase][listExternalPaymentRows]", error)
+      return []
+    }
+  }
+
   async getMasterUserInvoices(
     masterProfileId: string,
     options: {
@@ -982,6 +1089,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           description: payment.description,
         })
         const status = payment.status ?? "PENDING"
+        const linkedPendingId = parsePendingActionInvoiceId(payment.externalReference ?? "")
         return {
           id: payment.id,
           invoiceIdDisplay: payment.invoiceNumber ? `#${payment.invoiceNumber}` : payment.id,
@@ -1000,9 +1108,15 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           bankSlipUrl: payment.bankSlipUrl ?? null,
           invoiceNumber: payment.invoiceNumber ?? null,
           checkoutUrl: null,
-          pendingActionId: null,
+          pendingActionId: linkedPendingId,
           sortDate: getSortableInvoiceDate(payment),
           account: payment.account ?? null,
+          externalPaymentOrigin:
+            resolveExternalPaymentOrigin({
+              externalReference: payment.externalReference,
+              paymentId: payment.id,
+              adhesions,
+            })?.origin ?? null,
         }
       })
 
@@ -1020,15 +1134,20 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         if (action.paymentId && coveredPaymentIds.has(action.paymentId)) continue
 
         const classification = classifyPendingActionInvoice(action.actionType)
+        const externalPayment = readExternalPaymentFromPayload(payload)
         const mappedStatus = mapPendingActionStatus({
           status: action.status,
           paymentId: action.paymentId,
+          provider: action.provider,
           payload,
         })
         const createdIso = action.createdAt.toISOString()
         const createdDate = createdIso.slice(0, 10)
-        const billingType =
-          typeof payload.billingType === "string" ? payload.billingType : "UNDEFINED"
+        const billingType = externalPayment
+          ? "EXTERNAL"
+          : typeof payload.billingType === "string"
+            ? payload.billingType
+            : "UNDEFINED"
 
         pendingRows.push({
           id: buildPendingActionInvoiceId(action.id),
@@ -1041,7 +1160,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           value: charge,
           dateCreated: createdDate,
           dueDate: createdDate,
-          paymentDate: null,
+          paymentDate: externalPayment?.paidAt ?? null,
           description: buildPendingActionDescription(action.actionType, payload),
           billingType,
           invoiceUrl: null,
@@ -1052,14 +1171,28 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           pendingActionId: action.id,
           sortDate: action.createdAt.getTime(),
           account: null,
+          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
         })
       }
 
       const externalRows = adhesions.flatMap((adhesion) =>
         buildExternalInvoiceRowsFromAdhesion(adhesion)
       )
+      const externalPaymentRows = await this.listExternalPaymentRows(masterProfileId)
 
-      const allRows = [...asaasRows, ...pendingRows, ...externalRows]
+      // A cobrança baixada externamente é cancelada no Asaas; se ainda vier na listagem, vale a linha local.
+      const externalChargeIds = new Set(
+        externalPaymentRows.flatMap((row) => {
+          const parsed = parseExternalPaymentInvoiceId(row.id)
+          return parsed?.kind === "asaas-charge" ? [parsed.ownerId] : []
+        })
+      )
+      const allRows = [
+        ...asaasRows.filter((row) => !externalChargeIds.has(row.id)),
+        ...pendingRows,
+        ...externalRows,
+        ...externalPaymentRows,
+      ]
         .filter((row) => statusFilter === "all" || row.statusGroup === statusFilter)
         .filter((row) => matchesPeriodFilter(row.dueDate ?? undefined, periodFilter, now, timezone))
         .sort((a, b) => b.sortDate - a.sortDate)
@@ -1166,6 +1299,25 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
+  async listMasterUserAcceptances(masterProfileId: string): Promise<Output> {
+    try {
+      const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
+      if (!master) {
+        return new Output(false, [], ["Usuário master não encontrado"], null)
+      }
+
+      const [renewals, pendingActions] = await Promise.all([
+        billingGracePaymentRepository.listTermsAcceptancesByAccountId(masterProfileId),
+        pendingActionRepository.listTermsAcceptancesByMasterId(masterProfileId),
+      ])
+      const items = buildMasterAcceptances(renewals, pendingActions)
+      return new Output(true, [], [], { items, totalItems: items.length })
+    } catch (error) {
+      console.error("[BackofficePlatformUsersUseCase][listMasterUserAcceptances]", error)
+      return new Output(false, [], ["Erro ao carregar aceites do cliente"], null)
+    }
+  }
+
   async cancelMasterUserPendingAction(
     masterProfileId: string,
     pendingActionId: string,
@@ -1221,14 +1373,19 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
             : {}
         const charge = readPayloadCharge(payload)
         const classification = classifyPendingActionInvoice(action.actionType)
+        const externalPayment = readExternalPaymentFromPayload(payload)
         const mappedStatus = mapPendingActionStatus({
           status: action.status,
           paymentId: action.paymentId,
+          provider: action.provider,
           payload,
         })
         const createdDate = action.createdAt.toISOString().slice(0, 10)
-        const billingType =
-          typeof payload.billingType === "string" ? payload.billingType : "UNDEFINED"
+        const billingType = externalPayment
+          ? "EXTERNAL"
+          : typeof payload.billingType === "string"
+            ? payload.billingType
+            : "UNDEFINED"
 
         return new Output(true, [], [], {
           id: buildPendingActionInvoiceId(action.id),
@@ -1247,18 +1404,20 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           description: buildPendingActionDescription(action.actionType, payload),
           dateCreated: createdDate,
           dueDate: createdDate,
-          paymentDate: null,
-          confirmedDate: null,
+          paymentDate: externalPayment?.paidAt ?? null,
+          confirmedDate: externalPayment?.paidAt ?? null,
           invoiceNumber: null,
           installmentNumber: null,
-          externalReference: buildPendingActionInvoiceId(action.id),
+          externalReference: externalPayment?.reference ?? buildPendingActionInvoiceId(action.id),
           invoiceUrl: null,
           bankSlipUrl: null,
-          transactionReceiptUrl: null,
+          transactionReceiptUrl: externalPayment?.proofUrl ?? null,
           deleted: false,
           checkoutUrl:
             action.status === "pending" ? getFullUrl(`/addon-checkout/${action.id}`) : null,
           pendingActionId: action.id,
+          externalPayment,
+          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
         })
       }
 
@@ -1309,20 +1468,60 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           confirmedDate: externalRow.paymentDate,
           invoiceNumber: null,
           installmentNumber: externalInvoiceRef.index + 1,
-          externalReference: externalRow.id,
+          externalReference: ledgerEntry.externalPayment?.reference ?? externalRow.id,
           invoiceUrl: null,
           bankSlipUrl: null,
-          transactionReceiptUrl: null,
+          transactionReceiptUrl: ledgerEntry.externalPayment?.proofUrl ?? null,
           deleted: false,
           checkoutUrl: null,
           pendingActionId: null,
+          externalPayment: ledgerEntry.externalPayment ?? null,
         })
       }
 
-      const knownAccounts = resolveKnownAsaasAccounts(
-        master,
-        await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
-      )
+      const externalPaymentInvoice = parseExternalPaymentInvoiceId(invoiceId)
+      if (externalPaymentInvoice) {
+        const row = (await this.listExternalPaymentRows(masterProfileId)).find(
+          (item) => item.id === invoiceId
+        )
+        if (!row) {
+          return new Output(false, [], ["Fatura não encontrada"], null)
+        }
+
+        return new Output(true, [], [], {
+          id: row.id,
+          invoiceIdDisplay: row.invoiceIdDisplay,
+          invoiceName: row.invoiceName,
+          invoiceKind: row.invoiceKind,
+          source: row.source,
+          customerName: master.fullName ?? master.email,
+          status: row.status,
+          statusGroup: row.statusGroup,
+          value: row.value,
+          netValue: row.value,
+          originalValue: row.value,
+          interestValue: 0,
+          billingType: row.billingType,
+          description: row.description,
+          dateCreated: row.dateCreated,
+          dueDate: row.dueDate,
+          paymentDate: row.paymentDate,
+          confirmedDate: row.paymentDate,
+          invoiceNumber: null,
+          installmentNumber: null,
+          externalReference: row.externalPayment.reference,
+          invoiceUrl: null,
+          bankSlipUrl: null,
+          transactionReceiptUrl: row.externalPayment.proofUrl,
+          deleted: false,
+          checkoutUrl: null,
+          pendingActionId: null,
+          externalPayment: row.externalPayment,
+        })
+      }
+
+      const adhesionsForAccounts = await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
+      const knownAccounts = resolveKnownAsaasAccounts(master, adhesionsForAccounts)
       if (knownAccounts.length === 0) {
         return new Output(false, [], ["Usuário não possui cliente Asaas vinculado"], null)
       }
@@ -1368,7 +1567,13 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           payment.transactionReceiptUrl ?? payment.pixTransaction?.transactionReceiptUrl ?? null,
         deleted: Boolean(payment.deleted),
         checkoutUrl: null,
-        pendingActionId: null,
+        pendingActionId: parsePendingActionInvoiceId(payment.externalReference ?? ""),
+        externalPaymentOrigin:
+          resolveExternalPaymentOrigin({
+            externalReference: payment.externalReference,
+            paymentId: payment.id,
+            adhesions: adhesionsForAccounts,
+          })?.origin ?? null,
       })
     } catch (error) {
       console.error("[BackofficePlatformUsersUseCase][getMasterUserInvoiceById]", error)
@@ -1718,6 +1923,84 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
+  async markMasterUserInvoicePaidExternally(
+    masterProfileId: string,
+    invoiceId: string,
+    input: BackofficeExternalPaymentInput,
+    actor: BackofficeAuditActor
+  ): Promise<Output> {
+    try {
+      return await executeMarkMasterUserInvoicePaidExternally(
+        masterProfileId,
+        invoiceId,
+        input,
+        actor,
+        {
+          findMasterById: (id) => this.platformUsersRepository.findMasterUserBillingById(id),
+          findAdhesionsByProfileId: (id) => this.adhesionRepository.findByCreatedProfileId(id),
+          findPendingActionById: (id) => pendingActionRepository.findByIdSimple(id),
+          findPendingActionByPaymentId: (paymentId) =>
+            pendingActionRepository.findByPaymentId(paymentId),
+          findProviderAttemptById: (attemptId) =>
+            paymentProviderSessionRepository.findAttemptById(attemptId),
+          queryProviderStatus: async (queryInput) => {
+            const provider = await resolvePaymentQueryProvider({
+              provider: queryInput.provider,
+              environment: queryInput.environment,
+              externalAccountContext: queryInput.externalAccountContext,
+            })
+            return provider.getStatus({
+              externalId: queryInput.externalId,
+              method: queryInput.method,
+            })
+          },
+          cancelAsaasPayment: (paymentId, account) => cancelOpenAsaasPayment(paymentId, account),
+          clearPendingActionPaymentId: (pendingActionId) =>
+            pendingActionRepository.clearPaymentId(pendingActionId),
+          findAsaasPaymentAcrossAccounts: (paymentId, accounts) =>
+            findPaymentAcrossAccounts(paymentId, accounts),
+          resolveKnownAsaasAccounts: (profile, adhesions) =>
+            resolveKnownAsaasAccounts(profile, adhesions),
+          guardLegacyInvoiceWrite: (account) =>
+            guardLegacyInvoiceWrite(account, isLegacyInvoiceWritesEnabled()),
+          applyExternalPayment: (pendingActionId, externalPayment) =>
+            pendingActionUseCase.applyPendingActionByExternalPayment(
+              pendingActionId,
+              externalPayment
+            ),
+          findPlatformPurchase: (purchaseId) => platformPurchaseRepository.findById(purchaseId),
+          applyPlatformPurchaseExternalPayment: (applyInput) =>
+            platformCheckoutUseCase.applyExternalPayment(applyInput),
+          findChangeOrder: (orderId) => backofficeSubscriptionChangeOrderRepository.findById(orderId),
+          applyChangeOrderExternalPayment: (applyInput) =>
+            backofficeSubscriptionChangeOrderUseCase.applyExternalPayment(applyInput),
+          applyAdhesionInstallmentExternalPayment: async (applyInput) => {
+            const { backofficeAdhesionService } = await import(
+              "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
+            )
+            return backofficeAdhesionService.markInstallmentPaidExternally(applyInput)
+          },
+          registerAsaasChargeExternalPayment: (registerInput) =>
+            invoiceExternalPaymentRepository.register(registerInput),
+          notifySale: async (sale) => {
+            const { emitPurchaseConfirmedNotification } = await import(
+              "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+            )
+            await emitPurchaseConfirmedNotification(sale)
+          },
+        }
+      )
+    } catch (error) {
+      console.error("[BackofficePlatformUsersUseCase][markMasterUserInvoicePaidExternally]", {
+        masterProfileId,
+        invoiceId,
+        actorProfileId: actor.profileId,
+        error,
+      })
+      return new Output(false, [], ["Erro ao marcar a fatura como paga externamente"], null)
+    }
+  }
+
   async notifyMasterUserInvoiceStatusEmail(
     masterProfileId: string,
     invoiceId: string
@@ -1871,6 +2154,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<Output> {
@@ -2140,19 +2424,25 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           }),
         })
 
-        await emailService.sendEmailUntracked({
-          to: [email],
-          subject: "Corretor Studio - Você foi adicionado a um novo time",
-          html: buildAddedToTeamEmail({ userName: existingDisplayName, loginUrl: `${appUrl}/sign-in` }),
-        }).catch((err: unknown) => {
+        await emailService.sendEmailWithProfileTracking(
+          {
+            to: [email],
+            subject: "Corretor Studio - Você foi adicionado a um novo time",
+            html: buildAddedToTeamEmail({ userName: existingDisplayName, loginUrl: `${appUrl}/sign-in` }),
+          },
+          { category: "access_invite", sourceType: "backoffice_added_to_team", profileId: existingProfile.id }
+        ).catch((err: unknown) => {
           console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao usuário existente:", err)
         })
 
-        await emailService.sendEmailUntracked({
-          to: [master.email],
-          subject: "Corretor Studio - Novo usuário adicionado",
-          html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: existingDisplayName, userEmail: email, roleLabel }),
-        }).catch((err: unknown) => {
+        await emailService.sendEmailWithProfileTracking(
+          {
+            to: [master.email],
+            subject: "Corretor Studio - Novo usuário adicionado",
+            html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: existingDisplayName, userEmail: email, roleLabel }),
+          },
+          { category: "other", sourceType: "backoffice_master_member_added", profileId: masterProfileId }
+        ).catch((err: unknown) => {
           console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao master:", err)
         })
 
@@ -2288,11 +2578,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         inviteUrl: inviteLink,
       })
 
-      await emailService.sendEmailUntracked({
-        to: [master.email],
-        subject: "Corretor Studio - Novo usuário adicionado",
-        html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: trimmedName, userEmail: email, roleLabel }),
-      }).catch((err: unknown) => {
+      await emailService.sendEmailWithProfileTracking(
+        {
+          to: [master.email],
+          subject: "Corretor Studio - Novo usuário adicionado",
+          html: buildMasterNotificationEmail({ masterName: master.fullName ?? master.email, userName: trimmedName, userEmail: email, roleLabel }),
+        },
+        { category: "other", sourceType: "backoffice_master_member_added", profileId: masterProfileId }
+      ).catch((err: unknown) => {
         console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser] Erro ao enviar e-mail ao master:", err)
       })
 
@@ -2300,6 +2593,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       await memberProBillingUseCase.syncBillingAfterUsageChange(masterProfileId, "add_user")
       return new Output(true, ["Usuário convidado com sucesso"], [], { profileId })
     } catch (error) {
+      if (error instanceof ProportionalChargeError) return new Output(false, [], [error.message], null)
       console.error("[BackofficePlatformUsersUseCase][addMemberToMasterUser]", error)
       return new Output(false, [], ["Erro ao adicionar usuário"], null)
     }
@@ -2361,11 +2655,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       const appUrl = getAppUrl({ removeTrailingSlash: true })
       const masterName = master.fullName ?? master.email
 
-      await emailService.sendEmailUntracked({
-        to: [master.email],
-        subject: "Corretor Studio - Você foi adicionado a um novo time",
-        html: buildAddedToTeamEmail({ userName: masterName, loginUrl: `${appUrl}/sign-in` }),
-      }).catch((err: unknown) => {
+      await emailService.sendEmailWithProfileTracking(
+        {
+          to: [master.email],
+          subject: "Corretor Studio - Você foi adicionado a um novo time",
+          html: buildAddedToTeamEmail({ userName: masterName, loginUrl: `${appUrl}/sign-in` }),
+        },
+        { category: "access_invite", sourceType: "backoffice_master_added_to_team", profileId: masterProfileId, sourceId: teamId }
+      ).catch((err: unknown) => {
         console.error("[BackofficePlatformUsersUseCase][addMasterUserToTeam] Erro ao enviar e-mail:", err)
       })
 
@@ -2456,6 +2753,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       await memberProBillingUseCase.syncBillingAfterUsageChange(masterProfileId, "add_team")
       return new Output(true, ["Time criado com sucesso"], [], { teamId: team.id, name: team.name })
     } catch (error) {
+      if (error instanceof ProportionalChargeError) return new Output(false, [], [error.message], null)
       console.error("[BackofficePlatformUsersUseCase][addTeamToMasterUser]", error)
       return new Output(false, [], ["Erro ao criar time"], null)
     }

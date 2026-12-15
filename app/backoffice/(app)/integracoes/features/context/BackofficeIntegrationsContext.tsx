@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message"
 import type { IBackofficeIntegrationsService } from "../services/IBackofficeIntegrationsService"
 import type {

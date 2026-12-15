@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:te
 import type { BackofficeAdhesionBillingCycle } from "@prisma/client"
 import type { BackofficeAdhesionWithRelations } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/IBackofficeAdhesionRepository"
 import { hashBackofficeAdhesionToken } from "@/lib/backoffice-adhesions/adhesion-token-validation"
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
 import { SelfCheckoutError } from "@/lib/self-checkout/contracts"
 import { createEmailService } from "@/lib/email/create-email-service"
-import { resolvePixProvider } from "./backofficeAdhesionPixHelpers"
 
 const actualTokenValidation = await import("@/lib/backoffice-adhesions/adhesion-token-validation")
 let tokenValidation: { status: string; adhesionId: string | null; adhesionStatus: string | null } = {
@@ -17,6 +17,13 @@ mock.module("@/lib/backoffice-adhesions/adhesion-token-validation", () => ({
   validateBackofficeAdhesionToken: async () => ({ ...tokenValidation, expiresAt: null }),
 }))
 
+// As opções consultam a disponibilidade do cartão: nunca lê a config de pagamento do banco.
+const actualAvailability = await import("@/lib/payment-methods/availability")
+mock.module("@/lib/payment-methods/availability", () => ({
+  ...actualAvailability,
+  resolveCardAvailability: async () => ({ card: false, reason: "DISABLED_BY_BACKOFFICE", availableBillingTypes: ["PIX"] }),
+}))
+
 const { BackofficeAdhesionService } = await import("./BackofficeAdhesionService")
 
 type Rule = { billingCycle: BackofficeAdhesionBillingCycle; paymentMethod: "PIX" | "CREDIT_CARD"; price: string }
@@ -25,10 +32,13 @@ const NOW = new Date("2026-10-27T12:00:00.000Z")
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const request = {
+  companyLegalName: "Corretora Exemplo Ltda",
+  cnpj: "11222333000181",
   fullName: "Maria Souza",
   email: "maria@example.com",
   phone: "(11) 99999-9999",
   cycle: "quarterly" as const,
+  termsAccepted: true as const,
 }
 
 function pixRule(billingCycle: BackofficeAdhesionBillingCycle, price: string): Rule {
@@ -117,11 +127,13 @@ function makeHarness(options: { product?: ReturnType<typeof buildCrmProduct> | n
   const repo = {
     findProfileIdByEmail: mock(async (_email: string): Promise<string | null> => null),
     createSelfCheckoutLead: mock(async (_input: unknown) => buildLead({ id: "lead-new" })),
+    appendLeadNote: mock(async (_leadId: string, _note: string) => {}),
     findByLeadId: mock(async (_leadId: string): Promise<BackofficeAdhesionWithRelations | null> => null),
     createAndMoveLeadToAdhesion: mock(async (data: CreatedInput) =>
       buildAdhesion({ ...data, id: "adhesion-new", leadId: data.leadId, monthlyBaseAmount: String(data.monthlyBaseAmount), totalAmount: String(data.totalAmount) })
     ),
     update: mock(async (_id: string, data: CreatedInput) => buildAdhesion({ ...data })),
+    updateIfUnsettled: mock(async (_id: string, data: CreatedInput): Promise<BackofficeAdhesionWithRelations | null> => buildAdhesion({ ...data })),
     getOptions: mock(async () => ({ leads: [buildLead({ id: "lead-op", email: "op@example.com" })], users: [], sponsorOptions: [] })),
     findById: mock(async (_id: string): Promise<BackofficeAdhesionWithRelations | null> => null),
     updateCheckoutData: mock(async (_id: string, data: CreatedInput) => buildAdhesion({ ...data })),
@@ -183,6 +195,8 @@ describe("BackofficeAdhesionService.getSelfCheckoutOptions", () => {
       months: 3,
       pixTotal: 269.7,
       monthlyEquivalent: 89.9,
+      extraUserMonthlyPrice: 30,
+      extraTeamMonthlyPrice: 30,
     })
     expect(options.cycles[3]).toMatchObject({ cycle: "annual", label: "Anual", months: 12, pixTotal: 900, monthlyEquivalent: 75 })
   })
@@ -273,6 +287,10 @@ describe("BackofficeAdhesionService.createSelfCheckout", () => {
       name: "Maria Souza",
       email: "maria@example.com",
       phone: "11999999999",
+      termsAcceptedAt: expect.any(String),
+      termsVersion: LEGAL_DOCUMENTS_VERSION,
+      cnpj: "11222333000181",
+      companyLegalName: "Corretora Exemplo Ltda",
     })
     expect(h.repo.createAndMoveLeadToAdhesion).toHaveBeenCalledTimes(1)
     const data = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
@@ -356,7 +374,16 @@ describe("achado crítico: ledger e provider do PIX", () => {
     return h
   }
 
-  it("âncora do operador: create() em modo checkout grava parcela ASAAS pendente e o PIX Abacate é recusado", async () => {
+  it("create() recusa nova adesão sem telefone, sem gravar nada", async () => {
+    const h = createOperatorAdhesion()
+    const input = { leadId: "lead-op", fullName: "Cliente Operador", email: "op@example.com", cycle: "monthly" as const, extraTeams: 0, extraUsers: 0 }
+
+    await expect(h.service.create(input, "op-1")).rejects.toThrow("Celular é obrigatório")
+    await expect(h.service.create({ ...input, phone: "" }, "op-1")).rejects.toThrow("Celular é obrigatório")
+    expect(h.repo.createAndMoveLeadToAdhesion).not.toHaveBeenCalled()
+  })
+
+  it("create() em modo checkout não grava livro por provider: o PIX segue o provider ativo", async () => {
     const h = createOperatorAdhesion()
 
     await h.service.create(
@@ -364,42 +391,119 @@ describe("achado crítico: ledger e provider do PIX", () => {
       "op-1"
     )
 
-    const ledger = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0].installmentLedger as Array<Record<string, unknown>>
-    expect(ledger.length).toBeGreaterThan(0)
-    expect(ledger[0]).toMatchObject({ paymentSource: "ASAAS", status: "pending" })
-    expect(resolvePixProvider({ installmentLedger: ledger })).toBe("ASAAS")
+    const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
+    expect(created.installmentLedger).toEqual([])
 
-    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: ledger }))
-    await expect(h.service.createPixCheckout("tok", { fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")).rejects.toThrow(
-      "parcelas no Asaas"
-    )
-    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+    h.repo.findById.mockResolvedValue(buildAdhesion({ installmentLedger: created.installmentLedger }))
+    await h.service
+      .createPixCheckout("tok", { termsAccepted: true, fullName: "Maria Souza", email: "op@example.com", phone: "11999999999", cpfCnpj: "12345678909" }, "idem-1")
+      .catch(() => undefined)
+    // Sem parcelas do Asaas pendentes, o checkout não recusa por incompatibilidade de provider.
+    expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
   })
 
-  it("auto-checkout: ledger vazio resolve ABACATE_PAY e createPixCheckout não lança o erro de incompatibilidade", async () => {
+  it("create() grava na adesão o e-mail e o CPF/CNPJ informados na nova adesão, para o checkout do lead abrir preenchido", async () => {
+    const h = createOperatorAdhesion()
+
+    await h.service.create(
+      { leadId: "lead-op", fullName: "Cliente Operador", phone: "11988887777", email: "Op@Example.com", cpfCnpj: "529.982.247-25", cycle: "monthly", extraTeams: 0, extraUsers: 0 },
+      "op-1"
+    )
+
+    expect(h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]).toMatchObject({
+      email: "op@example.com",
+      cpfCnpj: "52998224725",
+    })
+  })
+
+  it("auto-checkout: ledger vazio e createPixCheckout cobra pelo provider ativo", async () => {
     const h = makeHarness()
     await h.service.createSelfCheckout(request)
     const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
 
-    expect(resolvePixProvider({ installmentLedger: created.installmentLedger })).toBe("ABACATE_PAY")
 
     h.repo.findById.mockResolvedValue(buildAdhesion({ ...created, id: "adhesion-1", monthlyBaseAmount: String(created.monthlyBaseAmount), totalAmount: String(created.totalAmount) }))
     h.pixPayments.createPixPayment.mockResolvedValue({
       id: "pay-1",
       amountCents: 26970,
       providerExternalId: "pix_1",
+      provider: "ABACATE_PAY",
       paymentInstructions: { brCode: "000201", brCodeBase64: "AAA", expiresAt: "2026-10-27T12:30:00.000Z" },
     } as never)
 
     const view = await h.service.createPixCheckout(
       "tok",
-      { fullName: "Maria Souza", email: "maria@example.com", phone: "11999999999", cpfCnpj: "12345678909" },
+      { termsAccepted: true, fullName: "Maria Souza", email: "maria@example.com", phone: "11999999999", cpfCnpj: "12345678909" },
       "idem-1"
+    )
+    expect(h.repo.appendLeadNote).toHaveBeenCalledWith(
+      "lead-new",
+      expect.stringContaining("(versão 2026-08-27)")
     )
 
     expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
     const [pixInput] = (h.pixPayments.createPixPayment.mock.calls as unknown[][])[0]
     expect(pixInput).toMatchObject({ adhesionId: "adhesion-1", amountCents: 26970 })
     expect(view).toMatchObject({ provider: "ABACATE_PAY", billingType: "PIX", amount: 269.7 })
+  })
+})
+
+describe("BackofficeAdhesionService.updatePublicExtras", () => {
+  const operatorAdhesion = () => buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1" })
+
+  it("usa a conta do /checkout: usuário mensal x meses, time uma vez no período, sem livro de parcelas de provider", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
+
+    await h.service.updatePublicExtras("tok", { extraUsers: 2, extraTeams: 1 })
+
+    const [id, edited] = h.repo.updateIfUnsettled.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(id).toBe("adhesion-1")
+    // Adicional do ciclo trimestral custa R$ 30: 2 usuários x R$ 30 x 3 meses = 180; 1 time = 30 uma vez.
+    expect(edited).toMatchObject({ extraUsers: 2, extraTeams: 1, extrasTotalAmount: 210, installmentLedger: [] })
+  })
+
+  it("sem adicionais zera o valor único e limita as quantidades", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
+
+    await h.service.updatePublicExtras("tok", { extraUsers: -5, extraTeams: 0 })
+    expect(h.repo.updateIfUnsettled.mock.calls[0][1]).toMatchObject({ extraUsers: 0, extraTeams: 0, extrasTotalAmount: null })
+
+    await h.service.updatePublicExtras("tok", { extraUsers: 0, extraTeams: 9999 })
+    expect(h.repo.updateIfUnsettled.mock.calls[1][1]).toMatchObject({ extraTeams: 50 })
+  })
+
+  it("recusa adesão paga ou do auto-checkout antes de gravar", async () => {
+    const h = makeHarness()
+    const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
+
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", status: "paid", createdByBackofficeUserId: "op-1" }))
+    await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+
+    h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", extrasTotalAmount: "30" }))
+    await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
+  })
+
+  it("não reprecifica adesão com condição negociada (cupom, desconto ou valor fechado)", async () => {
+    const h = makeHarness()
+    const attempt = () => h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })
+
+    for (const negotiated of [{ couponId: "cp-1" }, { discountPercent: "10" }, { negotiatedTotalAmount: "5500" }]) {
+      h.repo.findById.mockResolvedValue(buildAdhesion({ id: "adhesion-1", createdByBackofficeUserId: "op-1", ...negotiated }))
+      await expect(attempt()).rejects.toThrow("não aceita alteração de adicionais")
+    }
+    expect(h.repo.updateIfUnsettled).not.toHaveBeenCalled()
+  })
+
+  it("se o pagamento foi iniciado entre a leitura e a gravação, a gravação protegida recusa e nada muda", async () => {
+    const h = makeHarness()
+    h.repo.findById.mockResolvedValue(operatorAdhesion())
+    h.repo.updateIfUnsettled.mockResolvedValue(null)
+
+    await expect(h.service.updatePublicExtras("tok", { extraUsers: 1, extraTeams: 0 })).rejects.toThrow(
+      "pagamento já foi iniciado"
+    )
   })
 })

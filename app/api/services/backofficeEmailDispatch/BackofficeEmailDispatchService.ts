@@ -116,6 +116,9 @@ export class BackofficeEmailDispatchService implements IBackofficeEmailDispatchS
       provider: input.provider,
       category: input.category,
       subject: input.subject,
+      htmlContent: input.htmlContent ?? null,
+      textContent: input.textContent ?? null,
+      templateName: input.templateName ?? null,
       sourceType: input.sourceType,
       sourceId: input.sourceId,
     })

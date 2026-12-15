@@ -1,16 +1,20 @@
 import { Output } from "@/lib/output";
 import { pendingActionRepository } from "@/app/api/infra/data/repositories/pendingAction/PendingActionRepository";
+import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository";
 import { pendingActionUseCase } from "@/app/api/useCases/pendingActions/PendingActionUseCase";
 import { incrementalBillingService } from "@/app/api/services/billing/IncrementalBillingService";
-import { createAsaasClient, type AsaasAccountId } from "@/lib/asaas";
+import { validateRequestedInstallments } from "@/app/api/services/billing/proportionalAddonCharge";
+import { createAsaasClient } from "@/lib/asaas";
 import {
   assertCardChoiceAllowedForMaster,
   resolveAvailableBillingTypesForMaster,
 } from "@/app/api/services/billing/ExistingCardSubscriberService";
 import {
   PaymentMethodUnavailableError,
+  readCardCheckoutProvider,
 } from "@/lib/payment-methods/availability";
 import { markedUnavailableOutput } from "@/lib/payment-methods/route-guard";
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types";
 import type {
   AddOnCheckoutPaymentInput,
   CheckoutDetailsResponse,
@@ -29,6 +33,37 @@ function normalizeBillingType(value: unknown): "PIX" | "CREDIT_CARD" | null {
     return value;
   }
   return null;
+}
+
+// Achado Codex (PR #1407, P2): a cobrança AbacatePay não existe no Asaas; devolve a tentativa guardada.
+async function storedAbacatePayCharge(input: {
+  attemptId: string | null;
+  paymentId: string;
+  billingType: "PIX" | "CREDIT_CARD";
+  amount: number;
+}): Promise<Output> {
+  const attempt = input.attemptId
+    ? await paymentProviderSessionRepository.findAttemptById(input.attemptId)
+    : null;
+  if (!attempt) {
+    return new Output(false, [], ["Tentativa de pagamento não encontrada"], null);
+  }
+  const response: Record<string, unknown> = {
+    paymentId: input.paymentId,
+    paymentStatus: attempt.status,
+    billingType: input.billingType,
+    amount: input.amount,
+    dueDate: null,
+  };
+  if (attempt.paymentInstructions) {
+    response.pix = {
+      encodedImage: attempt.paymentInstructions.brCodeBase64,
+      payload: attempt.paymentInstructions.brCode,
+      expirationDate: attempt.paymentInstructions.expiresAt,
+    };
+    response.invoiceUrl = attempt.externalId ? `https://pay.abacate.app/invoice/${attempt.externalId}` : null;
+  }
+  return new Output(true, ["Cobrança já criada"], [], response);
 }
 
 export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
@@ -77,11 +112,16 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
 
       const m = pendingAction.master as Record<string, any>;
       const availableBillingTypes = await resolveAvailableBillingTypesForMaster(m);
+      // Achado Codex (PR #1407, P2): sem a chave pública o cartão não é tokenizado e a cobrança é recusada.
+      const cardCheckout = availableBillingTypes.includes("CREDIT_CARD")
+        ? await readCardCheckoutProvider()
+        : null;
       const checkoutDetails: CheckoutDetailsResponse = {
         pendingActionId,
         paymentId: pendingAction.paymentId ?? null,
         presetBillingType,
         availableBillingTypes,
+        cardCheckout,
         addonType,
         addonLabel,
         addonDetail,
@@ -140,11 +180,20 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
       }
 
       if (pendingAction.paymentId) {
+        if (pendingAction.provider === "ABACATE_PAY") {
+          const storedPayload = pendingAction.payload as Record<string, unknown>;
+          return storedAbacatePayCharge({
+            attemptId: pendingAction.providerAttemptId ?? null,
+            paymentId: pendingAction.paymentId,
+            billingType: normalizeBillingType(storedPayload.billingType) ?? "PIX",
+            amount: (storedPayload.totalCharge as number) ?? 0,
+          });
+        }
         // Achado Codex (PR #1137, P2): pendingAction.asaasAccount é a conta
         // PERSISTIDA no instante em que este paymentId nasceu — nunca o
         // helper asaas() legado (sempre primary), que devolvia 404 para
         // uma cobrança já criada na legacy (C33/E6).
-        const existingPaymentClient = createAsaasClient(pendingAction.asaasAccount);
+        const existingPaymentClient = createAsaasClient(pendingAction.asaasAccount ?? "primary");
         const existingPayment = await existingPaymentClient.request(
           `${existingPaymentClient.endpoints.payments}/${pendingAction.paymentId}`
         );
@@ -185,12 +234,31 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
 
       await assertCardChoiceAllowedForMaster(input.billingType, pendingAction.master);
 
+      // O limite foi gravado no payload a partir do ciclo do contrato; PIX é sempre à vista.
+      const installments = input.billingType === "CREDIT_CARD" ? (input.installments ?? 1) : 1;
+      const installmentsError = validateRequestedInstallments(
+        installments,
+        Math.max(1, Math.floor(Number(payload.maxInstallments) || 1)),
+      );
+      if (installmentsError) {
+        return new Output(false, [], [installmentsError], null);
+      }
+
+      // Carimbo do aceite no próprio payload da ação pendente (JSON), sem coluna nova.
+      await pendingActionRepository.updatePayload(pendingActionId, {
+        ...payload,
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: LEGAL_DOCUMENTS_VERSION,
+      });
+
       const addonLabel =
         pendingAction.actionType === "create_team"
           ? `Time adicional: ${payload.teamName}`
           : pendingAction.actionType === "update_subscription_credits"
             ? `Créditos de assinatura: ${payload.addonDetail ?? ""}`
-            : `Licença Usuário: ${payload.operatorName ?? payload.name ?? ""}`;
+            : pendingAction.actionType === "upgrade_subscription_cycle"
+              ? `Upgrade de prazo da assinatura: ${payload.addonDetail ?? ""}`
+              : `Licença Usuário: ${payload.operatorName ?? payload.name ?? ""}`;
 
       const chargeResult = await incrementalBillingService.createIncrementalCharge({
         master: pendingAction.master as any,
@@ -211,8 +279,8 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
           city: input.city,
           state: input.state,
         },
-        creditCard: input.creditCard,
-        installments: input.installments,
+        cardToken: input.cardToken,
+        installments,
         remoteIp: input.remoteIp,
       });
 
@@ -227,14 +295,8 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
 
       const paymentId = chargeResult.paymentId;
 
-      // Achado Codex (PR #1137, P1): persiste a conta ONDE a cobrança
-      // nasceu de fato (a do master neste instante) — não deriva depois,
-      // porque o master pode migrar de conta (E4, checkout de operador).
-      await pendingActionRepository.updatePaymentId(
-        pendingActionId,
-        paymentId,
-        (pendingAction.master as { asaasCustomerAccount: AsaasAccountId }).asaasCustomerAccount
-      );
+      // A cobrança nasce sempre no provedor roteado (createIncrementalCharge): não há conta Asaas.
+      await pendingActionRepository.updatePaymentId(pendingActionId, paymentId, null);
 
       const response: Record<string, unknown> = {
         paymentId: chargeResult.paymentId,
@@ -298,7 +360,9 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
         return new Output(false, [], ["Checkout expirado. Gere um novo link de pagamento."], null);
       }
 
-      if (!pendingAction.paymentId) {
+      const isAbacatePay = pendingAction.provider === "ABACATE_PAY";
+
+      if (!isAbacatePay && !pendingAction.paymentId) {
         return new Output(
           false,
           [],
@@ -307,68 +371,133 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
         );
       }
 
-      // Achado Codex (PR #1137, P1): usa a conta PERSISTIDA no instante em
-      // que a cobrança nasceu (pendingAction.asaasAccount) — nunca deriva
-      // de pendingAction.master.asaasCustomerAccount, que pode ter mudado
-      // desde então (E4, checkout de operador migra o master de conta).
-      const account = pendingAction.asaasAccount;
+      const paymentId = pendingAction.paymentId ?? `provider-${pendingAction.providerExternalId}`;
+
       let payment: { status?: string; value?: number; dueDate?: string } | null = null;
+      let wasConfirmed = false;
 
-      try {
-        const client = createAsaasClient(account);
-        payment = await client.request(`${client.endpoints.payments}/${pendingAction.paymentId}`, {
-          method: "GET",
-        });
-      } catch (error) {
-        // E6/DA4: o provedor caindo (ou um pay_ legado 404 na janela) não
-        // pode virar "pendente para sempre" nem 500 — degrada para o
-        // status persistido pelo webhook (última verdade conhecida).
-        console.error(
-          "[AddOnCheckoutUseCase][checkPaymentStatus] Asaas indisponível, usando status persistido",
-          { pendingActionId, paymentId: pendingAction.paymentId, account, error }
-        );
+      if (isAbacatePay) {
+        // Buscar status da tentativa no PaymentProviderSessionRepository
+        if (!pendingAction.providerAttemptId) {
+          return new Output(
+            false,
+            [],
+            ["Tentativa de pagamento não foi registrada"],
+            null
+          );
+        }
 
-        const persistedStatus =
-          pendingAction.status === "applied"
-            ? "CONFIRMED"
-            : pendingAction.status === "canceled"
-              ? "CANCELED"
-              : "PENDING";
+        try {
+          const attempt = await paymentProviderSessionRepository.findAttemptById(
+            pendingAction.providerAttemptId
+          );
+          if (!attempt) {
+            return new Output(
+              false,
+              [],
+              ["Tentativa de pagamento não encontrada"],
+              null
+            );
+          }
 
-        const degradedResponse: PaymentStatusResponse = {
-          paymentId: pendingAction.paymentId,
-          status: persistedStatus,
-          amount: null,
-          dueDate: null,
-          pendingActionStatus: pendingAction.status as "pending" | "applied" | "failed" | "canceled",
-        };
+          // Status da tentativa: CREATED, PENDING, CONFIRMED, FAILED, REFUNDED, etc.
+          wasConfirmed = attempt.status === "CONFIRMED";
+          payment = { status: attempt.status };
+        } catch (error) {
+          console.error(
+            "[AddOnCheckoutUseCase][checkPaymentStatus] Erro ao buscar status AbacatePay",
+            { pendingActionId, providerAttemptId: pendingAction.providerAttemptId, error }
+          );
 
-        return new Output(true, [], [], degradedResponse);
+          // Degradação: usar status persistido
+          const persistedStatus =
+            pendingAction.status === "applied"
+              ? "CONFIRMED"
+              : pendingAction.status === "canceled"
+                ? "CANCELED"
+                : "PENDING";
+
+          const degradedResponse: PaymentStatusResponse = {
+            paymentId,
+            status: persistedStatus,
+            amount: null,
+            dueDate: null,
+            pendingActionStatus: pendingAction.status as "pending" | "applied" | "failed" | "canceled",
+          };
+
+          return new Output(true, [], [], degradedResponse);
+        }
+      } else {
+        // Fluxo Asaas (padrão)
+        // Achado Codex (PR #1137, P1): usa a conta PERSISTIDA no instante em
+        // que a cobrança nasceu (pendingAction.asaasAccount) — nunca deriva
+        // de pendingAction.master.asaasCustomerAccount, que pode ter mudado
+        // desde então (E4, checkout de operador migra o master de conta).
+        const account = pendingAction.asaasAccount ?? "primary";
+
+        try {
+          const client = createAsaasClient(account);
+          payment = await client.request(`${client.endpoints.payments}/${pendingAction.paymentId}`, {
+            method: "GET",
+          });
+        } catch (error) {
+          // E6/DA4: o provedor caindo (ou um pay_ legado 404 na janela) não
+          // pode virar "pendente para sempre" nem 500 — degrada para o
+          // status persistido pelo webhook (última verdade conhecida).
+          console.error(
+            "[AddOnCheckoutUseCase][checkPaymentStatus] Asaas indisponível, usando status persistido",
+            { pendingActionId, paymentId: pendingAction.paymentId, account, error }
+          );
+
+          const persistedStatus =
+            pendingAction.status === "applied"
+              ? "CONFIRMED"
+              : pendingAction.status === "canceled"
+                ? "CANCELED"
+                : "PENDING";
+
+          const degradedResponse: PaymentStatusResponse = {
+            paymentId,
+            status: persistedStatus,
+            amount: null,
+            dueDate: null,
+            pendingActionStatus: pendingAction.status as "pending" | "applied" | "failed" | "canceled",
+          };
+
+          return new Output(true, [], [], degradedResponse);
+        }
+
+        if (!payment) {
+          return new Output(
+            false,
+            [],
+            ["Erro ao buscar status do pagamento"],
+            null
+          );
+        }
+
+        // Check if payment was received/confirmed
+        // Asaas status: PENDING, RECEIVED, CONFIRMED, FAILED, EXPIRED, CANCELED
+        wasConfirmed = payment.status === "RECEIVED" || payment.status === "CONFIRMED";
       }
-
-      if (!payment) {
-        return new Output(
-          false,
-          [],
-          ["Erro ao buscar status do pagamento"],
-          null
-        );
-      }
-
-      // Check if payment was received/confirmed
-      // Asaas status: PENDING, RECEIVED, CONFIRMED, FAILED, EXPIRED, CANCELED
-      const wasConfirmed = payment.status === "RECEIVED" || payment.status === "CONFIRMED";
 
       // If payment was confirmed and PendingAction is still pending, run the full apply flow
       // (creates team/user and syncs recurring subscription — not just a status update)
       let currentStatus = pendingAction.status;
       if (wasConfirmed && pendingAction.status === "pending") {
-        await pendingActionUseCase.applyPendingActionByPaymentId(pendingAction.paymentId, account);
+        if (isAbacatePay) {
+          await pendingActionUseCase.applyPendingActionById(pendingAction.id);
+        } else if (pendingAction.paymentId) {
+          await pendingActionUseCase.applyPendingActionByPaymentId(
+            pendingAction.paymentId,
+            pendingAction.asaasAccount ?? "primary"
+          );
+        }
         currentStatus = "applied";
       }
 
       const statusResponse: PaymentStatusResponse = {
-        paymentId: pendingAction.paymentId,
+        paymentId,
         status: payment.status ?? "PENDING",
         amount: payment.value ?? null,
         dueDate: payment.dueDate ?? null,
@@ -408,6 +537,13 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
         return new Output(false, [], ["Esta ação já foi processada"], null);
       }
 
+      if (pendingAction.provider === "ABACATE_PAY" && pendingAction.providerAttemptId) {
+        const attempt = await paymentProviderSessionRepository.findAttemptById(pendingAction.providerAttemptId);
+        if (attempt?.status === "CONFIRMED") {
+          return new Output(false, [], ["Pagamento já confirmado; a forma de pagamento não pode ser trocada"], null);
+        }
+      }
+
       if (nextBillingType === "CREDIT_CARD") {
         const withMaster = await pendingActionRepository.findById(pendingActionId);
         await assertCardChoiceAllowedForMaster(nextBillingType, withMaster?.master);
@@ -422,11 +558,18 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
         });
       }
 
+      // Cobrança AbacatePay já criada não tem cancelamento neste fluxo: trocar deixaria o PIX antigo
+      // pagável junto com o cartão. providerExternalId vem antes do paymentId (attachProviderAttempt → updatePaymentId).
+      // O id "provider-…" não existe no Asaas, então não se consulta lá.
+      if (pendingAction.provider === "ABACATE_PAY" && (pendingAction.paymentId || pendingAction.providerExternalId)) {
+        return new Output(false, [], ["Cobrança AbacatePay já criada; a forma de pagamento não pode ser trocada"], null);
+      }
+
       if (pendingAction.paymentId) {
         // Mesmo achado Codex (PR #1137, P2) de createPayment: a conta
         // persistida em pendingAction.asaasAccount, não o helper asaas()
         // legado (sempre primary).
-        const billingTypeClient = createAsaasClient(pendingAction.asaasAccount);
+        const billingTypeClient = createAsaasClient(pendingAction.asaasAccount ?? "primary");
         const payment = await billingTypeClient.request(
           `${billingTypeClient.endpoints.payments}/${pendingAction.paymentId}`
         );

@@ -69,6 +69,7 @@ describe("AddOnCheckoutService.createPlatformPixPayment", () => {
     expect(init.method).toBe("POST")
     expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("platform-pix:purchase-1:uuid-1")
     expect(JSON.parse(init.body as string)).toEqual({
+      termsAccepted: true,
       method: "PIX",
       customer: {
         name: "Maria Souza",
@@ -102,5 +103,43 @@ describe("AddOnCheckoutService.createPlatformPixPayment", () => {
     await expect(service.createPlatformPixPayment("purchase-1", input)).rejects.toThrow(
       "Dados do cliente incompletos"
     )
+  })
+})
+
+describe("AddOnCheckoutService.createPlatformCardPayment", () => {
+  it("envia somente o token efêmero e os dados do cliente ao provider", async () => {
+    const calls = mockFetch({ body: { isValid: true, result: { status: "PENDING", amountInCents: 10000 } } })
+    const service = new AddOnCheckoutServiceImpl(makeStorage, () => "uuid-card")
+    await service.createPlatformCardPayment("purchase-1", { ...input, billingType: "CREDIT_CARD", cardToken: "ctok_once" })
+    expect(calls[0].init.headers).toMatchObject({ "Idempotency-Key": "platform-card:purchase-1:uuid-card" })
+    const body = JSON.parse(calls[0].init.body as string)
+    expect(body).toMatchObject({ method: "CARD", cardToken: "ctok_once", installments: 1 })
+    expect(body.customer).toEqual({ name: input.fullName, email: input.email, taxId: input.cpfCnpj, cellphone: input.phone })
+    expect(body).not.toHaveProperty("creditCard")
+  })
+})
+
+describe("AddOnCheckoutService.createPayment (cobrança de PendingAction)", () => {
+  // Achado Codex (PR #1407, P2): o cartão precisa seguir como token; dados crus do cartão não saem do navegador.
+  it("cartão envia o token ao backend e nunca os dados crus do cartão", async () => {
+    const calls = mockFetch({ body: { isValid: true, errorMessages: [], result: { paymentId: "provider-bill_1" } } })
+    const service = new AddOnCheckoutServiceImpl(makeStorage, () => "uuid-pa")
+    await service.createPayment("pa-1", {
+      ...input,
+      billingType: "CREDIT_CARD",
+      installments: 2,
+      cardToken: "tok_123",
+      cardHolderName: "MARIA SOUZA",
+      cardNumber: "4111111111111111",
+      cardExpiryMonth: "12",
+      cardExpiryYear: "2030",
+      cardCcv: "123",
+    })
+
+    const rawBody = String(calls[0].init.body)
+    const body = JSON.parse(rawBody)
+    expect(body).toMatchObject({ billingType: "CREDIT_CARD", cardToken: "tok_123", installments: 2 })
+    expect(body).not.toHaveProperty("creditCard")
+    expect(rawBody).not.toContain("4111111111111111")
   })
 })

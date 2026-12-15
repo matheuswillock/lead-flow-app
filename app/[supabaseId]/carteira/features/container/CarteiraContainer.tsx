@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import { AlertCircle, GripVertical, Settings, Upload, UserPlus } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -90,6 +92,7 @@ export function CarteiraContainer() {
   const params = useParams();
   const supabaseId = params.supabaseId as string | undefined;
   const { activeTeamId } = useTeamContext();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -139,7 +142,7 @@ export function CarteiraContainer() {
             <TabsTrigger value="renovacoes" className="gap-1.5">
               Renovações
               {renewalCount > 0 && (
-                <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
+                <span className="rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground">
                   {renewalCount}
                 </span>
               )}
@@ -148,14 +151,18 @@ export function CarteiraContainer() {
 
           <TabsContent value="clientes" className="m-0">
             <div className="flex items-center gap-2">
-              <Button type="button" onClick={() => setIsAddOpen(true)}>
-                <UserPlus data-icon="inline-start" />
-                Adicionar cliente
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setIsImportOpen(true)}>
-                <Upload data-icon="inline-start" />
-                Importar clientes
-              </Button>
+              <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                <Button type="button" onClick={() => setIsAddOpen(true)}>
+                  <UserPlus data-icon="inline-start" />
+                  Adicionar cliente
+                </Button>
+              </ReadOnlyActionGuard>
+              <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                <Button type="button" variant="outline" onClick={() => setIsImportOpen(true)}>
+                  <Upload data-icon="inline-start" />
+                  Importar clientes
+                </Button>
+              </ReadOnlyActionGuard>
               <Sheet>
                 <TooltipProvider delayDuration={0}>
                   <Tooltip>

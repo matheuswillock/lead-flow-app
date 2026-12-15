@@ -33,6 +33,7 @@ import {
   Clock,
   Gauge,
   BarChart3,
+  BellRing,
 } from "lucide-react"
 import {
   Sidebar,
@@ -55,7 +56,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -85,7 +86,17 @@ type NavItem = {
 
 const navigationItems: NavItem[] = [
   { title: "Dashboard", url: "/backoffice", icon: LayoutDashboard },
-  { title: "CRM", url: "/backoffice/crm", icon: Kanban },
+  {
+    title: "CRM",
+    url: "/backoffice/crm",
+    icon: Kanban,
+    match: (pathname) =>
+      pathname.startsWith("/backoffice/crm") || pathname.startsWith("/backoffice/propostas"),
+    children: [
+      { title: "Leads", url: "/backoffice/crm", match: (pathname) => pathname.startsWith("/backoffice/crm") },
+      { title: "Propostas", url: "/backoffice/propostas", match: (pathname) => pathname.startsWith("/backoffice/propostas") },
+    ],
+  },
   { title: "Calendário", url: "/backoffice/calendar", icon: CalendarDays },
   {
     title: "Clientes",
@@ -124,7 +135,21 @@ const navigationItems: NavItem[] = [
     ],
   },
   { title: "Contratos", url: "/backoffice/contracts", icon: FileText },
-  { title: "Pagamentos", url: "/backoffice/payments", icon: CreditCard },
+  {
+    title: "Pagamentos",
+    url: "/backoffice/payments",
+    icon: CreditCard,
+    match: (pathname) =>
+      pathname.startsWith("/backoffice/payments") || pathname.startsWith("/backoffice/payment-providers"),
+    children: [
+      { title: "Cobranças", url: "/backoffice/payments", match: (pathname) => pathname.startsWith("/backoffice/payments") },
+      {
+        title: "Provedores de Pagamento",
+        url: "/backoffice/payment-providers",
+        match: (pathname) => pathname.startsWith("/backoffice/payment-providers"),
+      },
+    ],
+  },
   { title: "Precificação", url: "/backoffice/pricing", icon: Tag },
   {
     title: "Funcionalidades",
@@ -138,10 +163,16 @@ const navigationItems: NavItem[] = [
         url: "/backoffice/features/beta",
         match: (pathname) => pathname.startsWith("/backoffice/features/beta"),
       },
+      {
+        title: "Lista de espera",
+        url: "/backoffice/features/lista-de-espera",
+        match: (pathname) => pathname.startsWith("/backoffice/features/lista-de-espera"),
+      },
     ],
   },
   { title: "Integrações", url: "/backoffice/integracoes", icon: Plug },
-  { title: "WhatsApp", url: "/backoffice/whatsapp", icon: MessageCircle },
+  { title: "Central de notificações", url: "/backoffice/notificacoes-vendas", icon: BellRing },
+  { title: "WhatsApp Studio", url: "/backoffice/whatsapp", icon: MessageCircle },
   { title: "Bethânia", url: "/backoffice/studio-bot", icon: Bot },
   { title: "Templates de E-mail", url: "/backoffice/email-templates", icon: Mail },
   { title: "Templates de formulário", url: "/backoffice/form-templates", icon: FileText },
@@ -341,9 +372,9 @@ export function BackofficeSidebar(props: React.ComponentProps<typeof Sidebar>) {
                   size="lg"
                   className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
-                  <Avatar className="size-8 rounded-lg">
+                  <Avatar>
                     <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} />
-                    <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+                    <AvatarFallback>{initials}</AvatarFallback>
                   </Avatar>
                   <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user?.fullName ?? "Backoffice"}</span>
@@ -360,9 +391,9 @@ export function BackofficeSidebar(props: React.ComponentProps<typeof Sidebar>) {
               >
                 <DropdownMenuLabel className="p-0 font-normal">
                   <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                    <Avatar className="size-8 rounded-lg">
+                    <Avatar>
                       <AvatarImage src={user?.profileIconUrl ?? undefined} alt={user?.fullName ?? "Backoffice"} />
-                      <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+                      <AvatarFallback>{initials}</AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{user?.fullName ?? "Backoffice"}</span>

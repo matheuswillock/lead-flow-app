@@ -84,6 +84,9 @@ export async function PATCH(
       hasUnlimitedUsers: typeof body.hasUnlimitedUsers === "boolean"
         ? body.hasUnlimitedUsers
         : undefined,
+      hasMonthlyPixOffer: typeof body.hasMonthlyPixOffer === "boolean"
+        ? body.hasMonthlyPixOffer
+        : undefined,
       multiskillEnabled: typeof body.multiskillEnabled === "boolean"
         ? body.multiskillEnabled
         : undefined,

@@ -43,7 +43,7 @@ test.describe("app/[supabaseId]/email/campanhas", () => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
       waitUntil: "domcontentloaded",
     })
-    await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+    await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
       timeout: 30_000,
     })
     await expect(page.getByText("Acesso não liberado")).toHaveCount(0)
@@ -801,7 +801,7 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
       await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
         waitUntil: "domcontentloaded",
       })
-      await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
         timeout: 30_000,
       })
 
@@ -847,6 +847,7 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
     }
     const prisma = getPrisma()
     const teamId = profile.activeTeamId
+    const startedAt = new Date()
     // Janela com o incidente já dentro dela: é exatamente o cenário em que a
     // liberação virava armadilha (o cron repausava e suspendia em minutos).
     const incidentWindows = {
@@ -885,7 +886,7 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
       await page.goto(`/${E2E_MASTER_SUPABASE_ID}/email/campanhas`, {
         waitUntil: "domcontentloaded",
       })
-      await expect(page.locator("h1.text-2xl", { hasText: "Campanhas" })).toBeVisible({
+      await expect(page.locator("h1.text-2xl:visible", { hasText: "Campanhas" })).toBeVisible({
         timeout: 30_000,
       })
 
@@ -929,6 +930,10 @@ test.describe("app/[supabaseId]/email/campanhas — trava de reputação", () =>
             sendingHealthChangedAt: new Date(),
           },
         })
+        .catch(() => {})
+      // A liberação real notifica o time; sem apagar, a notificação vaza para outros specs (ex.: contador do sino).
+      await prisma.notification
+        .deleteMany({ where: { teamId, type: "EMAIL_SENDING_HEALTH_CHANGED", createdAt: { gte: startedAt } } })
         .catch(() => {})
     }
   })

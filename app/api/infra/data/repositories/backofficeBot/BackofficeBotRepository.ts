@@ -8,6 +8,7 @@ import type {
 import { prisma } from "@/app/api/infra/data/prisma";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
 import { normalizePhoneE164 } from "@/lib/studio-bot/phone";
+import { phoneContactFields } from "@/lib/phone-contact";
 import { STUDIO_BOT_OUTBOX_MAX_ATTEMPTS } from "@/lib/studio-bot/outbox-retry";
 import {
   OUTBOUND_DELIVERY_STALE_MS,
@@ -95,7 +96,7 @@ class PrismaBackofficeBotRepository implements IBackofficeBotRepository {
   async findProfileActiveTeam(profileId: string) {
     return prisma.profile.findUnique({
       where: { id: profileId },
-      select: { id: true, activeTeamId: true },
+      select: { id: true, activeTeamId: true, timezone: true },
     });
   }
 
@@ -145,6 +146,12 @@ class PrismaBackofficeBotRepository implements IBackofficeBotRepository {
           avatarUrl: data.avatarUrl,
           avatarStoragePath: data.avatarStoragePath,
           phoneNumber: data.phoneNumber,
+          ...(data.phoneNumber !== undefined
+            ? {
+                phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+                phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
+              }
+            : {}),
           status: data.status,
           providerConfig: data.providerConfig,
           webhookSecret: data.webhookSecret,
@@ -162,6 +169,8 @@ class PrismaBackofficeBotRepository implements IBackofficeBotRepository {
         avatarUrl: data.avatarUrl ?? null,
         avatarStoragePath: data.avatarStoragePath ?? null,
         phoneNumber: data.phoneNumber ?? null,
+        phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+        phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
         status: data.status ?? "pending",
         providerConfig: data.providerConfig ?? {},
         webhookSecret,

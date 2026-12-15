@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react"
 import { Camera, Loader2, Upload } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
+import { ImageCropDialog } from "@/components/image-crop-dialog"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import { useBackofficeAccount } from "../context/BackofficeAccountHook"
 import type { BackofficeAccountData } from "../context/BackofficeAccountTypes"
 
@@ -29,8 +31,11 @@ export function BackofficeProfileIconCard({ account }: Props) {
   const { uploadIcon, removeIcon } = useBackofficeAccount()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null)
+  const [isCropDialogOpen, setIsCropDialogOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [isUploadingIcon, setIsUploadingIcon] = useState(false)
+  const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
 
   const currentIconUrl = avatarPreview ?? resolveIconUrl(account)
   const hasIcon = Boolean(account.profileIconId || account.profileIconUrl || avatarPreview)
@@ -40,7 +45,7 @@ export function BackofficeProfileIconCard({ account }: Props) {
     fileInputRef.current?.click()
   }
 
-  async function handleFiles(files: FileList | null) {
+  function handleFiles(files: FileList | null) {
     if (!files || files.length === 0 || isUploadingIcon) return
 
     const file = files[0]
@@ -54,19 +59,24 @@ export function BackofficeProfileIconCard({ account }: Props) {
       return
     }
 
-    const previewUrl = URL.createObjectURL(file)
+    setCropCandidateFile(file)
+    setIsCropDialogOpen(true)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  async function handleConfirmCroppedIcon(croppedFile: File) {
+    const previewUrl = URL.createObjectURL(croppedFile)
     setAvatarPreview(previewUrl)
     setIsUploadingIcon(true)
 
     try {
-      await uploadIcon(file)
+      await uploadIcon(croppedFile)
     } catch (err) {
       console.error("[BackofficeProfileIconCard][upload]", err)
       toastUserError(err)
       setAvatarPreview(null)
     } finally {
       setIsUploadingIcon(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
 
@@ -86,14 +96,24 @@ export function BackofficeProfileIconCard({ account }: Props) {
 
   return (
     <section aria-labelledby="backoffice-avatar-title" className="flex flex-col gap-4">
+      {confirmDeleteDialog}
+      <ImageCropDialog
+        open={isCropDialogOpen}
+        file={cropCandidateFile}
+        onOpenChange={(open) => {
+          setIsCropDialogOpen(open)
+          if (!open) setCropCandidateFile(null)
+        }}
+        onConfirm={handleConfirmCroppedIcon}
+      />
       <h2 id="backoffice-avatar-title" className="text-base font-medium">
         Ícone de perfil
       </h2>
 
       <div className="flex items-center gap-6">
-        <Avatar className="size-24 border border-border">
+        <Avatar className="size-24">
           {currentIconUrl ? (
-            <AvatarImage src={currentIconUrl} alt="Ícone de perfil" className="object-cover" />
+            <AvatarImage src={currentIconUrl} alt="Ícone de perfil" />
           ) : null}
           <AvatarFallback className="bg-muted">
             <Camera className="size-7 text-muted-foreground" aria-hidden />
@@ -169,7 +189,14 @@ export function BackofficeProfileIconCard({ account }: Props) {
           {hasIcon ? (
             <button
               type="button"
-              onClick={() => void handleDeleteIcon()}
+              onClick={() =>
+                confirmDelete({
+                  title: "Remover o ícone de perfil?",
+                  description: "A imagem atual será apagada e o perfil volta a mostrar o ícone padrão.",
+                  confirmLabel: "Remover",
+                  onConfirm: handleDeleteIcon,
+                })
+              }
               disabled={isUploadingIcon}
               className="cursor-pointer text-left text-xs text-muted-foreground transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
             >

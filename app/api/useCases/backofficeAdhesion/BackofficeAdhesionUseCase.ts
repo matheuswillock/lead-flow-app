@@ -1,14 +1,19 @@
 import type { BackofficeAdhesionStatus } from "@prisma/client"
-import { backofficeShortLinkService } from "@/app/api/services/backoffice/backofficeShortLink/BackofficeShortLinkService"
+import { backofficeShortLinkService } from "@/app/api/services/Backoffice/backofficeShortLink/BackofficeShortLinkService"
 import { Output } from "@/lib/output"
 import {
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
-  AsaasPaymentCancellationError,
+  ALREADY_PAID_CHARGE_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
+  CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE,
+  ChargeCancellationError,
   backofficeAdhesionService,
   BackofficeAdhesionService,
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
 } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
 import {
+  CARD_PROCESSING_MESSAGE,
+  CARD_REFUSED_MESSAGE,
+  CARD_UNCONFIRMED_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
   PAYER_MISMATCH_MESSAGE,
@@ -16,10 +21,10 @@ import {
 } from "@/app/api/services/backofficeAdhesion/BackofficeAdhesionPixPaymentService"
 import { PaymentMethodUnavailableError } from "@/lib/payment-methods/availability"
 import type {
-  BackofficeAdhesionCheckoutInput,
+  BackofficeAdhesionCardCheckoutInput,
   BackofficeAdhesionCreateInput,
   BackofficeAdhesionPaymentWebhookInput,
-  BackofficeAdhesionPixCheckoutInput,
+  BackofficeAdhesionPixCheckoutRequest,
   BackofficeAdhesionUpdateInput,
   IBackofficeAdhesionService,
 } from "@/app/api/services/backofficeAdhesion/IBackofficeAdhesionService"
@@ -122,7 +127,7 @@ const KNOWN_SAFE_ADHESION_ERROR_PATTERNS: readonly RegExp[] = [
   /^Usuários adicionais não estão disponíveis para o ciclo .+$/,
 ]
 
-const ASAAS_CANCELLATION_PUBLIC_MESSAGE =
+const CHARGE_CANCELLATION_PUBLIC_MESSAGE =
   "Não foi possível trocar a forma de pagamento agora. " +
   "A cobrança anterior ainda está sendo encerrada — fale com o suporte antes de pagar, " +
   "para não correr o risco de pagar duas vezes."
@@ -136,11 +141,32 @@ const KNOWN_SAFE_PIX_CHECKOUT_ERROR_MESSAGES = new Set([
   "Já existe uma conta cadastrada com este e-mail",
   "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
   PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
-  ASAAS_ADHESION_PIX_MISMATCH_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
+  ALREADY_PAID_CHARGE_MESSAGE,
   PIX_UNAVAILABLE_MESSAGE,
   INCOMPLETE_PAYER_MESSAGE,
   INVALID_AMOUNT_MESSAGE,
   PAYER_MISMATCH_MESSAGE,
+])
+
+/** Copy do cartão público que pode chegar ao cliente; qualquer outra falha vira a recusa genérica. */
+const KNOWN_SAFE_CARD_CHECKOUT_ERROR_MESSAGES = new Set([
+  CARD_REFUSED_MESSAGE,
+  CARD_UNCONFIRMED_MESSAGE,
+  CARD_PROCESSING_MESSAGE,
+  CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE,
+  "Nome completo inválido",
+  "E-mail inválido",
+  "Telefone inválido",
+  "CPF/CNPJ inválido",
+  "Já existe uma conta cadastrada com este e-mail",
+  "Assinatura já ativada. Use o link de fatura das parcelas pendentes para pagamento.",
+  PIX_PENDING_SWITCH_BLOCKED_MESSAGE,
+  NO_DUE_INSTALLMENT_MESSAGE,
+  ALREADY_PAID_CHARGE_MESSAGE,
+  INCOMPLETE_PAYER_MESSAGE,
+  INVALID_AMOUNT_MESSAGE,
+  "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento.",
 ])
 
 function isKnownSafePixCheckoutError(error: unknown): boolean {
@@ -365,29 +391,22 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
-  async createCheckout(
+  async updatePublicExtras(
     token: string,
-    input: BackofficeAdhesionCheckoutInput
+    input: { extraUsers: number; extraTeams: number }
   ): Promise<Output> {
     try {
-      const result = await this.service.createCheckout(token, input)
+      const result = await this.service.updatePublicExtras(token, input)
       if ("tokenStatus" in result) {
         return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
       }
-      return new Output(true, ["Pagamento gerado com sucesso"], [], result)
+      return new Output(true, [], [], result)
     } catch (error) {
-      console.error("[BackofficeAdhesionUseCase][createCheckout]", error)
-      // `createCheckout` é a rota pública do token de adesão: o leitor deste
-      // toast é o cliente pagando, não o operador. A copy operacional do DA5
-      // (painel Asaas, ledger de migração, id de cobrança) só faz sentido no
-      // log acima — ver `AsaasPaymentCancellationError`.
-      if (error instanceof AsaasPaymentCancellationError) {
-        return new Output(false, [], [ASAAS_CANCELLATION_PUBLIC_MESSAGE], null)
-      }
+      console.error("[BackofficeAdhesionUseCase][updatePublicExtras]", error)
       return new Output(
         false,
         [],
-        [error instanceof Error ? error.message : "Erro ao gerar pagamento"],
+        [error instanceof Error ? error.message : "Erro ao atualizar os adicionais"],
         null
       )
     }
@@ -395,7 +414,7 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
 
   async createPixCheckout(
     token: string,
-    input: BackofficeAdhesionPixCheckoutInput,
+    input: BackofficeAdhesionPixCheckoutRequest,
     idempotencyKey: string
   ): Promise<Output> {
     try {
@@ -411,8 +430,8 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
       if (!isKnownSafePixCheckoutError(error)) {
         console.error("[BackofficeAdhesionUseCase][createPixCheckout]", error)
       }
-      if (error instanceof AsaasPaymentCancellationError) {
-        return new Output(false, [], [ASAAS_CANCELLATION_PUBLIC_MESSAGE], null)
+      if (error instanceof ChargeCancellationError) {
+        return new Output(false, [], [CHARGE_CANCELLATION_PUBLIC_MESSAGE], null)
       }
       return new Output(
         false,
@@ -420,6 +439,31 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
         [isKnownSafePixCheckoutError(error) ? (error as Error).message : PIX_UNAVAILABLE_MESSAGE],
         null
       )
+    }
+  }
+
+  async createCardCheckout(
+    token: string,
+    input: BackofficeAdhesionCardCheckoutInput,
+    idempotencyKey: string
+  ): Promise<Output> {
+    try {
+      if (!idempotencyKey.trim()) {
+        return new Output(false, [], ["Idempotency key é obrigatória"], null)
+      }
+      const result = await this.service.createCardCheckout(token, input, idempotencyKey.trim())
+      if ("tokenStatus" in result) {
+        return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
+      }
+      return new Output(true, ["Pagamento no cartão registrado"], [], result)
+    } catch (error) {
+      if (error instanceof PaymentMethodUnavailableError) {
+        return new Output(false, [], [error.message], null)
+      }
+      const safe = error instanceof Error && KNOWN_SAFE_CARD_CHECKOUT_ERROR_MESSAGES.has(error.message)
+      // Sem detalhe do provider nem dados do cartão no log: só o nome do erro.
+      console.error("[BackofficeAdhesionUseCase][createCardCheckout]", error instanceof Error ? error.name : "erro")
+      return new Output(false, [], [safe ? (error as Error).message : CARD_REFUSED_MESSAGE], null)
     }
   }
 

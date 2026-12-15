@@ -6,6 +6,8 @@ import type { ILeadScheduleRepository } from "@/app/api/infra/data/repositories/
 import { leadScheduleService } from "@/app/api/services/leadSchedule/LeadScheduleService";
 import type { ILeadScheduleService } from "@/app/api/services/leadSchedule/ILeadScheduleService";
 import { isPreScheduleSlotAvailable } from "@/app/api/services/preSchedule/PreScheduleSlotService";
+import { meetingSlotReservationService } from "@/app/api/services/meetingSlotReservation/MeetingSlotReservationService";
+import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation";
 import { normalizeExtraGuests } from "@/lib/scheduling/meetingInputValidation";
 import { PreScheduleSlotConflictError } from "@/app/api/domain/preSchedule/PreScheduleSlotConflictError";
 
@@ -38,6 +40,35 @@ export class LeadScheduleUseCase {
       return new Output(false, [], ["Lead não encontrado ou sem permissão no seu time."], null);
     }
     return new Output(true, [], [], await this.schedules.findByLeadId(leadId));
+  }
+
+  async cancel(leadId: string, access: ScheduleAccess): Promise<Output> {
+    const lead = await this.leads.findAuthorizationSnapshotById(leadId);
+    if (!lead || lead.teamId !== access.teamId) {
+      return new Output(false, [], ["Lead não encontrado ou sem permissão no seu time."], null);
+    }
+
+    const schedule = await this.schedules.findLatestByLeadId(leadId);
+    if (!schedule) {
+      return new Output(false, [], ["Agendamento não encontrado para este lead."], null);
+    }
+
+    await meetingSlotReservationService.releaseConsumedForLead({ leadId });
+    await this.schedules.delete(schedule.id);
+    await this.leads.update(leadId, {
+      meetingDate: null,
+      meetingTitle: null,
+      meetingNotes: null,
+      meetingLink: null,
+      status: lead.status === "scheduled" ? "new_opportunity" : undefined,
+    });
+    invalidateTeamCalendarCache({ teamId: access.teamId, leadId });
+
+    return new Output(true, ["Agendamento cancelado com sucesso."], [], {
+      leadId,
+      scheduleId: schedule.id,
+      cancelled: true,
+    });
   }
 
   async execute(input: ScheduleLeadInput): Promise<Output> {

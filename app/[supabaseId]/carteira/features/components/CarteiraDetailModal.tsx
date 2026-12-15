@@ -5,9 +5,11 @@ import { useParams } from 'next/navigation';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { ExternalLink, File, FileText, Image, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/smoothui/toast';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
+import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
+import { AvatarFallback, Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -278,6 +280,7 @@ export function CarteiraDetailModal({
   const { members: closers } = useTeamClosers(supabaseId, activeTeamId);
   const { healthPlans } = useHealthPlans(supabaseId, activeTeamId);
 
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [form, setForm] = useState<EditForm | null>(null);
@@ -353,6 +356,7 @@ export function CarteiraDetailModal({
     setIsSaving(true);
     try {
       await onSave(detail.leadId, {
+        contractType: data.contractType,
         operadora: data.operadora,
         productName: data.productName ?? null,
         amount: data.amount,
@@ -362,6 +366,7 @@ export function CarteiraDetailModal({
         notes: data.notes ?? null,
         holder: {
           name: data.contractHolder.name,
+          razaoSocial: data.contractHolder.razaoSocial ?? null,
           birthDate: data.contractHolder.birthDate.toISOString(),
           document: sanitizeRgCpfDigits(data.contractHolder.document),
           cnpj: data.contractHolder.cnpj ?? null,
@@ -740,10 +745,12 @@ export function CarteiraDetailModal({
           ) : (
             <>
               {detail?.contract && (
-                <Button variant="outline" onClick={startEditing}>
-                  <Pencil className="mr-1.5 size-3.5" />
-                  Editar
-                </Button>
+                <ReadOnlyActionGuard isReadOnly={isReadOnlyAccess}>
+                  <Button variant="outline" onClick={startEditing}>
+                    <Pencil className="mr-1.5 size-3.5" />
+                    Editar
+                  </Button>
+                </ReadOnlyActionGuard>
               )}
               <Button variant="outline" onClick={handleClose}>
                 Fechar

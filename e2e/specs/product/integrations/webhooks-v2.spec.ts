@@ -235,12 +235,29 @@ test.describe("webhook v2 + API Studio — ponta a ponta", () => {
     await expect(page.getByText(`${LEAD_NAME_PREFIX}Perde Horário`).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(`${LEAD_NAME_PREFIX}Ganha Horário`).first()).toBeVisible();
 
-    const statusFilter = page.getByRole("button", { name: /^Status/ }).first();
+    const addFilterButton = page.getByRole("button", { name: /^Filtro$/i }).first();
     await expect(async () => {
-      await statusFilter.click();
-      await expect(page.getByRole("option", { name: "Precisa remarcar" })).toBeVisible({ timeout: 1_500 });
+      await addFilterButton.click();
+      await expect(page.locator('[data-slot="cascader-panel"]').last()).toBeVisible({ timeout: 1_500 });
     }).toPass({ timeout: 30_000 });
-    await page.getByRole("option", { name: "Precisa remarcar" }).click();
+    await page
+      .locator('[data-slot="cascader-panel"]')
+      .last()
+      .locator('[data-slot="cascader-item"]', { hasText: "Sinalizadores" })
+      .first()
+      .click();
+    await page
+      .locator('[data-slot="cascader-panel"]')
+      .last()
+      .locator('[data-slot="cascader-item"]', { hasText: "Precisa remarcar" })
+      .first()
+      .click();
+    await page
+      .locator('[data-slot="cascader-panel"]')
+      .last()
+      .locator('[data-slot="cascader-item"]', { hasText: "Sim" })
+      .first()
+      .click();
 
     await expect(page.getByText(`${LEAD_NAME_PREFIX}Perde Horário`).first()).toBeVisible();
     await expect(page.getByText(`${LEAD_NAME_PREFIX}Ganha Horário`)).toHaveCount(0);

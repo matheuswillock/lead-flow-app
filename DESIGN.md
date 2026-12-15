@@ -73,7 +73,7 @@ Product UI scale (UI Kit):
 - Body large: Inter `15px`, `400`
 - Body (default UI): Inter `13px`, `400`
 - Caption / metadata: Inter `12px`, `400`, `--muted-foreground`
-- Group label: Inter `10px`, `600`, `letter-spacing: 0.06em`, uppercase
+- Group label: Inter `11px`, `600`, `letter-spacing: 0.06em`, uppercase (11px is the floor for functional text; the kit used 10px before)
 
 Landing scale:
 - Display XL: `72px`, `font-weight: 800`, `line-height: 0.98`, `letter-spacing: -0.03em`
@@ -126,6 +126,13 @@ Anti-patterns:
 - Do not mix more than two accent families in one component.
 - Do not use giant radius for every element.
 - Do not place bright accents on large background fills.
+- Do not stack boxes: no card inside a card, no bordered panel inside a bordered panel, no divider plus border plus tinted fill on the same edge. Use one surface level per region and separate content with spacing, typography and at most one hairline.
+- Icon-only controls (settings, status, attach) need `aria-label` and a tooltip (`components/ui/tooltip`); status that was written text becomes an icon with the text in the tooltip.
+
+Shared interaction components (decision 2026-12-10):
+- Copy actions use `components/smoothui/button-copy` (`size="compact"` next to inline text, default size elsewhere). No hand-rolled `Copy` icon plus `navigator.clipboard` buttons.
+- Empty states use `components/ui/empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) with a single primary action when there is one. A team with zero leads shows `Empty` in the CRM pipeline and in the board instead of empty columns; per-column "drop here" hints stay.
+- Avatars use `components/ui/avatar` (ReUI: `Avatar` with `size` sm/default/lg, `AvatarImage`, `AvatarFallback`, `AvatarBadge`), always circular. Do not put `border`, `rounded-*` or a square background on `Avatar`/`AvatarImage`/`AvatarFallback`; the component draws its own hairline ring. Unread messages on a contact use `components/avatar-message-count` (ReUI c-avatar-34 pattern: count bubble at the avatar's top-right, `semantic-danger`). `components/smoothui/avatar` and `components/reui/avatar` were removed.
 
 ---
 
@@ -304,14 +311,20 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--stage-offer-negotiation": "#b5a8cc",
   "--stage-pending-documents": "#c99530",
   "--stage-offer-submission": "#5bbcb6",
-  "--stage-dps-agreement": "#8ac4e0",
-  "--stage-invoice-payment": "#c99530",
+  "--stage-dps-agreement": "#8fb85a",
+  "--stage-invoice-payment": "#d47aa8",
   "--stage-disqualified": "#c96060",
   "--stage-opportunity-lost": "#c96060",
   "--stage-operator-denied": "#c96060",
   "--stage-contract-finalized": "#3faa8a",
   "--stage-foreground-mix": "55%",
-  "--stage-solid-foreground": "#17171c"
+  "--stage-solid-foreground": "#17171c",
+  "--success-foreground": "var(--color-emerald-900)",
+  "--info-foreground": "var(--color-violet-900)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-900)",
+  "--invert": "var(--color-zinc-900)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:LIGHT:END -->
@@ -414,7 +427,13 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--sidebar-ring": "oklch(0.646 0.222 41.116)",
   "--btn-primary-bg": "#ff6900",
   "--btn-primary-foreground": "#ffffff",
-  "--stage-foreground-mix": "60%"
+  "--stage-foreground-mix": "60%",
+  "--success-foreground": "var(--color-emerald-600)",
+  "--info-foreground": "var(--color-violet-600)",
+  "--warning": "var(--color-yellow-500)",
+  "--warning-foreground": "var(--color-yellow-600)",
+  "--invert": "var(--color-zinc-700)",
+  "--invert-foreground": "var(--color-zinc-50)"
 }
 ```
 <!-- TOKENS:DARK:END -->
@@ -487,7 +506,23 @@ The following blocks are parsed by `scripts/design/sync-tokens.ts`.
   "--motion-duration-base": "var(--motion-duration-base)",
   "--motion-duration-slow": "var(--motion-duration-slow)",
   "--motion-ease-standard": "var(--motion-ease-standard)",
-  "--motion-ease-entrance": "var(--motion-ease-entrance)"
+  "--motion-ease-entrance": "var(--motion-ease-entrance)",
+  "--color-chart-5": "var(--chart-5)",
+  "--color-chart-4": "var(--chart-4)",
+  "--color-chart-3": "var(--chart-3)",
+  "--color-chart-2": "var(--chart-2)",
+  "--color-chart-1": "var(--chart-1)",
+  "--radius-2xl": "calc(var(--radius) * 1.8)",
+  "--radius-3xl": "calc(var(--radius) * 2.2)",
+  "--radius-4xl": "calc(var(--radius) * 2.6)",
+  "--color-invert-foreground": "var(--invert-foreground)",
+  "--color-invert": "var(--invert)",
+  "--color-warning-foreground": "var(--warning-foreground)",
+  "--color-warning": "var(--warning)",
+  "--color-info-foreground": "var(--info-foreground)",
+  "--color-info": "var(--info)",
+  "--color-success-foreground": "var(--success-foreground)",
+  "--color-success": "var(--success)"
 }
 ```
 <!-- TOKENS:THEME_INLINE_MAP:END -->
@@ -615,14 +650,16 @@ Source: `UI-Kit.html`, section "Etapas do pipeline" (`stage-grid`). One hue per 
 | `offerNegotiation` | Negociação | `--stage-offer-negotiation` | `#b5a8cc` |
 | `pending_documents` | Documentos pendentes | `--stage-pending-documents` | `#c99530` |
 | `offerSubmission` | Proposta | `--stage-offer-submission` | `#5bbcb6` |
-| `dps_agreement` | DPS \| Contrato | `--stage-dps-agreement` | `#8ac4e0` |
-| `invoicePayment` | Boleto | `--stage-invoice-payment` | `#c99530` |
+| `dps_agreement` | DPS \| Contrato | `--stage-dps-agreement` | `#8fb85a` |
+| `invoicePayment` | Boleto | `--stage-invoice-payment` | `#d47aa8` |
 | `disqualified` | Desqualificado | `--stage-disqualified` | `#c96060` |
 | `opportunityLost` | Perdido | `--stage-opportunity-lost` | `#c96060` |
 | `operator_denied` | Negado operadora | `--stage-operator-denied` | `#c96060` |
 | `contract_finalized` | Negócio fechado | `--stage-contract-finalized` | `#3faa8a` |
 
-Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#b5a8cc`), which have no `LeadStatus` yet.
+Only the three negative-closing stages (`disqualified`, `opportunityLost`, `operator_denied`) share a hue, on purpose: they mean the same thing (the lead left the funnel) and the badge label tells them apart. Every other stage keeps a distinct hue so a column or badge is never confused with another by color alone; `lib/lead-status.test.ts` enforces this. `dps_agreement` (`#8fb85a`) and `invoicePayment` (`#d47aa8`) were moved off `pricingRequest` and `pending_documents` for that reason; both keep contrast >= 6:1 for the derived badge text in light and dark, and >= 6:1 for `--stage-solid-foreground` on the column header.
+
+Support tokens: `--stage-foreground-mix` (light `55%`, dark `60%`) and `--stage-solid-foreground` (`#17171c`). The kit also lists `Contato feito` (`#6b93d8`) and `Reagendado` (`#7aa5c9`), which have no `LeadStatus` yet.
 
 ---
 

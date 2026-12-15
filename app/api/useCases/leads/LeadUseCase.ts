@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cacheTags } from "@/lib/cache/cacheTags";
+import { canEnterNoShow, NO_SHOW_REQUIRES_SCHEDULE_MESSAGE } from "@/lib/lead-meeting";
 import { publicFormsRepository } from "@/app/api/infra/data/repositories/publicForms/PublicFormsRepository";
 import { leadTransferRepository } from "@/app/api/infra/data/repositories/leadTransfer/LeadTransferRepository";
 import { leadAttachmentService } from "@/app/api/services/LeadAttachment/LeadAttachmentService";
@@ -258,7 +259,7 @@ export class LeadUseCase implements ILeadUseCase {
         startDateAt: new Date(),
         duration: 0,
         amount,
-        notes: "Lead importado como negocio fechado",
+        notes: "Lead importado como negócio fechado",
       });
     }
 
@@ -314,6 +315,14 @@ export class LeadUseCase implements ILeadUseCase {
     // `existingLeadId` na corrida de índice único) também enxergar.
     let managerId: string | undefined;
     try {
+      // No Show exige agendamento: só nasce em no_show quem já chega com closer e data (o agendamento é criado em seguida).
+      if (
+        data.status === LeadStatus.no_show &&
+        !canEnterNoShow({ hasSchedule: !!(data.closerId && data.meetingDate) })
+      ) {
+        return new Output(false, [], [NO_SHOW_REQUIRES_SCHEDULE_MESSAGE], null);
+      }
+
       // Buscar informações do perfil através do ProfileUseCase
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       
@@ -460,6 +469,7 @@ export class LeadUseCase implements ILeadUseCase {
         name: data.name,
         email: data.email || null,
         phone: data.phone || null,
+        phoneCountry: data.phoneCountry || "BR",
         cnpj: data.cnpj || null,
         // Razão social é resolvida em background após a criação (ver enrichLeadRazaoSocial).
         razaoSocial: null,
@@ -1032,6 +1042,7 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.name !== undefined) updateData.name = data.name;
       if (data.email !== undefined) updateData.email = data.email || null;
       if (data.phone !== undefined) updateData.phone = data.phone || null;
+      if (data.phoneCountry !== undefined) updateData.phoneCountry = data.phoneCountry;
       if (data.cnpj !== undefined) {
         const nextCnpj = data.cnpj?.trim() || null;
         const previousCnpj = leadForDraft.cnpj?.trim() || null;
@@ -1424,6 +1435,15 @@ export class LeadUseCase implements ILeadUseCase {
         ...extra,
       });
 
+      if (status === LeadStatus.no_show && existingLead.status !== LeadStatus.no_show) {
+        const schedule = await leadScheduleRepository.findLatestByLeadId(id);
+        if (!canEnterNoShow({ hasSchedule: !!schedule })) {
+          return new Output(false, [], [NO_SHOW_REQUIRES_SCHEDULE_MESSAGE], {
+            transition: createTransition(false, "validation_error"),
+          });
+        }
+      }
+
       if (status === LeadStatus.contract_finalized) {
         const earlyGate = await leadStatusTransitionGateEvaluatorService.evaluate({
           lead: existingLead,
@@ -1528,7 +1548,12 @@ export class LeadUseCase implements ILeadUseCase {
           rule.requiredStatus
       );
 
-      if (combinedTransitionRules.length > 0) {
+      // Lead sem reunião realizada (No Show) sempre pode ser reagendado para Agendado,
+      // independente de regras combined_transition configuradas pelo time.
+      const isNoShowReschedule =
+        status === LeadStatus.scheduled && existingLead.status === LeadStatus.no_show;
+
+      if (combinedTransitionRules.length > 0 && !isNoShowReschedule) {
         // OR logic: transition is allowed when the current status satisfies ANY rule.
         const anySatisfied = combinedTransitionRules.some(
           (rule) => existingLead.status === rule.requiredStatus
@@ -2345,6 +2370,8 @@ export class LeadUseCase implements ILeadUseCase {
       name: lead.name,
       email: lead.email,
       phone: lead.phone,
+      phoneCountry: lead.phoneCountry ?? null,
+      phoneE164: lead.phoneE164 ?? null,
       cnpj: lead.cnpj,
       razaoSocial: lead.razaoSocial ?? null,
       age: lead.age,

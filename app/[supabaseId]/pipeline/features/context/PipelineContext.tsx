@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useMemo, useState, useEffect, useRef, useCallback } from "react";
 import type { VisibilityState } from "@tanstack/react-table";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { Lead, ColumnKey } from "./PipelineTypes";
 import { createBoardService } from "@/app/[supabaseId]/board/features/services/BoardService";
 import { IBoardService } from "@/app/[supabaseId]/board/features/services/IBoardServices";
@@ -39,6 +39,7 @@ interface IPipelineProviderProps {
   children: ReactNode;
   pipelineService?: IBoardService;
   externalFilters?: CrmFiltersState;
+  onDraftCountChange?: (count: number) => void;
 }
 
 interface TaskOwner {
@@ -60,24 +61,28 @@ export type PipelineTableColumnKey =
   | "closerId"
   | "meetingDate"
   | "contacts"
-  | "createdAt";
+  | "createdAt"
+  | "updatedAt";
 
 export type PipelineTableColumnVisibility = Record<PipelineTableColumnKey, boolean>;
 
+// Padrão enxuto para caber sem rolagem lateral; o resto do lead fica no lead aberto pela linha.
+// Quem já escolheu colunas mantém a própria escolha (salva no navegador).
 export const DEFAULT_PIPELINE_TABLE_COLUMN_VISIBILITY: PipelineTableColumnVisibility = {
   name: true,
   leadCode: false,
-  email: true,
+  email: false,
   phone: true,
-  currentHealthPlan: true,
+  currentHealthPlan: false,
   currentValue: true,
   status: true,
-  ticket: true,
+  ticket: false,
   assignedTo: true,
-  closerId: true,
+  closerId: false,
   meetingDate: true,
   contacts: false,
-  createdAt: true,
+  createdAt: false,
+  updatedAt: false,
 };
 
 export const DEFAULT_PIPELINE_TABLE_COLUMN_ORDER: string[] = [
@@ -95,7 +100,7 @@ export const DEFAULT_PIPELINE_TABLE_COLUMN_ORDER: string[] = [
   "closerId",
   "meetingDate",
   "createdAt",
-  "actions",
+  "updatedAt",
 ];
 
 interface IPipelineContextState {
@@ -110,6 +115,8 @@ interface IPipelineContextState {
   setOriginFilter: (value: LeadOriginFilterValue | "") => void;
   onlyDraft: boolean;
   setOnlyDraft: (value: boolean) => void;
+  isOnlyDraftActive: boolean;
+  draftCount: number;
   onlyNeedsReschedule: boolean;
   setOnlyNeedsReschedule: (value: boolean) => void;
   allLeads: Lead[]; // Todos os leads em um array flat
@@ -183,6 +190,7 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
   children, 
   pipelineService,
   externalFilters,
+  onDraftCountChange,
 }) => {
   const resolvedPipelineService = useMemo(
     () => pipelineService ?? createBoardService(),
@@ -496,7 +504,6 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
         if (result.isValid && result.result) {
           const leadsPayload = result.result as { leads: Lead[]; total: number } | Lead[];
           const fetchedLeads: Lead[] = Array.isArray(leadsPayload) ? leadsPayload : leadsPayload.leads;
-          console.info('[PipelineContext] Leads fetched from API:', fetchedLeads.length, 'leads');
           lastLeadsLoadKeyRef.current = loadKey;
           const leadsWithLeadTimeState = fetchedLeads.map((lead: Lead) => {
             if (!lead.status) {
@@ -798,6 +805,8 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
     const activeClosers = externalFilters?.closerFilter ?? [];
     const activeStart = externalFilters !== undefined ? externalFilters.periodStart : periodStart;
     const activeEnd = externalFilters !== undefined ? externalFilters.periodEnd : periodEnd;
+    const activeUpdatedStart = externalFilters?.updatedPeriodStart ?? "";
+    const activeUpdatedEnd = externalFilters?.updatedPeriodEnd ?? "";
     const activeScheduledStart =
       externalFilters !== undefined ? externalFilters.scheduledPeriodStart : "";
     const activeScheduledEnd =
@@ -845,6 +854,15 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
       const beforeEnd = !activeEnd || createdKey <= activeEnd;
       const matchesPeriod = afterStart && beforeEnd;
 
+      let matchesUpdatedPeriod = true;
+      if (activeUpdatedStart || activeUpdatedEnd) {
+        const updatedKey = formatDateKey(lead.updatedAt, tz);
+        matchesUpdatedPeriod =
+          Boolean(updatedKey) &&
+          (!activeUpdatedStart || updatedKey >= activeUpdatedStart) &&
+          (!activeUpdatedEnd || updatedKey <= activeUpdatedEnd);
+      }
+
       let matchesScheduledPeriod = true;
       if (activeScheduledStart || activeScheduledEnd) {
         if (!lead.meetingDate) {
@@ -883,10 +901,23 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
         matchesNeedsReschedule &&
         matchesOrigin &&
         matchesPeriod &&
+        matchesUpdatedPeriod &&
         matchesScheduledPeriod
       );
     });
   }, [allLeads, externalFilters, query, assignedUser, onlyMeetingsHeld, onlyTransfer, originFilter, onlyDraft, onlyNeedsReschedule, periodStart, periodEnd, tz]);
+
+  const draftCount = useMemo(
+    () => allLeads.filter((lead) => lead.status === null || lead.status === undefined).length,
+    [allLeads]
+  );
+
+  const isOnlyDraftActive =
+    externalFilters !== undefined ? externalFilters.onlyDraft : onlyDraft;
+
+  useEffect(() => {
+    onDraftCountChange?.(draftCount);
+  }, [draftCount, onDraftCountChange]);
 
   // Extrair lista de responsáveis únicos
   const taskOwners = useMemo(() => {
@@ -911,6 +942,8 @@ export const PipelineProvider: React.FC<IPipelineProviderProps> = ({
     setOriginFilter,
     onlyDraft,
     setOnlyDraft,
+    isOnlyDraftActive,
+    draftCount,
     onlyNeedsReschedule,
     setOnlyNeedsReschedule,
     allLeads,

@@ -12,11 +12,20 @@ describe("resolveSafeReturnPath", () => {
     )
   })
 
+  it("aceita o consentimento OAuth MCP com ou sem query string OAuth", () => {
+    expect(resolveSafeReturnPath("/oauth/mcp/consent")).toBe("/oauth/mcp/consent")
+    expect(
+      resolveSafeReturnPath("/oauth/mcp/consent?client_id=antigravity&state=abc123"),
+    ).toBe("/oauth/mcp/consent?client_id=antigravity&state=abc123")
+  })
+
   it.each([
     "https://evil.test/adquirir/creditos",
     "//evil.test/adquirir/creditos",
     "/\\evil.test",
     "/adquirir/creditos/../../admin",
+    "/oauth/mcp/consent/../admin",
+    "/oauth/mcp/consent#fragment",
     "/adquirir/creditos?x=1",
     "/outra-pagina",
     "javascript:void(0)",

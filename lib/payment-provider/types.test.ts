@@ -22,6 +22,7 @@ describe("payment provider domain vocabulary", () => {
       CARD: "CARD",
       STATUS_QUERY: "STATUS_QUERY",
       FULL_REFUND: "FULL_REFUND",
+      CHARGE_CANCELLATION: "CHARGE_CANCELLATION",
       WEBHOOK: "WEBHOOK",
     })
     expect(PAYMENT_ATTEMPT_STATUSES.UNKNOWN).toBe("UNKNOWN")

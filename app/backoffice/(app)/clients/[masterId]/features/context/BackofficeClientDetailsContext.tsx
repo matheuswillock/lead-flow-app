@@ -16,6 +16,7 @@ import type {
   BackofficeClientDetails,
   BackofficeClientDetailsFilters,
   BackofficeClientPendingAction,
+  BackofficeClientAcceptance,
   BackofficePagination,
 } from "./BackofficeClientDetailsTypes"
 import { useTimezone } from "@/app/context/TimezoneContext"
@@ -48,7 +49,7 @@ const DEFAULT_INVOICE_FILTERS: BackofficeClientInvoiceFilters = {
   period: "all",
 }
 
-type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "emails" | "forms"
+type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "acceptances" | "emails" | "sent-emails" | "forms"
 
 interface BackofficeClientDetailsContextValue {
   masterId: string
@@ -71,6 +72,8 @@ interface BackofficeClientDetailsContextValue {
   isInvoicesLoading: boolean
   isPendingActionsLoading: boolean
   isCancelingPendingAction: boolean
+  isCancelingInvoice: boolean
+  isMarkingInvoicePaidExternally: boolean
   error: string | null
   teamsError: string | null
   invoicesError: string | null
@@ -93,8 +96,17 @@ interface BackofficeClientDetailsContextValue {
   }) => Promise<void>
   setInvoicesPage: (page: number) => Promise<void>
   setInvoicesFilters: (filters: Partial<BackofficeClientInvoiceFilters>) => Promise<void>
+  acceptances: BackofficeClientAcceptance[]
+  isAcceptancesLoading: boolean
+  acceptancesError: string | null
   fetchPendingActions: () => Promise<void>
+  fetchAcceptances: () => Promise<void>
   cancelPendingAction: (pendingActionId: string) => Promise<string>
+  cancelInvoice: (invoiceId: string) => Promise<string>
+  markInvoicePaidExternally: (
+    invoiceId: string,
+    input: { reference: string; proofUrl?: string | null }
+  ) => Promise<string>
   reload: () => Promise<void>
   clearFilters: () => Promise<void>
 }
@@ -130,11 +142,16 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
     overdue: 0,
   })
   const [pendingActions, setPendingActions] = useState<BackofficeClientPendingAction[]>([])
+  const [acceptances, setAcceptances] = useState<BackofficeClientAcceptance[]>([])
+  const [isAcceptancesLoading, setIsAcceptancesLoading] = useState(false)
+  const [acceptancesError, setAcceptancesError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isTeamsLoading, setIsTeamsLoading] = useState(false)
   const [isInvoicesLoading, setIsInvoicesLoading] = useState(true)
   const [isPendingActionsLoading, setIsPendingActionsLoading] = useState(true)
   const [isCancelingPendingAction, setIsCancelingPendingAction] = useState(false)
+  const [isCancelingInvoice, setIsCancelingInvoice] = useState(false)
+  const [isMarkingInvoicePaidExternally, setIsMarkingInvoicePaidExternally] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [teamsError, setTeamsError] = useState<string | null>(null)
   const [invoicesError, setInvoicesError] = useState<string | null>(null)
@@ -327,6 +344,20 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
     await loadPendingActions()
   }, [loadPendingActions])
 
+  const fetchAcceptances = useCallback(async () => {
+    setIsAcceptancesLoading(true)
+    setAcceptancesError(null)
+    try {
+      setAcceptances(await service.getAcceptancesByMasterId(masterId))
+    } catch (err) {
+      console.error("[BackofficeClientDetailsContext][acceptances]", err)
+      setAcceptancesError("Erro ao carregar aceites do cliente")
+      setAcceptances([])
+    } finally {
+      setIsAcceptancesLoading(false)
+    }
+  }, [masterId, service])
+
   const cancelPendingAction = useCallback(async (pendingActionId: string) => {
     if (isCancelingPendingAction) {
       throw new Error("Cancelamento já em andamento")
@@ -353,6 +384,59 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
     masterId,
     service,
   ])
+
+  const cancelInvoice = useCallback(async (invoiceId: string) => {
+    if (isCancelingInvoice) {
+      throw new Error("Cancelamento já em andamento")
+    }
+
+    setIsCancelingInvoice(true)
+    try {
+      const result = await service.cancelInvoice(masterId, invoiceId)
+      await loadInvoices(invoicesPagination.page, invoicesPagination.pageSize, invoiceFilters)
+      return result.message
+    } finally {
+      setIsCancelingInvoice(false)
+    }
+  }, [
+    invoiceFilters,
+    invoicesPagination.page,
+    invoicesPagination.pageSize,
+    isCancelingInvoice,
+    loadInvoices,
+    masterId,
+    service,
+  ])
+
+  const markInvoicePaidExternally = useCallback(
+    async (invoiceId: string, input: { reference: string; proofUrl?: string | null }) => {
+      if (isMarkingInvoicePaidExternally) {
+        throw new Error("Baixa externa já em andamento")
+      }
+
+      setIsMarkingInvoicePaidExternally(true)
+      try {
+        const result = await service.markInvoicePaidExternally(masterId, invoiceId, input)
+        await Promise.all([
+          loadInvoices(invoicesPagination.page, invoicesPagination.pageSize, invoiceFilters),
+          loadPendingActions(),
+        ])
+        return result.message
+      } finally {
+        setIsMarkingInvoicePaidExternally(false)
+      }
+    },
+    [
+      invoiceFilters,
+      invoicesPagination.page,
+      invoicesPagination.pageSize,
+      isMarkingInvoicePaidExternally,
+      loadInvoices,
+      loadPendingActions,
+      masterId,
+      service,
+    ]
+  )
 
   const reload = useCallback(async () => {
     await Promise.all([
@@ -405,6 +489,8 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
         isInvoicesLoading,
         isPendingActionsLoading,
         isCancelingPendingAction,
+        isCancelingInvoice,
+        isMarkingInvoicePaidExternally,
         error,
         teamsError,
         invoicesError,
@@ -419,8 +505,14 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
         fetchInvoices,
         setInvoicesPage,
         setInvoicesFilters,
+        acceptances,
+        isAcceptancesLoading,
+        acceptancesError,
         fetchPendingActions,
+        fetchAcceptances,
         cancelPendingAction,
+        cancelInvoice,
+        markInvoicePaidExternally,
         reload,
         clearFilters,
       }}

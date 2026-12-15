@@ -5,10 +5,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Clock, RefreshCw } from "lucide-react";
 import { DataTable } from "@/app/[supabaseId]/components/data-table/DataTable";
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import type { TeamSummary } from "@/app/context/TeamContext";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import type { ManagerTeamTableRow } from "../types";
-import { createColumns } from "./ManagerTeamsColumns";
+import { createColumns, MANAGER_TEAMS_HIDDEN_COLUMNS } from "./ManagerTeamsColumns";
 
 interface ManagerTeamsContainerProps {
   teams: TeamSummary[];
@@ -25,6 +26,8 @@ interface ManagerTeamsContainerProps {
   onRefreshTeams: () => void;
   onOpenCreateTeam: () => void;
   canManageTeams: boolean;
+  /** Só o master paga o time pendente; o gerente que o criou vê que o pagamento está com o master. */
+  canPayPending: boolean;
   canManageScheduleSettings: boolean;
   loading: boolean;
   error: string | null;
@@ -45,6 +48,7 @@ export function ManagerTeamsContainer({
   onRefreshTeams,
   onOpenCreateTeam,
   canManageTeams,
+  canPayPending,
   canManageScheduleSettings,
   loading,
   error,
@@ -81,13 +85,14 @@ export function ManagerTeamsContainer({
     ownAccountTeamCount,
     onSetActiveTeam,
     onSetDefaultTeam,
-    onManageTeam,
     onViewPendingCheckout,
     onEditPendingPayment,
     onCancelPendingTeam,
     canManageTeams,
-    canManageScheduleSettings,
+    canPayPending,
   });
+  // Clicar na linha abre "Gerenciar" (configurações do time), quando a pessoa pode gerenciar.
+  const canOpenTeam = (team: ManagerTeamTableRow) => !team.isPending && (canManageTeams || canManageScheduleSettings);
 
   return (
     <div className="container mx-auto py-6 px-6 space-y-6">
@@ -120,15 +125,17 @@ export function ManagerTeamsContainer({
             </TooltipTrigger>
             <TooltipContent>Atualizar</TooltipContent>
           </Tooltip>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onOpenCreateTeam}
-            disabled={!canManageTeams}
-            className="max-lg:h-11!"
-          >
-            Criar time
-          </Button>
+          <ReadOnlyActionGuard>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onOpenCreateTeam}
+              disabled={!canManageTeams}
+              className="max-lg:h-11!"
+            >
+              Criar time
+            </Button>
+          </ReadOnlyActionGuard>
         </div>
       </div>
       {pendingCount > 0 ? (
@@ -159,7 +166,12 @@ export function ManagerTeamsContainer({
             columns={columns}
             data={tableData}
             loading={loading}
-            getRowClassName={(row) => (row.isPending ? "opacity-50" : "")}
+            getRowClassName={(row) => (row.isPending ? "opacity-70" : "")}
+            onRowClick={(row) => {
+              if (canOpenTeam(row)) onManageTeam(row.id, row.name);
+            }}
+            getRowLabel={(row) => `Gerenciar ${row.name}`}
+            initialHiddenColumns={MANAGER_TEAMS_HIDDEN_COLUMNS}
             toolbar={{
               search: { columnId: "name", placeholder: "Buscar por nome ou e-mail..." },
               selectFilters: [

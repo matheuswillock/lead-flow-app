@@ -5,14 +5,15 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/ui/badge";
-import { CopyIcon } from "@/components/ui/copy";
-import { toast } from "sonner";
+import ButtonCopy from "@/components/smoothui/button-copy";
+import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 import { cn } from "@/lib/utils";
 import {
     isMeetingFollowUpOverdue,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/lead-meeting";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
+import { getInitials } from "@/lib/initials"
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -56,6 +58,7 @@ function LeadCardComponent({
     attachmentCount = 0,
 }: LeadCardProps) {
     const { leadCardDisplay } = useBoardContext();
+    const isReadOnlyAccess = useIsReadOnlyAccess();
     const { tz } = useTimezone();
     const showName = leadCardDisplay.name;
     const showId = leadCardDisplay.id;
@@ -67,14 +70,16 @@ function LeadCardComponent({
     const hasHeaderInfo = showName || showId || showEntryDate;
 
     // Verifica se o lead está em uma coluna que permite finalizar contrato
-    const canFinalizeContract = columnKey === 'invoicePayment' || 
+    // Em somente leitura nenhuma ação de escrita aparece no cartão.
+    const canWrite = !isReadOnlyAccess;
+    const canFinalizeContract = canWrite && (columnKey === 'invoicePayment' ||
                                 columnKey === 'dps_agreement' ||
-                                columnKey === 'offerSubmission';
+                                columnKey === 'offerSubmission');
 
     // Verifica se o lead está na coluna de nova oportunidade (pode agendar)
-    const canScheduleMeeting = columnKey === 'new_opportunity';
+    const canScheduleMeeting = canWrite && columnKey === 'new_opportunity';
     const isScheduled = columnKey === 'scheduled';
-    const isNoShow = columnKey === 'no_show';
+    const isNoShow = canWrite && columnKey === 'no_show';
     const canMarkNoShow =
         isScheduled && isMeetingOverdue(lead.meetingDate) && lead.meetingHeald !== "yes";
     const isFollowUpOverdue = isMeetingFollowUpOverdue({
@@ -83,6 +88,7 @@ function LeadCardComponent({
         meetingHeald: lead.meetingHeald,
     });
     const canConfirmPresence =
+        canWrite &&
         isScheduled &&
         !lead.isTransfer &&
         canConfirmMeetingPresence({
@@ -158,14 +164,14 @@ function LeadCardComponent({
     const closerName = lead.closer?.fullName || lead.closer?.email;
     const hasMeetingInfo = Boolean(lead.meetingDate || lead.meetingNotes || closerName);
 
-    const handleCopyLeadCode = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleCopyLeadCode = async () => {
         try {
             await navigator.clipboard.writeText(lead.leadCode);
             toast.success("ID copiado");
         } catch (error) {
             console.error("Erro ao copiar ID do lead:", error);
             toast.error("Não foi possível copiar o ID");
+            throw error;
         }
     };
 
@@ -173,7 +179,7 @@ function LeadCardComponent({
     return (
         <Card
             key={lead.id}
-            draggable
+            draggable={!isReadOnlyAccess}
             onMouseDown={handleCardMouseDown}
             onDragStart={(e) => handleCardDragStart(e, lead.id, columnKey)}
             onClick={() => handleCardClick(lead)}
@@ -201,19 +207,20 @@ function LeadCardComponent({
                             {lead.isTransfer && (
                                 <Badge variant="secondary">Transferência ativa</Badge>
                             )}
-                            <button
-                                type="button"
-                                onClick={handleCopyLeadCode}
-                                className="rounded-md p-1 transition-colors hover:bg-accent/60"
-                                aria-label="Copiar ID do lead"
-                            >
-                                <CopyIcon size={16} />
-                            </button>
+                            {/* Evita abrir o lead ao copiar o ID. */}
+                            <span onClick={(e) => e.stopPropagation()}>
+                                <ButtonCopy size="compact" label="Copiar ID do lead" onCopy={handleCopyLeadCode} />
+                            </span>
                         </div>
                     )}
                     {showEntryDate && (
                         <div className="mt-1 text-xs text-accent-foreground">
                             Entrada: {formatDate(lead.createdAt, tz)}
+                        </div>
+                    )}
+                    {showEntryDate && (
+                        <div className="mt-1 text-xs text-accent-foreground">
+                            Atualizado: {formatDate(lead.updatedAt, tz)}
                         </div>
                     )}
                 </CardHeader>
@@ -275,7 +282,7 @@ function LeadCardComponent({
                         Reagendar Reunião
                     </Button>
                 )}
-                {isScheduled && lead.meetingDate && (
+                {canWrite && isScheduled && lead.meetingDate && (
                     <Button
                         size="sm"
                         variant="outline"
@@ -309,14 +316,16 @@ function LeadCardComponent({
                 )}
                 {canMarkNoShow && (
                     <div className="flex flex-col gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full cursor-pointer"
-                            onClick={handleNoShowClick}
-                        >
-                            Marcar No-show
-                        </Button>
+                        {canWrite && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full cursor-pointer"
+                                onClick={handleNoShowClick}
+                            >
+                                Marcar No-show
+                            </Button>
+                        )}
                         {lead.meetingLink && (
                             <Button
                                 size="sm"
@@ -356,17 +365,17 @@ function LeadCardComponent({
                     </div>
                 )}
                 {lead.isLeadTimeBreached && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Lead a vencer: tempo máximo neste status ultrapassado.
                     </div>
                 )}
                 {isFollowUpOverdue && (
-                    <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
+                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
                         Confirme a reunião: aguardando há mais de 3 dias.
                     </div>
                 )}
                 {isPresenceConfirmationDue && (
-                    <div className="rounded-md border border-semantic-warning-border bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
+                    <div className="rounded-md bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
                         Confirme com o lead a presença na reunião antes do horário marcado.
                     </div>
                 )}
@@ -389,7 +398,7 @@ function LeadCardComponent({
                         <Paperclip animateOnHover className="h-4 w-4" />
                         <Badge 
                             variant="secondary" 
-                            className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-[10px]"
+                            className="absolute -top-1 -right-1 h-[18px] min-w-[18px] p-0 flex items-center justify-center text-[11px]"
                         >
                             {attachmentCount}
                         </Badge>
@@ -398,16 +407,10 @@ function LeadCardComponent({
                 {attachmentCount === 0 && (
                     <div className="h-8 w-8" />
                 )}
-                <Avatar className="h-6 w-6">
+                <Avatar className="size-6">
                     <AvatarImage src={lead?.assignee?.avatarUrl || ""} alt={`@${lead?.assignee?.fullName || ""}`} />
                     <AvatarFallback>
-                        {lead?.assignee?.fullName
-                            ? lead.assignee.fullName
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")
-                                .toUpperCase()
-                            : "LF"}
+                        {getInitials(lead?.assignee?.fullName)}
                     </AvatarFallback>
                 </Avatar>
             </CardFooter>

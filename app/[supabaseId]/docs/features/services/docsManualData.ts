@@ -4,47 +4,47 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
   {
     id: "inicio",
     indexLabel: "01",
-    title: "Inicio",
-    eyebrow: "Inicio",
+    title: "Início",
+    eyebrow: "Início",
     lead:
-      "Entenda como usar esta documentacao, navegar pelos capitulos e acionar o suporte quando precisar de ajuda adicional.",
+      "Entenda como usar esta documentação, navegar pelos capítulos e acionar o suporte quando precisar de ajuda adicional.",
     availability: "available",
     audience: "all",
     blocks: [
       {
         type: "paragraph",
-        title: "O que e este manual",
+        title: "O que é este manual",
         content:
-          "Esta documentação centraliza os principais fluxos do Corretor Studio, do cadastro inicial ate a operacao diaria do time. Cada capitulo foi organizado por modulo para facilitar consultas rapidas.",
+          "Esta documentação centraliza os principais fluxos do Corretor Studio, do cadastro inicial até a operação diária do time. Cada capítulo foi organizado por módulo para facilitar consultas rápidas.",
       },
       {
         type: "features",
-        title: "Como usar a documentacao",
+        title: "Como usar a documentação",
         columns: 3,
         items: [
           {
             title: "Navegue pelo sidebar",
             description:
-              "Use o menu lateral para abrir qualquer capitulo da documentação sem precisar percorrer uma lista longa.",
+              "Use o menu lateral para abrir qualquer capítulo da documentação sem precisar percorrer uma lista longa.",
           },
           {
-            title: "Leia um modulo por vez",
+            title: "Leia um módulo por vez",
             description:
-              "O painel principal mostra apenas a pagina ativa, com contexto completo e botoes de anterior e proximo no rodape.",
+              "O painel principal mostra apenas a página ativa, com contexto completo e botões de anterior e próximo no rodapé.",
           },
           {
             title: "Acompanhe o roadmap",
             description:
-              "Os modulos marcados como Beta ja podem ser testados em times autorizados. Os marcados como Em breve continuam em desenvolvimento e ainda nao ficam disponiveis na leitura detalhada.",
+              "Os módulos marcados como Beta já podem ser testados em times autorizados. Os marcados como Em breve continuam em desenvolvimento e ainda não ficam disponíveis na leitura detalhada.",
           },
         ],
       },
       {
         type: "callout",
         tone: "info",
-        title: "Nao encontrou a resposta?",
+        title: "Não encontrou a resposta?",
         content:
-          "Abra o suporte pelo menu lateral sempre que algum fluxo nao estiver documentado, estiver desatualizado ou continuar gerando duvidas no dia a dia da equipe.",
+          "Abra o suporte pelo menu lateral sempre que algum fluxo não estiver documentado, estiver desatualizado ou continuar gerando dúvidas no dia a dia da equipe.",
       },
     ],
   },
@@ -99,7 +99,7 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
         tone: "info",
         title: "Perfis de acesso",
         content:
-          "O produto combina niveis de acesso como Manager, Backoffice e Operator, funcoes operacionais como SDR e Closer, alem do ownership da conta e do time para identificar o perfil master.",
+          "O produto combina níveis de acesso como Manager, Backoffice e Operator, funções operacionais como SDR e Closer, além do ownership da conta e do time para identificar o perfil master.",
       },
     ],
   },
@@ -754,20 +754,20 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
     title: "Carteira de Clientes",
     eyebrow: "Carteira",
     lead:
-      "Centralize os contratos fechados em um modulo dedicado para acompanhar a carteira ativa da operacao.",
+      "Centralize os contratos fechados em um módulo dedicado para acompanhar a carteira ativa da operação.",
     availability: "comingSoon",
     audience: "manager",
     availabilityNotice: {
       title: "Funcionalidade em desenvolvimento",
       content:
-        "Este modulo ainda nao esta disponivel. Ele sera liberado em breve para acompanhar contratos fechados, status e historico da carteira.",
+        "Este módulo ainda não está disponível. Ele será liberado em breve para acompanhar contratos fechados, status e histórico da carteira.",
       tone: "warning",
     },
     blocks: [
       {
         type: "paragraph",
         content:
-          "Quando estiver disponivel, a Carteira vai reunir clientes convertidos com plano vendido, ticket, data de contrato, closer responsavel e situacao atual do relacionamento.",
+          "Quando estiver disponível, a Carteira vai reunir clientes convertidos com plano vendido, ticket, data de contrato, closer responsável e situação atual do relacionamento.",
       },
     ],
   },
@@ -777,20 +777,20 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
     title: "Relatório de Performance",
     eyebrow: "Performance",
     lead:
-      "Acompanhe a performance do time com indicadores individuais e comparativos por periodo.",
+      "Acompanhe a performance do time com indicadores individuais e comparativos por período.",
     availability: "comingSoon",
     audience: "manager",
     availabilityNotice: {
       title: "Funcionalidade em desenvolvimento",
       content:
-        "Este modulo ainda nao esta disponivel. Ele sera liberado em breve com visao consolidada de conversao, reunioes e receita por operador.",
+        "Este módulo ainda não está disponível. Ele será liberado em breve com visão consolidada de conversão, reuniões e receita por operador.",
       tone: "warning",
     },
     blocks: [
       {
         type: "paragraph",
         content:
-          "Quando estiver disponivel, o relatorio vai mostrar produtividade por SDR e closer, taxa de conversao, volume de reunioes e impacto em receita no periodo selecionado.",
+          "Quando estiver disponível, o relatório vai mostrar produtividade por SDR e closer, taxa de conversão, volume de reuniões e impacto em receita no período selecionado.",
       },
     ],
   },
@@ -800,77 +800,77 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
     title: "Gerenciar Equipe",
     eyebrow: "Equipe",
     lead:
-      "Convide, edite e organize managers, backoffice e operators, definindo tambem funcoes como SDR e Closer dentro da operacao.",
+      "Convide, edite e organize managers, backoffice e operators, definindo também funções como SDR e Closer dentro da operação.",
     availability: "available",
     audience: "manager",
     audienceNote:
-      "A area de gestao atende perfis manager, backoffice e master. O master concentra o ownership da conta e pode delegar permissoes extras apenas para managers.",
+      "A área de gestão atende perfis manager, backoffice e master. O master concentra o ownership da conta e pode delegar permissões extras apenas para managers.",
     blocks: [
       {
         type: "table",
-        title: "Niveis de acesso",
-        columns: ["Perfil", "Liberacoes", "Observacoes"],
+        title: "Níveis de acesso",
+        columns: ["Perfil", "Liberações", "Observações"],
         rows: [
           {
             cells: [
               "Master",
-              "Ownership da conta e do time, cobranca, criacao e remocao de usuarios, gestao, delecao e transferencia de times.",
-              "Nao e um role isolado do enum. O sistema usa isMaster e team.masterId para identificar esse ownership.",
+              "Ownership da conta e do time, cobrança, criação e remoção de usuários, gestão, deleção e transferência de times.",
+              "Não é um role isolado do enum. O sistema usa isMaster e team.masterId para identificar esse ownership.",
             ],
           },
           {
             cells: [
               "Manager",
-              "Acessa gestao de usuarios, configuracoes operacionais e edicao dos dados da equipe.",
-              "Pode receber delegacoes do master para cadastrar usuarios e gerenciar times.",
+              "Acessa gestão de usuários, configurações operacionais e edição dos dados da equipe.",
+              "Pode receber delegações do master para cadastrar usuários e gerenciar times.",
             ],
           },
           {
             cells: [
               "Backoffice",
-              "Acesso de gestao equivalente ao manager para a operacao administrativa da conta.",
-              "Nao recebe privilegios de master nem as delegacoes extras de criacao de usuarios ou gestao de times.",
+              "Acesso de gestão equivalente ao manager para a operação administrativa da conta.",
+              "Não recebe privilégios de master nem as delegações extras de criação de usuários ou gestão de times.",
             ],
           },
           {
             cells: [
               "Operator",
               "Acesso operacional aos leads, atividades e rotinas do funil do time.",
-              "Pode atuar com as funcoes SDR, Closer ou ambas, conforme configuracao.",
+              "Pode atuar com as funções SDR, Closer ou ambas, conforme configuração.",
             ],
           },
         ],
       },
       {
         type: "features",
-        title: "Funcoes operacionais",
+        title: "Funções operacionais",
         columns: 2,
         items: [
           {
             title: "SDR",
             description:
-              "Pode visualizar, editar e agendar os leads dentro da operacao.",
+              "Pode visualizar, editar e agendar os leads dentro da operação.",
           },
           {
             title: "Closer",
             description:
-              "Mantem o mesmo acesso operacional do SDR nos leads, mas so ele pode fechar contratos.",
+              "Mantém o mesmo acesso operacional do SDR nos leads, mas só ele pode fechar contratos.",
           },
         ],
       },
       {
         type: "callout",
         tone: "info",
-        title: "O que e o master",
+        title: "O que é o master",
         content:
-          "Master nao e um role separado na lista de niveis. O sistema usa o ownership da conta e do time para liberar cobranca, transferencia de time, remocao de membros e controles superiores de gestao.",
+          "Master não é um role separado na lista de níveis. O sistema usa o ownership da conta e do time para liberar cobrança, transferência de time, remoção de membros e controles superiores de gestão.",
       },
       {
         type: "callout",
         tone: "info",
-        title: "Permissoes delegadas do master",
+        title: "Permissões delegadas do master",
         content:
-          "O master pode liberar duas permissoes extras apenas para managers: Pode cadastrar novos usuarios (canCreateAccountUsers) e Pode gerenciar times (canManageAccountTeams). Sem essa delegacao, managers continuam sem criar usuarios adicionais nem criar, editar ou deletar times.",
+          "O master pode liberar duas permissões extras apenas para managers: Pode cadastrar novos usuários (canCreateAccountUsers) e Pode gerenciar times (canManageAccountTeams). Sem essa delegação, managers continuam sem criar usuários adicionais nem criar, editar ou deletar times.",
       },
       {
         type: "steps",
@@ -879,27 +879,27 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
           {
             title: 'Acesse "Gerenciar Equipe"',
             description:
-              "No menu lateral, abra a area de gestao de usuarios para ver managers, backoffice e operators ja cadastrados.",
+              "No menu lateral, abra a área de gestão de usuários para ver managers, backoffice e operators já cadastrados.",
           },
           {
-            title: "Adicionar novo usuario",
+            title: "Adicionar novo usuário",
             description:
-              "Informe nome, e-mail, nivel de acesso e, quando fizer sentido, as funcoes operacionais do usuario.",
+              "Informe nome, e-mail, nível de acesso e, quando fizer sentido, as funções operacionais do usuário.",
           },
           {
-            title: "Defina o nivel de acesso correto",
+            title: "Defina o nível de acesso correto",
             description:
-              "Use os niveis Manager, Backoffice ou Operator. Se estiver criando um manager como master da conta, voce tambem pode ligar as delegacoes de cadastrar usuarios e gerenciar times.",
+              "Use os níveis Manager, Backoffice ou Operator. Se estiver criando um manager como master da conta, você também pode ligar as delegações de cadastrar usuários e gerenciar times.",
           },
           {
-            title: "O usuario aceita o convite",
+            title: "O usuário aceita o convite",
             description:
-              "Apos aceitar o convite por e-mail e criar a senha, o membro passa a aparecer como ativo na tabela.",
+              "Após aceitar o convite por e-mail e criar a senha, o membro passa a aparecer como ativo na tabela.",
           },
           {
             title: "Atualizar ou remover acessos",
             description:
-              "Perfis de gestao podem editar dados e funcoes. A remocao de membros e o ownership da conta seguem a governanca do master.",
+              "Perfis de gestão podem editar dados e funções. A remoção de membros e o ownership da conta seguem a governança do master.",
           },
         ],
       },
@@ -908,7 +908,7 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
         tone: "warning",
         title: "Convites pendentes",
         content:
-          'Usuarios convidados que ainda nao aceitaram o acesso aparecem como "Pendente" e podem ser excluidos a qualquer momento.',
+          'Usuários convidados que ainda não aceitaram o acesso aparecem como "Pendente" e podem ser excluídos a qualquer momento.',
       },
     ],
   },
@@ -922,7 +922,7 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
     availability: "paid",
     audience: "master",
     audienceNote:
-      "O acesso a times fica com o master da conta ou com managers que receberam a permissao delegada de gerenciar times. O status de master vem do ownership da conta e do time, nao de um role separado do enum.",
+      "O acesso a times fica com o master da conta ou com managers que receberam a permissão delegada de gerenciar times. O status de master vem do ownership da conta e do time, não de um role separado do enum.",
     availabilityNotice: {
       title: "Disponível apenas para assinantes pagos",
       content:
@@ -938,9 +938,9 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
       {
         type: "callout",
         tone: "info",
-        title: "Transferencia de ownership",
+        title: "Transferência de ownership",
         content:
-          "Ao transferir um time, o novo master assume a cobranca e o gerenciamento daquele grupo. Managers delegados podem administrar times, mas nao transferem o ownership.",
+          "Ao transferir um time, o novo master assume a cobrança e o gerenciamento daquele grupo. Managers delegados podem administrar times, mas não transferem o ownership.",
       },
       {
         type: "callout",
@@ -957,84 +957,85 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
     title: "Integrações e Webhooks",
     eyebrow: "Integrações",
     lead:
-      "Receba leads de fontes externas e configure webhooks do Corretor Studio com controles de token, expiracao e logs.",
+      "Receba leads de fontes externas e configure webhooks do Corretor Studio com controles de token, expiração e logs.",
     availability: "beta",
     audience: "manager",
     audienceNote:
-      "O modulo fica disponivel para perfis de gestao em times autorizados. Nesta fase beta, o acesso continua controlado para testes.",
+      "O módulo fica disponível para perfis de gestão em times autorizados. Nesta fase beta, o acesso continua controlado para testes.",
     availabilityNotice: {
       title: "Funcionalidade em beta",
       content:
-        "Este modulo ja pode ser usado em times autorizados para testar o formulario de captacao e o webhook generico de leads. Ajustes e expansoes continuam em andamento.",
+        "Este módulo já pode ser usado em times autorizados para testar o formulário de captação e o webhook genérico de leads. Ajustes e expansões continuam em andamento.",
       tone: "info",
     },
     blocks: [
       {
         type: "features",
-        title: "O que ja esta disponivel",
+        title: "O que já está disponível",
         columns: 2,
         items: [
           {
-            title: "Formulario de captacao de leads",
+            title: "Formulário de captação de leads",
             description:
-              "Compartilhe um link nativo para receber leads diretamente no board, incluindo cadastro e agendamento de reuniao com um closer do time.",
+              "Compartilhe um link nativo para receber leads diretamente no board, incluindo cadastro e agendamento de reunião com um closer do time.",
           },
           {
-            title: "Webhook generico de leads",
+            title: "Webhook genérico de leads",
             description:
-              "Configure um endpoint HTTP POST para receber leads de ferramentas como Make, n8n, Meta Ads ou qualquer automacao externa.",
+              "Configure um endpoint HTTP POST para receber leads de ferramentas como Make, n8n, Meta Ads ou qualquer automação externa.",
           },
           {
             title: "Contrato JSON pronto para copiar",
             description:
-              "O modulo entrega um modelo com name, email e phone como campos obrigatorios, alem de opcionais como cnpj, ages, source e metadata.",
+              // lint-pt-br-ignore: name, email e phone são chaves do payload, não texto corrido
+              "O módulo entrega um modelo com name, email e phone como campos obrigatórios, além de opcionais como cnpj, ages, source e metadata.",
           },
           {
             title: "Logs recentes de recebimento",
             description:
-              "A tela mostra os últimos 15 eventos recebidos, com status HTTP, endpoint utilizado, payload da requisicao e resposta.",
+              "A tela mostra os últimos 15 eventos recebidos, com status HTTP, endpoint utilizado, payload da requisição e resposta.",
           },
         ],
       },
       {
         type: "table",
-        title: "Configuracoes do Studio Webhook",
-        columns: ["Opcao", "Como funciona"],
+        title: "Configurações do Studio Webhook",
+        columns: ["Opção", "Como funciona"],
         rows: [
           {
             cells: [
               "Token manual",
-              "Voce define o token que fara parte da URL do webhook e controla esse segredo fora da plataforma.",
+              "Você define o token que fará parte da URL do webhook e controla esse segredo fora da plataforma.",
             ],
           },
           {
             cells: [
-              "Token automatico",
-              "O sistema gera ou regenera o token conforme a configuracao salva na tela.",
+              "Token automático",
+              "O sistema gera ou regenera o token conforme a configuração salva na tela.",
             ],
           },
           {
             cells: [
               "Sem token",
-              "Gera uma URL sem protecao por token. Use apenas quando fizer sentido para o ambiente de teste.",
+              "Gera uma URL sem proteção por token. Use apenas quando fizer sentido para o ambiente de teste.",
             ],
           },
           {
             cells: [
-              "Expiracao em 24 horas",
-              "Mantem o token valido por um periodo curto, ideal para testes temporarios ou rotacoes rapidas.",
+              "Expiração em 24 horas",
+              "Mantém o token válido por um período curto, ideal para testes temporários ou rotações rápidas.",
             ],
           },
           {
             cells: [
-              "Expiracao em 6 meses",
-              "Mantem o token ativo por um ciclo mais longo de operacao sem exigir rotacao frequente.",
+              "Expiração em 6 meses",
+              "Mantém o token ativo por um ciclo mais longo de operação sem exigir rotação frequente.",
             ],
           },
           {
             cells: [
-              "Sem expiracao",
-              "Mantem o token valido por tempo indeterminado ate uma nova reconfiguracao manual.",
+              "Sem expiração",
+              "Mantém o token válido por tempo indeterminado até uma nova reconfiguração manual.",
             ],
           },
         ],
@@ -1043,14 +1044,14 @@ export const DOCS_MANUAL_CHAPTERS: DocsChapter[] = [
         type: "paragraph",
         title: "Fluxo recomendado",
         content:
-          "Use o formulario nativo para captacao simples e o Studio Webhook quando precisar integrar outras fontes de leads ao Corretor Studio com mais controle de autenticacao e automacao.",
+          "Use o formulário nativo para captação simples e o Studio Webhook quando precisar integrar outras fontes de leads ao Corretor Studio com mais controle de autenticação e automação.",
       },
       {
         type: "callout",
         tone: "info",
         title: "Logs e contrato JSON",
         content:
-          "A propria tela concentra o modelo JSON do webhook, os campos obrigatorios e os detalhes completos dos últimos recebimentos para acelerar validacoes e testes.",
+          "A própria tela concentra o modelo JSON do webhook, os campos obrigatórios e os detalhes completos dos últimos recebimentos para acelerar validações e testes.",
       },
     ],
   },

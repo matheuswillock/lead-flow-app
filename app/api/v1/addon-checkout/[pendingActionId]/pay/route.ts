@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addOnCheckoutUseCase } from "@/app/api/useCases/addOnCheckout/AddOnCheckoutUseCase";
 import { failedOutputStatus } from "@/lib/payment-methods/route-guard";
+import { Output } from "@/lib/output";
+import { hasTermsAcceptance, TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/legal/terms-acceptance";
+import { requireAddOnCheckoutAccess } from "../../requireAddOnCheckoutAccess";
 
 export async function POST(
   request: NextRequest,
@@ -8,7 +11,15 @@ export async function POST(
 ) {
   try {
     const { pendingActionId } = await params;
+
+    const denied = await requireAddOnCheckoutAccess(request, pendingActionId);
+    if (denied) return denied;
+
     const body = await request.json();
+
+    if (!hasTermsAcceptance(body.termsAccepted)) {
+      return NextResponse.json(new Output(false, [], [TERMS_ACCEPTANCE_REQUIRED_MESSAGE], null), { status: 400 });
+    }
 
     const remoteIp =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -16,6 +27,7 @@ export async function POST(
       "0.0.0.0";
 
     const result = await addOnCheckoutUseCase.createPayment(pendingActionId, {
+      termsAccepted: true,
       billingType: body.billingType,
       fullName: body.fullName ?? "",
       email: body.email ?? "",
@@ -29,7 +41,7 @@ export async function POST(
       city: body.city,
       state: body.state,
       installments: body.installments,
-      creditCard: body.creditCard,
+      cardToken: body.cardToken,
       remoteIp,
     });
 

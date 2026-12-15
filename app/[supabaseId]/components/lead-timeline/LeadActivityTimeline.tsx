@@ -18,8 +18,10 @@ import { TimelineItemWhatsApp, whatsappTimelineIcon } from "./TimelineItemWhatsA
 import { TimelineItemEmail, emailTimelineIcon } from "./TimelineItemEmail"
 import { TimelineItemStudioBot, studioBotTimelineIcon } from "./TimelineItemStudioBot"
 import { TimelineItemCall, callTimelineIcon } from "./TimelineItemCall"
+import { TimelineItemQuote, quoteTimelineIcon } from "./TimelineItemQuote"
 import {
   activityMatchesFilter,
+  isPlanQuoteActivity,
   isScheduleActivity,
   TIMELINE_FILTER_OPTIONS,
   type TimelineFilterValue,
@@ -41,6 +43,9 @@ type LeadActivityTimelineProps = {
 }
 
 function resolveTypeIcon(activity: LeadActivityResponseDTO) {
+  if (isPlanQuoteActivity(activity)) {
+    return quoteTimelineIcon()
+  }
   if (isScheduleActivity(activity)) {
     return <Calendar className="size-4 text-primary" />
   }
@@ -65,6 +70,7 @@ function resolveTypeIcon(activity: LeadActivityResponseDTO) {
 }
 
 function resolveTypeLabel(activity: LeadActivityResponseDTO): string {
+  if (isPlanQuoteActivity(activity)) return "Cotação"
   if (isScheduleActivity(activity)) return "Agendamento"
   switch (activity.type) {
     case "call":
@@ -137,6 +143,10 @@ function renderTimelineContent(
 
   if (activity.type === "call") {
     return <TimelineItemCall body={activity.body} mentionRegex={mentionRegex} />
+  }
+
+  if (isPlanQuoteActivity(activity)) {
+    return <TimelineItemQuote body={activity.body} payload={activity.payload} />
   }
 
   return <TimelineItemNote body={activity.body} mentionRegex={mentionRegex} />

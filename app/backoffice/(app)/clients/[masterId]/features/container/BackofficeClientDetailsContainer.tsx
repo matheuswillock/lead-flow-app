@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { CalendarDays, ChevronDown, Copy, Crown, DollarSign, Eye, ExternalLink, KeyRound, Mail, MoreHorizontal, Pencil, ShieldCheck, ShieldX, Tag, Trash2, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CircleX, CircleCheckBig } from "lucide-react"
@@ -11,7 +12,7 @@ import {
   AccordionItem,
 } from "@/components/ui/accordion"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -35,7 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import {
   AlertDialog,
@@ -63,11 +64,22 @@ import { BackofficeAddMemberDialog } from "../components/BackofficeAddMemberDial
 import { BackofficeAddTeamDialog } from "../components/BackofficeAddTeamDialog"
 import { BackofficeTeamEditDialog } from "../components/BackofficeTeamEditDialog"
 import { BackofficeTeamDeleteDialog } from "../components/BackofficeTeamDeleteDialog"
+import { BackofficeInvoiceActionsMenu } from "../components/BackofficeInvoiceActionsMenu"
+import { BackofficeExternalPaymentDialog } from "../components/BackofficeExternalPaymentDialog"
 import { BackofficeClientEmailsProvider } from "../emails/context/BackofficeClientEmailsContext"
 import { BackofficeClientEmailsShell } from "../emails/container/BackofficeClientEmailsShell"
 import type { EmailSection } from "../emails/context/BackofficeClientEmailsTypes"
 import { BackofficeClientPublicFormsPanel } from "../components/BackofficeClientPublicFormsPanel"
+import { BackofficeEmailDispatchesPanel } from "../../../shared/email-dispatches/components/BackofficeEmailDispatchesPanel"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import type {
+  BackofficeClientInvoice,
   BackofficeClientPendingAction,
   BackofficeClientTeam,
   BackofficeClientTeamMember,
@@ -107,6 +119,30 @@ const INVOICE_STATUS_BADGES: Record<
     className: "border-semantic-warning-border bg-semantic-warning-surface text-semantic-warning",
   },
   other: { label: "Em processamento", variant: "secondary" },
+}
+
+function getInvoiceStatusLabel(invoice: BackofficeClientInvoice): string {
+  if (invoice.status === "WAIVED") return "Dispensada"
+  if (
+    invoice.source === "adhesion_external" ||
+    invoice.source === "external_payment" ||
+    invoice.status === "EXTERNAL"
+  ) {
+    return "Pago externamente"
+  }
+  if (invoice.status === "PENDING" && invoice.source === "pending_action") {
+    return "Aguardando checkout"
+  }
+  return INVOICE_STATUS_BADGES[invoice.statusGroup].label
+}
+
+function InvoiceStatusBadge({ invoice }: { invoice: BackofficeClientInvoice }) {
+  const statusInfo = INVOICE_STATUS_BADGES[invoice.statusGroup]
+  return (
+    <Badge variant={statusInfo.variant} className={statusInfo.className}>
+      {getInvoiceStatusLabel(invoice)}
+    </Badge>
+  )
 }
 
 const TEAM_PAGE_SIZE_OPTIONS = [5, 10, 15, 20, 30, 40, 50]
@@ -170,14 +206,16 @@ const EMAIL_SECTIONS: EmailSection[] = [
   "metricas",
 ]
 
-type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "emails" | "forms"
+type ClientDetailsTab = "teams" | "invoices" | "pending-actions" | "acceptances" | "emails" | "sent-emails" | "forms"
 
 function isClientDetailsTab(value: string | null): value is ClientDetailsTab {
   return (
     value === "teams" ||
     value === "invoices" ||
     value === "pending-actions" ||
+    value === "acceptances" ||
     value === "emails" ||
+    value === "sent-emails" ||
     value === "forms"
   )
 }
@@ -231,11 +269,17 @@ export function BackofficeClientDetailsContainer() {
     invoiceFilters,
     invoicesSummary,
     pendingActions,
+    acceptances,
+    isAcceptancesLoading,
+    acceptancesError,
+    fetchAcceptances,
     isLoading,
     isTeamsLoading,
     isInvoicesLoading,
     isPendingActionsLoading,
     isCancelingPendingAction,
+    isCancelingInvoice,
+    isMarkingInvoicePaidExternally,
     error,
     teamsError,
     invoicesError,
@@ -249,6 +293,8 @@ export function BackofficeClientDetailsContainer() {
     setInvoicesFilters,
     setInvoicesPage,
     cancelPendingAction,
+    cancelInvoice,
+    markInvoicePaidExternally,
     reload,
     clearFilters,
   } = useBackofficeClientDetails()
@@ -256,14 +302,18 @@ export function BackofficeClientDetailsContainer() {
   const [localFilters, setLocalFilters] = useState(filters)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [emailDispatchesMember, setEmailDispatchesMember] =
+    useState<BackofficeClientTeamMember | null>(null)
   const [isTogglingLifetime, setIsTogglingLifetime] = useState(false)
   const [isTogglingMultiskill, setIsTogglingMultiskill] = useState(false)
   const [isTogglingUnlimitedUsers, setIsTogglingUnlimitedUsers] = useState(false)
+  const [isTogglingMonthlyPixOffer, setIsTogglingMonthlyPixOffer] = useState(false)
   const [isTogglingMemberPro, setIsTogglingMemberPro] = useState(false)
   const [memberProDisableOpen, setMemberProDisableOpen] = useState(false)
   const lifetimeInFlight = useRef(false)
   const multiskillInFlight = useRef(false)
   const unlimitedUsersInFlight = useRef(false)
+  const monthlyPixOfferInFlight = useRef(false)
   const memberProInFlight = useRef(false)
   const [selectedMember, setSelectedMember] = useState<BackofficeClientTeamMember | null>(null)
   const [memberSheetOpen, setMemberSheetOpen] = useState(false)
@@ -277,6 +327,7 @@ export function BackofficeClientDetailsContainer() {
   const removeFromTeamInFlight = useRef(false)
   const [memberAccessActionId, setMemberAccessActionId] = useState<string | null>(null)
   const [masterAccessActionId, setMasterAccessActionId] = useState<string | null>(null)
+  const [renewalLinkAction, setRenewalLinkAction] = useState<"email" | "copy" | null>(null)
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [addTeamOpen, setAddTeamOpen] = useState(false)
   const [selectedMemberTeamId, setSelectedMemberTeamId] = useState<string | null>(null)
@@ -284,6 +335,9 @@ export function BackofficeClientDetailsContainer() {
   const [deletingTeam, setDeletingTeam] = useState<BackofficeClientTeam | null>(null)
   const [addingMasterTeamId, setAddingMasterTeamId] = useState<string | null>(null)
   const [selectedEmailTeamId, setSelectedEmailTeamId] = useState<string | null>(null)
+  const [invoiceToCancel, setInvoiceToCancel] = useState<BackofficeClientInvoice | null>(null)
+  const [invoiceToMarkPaidExternally, setInvoiceToMarkPaidExternally] =
+    useState<BackofficeClientInvoice | null>(null)
   const [pendingActionToCancel, setPendingActionToCancel] =
     useState<BackofficeClientPendingAction | null>(null)
   const emailSection = parseEmailSection(searchParams.get("emailSection"))
@@ -332,6 +386,12 @@ export function BackofficeClientDetailsContainer() {
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
   }, [activeSection, details?.fullName, pathname, router, searchParams])
+
+  useEffect(() => {
+    if (activeSection === "acceptances") {
+      void fetchAcceptances()
+    }
+  }, [activeSection, fetchAcceptances])
 
   function handleTabChange(nextSection: ClientDetailsTab) {
     setActiveSection(nextSection)
@@ -455,6 +515,27 @@ export function BackofficeClientDetailsContainer() {
     }
   }
 
+  async function handleToggleMonthlyPixOffer() {
+    if (!details || monthlyPixOfferInFlight.current) return
+    monthlyPixOfferInFlight.current = true
+    setIsTogglingMonthlyPixOffer(true)
+    const nextValue = !details.hasMonthlyPixOffer
+    try {
+      await service.updateClient(masterId, { hasMonthlyPixOffer: nextValue })
+      toast.success(
+        nextValue
+          ? "Plano mensal R$ 69,90 (PIX) liberado para esta conta"
+          : "Plano mensal R$ 69,90 (PIX) desabilitado para esta conta"
+      )
+      await reload()
+    } catch (err) {
+      toastUserError(err)
+    } finally {
+      setIsTogglingMonthlyPixOffer(false)
+      monthlyPixOfferInFlight.current = false
+    }
+  }
+
   async function handleEnableMemberPro() {
     if (!details || memberProInFlight.current) return
     memberProInFlight.current = true
@@ -554,6 +635,41 @@ export function BackofficeClientDetailsContainer() {
     }
   }
 
+  async function handleSendRenewalLinkEmail() {
+    if (!details || renewalLinkAction) return
+
+    setRenewalLinkAction("email")
+    const toastId = toast.loading("Enviando link de renovação...")
+
+    try {
+      const result = await service.sendRenewalLinkEmail(details.id)
+      toast.success(`Link de renovação enviado para ${result.email}.`, { id: toastId })
+    } catch (error) {
+      console.error("[BackofficeClientDetailsContainer][handleSendRenewalLinkEmail]", error)
+      toastUserError(error, { id: toastId })
+    } finally {
+      setRenewalLinkAction(null)
+    }
+  }
+
+  async function handleCopyRenewalLink() {
+    if (!details || renewalLinkAction) return
+
+    setRenewalLinkAction("copy")
+    const toastId = toast.loading("Gerando link de renovação...")
+
+    try {
+      const result = await service.generateRenewalLink(details.id)
+      await navigator.clipboard.writeText(result.renewalUrl)
+      toast.success("Link de renovação copiado.", { id: toastId })
+    } catch (error) {
+      console.error("[BackofficeClientDetailsContainer][handleCopyRenewalLink]", error)
+      toastUserError(error, { id: toastId })
+    } finally {
+      setRenewalLinkAction(null)
+    }
+  }
+
   async function handleAddMasterToTeam(team: BackofficeClientTeam) {
     if (addingMasterTeamId) return
 
@@ -593,7 +709,7 @@ export function BackofficeClientDetailsContainer() {
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 py-1 mb-2">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar className="h-16 w-16 rounded-full">
+              <Avatar className="size-16 rounded-full">
                 <AvatarImage
                   src={details.profileIconUrl || undefined}
                   alt={details.fullName || details.email}
@@ -616,10 +732,18 @@ export function BackofficeClientDetailsContainer() {
                   {details.hasUnlimitedUsers ? (
                     <Badge variant="secondary">Usuários ilimitados</Badge>
                   ) : null}
-                  {details.subscription.hasAccess ? (
+                  {details.hasMonthlyPixOffer ? (
+                    <Badge variant="secondary">Mensal R$ 69,90 (PIX)</Badge>
+                  ) : null}
+                  {details.subscription.accessMode === "full" ? (
                     <Badge className="gap-1 border-transparent bg-semantic-success-surface text-foreground hover:bg-semantic-success-surface">
                       <ShieldCheck className="h-3 w-3 text-semantic-success" />
                       Acesso ativo
+                    </Badge>
+                  ) : details.subscription.accessMode === "read_only" ? (
+                    <Badge className="gap-1 border-transparent bg-semantic-warning-surface text-foreground hover:bg-semantic-warning-surface">
+                      <ShieldCheck className="h-3 w-3 text-semantic-warning" />
+                      Acesso (leitura)
                     </Badge>
                   ) : (
                     <Badge className="gap-1 border-transparent bg-semantic-danger-surface text-foreground hover:bg-semantic-danger-surface">
@@ -659,6 +783,18 @@ export function BackofficeClientDetailsContainer() {
                     checked={details.hasUnlimitedUsers}
                     disabled={isTogglingUnlimitedUsers}
                     onCheckedChange={() => void handleToggleUnlimitedUsers()}
+                  />
+                </div>
+                <div className="flex items-center gap-3 rounded-md border px-3 py-2">
+                  <div className="text-right">
+                    <p className="text-sm font-medium">Plano Mensal PIX</p>
+                    <p className="text-xs text-muted-foreground">Mensal CRM a R$ 69,90 no PIX</p>
+                  </div>
+                  <Switch
+                    checked={details.hasMonthlyPixOffer}
+                    disabled={isTogglingMonthlyPixOffer}
+                    aria-label="Plano Mensal PIX"
+                    onCheckedChange={() => void handleToggleMonthlyPixOffer()}
                   />
                 </div>
                 <div className="flex items-center gap-3 rounded-md border px-3 py-2">
@@ -721,6 +857,30 @@ export function BackofficeClientDetailsContainer() {
                     Redefinir senha
                   </Button>
                 ) : null}
+                {details.plan.kind !== "lifetime" ? (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(renewalLinkAction)}
+                      onClick={() => void handleSendRenewalLinkEmail()}
+                      className="shrink-0 max-lg:min-h-11"
+                    >
+                      <Mail data-icon="inline-start" />
+                      Enviar link de renovação
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(renewalLinkAction)}
+                      onClick={() => void handleCopyRenewalLink()}
+                      className="shrink-0 max-lg:min-h-11"
+                    >
+                      <Copy data-icon="inline-start" />
+                      Copiar link de renovação
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
@@ -758,7 +918,9 @@ export function BackofficeClientDetailsContainer() {
               <TabsTrigger value="teams">Times</TabsTrigger>
               <TabsTrigger value="invoices">Faturas</TabsTrigger>
               <TabsTrigger value="pending-actions">Ações pendentes</TabsTrigger>
+              <TabsTrigger value="acceptances">Aceite</TabsTrigger>
               <TabsTrigger value="emails">E-mails</TabsTrigger>
+              <TabsTrigger value="sent-emails">E-mails enviados</TabsTrigger>
               <TabsTrigger value="forms">Formulários</TabsTrigger>
             </TabsList>
 
@@ -938,6 +1100,14 @@ export function BackofficeClientDetailsContainer() {
                                           >
                                             <Eye />
                                             Visualizar
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => {
+                                              setEmailDispatchesMember(member)
+                                            }}
+                                          >
+                                            <Mail />
+                                            E-mails enviados
                                           </DropdownMenuItem>
                                           {canManage && (
                                             <DropdownMenuItem
@@ -1168,17 +1338,56 @@ export function BackofficeClientDetailsContainer() {
                     <p className="text-sm text-muted-foreground">Nenhuma fatura encontrada.</p>
                   ) : (
                     <div className="space-y-3">
-                      <div className="rounded-md border overflow-hidden">
+                      <ul className="flex flex-col gap-3 md:hidden">
+                        {invoices.map((invoice) => (
+                          <li
+                            key={invoice.id}
+                            className="flex flex-col gap-3 rounded-lg border bg-card p-4"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{invoice.invoiceName}</p>
+                                <p
+                                  className="truncate font-mono text-xs text-muted-foreground"
+                                  title={invoice.invoiceIdDisplay}
+                                >
+                                  {invoice.invoiceIdDisplay}
+                                </p>
+                              </div>
+                              <BackofficeInvoiceActionsMenu
+                                invoice={invoice}
+                                clientId={details.id}
+                                onCancel={setInvoiceToCancel}
+                                onMarkPaidExternally={setInvoiceToMarkPaidExternally}
+                                triggerClassName="size-11 shrink-0"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <InvoiceStatusBadge invoice={invoice} />
+                              <span className="font-medium tabular-nums">
+                                {formatCurrency(invoice.value)}
+                              </span>
+                            </div>
+                            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                              <dt className="text-muted-foreground">Data</dt>
+                              <dd>{formatNullableDate(invoice.dateCreated, tz)}</dd>
+                              <dt className="text-muted-foreground">Vencimento</dt>
+                              <dd>{formatNullableDate(invoice.dueDate, tz)}</dd>
+                            </dl>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="hidden rounded-md border overflow-hidden md:block">
                         <Table className="table-fixed">
                           <TableHeader>
                             <TableRow>
-                              <TableHead className="w-[16%] px-4 text-left">
+                              <TableHead className="w-[18%] px-4 text-left">
                                 <span className="inline-flex items-center gap-1">
                                   <Tag className="h-3.5 w-3.5" />
                                   ID
                                 </span>
                               </TableHead>
-                              <TableHead className="w-[14%] px-4 text-left">
+                              <TableHead className="w-[16%] px-4 text-left">
                                 <span className="inline-flex items-center gap-1">
                                   <Tag className="h-3.5 w-3.5" />
                                   Nome
@@ -1202,13 +1411,13 @@ export function BackofficeClientDetailsContainer() {
                                   Valor
                                 </span>
                               </TableHead>
-                              <TableHead className="w-[12%] px-4 text-center">
+                              <TableHead className="w-[14%] px-4 text-center">
                                 <span className="inline-flex items-center gap-1">
                                   <Tag className="h-3.5 w-3.5" />
                                   Status
                                 </span>
                               </TableHead>
-                              <TableHead className="w-[22%] px-4 text-center">
+                              <TableHead className="w-[16%] px-4 text-center">
                                 <span className="inline-flex items-center gap-1">
                                   <Eye className="h-3.5 w-3.5" />
                                   Ações
@@ -1218,16 +1427,6 @@ export function BackofficeClientDetailsContainer() {
                           </TableHeader>
                           <TableBody>
                             {invoices.map((invoice) => {
-                              const statusInfo = INVOICE_STATUS_BADGES[invoice.statusGroup]
-                              const statusLabel =
-                                invoice.status === "WAIVED"
-                                  ? "Dispensada"
-                                  : invoice.source === "adhesion_external"
-                                    ? "Pago externamente"
-                                    : invoice.status === "PENDING" && invoice.source === "pending_action"
-                                      ? "Aguardando checkout"
-                                      : statusInfo.label
-
                               return (
                                 <TableRow key={invoice.id} className="h-12">
                                   <TableCell
@@ -1249,36 +1448,15 @@ export function BackofficeClientDetailsContainer() {
                                     {formatCurrency(invoice.value)}
                                   </TableCell>
                                   <TableCell className="px-4 text-center align-middle">
-                                    <Badge
-                                      variant={statusInfo.variant}
-                                      className={statusInfo.className}
-                                    >
-                                      {statusLabel}
-                                    </Badge>
+                                    <InvoiceStatusBadge invoice={invoice} />
                                   </TableCell>
                                   <TableCell className="px-4 text-center align-middle">
-                                    <div className="inline-flex items-center gap-2">
-                                      <Button asChild variant="outline" size="sm">
-                                        <Link
-                                          href={`/backoffice/clients/${details.id}/invoices/${invoice.id}`}
-                                          className="inline-flex items-center gap-1"
-                                        >
-                                          <Eye className="h-3.5 w-3.5" />
-                                          Visualizar
-                                        </Link>
-                                      </Button>
-                                      {invoice.checkoutUrl ? (
-                                        <Button asChild variant="default" size="sm">
-                                          <a
-                                            href={invoice.checkoutUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                          >
-                                            Checkout
-                                          </a>
-                                        </Button>
-                                      ) : null}
-                                    </div>
+                                    <BackofficeInvoiceActionsMenu
+                                      invoice={invoice}
+                                      clientId={details.id}
+                                      onCancel={setInvoiceToCancel}
+                                      onMarkPaidExternally={setInvoiceToMarkPaidExternally}
+                                    />
                                   </TableCell>
                                 </TableRow>
                               )
@@ -1437,22 +1615,19 @@ export function BackofficeClientDetailsContainer() {
                                             Checkout
                                           </a>
                                         </Button>
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          onClick={() => {
-                                            void navigator.clipboard
-                                              .writeText(action.checkoutUrl!)
-                                              .then(() => toast.success("Link de checkout copiado"))
-                                              .catch(() =>
-                                                toast.error("Não foi possível copiar o link")
-                                              )
+                                        <ButtonCopy
+                                          size="compact"
+                                          label="Copiar link de checkout"
+                                          onCopy={async () => {
+                                            try {
+                                              await navigator.clipboard.writeText(action.checkoutUrl!)
+                                              toast.success("Link de checkout copiado")
+                                            } catch (error) {
+                                              toast.error("Não foi possível copiar o link")
+                                              throw error
+                                            }
                                           }}
-                                        >
-                                          <Copy data-icon="inline-start" />
-                                          Copiar
-                                        </Button>
+                                        />
                                       </>
                                     ) : null}
                                     {canManage && action.canCancel ? (
@@ -1492,6 +1667,80 @@ export function BackofficeClientDetailsContainer() {
               >
                 <BackofficeClientEmailsShell />
               </BackofficeClientEmailsProvider>
+            </TabsContent>
+
+            <TabsContent value="acceptances" className="mt-4">
+              <Card>
+                <CardHeader className="gap-1">
+                  <h2 className="text-base font-semibold">Aceite</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Aceites dos documentos legais registrados nas renovações e nas ações de add-on deste cliente.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  {acceptancesError ? (
+                    <p className="text-sm text-destructive">{acceptancesError}</p>
+                  ) : isAcceptancesLoading ? (
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : acceptances.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Nenhum aceite registrado para este cliente.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="px-4">Aceito em</TableHead>
+                            <TableHead className="px-4">Origem</TableHead>
+                            <TableHead className="px-4">Versão dos documentos</TableHead>
+                            <TableHead className="px-4">Documentos</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {acceptances.map((acceptance) => (
+                            <TableRow key={`${acceptance.source}-${acceptance.id}`}>
+                              <TableCell className="px-4 align-middle">
+                                {formatDate(acceptance.acceptedAt, tz)}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle">
+                                {acceptance.source === "renewal"
+                                  ? "Renovação"
+                                  : PENDING_ACTION_TYPE_LABELS[acceptance.actionType ?? ""] ??
+                                    acceptance.actionType ??
+                                    "Ação pendente"}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle font-mono text-xs">
+                                {acceptance.version}
+                              </TableCell>
+                              <TableCell className="px-4 align-middle">
+                                <div className="flex flex-wrap gap-1">
+                                  {acceptance.documents.map((document) => (
+                                    <Badge key={document} variant="outline">
+                                      {document}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="sent-emails" className="mt-4">
+              <BackofficeEmailDispatchesPanel
+                scope={{ kind: "client", masterId }}
+                enabled={activeSection === "sent-emails"}
+                showRecipientProfile
+              />
             </TabsContent>
 
             <TabsContent value="forms" className="mt-4">
@@ -1606,6 +1855,68 @@ export function BackofficeClientDetailsContainer() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+
+          <AlertDialog
+            open={invoiceToCancel !== null}
+            onOpenChange={(open) => {
+              if (isCancelingInvoice) return
+              if (!open) setInvoiceToCancel(null)
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Cancelar esta fatura?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {invoiceToCancel?.pendingActionId
+                    ? "A ação pendente será cancelada aqui. Se já houver cobrança aberta no provider de pagamento, ela continua aberta lá e precisa ser cancelada manualmente. Essa ação não pode ser desfeita."
+                    : "A cobrança será cancelada primeiro no provider (Asaas) e, depois da confirmação, a fatura é marcada como cancelada aqui. Essa ação não pode ser desfeita."}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={isCancelingInvoice}>Voltar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(e) => {
+                    e.preventDefault()
+                    if (!invoiceToCancel || isCancelingInvoice) return
+                    void (async () => {
+                      try {
+                        const message = invoiceToCancel.pendingActionId
+                          ? await cancelPendingAction(invoiceToCancel.pendingActionId)
+                          : await cancelInvoice(invoiceToCancel.id)
+                        toast.success(message)
+                        setInvoiceToCancel(null)
+                      } catch (cancelError) {
+                        const message =
+                          cancelError instanceof Error
+                            ? cancelError.message
+                            : "Erro ao cancelar a fatura"
+                        toast.error(message)
+                      }
+                    })()
+                  }}
+                  disabled={isCancelingInvoice}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {isCancelingInvoice ? "Cancelando..." : "Cancelar fatura"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <BackofficeExternalPaymentDialog
+            open={invoiceToMarkPaidExternally !== null}
+            invoiceLabel={invoiceToMarkPaidExternally?.invoiceIdDisplay ?? null}
+            isSubmitting={isMarkingInvoicePaidExternally}
+            onOpenChange={(open) => {
+              if (!open) setInvoiceToMarkPaidExternally(null)
+            }}
+            onConfirm={(input) => {
+              if (!invoiceToMarkPaidExternally) {
+                return Promise.reject(new Error("Nenhuma fatura selecionada"))
+              }
+              return markInvoicePaidExternally(invoiceToMarkPaidExternally.id, input)
+            }}
+          />
         </>
       )}
 
@@ -1616,8 +1927,38 @@ export function BackofficeClientDetailsContainer() {
           member={selectedMember}
           accountMasterId={details.id}
           service={service}
+          onOpenEmailDispatches={(member) => {
+            setMemberSheetOpen(false)
+            setEmailDispatchesMember(member)
+          }}
         />
       ) : null}
+
+      <Dialog
+        open={Boolean(emailDispatchesMember)}
+        onOpenChange={(open) => (!open ? setEmailDispatchesMember(null) : null)}
+      >
+        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-6xl">
+          <DialogHeader>
+            <DialogTitle>E-mails enviados</DialogTitle>
+            <DialogDescription>
+              {emailDispatchesMember
+                ? `Histórico de e-mails enviados para ${emailDispatchesMember.fullName || emailDispatchesMember.email}.`
+                : "Histórico de e-mails enviados para o usuário."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-1 flex-col overflow-y-auto py-2">
+            <BackofficeEmailDispatchesPanel
+              scope={
+                emailDispatchesMember
+                  ? { kind: "profile", profileId: emailDispatchesMember.id }
+                  : null
+              }
+              enabled={Boolean(emailDispatchesMember)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <BackofficeMemberEditDialog
         open={memberEditOpen}
@@ -1692,6 +2033,7 @@ export function BackofficeClientDetailsContainer() {
         masterId={masterId}
         teams={details?.allTeams ?? []}
         masterUserType={details?.userType}
+        hasUnlimitedUsers={details?.hasUnlimitedUsers}
         service={service}
         onOpenChange={setAddMemberOpen}
         onSaved={reload}

@@ -43,10 +43,16 @@ export const UNKNOWN_CRON_MAX_DURATION_SECONDS = 900
  *   completo consumia ~60% da quota mensal de egress do Supabase). A rota
  *   `/api/v1/backoffice/cron/database-backup` segue disponível para disparo
  *   manual, que hoje é a DR externa do projeto.
+ * - `asaas-card-reauthorization-reminder` e `asaas-due-date-cutover`: agendamento
+ *   removido em 2026-11-27 porque o provider ativo do backoffice é o AbacatePay
+ *   e a migração entre contas Asaas não deve mais notificar clientes. As rotas
+ *   seguem disponíveis para disparo manual.
  */
 export const MANUALLY_TRIGGERED_CRON_KEYS: ReadonlySet<string> = new Set([
   "database-backup",
   "payment-provider-maintenance",
+  "asaas-card-reauthorization-reminder",
+  "asaas-due-date-cutover",
 ])
 
 /**
@@ -66,8 +72,13 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "asaas-card-reauthorization-reminder": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "asaas-due-date-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "asaas-webhook-retry": 60,
+  "subscription-overdue-transition": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  // Corte diário das cobranças de adesão vencidas no provider de origem.
+  "adhesion-ledger-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  // Repasse da carteira antiga no vencimento: lote paginado com chamadas ao provedor antigo.
+  "legacy-recurrence-cutover": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "backoffice-email-import": 60,
-  "cleanup-orphan-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  "backoffice-event-notifier": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "database-backup": 300,
   "dispatch-email-campaigns": 60,
   "dispatch-scheduled": 60,
@@ -82,7 +93,7 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "email-stale-queued-logs-expire": 60,
   "engagement-backfill": 300,
   "evaluate-idle": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
-  "ingest-media": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  "follow-up-reminders": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "lead-status-batch": 60,
   "mark-stale-cron-executions": 60,
   "meeting-follow-up": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
@@ -90,6 +101,7 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "member-pro-expiration": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "overdue-reminder": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "payment-provider-maintenance": 60,
+  "plan-renewal-reminders": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "provision-live-campaign": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "public-forms-mark-abandoned-sessions": 60,
   "public-forms-queue-event-failures-retry": 60,
@@ -101,13 +113,13 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "studio-bot-ai-rollup": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "studio-bot-outbox": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "studio-domain-dns-reconcile": 300,
-  "sync-contacts": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "task-overdue": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
+  // Gera o ZIP das informações do time (lê tudo em lotes) e exclui o time; declara `maxDuration = 300`.
+  "team-deletion-exports": 300,
   "webhook-outbox": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   // Declara `maxDuration = 60` na rota (SPEC 11, A-E4): cada evento pode criar reunião no Google.
   "webhook-inbound-events-retry": 60,
   "team-meeting-slot-reservations-reconcile": 60,
-  "whatsapp-outbox": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
 }
 
 /** Teto, em milissegundos, além do qual uma execução `running` é considerada órfã. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { leadFormSchema } from "./validationForms";
+import { leadDraftFormSchema, leadFormSchema } from "./validationForms";
 
 const MINIMAL_INPUT = {
   name: "Lead Teste",
@@ -65,5 +65,34 @@ describe("leadFormSchema — meetingLink (SPEC 13, A-E1d, T-13.1d)", () => {
   it("aceita string vazia (campo opcional no formulário)", () => {
     const result = leadFormSchema.parse({ ...MINIMAL_INPUT, meetingLink: "" });
     expect(result.meetingLink).toBe("");
+  });
+});
+
+describe("leadDraftFormSchema — rascunho parcial", () => {
+  it("aceita rascunho apenas com nome preenchido (sem telefone e sem responsável)", () => {
+    const result = leadDraftFormSchema.safeParse({
+      name: "Lead Rascunho",
+      phone: "",
+      responsible: "",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("recusa rascunho sem nome válido", () => {
+    const result = leadDraftFormSchema.safeParse({
+      name: "A",
+      phone: "",
+      responsible: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("recusa telefone preenchido mas inválido no rascunho", () => {
+    const result = leadDraftFormSchema.safeParse({
+      name: "Lead Rascunho",
+      phone: "123",
+      responsible: "",
+    });
+    expect(result.success).toBe(false);
   });
 });

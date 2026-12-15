@@ -1,0 +1,121 @@
+import { Output } from "@/lib/output"
+import {
+  canAssignWhatsAppConversation,
+  hasFullWhatsAppConversationVisibility,
+  resolveOperatorSelfAssignTarget,
+} from "@/lib/whatsapp-studio/access"
+import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
+import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
+import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
+import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
+import {
+  ensureWhatsAppAddonAccess,
+  requireVisibleConversation,
+  toConversationDto,
+  type UseCaseFailure,
+} from "./whatsappStudioUseCaseHelpers"
+
+export interface AssignConversationInput {
+  access: TeamAccess
+  conversationId: string
+  sdrProfileId?: string | null
+  closerProfileId?: string | null
+}
+
+function defaultFeatureAccessService(): IFeatureAccessService {
+  return new FeatureAccessService(new FeatureAccessRepository())
+}
+
+export class AssignConversationUseCase {
+  constructor(
+    private readonly repository: IWhatsAppStudioRepository = whatsAppStudioRepository,
+    private readonly featureAccessService: IFeatureAccessService = defaultFeatureAccessService(),
+  ) {}
+
+  async execute(input: AssignConversationInput): Promise<{ output: Output; status: number }> {
+    const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
+    if (accessFailure) return accessFailure
+
+    const visible = await requireVisibleConversation(
+      this.repository,
+      input.access,
+      input.conversationId,
+    )
+    if ("failure" in visible) return visible.failure as UseCaseFailure
+
+    const { conversation } = visible
+    const isPrivileged = hasFullWhatsAppConversationVisibility(input.access)
+
+    const targetAssignment =
+      !isPrivileged &&
+      input.sdrProfileId === undefined &&
+      input.closerProfileId === undefined
+        ? resolveOperatorSelfAssignTarget(input.access)
+        : {
+            sdrProfileId: input.sdrProfileId,
+            closerProfileId: input.closerProfileId,
+          }
+
+    if (!canAssignWhatsAppConversation(input.access, conversation, targetAssignment)) {
+      return {
+        output: new Output(
+          false,
+          [],
+          ["Você só pode assumir conversas sem dono para si mesmo"],
+          null,
+        ),
+        status: 403,
+      }
+    }
+
+    if (isPrivileged) {
+      // Qualquer papel do time pode ser responsável, desde que tenha a função do campo:
+      // SDR para `sdrProfileId` e CLOSER para `closerProfileId`.
+      const targets = [
+        { profileId: targetAssignment.sdrProfileId, requiredFunction: "SDR" },
+        { profileId: targetAssignment.closerProfileId, requiredFunction: "CLOSER" },
+      ] as const
+      for (const { profileId, requiredFunction } of targets) {
+        if (!profileId) continue
+        const functions = await this.repository.findTeamMemberFunctions(
+          input.access.teamId,
+          profileId,
+        )
+        if (!functions) {
+          return {
+            output: new Output(false, [], ["O responsável selecionado não pertence a este time"], null),
+            status: 400,
+          }
+        }
+        if (!functions.includes(requiredFunction)) {
+          return {
+            output: new Output(
+              false,
+              [],
+              [
+                `O responsável selecionado não tem a função ${requiredFunction}. Defina a função no cadastro do usuário.`,
+              ],
+              null,
+            ),
+            status: 400,
+          }
+        }
+      }
+    }
+
+    const updated = await this.repository.updateConversationAssignment({
+      conversationId: conversation.id,
+      sdrProfileId: targetAssignment.sdrProfileId,
+      closerProfileId: targetAssignment.closerProfileId,
+    })
+
+    return {
+      output: new Output(true, ["Atribuição da conversa atualizada"], [], toConversationDto(updated)),
+      status: 200,
+    }
+  }
+}
+
+export const assignConversationUseCase = new AssignConversationUseCase()

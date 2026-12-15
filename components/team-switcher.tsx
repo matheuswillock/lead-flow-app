@@ -150,27 +150,29 @@ export function TeamSwitcher({
 
   const trigger =
     variant === "compact" ? (
-      <button
+      <SidebarMenuButton
         type="button"
-        className="flex w-full cursor-pointer items-center justify-start gap-2 rounded-md px-2 py-1 text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        tooltip={`Time ativo: ${activeName}`}
+        className="text-xs font-medium text-sidebar-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
       >
-        <ChevronsUpDown className="h-4 w-4" />
+        <ChevronsUpDown className="size-4 shrink-0" />
         <span className="max-w-[140px] truncate">{activeName}</span>
         {activeTeam?.isSupportAccess ? (
           <Badge variant="outline" className="shrink-0">
             Suporte
           </Badge>
         ) : null}
-      </button>
+      </SidebarMenuButton>
     ) : (
       <SidebarMenuButton
         size="lg"
+        tooltip={activeName}
         className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
       >
         <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold">
           {activeName.slice(0, 2).toUpperCase()}
         </div>
-        <div className="grid flex-1 text-left text-sm leading-tight">
+        <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:sr-only">
           <span className="flex min-w-0 items-center gap-2 font-medium">
             <span className="truncate">{activeName}</span>
             {activeTeam?.isSupportAccess ? (
@@ -189,7 +191,7 @@ export function TeamSwitcher({
                   : activeTeam.accountName || "Time ativo"}
           </span>
         </div>
-        <ChevronsUpDown className="ml-auto" />
+        <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
       </SidebarMenuButton>
     )
 

@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test"
 import type { BackofficeAdhesionPayment } from "@prisma/client"
 import type { BackofficeAdhesionWithRelations } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/IBackofficeAdhesionRepository"
 
 import { hashBillingQuote } from "@/lib/billing/billingCheckoutIntent"
-import { paymentProviderConfigRepository } from "@/app/api/infra/data/repositories/paymentProviderConfig/PaymentProviderConfigRepository"
-import { clearCardEnabledCache } from "@/lib/payment-methods/availability"
+import { stubCardEnabledConfig } from "@/test/support/card-enabled-config"
 
 const captureMessage = mock((_message: string, _options?: unknown) => "event-id")
 mock.module("@sentry/nextjs", () => ({ captureMessage, captureException: mock(() => "event-id") }))
@@ -24,11 +23,11 @@ mock.module("@/lib/backoffice-adhesions/adhesion-token-validation", () => ({
   validateBackofficeAdhesionToken: async () => ({ ...tokenValidation, expiresAt: null }),
 }))
 
-const { BackofficeAdhesionService, PIX_PENDING_SWITCH_BLOCKED_MESSAGE } = await import("./BackofficeAdhesionService")
+const { BackofficeAdhesionService } = await import("./BackofficeAdhesionService")
 
 const NOW = new Date("2026-10-21T12:00:00.000Z")
 const QUOTE = { adhesionId: "adhesion-1", billingType: "PIX", amount: 299.9, createdAt: "2026-10-21T11:59:00.000Z" } as Record<string, unknown>
-const payerInput = { fullName: "Maria Souza", email: "Maria@Example.com", phone: "(11) 99999-9999", cpfCnpj: "123.456.789-09" }
+const payerInput = { termsAccepted: true as const, fullName: "Maria Souza", email: "Maria@Example.com", phone: "(11) 99999-9999", cpfCnpj: "123.456.789-09" }
 
 function buildAdhesion(overrides: Record<string, unknown> = {}): BackofficeAdhesionWithRelations {
   return {
@@ -84,6 +83,7 @@ function buildPayment(overrides: Partial<BackofficeAdhesionPayment> = {}): Backo
     confirmedAt: null,
     completedAt: null,
     failureReason: null,
+    ledgerInstallmentIndexes: [],
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -95,6 +95,7 @@ function makeHarness(adhesion: BackofficeAdhesionWithRelations) {
   const repo = {
     findById: mock(async () => state.adhesion),
     findProfileIdByEmail: mock(async () => null),
+    appendLeadNote: mock(async () => {}),
     updateCheckoutData: mock(async (_id: string, data: Record<string, unknown>) => {
       state.adhesion = { ...state.adhesion, ...data } as BackofficeAdhesionWithRelations
       return state.adhesion
@@ -112,6 +113,8 @@ function makeHarness(adhesion: BackofficeAdhesionWithRelations) {
   const productRepo = {
     findDefaultByFeatureSlugWithPaymentRules: mock(async () => ({ id: "prod-1", isActive: true, paymentRules: [] })),
     findByIdWithPaymentRules: mock(async () => null),
+    // Preço dos adicionais exibido no checkout: estes testes não os precificam.
+    findDefaultByFeatureSlug: mock(async () => null),
   }
   const pixPayments = {
     createPixPayment: mock(async () => buildPayment()),
@@ -198,12 +201,14 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     expect(cancelOrder).toBeLessThan(createOrder)
   })
 
-  it("adesão com parcela Asaas pendente no ledger continua no Asaas (não gera PIX Abacate)", async () => {
-    const ledger = [{ index: 0, amount: 100, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null }]
+  it("adesão não ativada com parcela emitida no ledger encerra a cobrança anterior e cobra pelo provider ativo", async () => {
+    const ledger = [{ index: 0, amount: 299.9, paymentSource: "ASAAS", status: "pending", asaasPaymentId: "pay_1", paidAt: null }]
     const h = makeHarness(buildAdhesion({ installmentLedger: ledger }))
 
-    await expect(h.service.createPixCheckout("tok", payerInput, "idem-1")).rejects.toThrow("parcelas no Asaas")
-    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+    await h.service.createPixCheckout("tok", payerInput, "idem-1")
+
+    expect(h.cancelExisting).toHaveBeenCalledTimes(1)
+    expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)
   })
 
   it("adesão com ledger só de parcelas EXTERNAL pagas fica no Abacate", async () => {
@@ -213,7 +218,7 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     // sem parcelas pendentes, o saldo do ledger é 0 e o valor mínimo recusa o PIX
     h.pixPayments.createPixPayment.mockImplementation(async () => buildPayment())
     const publicDetails = await h.service.getPublicDetails("tok")
-    expect("pixProvider" in publicDetails && publicDetails.pixProvider).toBe("ABACATE_PAY")
+    expect(publicDetails).toMatchObject({ installmentCharge: null })
   })
 
   it("recusa pagador sem CPF/CNPJ válido antes de qualquer escrita", async () => {
@@ -229,26 +234,6 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     const h = makeHarness(buildAdhesion())
 
     expect(await h.service.createPixCheckout("tok", payerInput, "k")).toEqual({ tokenStatus: "expired" })
-  })
-})
-
-describe("BackofficeAdhesionService — troca de método com PIX Abacate pendente", () => {
-  it("bloqueia o checkout legado (PIX Asaas ou cartão) enquanto há PIX Abacate válido", async () => {
-    const h = makeHarness(buildAdhesion())
-    h.pixPayments.hasLivePendingPix.mockImplementation(async () => true)
-
-    await expect(
-      h.service.createCheckout("tok", { billingType: "PIX" } as never),
-    ).rejects.toThrow(PIX_PENDING_SWITCH_BLOCKED_MESSAGE)
-    expect(h.cancelExisting).not.toHaveBeenCalled()
-  })
-
-  it("cartão indisponível é recusado no checkout legado", async () => {
-    const h = makeHarness(buildAdhesion())
-
-    await expect(
-      h.service.createCheckout("tok", { billingType: "CREDIT_CARD" } as never),
-    ).rejects.toThrow("cartão")
   })
 })
 
@@ -440,26 +425,21 @@ describe("BackofficeAdhesionService — cartão e preset", () => {
     for (const billingType of ["CREDIT_CARD", "EXTERNAL", null]) {
       const h = makeHarness(buildAdhesion({ billingType }))
       const details = await h.service.getPublicDetails("tok")
-      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], pixProvider: "ABACATE_PAY" })
+      expect(details).toMatchObject({ availableBillingTypes: ["PIX"], installmentCharge: null })
       expect((details as { billingType: string | null }).billingType).not.toBe("CREDIT_CARD")
     }
   })
 
   it("getPublicDetails: com cartão disponível mantém o preset de cartão e oferece os dois métodos", async () => {
     process.env.ABACATE_PAY_PRODUCTION_PUBLIC_KEY = "pk_live_x"
-    // O cartão agora também exige a flag do backoffice (lida da config do Abacate).
-    clearCardEnabledCache()
-    const listConfigs = spyOn(paymentProviderConfigRepository, "list").mockResolvedValue([
-      { provider: "ABACATE_PAY", cardEnabled: true },
-    ] as never)
+    const restoreConfig = stubCardEnabledConfig(true)
     const h = makeHarness(buildAdhesion({ billingType: "CREDIT_CARD" }))
 
     let details: unknown
     try {
       details = await h.service.getPublicDetails("tok")
     } finally {
-      listConfigs.mockRestore()
-      clearCardEnabledCache()
+      restoreConfig()
     }
 
     expect(details).toMatchObject({ availableBillingTypes: ["PIX", "CREDIT_CARD"], billingType: "CREDIT_CARD" })
@@ -469,7 +449,7 @@ describe("BackofficeAdhesionService — cartão e preset", () => {
     const h = makeHarness(buildAdhesion())
 
     await expect(
-      h.service.create({ leadId: "l", fullName: "Maria Souza", cycle: "monthly", extraTeams: 0, extraUsers: 0, billingType: "CREDIT_CARD" }, null),
+      h.service.create({ leadId: "l", fullName: "Maria Souza", phone: "11988887777", cycle: "monthly", extraTeams: 0, extraUsers: 0, billingType: "CREDIT_CARD" }, null),
     ).rejects.toThrow("cartão")
   })
 

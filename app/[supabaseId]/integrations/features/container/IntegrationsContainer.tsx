@@ -1,11 +1,9 @@
 "use client";
 
-import { Code2, Radio, Webhook } from "lucide-react";
+import { Bot, Code2, FileText, Radio, Webhook } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IntegrationEntryCard } from "../components/IntegrationEntryCard";
 import { IntegrationFlowChecklist, buildIntegrationFlowSteps } from "../components/IntegrationFlowChecklist";
-import { LeadFormIntegration } from "../components/LeadFormIntegration";
-import { StudioWebhookIntegration } from "../components/StudioWebhookIntegration";
 import { IntegrationsPageSkeleton } from "../components/IntegrationsPageSkeleton";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
@@ -17,13 +15,22 @@ import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 export function IntegrationsContainer() {
   const { isLoading: isTeamLoading } = useTeamContext();
   const { integrationsBootstrapLoading, supabaseId, radarPixelConfig, radarPixelLoading } = useIntegrationsContext();
-  const { hasAccess } = useFeatureAccess();
+  const { hasAccess, showsBetaLabel, isBeta } = useFeatureAccess();
 
-  const hasIntegrationAccess = hasAccess(FEATURE_SLUGS.CONFIGURATION);
+  const hasApiCatalogAccess = hasAccess(FEATURE_SLUGS.API_CATALOG);
+  const hasWebhooksAccess = hasAccess(FEATURE_SLUGS.WEBHOOKS);
   const hasRadarAccess = hasAccess(FEATURE_SLUGS.RADAR);
-  const { apiCatalogLocked, webhooksLocked, pixelLocked } = resolveIntegrationsHubAccess({
-    hasIntegrationAccess,
+  const hasPixelAccess = hasAccess(FEATURE_SLUGS.PIXEL);
+  const hasLeadFormAccess = hasAccess(FEATURE_SLUGS.LEAD_FORM);
+  const hasStudioMcpAccess = hasAccess(FEATURE_SLUGS.STUDIO_MCP);
+  const showStudioMcpBeta = showsBetaLabel(FEATURE_SLUGS.STUDIO_MCP) || isBeta(FEATURE_SLUGS.STUDIO_MCP);
+  const { apiCatalogLocked, webhooksLocked, pixelLocked, leadFormLocked, studioMcpLocked } = resolveIntegrationsHubAccess({
+    hasApiCatalogAccess,
+    hasWebhooksAccess,
     hasRadarAccess,
+    hasPixelAccess,
+    hasLeadFormAccess,
+    hasStudioMcpAccess,
   });
 
   const webhooksSummary = useIntegrationsHubWebhooksSummary(supabaseId, !webhooksLocked);
@@ -36,6 +43,8 @@ export function IntegrationsContainer() {
   const webhooksHref = `/${supabaseId}/integrations/webhooks`;
   const pixelHref = `/${supabaseId}/integrations/pixel`;
   const apiCatalogHref = `/${supabaseId}/integrations/api-catalog`;
+  const leadFormHref = `/${supabaseId}/integrations/lead-form`;
+  const mcpHref = `/${supabaseId}/integrations/mcp`;
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -46,7 +55,7 @@ export function IntegrationsContainer() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <IntegrationEntryCard
           icon={Code2}
           title="Catálogo de API"
@@ -101,21 +110,30 @@ export function IntegrationsContainer() {
           lockedHref={subscriptionHref}
           href={pixelLocked ? undefined : pixelHref}
         />
+
+        <IntegrationEntryCard
+          icon={FileText}
+          title="Formulário de Captação de Leads"
+          description="Compartilhe este link para receber leads diretamente no seu board."
+          state={leadFormLocked ? "Ver planos disponíveis" : "Gerar link e compartilhar"}
+          locked={leadFormLocked}
+          lockedHref={subscriptionHref}
+          href={leadFormLocked ? undefined : leadFormHref}
+        />
+
+        <IntegrationEntryCard
+          icon={Bot}
+          title="Corretor Studio MCP"
+          description="Conecte Gemini, Claude, ChatGPT e outros assistentes de IA ao seu CRM via OAuth 2.1."
+          badge={{ label: showStudioMcpBeta ? "Beta" : "IA / OAuth 2.1", variant: "secondary" }}
+          state={studioMcpLocked ? "Ver planos disponíveis" : "Conectar IA e gerenciar acessos"}
+          locked={studioMcpLocked}
+          lockedHref={subscriptionHref}
+          href={studioMcpLocked ? undefined : mcpHref}
+        />
       </div>
 
       <IntegrationFlowChecklist steps={buildIntegrationFlowSteps({ supabaseId, webhooksLocked, apiCatalogLocked })} />
-
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted-foreground">Outras integrações</h2>
-        <LeadFormIntegration />
-
-        {/* Widget legado "Webhook Genérico de Leads" (DA2): some daqui só quando
-            a SPEC 10 A-E1 unificar a tabela legada e o resumo somente-leitura
-            entrar em integrations/webhooks (B-E2). Até lá, continua aqui para
-            não tirar de times que já configuraram o webhook v1 a única forma
-            de ver a URL/token, rotacionar ou ler os logs. */}
-        {!webhooksLocked && <StudioWebhookIntegration />}
-      </div>
     </div>
   );
 }

@@ -131,6 +131,25 @@ export class BackofficeLeadSlackNotificationService {
   }
 
   async sendLeadCreatedEventBestEffort(input: BackofficeLeadSlackEventInput): Promise<void> {
+    if (input.force || input.lead.status === BackofficeLeadStatus.new_opportunity) {
+      const { notifyNewOpportunitySafe } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyBackofficeEventSafe"
+      )
+      await notifyNewOpportunitySafe({
+        leadId: input.lead.id,
+        leadName: input.lead.name,
+        leadEmail: input.lead.email ?? "",
+        leadPhone: input.lead.phone ?? null,
+        origin: input.lead.origin,
+        status: input.lead.status,
+        organization: input.lead.qualificationLeadOrganization ?? null,
+        avgUsers: input.lead.qualificationAvgUsers ?? null,
+        profileFit: input.lead.qualificationProfileFit ?? null,
+        notes: input.lead.notes ?? null,
+        createdAt: input.lead.createdAt,
+      })
+    }
+
     try {
       const result = await this.sendLeadCreatedEvent(input)
       if (!result.success) {

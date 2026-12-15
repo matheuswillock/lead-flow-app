@@ -3,6 +3,8 @@ import { ActivityType, Lead, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../prisma";
 import { buildStudioActivityData } from "@/lib/studio-feed-identity";
 import { normalizeLeadPhoneDigits } from "@/lib/masks";
+import { phoneContactFields } from "@/lib/phone-contact";
+import type { Country } from "react-phone-number-input";
 import type { LeadCloserForCalendar, LeadForAttendeesRoleMap } from "@/app/api/v1/leads/[id]/schedule/attendees/ScheduleAttendeesTypes";
 import {
   buildCustomFieldWhereFilter,
@@ -40,7 +42,7 @@ const OPEN_UNIQUENESS_WHERE: Prisma.LeadWhereInput[] = [
  * `mergeLeadsInTransaction` MUST re-apontar do lead de origem pro lead alvo
  * antes do `tx.lead.delete(source)` — senão a FK apaga em silêncio
  * (`onDelete: Cascade`, a maioria) ou orfaniza (`onDelete: SetNull`:
- * `PublicFormSubmission`, `WhatsAppConversation`, `WhatsAppMessage`) os dados
+ * `PublicFormSubmission`, `WhatsAppStudioConversation`) os dados
  * do lado de origem. `Lead` aparece na própria lista por causa da
  * auto-relação `referrerLeadId` (lead que indicou outro lead).
  *
@@ -66,8 +68,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "LeadTransfer",
   "LeadAttachment",
   "LeadRequiredDocument",
-  "WhatsAppConversation",
-  "WhatsAppMessage",
+  "WhatsAppStudioConversation",
   "LeadPortfolio",
   "LeadProposalReview",
   "PublicFormSubmission",
@@ -76,6 +77,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "LeadDocumentRequest",
   "TeamMeetingSlotReservation",
   "LeadRescheduleAlert",
+  "PlanQuote",
 ] as const;
 
 /**
@@ -86,6 +88,33 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
  * justificada aqui, não silenciosa.
  */
 export const MERGE_LEAD_RELATIONS_DELIBERATELY_EXCLUDED: readonly string[] = [];
+
+function buildLeadSearchFilter(search: string): Prisma.LeadWhereInput {
+  const searchDigits = search.replace(/\D/g, "");
+  const orFilters: Prisma.LeadWhereInput[] = [
+    { leadCode: { contains: search, mode: "insensitive" } },
+    { name: { contains: search, mode: "insensitive" } },
+    { email: { contains: search, mode: "insensitive" } },
+    { phone: { contains: search, mode: "insensitive" } },
+    { cnpj: { contains: search, mode: "insensitive" } },
+  ];
+  if (searchDigits.length >= 3) {
+    if (searchDigits !== search) {
+      orFilters.push(
+        { phone: { contains: searchDigits } },
+        { cnpj: { contains: searchDigits } },
+      );
+    }
+    if (searchDigits.length === 14) {
+      const formattedCnpj = `${searchDigits.slice(0, 2)}.${searchDigits.slice(2, 5)}.${searchDigits.slice(5, 8)}/${searchDigits.slice(8, 12)}-${searchDigits.slice(12)}`;
+      orFilters.push({ cnpj: { contains: formattedCnpj } });
+    } else if (searchDigits.length === 11) {
+      const formattedCpf = `${searchDigits.slice(0, 3)}.${searchDigits.slice(3, 6)}.${searchDigits.slice(6, 9)}-${searchDigits.slice(9)}`;
+      orFilters.push({ cnpj: { contains: formattedCpf } });
+    }
+  }
+  return { OR: orFilters };
+}
 
 function buildCalendarWindowFilter(windowStart: Date, windowEnd: Date): Prisma.LeadWhereInput {
   const leadTimeLookbackStart = new Date(
@@ -140,6 +169,8 @@ const CRM_LEAD_LIST_SELECT = {
   name: true,
   email: true,
   phone: true,
+  phoneCountry: true,
+  phoneE164: true,
   cnpj: true,
   razaoSocial: true,
   age: true,
@@ -224,8 +255,15 @@ const CRM_LEAD_LIST_SELECT = {
 
 export class LeadRepository implements ILeadRepository {
   async create(data: LeadCreateRepositoryInput): Promise<LeadRecord> {
+    const phoneFields =
+      typeof data.phone === "string" || data.phone === null
+        ? phoneContactFields(
+            data.phone,
+            typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
+          )
+        : {};
     return await prisma.lead.create({
-      data: data as Prisma.LeadCreateInput,
+      data: { ...data, ...phoneFields } as Prisma.LeadCreateInput,
       include: {
         manager: {
           select: {
@@ -474,14 +512,7 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -507,9 +538,22 @@ export class LeadRepository implements ILeadRepository {
   }
 
   async update(id: string, data: LeadUpdateRepositoryInput): Promise<LeadRecord> {
+    const phone =
+      typeof data.phone === "string" || data.phone === null
+        ? data.phone
+        : data.phoneCountry !== undefined
+          ? (await prisma.lead.findUnique({ where: { id }, select: { phone: true } }))?.phone
+          : undefined;
+    const phoneFields =
+      phone !== undefined || data.phoneCountry !== undefined
+        ? phoneContactFields(
+            phone,
+            typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
+          )
+        : {};
     return await prisma.lead.update({
       where: { id },
-      data: data as Prisma.LeadUpdateInput,
+      data: { ...data, ...phoneFields } as Prisma.LeadUpdateInput,
       include: {
         manager: {
           select: {
@@ -799,14 +843,7 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -863,6 +900,9 @@ export class LeadRepository implements ILeadRepository {
     const take = limit !== undefined ? Math.min(limit, 1000) : undefined;
 
     const andClauses: Prisma.LeadWhereInput[] = [];
+    if (search) {
+      andClauses.push(buildLeadSearchFilter(search));
+    }
     if (calendarWindowStart && calendarWindowEnd) {
       andClauses.push(buildCalendarWindowFilter(calendarWindowStart, calendarWindowEnd));
     }
@@ -876,14 +916,6 @@ export class LeadRepository implements ILeadRepository {
       ...(status && { status }),
       ...(assignedTo && { assignedTo }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -943,14 +975,7 @@ export class LeadRepository implements ILeadRepository {
       ],
       ...(status && { status }),
       ...(onlyTransfer && { isTransfer: true }),
-      ...(search && {
-        OR: [
-          { leadCode: { contains: search, mode: 'insensitive' } },
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search && { AND: [buildLeadSearchFilter(search)] }),
       ...(startDate && endDate && {
         createdAt: {
           gte: startDate,
@@ -1042,14 +1067,7 @@ export class LeadRepository implements ILeadRepository {
     }
 
     if (search) {
-      filters.push({
-        OR: [
-          { leadCode: { contains: search, mode: "insensitive" } },
-          { name: { contains: search, mode: "insensitive" } },
-          { email: { contains: search, mode: "insensitive" } },
-          { phone: { contains: search, mode: "insensitive" } },
-        ],
-      });
+      filters.push(buildLeadSearchFilter(search));
     }
 
     if (startDate && endDate) {
@@ -1388,11 +1406,7 @@ export class LeadRepository implements ILeadRepository {
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
       });
-      await tx.whatsAppConversation.updateMany({
-        where: { leadId: sourceLead.id },
-        data: { leadId: targetLead.id },
-      });
-      await tx.whatsAppMessage.updateMany({
+      await tx.whatsAppStudioConversation.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
       });
@@ -1416,6 +1430,12 @@ export class LeadRepository implements ILeadRepository {
       });
       // SPEC 11 (DA9): o alerta "remarcar urgente" acompanha o lead sobrevivente. O flag
       // `needsReschedule` do alvo passa a refletir os alertas ainda abertos que ele herdou.
+      // SetNull na FK: sem este updateMany, o delete do lead de origem zera
+      // leadId e a cotação perde o vínculo com o lead sobrevivente.
+      await tx.planQuote.updateMany({
+        where: { leadId: sourceLead.id },
+        data: { leadId: targetLead.id },
+      });
       await tx.leadRescheduleAlert.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },

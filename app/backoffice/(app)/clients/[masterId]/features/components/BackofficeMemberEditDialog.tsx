@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Crown, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -16,7 +16,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { maskPhone, unmask } from "@/lib/masks"
+import { unmask } from "@/lib/masks"
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type {
   BackofficeClientDetails,
   BackofficeClientTeamMember,
@@ -254,15 +255,14 @@ export function BackofficeMemberEditDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="member-phone">Telefone</Label>
-                <Input
+                <BrazilianPhoneInput
                   id="member-phone"
-                  type="tel"
                   placeholder="(11) 99999-9999"
-                  value={maskPhone(profileForm.phone)}
-                  onChange={(event) =>
+                  value={profileForm.phone}
+                  onChange={(digits) =>
                     setProfileForm((prev) => ({
                       ...prev,
-                      phone: unmask(maskPhone(event.target.value)),
+                      phone: digits,
                     }))
                   }
                   disabled={isSubmitting}

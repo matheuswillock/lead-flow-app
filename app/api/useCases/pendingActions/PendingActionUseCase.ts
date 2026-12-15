@@ -13,12 +13,49 @@ import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBil
 import type { Prisma, UserFunction, UserRole } from "@prisma/client";
 import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
+import { CYCLE_UPGRADE_QUOTE_TTL_MS, isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
+import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle";
+import { addMonths } from "@/app/api/shared/billing/renewalQuote";
+import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
+
+export type ExternalPaymentMetadata = {
+  reference: string;
+  proofUrl: string | null;
+  operatorId: string;
+  paidAt: string;
+};
 
 type ApplyPendingActionOptions = {
   skipSubscriptionSync?: boolean;
   paymentStatus?: string;
   waivedReason?: string;
+  externalPayment?: ExternalPaymentMetadata;
 };
+
+function buildAppliedPayload(
+  payload: Record<string, any>,
+  applyOptions?: {
+    paymentStatus?: string;
+    waivedReason?: string;
+    externalPayment?: ExternalPaymentMetadata;
+  }
+): Record<string, any> {
+  return {
+    ...payload,
+    paymentStatus: applyOptions?.paymentStatus ?? "CONFIRMED",
+    ...(applyOptions?.waivedReason
+      ? {
+          waivedReason: applyOptions.waivedReason,
+          waivedAt: new Date().toISOString(),
+        }
+      : {}),
+    ...(applyOptions?.externalPayment
+      ? {
+          externalPayment: applyOptions.externalPayment,
+        }
+      : {}),
+  };
+}
 
 type ResolvedPendingAction = ApplicablePendingAction;
 type PendingActionPayload = Record<string, any>;
@@ -71,6 +108,42 @@ export class PendingActionUseCase {
     }
 
     return this.applyResolvedPendingAction(action, paymentId);
+  }
+
+  async applyPendingActionById(id: string): Promise<Output> {
+    const action = await pendingActionRepository.findApplicableById(id);
+    if (!action) {
+      return new Output(false, [], ["Ação pendente não encontrada"], null);
+    }
+
+    return this.applyResolvedPendingAction(action);
+  }
+
+  /**
+   * Aplica uma PendingAction após baixa manual externa no backoffice.
+   * Nunca reutiliza o mecanismo de waive (WAIVED).
+   */
+  async applyPendingActionByExternalPayment(
+    pendingActionId: string,
+    externalPayment: ExternalPaymentMetadata
+  ): Promise<Output> {
+    const action = await pendingActionRepository.findApplicableById(pendingActionId);
+    if (!action) {
+      return new Output(false, [], ["Ação pendente não encontrada"], null);
+    }
+
+    if (action.status === "applied") {
+      return new Output(false, [], ["Esta fatura já foi paga ou aplicada"], null);
+    }
+
+    if (action.status !== "pending") {
+      return new Output(false, [], ["Apenas faturas pendentes podem ser marcadas como pagas externamente"], null);
+    }
+
+    return this.applyResolvedPendingAction(action, undefined, {
+      paymentStatus: "EXTERNAL",
+      externalPayment,
+    });
   }
 
   // account: conta Asaas de onde o evento se origina (E3 de
@@ -149,6 +222,16 @@ export class PendingActionUseCase {
       );
     }
 
+    // paymentId de provedor (`provider-<id>`) não existe no Asaas: consultar lá daria 404 e o fail-open abaixo aplicaria sem cobrança verificada.
+    if (action.provider) {
+      return new Output(
+        false,
+        [],
+        ["Cobrança do provedor de pagamento não pode ser dispensada por este fluxo"],
+        null
+      );
+    }
+
     const bypass = await memberProBillingUseCase.shouldBypassIncrementalCharge(action.masterId);
     if (!bypass) {
       return new Output(
@@ -170,7 +253,7 @@ export class PendingActionUseCase {
       // errar" — só ficou a exceção legítima: 404 na conta certa (payment
       // pode ter sido cancelado/expirado do lado do Asaas) trata como já
       // cancelado (fail-open), não tenta adivinhar em outra conta.
-      const account: AsaasAccountId = action.asaasAccount;
+      const account: AsaasAccountId = action.asaasAccount ?? "primary";
 
       let payment: { status?: string } | null = null;
 
@@ -282,30 +365,39 @@ export class PendingActionUseCase {
     try {
       const appliedResult = await pendingActionRepository.runInTransaction(async (tx) => {
         if (action.actionType === "create_team") {
-          return this.applyCreateTeam(tx, action, paymentId);
+          return this.applyCreateTeam(tx, action, paymentId, options);
         }
 
         if (action.actionType === "add_member") {
-          return this.applyAddMember(tx, action, paymentId);
+          return this.applyAddMember(tx, action, paymentId, options);
         }
 
         if (action.actionType === "add_user") {
           return this.applyAddUser(tx, action, paymentId, {
             paymentStatus,
             waivedReason: options?.waivedReason,
+            externalPayment: options?.externalPayment,
           });
         }
 
         if (action.actionType === "transfer_team") {
-          return this.applyTransferTeam(tx, action, paymentId);
+          return this.applyTransferTeam(tx, action, paymentId, options);
         }
 
         if (action.actionType === "update_subscription_credits") {
-          return this.applyUpdateSubscriptionCredits(tx, action, paymentId);
+          return this.applyUpdateSubscriptionCredits(tx, action, paymentId, options);
+        }
+
+        if (action.actionType === "upgrade_subscription_cycle") {
+          return this.applyUpgradeSubscriptionCycle(tx, action, paymentId, options);
         }
 
         throw new Error(`Tipo de ação não suportado: ${action.actionType}`);
       });
+
+      if (action.actionType === "upgrade_subscription_cycle") {
+        await this.cutOverLegacyAsaas(action);
+      }
 
       if (appliedResult.createdUser) {
         await this.sendInviteForCreatedUser(action, appliedResult.createdUser);
@@ -329,19 +421,41 @@ export class PendingActionUseCase {
           });
 
           await pendingActionRepository.updatePayload(action.id, {
-            ...(action.payload as PendingActionPayload),
-            paymentStatus,
+            ...buildAppliedPayload(action.payload as PendingActionPayload, options),
             subscriptionSyncStatus: "updated",
             subscriptionUpdatedAt: new Date().toISOString(),
           });
         } catch (subscriptionError) {
           console.error("[PendingActionUseCase] Falha ao sincronizar assinatura recorrente:", subscriptionError);
           await pendingActionRepository.updatePayload(action.id, {
-            ...(action.payload as PendingActionPayload),
-            paymentStatus,
+            ...buildAppliedPayload(action.payload as PendingActionPayload, options),
             subscriptionSyncStatus: "failed",
           });
         }
+      }
+
+      if (!options?.waivedReason) {
+        const { emitPurchaseConfirmedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
+        );
+        const totalCharge = Number((action.payload as PendingActionPayload)?.totalCharge ?? 0);
+        const amountCents =
+          Number.isFinite(totalCharge) && totalCharge > 0 ? Math.round(totalCharge * 100) : null;
+        const resolvedPaymentId =
+          paymentId || action.paymentId || action.checkoutId || `pending-action-${action.id}`;
+        await emitPurchaseConfirmedNotification({
+          saleOrigin: "pending_action",
+          saleId: `pending-action-${action.id}`,
+          paymentId: resolvedPaymentId,
+          buyerName: action.master.fullName || action.master.email || "Cliente Corretor Studio",
+          buyerEmail: action.master.email || "",
+          buyerPhone: action.master.phone ?? null,
+          planName: "Ação pendente / Upgrade",
+          amountCents,
+          paymentMethod: options?.externalPayment ? "EXTERNAL" : "PIX",
+          provider: options?.externalPayment ? "EXTERNAL" : "ASAAS",
+          confirmedAt: new Date(),
+        });
       }
 
       return new Output(true, ["Ação pendente aplicada com sucesso"], [], appliedResult);
@@ -364,7 +478,8 @@ export class PendingActionUseCase {
   private async applyCreateTeam(
     tx: Prisma.TransactionClient,
     action: ResolvedPendingAction,
-    paymentId?: string
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
   ): Promise<AppliedPendingActionResult> {
     const payload = (action.payload as PendingActionPayload) || {};
     const teamName = (payload.teamName as string | undefined) ?? (payload.name as string | undefined);
@@ -399,10 +514,7 @@ export class PendingActionUseCase {
       id: action.id,
       paymentId: paymentId ?? action.paymentId,
       teamId: team.id,
-      payload: {
-        ...payload,
-        paymentStatus: "CONFIRMED",
-      },
+      payload: buildAppliedPayload(payload, applyOptions),
     });
 
     return { teamId: team.id };
@@ -411,7 +523,8 @@ export class PendingActionUseCase {
   private async applyAddMember(
     tx: Prisma.TransactionClient,
     action: ResolvedPendingAction,
-    paymentId?: string
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
   ): Promise<AppliedPendingActionResult> {
     const payload = (action.payload as PendingActionPayload) || {};
     const teamId = action.teamId || payload.teamId;
@@ -445,10 +558,7 @@ export class PendingActionUseCase {
       id: action.id,
       paymentId: paymentId ?? action.paymentId,
       teamId,
-      payload: {
-        ...payload,
-        paymentStatus: "CONFIRMED",
-      },
+      payload: buildAppliedPayload(payload, applyOptions),
     });
 
     return { teamId };
@@ -458,12 +568,13 @@ export class PendingActionUseCase {
     tx: Prisma.TransactionClient,
     action: ResolvedPendingAction,
     paymentId?: string,
-    applyOptions?: { paymentStatus?: string; waivedReason?: string }
+    applyOptions?: { paymentStatus?: string; waivedReason?: string; externalPayment?: ExternalPaymentMetadata }
   ): Promise<AppliedPendingActionResult> {
     const payload = (action.payload as PendingActionPayload) || {};
     const teamId = action.teamId || payload.teamId;
     const email = (payload.email as string | undefined)?.trim().toLowerCase();
     const name = payload.name as string | undefined;
+    const phone = (payload.phone as string | undefined)?.trim() || undefined;
     const role = (payload.role || "operator") as UserRole;
     const functions = (payload.functions as UserFunction[] | undefined) ?? [];
     const paymentStatus = applyOptions?.paymentStatus ?? "CONFIRMED";
@@ -490,6 +601,7 @@ export class PendingActionUseCase {
       profile = await pendingActionRepository.createManagedProfile(tx, {
         fullName: name,
         email,
+        phone,
         role,
         functions,
         managerId: action.masterId,
@@ -531,16 +643,7 @@ export class PendingActionUseCase {
       id: action.id,
       paymentId: nextPaymentId,
       teamId,
-      payload: {
-        ...payload,
-        paymentStatus,
-        ...(applyOptions?.waivedReason
-          ? {
-              waivedReason: applyOptions.waivedReason,
-              waivedAt: new Date().toISOString(),
-            }
-          : {}),
-      },
+      payload: buildAppliedPayload(payload, applyOptions),
     });
 
     return {
@@ -557,7 +660,8 @@ export class PendingActionUseCase {
   private async applyTransferTeam(
     tx: Prisma.TransactionClient,
     action: ResolvedPendingAction,
-    paymentId?: string
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
   ): Promise<AppliedPendingActionResult> {
     const payload = (action.payload as PendingActionPayload) || {};
     const teamId = action.teamId || payload.teamId;
@@ -586,10 +690,7 @@ export class PendingActionUseCase {
       id: action.id,
       paymentId: paymentId ?? action.paymentId,
       teamId,
-      payload: {
-        ...payload,
-        paymentStatus: "CONFIRMED",
-      },
+      payload: buildAppliedPayload(payload, applyOptions),
     });
 
     return { teamId };
@@ -598,7 +699,8 @@ export class PendingActionUseCase {
   private async applyUpdateSubscriptionCredits(
     tx: Prisma.TransactionClient,
     action: ResolvedPendingAction,
-    paymentId?: string
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
   ): Promise<AppliedPendingActionResult> {
     const payload = (action.payload as PendingActionPayload) || {};
     const addedTeamCredits = Math.max(0, Number(payload.addedTeamCredits ?? 0));
@@ -616,13 +718,82 @@ export class PendingActionUseCase {
     await pendingActionRepository.markApplied(tx, {
       id: action.id,
       paymentId: paymentId ?? action.paymentId,
-      payload: {
-        ...payload,
-        paymentStatus: "CONFIRMED",
-      },
+      payload: buildAppliedPayload(payload, applyOptions),
     });
 
     return { teamId: action.teamId ?? "" };
+  }
+
+  /**
+   * Upgrade de prazo (D28): o prazo novo começa na confirmação do pagamento, então o novo vencimento
+   * é a data da aplicação mais os meses do prazo. Prazo e meses vêm do payload gravado na criação.
+   */
+  private async applyUpgradeSubscriptionCycle(
+    tx: Prisma.TransactionClient,
+    action: ResolvedPendingAction,
+    paymentId?: string,
+    applyOptions?: ApplyPendingActionOptions
+  ): Promise<AppliedPendingActionResult> {
+    const payload = (action.payload as PendingActionPayload) || {};
+    const cycle = typeof payload.targetCycle === "string" ? payload.targetCycle : "";
+    const months = Number(payload.targetMonths);
+
+    if (!isKnownCycle(cycle) || !Number.isInteger(months) || months < 1) {
+      throw new Error("Prazo do upgrade não informado na ação pendente");
+    }
+
+    // O valor pago foi calculado sobre o prazo e o vencimento de quando o upgrade foi criado. Se a
+    // assinatura mudou desde então (renovou, subiu de prazo por outro caminho, atrasou ou cancelou),
+    // aplicar este pagamento poderia rebaixar o prazo ou estender com crédito errado: não aplica e
+    // deixa a ação falhar para revisão manual do pagamento.
+    const current = await pendingActionRepository.findSubscriptionForUpgrade(tx, action.masterId);
+    const quotedDueDate = typeof payload.currentDueDate === "string" ? new Date(payload.currentDueDate) : null;
+    const unchangedSinceQuote =
+      current !== null &&
+      current.subscriptionStatus === "active" &&
+      normalizeRenewalCycle(current.subscriptionCycle) === payload.currentCycle &&
+      quotedDueDate !== null &&
+      current.subscriptionNextDueDate?.getTime() === quotedDueDate.getTime();
+    if (!unchangedSinceQuote || !isCycleUpgrade(normalizeRenewalCycle(current?.subscriptionCycle), cycle)) {
+      throw new Error("A assinatura mudou depois da criação do upgrade; o pagamento precisa de revisão manual");
+    }
+
+    // Cotação vencida: o crédito foi calculado na criação e pagar depois pagaria menos do que vale.
+    // Baixa externa e dispensa do backoffice são decisão do operador e não passam por esta trava.
+    const operatorDecided = Boolean(applyOptions?.externalPayment || applyOptions?.waivedReason);
+    if (!operatorDecided && Date.now() - action.createdAt.getTime() > CYCLE_UPGRADE_QUOTE_TTL_MS) {
+      throw new Error("A cotação do upgrade venceu antes do pagamento; o pagamento precisa de revisão manual");
+    }
+
+    await pendingActionRepository.applySubscriptionCycleUpgrade(tx, {
+      masterId: action.masterId,
+      cycle,
+      nextDueDate: addMonths(new Date(), months),
+    });
+
+    await pendingActionRepository.markApplied(tx, {
+      id: action.id,
+      paymentId: paymentId ?? action.paymentId,
+      payload: buildAppliedPayload(payload, applyOptions),
+    });
+
+    return { teamId: action.teamId ?? "" };
+  }
+
+  /**
+   * Melhor esforço: o upgrade já foi aplicado. Quem ainda tem assinatura recorrente no Asaas deixa
+   * de ser cobrado por ela (evita cobrança em duplicidade). Se o corte falhar, o erro fica no log para repetição manual.
+   */
+  private async cutOverLegacyAsaas(action: ResolvedPendingAction): Promise<void> {
+    if (!action.provider) return;
+    try {
+      await createLegacyAsaasRenewalCutover().cutOver(action.masterId, action.provider);
+    } catch (error) {
+      console.error("[PendingActionUseCase] falha no corte do Asaas após o upgrade de prazo", {
+        pendingActionId: action.id,
+        error,
+      });
+    }
   }
 
   private async sendAddedToTeamEmailForMember(action: ResolvedPendingAction) {
@@ -646,11 +817,14 @@ export class PendingActionUseCase {
     const appUrl = getAppUrl({ removeTrailingSlash: true });
     const emailService = getEmailService();
 
-    await emailService.sendEmailUntracked({
-      to: [email],
-      subject: "Corretor Studio - Você foi adicionado a um novo time",
-      html: buildAddedToTeamEmail({ userName, loginUrl: `${appUrl}/sign-in` }),
-    });
+    await emailService.sendEmailWithProfileTracking(
+      {
+        to: [email],
+        subject: "Corretor Studio - Você foi adicionado a um novo time",
+        html: buildAddedToTeamEmail({ userName, loginUrl: `${appUrl}/sign-in` }),
+      },
+      { category: "access_invite", sourceType: "pending_action_added_to_team" }
+    );
   }
 
   private async sendInviteForCreatedUser(

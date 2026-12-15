@@ -16,7 +16,16 @@ import { getFeatureSlugsForAppPath, isAssociadosAppPath } from "@/lib/features/f
 import { PageBreadcrumbProvider } from "@/app/context/PageBreadcrumbContext"
 import { CampaignDispatchIndicator } from "./CampaignDispatchIndicator";
 import { TeamSwitchingScreen } from "./TeamSwitchingScreen";
+import { ReadOnlyAccessBanner } from "./ReadOnlyAccessBanner";
+import { FeatureBlockedPanel } from "./FeatureBlockedPanel";
+import { FeatureWaitlistProvider } from "@/app/[supabaseId]/discador/features/context/FeatureWaitlistContext";
+import { FeatureWaitlistContainer } from "@/app/[supabaseId]/discador/features/container/FeatureWaitlistContainer";
+import { FeatureWaitlistBlockedPanel } from "@/app/[supabaseId]/discador/features/components/FeatureWaitlistBlockedPanel";
+import { canOfferPaymentFromBlockedFeature, resolveGraceBanner } from "./accountAccessRecovery";
+import { GraceAccessBanner } from "./GraceAccessBanner";
+import { BillingAlertDialog } from "./BillingAlertDialog";
 import { shouldContainLayoutContent } from "@/lib/layout/layout-content-overflow";
+
 
 interface LayoutContentProps {
   children: React.ReactNode;
@@ -32,6 +41,7 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, error } = useUserContext();
+
   const {
     teams,
     isLoading: teamsLoading,
@@ -40,8 +50,19 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
     switchingTeamName,
     isTeamSwitchPersisted,
     completeTeamSwitch,
+    accountAccessDecision,
+    isTeamMaster,
+    activeRole,
   } = useTeamContext();
-  const { isLoading: featureLoading, hasAccess, refresh: refreshFeatureAccess } = useFeatureAccess();
+  const isReadOnlyAccess = accountAccessDecision?.state === "read_only";
+  const graceBanner = resolveGraceBanner(accountAccessDecision, isTeamMaster);
+  const {
+    isLoading: featureLoading,
+    hasAccess,
+    isWaitlist,
+    getWaitlistFeature,
+    refresh: refreshFeatureAccess,
+  } = useFeatureAccess();
   const { access: operationalAccess, isLoading: operationalAccessLoading, refresh: refreshOperationalAccess } = useOperationalAccess();
   const refreshFeatureAccessRef = useRef(refreshFeatureAccess);
   const refreshOperationalAccessRef = useRef(refreshOperationalAccess);
@@ -128,13 +149,22 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
   const requiredFeatureSlugs = getFeatureSlugsForAppPath(pathname);
   const containsPageScroll = shouldContainLayoutContent(pathname);
   const isAssociadosRoute = isAssociadosAppPath(pathname);
+  const matchedWaitlistSlug =
+    !shouldShowNoTeamsMessage &&
+    !featureLoading &&
+    !requiredFeatureSlugs.some((slug) => hasAccess(slug))
+      ? requiredFeatureSlugs.find((slug) => isWaitlist(slug)) ?? null
+      : null;
+  const isWaitlistRoute = Boolean(matchedWaitlistSlug);
+  const canAccessWaitlist = isTeamMaster || activeRole === "manager";
   const shouldBlockByFeature =
     !shouldShowNoTeamsMessage &&
     !featureLoading &&
     !operationalAccessLoading &&
+    !isWaitlistRoute &&
     ((requiredFeatureSlugs.length > 0 && !requiredFeatureSlugs.some((slug) => hasAccess(slug))) ||
       (isAssociadosRoute && !operationalAccess.associadosQueue));
-  const canShowWhatsNewModal = !shouldShowNoTeamsMessage && !shouldBlockByFeature;
+  const canShowWhatsNewModal = !shouldShowNoTeamsMessage && !shouldBlockByFeature && !isWaitlistRoute;
 
   // Dados carregados, renderiza o layout completo
   return (
@@ -151,7 +181,13 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
       <AppSidebar supabaseId={supabaseId} />
       <SidebarInset>
         <SiteHeader />
-        <WhatsNewModal supabaseId={supabaseId} enabled={canShowWhatsNewModal} />
+        {isReadOnlyAccess ? (
+          <ReadOnlyAccessBanner supabaseId={supabaseId} isBillingOwner={isTeamMaster} />
+        ) : null}
+        {graceBanner ? <GraceAccessBanner supabaseId={supabaseId} {...graceBanner} /> : null}
+        {graceBanner ? <BillingAlertDialog supabaseId={supabaseId} {...graceBanner} /> : null}
+        <WhatsNewModal supabaseId={supabaseId} enabled={canShowWhatsNewModal && !isReadOnlyAccess} />
+
         <CampaignDispatchIndicator />
         <div className={`flex min-h-0 flex-1 flex-col ${containsPageScroll ? "overflow-hidden" : "overflow-auto"}`}>
           <div className="@container/main flex min-h-0 flex-1 flex-col gap-2">
@@ -167,18 +203,25 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
                   </p>
                 </div>
               </div>
+            ) : isWaitlistRoute && matchedWaitlistSlug ? (
+              canAccessWaitlist ? (
+                <FeatureWaitlistProvider featureSlug={matchedWaitlistSlug}>
+                  <FeatureWaitlistContainer
+                    supabaseId={supabaseId}
+                    featureName={getWaitlistFeature(matchedWaitlistSlug)?.name}
+                  />
+                </FeatureWaitlistProvider>
+              ) : (
+                <FeatureWaitlistBlockedPanel
+                  supabaseId={supabaseId}
+                  featureName={getWaitlistFeature(matchedWaitlistSlug)?.name}
+                />
+              )
             ) : shouldBlockByFeature ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-                <div className="text-center space-y-3 max-w-md">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-border bg-muted/40">
-                    <Users2 className="h-7 w-7 text-muted-foreground" />
-                  </div>
-                  <h2 className="text-xl font-semibold">Acesso não liberado</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Esta funcionalidade não está liberada para o seu usuário no momento.
-                  </p>
-                </div>
-              </div>
+              <FeatureBlockedPanel
+                supabaseId={supabaseId}
+                offerPayment={canOfferPaymentFromBlockedFeature(accountAccessDecision, isTeamMaster)}
+              />
             ) : (
               children
             )}

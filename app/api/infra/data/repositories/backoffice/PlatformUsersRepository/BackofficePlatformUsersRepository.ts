@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
+import { phoneContactFields } from "@/lib/phone-contact"
 import type { Prisma, UserRole, UserFunction } from "@prisma/client"
 import { subscriptionCreditRepository } from "@/app/api/infra/data/repositories/billing/SubscriptionCreditRepository"
 import { isGoogleConnectionActive } from "@/lib/google/connection"
@@ -18,6 +19,7 @@ import type {
 
 const PLAN_SUBSCRIPTION_SELECT = {
   subscriptionCycle: true,
+  subscriptionNextDueDate: true,
   product: {
     select: {
       name: true,
@@ -249,6 +251,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
           createdAt: true,
           hasPermanentSubscription: true,
           hasUnlimitedUsers: true,
+          hasMonthlyPixOffer: true,
           multiskillEnabled: true,
           subscriptionPlan: true,
           subscription: { select: PLAN_SUBSCRIPTION_SELECT },
@@ -326,6 +329,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       createdAt: master.createdAt,
       hasPermanentSubscription: master.hasPermanentSubscription,
       hasUnlimitedUsers: master.hasUnlimitedUsers,
+      hasMonthlyPixOffer: master.hasMonthlyPixOffer,
       multiskillEnabled: master.multiskillEnabled,
       subscriptionPlan: master.subscriptionPlan,
       planSubscription: mapPlanSubscription(master.subscription),
@@ -379,10 +383,12 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         createdAt: true,
         hasPermanentSubscription: true,
         hasUnlimitedUsers: true,
+        hasMonthlyPixOffer: true,
         multiskillEnabled: true,
         subscriptionPlan: true,
         subscriptionStatus: true,
         subscriptionId: true,
+        subscriptionNextDueDate: true,
         subscription: { select: PLAN_SUBSCRIPTION_SELECT },
         operatorCount: true,
         googleConnection: {
@@ -549,10 +555,13 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       createdAt: master.createdAt,
       hasPermanentSubscription: master.hasPermanentSubscription,
       hasUnlimitedUsers: master.hasUnlimitedUsers,
+      hasMonthlyPixOffer: master.hasMonthlyPixOffer,
       multiskillEnabled: master.multiskillEnabled,
       subscriptionPlan: master.subscriptionPlan,
       subscriptionStatus: master.subscriptionStatus,
       subscriptionId: master.subscriptionId,
+      subscriptionNextDueDate: master.subscriptionNextDueDate,
+      profileSubscriptionNextDueDate: master.subscription?.subscriptionNextDueDate ?? null,
       planSubscription: mapPlanSubscription(master.subscription),
       operatorCount: master.operatorCount,
       googleCalendarConnected: isGoogleConnectionActive(master.googleConnection),
@@ -674,6 +683,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       functions?: string[]
       hasPermanentSubscription?: boolean
       hasUnlimitedUsers?: boolean
+      hasMonthlyPixOffer?: boolean
       multiskillEnabled?: boolean
     }
   ): Promise<{ id: string; hasUnlimitedUsers: boolean } | null> {
@@ -702,6 +712,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         }
       }
       if (data.hasUnlimitedUsers !== undefined) updateData.hasUnlimitedUsers = data.hasUnlimitedUsers
+      if (data.hasMonthlyPixOffer !== undefined) updateData.hasMonthlyPixOffer = data.hasMonthlyPixOffer
       if (data.multiskillEnabled !== undefined) updateData.multiskillEnabled = data.multiskillEnabled
 
       if (Object.keys(updateData).length === 0) return null
@@ -973,6 +984,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
           fullName: data.fullName,
           email: data.email,
           phone: data.phone ?? null,
+          ...phoneContactFields(data.phone, "BR"),
           role: data.role as UserRole,
           functions: data.functions as UserFunction[],
           managerId: masterProfileId,

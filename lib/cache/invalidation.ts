@@ -129,6 +129,30 @@ export function invalidateBackofficeFeaturesCache() {
   revalidateDefinedTags([cacheTags.backofficeFeatures()]);
 }
 
+export function invalidateProfileBootstrapCache(input: {
+  supabaseId: string;
+  subscriptionIdentifier?: string | null;
+}) {
+  revalidateDefinedTags([
+    cacheTags.profileBySupabaseId(input.supabaseId),
+    cacheTags.userTeams(input.supabaseId),
+    input.subscriptionIdentifier
+      ? cacheTags.subscriptionCheck(input.subscriptionIdentifier)
+      : null,
+  ]);
+}
+
+export function invalidateUserTeamsCache(input: { supabaseId: string }) {
+  revalidateDefinedTags([cacheTags.userTeams(input.supabaseId)]);
+}
+
+export function invalidateOperationalAccessCache(input: {
+  profileId: string;
+  teamId?: string | null;
+}) {
+  revalidateDefinedTags([cacheTags.operationalAccess(input.profileId, input.teamId)]);
+}
+
 export function invalidateTeamStatusRulesCache(input: { teamId: string }) {
   revalidateDefinedTags([cacheTags.teamStatusRules(input.teamId)]);
 }

@@ -26,6 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -105,10 +106,12 @@ export function UserFormDialog({
           canManageAccountTeams: user?.canManageAccountTeams ?? false,
           canTransferAccountLeads: user?.canTransferAccountLeads ?? false,
           canViewAllTeams: user?.canViewAllTeams ?? false,
+          canManageTeamWhatsApp: user?.canManageTeamWhatsApp ?? false,
         }
       : {
           name: "",
           email: "",
+          phone: "",
           role: "operator",
           functions: [],
           billingType: "PIX",
@@ -116,6 +119,7 @@ export function UserFormDialog({
           canManageAccountTeams: false,
           canTransferAccountLeads: false,
           canViewAllTeams: false,
+          canManageTeamWhatsApp: false,
         },
   });
 
@@ -139,11 +143,13 @@ export function UserFormDialog({
           canManageAccountTeams: user.canManageAccountTeams ?? false,
           canTransferAccountLeads: user.canTransferAccountLeads ?? false,
           canViewAllTeams: user.canViewAllTeams ?? false,
+          canManageTeamWhatsApp: user.canManageTeamWhatsApp ?? false,
         });
       } else {
         form.reset({
           name: "",
           email: "",
+          phone: "",
           role: "operator",
           functions: [],
           billingType: "PIX",
@@ -151,6 +157,7 @@ export function UserFormDialog({
           canManageAccountTeams: false,
           canTransferAccountLeads: false,
           canViewAllTeams: false,
+          canManageTeamWhatsApp: false,
         });
       }
     }
@@ -272,6 +279,10 @@ export function UserFormDialog({
           currentUser?.isMaster && (selectedRole === "manager" || selectedRole === "backoffice")
             ? (data as CreateManagerUserFormData | UpdateManagerUserFormData).canViewAllTeams === true
             : undefined,
+        canManageTeamWhatsApp:
+          currentUser?.isMaster && selectedRole === "manager"
+            ? (data as CreateManagerUserFormData | UpdateManagerUserFormData).canManageTeamWhatsApp === true
+            : undefined,
       };
 
       await onSubmit(nextData);
@@ -359,6 +370,36 @@ export function UserFormDialog({
                 </FormItem>
               )}
             />
+
+            {!isEditing ? (
+              <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Telefone</FormLabel>
+                    <FormControl>
+                      <BrazilianPhoneInput
+                        inputMode="tel"
+                        // É o telefone de outra pessoa: o autopreenchimento colocaria o de quem está logado.
+                        autoComplete="off"
+                        placeholder="(11) 99999-9999"
+                        className="max-lg:h-11"
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        disabled={loading}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Usamos para contato e cobranças desta licença.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
 
             <FormField
               control={form.control}
@@ -538,6 +579,27 @@ export function UserFormDialog({
                             <FormLabel className="m-0">Pode gerenciar times</FormLabel>
                             <FormDescription className="m-0">
                               Permite criar, editar e deletar times da conta, sem transferir ownership.
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value === true}
+                              onCheckedChange={field.onChange}
+                              disabled={loading || !canEditDelegatedPermissions}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="canManageTeamWhatsApp"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-md border border-input px-3 py-3">
+                          <div className="space-y-1">
+                            <FormLabel className="m-0">Pode configurar e ativar/desativar o WhatsApp Studio</FormLabel>
+                            <FormDescription className="m-0">
+                              Permite gerar QR Code, conectar, ativar/desativar e desconectar o WhatsApp do time.
                             </FormDescription>
                           </div>
                           <FormControl>

@@ -8,6 +8,7 @@ import type {
   IPendingActionRepository,
   MarkPendingActionAppliedParams,
   MarkPendingActionFailedParams,
+  PendingActionCheckoutAccessContext,
   PendingActionOwnershipLookup,
   PendingActionProfileContact,
   TeamMemberAccessParams,
@@ -33,6 +34,11 @@ export class PendingActionRepository implements IPendingActionRepository {
         checkoutId: true,
         paymentId: true,
         asaasAccount: true,
+        provider: true,
+        providerEnvironment: true,
+        providerSessionId: true,
+        providerAttemptId: true,
+        providerExternalId: true,
         createdAt: true,
         updatedAt: true,
         master: {
@@ -97,7 +103,7 @@ export class PendingActionRepository implements IPendingActionRepository {
     return pendingAction;
   }
 
-  async updatePaymentId(id: string, paymentId: string, account: AsaasAccountId): Promise<void> {
+  async updatePaymentId(id: string, paymentId: string, account: AsaasAccountId | null): Promise<void> {
     await prisma.pendingAction.update({
       where: { id },
       data: { paymentId, asaasAccount: account },
@@ -125,6 +131,51 @@ export class PendingActionRepository implements IPendingActionRepository {
     });
   }
 
+  // Fase B: registra a tentativa do provider após criação bem-sucedida.
+  async attachProviderAttempt(input: {
+    id: string;
+    provider: string;
+    providerEnvironment: string;
+    providerSessionId: string;
+    providerAttemptId: string;
+    providerExternalId: string;
+  }): Promise<PendingAction | null> {
+    return prisma.pendingAction.update({
+      where: { id: input.id },
+      data: {
+        provider: input.provider,
+        providerEnvironment: input.providerEnvironment,
+        providerSessionId: input.providerSessionId,
+        providerAttemptId: input.providerAttemptId,
+        providerExternalId: input.providerExternalId,
+        // Ação de provedor não tem conta Asaas (só o default legado, que não se aplica aqui).
+        asaasAccount: null,
+      },
+    });
+  }
+
+  // Fase B: atualiza a tentativa do provider durante polling.
+  async updateProviderAttempt(input: {
+    id: string;
+    providerExternalId?: string;
+  }): Promise<void> {
+    await prisma.pendingAction.update({
+      where: { id: input.id },
+      data: {
+        ...(input.providerExternalId && { providerExternalId: input.providerExternalId }),
+      },
+    });
+  }
+
+  async listTermsAcceptancesByMasterId(masterId: string): Promise<Array<{ id: string; actionType: string; payload: unknown }>> {
+    const rows = await prisma.pendingAction.findMany({
+      where: { masterId },
+      select: { id: true, actionType: true, payload: true },
+      orderBy: { createdAt: "desc" },
+    })
+    return rows.map((row) => ({ id: row.id, actionType: row.actionType, payload: row.payload }))
+  }
+
   async listBillingByMasterId(masterId: string): Promise<BillingPendingActionRecord[]> {
     const rows = await prisma.pendingAction.findMany({
       where: {
@@ -137,6 +188,7 @@ export class PendingActionRepository implements IPendingActionRepository {
         actionType: true,
         status: true,
         paymentId: true,
+        provider: true,
         teamId: true,
         createdAt: true,
         updatedAt: true,
@@ -192,8 +244,38 @@ export class PendingActionRepository implements IPendingActionRepository {
   ): Promise<PendingActionOwnershipLookup | null> {
     return prisma.pendingAction.findFirst({
       where: { paymentId, masterId },
-      select: { id: true, masterId: true, status: true, asaasAccount: true },
+      select: {
+        id: true,
+        masterId: true,
+        status: true,
+        asaasAccount: true,
+        provider: true,
+        providerAttemptId: true,
+      },
     });
+  }
+
+  async findCheckoutAccessContext(
+    pendingActionId: string,
+    supabaseId: string
+  ): Promise<PendingActionCheckoutAccessContext | null> {
+    const action = await prisma.pendingAction.findUnique({
+      where: { id: pendingActionId },
+      select: { masterId: true, master: { select: { sponsorMasterId: true } } },
+    });
+    if (!action) return null;
+
+    const actor = await prisma.profile.findUnique({
+      where: { supabaseId },
+      select: { id: true, deletedAt: true },
+    });
+    const actorProfileId = actor && !actor.deletedAt ? actor.id : null;
+
+    return {
+      masterId: action.masterId,
+      sponsorMasterId: action.master.sponsorMasterId,
+      actorProfileId,
+    };
   }
 
   async markFailed(params: MarkPendingActionFailedParams): Promise<void> {
@@ -241,6 +323,23 @@ export class PendingActionRepository implements IPendingActionRepository {
         payload: params.payload as Prisma.InputJsonValue,
       },
     });
+  }
+
+  async findSubscriptionForUpgrade(tx: Prisma.TransactionClient, masterId: string) {
+    return tx.profile.findUnique({
+      where: { id: masterId },
+      select: { subscriptionStatus: true, subscriptionCycle: true, subscriptionNextDueDate: true },
+    });
+  }
+
+  async applySubscriptionCycleUpgrade(
+    tx: Prisma.TransactionClient,
+    params: { masterId: string; cycle: string; nextDueDate: Date }
+  ): Promise<void> {
+    // Mesmos dois lugares que a renovação grava: o vencimento existe no perfil e na assinatura.
+    const data = { subscriptionCycle: params.cycle, subscriptionNextDueDate: params.nextDueDate };
+    await tx.profile.update({ where: { id: params.masterId }, data });
+    await tx.profileSubscription.updateMany({ where: { profileId: params.masterId }, data });
   }
 
   async createTeam(
@@ -410,6 +509,7 @@ export class PendingActionRepository implements IPendingActionRepository {
     params: {
       fullName: string;
       email: string;
+      phone?: string;
       role: UserRole;
       functions: UserFunction[];
       managerId: string;
@@ -419,6 +519,7 @@ export class PendingActionRepository implements IPendingActionRepository {
       data: {
         fullName: params.fullName,
         email: params.email,
+        phone: params.phone,
         role: params.role,
         functions: params.functions,
         managerId: params.managerId,

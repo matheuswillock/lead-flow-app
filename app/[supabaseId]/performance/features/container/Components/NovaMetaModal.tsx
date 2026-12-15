@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Calendar, Handshake, Target, TrendingUp, UserX } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

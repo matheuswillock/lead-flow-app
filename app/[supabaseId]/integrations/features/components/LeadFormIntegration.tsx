@@ -1,47 +1,34 @@
 "use client";
 
-import { Copy, ExternalLink, FileText } from "lucide-react";
+import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
+import ButtonCopy from "@/components/smoothui/button-copy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
 
-export function LeadFormIntegration() {
+/**
+ * `actions` entra depois dos botões copiar e abrir; `footer`, abaixo da linha.
+ * Só a página do formulário usa os dois (toggle da Cotação); o hub mostra o link puro.
+ */
+export function LeadFormIntegration({ actions, footer }: { actions?: ReactNode; footer?: ReactNode } = {}) {
   const { leadFormUrl, leadFormFullUrl, copyLeadFormUrl } = useIntegrationsContext();
 
   return (
     <div className="rounded-lg border p-6 space-y-4">
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-          <FileText className="h-5 w-5 text-primary" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold">Formulário de Captação de Leads</h3>
-          <p className="text-sm text-muted-foreground">
-            Compartilhe este link para receber leads diretamente no seu board.
-            O formulário permite cadastro de lead e agendamento de reunião com um closer do time.
-          </p>
-        </div>
-      </div>
-
       {leadFormUrl ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap sm:justify-start">
             <Input
               readOnly
               value={leadFormUrl}
-              className="font-mono text-xs"
+              className="min-w-0 basis-full font-mono text-xs sm:basis-auto"
             />
+            <ButtonCopy label="Copiar URL" onCopy={copyLeadFormUrl} />
             <Button
               variant="outline"
               size="icon"
-              onClick={copyLeadFormUrl}
-              title="Copiar URL"
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
+              className="min-h-11 min-w-11"
               asChild
               title="Abrir formulário"
             >
@@ -49,6 +36,7 @@ export function LeadFormIntegration() {
                 <ExternalLink className="h-4 w-4" />
               </a>
             </Button>
+            {actions}
           </div>
           {leadFormFullUrl && (
             // SPEC 40 B-E2 (W25): destino real por trás do link curto — o
@@ -57,6 +45,7 @@ export function LeadFormIntegration() {
               Destino: <span className="font-mono">{leadFormFullUrl}</span>
             </p>
           )}
+          {footer}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">

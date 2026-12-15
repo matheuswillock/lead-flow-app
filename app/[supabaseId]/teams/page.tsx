@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { toast } from "sonner";
+import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability";
 import { coerceBillingType, normalizeAvailableBillingTypes } from "@/lib/payment-methods/availability-client";
@@ -38,6 +38,8 @@ import { TeamScheduleSettingsSection } from "./features/teamScheduleSettings/com
 import type { ManagerTeamTableRow } from "./features/types";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { getStaffBadgeLabels } from "@/lib/backoffice/staff-badge";
+import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
+import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
 type TeamMember = {
   id: string;
@@ -156,6 +158,7 @@ const buildTeamStatusRulesSnapshot = (input: {
 
 export default function TeamsPage() {
   const { user } = useUser();
+  const isReadOnlyAccess = useIsReadOnlyAccess();
   const { teams, activeTeamId, activeRole, activeTeam, setActiveTeamId, refreshTeams, isLoading: teamsLoading, error: teamsError } = useTeamContext();
   const [switchingTeamId, setSwitchingTeamId] = useState<string | null>(null);
   const [settingDefaultTeamId, setSettingDefaultTeamId] = useState<string | null>(null);
@@ -180,6 +183,7 @@ export default function TeamsPage() {
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<"delete" | "transfer" | null>(null);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [exportTeamData, setExportTeamData] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [transferCandidateId, setTransferCandidateId] = useState("");
   const [transferTargets, setTransferTargets] = useState<TeamTransferTarget[]>([]);
@@ -918,13 +922,20 @@ export default function TeamsPage() {
             "x-supabase-user-id": supabaseId,
             "x-team-id": manageTeamId,
           },
-          body: JSON.stringify({ password: confirmPassword }),
+          body: JSON.stringify({ password: confirmPassword, exportData: exportTeamData }),
         });
         const result = await response.json();
         if (!response.ok || !result?.isValid) {
           throw new Error(result?.errorMessages?.join(", ") || "Não foi possível deletar o time.");
         }
-        toast.success("Time deletado com sucesso.");
+        // 202: o arquivo é gerado em segundo plano e o time só é excluído depois dele pronto.
+        if (response.status === 202) {
+          toast.success(
+            "Exportação iniciada. O time será excluído quando o arquivo ficar pronto e você receberá um e-mail e uma notificação com o link.",
+          );
+        } else {
+          toast.success("Time deletado com sucesso.");
+        }
         setIsManageOpen(false);
         await refreshTeams();
       }
@@ -960,6 +971,7 @@ export default function TeamsPage() {
       setConfirming(false);
       setConfirmAction(null);
       setConfirmPassword("");
+      setExportTeamData(false);
     }
   };
 
@@ -984,6 +996,7 @@ export default function TeamsPage() {
         onRefreshTeams={refreshTeams}
         onOpenCreateTeam={() => setIsCreateTeamOpen(true)}
         canManageTeams={canManageTeams}
+        canPayPending={!!user?.isMaster}
         canManageScheduleSettings={canManageScheduleSettings}
         loading={teamsLoading}
         error={teamsError}
@@ -1122,6 +1135,7 @@ export default function TeamsPage() {
                   {canManageScheduleSettings ? <TabsTrigger value="schedule-settings" className="max-lg:min-h-11">Agendamento</TabsTrigger> : null}
                 </TabsList>
                 <TabsContent value="basic-info" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   <div className="space-y-6">
               <div className="space-y-3">
                 <Label>Nome do time</Label>
@@ -1475,7 +1489,7 @@ export default function TeamsPage() {
                           <div className="space-y-1">
                             <p className="text-sm font-medium">Transferir time</p>
                             <p className="text-xs text-muted-foreground">
-                              O novo master assumira a cobranca e a gestao deste time.
+                              O novo master assumirá a cobrança e a gestão deste time.
                             </p>
                           </div>
                           <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]">
@@ -1516,8 +1530,11 @@ export default function TeamsPage() {
                 </>
               ) : null}
                   </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
-                <TabsContent value="rules" className="mt-4 space-y-6">
+                <TabsContent value="rules" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
+                  <div className="space-y-6">
                   <div className="space-y-3">
                     <div>
                       <h3 className="text-lg font-semibold">Status desabilitados</h3>
@@ -1734,8 +1751,11 @@ export default function TeamsPage() {
                       {rulesSaving ? "Salvando regras..." : "Salvar regras"}
                     </Button>
                   </div>
+                  </div>
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 <TabsContent value="custom-fields" className="mt-4">
+                  <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                   {manageTeamId ? (
                     <TeamLeadCustomFieldsSection
                       teamId={manageTeamId}
@@ -1744,12 +1764,15 @@ export default function TeamsPage() {
                       isMaster={user?.isMaster}
                     />
                   ) : null}
+                  </ReadOnlyFieldset>
                 </TabsContent>
                 {canManageScheduleSettings && manageTeamId ? (
                   <TabsContent value="schedule-settings" className="mt-4">
+                    <ReadOnlyFieldset readOnly={isReadOnlyAccess}>
                     <TeamScheduleSettingsProvider supabaseId={supabaseId} teamId={manageTeamId}>
                       <TeamScheduleSettingsSection />
                     </TeamScheduleSettingsProvider>
+                    </ReadOnlyFieldset>
                   </TabsContent>
                 ) : null}
               </Tabs>
@@ -1764,6 +1787,7 @@ export default function TeamsPage() {
           if (!open) {
             setConfirmAction(null)
             setConfirmPassword("")
+            setExportTeamData(false)
           }
         }}
       >
@@ -1771,13 +1795,13 @@ export default function TeamsPage() {
           <DialogHeader>
             <DialogTitle>
               {confirmAction === "delete"
-                ? "Confirmar delecao do time"
+                ? "Confirmar deleção do time"
                 : "Confirmar transferência do time"}
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "delete"
                 ? "Esta ação é irreversível e remove o time permanentemente."
-                : "Ao transferir, o novo master assumira a cobranca e o gerenciamento do time."}
+                : "Ao transferir, o novo master assumirá a cobrança e o gerenciamento do time."}
             </DialogDescription>
           </DialogHeader>
           {confirmAction === "delete" ? (
@@ -1788,6 +1812,32 @@ export default function TeamsPage() {
                 <li>Agendamentos vinculados ao time</li>
                 <li>Usuários deste time perderão acesso se não estiverem em outro time</li>
               </ul>
+            </div>
+          ) : null}
+          {confirmAction === "delete" ? (
+            <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="exportTeamData"
+                  checked={exportTeamData}
+                  onCheckedChange={(checked) => setExportTeamData(checked === true)}
+                  disabled={confirming}
+                  className="mt-0.5"
+                />
+                <Label htmlFor="exportTeamData" className="cursor-pointer text-sm font-medium leading-snug">
+                  Exportar as informações do time antes de excluir
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {exportTeamData
+                  ? "Geramos um ZIP com planilhas (leads, carteira, contratos, atividades, tarefas, agenda, formulários e e-mails) e só então excluímos o time. Você recebe o link por e-mail e por notificação, válido por 7 dias e só com seu login. Se a exportação falhar, o time não é excluído."
+                  : "Sem exportar, o time é excluído na hora e não há como recuperar nada."}
+              </p>
+              {exportTeamData ? (
+                <p className="text-xs text-muted-foreground">
+                  O arquivo traz dados pessoais de leads e membros. Você é o responsável por guardá-lo e usá-lo conforme a LGPD.
+                </p>
+              ) : null}
             </div>
           ) : null}
           <div className="space-y-2">
@@ -1807,6 +1857,7 @@ export default function TeamsPage() {
               onClick={() => {
                 setConfirmAction(null)
                 setConfirmPassword("")
+                setExportTeamData(false)
               }}
               disabled={confirming}
             >
@@ -1818,7 +1869,11 @@ export default function TeamsPage() {
               onClick={handleConfirmAction}
               disabled={confirming || !confirmPassword}
             >
-              {confirming ? "Confirmando..." : "Confirmar"}
+              {confirming
+                ? "Confirmando..."
+                : confirmAction === "delete" && exportTeamData
+                  ? "Exportar e excluir"
+                  : "Confirmar"}
             </Button>
           </DialogFooter>
         </DialogContent>

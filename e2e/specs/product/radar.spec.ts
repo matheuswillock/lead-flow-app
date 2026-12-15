@@ -313,7 +313,7 @@ test.describe("app/[supabaseId]/radar", () => {
     expect(profile, "Seed E2E ausente — rode `bun run db:seed:e2e`").not.toBeNull()
     await injectE2eAuthCookie(context)
     await context.addInitScript((supabaseId: string) => {
-      window.localStorage.setItem(`whats-new:seen:v1:${supabaseId}`, "true")
+      window.localStorage.setItem(`whats-new:seen:v2:${supabaseId}`, "true")
     }, E2E_MASTER_SUPABASE_ID)
     await arrangeRadarFormsProfile()
   })
