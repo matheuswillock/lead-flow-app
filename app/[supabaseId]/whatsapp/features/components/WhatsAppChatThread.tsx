@@ -41,6 +41,7 @@ import type {
   UploadedWhatsAppMedia,
 } from "../services/IWhatsAppStudioService"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"
+import { WhatsAppStatusTick } from "./WhatsAppStatusTick"
 
 interface WhatsAppChatThreadProps {
   supabaseId: string
@@ -62,6 +63,21 @@ function formatMessageTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ""
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+}
+
+// Tick só nas enviadas que já têm status de entrega; pending/failed ficam sem ícone.
+function renderMessageTime(message: WhatsAppMessage) {
+  const time = formatMessageTime(message.timestamp)
+  const { status } = message
+  if (message.direction !== "outbound" || status === "pending" || status === "failed") {
+    return time
+  }
+  return (
+    <span className="inline-flex items-center gap-1">
+      {time}
+      <WhatsAppStatusTick status={status} />
+    </span>
+  )
 }
 
 function getInitials(name: string | null | undefined, phone: string): string {
@@ -353,7 +369,7 @@ export function WhatsAppChatThread({
                 key={message.id}
                 bubble={false}
                 from={isOutbound ? "user" : "assistant"}
-                timestamp={formatMessageTime(message.timestamp)}
+                timestamp={renderMessageTime(message)}
                 copyText={message.content ?? undefined}
                 avatar={
                   !isOutbound ? (
