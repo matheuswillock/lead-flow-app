@@ -60,8 +60,8 @@ export interface AIMessageProps {
   from?: AIMessageAuthor;
   onRetry?: () => void;
   onVote?: (vote: "up" | "down") => void;
-  /** Preformatted timestamp, e.g. "14:32". */
-  timestamp?: string;
+  /** Preformatted timestamp, e.g. "14:32". Accepts extra inline content (e.g. a status icon). */
+  timestamp?: ReactNode;
 }
 
 /**

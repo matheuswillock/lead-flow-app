@@ -2,6 +2,7 @@ import { Prisma, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
+import { getStatusesAllowedToAdvanceTo } from "@/lib/whatsapp-studio/message-status"
 import type {
   BackofficeDapiConfigRecord,
   ConversationMessageRecord,
@@ -386,7 +387,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     status: WhatsAppStudioMessageStatus,
   ): Promise<void> {
     await prisma.whatsAppStudioMessage.updateMany({
-      where: { teamId, externalMessageId },
+      where: {
+        teamId,
+        externalMessageId,
+        status: { in: getStatusesAllowedToAdvanceTo(status) },
+      },
       data: { status },
     })
   }
@@ -605,12 +610,12 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
-  async isTeamOperator(teamId: string, profileId: string): Promise<boolean> {
+  async findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null> {
     const member = await prisma.teamMember.findFirst({
-      where: { teamId, profileId, role: "operator" },
-      select: { id: true },
+      where: { teamId, profileId },
+      select: { functions: true },
     })
-    return Boolean(member)
+    return member ? member.functions.map(String) : null
   }
 
   async markConversationRead(conversationId: string): Promise<void> {

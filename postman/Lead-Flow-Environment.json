@@ -455,6 +455,20 @@
       "type": "default",
       "enabled": true,
       "description": "UUID da entrega em backoffice_event_notifier_deliveries para reenvio manual"
+    },
+    {
+      "key": "masterProfileId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Profile id do master da conta (rotas /backoffice/platform-users/:masterId)"
+    },
+    {
+      "key": "newMasterProfileId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Profile id do membro que vira master na troca de master da conta"
     }
   ],
   "_postman_variable_scope": "environment"

@@ -206,7 +206,6 @@
       "app/api/v1/backoffice/platform-users/[id]/members/route.ts",
       "app/api/v1/backoffice/platform-users/[id]/route.ts",
       "app/api/v1/backoffice/platform-users/[id]/teams/route.ts",
-      "app/api/v1/backoffice/users/[id]/route.ts",
       "app/api/v1/backoffice/users/route.ts",
       "app/api/v1/dashboard/metrics/detailed/[supabaseId]/route.ts",
       "app/api/v1/dashboard/metrics/route.ts",
@@ -234,6 +233,8 @@
       "app/api/services/support/SupportRequestService.ts",
       "app/api/email/route.ts",
       "app/api/email/send/route.ts",
+      "app/api/v1/backoffice/clients/[id]/route.ts",
+      "app/api/v1/backoffice/clients/route.ts",
       "app/api/v1/backoffice/users/[id]/route.ts",
       "app/api/v1/backoffice/users/route.ts",
       "app/api/v1/billing/summary/route.ts",
@@ -387,6 +388,7 @@
       "app/backoffice/(app)/studio-bot/page.tsx",
       "app/backoffice/(app)/studio-bot/verificacoes/page.tsx",
       "app/backoffice/(app)/studio-bot/vinculacoes/page.tsx",
+      "app/backoffice/(app)/whatsapp/page.tsx",
       "app/backoffice/(app)/users/page.tsx",
       "app/backoffice/sign-in/page.tsx",
       "app/contrato/[token]/page.tsx",
@@ -396,11 +398,9 @@
       "app/forgot-password/page.tsx",
       "app/oferta/[token]/page.tsx",
       "app/prime/page.tsx",
-      "app/privacy-policy/page.tsx",
       "app/recursos/[slug]/page.tsx",
       "app/recursos/page.tsx",
-      "app/set-password/page.tsx",
-      "app/terms/page.tsx"
+      "app/set-password/page.tsx"
     ],
     "uiFontFloorAllowlist": [
       "app/[supabaseId]/board/features/container/FinalizeContractDialog.tsx",

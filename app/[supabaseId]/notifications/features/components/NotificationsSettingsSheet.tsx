@@ -72,7 +72,7 @@ export function NotificationsSettingsSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex max-h-[90vh] w-full max-w-md flex-col">
+        <SheetContent className="flex w-full max-w-md flex-col">
           <SheetHeader>
             <SheetTitle>Configurar notificações</SheetTitle>
             <SheetDescription>

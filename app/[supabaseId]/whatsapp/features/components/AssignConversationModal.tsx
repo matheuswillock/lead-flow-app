@@ -45,6 +45,8 @@ export function AssignConversationModal({
 
   if (!conversation) return null
 
+  const sdrOptions = operators.filter((op) => op.functions.includes("SDR"))
+  const closerOptions = operators.filter((op) => op.functions.includes("CLOSER"))
   const isUnowned = !conversation.sdrProfileId && !conversation.closerProfileId
 
   const handleSave = async () => {
@@ -88,7 +90,7 @@ export function AssignConversationModal({
                 className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
               >
                 <option value="">Sem SDR</option>
-                {operators.map((op) => (
+                {sdrOptions.map((op) => (
                   <option key={op.profileId} value={op.profileId}>
                     {op.fullName || op.email}
                   </option>
@@ -107,7 +109,7 @@ export function AssignConversationModal({
                 className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
               >
                 <option value="">Sem Closer</option>
-                {operators.map((op) => (
+                {closerOptions.map((op) => (
                   <option key={op.profileId} value={op.profileId}>
                     {op.fullName || op.email}
                   </option>
@@ -115,9 +117,11 @@ export function AssignConversationModal({
               </select>
             </div>
 
-            {operators.length === 0 ? (
+            {sdrOptions.length === 0 || closerOptions.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Nenhum operador ativo encontrado neste time para atribuição.
+                {sdrOptions.length === 0 ? "Nenhum membro com a função SDR. " : null}
+                {closerOptions.length === 0 ? "Nenhum membro com a função Closer. " : null}
+                Defina as funções em Gerenciar Usuários para liberar a atribuição.
               </p>
             ) : null}
 
