@@ -4,6 +4,7 @@ import type { RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuot
 import { Output } from "@/lib/output"
 import { hasTermsAcceptance, TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/legal/terms-acceptance"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
+import { parseBillingPayer } from "@/lib/billing/billing-payer"
 
 const useCase = getBillingGracePaymentUseCase()
 
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest) {
       cardToken?: string
       installments?: number
       termsAccepted?: unknown
+      payer?: unknown
     }
     if (!hasTermsAcceptance(body.termsAccepted)) {
       return NextResponse.json(new Output(false, [], [TERMS_ACCEPTANCE_REQUIRED_MESSAGE], null), { status: 400 })
@@ -38,6 +40,7 @@ export async function POST(request: NextRequest) {
       supabaseId,
       idempotencyKey: typeof body.idempotencyKey === "string" ? body.idempotencyKey : "",
       cycle: typeof body.cycle === "string" ? body.cycle : "",
+      payer: parseBillingPayer(body.payer),
       keptUserIds: Array.isArray(body.keptUserIds) ? body.keptUserIds.filter((id): id is string => typeof id === "string") : undefined,
       keptTeamIds: Array.isArray(body.keptTeamIds) ? body.keptTeamIds.filter((id): id is string => typeof id === "string") : undefined,
       addedTeamNames: Array.isArray(body.addedTeamNames) ? body.addedTeamNames.filter((name): name is string => typeof name === "string") : undefined,

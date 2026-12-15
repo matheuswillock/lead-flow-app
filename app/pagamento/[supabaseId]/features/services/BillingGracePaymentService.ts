@@ -6,6 +6,7 @@ import type {
   BillingGraceTeamSelection,
 } from "../context/BillingGracePaymentTypes"
 import { API_CLIENT_BASE } from "@/lib/route-map"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 const ENDPOINT = `${API_CLIENT_BASE}/billing-grace-payment`
 
@@ -40,6 +41,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
   createPayment(
     supabaseId: string,
     idempotencyKey: string,
+    payer: BillingPayer,
     cycle: string,
     keptUserIds: string[],
     teamSelection?: BillingGraceTeamSelection
@@ -49,6 +51,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
       // Pagar implica o aceite dos termos (aviso ao lado do botão de pagar).
       body: JSON.stringify({
         idempotencyKey,
+        payer,
         cycle,
         keptUserIds,
         ...(teamSelection
@@ -67,6 +70,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
   createCardPayment(
     supabaseId: string,
     idempotencyKey: string,
+    payer: BillingPayer,
     input: BillingGraceCardInput
   ): Promise<BillingGracePaymentRecord> {
     return this.request<BillingGracePaymentRecord>(
@@ -75,6 +79,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         method: "POST",
         body: JSON.stringify({
           idempotencyKey,
+          payer,
           cycle: input.cycle,
           keptUserIds: input.keptUserIds,
           ...(input.keptTeamIds ? { keptTeamIds: input.keptTeamIds } : {}),

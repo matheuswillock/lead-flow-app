@@ -2,9 +2,11 @@ import type { BillingGracePayment } from "@prisma/client"
 import type { PaymentProviderKey } from "@/lib/payment-provider/types"
 import type { RenewalAddedUserInput, RenewalCycleQuote } from "@/app/api/shared/billing/renewalQuote"
 import type { ResolvedCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 /** Renovação: o master escolhe o prazo; cada prazo traz quem e o que está sendo cobrado. */
 export type BillingGracePaymentQuote = {
+  payer: BillingPayer
   cycles: RenewalCycleQuote[]
   currentCycle: string | null
   /** A conta tem usuários ilimitados hoje (anual ou concedido pelo time interno). */
@@ -28,6 +30,7 @@ export interface IBillingGracePaymentService {
   createPixPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     /** Usuários adicionais que o master mantém; ausente = todos. */
     keptUserIds?: string[]
@@ -41,6 +44,7 @@ export interface IBillingGracePaymentService {
   createCardPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     keptUserIds?: string[]
     keptTeamIds?: string[]

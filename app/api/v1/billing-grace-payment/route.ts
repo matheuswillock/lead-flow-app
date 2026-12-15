@@ -4,6 +4,7 @@ import type { RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuot
 import { Output } from "@/lib/output"
 import { hasTermsAcceptance, TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/legal/terms-acceptance"
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal/legal-document-types"
+import { parseBillingPayer } from "@/lib/billing/billing-payer"
 
 const useCase = getBillingGracePaymentUseCase()
 
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
     keptTeamIds?: unknown
     addedTeamNames?: unknown
     addedUsers?: unknown
+    payer?: unknown
     termsAccepted?: unknown
   }
   if (!hasTermsAcceptance(body.termsAccepted)) {
@@ -55,6 +57,7 @@ export async function POST(request: NextRequest) {
     supabaseId,
     idempotencyKey: body.idempotencyKey ?? "",
     cycle: typeof body.cycle === "string" ? body.cycle : "",
+    payer: parseBillingPayer(body.payer),
     keptUserIds,
     keptTeamIds,
     addedTeamNames,

@@ -12,7 +12,7 @@ export const ADHESION_PHASE_LABEL: Record<AdhesionPhaseId, string> = {
 
 /** Campos que cada fase valida ao continuar. A fase do cartão valida no Abacate, não aqui. */
 const PHASE_FIELDS: Record<AdhesionPhaseId, readonly AdhesionPaymentFieldName[]> = {
-  payer: ["fullName", "email", "phone"],
+  payer: ["fullName", "email", "phone", "cpfCnpj"],
   address: ["postalCode", "address", "addressNumber", "neighborhood", "city", "state"],
   card: [],
 }

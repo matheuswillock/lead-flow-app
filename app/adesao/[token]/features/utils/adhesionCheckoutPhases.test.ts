@@ -12,6 +12,7 @@ const VALID: AdhesionPaymentFormValues = {
   fullName: "Maria Souza",
   email: "maria@example.com",
   phone: "(11) 99999-8888",
+  cpfCnpj: "12345678909",
   postalCode: "",
   address: "",
   addressNumber: "",

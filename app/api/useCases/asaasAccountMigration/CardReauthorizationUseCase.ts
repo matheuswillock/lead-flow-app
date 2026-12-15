@@ -21,7 +21,12 @@ export class CardReauthorizationUseCase {
       return new Output(false, [], ["Reautorização inválida ou expirada"], { reason: "expired" })
     }
     if (record.isBanned) return new Output(false, [], ["Acesso suspenso"], { reason: "banned" })
-    return new Output(true, [], [], { clientName: record.migration.clientName, status: record.migration.status, expiresAt: record.expiresAt })
+    return new Output(true, [], [], {
+      clientName: record.migration.clientName,
+      status: record.migration.status,
+      expiresAt: record.expiresAt,
+      payer: record.migration.payer,
+    })
   }
 
   async submit(input: { token: string; supabaseId: string; card: AsaasMigrationCard; cardholder: AsaasMigrationCardholder; remoteIp: string }) {

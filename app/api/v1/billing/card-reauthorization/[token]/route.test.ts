@@ -26,7 +26,7 @@ mock.module("@/app/api/useCases/asaasAccountMigration/cardReauthorizationFactory
 
 const { GET, POST } = await import("./route")
 
-function request(method: "GET" | "POST" = "GET") {
+function request(method: "GET" | "POST" = "GET", cpfCnpj = "12345678909") {
   return new NextRequest("http://localhost/api/v1/billing/card-reauthorization/token", {
     method,
     headers: {
@@ -36,7 +36,7 @@ function request(method: "GET" | "POST" = "GET") {
     },
     body: method === "POST" ? JSON.stringify({
       card: { holderName: "Cliente", number: "4111111111111111", expiryMonth: "12", expiryYear: "2030", ccv: "123" },
-      cardholder: { name: "Cliente", email: "cliente@example.com", cpfCnpj: "12345678901", postalCode: "01001000", addressNumber: "1" },
+      cardholder: { name: "Cliente", email: "cliente@example.com", cpfCnpj, postalCode: "01001000", addressNumber: "1" },
     }) : undefined,
   })
 }
@@ -53,6 +53,15 @@ beforeEach(() => {
 })
 
 describe("card reauthorization route", () => {
+  it("rejects an invalid payer tax id before submitting the card", async () => {
+    const response = await POST(request("POST", "12345678901"), {
+      params: Promise.resolve({ token: "token" }),
+    })
+
+    expect(response.status).toBe(400)
+    expect(submit).not.toHaveBeenCalled()
+  })
+
   it("retorna 403 para master banido no GET e no POST", async () => {
     getContext.mockResolvedValue(new Output(false, [], ["Acesso suspenso"], { reason: "banned" }))
 

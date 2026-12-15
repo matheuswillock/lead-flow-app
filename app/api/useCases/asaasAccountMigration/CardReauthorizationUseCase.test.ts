@@ -13,11 +13,32 @@ function record() {
       quoteSnapshot: { billingOwnerId: "profile-1", recurringAmount: 79.8, billingCycle: "monthly" },
       legacyCustomerId: "cus_legacy",
       primaryCustomerId: "cus_primary",
+      payer: {
+        name: "Cliente",
+        email: "cliente@example.com",
+        cpfCnpj: "12345678909",
+        phone: "11999999999",
+        postalCode: "01001000",
+        addressNumber: "1",
+        addressComplement: "",
+      },
     },
   }
 }
 
 describe("CardReauthorizationUseCase concorrência", () => {
+  it("devolve os dados cadastrados para preencher a cobrança", async () => {
+    const useCase = new CardReauthorizationUseCase({
+      tokenRepository: { findForMaster: mock(async () => record()) } as any,
+      migrationUseCase: {} as any,
+      migrationGateway: {} as any,
+    })
+
+    const context = await useCase.getContext("token", "master")
+
+    expect(context.result).toMatchObject({ payer: record().migration.payer })
+  })
+
   it("bloqueia master banido antes de expor contexto ou tokenizar cartão", async () => {
     const tokenizeCard = mock(async () => ({ token: "asaas-token" }))
     const tokenRepository = {

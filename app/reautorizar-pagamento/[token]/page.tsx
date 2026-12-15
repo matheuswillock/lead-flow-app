@@ -7,6 +7,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import { createSupabaseBrowser } from "@/lib/supabase/browser"
+import { isValidCNPJ, isValidCPF } from "@/lib/masks"
 
 type Props = { params: Promise<{ token: string }> }
 type CardForm = {
@@ -69,6 +70,20 @@ export default function ReauthorizePaymentPage({ params }: Props) {
           const body = await response.json()
           if (!response.ok || !body.isValid) throw new Error(body.errorMessages?.[0] ?? "Link inválido")
           setClientName(body.result?.clientName ?? "")
+          const payer = body.result?.payer
+          if (payer) {
+            setForm((current) => ({
+              ...current,
+              name: payer.name ?? "",
+              email: payer.email ?? "",
+              cpfCnpj: payer.cpfCnpj ?? "",
+              phone: payer.phone ?? "",
+              mobilePhone: payer.phone ?? "",
+              postalCode: payer.postalCode ?? "",
+              addressNumber: payer.addressNumber ?? "",
+              addressComplement: payer.addressComplement ?? "",
+            }))
+          }
           setState("ready")
         })
         .catch((error) => {
@@ -85,40 +100,53 @@ export default function ReauthorizePaymentPage({ params }: Props) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!token) return
+    const cpfCnpj = form.cpfCnpj.replace(/\D/g, "")
+    if (!(cpfCnpj.length === 11 ? isValidCPF(cpfCnpj) : cpfCnpj.length === 14 && isValidCNPJ(cpfCnpj))) {
+      setMessage("Informe um CPF ou CNPJ válido.")
+      setState("ready")
+      return
+    }
     setState("submitting")
     setMessage("")
     const supabase = createSupabaseBrowser()
     const { data: authData } = supabase ? await supabase.auth.getUser() : { data: { user: null } }
-    const response = await fetch(`${API_CLIENT_BASE}/billing/card-reauthorization/${encodeURIComponent(token)}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(authData.user?.id ? { "x-supabase-user-id": authData.user.id } : {}),
-      },
-      body: JSON.stringify({
-        card: {
-          holderName: form.holderName,
-          number: form.number.replace(/\s/g, ""),
-          expiryMonth: form.expiryMonth,
-          expiryYear: form.expiryYear,
-          ccv: form.ccv,
+    let response: Response
+    try {
+      response = await fetch(`${API_CLIENT_BASE}/billing/card-reauthorization/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(authData.user?.id ? { "x-supabase-user-id": authData.user.id } : {}),
         },
-        cardholder: {
-          name: form.name,
-          email: form.email,
-          cpfCnpj: form.cpfCnpj.replace(/\D/g, ""),
-          postalCode: form.postalCode.replace(/\D/g, ""),
-          addressNumber: form.addressNumber,
-          addressComplement: form.addressComplement || null,
-          phone: form.phone || null,
-          mobilePhone: form.mobilePhone || null,
-        },
-      }),
-    })
+        body: JSON.stringify({
+          card: {
+            holderName: form.holderName,
+            number: form.number.replace(/\s/g, ""),
+            expiryMonth: form.expiryMonth,
+            expiryYear: form.expiryYear,
+            ccv: form.ccv,
+          },
+          cardholder: {
+            name: form.name,
+            email: form.email,
+            cpfCnpj,
+            postalCode: form.postalCode.replace(/\D/g, ""),
+            addressNumber: form.addressNumber,
+            addressComplement: form.addressComplement || null,
+            phone: form.phone || null,
+            mobilePhone: form.mobilePhone || null,
+          },
+        }),
+      })
+    } catch {
+      setMessage("Não foi possível conectar para autorizar o cartão. Confira sua conexão e tente novamente.")
+      setState("ready")
+      return
+    }
     const body = await response.json().catch(() => null)
     if (!response.ok || !body?.isValid) {
       setMessage(body?.errorMessages?.[0] ?? "Não foi possível autorizar o cartão")
-      setState("error")
+      setState("ready")
       return
     }
     setState("success")
