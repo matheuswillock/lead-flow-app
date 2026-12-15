@@ -1,6 +1,7 @@
 # Briefing de Design — Lista de conversas do WhatsApp Studio (`conversation-list`)
 
 - **Status:** aprovado pelo usuário em 2026-12-15. As perguntas da seção 10 ficaram sem resposta explícita: a implementação usa as recomendações marcadas como padrão, e as perguntas 4 (apagar etiqueta em uso) e 5 (paleta de etiquetas) precisam de resposta antes do código. Nenhum JSX foi escrito.
+- **Decisão do usuário (2026-12-15), resposta à pergunta 5:** etiquetas usam paleta fixa de cores aprovadas que passam 4.5:1 com o texto, a mesma do briefing `chat-thread`. As demais perguntas seguem as recomendações marcadas como padrão.
 - **Superfície:** `app` (register `product`, modo `Operate`). Densidade operacional, tokens de `DESIGN.md`, laranja como acento primário.
 - **Componentes alvo:** `app/[supabaseId]/whatsapp/features/components/WhatsAppConversationList.tsx`, `AssignConversationModal.tsx`, e o novo painel de etiquetas (sheet).
 - **Base de componentes (ReUI, consultada em 2026-12-15):**
