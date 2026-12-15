@@ -7,9 +7,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "@/components/smoothui/toast";
-import { cn } from "@/lib/utils";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUser } from "@/app/context/UserContext";
@@ -50,6 +50,7 @@ export function NotificationsContainer() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isMutating, setIsMutating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
 
   const requestCounterRef = useRef(0);
@@ -189,17 +190,24 @@ export function NotificationsContainer() {
   const handleDeleteIds = useCallback(
     async (ids: string[]) => {
       if (isMutating || ids.length === 0) return;
+      setBatchDeleteDialogOpen(false);
       setIsMutating(true);
+      setIsDeleting(true);
+      const loadingToastId = toast.loading(
+        ids.length === 1
+          ? "Apagando notificação..."
+          : `Apagando ${ids.length} notificações...`,
+      );
       try {
         const deletedCount = await deleteNotifications(ids);
         const nextTotal = Math.max(0, total - deletedCount);
         const nextMaxPage = Math.max(1, Math.ceil(nextTotal / pageSize));
         setSelectedIds([]);
-        setBatchDeleteDialogOpen(false);
         toast.success(
           deletedCount === 1
             ? "Notificação apagada."
             : `${deletedCount} notificações apagadas.`,
+          { id: loadingToastId },
         );
 
         if (page > nextMaxPage) {
@@ -208,8 +216,9 @@ export function NotificationsContainer() {
           await fetchPage(page, pageSize);
         }
       } catch (err) {
-        toast.error(toUserToastMessage(err));
+        toast.error(toUserToastMessage(err), { id: loadingToastId });
       } finally {
+        setIsDeleting(false);
         setIsMutating(false);
       }
     },
@@ -265,10 +274,11 @@ export function NotificationsContainer() {
               disabled={isLoadingPage}
               onClick={() => void fetchPage(page, pageSize)}
             >
-              <RefreshCw
-                data-icon="inline-start"
-                className={cn(isLoadingPage && "motion-safe:animate-spin")}
-              />
+              {isLoadingPage ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RefreshCw data-icon="inline-start" />
+              )}
               Atualizar
             </Button>
           </div>
@@ -328,6 +338,8 @@ export function NotificationsContainer() {
             allPageSelected={allPageSelected}
             somePageSelected={somePageSelected}
             isMutating={isMutating}
+            isLoading={isDeleting || (isLoadingPage && rows.length > 0)}
+            loadingLabel={isDeleting ? "Apagando notificações..." : "Atualizando notificações..."}
             onToggleSelectAll={toggleSelectAllOnPage}
             onToggleSelectRow={toggleSelectRow}
             onMarkOneAsRead={(id) => void handleMarkIdsAsRead([id])}
