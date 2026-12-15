@@ -41,6 +41,14 @@ const conversationSelect = {
       name: true,
       status: true,
       phone: true,
+      tagAssignments: { select: { tag: { select: { id: true, name: true, color: true } } } },
+    },
+  },
+  responsible: {
+    select: {
+      id: true,
+      fullName: true,
+      profileIconUrl: true,
     },
   },
   sdr: {
@@ -74,6 +82,19 @@ const messageSelect = {
   sentByProfileId: true,
   timestamp: true,
   createdAt: true,
+  editedAt: true,
+  deletedAt: true,
+  deliveredAt: true,
+  readAt: true,
+  sentBy: { select: { id: true, fullName: true, profileIconUrl: true } },
+  quotedMessage: {
+    select: {
+      id: true,
+      content: true,
+      direction: true,
+      sentBy: { select: { fullName: true } },
+    },
+  },
 } as const
 
 const connectionSelect = {
@@ -687,12 +708,16 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     conversationId: string
     sdrProfileId?: string | null
     closerProfileId?: string | null
+    responsibleProfileId?: string | null
   }): Promise<ConversationSummaryRecord> {
     return prisma.whatsAppStudioConversation.update({
       where: { id: input.conversationId },
       data: {
         ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
         ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+        ...(input.responsibleProfileId !== undefined
+          ? { responsibleProfileId: input.responsibleProfileId }
+          : {}),
       },
       select: conversationSelect,
     })

@@ -82,6 +82,7 @@ function makeConversation(
     lead: null,
     sdr: null,
     closer: null,
+    responsible: null,
     ...overrides,
   }
 }

@@ -83,6 +83,7 @@ export interface ConversationLeadSummary {
   name: string
   status: LeadStatus | null
   phone: string | null
+  tagAssignments: Array<{ tag: { id: string; name: string; color: string } }>
 }
 
 export interface ConversationAssigneeSummary {
@@ -136,6 +137,7 @@ export interface ConversationSummaryRecord {
   lead: ConversationLeadSummary | null
   sdr: ConversationAssigneeSummary | null
   closer: ConversationAssigneeSummary | null
+  responsible: ConversationAssigneeSummary | null
 }
 
 export interface ConversationMessageRecord {
@@ -153,6 +155,17 @@ export interface ConversationMessageRecord {
   sentByProfileId: string | null
   timestamp: Date
   createdAt: Date
+  editedAt: Date | null
+  deletedAt: Date | null
+  deliveredAt: Date | null
+  readAt: Date | null
+  sentBy: ConversationAssigneeSummary | null
+  quotedMessage: {
+    id: string
+    content: string | null
+    direction: WhatsAppStudioMessageDirection
+    sentBy: { fullName: string | null } | null
+  } | null
 }
 
 export interface TeamLeadForWhatsApp {
@@ -277,6 +290,7 @@ export interface IWhatsAppStudioRepository {
     conversationId: string
     sdrProfileId?: string | null
     closerProfileId?: string | null
+    responsibleProfileId?: string | null
   }): Promise<ConversationSummaryRecord>
   /** Funções (SDR/CLOSER) do membro no time, ou `null` se ele não pertence ao time. */
   findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null>
