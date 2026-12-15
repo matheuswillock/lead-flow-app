@@ -115,6 +115,12 @@ export function AssignConversationModal({
               </select>
             </div>
 
+            {operators.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhum operador ativo encontrado neste time para atribuição.
+              </p>
+            ) : null}
+
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"

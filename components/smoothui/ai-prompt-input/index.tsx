@@ -130,7 +130,7 @@ const AIPromptInput = ({
   const isControlled = value !== undefined;
   const draft = isControlled ? value : internalValue;
   const isStreaming = state === "streaming";
-  const canSubmit = draft.trim().length > 0 && !disabled;
+  const canSubmit = (draft.trim().length > 0 || attachments.length > 0) && !disabled;
 
   const resize = useCallback(() => {
     const textarea = textareaRef.current;

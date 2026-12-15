@@ -25,8 +25,13 @@ export async function POST(
 
     // A assinatura é do corpo exatamente como chegou: ler como texto antes de interpretar o JSON.
     const rawBody = await request.text()
+    const signatureHeader = request.headers.get("x-dapi-signature")
     const secrets = await backofficeWhatsAppStudioConfigUseCase.resolveWebhookSecrets()
-    if (!isValidDApiWebhookSignature(rawBody, request.headers.get("x-dapi-signature"), secrets)) {
+    if (!isValidDApiWebhookSignature(rawBody, signatureHeader, secrets)) {
+      console.warn("[WhatsAppStudioDApiWebhook][POST] Assinatura inválida", {
+        hasSignatureHeader: Boolean(signatureHeader),
+        configuredSecretsCount: secrets.length,
+      })
       return NextResponse.json(
         new Output(false, [], ["Assinatura inválida"], null),
         { status: 401 },
@@ -44,6 +49,10 @@ export async function POST(
 
     const output = await processDApiWebhookUseCase.execute(webhookToken, payload)
     if (!output.isValid) {
+      console.warn("[WhatsAppStudioDApiWebhook][POST] Evento rejeitado", {
+        event: payload.event ?? null,
+        reason: output.errorMessages[0] ?? "unknown",
+      })
       // 404 encerra retentativas da D-API quando o token/sessão não existe.
       return NextResponse.json(output, { status: 404 })
     }

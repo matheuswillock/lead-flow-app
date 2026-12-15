@@ -358,6 +358,45 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     )
   })
 
+  it("SendMessageUseCase.uploadMedia uploads file, infers media type and returns signedUrl", async () => {
+    const repo = makeRepositoryMock()
+    const provider = makeProviderMock()
+    const uploadFile = mock(async () => ({
+      success: true,
+      fileId: "team-1/conv-1/123-abc.png",
+    }))
+    const createSignedUrl = mock(async () => ({
+      success: true,
+      signedUrl: "https://storage.example.com/signed/123-abc.png",
+    }))
+    const useCase = new SendMessageUseCase(
+      repo,
+      provider,
+      makeFeatureAccessService(true),
+      async (url) => url ?? null,
+      { uploadFile, createSignedUrl },
+    )
+
+    const file = new File(["binary"], "proposta.png", { type: "image/png" })
+    const result = await useCase.uploadMedia({
+      access: makeAccess({ isMaster: true, teamMember: { role: "manager", functions: [] } }),
+      conversationId: "conv-1",
+      file,
+    })
+
+    expect(result.status).toBe(201)
+    expect(result.output.isValid).toBe(true)
+    expect(result.output.result).toEqual({
+      mediaUrl: "https://storage.example.com/signed/123-abc.png",
+      type: "image",
+      fileName: "proposta.png",
+      mimeType: "image/png",
+      size: 6,
+    })
+    expect(uploadFile).toHaveBeenCalledTimes(1)
+    expect(createSignedUrl).toHaveBeenCalledTimes(1)
+  })
+
   it("LinkConversationLeadUseCase links lead, inherits SDR/Closer when unowned, and refreshes avatar", async () => {
     const updateConversationLeadLink = mock(async () =>
       makeConversation({
