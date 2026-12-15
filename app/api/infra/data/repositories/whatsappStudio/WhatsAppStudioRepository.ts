@@ -8,6 +8,8 @@ import type {
   ConversationMessageRecord,
   ConversationSummaryRecord,
   InsertIdempotentMessageInput,
+  WhatsAppStudioMessageActionRecord,
+  WhatsAppStudioMessageWebhookScope,
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
   TeamLeadForWhatsApp,
@@ -393,6 +395,92 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         status: { in: getStatusesAllowedToAdvanceTo(status) },
       },
       data: { status },
+    })
+  }
+
+  async updateMessageContentByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    content: string,
+    editedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        teamId,
+        externalMessageId,
+        direction: scope.direction,
+        conversation: { contactPhone: scope.contactPhone },
+      },
+      data: { content, editedAt },
+    })
+  }
+
+  async markMessageDeletedByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    deletedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        teamId,
+        externalMessageId,
+        direction: scope.direction,
+        conversation: { contactPhone: scope.contactPhone },
+        deletedAt: null,
+      },
+      data: { deletedAt, content: null, mediaUrl: null },
+    })
+  }
+
+  async findMessageForAction(
+    teamId: string,
+    messageId: string,
+  ): Promise<WhatsAppStudioMessageActionRecord | null> {
+    return prisma.whatsAppStudioMessage.findFirst({
+      where: { id: messageId, teamId },
+      select: {
+        id: true,
+        conversationId: true,
+        direction: true,
+        type: true,
+        sentByProfileId: true,
+        deletedAt: true,
+        timestamp: true,
+        externalMessageId: true,
+        conversation: {
+          select: {
+            contactPhone: true,
+            contactJid: true,
+            connection: { select: { sessionId: true } },
+          },
+        },
+      },
+    }) as Promise<WhatsAppStudioMessageActionRecord | null>
+  }
+
+  async updateMessageContent(
+    teamId: string,
+    messageId: string,
+    content: string,
+    editedAt: Date,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId },
+      data: { content, editedAt },
+    })
+  }
+
+  async markMessageDeleted(
+    teamId: string,
+    messageId: string,
+    deletedByProfileId: string,
+    deletedAt: Date,
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId, deletedAt: null },
+      data: { deletedAt, deletedByProfileId, content: null, mediaUrl: null },
     })
   }
 

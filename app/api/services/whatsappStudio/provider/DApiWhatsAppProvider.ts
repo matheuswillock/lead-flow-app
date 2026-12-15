@@ -1,5 +1,6 @@
 import type {
   DApiQrCodeResult,
+  DApiQuotedMessage,
   DApiSendMessageResult,
   DApiSessionResult,
   IDApiWhatsAppProvider,
@@ -17,6 +18,16 @@ const SESSION_WEBHOOK_EVENTS = [
   "message.delivered",
   "message.read",
 ] as const
+
+/** ContextInfo do proto da D-API para responder a uma mensagem. */
+function buildQuotedContextInfo(quoted: DApiQuotedMessage) {
+  return {
+    stanzaId: quoted.externalMessageId,
+    participant: quoted.participantJid,
+    remoteJid: quoted.remoteJid,
+    quotedMessage: { conversation: quoted.text },
+  }
+}
 
 export class DApiProviderError extends Error {
   constructor(
@@ -281,11 +292,45 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
     sessionId: string
     to: string
     text: string
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
     return this.postMessage("/api/v1/messages/send/text", {
       sessionId: input.sessionId,
       to: normalizeDapiPhone(input.to),
       text: input.text,
+      ...(input.quoted ? { contextInfo: buildQuotedContextInfo(input.quoted) } : {}),
+    })
+  }
+
+  async editMessage(input: {
+    sessionId: string
+    to: string
+    externalMessageId: string
+    text: string
+  }): Promise<void> {
+    await this.request(`/api/v1/messages/${encodeURIComponent(input.externalMessageId)}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        sessionId: input.sessionId,
+        to: normalizeDapiPhone(input.to),
+        text: input.text,
+      }),
+    })
+  }
+
+  async deleteMessage(input: {
+    sessionId: string
+    to: string
+    externalMessageId: string
+    forEveryone: boolean
+  }): Promise<void> {
+    await this.request(`/api/v1/chats/messages/${encodeURIComponent(input.externalMessageId)}`, {
+      method: "DELETE",
+      body: JSON.stringify({
+        sessionId: input.sessionId,
+        to: normalizeDapiPhone(input.to),
+        forEveryone: input.forEveryone,
+      }),
     })
   }
 

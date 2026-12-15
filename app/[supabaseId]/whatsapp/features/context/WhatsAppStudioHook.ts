@@ -246,7 +246,7 @@ export function useWhatsAppStudioHook() {
         }
         return
       }
-      if (event.type === "message_status" && selectedConversationId) {
+      if ((event.type === "message_status" || event.type === "message_changed") && selectedConversationId) {
         void loadMessages(selectedConversationId, { silent: true })
       }
     },

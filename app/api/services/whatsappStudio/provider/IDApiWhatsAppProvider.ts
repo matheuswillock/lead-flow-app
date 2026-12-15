@@ -18,6 +18,14 @@ export interface DApiSendMessageResult {
   status: string
 }
 
+/** Mensagem citada (resposta). `participant` é quem enviou a mensagem citada. */
+export interface DApiQuotedMessage {
+  externalMessageId: string
+  participantJid: string
+  remoteJid: string
+  text: string
+}
+
 export interface IDApiWhatsAppProvider {
   createSession(input: { sessionId: string; webhookUrl: string }): Promise<void>
   reconnectSession(sessionId: string): Promise<void>
@@ -25,7 +33,19 @@ export interface IDApiWhatsAppProvider {
   getSession(sessionId: string): Promise<DApiSessionResult | null>
   disconnectSession(sessionId: string): Promise<void>
   getContactAvatar(input: { sessionId: string; phone: string }): Promise<string | null>
-  sendText(input: { sessionId: string; to: string; text: string }): Promise<DApiSendMessageResult>
+  sendText(input: {
+    sessionId: string
+    to: string
+    text: string
+    quoted?: DApiQuotedMessage
+  }): Promise<DApiSendMessageResult>
+  editMessage(input: { sessionId: string; to: string; externalMessageId: string; text: string }): Promise<void>
+  deleteMessage(input: {
+    sessionId: string
+    to: string
+    externalMessageId: string
+    forEveryone: boolean
+  }): Promise<void>
   sendImage(input: {
     sessionId: string
     to: string

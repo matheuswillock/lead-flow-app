@@ -88,6 +88,8 @@ export class ProcessDApiWebhookUseCase {
       | "upsertConversationFromWebhook"
       | "insertMessageIdempotent"
       | "updateMessageStatusByExternalId"
+      | "updateMessageContentByExternalId"
+      | "markMessageDeletedByExternalId"
       | "updateConversationAvatar"
     > = whatsAppStudioRepository,
     private readonly provider: Pick<IDApiWhatsAppProvider, "getContactAvatar"> = dApiWhatsAppProvider,
@@ -132,6 +134,52 @@ export class ProcessDApiWebhookUseCase {
       })
       await this.broadcastEvent(connection.teamId, { type: "connection", status: nextStatus }).catch(() => null)
       return new Output(true, ["Status de conexão atualizado"], [], { processed: true })
+    }
+
+    // Edição chega como mensagem comum com type "edited_message": atualiza a original, não cria outra.
+    if ((event === "messages.received" || event === "messages.sent") && data.type === "edited_message") {
+      const editInfo = (data.data && typeof data.data === "object" ? data.data : {}) as Record<string, unknown>
+      const originalId =
+        typeof editInfo.original_message_id === "string"
+          ? normalizeExternalMessageId(editInfo.original_message_id)
+          : null
+      if (!originalId || typeof data.message !== "string") {
+        return new Output(true, ["Edição sem mensagem original"], [], { skipped: true })
+      }
+      const editedAt = typeof data.timestamp === "number" ? new Date(data.timestamp) : new Date()
+      // Edição enviada pela sessão usa o destinatário; recebida, o remetente. O sentido vem do evento.
+      const isSentEvent = event === "messages.sent"
+      const peer = (isSentEvent ? data.to : data.from) as { jid?: unknown } | undefined
+      const contactPhone = extractPhoneFromJid(peer?.jid)
+      if (!contactPhone) {
+        return new Output(true, ["Edição sem contato identificável"], [], { skipped: true })
+      }
+      await this.repository.updateMessageContentByExternalId(
+        connection.teamId,
+        originalId,
+        data.message,
+        editedAt,
+        { direction: isSentEvent ? "outbound" : "inbound", contactPhone },
+      )
+      await this.broadcastEvent(connection.teamId, { type: "message_changed" }).catch(() => null)
+      return new Output(true, ["Mensagem editada"], [], { processed: true })
+    }
+
+    if (event === "message.deleted") {
+      const deletedId = typeof data.message_id === "string" ? normalizeExternalMessageId(data.message_id) : null
+      if (!deletedId) {
+        return new Output(true, ["Exclusão sem id de mensagem"], [], { skipped: true })
+      }
+      const contactPhone = extractPhoneFromJid(data.chat_jid)
+      if (!contactPhone) {
+        return new Output(true, ["Exclusão sem contato identificável"], [], { skipped: true })
+      }
+      await this.repository.markMessageDeletedByExternalId(connection.teamId, deletedId, new Date(), {
+        direction: data.is_from_me === true ? "outbound" : "inbound",
+        contactPhone,
+      })
+      await this.broadcastEvent(connection.teamId, { type: "message_changed" }).catch(() => null)
+      return new Output(true, ["Mensagem apagada"], [], { processed: true })
     }
 
     if (event === "messages.received" || event === "messages.sent") {

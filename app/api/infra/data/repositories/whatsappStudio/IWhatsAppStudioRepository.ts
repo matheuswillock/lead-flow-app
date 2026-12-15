@@ -91,6 +91,32 @@ export interface ConversationAssigneeSummary {
   profileIconUrl: string | null
 }
 
+/**
+ * Escopo de um evento do webhook: só atinge a mensagem do mesmo sentido (enviada ou recebida)
+ * e da conversa com o contato indicado. Evita que um id repetido altere outra conversa.
+ */
+export interface WhatsAppStudioMessageWebhookScope {
+  direction: WhatsAppStudioMessageDirection
+  contactPhone: string
+}
+
+/** Mensagem com o contexto necessário para editar, apagar e chamar o provider. */
+export interface WhatsAppStudioMessageActionRecord {
+  id: string
+  conversationId: string
+  direction: WhatsAppStudioMessageDirection
+  type: WhatsAppStudioMessageType
+  sentByProfileId: string | null
+  deletedAt: Date | null
+  timestamp: Date
+  externalMessageId: string | null
+  conversation: {
+    contactPhone: string
+    contactJid: string | null
+    connection: { sessionId: string }
+  }
+}
+
 export interface ConversationSummaryRecord {
   id: string
   teamId: string
@@ -183,6 +209,27 @@ export interface IWhatsAppStudioRepository {
     teamId: string,
     externalMessageId: string,
     status: WhatsAppStudioMessageStatus,
+  ): Promise<void>
+  updateMessageContentByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    content: string,
+    editedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void>
+  markMessageDeletedByExternalId(
+    teamId: string,
+    externalMessageId: string,
+    deletedAt: Date,
+    scope: WhatsAppStudioMessageWebhookScope,
+  ): Promise<void>
+  findMessageForAction(teamId: string, messageId: string): Promise<WhatsAppStudioMessageActionRecord | null>
+  updateMessageContent(teamId: string, messageId: string, content: string, editedAt: Date): Promise<void>
+  markMessageDeleted(
+    teamId: string,
+    messageId: string,
+    deletedByProfileId: string,
+    deletedAt: Date,
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
   updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
