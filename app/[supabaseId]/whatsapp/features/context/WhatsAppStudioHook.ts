@@ -19,6 +19,7 @@ import type {
   WhatsAppMessage,
   WhatsAppTeamLeadOption,
   WhatsAppTeamOperatorOption,
+  WhatsAppTeamTag,
 } from "./WhatsAppStudioTypes"
 
 export function useWhatsAppStudioHook() {
@@ -480,6 +481,118 @@ export function useWhatsAppStudioHook() {
     [activeTeamId, supabaseId],
   )
 
+  // --- chat-thread ---
+  const handleEditMessage = useCallback(
+    async (messageId: string, content: string) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      try {
+        const patch = await whatsAppStudioService.editMessage(
+          activeTeamId,
+          selectedConversationId,
+          messageId,
+          content,
+        )
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId
+              ? { ...item, content: patch.content ?? content, editedAt: patch.editedAt ?? item.editedAt }
+              : item,
+          ),
+        )
+        toast.success("Mensagem editada")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Não foi possível editar a mensagem")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
+  const handleDeleteMessage = useCallback(
+    async (messageId: string) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      try {
+        const patch = await whatsAppStudioService.deleteMessage(
+          activeTeamId,
+          selectedConversationId,
+          messageId,
+        )
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId
+              ? { ...item, content: null, mediaUrl: null, deletedAt: patch.deletedAt ?? new Date().toISOString() }
+              : item,
+          ),
+        )
+        toast.success("Mensagem apagada")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Não foi possível apagar a mensagem")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
+  const listTeamLeadTags = useCallback(async (): Promise<WhatsAppTeamTag[]> => {
+    if (!activeTeamId) return []
+    try {
+      return await whatsAppStudioService.listTeamLeadTags(supabaseId, activeTeamId)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao carregar etiquetas")
+      return []
+    }
+  }, [activeTeamId, supabaseId])
+
+  const updateSelectedLeadTags = useCallback(
+    (update: (tags: WhatsAppTeamTag[]) => WhatsAppTeamTag[]) => {
+      if (!selectedConversationId) return
+      setConversations((prev) =>
+        prev.map((item) =>
+          item.id === selectedConversationId && item.lead
+            ? { ...item, lead: { ...item.lead, tags: update(item.lead.tags) } }
+            : item,
+        ),
+      )
+    },
+    [selectedConversationId],
+  )
+
+  const handleAddLeadTag = useCallback(
+    async (tag: WhatsAppTeamTag) => {
+      const leadId = selectedConversation?.lead?.id
+      if (!activeTeamId || !leadId) return false
+      try {
+        await whatsAppStudioService.addLeadTag(supabaseId, activeTeamId, leadId, tag.id)
+        updateSelectedLeadTags((tags) =>
+          tags.some((item) => item.id === tag.id) ? tags : [...tags, tag],
+        )
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao adicionar etiqueta")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversation?.lead?.id, supabaseId, updateSelectedLeadTags],
+  )
+
+  const handleRemoveLeadTag = useCallback(
+    async (tagId: string) => {
+      const leadId = selectedConversation?.lead?.id
+      if (!activeTeamId || !leadId) return false
+      try {
+        await whatsAppStudioService.removeLeadTag(supabaseId, activeTeamId, leadId, tagId)
+        updateSelectedLeadTags((tags) => tags.filter((item) => item.id !== tagId))
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao remover etiqueta")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversation?.lead?.id, supabaseId, updateSelectedLeadTags],
+  )
+
   return {
     supabaseId,
     activeTeamId,
@@ -521,5 +634,10 @@ export function useWhatsAppStudioHook() {
     handleLinkLead,
     handleAssignConversation,
     searchLeads,
+    handleEditMessage,
+    handleDeleteMessage,
+    listTeamLeadTags,
+    handleAddLeadTag,
+    handleRemoveLeadTag,
   }
 }

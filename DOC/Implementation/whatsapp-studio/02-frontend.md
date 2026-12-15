@@ -143,3 +143,15 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - [x] F5.G1: `design:check`, `typecheck`, `lint`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict` com exit code 0 e 54 testes unitários verdes em 2026-12-10.
   - [x] F5.G2: Verificação renderizada em 1440 px e 390 px no stack de container (Playwright, app em `next start`), com dados de API simulados: inbox com conversa, estados vazios, modais, configurações com QR neon e backoffice.
   - [ ] F5.G3: Etapas `impeccable harden/clarify/adapt/typeset/colorize/polish` e `browser-harness`: **não executadas** (CLI `impeccable` e Chrome com depuração remota indisponíveis nesta sessão). Também não verificados: tema escuro, foco visível por teclado, tooltips por hover/foco e opacidade final do fundo do chat (10% claro / 7% escuro, ajustável em `.whatsapp-chat-pattern`).
+
+## F6 — Thread do chat (briefing `design/chat-thread.md`)
+
+- **Estado:** Implementada no código; verificação renderizada e gate `impeccable` **não executados** nesta sessão (ver pendências).
+- **Arquivos:** `components/WhatsAppChatThread.tsx`, `components/WhatsAppChatThreadHeader.tsx`, `components/WhatsAppMessageItem.tsx`, `components/WhatsAppMessageContextMenu.tsx`, `components/WhatsAppMessageDialogs.tsx`, `components/WhatsAppReplyBar.tsx`, `components/WhatsAppOwnerBadges.tsx`, `components/WhatsAppLeadTagsControl.tsx`, `components/whatsAppMessageRules.ts`, `context/WhatsAppStudioHook.ts` (bloco `// --- chat-thread ---`), `context/WhatsAppStudioTypes.ts`, `services/*` (bloco `// --- chat-thread ---`), `container/WhatsAppStudioContainer.tsx`, `components/smoothui/ai-prompt-input/index.tsx`.
+- **Decisões aplicadas:** Editar desabilitado após 15 min com a dica "Só é possível editar até 15 minutos após o envio"; Apagar sempre disponível; anexos de vídeo e áudio em cartão de documento; clique direito no desktop e botão "Mais" para toque e foco; cor da etiqueta tinge só fundo e borda (texto segue o tema).
+- **Gates:**
+  - [x] F6.G1: `tsc --noEmit` (exit 0), `lint:pt-br:strict` (exit 0), `governance:check-ui` (exit 0), `governance:check-responsive` (exit 0), `design:check` (exit 0). ESLint sem erros nos arquivos alterados.
+  - [x] F6.G2: ReUI `validate_usage` para `badge` (variant, size, radius documentados). `message` e `attachment` são shadcn, sem API documentada pela ReUI; props conferidas no código instalado.
+  - [ ] F6.G3: Verificação renderizada em 375 px e 1440 px nos estados vazio, carregando, erro, foco visível e console limpo: **não executada** (exige usuário e conexão WhatsApp local com dados).
+  - [ ] F6.G4: `impeccable harden/clarify/adapt/typeset/colorize/polish --target chat-thread`: **não executados**.
+  - [ ] F6.G5: Pendências de código: avatar agrupado em mensagens consecutivas (`c-message-6`), foco do prompt ao escolher "Responder", reenvio de mensagem com falha, erro de download na bolha e alvo de 44 px no botão de remover do chip de dono.

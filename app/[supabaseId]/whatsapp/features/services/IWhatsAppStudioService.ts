@@ -2,9 +2,11 @@ import type {
   WhatsAppConnectionStateResponse,
   WhatsAppConversation,
   WhatsAppMessage,
+  WhatsAppMessagePatch,
   WhatsAppMessageType,
   WhatsAppTeamLeadOption,
   WhatsAppTeamOperatorOption,
+  WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 
 export interface StartConversationPayload {
@@ -19,6 +21,7 @@ export interface SendMessagePayload {
   mediaUrl?: string | null
   fileName?: string | null
   mimeType?: string | null
+  replyToMessageId?: string | null
 }
 
 export interface UploadedWhatsAppMedia {
@@ -30,6 +33,7 @@ export interface UploadedWhatsAppMedia {
 }
 
 export interface AssignConversationPayload {
+  responsibleProfileId?: string | null
   sdrProfileId?: string | null
   closerProfileId?: string | null
 }
@@ -76,4 +80,15 @@ export interface IWhatsAppStudioService {
   markAsRead(teamId: string, conversationId: string): Promise<void>
   searchTeamLeads(supabaseId: string, teamId: string, search?: string): Promise<WhatsAppTeamLeadOption[]>
   listTeamOperators(supabaseId: string, teamId: string): Promise<WhatsAppTeamOperatorOption[]>
+  // --- chat-thread ---
+  editMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+    content: string,
+  ): Promise<WhatsAppMessagePatch>
+  deleteMessage(teamId: string, conversationId: string, messageId: string): Promise<WhatsAppMessagePatch>
+  listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]>
+  addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
+  removeLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
 }

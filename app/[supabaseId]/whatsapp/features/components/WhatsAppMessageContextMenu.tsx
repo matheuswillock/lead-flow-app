@@ -1,0 +1,175 @@
+"use client"
+
+import type { ReactNode } from "react"
+import { Copy, Info, MoreHorizontal, Pencil, Reply, Trash2 } from "lucide-react"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button"
+import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
+import { cn } from "@/lib/utils"
+import { EDIT_WINDOW_HINT } from "./whatsAppMessageRules"
+
+export type WhatsAppMessageActionKey = "details" | "reply" | "copy" | "edit" | "delete"
+
+export interface WhatsAppMessageActionHandlers {
+  onDetails: () => void
+  onReply: () => void
+  onCopy: () => void
+  onEdit: () => void
+  onDelete: () => void
+}
+
+interface MessageAction {
+  key: WhatsAppMessageActionKey
+  label: string
+  icon: typeof Copy
+  disabled?: boolean
+  hint?: string
+  destructive?: boolean
+  separatorBefore?: boolean
+}
+
+// Regras do menu: recebida só responde e copia; apagada só mostra os dados.
+export function getMessageActions(message: WhatsAppMessage, canEdit: boolean): MessageAction[] {
+  if (message.deletedAt) {
+    return [{ key: "details", label: "Dados da mensagem", icon: Info }]
+  }
+  if (message.direction !== "outbound") {
+    return [
+      { key: "reply", label: "Responder", icon: Reply },
+      { key: "copy", label: "Copiar", icon: Copy },
+    ]
+  }
+  const actions: MessageAction[] = [
+    { key: "details", label: "Dados da mensagem", icon: Info },
+    { key: "reply", label: "Responder", icon: Reply },
+    { key: "copy", label: "Copiar", icon: Copy },
+  ]
+  if (message.type === "text") {
+    actions.push({
+      key: "edit",
+      label: "Editar",
+      icon: Pencil,
+      disabled: !canEdit,
+      hint: canEdit ? undefined : EDIT_WINDOW_HINT,
+      separatorBefore: true,
+    })
+  }
+  actions.push({ key: "delete", label: "Apagar", icon: Trash2, destructive: true, separatorBefore: message.type !== "text" })
+  return actions
+}
+
+function useActionDispatch(handlers: WhatsAppMessageActionHandlers) {
+  return (key: WhatsAppMessageActionKey) => {
+    const map: Record<WhatsAppMessageActionKey, () => void> = {
+      details: handlers.onDetails,
+      reply: handlers.onReply,
+      copy: handlers.onCopy,
+      edit: handlers.onEdit,
+      delete: handlers.onDelete,
+    }
+    map[key]()
+  }
+}
+
+interface WhatsAppMessageContextMenuProps {
+  message: WhatsAppMessage
+  canEdit: boolean
+  handlers: WhatsAppMessageActionHandlers
+  children: ReactNode
+}
+
+// Clique direito na bolha. Toque usa o botão "Mais" (WhatsAppMessageMoreMenu).
+export function WhatsAppMessageContextMenu({
+  message,
+  canEdit,
+  handlers,
+  children,
+}: WhatsAppMessageContextMenuProps) {
+  const dispatch = useActionDispatch(handlers)
+  const actions = getMessageActions(message, canEdit)
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="w-56">
+        {actions.map((action) => (
+          <div key={action.key}>
+            {action.separatorBefore ? <ContextMenuSeparator /> : null}
+            <ContextMenuItem
+              disabled={action.disabled}
+              onSelect={() => dispatch(action.key)}
+              className={cn("items-start", action.destructive && "text-destructive focus:text-destructive")}
+            >
+              <action.icon aria-hidden="true" />
+              <span className="flex flex-col">
+                {action.label}
+                {action.hint ? (
+                  <span className="text-xs text-muted-foreground">{action.hint}</span>
+                ) : null}
+              </span>
+            </ContextMenuItem>
+          </div>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+interface WhatsAppMessageMoreMenuProps {
+  message: WhatsAppMessage
+  canEdit: boolean
+  handlers: WhatsAppMessageActionHandlers
+}
+
+// Alternativa ao clique direito: botão visível no foco e no toque.
+export function WhatsAppMessageMoreMenu({ message, canEdit, handlers }: WhatsAppMessageMoreMenuProps) {
+  const dispatch = useActionDispatch(handlers)
+  const actions = getMessageActions(message, canEdit)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Mais ações da mensagem"
+          className="min-h-11 min-w-11 opacity-100 md:size-7 md:min-h-0 md:min-w-0 md:opacity-0 md:group-hover/message:opacity-100 md:focus-visible:opacity-100"
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {actions.map((action) => (
+          <div key={action.key}>
+            {action.separatorBefore ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem
+              disabled={action.disabled}
+              onSelect={() => dispatch(action.key)}
+              className={cn("items-start", action.destructive && "text-destructive focus:text-destructive")}
+            >
+              <action.icon aria-hidden="true" />
+              <span className="flex flex-col">
+                {action.label}
+                {action.hint ? (
+                  <span className="text-xs text-muted-foreground">{action.hint}</span>
+                ) : null}
+              </span>
+            </DropdownMenuItem>
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

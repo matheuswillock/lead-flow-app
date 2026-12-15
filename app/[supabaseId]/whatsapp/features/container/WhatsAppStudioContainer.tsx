@@ -48,6 +48,11 @@ export function WhatsAppStudioContainer() {
     handleLinkLead,
     handleAssignConversation,
     searchLeads,
+    handleEditMessage,
+    handleDeleteMessage,
+    listTeamLeadTags,
+    handleAddLeadTag,
+    handleRemoveLeadTag,
   } = useWhatsAppStudioContext()
 
   if (isLoadingConnection) {
@@ -154,6 +159,12 @@ export function WhatsAppStudioContainer() {
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
+            onAssignConversation={handleAssignConversation}
+            onEditMessage={handleEditMessage}
+            onDeleteMessage={handleDeleteMessage}
+            onLoadTeamTags={listTeamLeadTags}
+            onAddLeadTag={handleAddLeadTag}
+            onRemoveLeadTag={handleRemoveLeadTag}
           />
         </div>
       </div>

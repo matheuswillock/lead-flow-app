@@ -10,8 +10,10 @@ import type {
   WhatsAppConnectionStateResponse,
   WhatsAppConversation,
   WhatsAppMessage,
+  WhatsAppMessagePatch,
   WhatsAppTeamLeadOption,
   WhatsAppTeamOperatorOption,
+  WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 
 interface ApiOutput<T> {
@@ -252,6 +254,69 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
       functions: member.functions ?? [],
     }))
+  }
+  // --- chat-thread ---
+  async editMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+    content: string,
+  ): Promise<WhatsAppMessagePatch> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      },
+    )
+    return parseOutput<WhatsAppMessagePatch>(response, "Não foi possível editar a mensagem")
+  }
+
+  async deleteMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<WhatsAppMessagePatch> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: "DELETE" },
+    )
+    return parseOutput<WhatsAppMessagePatch>(response, "Não foi possível apagar a mensagem")
+  }
+
+  async listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/tags`, {
+      headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
+      cache: "no-store",
+    })
+    return parseOutput<WhatsAppTeamTag[]>(response, "Erro ao carregar etiquetas")
+  }
+
+  async addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/${encodeURIComponent(leadId)}/tags`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      body: JSON.stringify({ tagId }),
+    })
+    await parseOutput(response, "Erro ao adicionar etiqueta")
+  }
+
+  async removeLeadTag(
+    supabaseId: string,
+    teamId: string,
+    leadId: string,
+    tagId: string,
+  ): Promise<void> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/leads/${encodeURIComponent(leadId)}/tags/${encodeURIComponent(tagId)}`,
+      { method: "DELETE", headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId } },
+    )
+    await parseOutput(response, "Erro ao remover etiqueta")
   }
 }
 
