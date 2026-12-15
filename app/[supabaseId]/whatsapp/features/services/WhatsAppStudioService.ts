@@ -244,15 +244,14 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       | null
     if (!response.ok || !data?.isValid) return []
     const members = data.result?.members ?? []
-    return members
-      .filter((member) => member.role === "operator")
-      .map((member) => ({
-        profileId: member.profileId,
-        fullName: member.name ?? member.profile?.fullName ?? null,
-        email: member.email ?? member.profile?.email ?? "",
-        profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
-        functions: member.functions ?? [],
-      }))
+    // Todos os membros do time entram; o modal filtra por função (SDR/CLOSER) em cada campo.
+    return members.map((member) => ({
+      profileId: member.profileId,
+      fullName: member.name ?? member.profile?.fullName ?? null,
+      email: member.email ?? member.profile?.email ?? "",
+      profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
+      functions: member.functions ?? [],
+    }))
   }
 }
 

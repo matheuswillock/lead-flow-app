@@ -605,12 +605,12 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
-  async isTeamOperator(teamId: string, profileId: string): Promise<boolean> {
+  async findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null> {
     const member = await prisma.teamMember.findFirst({
-      where: { teamId, profileId, role: "operator" },
-      select: { id: true },
+      where: { teamId, profileId },
+      select: { functions: true },
     })
-    return Boolean(member)
+    return member ? member.functions.map(String) : null
   }
 
   async markConversationRead(conversationId: string): Promise<void> {
