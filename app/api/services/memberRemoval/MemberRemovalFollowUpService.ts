@@ -7,9 +7,9 @@ import type {
   ReleasedLead,
 } from "@/app/api/infra/data/repositories/memberRemoval/IMemberRemovalRepository"
 import { invalidateNotificationsCache } from "@/lib/cache/invalidation"
+import { CLOSED_LEAD_STATUSES } from "@/app/api/shared/leads/closedLeadStatuses"
 
 /** Lead encerrado não precisa de redistribuição: libera o responsável, mas não avisa ninguém. */
-const CLOSED_LEAD_STATUSES = new Set(["disqualified", "opportunityLost", "operator_denied", "contract_finalized"])
 
 export type MemberRemovalFollowUpResult = {
   releasedLeads: number

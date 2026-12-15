@@ -2003,6 +2003,54 @@ export class EmailService {
   }
 
   // Email de notificação de remoção de acesso
+  /** Usuário adicional que ficou fora da conta porque o master não manteve o acesso na renovação. */
+  async sendRenewalAccessRemovedEmail(data: { userName: string; userEmail: string }) {
+    const name = data.userName.replace(/[<>&"']/g, "");
+    const subject = "Seu acesso ao Corretor Studio foi encerrado";
+    const html = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+    <body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;">
+      <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td align="center" style="padding: 40px 20px;">
+            <table role="presentation" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden;">
+              <tr>
+                <td style="background: #17171c; padding: 32px; text-align: center;">
+                  <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700;">Corretor Studio</h1>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding: 40px 32px; color: #17171c; font-size: 16px; line-height: 1.6;">
+                  <p style="margin: 0 0 16px 0;">Olá, ${name}.</p>
+                  <p style="margin: 0 0 16px 0;">
+                    Seu acesso ao Corretor Studio foi encerrado porque o master da conta não manteve
+                    o seu acesso na renovação do plano.
+                  </p>
+                  <p style="margin: 0;">
+                    Se tiver dúvidas, fale com o responsável pela sua conta.
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+    `;
+
+    return this.sendEmailWithProfileTracking(
+      {
+        to: [data.userEmail],
+        subject,
+        html,
+      },
+      { category: "other", sourceType: "renewal_access_removed" }
+    );
+  }
+
   async sendOperatorAccessRemovedEmail(data: OperatorAccessRemovedEmailData) {
     const html = `
       <!DOCTYPE html>

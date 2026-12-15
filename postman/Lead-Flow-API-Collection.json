@@ -11285,6 +11285,86 @@
               }
             },
             {
+              "name": "GET Platform User Master Transfer Preview",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/master-transfer?newMasterId={{newMasterProfileId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "master-transfer"
+                  ],
+                  "query": [
+                    {
+                      "key": "newMasterId",
+                      "value": "{{newMasterProfileId}}"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Prévia da troca de master da conta: master atual e novo, quantidade de times, leads e operadores, status da assinatura, tipo de usuário e liberações que passam para o novo master. blockedReason vem preenchido quando a troca não pode seguir (sem login, fora da conta, dono de outra conta). Exige backoffice com permissão de gestão."
+              }
+            },
+            {
+              "name": "POST Platform User Master Transfer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"newMasterId\": \"{{newMasterProfileId}}\",\n  \"confirmEmail\": \"novo.master@corretora.com.br\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/master-transfer",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "master-transfer"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Troca o master da conta numa transação: times, leads, operadores, ações pendentes abertas, assinatura, produto, tipo de usuário e liberações passam para o novo master. O master antigo perde isMaster, continua manager e fica com os dados do provedor de pagamento e o histórico. confirmEmail precisa ser igual ao e-mail do novo master (sem diferenciar maiúsculas). Não chama provedores de pagamento. Registra em log o ator do backoffice."
+              }
+            },
+            {
               "name": "DELETE Platform User Pending Action",
               "request": {
                 "method": "DELETE",

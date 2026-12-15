@@ -4,6 +4,7 @@ import type {
   BackofficeClientInvoicesResult,
   BackofficeClientPendingActionsResult,
   BackofficeClientAcceptance,
+  BackofficeMasterTransferPreview,
 } from "../context/BackofficeClientDetailsTypes"
 
 export interface BackofficeMutationPendingPayment {
@@ -33,6 +34,14 @@ export interface IBackofficeClientDetailsService {
   sendRenewalLinkEmail(masterId: string): Promise<{ renewalUrl: string; email: string }>
 
   generateRenewalLink(masterId: string): Promise<{ renewalUrl: string; email: string }>
+
+  getMasterTransferPreview(masterId: string, newMasterId: string): Promise<BackofficeMasterTransferPreview>
+
+  transferMaster(input: {
+    masterId: string
+    newMasterId: string
+    confirmEmail: string
+  }): Promise<{ newMasterId: string }>
 
   getByMasterId(
     masterId: string,

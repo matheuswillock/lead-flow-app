@@ -1,5 +1,9 @@
 import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository"
 import { billingGracePaymentRepository } from "@/app/api/infra/data/repositories/billingGracePayment/BillingGracePaymentRepository"
+import type {
+  CompletedBillingGracePayment,
+  RevokedLeadRelease,
+} from "@/app/api/infra/data/repositories/billingGracePayment/IBillingGracePaymentRepository"
 import {
   createAbacatePayProvider,
   createPaymentProviderRouter,
@@ -42,6 +46,10 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     private readonly loadCycleOptions: RenewalCycleOptionsLoader,
     /** Passa a conta legada do Asaas para o roteador quando a renovação é confirmada na hora (cartão). */
     private readonly legacyAsaasCutover?: { cutOver(profileId: string, provider: string): Promise<void> },
+    /** Avisa usuários revogados e leads soltos depois da renovação paga com cartão. Opcional e nunca bloqueia. */
+    private readonly revokedUsersNotifier?: {
+      notify(notice: { revokedProfileIds: string[]; releasedLeads: RevokedLeadRelease[] }): Promise<void>
+    },
   ) {}
 
   async getQuote(supabaseId: string): Promise<BillingGracePaymentQuote> {
@@ -326,12 +334,26 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         confirmedAt: new Date(),
       })
       if (confirmed) {
-        const completed = (await billingGracePaymentRepository.completeAndRestoreAccess(confirmed.id)) ?? confirmed
+        const completedNow = await billingGracePaymentRepository.completeAndRestoreAccess(confirmed.id)
+        const completed = completedNow ?? confirmed
         await this.cutOverLegacyAsaas(completed)
+        if (completedNow) await this.notifyRevokedUsers(completedNow)
         return completed
       }
     }
     return attached
+  }
+
+  /** Melhor esforço: a renovação já foi aplicada; falha de aviso não desfaz nada. */
+  private async notifyRevokedUsers(completed: CompletedBillingGracePayment) {
+    try {
+      await this.revokedUsersNotifier?.notify({
+        revokedProfileIds: completed.revokedProfileIds,
+        releasedLeads: completed.releasedLeads,
+      })
+    } catch (error) {
+      console.error("[BillingGracePaymentService] falha ao avisar usuários revogados na renovação", { paymentId: completed.id, error })
+    }
   }
 
   /** Melhor esforço: o pagamento já foi aplicado, e a reentrega do evento do provedor repete o corte. */
