@@ -71,15 +71,32 @@ export class AssignConversationUseCase {
     }
 
     if (isPrivileged) {
-      for (const profileId of [targetAssignment.sdrProfileId, targetAssignment.closerProfileId]) {
+      // Qualquer papel do time pode ser responsável, desde que tenha a função do campo:
+      // SDR para `sdrProfileId` e CLOSER para `closerProfileId`.
+      const targets = [
+        { profileId: targetAssignment.sdrProfileId, requiredFunction: "SDR" },
+        { profileId: targetAssignment.closerProfileId, requiredFunction: "CLOSER" },
+      ] as const
+      for (const { profileId, requiredFunction } of targets) {
         if (!profileId) continue
-        const isOperator = await this.repository.isTeamOperator(input.access.teamId, profileId)
-        if (!isOperator) {
+        const functions = await this.repository.findTeamMemberFunctions(
+          input.access.teamId,
+          profileId,
+        )
+        if (!functions) {
+          return {
+            output: new Output(false, [], ["O responsável selecionado não pertence a este time"], null),
+            status: 400,
+          }
+        }
+        if (!functions.includes(requiredFunction)) {
           return {
             output: new Output(
               false,
               [],
-              ["O responsável selecionado não é um Operator ativo deste time"],
+              [
+                `O responsável selecionado não tem a função ${requiredFunction}. Defina a função no cadastro do usuário.`,
+              ],
               null,
             ),
             status: 400,

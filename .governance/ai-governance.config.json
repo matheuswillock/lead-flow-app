@@ -454,7 +454,8 @@
       "app/backoffice/(app)/pricing/page.tsx": "e2e/specs/backoffice/pricing.spec.ts",
       "app/[supabaseId]/discador/page.tsx": "e2e/specs/product/discador-waitlist.spec.ts",
       "app/[supabaseId]/notifications/page.tsx": "e2e/specs/product/notifications.spec.ts",
-      "app/backoffice/(app)/features/lista-de-espera/page.tsx": "e2e/specs/backoffice/features-waitlist.spec.ts"
+      "app/backoffice/(app)/features/lista-de-espera/page.tsx": "e2e/specs/backoffice/features-waitlist.spec.ts",
+      "app/oauth/mcp/consent/page.tsx": "e2e/specs/product/mcp-oauth-consent.spec.ts"
     }
   }
 }
