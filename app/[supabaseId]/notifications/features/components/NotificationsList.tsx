@@ -5,6 +5,7 @@ import { Check, CircleAlert, ExternalLink, Mail, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -32,6 +33,8 @@ type NotificationsListProps = {
   allPageSelected: boolean;
   somePageSelected: boolean;
   isMutating: boolean;
+  isLoading?: boolean;
+  loadingLabel?: string;
   onToggleSelectAll: () => void;
   onToggleSelectRow: (id: string) => void;
   onMarkOneAsRead: (id: string) => void;
@@ -234,13 +237,15 @@ export function NotificationsList({
   allPageSelected,
   somePageSelected,
   isMutating,
+  isLoading = false,
+  loadingLabel = "Atualizando notificações...",
   onToggleSelectAll,
   onToggleSelectRow,
   onMarkOneAsRead,
   onDeleteOne,
 }: NotificationsListProps) {
   return (
-    <>
+    <div className="relative">
       <div className="hidden rounded-md border border-border md:block">
         <Table>
           <TableHeader>
@@ -439,6 +444,17 @@ export function NotificationsList({
           );
         })}
       </div>
-    </>
+
+      {isLoading ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-md bg-background/80 backdrop-blur-xs"
+        >
+          <Spinner className="size-5 opacity-60" />
+          <span className="text-sm text-muted-foreground">{loadingLabel}</span>
+        </div>
+      ) : null}
+    </div>
   );
 }
