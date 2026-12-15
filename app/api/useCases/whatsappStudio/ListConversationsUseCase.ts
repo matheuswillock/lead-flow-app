@@ -6,6 +6,7 @@ import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/what
 import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
 import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
+import { findConversationFilterError } from "@/lib/whatsapp-studio/conversation-filters"
 import {
   ensureWhatsAppAddonAccess,
   requireVisibleConversation,
@@ -13,10 +14,19 @@ import {
   type UseCaseFailure,
 } from "./whatsappStudioUseCaseHelpers"
 
+/**
+ * Filtros opcionais: entre campos combinam por AND, dentro de cada campo por IN.
+ * `responsibleIds`/`sdrIds`/`closerIds` aceitam `"none"` para conversas sem atribuição.
+ */
 export interface ListConversationsInput {
   access: TeamAccess
   search?: string
   leadId?: string
+  tagIds?: string[]
+  leadStatuses?: string[]
+  responsibleIds?: string[]
+  sdrIds?: string[]
+  closerIds?: string[]
   cursor?: string
   limit?: number
 }
@@ -42,6 +52,11 @@ export class ListConversationsUseCase {
     const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
     if (accessFailure) return accessFailure
 
+    const filterError = findConversationFilterError(input)
+    if (filterError) {
+      return { output: new Output(false, [], [filterError], null), status: 400 }
+    }
+
     const limit = Math.min(Math.max(input.limit ?? 30, 1), 100)
     const restrictToProfileId = hasFullWhatsAppConversationVisibility(input.access)
       ? null
@@ -52,6 +67,11 @@ export class ListConversationsUseCase {
       restrictToProfileId,
       search: input.search,
       leadId: input.leadId,
+      tagIds: input.tagIds,
+      leadStatuses: input.leadStatuses,
+      responsibleIds: input.responsibleIds,
+      sdrIds: input.sdrIds,
+      closerIds: input.closerIds,
       cursor: input.cursor,
       limit,
     })

@@ -62,6 +62,8 @@ const LEAD_STATUS_BADGE_MAP: Record<string, LeadStatusBadgeMeta> = {
   },
 }
 
+export const LEAD_STATUS_VALUES = Object.keys(LEAD_STATUS_BADGE_MAP)
+
 export function getLeadStatusBadgeMeta(status: string | null | undefined): LeadStatusBadgeMeta {
   if (!status) {
     return {

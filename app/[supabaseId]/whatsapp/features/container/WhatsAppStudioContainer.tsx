@@ -26,11 +26,19 @@ export function WhatsAppStudioContainer() {
     selectedConversationId,
     setSelectedConversationId,
     messages,
-    operators,
+    members,
+    tags,
+    createTag,
+    deleteTag,
+    updateTag,
+    conversationFilters,
+    setConversationFilters,
     searchQuery,
     setSearchQuery,
     isLoadingConnection,
     isLoadingConversations,
+    conversationsError,
+    loadConversations,
     isLoadingMessages,
     isSendingMessage,
     isUploadingMedia,
@@ -48,6 +56,11 @@ export function WhatsAppStudioContainer() {
     handleLinkLead,
     handleAssignConversation,
     searchLeads,
+    handleEditMessage,
+    handleDeleteMessage,
+    listTeamLeadTags,
+    handleAddLeadTag,
+    handleRemoveLeadTag,
   } = useWhatsAppStudioContext()
 
   if (isLoadingConnection) {
@@ -127,9 +140,18 @@ export function WhatsAppStudioContainer() {
             selectedConversationId={selectedConversationId}
             searchQuery={searchQuery}
             isLoading={isLoadingConversations}
+            loadError={conversationsError}
+            hasActiveFilters={Object.values(conversationFilters).some((values) => values.length > 0)}
+            tags={tags}
+            members={members}
             onSearchChange={setSearchQuery}
+            onFiltersChange={setConversationFilters}
             onSelectConversation={setSelectedConversationId}
             onOpenNewConversation={() => setIsNewConversationOpen(true)}
+            onCreateTag={createTag}
+            onUpdateTag={updateTag}
+            onDeleteTag={deleteTag}
+            onRetry={() => loadConversations()}
           />
         </div>
 
@@ -154,6 +176,12 @@ export function WhatsAppStudioContainer() {
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
+            onAssignConversation={handleAssignConversation}
+            onEditMessage={handleEditMessage}
+            onDeleteMessage={handleDeleteMessage}
+            onLoadTeamTags={listTeamLeadTags}
+            onAddLeadTag={handleAddLeadTag}
+            onRemoveLeadTag={handleRemoveLeadTag}
           />
         </div>
       </div>
@@ -178,7 +206,7 @@ export function WhatsAppStudioContainer() {
         onOpenChange={setIsAssignModalOpen}
         conversation={selectedConversation}
         isPrivilegedRole={isPrivilegedRole}
-        operators={operators}
+        members={members}
         onAssign={handleAssignConversation}
       />
     </div>

@@ -11,6 +11,7 @@ import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFe
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
 import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
 import type {
+  DApiQuotedMessage,
   DApiSendMessageResult,
   IDApiWhatsAppProvider,
 } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
@@ -41,6 +42,8 @@ export interface SendMessageInput {
   mediaUrl?: string | null
   fileName?: string | null
   mimeType?: string | null
+  /** Mensagem desta mesma conversa que a nova mensagem responde (citação). */
+  replyToMessageId?: string | null
 }
 
 export interface UploadMediaInput {
@@ -55,6 +58,11 @@ export interface UploadMediaDeps {
 }
 
 const OUTBOUND_MEDIA_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7
+
+/** JID de conta individual a partir do telefone, usado quando a conversa não guardou o JID. */
+function toPhoneJid(phone: string): string {
+  return `${phone.replace(/\D/g, "")}@s.whatsapp.net`
+}
 
 export function inferWhatsAppMediaType(
   mimeType: string,
@@ -226,12 +234,26 @@ export class SendMessageUseCase {
       }
     }
 
+    const replyToMessageId = input.replyToMessageId?.trim() || null
+    let quoted: DApiQuotedMessage | undefined
+    if (replyToMessageId) {
+      const resolved = await this.resolveQuotedMessage({
+        teamId: input.access.teamId,
+        conversation: visible.conversation,
+        replyToMessageId,
+        ownPhone: connection.phoneNumber,
+      })
+      if ("output" in resolved) return resolved
+      quoted = resolved
+    }
+
     let sendResult: DApiSendMessageResult
     try {
       sendResult = await this.dispatchToProvider({
         sessionId: connection.sessionId,
         to: visible.conversation.contactPhone,
         input,
+        quoted,
       })
     } catch (error) {
       const message =
@@ -261,6 +283,7 @@ export class SendMessageUseCase {
       status: "sent",
       sentByProfileId: input.access.profileId,
       timestamp: now,
+      quotedMessageId: replyToMessageId,
     })
 
     await this.repository.updateConversationAfterOutboundMessage({
@@ -289,8 +312,59 @@ export class SendMessageUseCase {
         status: "sent",
         sentByProfileId: input.access.profileId,
         timestamp: now.toISOString(),
+        quotedMessageId: replyToMessageId,
       }),
       status: 201,
+    }
+  }
+
+  /**
+   * Resolve a mensagem citada para o payload do provider. Retorna um `UseCaseFailure`
+   * (com `output`) quando a citação é inválida; nunca cita mensagem de outra conversa.
+   */
+  private async resolveQuotedMessage(params: {
+    teamId: string
+    conversation: { id: string; contactPhone: string; contactJid: string | null }
+    replyToMessageId: string
+    ownPhone: string | null
+  }): Promise<DApiQuotedMessage | UseCaseFailure> {
+    const { teamId, conversation, replyToMessageId, ownPhone } = params
+    const target = await this.repository.findMessageForAction(teamId, replyToMessageId)
+    if (!target || target.conversationId !== conversation.id) {
+      return {
+        output: new Output(false, [], ["A mensagem citada não pertence a esta conversa"], null),
+        status: 400,
+      }
+    }
+    if (!target.externalMessageId) {
+      return {
+        output: new Output(false, [], ["A mensagem citada ainda não foi enviada pelo WhatsApp"], null),
+        status: 400,
+      }
+    }
+
+    const contactJid = conversation.contactJid ?? toPhoneJid(conversation.contactPhone)
+    let participantJid = contactJid
+    if (target.direction === "outbound") {
+      if (!ownPhone) {
+        return {
+          output: new Output(
+            false,
+            [],
+            ["Não foi possível identificar o número do WhatsApp do time para citar esta mensagem"],
+            null,
+          ),
+          status: 409,
+        }
+      }
+      participantJid = toPhoneJid(ownPhone)
+    }
+
+    return {
+      externalMessageId: target.externalMessageId,
+      participantJid,
+      remoteJid: contactJid,
+      text: buildMessagePreview(target.type, target.content),
     }
   }
 
@@ -328,8 +402,9 @@ export class SendMessageUseCase {
     sessionId: string
     to: string
     input: SendMessageInput
+    quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
-    const { sessionId, to, input } = params
+    const { sessionId, to, input, quoted } = params
     const caption = input.content?.trim() || undefined
     const mediaUrl = input.mediaUrl?.trim() ?? ""
 
@@ -339,13 +414,14 @@ export class SendMessageUseCase {
           sessionId,
           to,
           text: input.content?.trim() ?? "",
+          quoted,
         })
       case "image":
-        return this.provider.sendImage({ sessionId, to, image: mediaUrl, caption })
+        return this.provider.sendImage({ sessionId, to, image: mediaUrl, caption, quoted })
       case "audio":
-        return this.provider.sendAudio({ sessionId, to, audio: mediaUrl, ptt: true })
+        return this.provider.sendAudio({ sessionId, to, audio: mediaUrl, ptt: true, quoted })
       case "video":
-        return this.provider.sendVideo({ sessionId, to, video: mediaUrl, caption })
+        return this.provider.sendVideo({ sessionId, to, video: mediaUrl, caption, quoted })
       case "document":
         return this.provider.sendDocument({
           sessionId,
@@ -354,6 +430,7 @@ export class SendMessageUseCase {
           fileName: input.fileName?.trim() || undefined,
           mimetype: input.mimeType?.trim() || undefined,
           caption,
+          quoted,
         })
       default:
         throw new DApiProviderError("Tipo de mensagem não suportado", 400)

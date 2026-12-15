@@ -51,4 +51,44 @@ test.describe("app/[supabaseId]/whatsapp", () => {
       timeout: 60_000,
     })
   })
+
+  test("permite tentar novamente quando a lista de conversas falha", async ({ page }) => {
+    let allowRetry = false
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/connection$/, (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: { hasAddonAccess: true, canManage: true, connection: null },
+        },
+      }),
+    )
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/conversations(?:\?.*)?$/, (route) => {
+      if (!allowRetry) {
+        return route.fulfill({
+          status: 500,
+          json: { isValid: false, errorMessages: ["Falha simulada ao carregar conversas"] },
+        })
+      }
+      return route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: { conversations: [], nextCursor: null },
+        },
+      })
+    })
+    await page.route("**/api/q/leads/tags", (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/q\/teams\/[^/]+\/members$/, (route) =>
+      route.fulfill({ json: { isValid: true, errorMessages: [], result: { members: [] } } }),
+    )
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    const conversationLoadError = page.getByRole("alert").filter({ hasText: "Falha simulada ao carregar conversas" })
+    await expect(conversationLoadError).toBeVisible()
+    allowRetry = true
+    await page.getByRole("button", { name: "Tentar novamente" }).click()
+    await expect(page.getByText("Nenhuma conversa ainda")).toBeVisible()
+    await expect(conversationLoadError).toHaveCount(0)
+  })
 })

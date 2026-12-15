@@ -143,3 +143,49 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - [x] F5.G1: `design:check`, `typecheck`, `lint`, `governance:check`, `governance:check-e2e-pages`, `governance:check-responsive`, `governance:check-api-masking`, `lint:pt-br:strict` com exit code 0 e 54 testes unitários verdes em 2026-12-10.
   - [x] F5.G2: Verificação renderizada em 1440 px e 390 px no stack de container (Playwright, app em `next start`), com dados de API simulados: inbox com conversa, estados vazios, modais, configurações com QR neon e backoffice.
   - [ ] F5.G3: Etapas `impeccable harden/clarify/adapt/typeset/colorize/polish` e `browser-harness`: **não executadas** (CLI `impeccable` e Chrome com depuração remota indisponíveis nesta sessão). Também não verificados: tema escuro, foco visível por teclado, tooltips por hover/foco e opacidade final do fundo do chat (10% claro / 7% escuro, ajustável em `.whatsapp-chat-pattern`).
+
+## F6 — Thread do chat (briefing `design/chat-thread.md`)
+
+- **Estado:** Implementada no código; verificação renderizada e gate `impeccable` **não executados** nesta sessão (ver pendências).
+- **Arquivos:** `components/WhatsAppChatThread.tsx`, `components/WhatsAppChatThreadHeader.tsx`, `components/WhatsAppMessageItem.tsx`, `components/WhatsAppMessageContextMenu.tsx`, `components/WhatsAppMessageDialogs.tsx`, `components/WhatsAppReplyBar.tsx`, `components/WhatsAppOwnerBadges.tsx`, `components/WhatsAppLeadTagsControl.tsx`, `components/whatsAppMessageRules.ts`, `context/WhatsAppStudioHook.ts` (bloco `// --- chat-thread ---`), `context/WhatsAppStudioTypes.ts`, `services/*` (bloco `// --- chat-thread ---`), `container/WhatsAppStudioContainer.tsx`, `components/smoothui/ai-prompt-input/index.tsx`.
+- **Decisões aplicadas:** Editar desabilitado após 15 min com a dica "Só é possível editar até 15 minutos após o envio"; Apagar sempre disponível; anexos de vídeo e áudio em cartão de documento; clique direito no desktop e botão "Mais" para toque e foco; cor da etiqueta tinge só fundo e borda (texto segue o tema).
+- **Gates:**
+  - [x] F6.G1: `tsc --noEmit` (exit 0), `lint:pt-br:strict` (exit 0), `governance:check-ui` (exit 0), `governance:check-responsive` (exit 0), `design:check` (exit 0). ESLint sem erros nos arquivos alterados.
+  - [x] F6.G2: ReUI `validate_usage` para `badge` (variant, size, radius documentados). `message` e `attachment` são shadcn, sem API documentada pela ReUI; props conferidas no código instalado.
+  - [ ] F6.G3: Verificação renderizada em 375 px e 1440 px nos estados vazio, carregando, erro, foco visível e console limpo: **não executada** (exige usuário e conexão WhatsApp local com dados).
+  - [ ] F6.G4: `impeccable harden/clarify/adapt/typeset/colorize/polish --target chat-thread`: **não executados**.
+  - [ ] F6.G5: Pendências de código: avatar agrupado em mensagens consecutivas (`c-message-6`), foco do prompt ao escolher "Responder", reenvio de mensagem com falha, erro de download na bolha e alvo de 44 px no botão de remover do chip de dono.
+
+## F7 — Lista de conversas: filtros, etiquetas e atribuição (briefing `design/conversation-list.md`)
+
+- **Estado:** Implementado; gate de design e verificação renderizada incompletos (ver F7.G3).
+- **Arquivos:**
+  - `components/WhatsAppConversationList.tsx` (filtros abaixo da busca, responsável e etiquetas nas linhas)
+  - `components/ConversationFilters.tsx` (novo: campos do `Filters` basic, editor "+ Nova etiqueta", conversão `FilterQuery` → params)
+  - `components/TagsManagerSheet.tsx` (novo: `Sheet` à esquerda para criar e apagar etiquetas)
+  - `components/AssignConversationModal.tsx` (três `Select` com avatar: Responsável, SDR, Closer)
+  - `context/WhatsAppStudioFilterTypes.ts` (novo: tipos de filtro, `TAG_COLOR_PALETTE`)
+  - `context/WhatsAppStudioHook.ts`, `services/*` (blocos `// --- conversation-list ---`; três linhas de ligação no hook e no `listConversations`)
+  - `container/WhatsAppStudioContainer.tsx`, `components/leadStatusBadge.ts` (`LEAD_STATUS_VALUES`)
+  - `components/examples/c-select-18.tsx`, `c-badge-24.tsx`, `c-badge-25.tsx` (instalados com `shadcn add`; composição lida, sem importação direta)
+- **Decisões:**
+  - Paleta de etiquetas: 8 cores fixas, texto derivado com `--stage-foreground-mix` (mesmo padrão do `.lead-status-badge`). Contraste medido em OKLab: mínimo 4,88:1 (claro, `#8fb85a`) e 6,87:1 (escuro, `#6b7280`). Cores escolhidas por mim; confirmar com o usuário.
+  - Filtros de Responsável, SDR e Closer usam `exclusive` na opção `none` ("Sem atribuição").
+  - Escolher um responsável com função SDR ou CLOSER preenche o slot correspondente; os três slots continuam editáveis.
+- **Gates:**
+  - [x] F7.G1: Briefing `design/conversation-list.md` aprovado antes do JSX (aprovado em 2026-12-15).
+  - [x] F7.G2: `tsc --noEmit` (EXIT=0), ESLint nos arquivos alterados (0 erros; 1 aviso de tamanho do hook, já existente), `lint:pt-br:strict`, `governance:check-ui`, `governance:check-responsive` e `design:check` com exit code 0.
+  - [~] F7.G3: gate impeccable executado em modo de código; verificação renderizada NÃO feita.
+    - `harden`: truncamento do nome do responsável na linha; estados de erro da lista continuam fora (função do hook).
+    - `clarify`: plural correto em "1 conversa carregada" / "N conversas carregadas"; placeholders mortos removidos dos selects.
+    - `adapt`: chips de filtro com altura mínima de 44 px em telas abaixo de `md` (`max-md:` no `Filters`).
+    - `typeset`: escala conferida no código (11 px de piso, 13–14 px de corpo); sem mudança necessária.
+    - `colorize`: cores de etiqueta só nos chips e no painel; sem mudança necessária.
+    - `polish`: sem mudança de código; depende de verificação renderizada.
+    - `impeccable detect` (escopos `type` e `layout`) nos quatro arquivos: sem achados.
+    - Não verificado: renderização em 375 px e 1440 px com dados, estados vazio/carregando/erro vistos, foco visível, console limpo, tema escuro. Exige sessão autenticada com dados do time.
+  - [x] F7.G4: `validate_usage` da ReUI aprovado para `filters` (props `fields`, `query`, `onQueryChange`, `variant`, `size`, `showClear`, `labels`, `operatorLabels`, `editors`, `className`) e `badge`; `sheet` é componente shadcn, sem API documentada pela ReUI.
+- **Pendências de backend (não implementadas aqui):**
+  - Renomear e trocar a cor de uma etiqueta: `app/api/v1/leads/tags/[tagId]/route.ts` só tem `DELETE`. A aba "Renomear e trocar cor" do painel ficou fora; precisa de `PATCH`.
+  - Contagem exata por etiqueta no painel de exclusão: o `GET /leads/tags` não devolve contagem. Hoje o painel conta só as conversas carregadas na lista (mostrado como "conversas carregadas").
+  - Estado de erro da lista (faixa com "Tentar de novo"): o carregamento de conversas ainda só mostra toast (função existente do hook, fora do escopo).

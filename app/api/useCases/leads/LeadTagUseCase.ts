@@ -16,11 +16,17 @@ class LeadTagUseCase implements ILeadTagUseCase {
           name: true,
           color: true,
           sortOrder: true,
+          _count: { select: { assignments: true } },
           createdAt: true,
           updatedAt: true,
         },
       });
-      return new Output(true, [], [], tags);
+      return new Output(
+        true,
+        [],
+        [],
+        tags.map(({ _count, ...tag }) => ({ ...tag, assignmentCount: _count.assignments })),
+      );
     } catch (error) {
       console.error("[LeadTagUseCase][listTeamTags] Erro:", error);
       return new Output(false, [], ["Erro ao listar tags do time"], null);
@@ -58,12 +64,19 @@ class LeadTagUseCase implements ILeadTagUseCase {
           name: true,
           color: true,
           sortOrder: true,
+          _count: { select: { assignments: true } },
           createdAt: true,
           updatedAt: true,
         },
       });
 
-      return new Output(true, ["Tag criada com sucesso"], [], tag);
+      const { _count, ...createdTag } = tag;
+      return new Output(
+        true,
+        ["Tag criada com sucesso"],
+        [],
+        { ...createdTag, assignmentCount: _count.assignments },
+      );
     } catch (error) {
       console.error("[LeadTagUseCase][createTeamTag] Erro:", error);
       return new Output(false, [], ["Erro ao criar tag"], null);
@@ -89,6 +102,48 @@ class LeadTagUseCase implements ILeadTagUseCase {
     } catch (error) {
       console.error("[LeadTagUseCase][deleteTeamTag] Erro:", error);
       return new Output(false, [], ["Erro ao remover tag"], null);
+    }
+  }
+
+  async updateTeamTag(teamId: string, tagId: string, name: string, color: string): Promise<Output> {
+    try {
+      const normalizedName = name.trim();
+      const normalizedColor = color.trim();
+      if (!normalizedName) return new Output(false, [], ["Nome da etiqueta é obrigatório"], null);
+      if (!/^#[\da-f]{6}$/i.test(normalizedColor)) {
+        return new Output(false, [], ["Cor da etiqueta inválida"], null);
+      }
+
+      const tag = await prisma.leadTag.findFirst({
+        where: { id: tagId, teamId },
+        select: { id: true },
+      });
+      if (!tag) return new Output(false, [], ["Etiqueta não encontrada ou sem permissão"], null);
+
+      const updated = await prisma.leadTag.update({
+        where: { id: tagId },
+        data: { name: normalizedName, color: normalizedColor },
+        select: {
+          id: true,
+          teamId: true,
+          name: true,
+          color: true,
+          sortOrder: true,
+          _count: { select: { assignments: true } },
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      const { _count, ...updatedTag } = updated;
+      return new Output(
+        true,
+        ["Etiqueta atualizada"],
+        [],
+        { ...updatedTag, assignmentCount: _count.assignments },
+      );
+    } catch (error) {
+      console.error("[LeadTagUseCase][updateTeamTag] Erro:", error);
+      return new Output(false, [], ["Erro ao atualizar etiqueta"], null);
     }
   }
 

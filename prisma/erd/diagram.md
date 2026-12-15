@@ -5324,6 +5324,11 @@ failed failed
     String mediaMimeType "❓"
     String mediaFileName "❓"
     WhatsAppStudioMessageStatus status 
+    DateTime editedAt "❓"
+    DateTime deletedAt "❓"
+    DateTime deliveredAt "❓"
+    DateTime readAt "❓"
+    String quotedExternalMessageId "❓"
     DateTime timestamp 
     DateTime createdAt 
     }
@@ -5949,10 +5954,13 @@ failed failed
     "whatsapp_studio_conversations" }o--|o corretor_studio_leads : "lead"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "sdr"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "closer"
+    "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "responsible"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
     "whatsapp_studio_messages" }o--|| whatsapp_studio_conversations : "conversation"
     "whatsapp_studio_messages" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
+    "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
+    "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
 ```

@@ -19,7 +19,14 @@ import type {
   WhatsAppMessage,
   WhatsAppTeamLeadOption,
   WhatsAppTeamOperatorOption,
+  WhatsAppTeamTag,
 } from "./WhatsAppStudioTypes"
+import {
+  EMPTY_CONVERSATION_LIST_FILTERS,
+  type ConversationListFilters,
+  type LeadTagOption,
+  type TeamMemberOption,
+} from "./WhatsAppStudioFilterTypes"
 
 export function useWhatsAppStudioHook() {
   const params = useParams<{ supabaseId: string }>()
@@ -37,8 +44,12 @@ export function useWhatsAppStudioHook() {
   const [operators, setOperators] = useState<WhatsAppTeamOperatorOption[]>([])
 
   const [searchQuery, setSearchQuery] = useState("")
+  const [conversationFilters, setConversationFilters] = useState<ConversationListFilters>(
+    EMPTY_CONVERSATION_LIST_FILTERS,
+  )
   const [isLoadingConnection, setIsLoadingConnection] = useState(true)
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
+  const [conversationsError, setConversationsError] = useState<string | null>(null)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
   const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
@@ -124,21 +135,23 @@ export function useWhatsAppStudioHook() {
       if (!activeTeamId) return
       if (!options?.silent) setIsLoadingConversations(true)
       try {
+        if (!options?.silent) setConversationsError(null)
         const result = await whatsAppStudioService.listConversations(activeTeamId, {
           search: searchOverride ?? searchQuery,
           limit: 50,
+          filters: conversationFilters,
         })
         setConversations(result.conversations)
         notifyUnreadChanges(result.conversations)
       } catch (error) {
         if (!options?.silent) {
-          toast.error(error instanceof Error ? error.message : "Erro ao listar conversas")
+          setConversationsError(error instanceof Error ? error.message : "Erro ao listar conversas")
         }
       } finally {
         if (!options?.silent) setIsLoadingConversations(false)
       }
     },
-    [activeTeamId, notifyUnreadChanges, searchQuery],
+    [activeTeamId, notifyUnreadChanges, searchQuery, conversationFilters],
   )
 
   const loadMessages = useCallback(
@@ -246,7 +259,7 @@ export function useWhatsAppStudioHook() {
         }
         return
       }
-      if (event.type === "message_status" && selectedConversationId) {
+      if ((event.type === "message_status" || event.type === "message_changed") && selectedConversationId) {
         void loadMessages(selectedConversationId, { silent: true })
       }
     },
@@ -480,7 +493,128 @@ export function useWhatsAppStudioHook() {
     [activeTeamId, supabaseId],
   )
 
+  // --- chat-thread ---
+  const handleEditMessage = useCallback(
+    async (messageId: string, content: string) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      try {
+        const patch = await whatsAppStudioService.editMessage(
+          activeTeamId,
+          selectedConversationId,
+          messageId,
+          content,
+        )
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId
+              ? { ...item, content: patch.content ?? content, editedAt: patch.editedAt ?? item.editedAt }
+              : item,
+          ),
+        )
+        toast.success("Mensagem editada")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Não foi possível editar a mensagem")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
+  const handleDeleteMessage = useCallback(
+    async (messageId: string) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      try {
+        const patch = await whatsAppStudioService.deleteMessage(
+          activeTeamId,
+          selectedConversationId,
+          messageId,
+        )
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId
+              ? { ...item, content: null, mediaUrl: null, deletedAt: patch.deletedAt ?? new Date().toISOString() }
+              : item,
+          ),
+        )
+        toast.success("Mensagem apagada")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Não foi possível apagar a mensagem")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
+  const listTeamLeadTags = useCallback(async (): Promise<WhatsAppTeamTag[]> => {
+    if (!activeTeamId) return []
+    try {
+      return await whatsAppStudioService.listTeamLeadTags(supabaseId, activeTeamId)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao carregar etiquetas")
+      return []
+    }
+  }, [activeTeamId, supabaseId])
+
+  const updateSelectedLeadTags = useCallback(
+    (update: (tags: WhatsAppTeamTag[]) => WhatsAppTeamTag[]) => {
+      if (!selectedConversationId) return
+      setConversations((prev) =>
+        prev.map((item) =>
+          item.id === selectedConversationId && item.lead
+            ? { ...item, lead: { ...item.lead, tags: update(item.lead.tags) } }
+            : item,
+        ),
+      )
+    },
+    [selectedConversationId],
+  )
+
+  const handleAddLeadTag = useCallback(
+    async (tag: WhatsAppTeamTag) => {
+      const leadId = selectedConversation?.lead?.id
+      if (!activeTeamId || !leadId) return false
+      try {
+        await whatsAppStudioService.addLeadTag(supabaseId, activeTeamId, leadId, tag.id)
+        updateSelectedLeadTags((tags) =>
+          tags.some((item) => item.id === tag.id) ? tags : [...tags, tag],
+        )
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao adicionar etiqueta")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversation?.lead?.id, supabaseId, updateSelectedLeadTags],
+  )
+
+  const handleRemoveLeadTag = useCallback(
+    async (tagId: string) => {
+      const leadId = selectedConversation?.lead?.id
+      if (!activeTeamId || !leadId) return false
+      try {
+        await whatsAppStudioService.removeLeadTag(supabaseId, activeTeamId, leadId, tagId)
+        updateSelectedLeadTags((tags) => tags.filter((item) => item.id !== tagId))
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao remover etiqueta")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversation?.lead?.id, supabaseId, updateSelectedLeadTags],
+  )
+
+  const conversationListCatalog = useConversationListCatalog({
+    supabaseId,
+    teamId: activeTeamId ?? null,
+    enabled: Boolean(activeTeamId && connectionState?.hasAddonAccess),
+  })
+
   return {
+    ...conversationListCatalog,
+    conversationFilters,
+    setConversationFilters,
     supabaseId,
     activeTeamId,
     currentUser: user,
@@ -497,6 +631,7 @@ export function useWhatsAppStudioHook() {
     setSearchQuery,
     isLoadingConnection,
     isLoadingConversations,
+    conversationsError,
     isLoadingMessages,
     isMutatingConnection,
     pendingConnectionAction,
@@ -521,5 +656,80 @@ export function useWhatsAppStudioHook() {
     handleLinkLead,
     handleAssignConversation,
     searchLeads,
+    handleEditMessage,
+    handleDeleteMessage,
+    listTeamLeadTags,
+    handleAddLeadTag,
+    handleRemoveLeadTag,
   }
+}
+
+// --- conversation-list ---
+interface ConversationListCatalogOptions {
+  supabaseId: string
+  teamId: string | null
+  enabled: boolean
+}
+
+export function useConversationListCatalog({
+  supabaseId,
+  teamId,
+  enabled,
+}: ConversationListCatalogOptions) {
+  const [tags, setTags] = useState<LeadTagOption[]>([])
+  const [members, setMembers] = useState<TeamMemberOption[]>([])
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false)
+
+  const reloadCatalog = useCallback(async () => {
+    if (!teamId) return
+    setIsLoadingCatalog(true)
+    try {
+      const [loadedTags, loadedMembers] = await Promise.all([
+        whatsAppStudioService.listTeamTags(supabaseId, teamId),
+        whatsAppStudioService.listTeamMemberOptions(supabaseId, teamId),
+      ])
+      setTags(loadedTags)
+      setMembers(loadedMembers)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao carregar filtros")
+    } finally {
+      setIsLoadingCatalog(false)
+    }
+  }, [supabaseId, teamId])
+
+  useEffect(() => {
+    if (!enabled) return
+    void reloadCatalog()
+  }, [enabled, reloadCatalog])
+
+  const createTag = useCallback(
+    async (name: string, color: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      const created = await whatsAppStudioService.createTeamTag(supabaseId, teamId, { name, color })
+      setTags((prev) => [...prev, created])
+      return created
+    },
+    [supabaseId, teamId],
+  )
+
+  const updateTag = useCallback(
+    async (tagId: string, name: string, color: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      const updated = await whatsAppStudioService.updateTeamTag(supabaseId, teamId, tagId, { name, color })
+      setTags((prev) => prev.map((tag) => (tag.id === tagId ? updated : tag)))
+      return updated
+    },
+    [supabaseId, teamId],
+  )
+
+  const deleteTag = useCallback(
+    async (tagId: string) => {
+      if (!teamId) throw new Error("Time não selecionado")
+      await whatsAppStudioService.deleteTeamTag(supabaseId, teamId, tagId)
+      setTags((prev) => prev.filter((tag) => tag.id !== tagId))
+    },
+    [supabaseId, teamId],
+  )
+
+  return { tags, members, isLoadingCatalog, reloadCatalog, createTag, updateTag, deleteTag }
 }

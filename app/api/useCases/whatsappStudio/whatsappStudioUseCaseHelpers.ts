@@ -36,6 +36,7 @@ export interface WhatsAppConversationDto {
     name: string
     status: LeadStatus | null
     phone: string | null
+    tags: Array<{ id: string; name: string; color: string }>
   } | null
   sdr: {
     id: string
@@ -43,6 +44,11 @@ export interface WhatsAppConversationDto {
     profileIconUrl: string | null
   } | null
   closer: {
+    id: string
+    fullName: string | null
+    profileIconUrl: string | null
+  } | null
+  responsible: {
     id: string
     fullName: string | null
     profileIconUrl: string | null
@@ -62,6 +68,17 @@ export interface WhatsAppMessageDto {
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: string
+  editedAt: string | null
+  deletedAt: string | null
+  deliveredAt: string | null
+  readAt: string | null
+  sentBy: { id: string; fullName: string | null; profileIconUrl: string | null } | null
+  quoted: {
+    id: string
+    content: string | null
+    direction: WhatsAppStudioMessageDirection
+    senderName: string | null
+  } | null
 }
 
 export interface UseCaseFailure {
@@ -85,9 +102,18 @@ export function toConversationDto(record: ConversationSummaryRecord): WhatsAppCo
     unreadCount: record.unreadCount,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
-    lead: record.lead,
+    lead: record.lead
+      ? {
+          id: record.lead.id,
+          name: record.lead.name,
+          status: record.lead.status,
+          phone: record.lead.phone,
+          tags: record.lead.tagAssignments.map((assignment) => assignment.tag),
+        }
+      : null,
     sdr: record.sdr,
     closer: record.closer,
+    responsible: record.responsible,
   }
 }
 
@@ -105,6 +131,20 @@ export function toMessageDto(record: ConversationMessageRecord): WhatsAppMessage
     status: record.status,
     sentByProfileId: record.sentByProfileId,
     timestamp: record.timestamp.toISOString(),
+    editedAt: record.editedAt ? record.editedAt.toISOString() : null,
+    // Apagada: conteúdo e mídia já vêm nulos do banco.
+    deletedAt: record.deletedAt ? record.deletedAt.toISOString() : null,
+    deliveredAt: record.deliveredAt ? record.deliveredAt.toISOString() : null,
+    readAt: record.readAt ? record.readAt.toISOString() : null,
+    sentBy: record.sentBy,
+    quoted: record.quotedMessage
+      ? {
+          id: record.quotedMessage.id,
+          content: record.quotedMessage.content,
+          direction: record.quotedMessage.direction,
+          senderName: record.quotedMessage.sentBy?.fullName ?? null,
+        }
+      : null,
   }
 }
 

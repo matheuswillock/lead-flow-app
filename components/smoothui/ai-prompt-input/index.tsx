@@ -125,7 +125,6 @@ const AIPromptInput = ({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [internalValue, setInternalValue] = useState("");
-  const [isFocused, setIsFocused] = useState(false);
 
   const isControlled = value !== undefined;
   const draft = isControlled ? value : internalValue;
@@ -196,8 +195,7 @@ const AIPromptInput = ({
   return (
     <motion.div
       className={cn(
-        "relative w-full rounded-2xl border bg-background",
-        isFocused ? "border-foreground/40" : "border-border",
+        "focus-ring-within relative w-full rounded-2xl border border-border bg-card",
         disabled && "opacity-60",
         className
       )}
@@ -293,11 +291,9 @@ const AIPromptInput = ({
 
       <textarea
         aria-label={ariaLabel}
-        className="max-h-64 w-full resize-none bg-transparent px-4 pt-3 pb-2 text-base placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:text-sm"
+        className="max-h-64 w-full resize-none bg-transparent px-4 pt-3 pb-2 text-base placeholder:text-muted-foreground outline-none md:text-sm"
         disabled={disabled}
-        onBlur={() => setIsFocused(false)}
         onChange={handleChange}
-        onFocus={() => setIsFocused(true)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         ref={textareaRef}

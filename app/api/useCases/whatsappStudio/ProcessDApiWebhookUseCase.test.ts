@@ -36,6 +36,8 @@ describe("ProcessDApiWebhookUseCase", () => {
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
       },
@@ -67,6 +69,8 @@ describe("ProcessDApiWebhookUseCase", () => {
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
         updateMessageStatusByExternalId: async () => undefined,
         updateConversationAvatar: async () => undefined,
       },
@@ -113,6 +117,8 @@ describe("ProcessDApiWebhookUseCase", () => {
           insertedDirection = input.direction
           return { created: true, id: "msg-1" }
         },
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
         updateMessageStatusByExternalId: async (_tid, _eid, status) => {
           updatedStatus = status
         },
@@ -169,6 +175,8 @@ describe("ProcessDApiWebhookUseCase", () => {
           overrides.onInsert?.({ externalMessageId: input.externalMessageId, mediaUrl: input.mediaUrl })
           return { created: overrides.created, id: "msg-1" }
         },
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
         updateMessageStatusByExternalId: async (_t, externalId) => {
           overrides.onStatus?.(externalId)
         },

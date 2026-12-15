@@ -28,11 +28,18 @@ export interface WhatsAppConnectionStateResponse {
   connection: TeamWhatsAppConnection | null
 }
 
+export interface WhatsAppTeamTag {
+  id: string
+  name: string
+  color: string
+}
+
 export interface WhatsAppConversationLead {
   id: string
   name: string
   status: string | null
   phone: string | null
+  tags: WhatsAppTeamTag[]
 }
 
 export interface WhatsAppConversationAssignee {
@@ -59,6 +66,7 @@ export interface WhatsAppConversation {
   lead: WhatsAppConversationLead | null
   sdr: WhatsAppConversationAssignee | null
   closer: WhatsAppConversationAssignee | null
+  responsible: WhatsAppConversationAssignee | null
 }
 
 export interface WhatsAppMessage {
@@ -74,6 +82,19 @@ export interface WhatsAppMessage {
   status: WhatsAppMessageStatus
   sentByProfileId: string | null
   timestamp: string
+  editedAt: string | null
+  deletedAt: string | null
+  deliveredAt: string | null
+  readAt: string | null
+  sentBy: WhatsAppConversationAssignee | null
+  quoted: WhatsAppQuotedMessage | null
+}
+
+export interface WhatsAppQuotedMessage {
+  id: string
+  content: string | null
+  direction: WhatsAppMessageDirection
+  senderName: string | null
 }
 
 export interface WhatsAppTeamLeadOption {
@@ -91,4 +112,12 @@ export interface WhatsAppTeamOperatorOption {
   email: string
   profileIconUrl: string | null
   functions: string[]
+}
+
+// Resposta de editar e apagar: a API devolve só os campos alterados da mensagem.
+export interface WhatsAppMessagePatch {
+  messageId: string
+  content?: string
+  editedAt?: string
+  deletedAt?: string
 }
