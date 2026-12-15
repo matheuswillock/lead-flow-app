@@ -6,7 +6,14 @@ import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositorie
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
 import { dApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/DApiWhatsAppProvider"
-import { requireVisibleConversation, type UseCaseFailure } from "./whatsappStudioUseCaseHelpers"
+import {
+  ensureWhatsAppAddonAccess,
+  requireVisibleConversation,
+  type UseCaseFailure,
+} from "./whatsappStudioUseCaseHelpers"
+import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
+import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
+import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
 
 export interface DeleteMessageInput {
   access: TeamAccess
@@ -19,9 +26,13 @@ export class DeleteMessageUseCase {
     private readonly repository: IWhatsAppStudioRepository = whatsAppStudioRepository,
     private readonly provider: Pick<IDApiWhatsAppProvider, "deleteMessage"> = dApiWhatsAppProvider,
     private readonly broadcastEvent: typeof broadcastWhatsAppStudioEvent = broadcastWhatsAppStudioEvent,
+    private readonly featureAccessService: IFeatureAccessService = new FeatureAccessService(new FeatureAccessRepository()),
   ) {}
 
   async execute(input: DeleteMessageInput): Promise<{ output: Output; status: number }> {
+    const accessFailure = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
+    if (accessFailure) return accessFailure
+
     const message = await this.repository.findMessageForAction(input.access.teamId, input.messageId)
     if (!message) {
       return { output: new Output(false, [], ["Mensagem não encontrada"], null), status: 404 }

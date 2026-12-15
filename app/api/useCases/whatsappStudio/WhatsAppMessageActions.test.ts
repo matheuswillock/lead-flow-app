@@ -47,11 +47,13 @@ const access = (role: string, profileId = "author") =>
   }) as never
 
 const noopBroadcast = async () => undefined
+const addonOn = { hasTeamFeatureAccess: async () => true } as never
+const addonOff = { hasTeamFeatureAccess: async () => false } as never
 
 describe("EditMessageUseCase", () => {
   it("bloqueia quem não é o autor com 403", async () => {
     const { repo } = makeRepo(makeMessage())
-    const useCase = new EditMessageUseCase(repo, { editMessage: async () => undefined }, noopBroadcast)
+    const useCase = new EditMessageUseCase(repo, { editMessage: async () => undefined }, noopBroadcast, addonOn)
     const result = await useCase.execute({
       access: access("manager", "other"),
       messageId: "msg-1",
@@ -72,6 +74,7 @@ describe("EditMessageUseCase", () => {
         },
       },
       noopBroadcast,
+      addonOn,
     )
     const result = await useCase.execute({
       access: access("operator"),
@@ -94,6 +97,7 @@ describe("EditMessageUseCase", () => {
         },
       },
       noopBroadcast,
+      addonOn,
     )
     const result = await useCase.execute({
       access: access("operator"),
@@ -108,9 +112,27 @@ describe("EditMessageUseCase", () => {
 })
 
 describe("DeleteMessageUseCase", () => {
+  it("sem add-on, nega antes de tocar no provider", async () => {
+    const { repo } = makeRepo(makeMessage())
+    let called = false
+    const useCase = new DeleteMessageUseCase(
+      repo,
+      {
+        deleteMessage: async () => {
+          called = true
+        },
+      },
+      noopBroadcast,
+      addonOff,
+    )
+    const result = await useCase.execute({ access: access("operator"), messageId: "msg-1" })
+    expect(result.status).toBe(403)
+    expect(called).toBe(false)
+  })
+
   it("nega operador que não é o autor com 403", async () => {
     const { repo } = makeRepo(makeMessage())
-    const useCase = new DeleteMessageUseCase(repo, { deleteMessage: async () => undefined }, noopBroadcast)
+    const useCase = new DeleteMessageUseCase(repo, { deleteMessage: async () => undefined }, noopBroadcast, addonOn)
     const result = await useCase.execute({ access: access("operator", "other"), messageId: "msg-1" })
     expect(result.status).toBe(403)
   })
@@ -126,6 +148,7 @@ describe("DeleteMessageUseCase", () => {
         },
       },
       noopBroadcast,
+      addonOn,
     )
     const result = await useCase.execute({ access: access("operator"), messageId: "msg-1" })
     expect(result.status).toBe(200)
