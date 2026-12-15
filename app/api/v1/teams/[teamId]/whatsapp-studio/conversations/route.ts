@@ -1,9 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server"
+import { LeadStatus } from "@prisma/client"
 import { z } from "zod"
 import { Output } from "@/lib/output"
 import { listConversationsUseCase } from "@/app/api/useCases/whatsappStudio/ListConversationsUseCase"
 import { startOrGetConversationUseCase } from "@/app/api/useCases/whatsappStudio/StartOrGetConversationUseCase"
 import { resolveTeamScopedAccess } from "../utils/resolveTeamScopedAccess"
+
+const MAX_FILTER_VALUES = 100
+
+const idListSchema = z.array(z.string().min(1)).max(MAX_FILTER_VALUES)
+
+const listConversationsFiltersSchema = z.object({
+  tagIds: idListSchema,
+  leadStatuses: z.array(z.nativeEnum(LeadStatus)).max(MAX_FILTER_VALUES),
+  responsibleIds: idListSchema,
+  sdrIds: idListSchema,
+  closerIds: idListSchema,
+})
+
+// Valores separados por vírgula; vazios são descartados e `none` segue como valor literal.
+function parseCsvParam(value: string | null): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+}
 
 const startConversationSchema = z
   .object({
@@ -27,12 +48,27 @@ export async function GET(
   const rawLimit = url.searchParams.get("limit")
   const parsedLimit = rawLimit ? Number.parseInt(rawLimit, 10) : undefined
 
+  const filters = listConversationsFiltersSchema.safeParse({
+    tagIds: parseCsvParam(url.searchParams.get("tagIds")),
+    leadStatuses: parseCsvParam(url.searchParams.get("leadStatuses")),
+    responsibleIds: parseCsvParam(url.searchParams.get("responsibleIds")),
+    sdrIds: parseCsvParam(url.searchParams.get("sdrIds")),
+    closerIds: parseCsvParam(url.searchParams.get("closerIds")),
+  })
+  if (!filters.success) {
+    return NextResponse.json(
+      new Output(false, [], [filters.error.issues[0]?.message ?? "Filtro inválido"], null),
+      { status: 400 },
+    )
+  }
+
   const result = await listConversationsUseCase.listConversations({
     access: resolved.access,
     search: url.searchParams.get("search") ?? undefined,
     leadId: url.searchParams.get("leadId") ?? undefined,
     cursor: url.searchParams.get("cursor") ?? undefined,
     limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+    ...filters.data,
   })
 
   return NextResponse.json(result.output, { status: result.status })
