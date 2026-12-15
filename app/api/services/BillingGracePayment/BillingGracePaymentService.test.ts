@@ -224,6 +224,26 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
     expect(createPixPayment).toHaveBeenCalledWith(expect.objectContaining({ amountInCents: 27930 }))
   })
 
+  it("usa os dados editados do pagador apenas na cobrança", async () => {
+    const payer = {
+      name: "Pagador atualizado",
+      email: "cobranca@example.com",
+      taxId: "11222333000181",
+      cellphone: "11988887777",
+    }
+
+    await newService().createPixPayment({
+      ...TERMS,
+      supabaseId: "sb-a",
+      idempotencyKey: "payer-override",
+      cycle: "monthly",
+      payer,
+    })
+
+    expect(createPixPayment).toHaveBeenCalledWith(expect.objectContaining({ customer: payer }))
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ payer }))
+  })
+
   it("cobra só os usuários mantidos e grava quem será revogado", async () => {
     await newService().createPixPayment({ ...TERMS, supabaseId: "sb-a", idempotencyKey: "k-4", cycle: "monthly", keptUserIds: ["u-bia"] })
 

@@ -1,3 +1,5 @@
+import type { BillingPayer } from "@/lib/billing/billing-payer"
+
 export type BillingGracePaymentMethod = "PIX" | "CREDIT_CARD"
 
 /**
@@ -60,6 +62,7 @@ export type BillingGraceProviderBranding = {
 }
 
 export type BillingGracePaymentQuote = {
+  payer: BillingPayer
   cycles: BillingGraceCycleQuote[]
   currentCycle: string | null
   hasUnlimitedUsers: boolean
@@ -82,6 +85,7 @@ export type BillingGracePaymentRecord = {
 }
 
 export type BillingGraceCardInput = {
+  payer: BillingPayer
   cycle: string
   keptUserIds: string[]
   keptTeamIds?: string[]
@@ -101,7 +105,12 @@ export interface IBillingGracePaymentState {
 export interface IBillingGracePaymentActions {
   load: () => Promise<void>;
   /** Gera o PIX do prazo escolhido, cobrando só os usuários e times mantidos/adicionados. */
-  createPayment: (cycle: string, keptUserIds: string[], teamSelection?: BillingGraceTeamSelection) => Promise<void>
+  createPayment: (
+    payer: BillingPayer,
+    cycle: string,
+    keptUserIds: string[],
+    teamSelection?: BillingGraceTeamSelection,
+  ) => Promise<void>
   createCardPayment: (input: BillingGraceCardInput) => Promise<void>
   refreshPayment: () => Promise<void>
   /** Volta ao formulário depois de um cartão recusado. */

@@ -4,6 +4,7 @@ import type { ComponentProps } from "react"
 
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { formatDocumentInput } from "@/lib/masks"
 import type {
   AdhesionPaymentFieldErrors,
   AdhesionPaymentFieldName,
@@ -88,6 +89,24 @@ export function AdhesionPayerFields(props: AdhesionFieldsProps) {
       />
       <TextField {...props} field="email" label="E-mail" type="email" autoComplete="email" inputMode="email" />
       <TextField {...props} field="phone" label="WhatsApp" autoComplete="tel" inputMode="tel" placeholder="(11) 99999-9999" />
+      <Field data-invalid={Boolean(props.errors.cpfCnpj)}>
+        <FieldLabel htmlFor="adhesion-cpfCnpj">CPF ou CNPJ</FieldLabel>
+        <Input
+          id="adhesion-cpfCnpj"
+          name="cpfCnpj"
+          inputMode="numeric"
+          value={formatDocumentInput(props.values.cpfCnpj)}
+          onChange={(event) => props.onChange("cpfCnpj", event.target.value.replace(/\D/g, ""))}
+          onBlur={() => props.onBlur("cpfCnpj")}
+          disabled={props.disabled}
+          required
+          aria-required="true"
+          aria-invalid={Boolean(props.errors.cpfCnpj)}
+          aria-describedby={props.errors.cpfCnpj ? "adhesion-cpfCnpj-error" : undefined}
+          className={inputClassName}
+        />
+        <FieldError id="adhesion-cpfCnpj-error">{props.errors.cpfCnpj}</FieldError>
+      </Field>
     </FieldGroup>
   )
 }

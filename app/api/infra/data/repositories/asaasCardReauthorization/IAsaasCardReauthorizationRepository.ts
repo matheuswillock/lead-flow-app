@@ -12,6 +12,15 @@ export type AuthorizedCardReauthorization = {
     quoteSnapshot: unknown
     legacyCustomerId: string
     primaryCustomerId: string | null
+    payer: {
+      name: string
+      email: string
+      cpfCnpj: string
+      phone: string
+      postalCode: string
+      addressNumber: string
+      addressComplement: string
+    }
   }
 }
 

@@ -29,6 +29,7 @@ import { assertBillingTypeAllowed } from "@/lib/payment-methods/availability"
 import { resolveCardAvailability } from "@/lib/payment-methods/availability"
 import { resolveCheckoutProviderBranding } from "@/app/api/shared/billing/resolveCheckoutProviderBranding"
 import type { BillingGraceTermsAcceptance, BillingGracePaymentQuote, IBillingGracePaymentService } from "./IBillingGracePaymentService"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 const QUOTE_TTL_MS = 10 * 60 * 1000
 const SESSION_TTL_MS = 30 * 60 * 1000
@@ -66,6 +67,12 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     ])
     const card = availability.card ? await readCardCheckoutProvider() : null
     return {
+      payer: {
+        name: account.name,
+        email: account.email,
+        taxId: account.taxId,
+        cellphone: account.cellphone,
+      },
       cycles,
       // Conta legada guarda YEARLY/SEMIANNUALLY: a tela pré-seleciona pelo prazo da tabela do checkout.
       currentCycle: normalizeRenewalCycle(account.currentCycle),
@@ -141,6 +148,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptTeamIds?: string[]
     addedTeamNames?: string[]
     addedUsers?: RenewalAddedUserInput[]
+    payer?: BillingPayer
   }) {
     return this.startPayment({ ...input, method: "PIX" })
   }
@@ -153,6 +161,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptTeamIds?: string[]
     addedTeamNames?: string[]
     addedUsers?: RenewalAddedUserInput[]
+    payer?: BillingPayer
     cardToken: string
     installments: number
   }) {
@@ -169,6 +178,7 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     keptTeamIds?: string[]
     addedTeamNames?: string[]
     addedUsers?: RenewalAddedUserInput[]
+    payer?: BillingPayer
     method: "PIX" | "CARD"
     cardToken?: string
     installments?: number
@@ -289,10 +299,10 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
     const common = {
       amountInCents: amountCents,
       customer: {
-        name: account.name,
-        email: account.email,
-        taxId: account.taxId,
-        cellphone: account.cellphone,
+        name: input.payer?.name ?? account.name,
+        email: input.payer?.email ?? account.email,
+        taxId: input.payer?.taxId ?? account.taxId,
+        cellphone: input.payer?.cellphone ?? account.cellphone,
       },
       externalReference: `${payment.id}:${attempt.id}`,
       metadata: { paymentId: payment.id, attemptId: attempt.id },

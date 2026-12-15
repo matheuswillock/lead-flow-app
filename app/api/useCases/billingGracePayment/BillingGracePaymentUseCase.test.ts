@@ -1,12 +1,21 @@
 import { describe, expect, it, mock } from "bun:test"
 import { BillingGracePaymentUseCase } from "./BillingGracePaymentUseCase"
 import { PROCESSING_ERROR_MESSAGE } from "@/lib/errors/processing-error"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
+
+const payer: BillingPayer = {
+  name: "Conta de teste",
+  email: "teste@example.com",
+  taxId: "12345678909",
+  cellphone: "11999999999",
+}
 
 describe("BillingGracePaymentUseCase", () => {
   it("devolve a quote calculada pelo service", async () => {
     const service = {
       getQuote: mock(async () => ({
         cycles: [],
+        payer,
         currentCycle: "monthly",
         hasUnlimitedUsers: false,
         expiresAt: "2026-10-20T12:10:00.000Z",
@@ -35,6 +44,7 @@ describe("BillingGracePaymentUseCase", () => {
     const output = await new BillingGracePaymentUseCase(service).createPixPayment({
       supabaseId: "supabase-1",
       idempotencyKey: "",
+      payer,
       cycle: "monthly",
       termsAcceptedAt: "2026-11-23T12:00:00.000Z",
       termsVersion: "2026-08-27",
@@ -56,6 +66,7 @@ describe("BillingGracePaymentUseCase", () => {
     const output = await new BillingGracePaymentUseCase(service).createPixPayment({
       supabaseId: "supabase-1",
       idempotencyKey: "k-1",
+      payer,
       cycle: " ",
       termsAcceptedAt: "2026-11-23T12:00:00.000Z",
       termsVersion: "2026-08-27",
@@ -73,7 +84,7 @@ describe("BillingGracePaymentUseCase", () => {
       getPayment: mock(async () => ({} as never)),
     }
     const output = await new BillingGracePaymentUseCase(service).createCardPayment({
-      supabaseId: "sb-1", idempotencyKey: "k", cycle: "monthly", cardToken: "pan-data", installments: 1,
+      supabaseId: "sb-1", idempotencyKey: "k", payer, cycle: "monthly", cardToken: "pan-data", installments: 1,
       termsAcceptedAt: "2026-11-23T12:00:00.000Z", termsVersion: "2026-08-27",
     })
     expect(output.isValid).toBe(false)
@@ -93,6 +104,7 @@ describe("BillingGracePaymentUseCase", () => {
     const output = await new BillingGracePaymentUseCase(service).createPixPayment({
       supabaseId: "supabase-1",
       idempotencyKey: "key-1",
+      payer,
       cycle: "monthly",
       termsAcceptedAt: "2026-11-23T12:00:00.000Z",
       termsVersion: "2026-08-27",
@@ -100,5 +112,26 @@ describe("BillingGracePaymentUseCase", () => {
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual([PROCESSING_ERROR_MESSAGE])
+  })
+
+  it("impede a cobrança quando os dados do pagador são inválidos", async () => {
+    const service = {
+      getQuote: mock(async () => ({} as never)),
+      createPixPayment: mock(async () => ({} as never)),
+      createCardPayment: mock(async () => ({} as never)),
+      getPayment: mock(async () => ({} as never)),
+    }
+
+    const output = await new BillingGracePaymentUseCase(service).createPixPayment({
+      supabaseId: "supabase-1",
+      idempotencyKey: "key-1",
+      cycle: "monthly",
+      payer: { ...payer, taxId: "" },
+      termsAcceptedAt: "2026-11-23T12:00:00.000Z",
+      termsVersion: "2026-08-27",
+    })
+
+    expect(output.errorMessages).toContain("Informe um CPF ou CNPJ válido.")
+    expect(service.createPixPayment).not.toHaveBeenCalled()
   })
 })

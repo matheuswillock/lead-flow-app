@@ -5,6 +5,7 @@ import { Output } from "@/lib/output"
 import { getTrustedClientIp } from "@/lib/http/get-trusted-client-ip"
 
 import { getAuthenticatedSupabaseId } from "@/app/api/v1/utils/getAuthenticatedSupabaseId"
+import { isValidCNPJ, isValidCPF } from "@/lib/masks"
 const cardSchema = z.object({
   card: z.object({
     holderName: z.string().trim().min(2).max(120),
@@ -16,7 +17,10 @@ const cardSchema = z.object({
   cardholder: z.object({
     name: z.string().trim().min(2).max(120),
     email: z.string().email().max(254),
-    cpfCnpj: z.string().min(11).max(14),
+    cpfCnpj: z.string().refine(
+      (value) => value.length === 11 ? isValidCPF(value) : value.length === 14 && isValidCNPJ(value),
+      "CPF ou CNPJ inválido",
+    ),
     postalCode: z.string().min(8).max(9),
     addressNumber: z.string().min(1).max(20),
     addressComplement: z.string().max(120).nullable().optional(),
@@ -60,6 +64,7 @@ export async function GET(request: NextRequest, routeContext: { params: Promise<
       clientName: (access.result as { clientName: string }).clientName,
       status: (access.result as { status: string }).status,
       expiresAt: (access.result as { expiresAt: Date }).expiresAt,
+      payer: (access.result as { payer: unknown }).payer,
     })
   )
 }
