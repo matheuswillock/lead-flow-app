@@ -80,7 +80,8 @@ export class WhatsAppStudioConnectionUseCase {
     private readonly provider: Pick<
       IDApiWhatsAppProvider,
       "createSession" | "reconnectSession" | "getQrCode" | "disconnectSession"
-    > = dApiWhatsAppProvider,
+    > &
+      Partial<Pick<IDApiWhatsAppProvider, "getSession">> = dApiWhatsAppProvider,
     private readonly hasTeamAddonAccess: (teamId: string) => Promise<boolean> = (teamId) =>
       new FeatureAccessService(new FeatureAccessRepository()).hasTeamFeatureAccess({
         teamId,
@@ -97,19 +98,49 @@ export class WhatsAppStudioConnectionUseCase {
       ? await this.repository.findConnectionByTeamId(access.teamId)
       : null
     if (canManage && connection?.status === "connecting") {
+      const activeConnection = connection
       try {
-        const qr = await this.provider.getQrCode(connection.sessionId)
+        const qr = await this.provider.getQrCode(activeConnection.sessionId)
         const latest = await this.repository.findConnectionByTeamId(access.teamId)
-        if (latest?.status === "connecting" && qr.qrCodeImage && qr.qrCodeImage !== latest.qrCodeImage) {
-          connection = await this.repository.updateConnectionBySessionId(latest.sessionId, {
-            qrCode: qr.qrCode,
-            qrCodeImage: qr.qrCodeImage,
-          })
+        if (latest?.status === "connecting") {
+          const providerStatus = mapProviderStatus(qr.status)
+          if (providerStatus === "connected") {
+            const session = await this.provider.getSession?.(latest.sessionId).catch(() => null)
+            connection = await this.repository.updateConnectionBySessionId(latest.sessionId, {
+              status: "connected",
+              ...(session?.phoneNumber ? { phoneNumber: session.phoneNumber } : {}),
+              ...(session?.displayName ? { displayName: session.displayName } : {}),
+              qrCode: null,
+              qrCodeImage: null,
+              connectedAt: latest.connectedAt ?? new Date(),
+              disconnectedReason: null,
+            })
+          } else if (qr.qrCodeImage && qr.qrCodeImage !== latest.qrCodeImage) {
+            connection = await this.repository.updateConnectionBySessionId(latest.sessionId, {
+              qrCode: qr.qrCode,
+              qrCodeImage: qr.qrCodeImage,
+            })
+          } else {
+            connection = latest
+          }
         } else {
           connection = latest
         }
       } catch (error) {
-        if (!(error instanceof DApiProviderError && error.statusCode === 404)) {
+        if (error instanceof DApiProviderError && error.statusCode === 404) {
+          const session = await this.provider.getSession?.(activeConnection.sessionId).catch(() => null)
+          if (session && mapProviderStatus(session.status) === "connected") {
+            connection = await this.repository.updateConnectionBySessionId(activeConnection.sessionId, {
+              status: "connected",
+              ...(session.phoneNumber ? { phoneNumber: session.phoneNumber } : {}),
+              ...(session.displayName ? { displayName: session.displayName } : {}),
+              qrCode: null,
+              qrCodeImage: null,
+              connectedAt: activeConnection.connectedAt ?? new Date(),
+              disconnectedReason: null,
+            })
+          }
+        } else {
           console.error("[WhatsAppStudioConnectionUseCase.getConnection] QR refresh failed", error)
         }
       }

@@ -5,6 +5,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/components/smoothui/toast"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useUserContext } from "@/app/context/UserContext"
+import { useWhatsAppStudioRealtime } from "@/hooks/useWhatsAppStudioRealtime"
+import type { WhatsAppStudioRealtimeEvent } from "@/lib/whatsapp-studio/realtime-topic"
 import { whatsAppStudioService } from "../services/WhatsAppStudioService"
 import type {
   AssignConversationPayload,
@@ -41,6 +43,7 @@ export function useWhatsAppStudioHook() {
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
   const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
   const [isSendingMessage, setIsSendingMessage] = useState(false)
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false)
   const [isStartingCheckout, setIsStartingCheckout] = useState(false)
 
   const [isNewConversationOpen, setIsNewConversationOpen] = useState(false)
@@ -50,6 +53,8 @@ export function useWhatsAppStudioHook() {
   const deepLinkHandledRef = useRef(false)
   const connectionMutationRef = useRef(false)
   const connectionRequestIdRef = useRef(0)
+  const prevConnectionStatusRef = useRef<string | null>(null)
+  const prevUnreadByConvRef = useRef<Map<string, number> | null>(null)
 
   const selectedConversation = useMemo(
     () => conversations.find((item) => item.id === selectedConversationId) ?? null,
@@ -86,29 +91,60 @@ export function useWhatsAppStudioHook() {
     }
   }, [activeTeamId])
 
+  const notifyUnreadChanges = useCallback(
+    (items: WhatsAppConversation[]) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("whatsapp-studio:unread-changed"))
+      }
+
+      const previous = prevUnreadByConvRef.current
+      const nextMap = new Map<string, number>()
+      for (const item of items) {
+        nextMap.set(item.id, item.unreadCount ?? 0)
+      }
+      prevUnreadByConvRef.current = nextMap
+
+      if (!previous) return
+
+      for (const item of items) {
+        const prevCount = previous.get(item.id) ?? 0
+        const currentCount = item.unreadCount ?? 0
+        if (currentCount > prevCount && item.id !== selectedConversationId) {
+          const senderLabel = item.lead?.name || item.contactName || `+${item.contactPhone}`
+          const preview = item.lastMessagePreview ? `: ${item.lastMessagePreview}` : ""
+          toast.info(`Nova mensagem de ${senderLabel}${preview}`)
+        }
+      }
+    },
+    [selectedConversationId],
+  )
+
   const loadConversations = useCallback(
-    async (searchOverride?: string) => {
+    async (searchOverride?: string, options?: { silent?: boolean }) => {
       if (!activeTeamId) return
-      setIsLoadingConversations(true)
+      if (!options?.silent) setIsLoadingConversations(true)
       try {
         const result = await whatsAppStudioService.listConversations(activeTeamId, {
           search: searchOverride ?? searchQuery,
           limit: 50,
         })
         setConversations(result.conversations)
+        notifyUnreadChanges(result.conversations)
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Erro ao listar conversas")
+        if (!options?.silent) {
+          toast.error(error instanceof Error ? error.message : "Erro ao listar conversas")
+        }
       } finally {
-        setIsLoadingConversations(false)
+        if (!options?.silent) setIsLoadingConversations(false)
       }
     },
-    [activeTeamId, searchQuery],
+    [activeTeamId, notifyUnreadChanges, searchQuery],
   )
 
   const loadMessages = useCallback(
-    async (conversationId: string) => {
+    async (conversationId: string, options?: { silent?: boolean }) => {
       if (!activeTeamId) return
-      setIsLoadingMessages(true)
+      if (!options?.silent) setIsLoadingMessages(true)
       try {
         const result = await whatsAppStudioService.listMessages(activeTeamId, conversationId, {
           limit: 60,
@@ -118,10 +154,15 @@ export function useWhatsAppStudioHook() {
         setConversations((prev) =>
           prev.map((item) => (item.id === conversationId ? { ...item, unreadCount: 0 } : item)),
         )
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("whatsapp-studio:unread-changed"))
+        }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Erro ao carregar mensagens")
+        if (!options?.silent) {
+          toast.error(error instanceof Error ? error.message : "Erro ao carregar mensagens")
+        }
       } finally {
-        setIsLoadingMessages(false)
+        if (!options?.silent) setIsLoadingMessages(false)
       }
     },
     [activeTeamId],
@@ -153,12 +194,70 @@ export function useWhatsAppStudioHook() {
   }, [selectedConversationId, loadMessages])
 
   useEffect(() => {
+    const currentStatus = connectionState?.connection?.status ?? null
+    const previousStatus = prevConnectionStatusRef.current
+    prevConnectionStatusRef.current = currentStatus
+    if (previousStatus === "connecting" && currentStatus === "connected") {
+      toast.success("WhatsApp conectado com sucesso!")
+    }
+  }, [connectionState?.connection?.status])
+
+  useEffect(() => {
     if (connectionState?.connection?.status !== "connecting") return
     const interval = setInterval(() => {
       void loadConnectionState()
     }, 4000)
     return () => clearInterval(interval)
   }, [connectionState?.connection?.status, loadConnectionState])
+
+  useEffect(() => {
+    if (!activeTeamId || !connectionState?.hasAddonAccess) return
+    if (connectionState.connection?.status !== "connected") return
+    const interval = setInterval(() => {
+      void loadConversations(undefined, { silent: true })
+    }, 30000)
+    return () => clearInterval(interval)
+  }, [
+    activeTeamId,
+    connectionState?.hasAddonAccess,
+    connectionState?.connection?.status,
+    loadConversations,
+  ])
+
+  useEffect(() => {
+    if (!activeTeamId || !selectedConversationId) return
+    if (connectionState?.connection?.status !== "connected") return
+    const interval = setInterval(() => {
+      void loadMessages(selectedConversationId, { silent: true })
+    }, 30000)
+    return () => clearInterval(interval)
+  }, [activeTeamId, selectedConversationId, connectionState?.connection?.status, loadMessages])
+
+  const handleRealtimeEvent = useCallback(
+    (event: WhatsAppStudioRealtimeEvent) => {
+      if (event.type === "connection") {
+        void loadConnectionState()
+        return
+      }
+      if (event.type === "message") {
+        void loadConversations(undefined, { silent: true })
+        if (selectedConversationId && event.conversationId === selectedConversationId) {
+          void loadMessages(selectedConversationId, { silent: true })
+        }
+        return
+      }
+      if (event.type === "message_status" && selectedConversationId) {
+        void loadMessages(selectedConversationId, { silent: true })
+      }
+    },
+    [loadConnectionState, loadConversations, loadMessages, selectedConversationId],
+  )
+
+  useWhatsAppStudioRealtime({
+    enabled: Boolean(activeTeamId && connectionState?.hasAddonAccess),
+    teamId: activeTeamId ?? null,
+    onEvent: handleRealtimeEvent,
+  })
 
   useEffect(() => {
     if (deepLinkHandledRef.current || !activeTeamId || !connectionState?.hasAddonAccess) return
@@ -311,6 +410,26 @@ export function useWhatsAppStudioHook() {
     [activeTeamId, selectedConversationId],
   )
 
+  const handleUploadMedia = useCallback(
+    async (file: File) => {
+      if (!activeTeamId || !selectedConversationId) return null
+      setIsUploadingMedia(true)
+      try {
+        return await whatsAppStudioService.uploadConversationMedia(
+          activeTeamId,
+          selectedConversationId,
+          file,
+        )
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao enviar arquivo")
+        return null
+      } finally {
+        setIsUploadingMedia(false)
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
   const handleLinkLead = useCallback(
     async (leadId: string | null) => {
       if (!activeTeamId || !selectedConversationId) return
@@ -382,6 +501,7 @@ export function useWhatsAppStudioHook() {
     isMutatingConnection,
     pendingConnectionAction,
     isSendingMessage,
+    isUploadingMedia,
     isStartingCheckout,
     isNewConversationOpen,
     setIsNewConversationOpen,
@@ -397,6 +517,7 @@ export function useWhatsAppStudioHook() {
     handleToggleEnabled,
     handleStartConversation,
     handleSendMessage,
+    handleUploadMedia,
     handleLinkLead,
     handleAssignConversation,
     searchLeads,

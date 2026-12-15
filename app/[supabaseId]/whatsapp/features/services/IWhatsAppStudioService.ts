@@ -21,6 +21,14 @@ export interface SendMessagePayload {
   mimeType?: string | null
 }
 
+export interface UploadedWhatsAppMedia {
+  mediaUrl: string
+  type: Exclude<WhatsAppMessageType, "text">
+  fileName: string
+  mimeType: string
+  size: number
+}
+
 export interface AssignConversationPayload {
   sdrProfileId?: string | null
   closerProfileId?: string | null
@@ -50,6 +58,11 @@ export interface IWhatsAppStudioService {
     conversationId: string,
     payload: SendMessagePayload,
   ): Promise<WhatsAppMessage>
+  uploadConversationMedia(
+    teamId: string,
+    conversationId: string,
+    file: File,
+  ): Promise<UploadedWhatsAppMedia>
   linkLead(
     teamId: string,
     conversationId: string,

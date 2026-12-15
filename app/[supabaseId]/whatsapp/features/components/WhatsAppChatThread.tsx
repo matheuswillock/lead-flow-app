@@ -1,14 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
   ArrowLeft,
   ExternalLink,
   FileText,
   Link2,
+  Loader2,
   MessageCircle,
   Plus,
+  Upload,
   UserPlus,
   Users,
 } from "lucide-react"
@@ -28,15 +30,16 @@ import AIMessage from "@/components/smoothui/ai-message"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
-import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { cn } from "@/lib/utils"
 import type {
   WhatsAppConversation,
   WhatsAppMessage,
-  WhatsAppMessageType,
 } from "../context/WhatsAppStudioTypes"
-import type { SendMessagePayload } from "../services/IWhatsAppStudioService"
+import type {
+  SendMessagePayload,
+  UploadedWhatsAppMedia,
+} from "../services/IWhatsAppStudioService"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"
 
 interface WhatsAppChatThreadProps {
@@ -45,12 +48,14 @@ interface WhatsAppChatThreadProps {
   messages: WhatsAppMessage[]
   isLoadingMessages: boolean
   isSending: boolean
+  isUploadingMedia: boolean
   isConnectedAndEnabled: boolean
   onBackMobile: () => void
   onOpenLinkLead: () => void
   onOpenAssign: () => void
   onStartNewConversation: () => void
   onSendMessage: (payload: SendMessagePayload) => Promise<WhatsAppMessage | null>
+  onUploadMedia: (file: File) => Promise<UploadedWhatsAppMedia | null>
 }
 
 function formatMessageTime(iso: string): string {
@@ -74,18 +79,26 @@ export function WhatsAppChatThread({
   messages,
   isLoadingMessages,
   isSending,
+  isUploadingMedia,
   isConnectedAndEnabled,
   onBackMobile,
   onOpenLinkLead,
   onOpenAssign,
   onStartNewConversation,
   onSendMessage,
+  onUploadMedia,
 }: WhatsAppChatThreadProps) {
   const [draft, setDraft] = useState("")
-  const [showMediaPanel, setShowMediaPanel] = useState(false)
-  const [mediaType, setMediaType] = useState<Exclude<WhatsAppMessageType, "text">>("image")
-  const [mediaUrl, setMediaUrl] = useState("")
-  const [mediaFileName, setMediaFileName] = useState("")
+  const [pendingAttachment, setPendingAttachment] = useState<UploadedWhatsAppMedia | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const dragDepthRef = useRef(0)
+
+  useEffect(() => {
+    setPendingAttachment(null)
+    setIsDraggingFile(false)
+    dragDepthRef.current = 0
+  }, [conversation?.id])
 
   if (!conversation) {
     return (
@@ -120,19 +133,69 @@ export function WhatsAppChatThread({
     .filter(Boolean)
     .join(" • ")
 
+  const handleFileSelection = async (file: File | null | undefined) => {
+    if (!file || !isConnectedAndEnabled || isUploadingMedia) return
+    const uploaded = await onUploadMedia(file)
+    if (uploaded) {
+      setPendingAttachment(uploaded)
+    }
+  }
+
+  const handleFileInputChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    await handleFileSelection(file)
+  }
+
+  const handleDragEnter = (event: DragEvent<HTMLElement>) => {
+    if (!isConnectedAndEnabled) return
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    event.stopPropagation()
+    dragDepthRef.current += 1
+    setIsDraggingFile(true)
+  }
+
+  const handleDragOver = (event: DragEvent<HTMLElement>) => {
+    if (!isConnectedAndEnabled) return
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = "copy"
+  }
+
+  const handleDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    event.stopPropagation()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = async (event: DragEvent<HTMLElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    dragDepthRef.current = 0
+    setIsDraggingFile(false)
+    if (!isConnectedAndEnabled) return
+    const file = event.dataTransfer.files?.[0]
+    await handleFileSelection(file)
+  }
+
   const handleSubmit = async (value: string) => {
-    if (showMediaPanel && mediaUrl.trim()) {
+    if (pendingAttachment) {
       const sent = await onSendMessage({
-        type: mediaType,
-        mediaUrl: mediaUrl.trim(),
+        type: pendingAttachment.type,
+        mediaUrl: pendingAttachment.mediaUrl,
         content: value.trim() || undefined,
-        fileName: mediaFileName.trim() || undefined,
+        fileName: pendingAttachment.fileName,
+        mimeType: pendingAttachment.mimeType,
       })
       if (sent) {
         setDraft("")
-        setMediaUrl("")
-        setMediaFileName("")
-        setShowMediaPanel(false)
+        setPendingAttachment(null)
       }
       return
     }
@@ -143,7 +206,26 @@ export function WhatsAppChatThread({
   }
 
   return (
-    <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
+    <section
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="relative flex h-full min-w-0 flex-1 flex-col bg-background"
+    >
+      {isDraggingFile ? (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background/85 p-6 backdrop-blur-xs">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-card px-8 py-6 text-center shadow-lg">
+            <Upload aria-hidden="true" className="h-8 w-8 text-primary" />
+            <p className="font-heading text-sm font-semibold text-foreground">
+              Solte o arquivo aqui para anexar
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Imagens, vídeos, áudios, PDFs ou documentos de até 16 MB
+            </p>
+          </div>
+        </div>
+      ) : null}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-3 md:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Button
@@ -326,45 +408,42 @@ export function WhatsAppChatThread({
           </p>
         ) : null}
 
-        {showMediaPanel ? (
-          <div className="mb-3 grid gap-2 sm:grid-cols-3">
-            <select
-              aria-label="Tipo de mídia"
-              value={mediaType}
-              onChange={(event) =>
-                setMediaType(event.target.value as Exclude<WhatsAppMessageType, "text">)
-              }
-              className="min-h-11 rounded-md border bg-background px-3 text-sm"
-            >
-              <option value="image">Imagem</option>
-              <option value="audio">Áudio</option>
-              <option value="video">Vídeo</option>
-              <option value="document">Documento</option>
-            </select>
-            <FloatInput
-              label="URL pública da mídia"
-              value={mediaUrl}
-              onChange={setMediaUrl}
-              placeholder="https://..."
-            />
-            <FloatInput
-              label="Nome do arquivo (opcional)"
-              value={mediaFileName}
-              onChange={setMediaFileName}
-              placeholder="proposta.pdf"
-            />
+        {isUploadingMedia ? (
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-primary" />
+            <span>Enviando arquivo para o chat...</span>
           </div>
         ) : null}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+          className="hidden"
+          onChange={handleFileInputChange}
+        />
 
         <AIPromptInput
           aria-label="Digite uma mensagem"
           value={draft}
           onValueChange={setDraft}
           onSubmit={handleSubmit}
-          onAttach={() => setShowMediaPanel((prev) => !prev)}
-          attachLabel={showMediaPanel ? "Ocultar anexo" : "Anexar mídia"}
-          disabled={!isConnectedAndEnabled || isSending}
-          placeholder="Digite uma mensagem simples..."
+          attachments={
+            pendingAttachment
+              ? [
+                  {
+                    id: pendingAttachment.mediaUrl,
+                    name: pendingAttachment.fileName,
+                    size: pendingAttachment.size,
+                  },
+                ]
+              : []
+          }
+          onRemoveAttachment={() => setPendingAttachment(null)}
+          onAttach={() => fileInputRef.current?.click()}
+          attachLabel="Anexar arquivo"
+          disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+          placeholder="Digite uma mensagem ou arraste um arquivo..."
         />
       </div>
     </section>
