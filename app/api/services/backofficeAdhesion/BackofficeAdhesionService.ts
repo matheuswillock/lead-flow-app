@@ -39,6 +39,7 @@ import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
 import { validateAdhesionSubscriptionWrite } from "@/lib/billing/adhesion-guards"
+import { isValidCNPJ, isValidCPF } from "@/lib/masks"
 import { resolveMemberProAccessWindow } from "@/app/api/shared/billing/memberProBillingRules"
 import { hashBillingQuote } from "@/lib/billing/billingCheckoutIntent"
 import { addMonthsInTz, DEFAULT_TZ, formatIntimezone } from "@/lib/dates"
@@ -2157,12 +2158,14 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const name = normalizeText(input.fullName)
     const email = normalizeText(input.email)?.toLowerCase()
     const cellphone = normalizeDigits(input.phone, 11)
-    const taxId = normalizeDigits(input.cpfCnpj, 14)
+    const taxId = (input.cpfCnpj ?? "").replace(/\D/g, "")
 
     if (!name || name.length < 2) throw new Error("Nome completo inválido")
     if (!email || !isValidEmail(email)) throw new Error("E-mail inválido")
     if (!/^\d{10,11}$/.test(cellphone)) throw new Error("Telefone inválido")
-    if (!/^\d{11}$|^\d{14}$/.test(taxId)) throw new Error("CPF/CNPJ inválido")
+    if (!(taxId.length === 11 ? isValidCPF(taxId) : taxId.length === 14 && isValidCNPJ(taxId))) {
+      throw new Error("CPF/CNPJ inválido")
+    }
 
     return { name, email, cellphone, taxId }
   }

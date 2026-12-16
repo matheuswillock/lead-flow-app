@@ -9,6 +9,7 @@ import type {
 } from "./BillingGracePaymentTypes";
 import { BillingGracePaymentService } from "../services/BillingGracePaymentService";
 import { runWithErrorToast } from "@/lib/errors/run-with-error-toast";
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 interface UseBillingGracePaymentHookProps {
   supabaseId: string;
@@ -37,12 +38,18 @@ export function useBillingGracePaymentHook({
     }
   }, [service, supabaseId]);
 
-  const createPayment = useCallback(async (cycle: string, keptUserIds: string[], teamSelection?: BillingGraceTeamSelection) => {
+  const createPayment = useCallback(async (
+    payer: BillingPayer,
+    cycle: string,
+    keptUserIds: string[],
+    teamSelection?: BillingGraceTeamSelection,
+  ) => {
     setIsLoading(true)
     setError(null)
     const result = await runWithErrorToast(() => service.createPayment(
       supabaseId,
       `billing-grace:${supabaseId}:${Date.now()}`,
+      payer,
       cycle,
       keptUserIds,
       teamSelection,
@@ -54,7 +61,12 @@ export function useBillingGracePaymentHook({
   const createCardPayment = useCallback(async (input: BillingGraceCardInput) => {
     setIsLoading(true)
     setError(null)
-    const result = await runWithErrorToast(() => service.createCardPayment(supabaseId, `billing-grace-card:${supabaseId}:${Date.now()}`, input))
+    const result = await runWithErrorToast(() => service.createCardPayment(
+      supabaseId,
+      `billing-grace-card:${supabaseId}:${Date.now()}`,
+      input.payer,
+      input,
+    ))
     if (result.ok) setPayment(result.value)
     setIsLoading(false)
   }, [service, supabaseId])

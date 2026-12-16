@@ -1,9 +1,10 @@
 import type { BillingGracePaymentMethod } from "../context/BillingGracePaymentTypes"
 
-/** Fases da cobrança de carência: plano e itens, depois o pagamento. */
-export const BILLING_GRACE_PHASE_LABELS = ["Plano e itens", "Pagamento"] as const
+/** Fases da cobrança de carência: plano e itens, dados do pagador e pagamento. */
+export const BILLING_GRACE_PHASE_LABELS = ["Plano e itens", "Dados do pagador", "Pagamento"] as const
 export const PLAN_PHASE = 0
-export const PAYMENT_PHASE = 1
+export const PAYER_PHASE = 1
+export const PAYMENT_PHASE = 2
 
 /** A fase de pagamento só abre com um prazo escolhido: sem ele não há total a cobrar. */
 export function canOpenPaymentPhase(hasSelectedCycle: boolean): boolean {

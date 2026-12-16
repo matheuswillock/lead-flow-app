@@ -1,12 +1,14 @@
 import { Output } from "@/lib/output"
 import type { RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuote"
 import type { BillingGraceTermsAcceptance } from "@/app/api/services/BillingGracePayment/IBillingGracePaymentService"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 export interface IBillingGracePaymentUseCase {
   getQuote(supabaseId: string): Promise<Output>
   createPixPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     keptUserIds?: string[]
     keptTeamIds?: string[]
@@ -16,6 +18,7 @@ export interface IBillingGracePaymentUseCase {
   createCardPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     keptUserIds?: string[]
     keptTeamIds?: string[]

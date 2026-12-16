@@ -14,7 +14,7 @@ import {
   type AdhesionPaymentFormValues,
 } from "../utils/adhesionPaymentForm"
 
-type Prefill = { fullName: string; email: string; phone: string }
+type Prefill = { fullName: string; email: string; phone: string; cpfCnpj: string }
 
 function applyMask(field: AdhesionPaymentFieldName, value: string): string {
   switch (field) {

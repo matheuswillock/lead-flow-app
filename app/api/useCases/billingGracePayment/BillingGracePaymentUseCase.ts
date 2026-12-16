@@ -4,6 +4,8 @@ import type { BillingGraceTermsAcceptance, IBillingGracePaymentService } from "@
 import type { IBillingGracePaymentUseCase } from "./IBillingGracePaymentUseCase"
 import { sendRenewalAddedUserInvites } from "./sendRenewalAddedUserInvites"
 import { PROCESSING_ERROR_MESSAGE } from "@/lib/errors/processing-error"
+import { validateBillingPayer } from "@/lib/billing/billing-payer"
+import type { BillingPayer } from "@/lib/billing/billing-payer"
 
 export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
   constructor(private readonly service: IBillingGracePaymentService) {}
@@ -19,6 +21,7 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
   async createPixPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     keptUserIds?: string[]
     keptTeamIds?: string[]
@@ -32,6 +35,8 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
       if (!input.cycle.trim()) {
         return new Output(false, [], ["Escolha o prazo da renovação"], null)
       }
+      const payerErrors = Object.values(validateBillingPayer(input.payer))
+      if (payerErrors.length) return new Output(false, [], payerErrors, null)
       return new Output(true, ["Pagamento PIX iniciado"], [], await this.service.createPixPayment(input))
     } catch (error) {
       return this.failure("createPixPayment", error)
@@ -41,6 +46,7 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
   async createCardPayment(input: BillingGraceTermsAcceptance & {
     supabaseId: string
     idempotencyKey: string
+    payer: BillingPayer
     cycle: string
     keptUserIds?: string[]
     keptTeamIds?: string[]
@@ -56,6 +62,8 @@ export class BillingGracePaymentUseCase implements IBillingGracePaymentUseCase {
       if (!Number.isInteger(input.installments) || input.installments < 1 || input.installments > 12) {
         return new Output(false, [], ["Parcelamento inválido"], null)
       }
+      const payerErrors = Object.values(validateBillingPayer(input.payer))
+      if (payerErrors.length) return new Output(false, [], payerErrors, null)
       const payment = await this.service.createCardPayment(input)
       if (payment.status === "completed") {
         await sendRenewalAddedUserInvites(payment.id)

@@ -229,6 +229,18 @@ describe("BackofficeAdhesionService.createPixCheckout (Abacate)", () => {
     expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
   })
 
+  it("recusa CPF/CNPJ inválido ou maior que o documento antes de qualquer escrita", async () => {
+    const h = makeHarness(buildAdhesion())
+
+    for (const cpfCnpj of ["111.111.111-11", "11.111.111/1111-11", "11.222.333/0001-810"]) {
+      await expect(h.service.createPixCheckout("tok", { ...payerInput, cpfCnpj }, `k-${cpfCnpj}`)).rejects.toThrow(
+        "CPF/CNPJ inválido",
+      )
+    }
+    expect(h.repo.updateCheckoutData).not.toHaveBeenCalled()
+    expect(h.pixPayments.createPixPayment).not.toHaveBeenCalled()
+  })
+
   it("devolve o erro de token em vez de lançar", async () => {
     tokenValidation = { status: "expired", adhesionId: "adhesion-1", adhesionStatus: "pending" }
     const h = makeHarness(buildAdhesion())

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { expect, test, type BrowserContext } from "@playwright/test"
+import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 import { injectE2eAuthCookie } from "../../fixtures/auth"
 import { disconnectPrisma, getPrisma } from "../../support/db"
 import { runResponsiveChecks } from "../../support/responsive"
@@ -7,6 +7,12 @@ import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const UUID_ERROR = "Inconsistent column data"
+const RENEWAL_PAYER = {
+  name: "E2E Renovação Assinatura",
+  email: "renewal@example.com",
+  cellphone: "11999998888",
+  taxId: "52998224725",
+}
 
 // Reproduz o bug de produção: profiles.subscriptionId guarda o id do provedor (texto, não UUID)
 // e a renovação gravava esse valor na coluna uuid billing_grace_payments.subscription_id, que é FK
@@ -76,12 +82,28 @@ test.describe("renovação grava a referência da assinatura", () => {
     )
   }
 
+  async function continueToPix(page: Page) {
+    await page.getByRole("button", { name: "Continuar" }).click()
+    await expect(page.getByLabel("Dados do pagador").getByRole("heading", { name: "Dados do pagador" })).toBeVisible()
+    await page.getByLabel("Nome completo").fill(RENEWAL_PAYER.name)
+    await page.getByLabel("E-mail").fill(RENEWAL_PAYER.email)
+    await page.getByLabel("Telefone").fill(RENEWAL_PAYER.cellphone)
+    await page.getByLabel("CPF ou CNPJ").fill(RENEWAL_PAYER.taxId)
+    await page.getByRole("button", { name: "Continuar" }).click()
+    await expect(page.getByRole("heading", { name: "Pagamento por PIX" })).toBeVisible()
+  }
+
   test("API: a cobrança da renovação nasce ligada à linha de assinatura, sem erro de UUID", async ({ context }) => {
     const { supabaseId, profileId, subscriptionRowId } = await createRenewalMaster()
     await injectE2eAuthCookie(context, { supabaseId })
 
     const response = await context.request.post("/api/v1/billing-grace-payment", {
-      data: { idempotencyKey: randomUUID(), cycle: "monthly", termsAccepted: true },
+      data: {
+        idempotencyKey: randomUUID(),
+        cycle: "monthly",
+        termsAccepted: true,
+        payer: RENEWAL_PAYER,
+      },
     })
     const body = await response.text()
     expect(body, "a renovação não pode falhar com erro de UUID").not.toContain(UUID_ERROR)
@@ -98,8 +120,7 @@ test.describe("renovação grava a referência da assinatura", () => {
 
     await page.goto(`/pagamento/${supabaseId}`)
     await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible()
-    await page.getByRole("button", { name: "Continuar" }).click()
-    await expect(page.getByRole("heading", { name: "Pagamento por PIX" })).toBeVisible()
+    await continueToPix(page)
 
     const responsePromise = page.waitForResponse(
       (res) => res.request().method() === "POST" && res.url().includes("/billing-grace-payment"),
@@ -134,8 +155,7 @@ test.describe("renovação grava a referência da assinatura", () => {
 
     await page.goto(`/pagamento/${supabaseId}`)
     await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible()
-    await page.getByRole("button", { name: "Continuar" }).click()
-    await expect(page.getByRole("heading", { name: "Pagamento por PIX" })).toBeVisible()
+    await continueToPix(page)
     await page.getByRole("button", { name: "Gerar QR Code PIX" }).click()
 
     await expect(page.getByText("Erro ao processar. Tente novamente.")).toBeVisible()

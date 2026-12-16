@@ -291,6 +291,7 @@ export function SelfCheckoutPaymentContainer() {
       fullName: details?.fullName ?? "",
       email: details?.email ?? "",
       phone: maskPhone(details?.phone ?? ""),
+      cpfCnpj: details?.cpfCnpj ?? "",
     },
     formOptions,
   )
@@ -354,7 +355,7 @@ export function SelfCheckoutPaymentContainer() {
       fullName: form.values.fullName,
       email: form.values.email,
       phone: form.values.phone,
-      cpfCnpj: details.cpfCnpj ?? "",
+      cpfCnpj: form.values.cpfCnpj,
     }
     // Cartão: o token do Abacate é gerado agora (vale 60s); sem ele não há cobrança.
     const cardToken = isCard

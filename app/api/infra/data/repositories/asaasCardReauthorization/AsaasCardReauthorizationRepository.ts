@@ -75,7 +75,19 @@ export class AsaasCardReauthorizationRepository implements IAsaasCardReauthoriza
     if (!record) return null
     const profile = await prisma.profile.findUnique({
       where: { id: record.migration.profileId },
-      select: { supabaseId: true, isMaster: true, deletedAt: true, subscription: { select: { subscriptionStatus: true, subscriptionNextDueDate: true } } },
+      select: {
+        supabaseId: true,
+        isMaster: true,
+        deletedAt: true,
+        fullName: true,
+        email: true,
+        cpfCnpj: true,
+        phone: true,
+        postalCode: true,
+        addressNumber: true,
+        complement: true,
+        subscription: { select: { subscriptionStatus: true, subscriptionNextDueDate: true } },
+      },
     })
     if (!profile || profile.supabaseId !== supabaseId || !profile.isMaster || profile.deletedAt) return null
     const isPaymentPaused =
@@ -87,7 +99,23 @@ export class AsaasCardReauthorizationRepository implements IAsaasCardReauthoriza
       "paused_awaiting_card",
     ].includes(record.migration.status) || !record.migration.primaryCustomerId || !record.migration.quoteSnapshot || !isPaymentPaused) return null
     const isBanned = await isAccountMasterBanned(record.migration.profileId)
-    return { ...record, isBanned, migration: { ...record.migration, profile } }
+    return {
+      ...record,
+      isBanned,
+      migration: {
+        ...record.migration,
+        profile,
+        payer: {
+          name: profile.fullName ?? record.migration.clientName,
+          email: profile.email,
+          cpfCnpj: profile.cpfCnpj ?? "",
+          phone: profile.phone ?? "",
+          postalCode: profile.postalCode ?? "",
+          addressNumber: profile.addressNumber ?? "",
+          addressComplement: profile.complement ?? "",
+        },
+      },
+    }
   }
 
   async markUsed(id: string): Promise<void> {

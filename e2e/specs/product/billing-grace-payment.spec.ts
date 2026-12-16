@@ -20,8 +20,14 @@ function envelope(result: unknown) {
   return JSON.stringify({ isValid: true, successMessages: [], errorMessages: [], result })
 }
 
-function quotePayload() {
+function quotePayload(taxId = "12345678909") {
   return {
+    payer: {
+      name: "Master E2E",
+      email: "master@example.com",
+      cellphone: "11999998888",
+      taxId,
+    },
     cycles: [
       {
         cycle: "monthly",
@@ -67,7 +73,7 @@ function paymentPayload(status: GraceState["status"]) {
   }
 }
 
-async function openBillingGrace(context: BrowserContext, page: Page): Promise<GraceState> {
+async function openBillingGrace(context: BrowserContext, page: Page, taxId?: string): Promise<GraceState> {
   await injectE2eAuthCookie(context)
   await context.addInitScript(
     ({ supabaseId, version }: { supabaseId: string; version: string }) => {
@@ -90,7 +96,7 @@ async function openBillingGrace(context: BrowserContext, page: Page): Promise<Gr
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: envelope(isPaymentStatus ? paymentPayload(state.status) : quotePayload()),
+      body: envelope(isPaymentStatus ? paymentPayload(state.status) : quotePayload(taxId)),
     })
   })
 
@@ -98,6 +104,43 @@ async function openBillingGrace(context: BrowserContext, page: Page): Promise<Gr
 }
 
 test.describe("regularização da assinatura", () => {
+  test("permite corrigir os dados do pagador e não avança com CPF/CNPJ inválido", async ({
+    context,
+    page,
+  }) => {
+    const state = await openBillingGrace(context, page, "")
+
+    await page.goto(`/pagamento/${E2E_MASTER_SUPABASE_ID}`)
+    await page.getByRole("button", { name: "Continuar" }).click()
+
+    const cpfCnpj = page.getByLabel("CPF ou CNPJ")
+    await expect(cpfCnpj).toBeVisible()
+    await expect(cpfCnpj).toHaveValue("")
+    await expect(page.getByLabel("Nome completo")).toHaveValue("Master E2E")
+    await expect(page.getByLabel("E-mail")).toHaveValue("master@example.com")
+    await expect(page.getByLabel("Telefone")).toHaveValue("(11) 99999-8888")
+
+    await page.getByRole("button", { name: "Continuar" }).click()
+    const payerPanel = page.getByLabel("Dados do pagador")
+    await expect(payerPanel.getByText("Informe um CPF ou CNPJ válido.")).toBeVisible()
+    await expect(page.getByLabel("CPF ou CNPJ")).toBeVisible()
+    await expect(payerPanel.getByRole("heading", { name: "Dados do pagador" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Gerar QR Code PIX" })).toHaveCount(0)
+    await page.getByLabel("CPF ou CNPJ").fill("123.456.789-09")
+    await page.getByRole("button", { name: "Continuar" }).click()
+    await expect(page.getByRole("heading", { name: "Pagamento por PIX" })).toBeVisible()
+    await page.getByRole("button", { name: "Gerar QR Code PIX" }).click()
+    expect(state.createRequests[0]).toMatchObject({
+      payer: {
+        name: "Master E2E",
+        email: "master@example.com",
+        cellphone: "11999998888",
+        taxId: "12345678909",
+      },
+    })
+    await runResponsiveChecks(page)
+  })
+
   test("prazo e itens antes do pagamento; PIX gerado pelo envio com termos implícitos", async ({ context, page }) => {
     const state = await openBillingGrace(context, page)
 
@@ -106,12 +149,14 @@ test.describe("regularização da assinatura", () => {
     await expect(page.getByRole("heading", { name: "Período do plano" })).toBeVisible()
     await expect(page.getByText("R$ 59,90").first()).toBeAttached()
 
-    // Fase "Plano e itens": não há envio nem aviso de termos; Continuar leva ao pagamento.
+    // Fase "Plano e itens": não há envio nem aviso de termos; Continuar leva aos dados do pagador.
     await expect(page.getByRole("button", { name: "Gerar QR Code PIX" })).toHaveCount(0)
     await expect(page.getByText(TERMS_TEXT)).toHaveCount(0)
     await page.getByRole("button", { name: "Continuar" }).click()
+    await expect(page.getByLabel("Dados do pagador").getByRole("heading", { name: "Dados do pagador" })).toBeVisible()
+    await page.getByRole("button", { name: "Continuar" }).click()
 
-    // Fase "Pagamento": o envio fica na lateral e o aviso de termos ao lado do botão.
+    // Fase "Pagamento": o aviso de termos aparece junto ao envio.
     await expect(page.getByRole("heading", { name: "Pagamento por PIX" })).toBeVisible()
     await expect(page.getByText(TERMS_TEXT)).toBeVisible()
     await expect(page.getByRole("checkbox")).toHaveCount(0)
@@ -131,6 +176,7 @@ test.describe("regularização da assinatura", () => {
     const state = await openBillingGrace(context, page)
 
     await page.goto(`/pagamento/${E2E_MASTER_SUPABASE_ID}`)
+    await page.getByRole("button", { name: "Continuar" }).click()
     await page.getByRole("button", { name: "Continuar" }).click()
     await page.getByRole("button", { name: "Gerar QR Code PIX" }).click()
     await expect(page.getByText(PIX_CODE)).toBeAttached()

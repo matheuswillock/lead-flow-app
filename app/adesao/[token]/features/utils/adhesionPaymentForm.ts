@@ -1,3 +1,5 @@
+import { isValidCNPJ, isValidCPF } from "@/lib/masks"
+
 /**
  * Formulário do pagamento da adesão: representante e, só no PIX legado do Asaas, endereço de
  * cobrança. Os dados do cartão ficam no formulário seguro do Abacate Pay, fora deste estado.
@@ -7,6 +9,7 @@ export type AdhesionPaymentFormValues = {
   email: string
   /** WhatsApp do representante; valor exibido, já com máscara. */
   phone: string
+  cpfCnpj: string
   postalCode: string
   address: string
   addressNumber: string
@@ -26,6 +29,7 @@ export const ADHESION_PAYMENT_FIELD_ORDER: readonly AdhesionPaymentFieldName[] =
   "fullName",
   "email",
   "phone",
+  "cpfCnpj",
   "postalCode",
   "addressNumber",
   "address",
@@ -38,9 +42,11 @@ export function initialAdhesionPaymentValues(prefill: {
   fullName: string
   email: string
   phone: string
+  cpfCnpj: string
 }): AdhesionPaymentFormValues {
   return {
     ...prefill,
+    cpfCnpj: prefill.cpfCnpj,
     postalCode: "",
     address: "",
     addressNumber: "",
@@ -73,6 +79,10 @@ export function validateAdhesionPaymentForm(
     if (!EMAIL_RE.test(values.email.trim())) errors.email = "E-mail inválido."
     const phoneDigits = digitsOf(values.phone)
     if (phoneDigits.length < 10 || phoneDigits.length > 13) errors.phone = "WhatsApp inválido."
+    const taxId = digitsOf(values.cpfCnpj)
+    if (!(taxId.length === 11 ? isValidCPF(taxId) : taxId.length === 14 && isValidCNPJ(taxId))) {
+      errors.cpfCnpj = "Informe um CPF ou CNPJ válido."
+    }
   }
 
   if (options.needsAddress) {

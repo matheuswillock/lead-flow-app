@@ -20,6 +20,16 @@ import { CheckoutSuccess } from "@/components/checkout/CheckoutSuccess";
 import { CheckoutTermsNotice } from "@/components/checkout/CheckoutTermsNotice";
 import { isPixExpired } from "@/components/public-checkout/pixExpiry";
 import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { formatDocumentInput, maskPhone, unmask } from "@/lib/masks"
+import { toast } from "@/components/smoothui/toast"
+import {
+  firstInvalidBillingPayerField,
+  validateBillingPayer,
+  type BillingPayer,
+  type BillingPayerErrors,
+} from "@/lib/billing/billing-payer"
 import { useBillingGracePaymentContext } from "../context/BillingGracePaymentContext";
 import type {
   BillingGraceAddedUserInput,
@@ -48,6 +58,7 @@ import {
 import {
   BILLING_GRACE_PHASE_LABELS,
   PAYMENT_PHASE,
+  PAYER_PHASE,
   PLAN_PHASE,
   canOpenPaymentPhase,
   effectiveInstallments,
@@ -143,6 +154,8 @@ export function BillingGracePaymentContainer() {
   const [removedTeamIds, setRemovedTeamIds] = useState<ReadonlySet<string>>(() => new Set());
   const [addedTeams, setAddedTeams] = useState<AddedRenewalTeamDraft[]>([]);
   const [teamValidationError, setTeamValidationError] = useState<string | null>(null);
+  const [payerOverride, setPayerOverride] = useState<BillingPayer | null>(null)
+  const [payerErrors, setPayerErrors] = useState<BillingPayerErrors>({})
   const addedTeamSeqRef = useRef(0);
   const addedUserSeqRef = useRef(0);
 
@@ -202,6 +215,7 @@ export function BillingGracePaymentContainer() {
     method === "CREDIT_CARD" && installments > 1 && total != null
       ? `em ${installments}x de ${formatBRL(installmentAmounts(total, installments)[0])}`
       : null;
+  const payer = payerOverride ?? quote?.payer ?? { name: "", email: "", taxId: "", cellphone: "" }
 
   // Erro do envio fica na lateral, que no celular está abaixo da dobra: leva o foco até ele.
   useEffect(() => {
@@ -302,10 +316,23 @@ export function BillingGracePaymentContainer() {
     setRequestedMethod("PIX");
   };
   const goNext = () => {
-    if (!validateSelectionsBeforeContinue()) return;
-    if (canOpenPaymentPhase(Boolean(selected))) setPhaseIndex(PAYMENT_PHASE);
+    if (activeIndex === PLAN_PHASE) {
+      if (validateSelectionsBeforeContinue() && canOpenPaymentPhase(Boolean(selected))) {
+        setPhaseIndex(PAYER_PHASE)
+      }
+      return
+    }
+    const errors = validateBillingPayer(payer)
+    setPayerErrors(errors)
+    const invalidField = firstInvalidBillingPayerField(errors)
+    if (invalidField) {
+      toast.error(errors[invalidField] ?? "Confira os dados do pagador.")
+      document.getElementById(`billing-grace-payer-${invalidField}`)?.focus()
+      return
+    }
+    setPhaseIndex(PAYMENT_PHASE)
   };
-  const goBack = () => setPhaseIndex(PLAN_PHASE);
+  const goBack = () => setPhaseIndex(Math.max(PLAN_PHASE, activeIndex - 1));
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -316,17 +343,24 @@ export function BillingGracePaymentContainer() {
     }
     if (payment || !selected || isBusy) return;
     if (!validateSelectionsBeforeContinue()) return;
+    const invalidPayer = validateBillingPayer(payer)
+    const invalidPayerField = firstInvalidBillingPayerField(invalidPayer)
+    if (invalidPayerField) {
+      setPhaseIndex(PAYER_PHASE)
+      toast.error("Confira os dados obrigatórios do pagador antes de pagar.")
+      document.getElementById(`billing-grace-payer-${invalidPayerField}`)?.focus()
+      return
+    }
     if (!(await confirmation.ensureConfirmed())) return;
     const effectiveAddedUsers = selected.unlimitedUsers ? [] : normalizedAddedUsers;
     const teamPayload = { keptTeamIds, addedTeamNames, addedUsers: effectiveAddedUsers };
     if (method === "PIX") {
-      await createPayment(cycle, keptUserIds, teamPayload);
+      await createPayment(payer, cycle, keptUserIds, teamPayload);
       return;
     }
     const checkout = quote?.cardCheckout;
     if (!checkout) return;
     // O token do cartão vale 60 segundos: só é gerado depois das confirmações.
-    const { payer } = checkout;
     const cardToken = await card.tokenizeCard({
       fullName: payer.name,
       email: payer.email,
@@ -336,6 +370,7 @@ export function BillingGracePaymentContainer() {
     if (cardToken) {
       await createCardPayment({
         cycle,
+        payer,
         keptUserIds,
         keptTeamIds,
         addedTeamNames,
@@ -384,6 +419,58 @@ export function BillingGracePaymentContainer() {
       ) : null}
     </div>
   );
+  const payerPhase = (
+    <section aria-labelledby="billing-grace-payer-title" className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="billing-grace-payer-title" className="font-display text-xl leading-snug font-bold tracking-[-0.02em] text-foreground">
+          Dados do pagador
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Esses dados serão usados somente nesta cobrança e não alteram seu cadastro.
+        </p>
+      </div>
+      <FieldGroup className="flex flex-col gap-5">
+        {([
+          ["name", "Nome completo", payer.name],
+          ["email", "E-mail", payer.email],
+          ["cellphone", "Telefone", maskPhone(payer.cellphone)],
+          ["taxId", "CPF ou CNPJ", formatDocumentInput(payer.taxId)],
+        ] as const).map(([field, label, value]) => {
+          const inputType = field === "email" ? "email" : "text"
+          return (
+            <Field key={field} data-invalid={Boolean(payerErrors[field])}>
+              <FieldLabel htmlFor={`billing-grace-payer-${field}`}>{label}</FieldLabel>
+              <Input
+                id={`billing-grace-payer-${field}`}
+                name={field}
+                type={inputType}
+                inputMode={field === "cellphone" ? "tel" : field === "taxId" ? "numeric" : undefined}
+                autoComplete={field === "name" ? "name" : field === "email" ? "email" : field === "cellphone" ? "tel" : undefined}
+                value={value}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(payerErrors[field])}
+                aria-describedby={payerErrors[field] ? `billing-grace-payer-${field}-error` : undefined}
+                className="max-lg:h-11"
+                onChange={(event) => {
+                  const nextValue = field === "cellphone" || field === "taxId"
+                    ? unmask(event.target.value)
+                    : event.target.value
+                  setPayerOverride((current) => ({ ...(current ?? quote.payer), [field]: nextValue }))
+                  setPayerErrors((current) => ({ ...current, [field]: undefined }))
+                }}
+              />
+              {payerErrors[field] ? (
+                <p id={`billing-grace-payer-${field}-error`} className="text-sm text-destructive">
+                  {payerErrors[field]}
+                </p>
+              ) : null}
+            </Field>
+          )
+        })}
+      </FieldGroup>
+    </section>
+  )
 
   // Resultado do pagamento já iniciado (PIX gerado, cartão em análise ou recusado).
   const paymentPhase = (() => {
@@ -404,14 +491,14 @@ export function BillingGracePaymentContainer() {
             encodedImage: instructions.brCodeBase64 ?? "",
             expirationDate: instructions.expiresAt ?? null,
           }}
-          email={email}
+          email={payer.email}
           now={now}
           isExpired={isPixExpired(instructions.expiresAt, now)}
           isValidating={false}
           isRegenerating={isLoading}
           onValidate={() => void refreshPayment()}
           onRegenerate={() =>
-            void createPayment(payment.cycle ?? "", keptUserIds, {
+            void createPayment(payer, payment.cycle ?? "", keptUserIds, {
               keptTeamIds,
               addedTeamNames,
               addedUsers: selected?.unlimitedUsers ? [] : normalizedAddedUsers,
@@ -452,7 +539,7 @@ export function BillingGracePaymentContainer() {
       >
         <div className="flex min-w-0 flex-col gap-6">
           <CheckoutStepper labels={BILLING_GRACE_PHASE_LABELS} currentIndex={activeIndex}>
-            {isPaymentPhase ? paymentPhase : planPhase}
+            {isPaymentPhase ? paymentPhase : activeIndex === PAYER_PHASE ? payerPhase : planPhase}
           </CheckoutStepper>
 
           {payment ? null : (
