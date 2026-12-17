@@ -13,13 +13,11 @@ import { WhatsAppConversationList } from "../components/WhatsAppConversationList
 import { WhatsAppChatThread } from "../components/WhatsAppChatThread"
 import { NewConversationModal } from "../components/NewConversationModal"
 import { LinkLeadModal } from "../components/LinkLeadModal"
-import { AssignConversationModal } from "../components/AssignConversationModal"
 
 export function WhatsAppStudioContainer() {
   const {
     supabaseId,
     currentUser,
-    isPrivilegedRole,
     connectionState,
     conversations,
     selectedConversation,
@@ -47,8 +45,6 @@ export function WhatsAppStudioContainer() {
     setIsNewConversationOpen,
     isLinkLeadOpen,
     setIsLinkLeadOpen,
-    isAssignModalOpen,
-    setIsAssignModalOpen,
     handleStartAddonCheckout,
     handleStartConversation,
     handleSendMessage,
@@ -172,7 +168,7 @@ export function WhatsAppStudioContainer() {
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
-            onOpenAssign={() => setIsAssignModalOpen(true)}
+            onOpenAssign={() => undefined}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
@@ -199,15 +195,6 @@ export function WhatsAppStudioContainer() {
         currentLeadId={selectedConversation?.leadId ?? null}
         searchLeads={searchLeads}
         onSelectLead={handleLinkLead}
-      />
-
-      <AssignConversationModal
-        open={isAssignModalOpen}
-        onOpenChange={setIsAssignModalOpen}
-        conversation={selectedConversation}
-        isPrivilegedRole={isPrivilegedRole}
-        members={members}
-        onAssign={handleAssignConversation}
       />
     </div>
   )

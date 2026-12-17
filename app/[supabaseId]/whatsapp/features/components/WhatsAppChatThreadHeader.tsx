@@ -1,23 +1,42 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, ExternalLink, Link2, Users } from "lucide-react"
+import { ArrowLeft, ExternalLink, Link2, UserPlus } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { cn } from "@/lib/utils"
+import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import type {
   WhatsAppConversation,
+  WhatsAppConversationAssignee,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 import type { AssignConversationPayload } from "../services/IWhatsAppStudioService"
 import type { LeadStatusBadgeMeta } from "./leadStatusBadge"
 import { WhatsAppLeadTagsControl } from "./WhatsAppLeadTagsControl"
-import { WhatsAppOwnerBadges } from "./WhatsAppOwnerBadges"
+import { WhatsAppOwnerCombobox, type WhatsAppOwnerOption } from "./WhatsAppOwnerCombobox"
+import {
+  resolveOwnerOptions,
+  resolveOwnerPatch,
+  resolveOwnerRoleAccess,
+  type WhatsAppOwnerAccess,
+  type WhatsAppOwnerRole,
+} from "./whatsAppOwnerRules"
 import { getInitials } from "./whatsAppMessageRules"
-import { UserPlus } from "lucide-react"
+
+const OWNER_FIELDS: Array<[WhatsAppOwnerRole, string]> = [
+  ["responsible", "Responsável"],
+  ["sdr", "SDR"],
+  ["closer", "Closer"],
+]
+
+function toOwnerOption(assignee: WhatsAppConversationAssignee | null): WhatsAppOwnerOption | null {
+  if (!assignee) return null
+  return { profileId: assignee.id, fullName: assignee.fullName, profileIconUrl: assignee.profileIconUrl }
+}
 
 interface WhatsAppChatThreadHeaderProps {
   supabaseId: string
@@ -26,7 +45,8 @@ interface WhatsAppChatThreadHeaderProps {
   statusMeta: LeadStatusBadgeMeta | null
   onBackMobile: () => void
   onOpenLinkLead: () => void
-  onOpenAssign: () => void
+  /** Legado: o modal de atribuição saiu do cabeçalho. Ainda repassado por WhatsAppChatThread. */
+  onOpenAssign?: () => void
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>
@@ -40,12 +60,27 @@ export function WhatsAppChatThreadHeader({
   statusMeta,
   onBackMobile,
   onOpenLinkLead,
-  onOpenAssign,
   onAssignConversation,
   onLoadTeamTags,
   onAddLeadTag,
   onRemoveLeadTag,
 }: WhatsAppChatThreadHeaderProps) {
+  const { currentUser, members } = useWhatsAppStudioContext()
+
+  const access: WhatsAppOwnerAccess = {
+    isMaster: Boolean(currentUser?.isMaster),
+    role: currentUser?.role ?? "",
+    profileId: currentUser?.id ?? null,
+    functions: members.find((member) => member.profileId === currentUser?.id)?.functions ?? [],
+  }
+  const isUnowned = conversation.sdrProfileId === null && conversation.closerProfileId === null
+  const currentResponsibleId = conversation.responsible?.id ?? null
+  const assignees: Record<WhatsAppOwnerRole, WhatsAppConversationAssignee | null> = {
+    responsible: conversation.responsible,
+    sdr: conversation.sdr,
+    closer: conversation.closer,
+  }
+
   return (
     <header className="flex flex-col gap-2 border-b px-3 py-3 md:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -114,18 +149,28 @@ export function WhatsAppChatThreadHeader({
             </SmoothButton>
           )}
 
-          <Button type="button" variant="outline" size="sm" onClick={onOpenAssign} className="min-h-11 gap-1.5">
-            <Users className="h-3.5 w-3.5" />
-            Atribuir
-          </Button>
         </div>
       </div>
 
-      <WhatsAppOwnerBadges
-        conversation={conversation}
-        onOpenAssign={onOpenAssign}
-        onRemoveOwner={(payload) => void onAssignConversation(payload)}
-      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {OWNER_FIELDS.map(([role, label]) => {
+          const roleAccess = resolveOwnerRoleAccess(role, access, isUnowned)
+          return (
+            <WhatsAppOwnerCombobox
+              key={role}
+              label={label}
+              value={toOwnerOption(assignees[role])}
+              options={resolveOwnerOptions(role, roleAccess, members, access.profileId)}
+              disabled={roleAccess === "none"}
+              onChange={(profileId) =>
+                void onAssignConversation(
+                  resolveOwnerPatch(role, profileId, { responsibleProfileId: currentResponsibleId }),
+                )
+              }
+            />
+          )
+        })}
+      </div>
 
       {conversation.lead ? (
         <WhatsAppLeadTagsControl
