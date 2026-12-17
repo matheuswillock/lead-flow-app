@@ -110,9 +110,12 @@ export function WhatsAppMessageContextMenu({
             <ContextMenuItem
               disabled={action.disabled}
               onSelect={() => dispatch(action.key)}
-              className={cn("items-start", action.destructive && "text-destructive focus:text-destructive")}
+              className={cn(
+                "items-start gap-2 [&_svg]:size-4 [&_svg]:shrink-0",
+                action.destructive && "text-destructive focus:text-destructive",
+              )}
             >
-              <action.icon aria-hidden="true" />
+              <action.icon aria-hidden="true" className="mt-0.5" />
               <span className="flex flex-col">
                 {action.label}
                 {action.hint ? (
@@ -157,9 +160,12 @@ export function WhatsAppMessageMoreMenu({ message, canEdit, handlers }: WhatsApp
             <DropdownMenuItem
               disabled={action.disabled}
               onSelect={() => dispatch(action.key)}
-              className={cn("items-start", action.destructive && "text-destructive focus:text-destructive")}
+              className={cn(
+                "items-start gap-2 [&_svg]:size-4 [&_svg]:shrink-0",
+                action.destructive && "text-destructive focus:text-destructive",
+              )}
             >
-              <action.icon aria-hidden="true" />
+              <action.icon aria-hidden="true" className="mt-0.5" />
               <span className="flex flex-col">
                 {action.label}
                 {action.hint ? (
