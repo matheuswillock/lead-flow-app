@@ -207,13 +207,19 @@ export function WhatsAppMessageItem({
       ) : null}
 
       <MessageContent className={cn(isOutbound && "items-end")}>
-        {senderLabel || message.timestamp ? (
+        {senderLabel || message.timestamp || tick ? (
           <MessageHeader className="gap-1.5 text-xs text-muted-foreground">
             {senderLabel ? <span className="truncate font-medium text-foreground">{senderLabel}</span> : null}
             {senderLabel ? <Dot /> : null}
             <time dateTime={message.timestamp} className="tabular-nums">
               {formatMessageTime(message.timestamp)}
             </time>
+            {tick ? (
+              <>
+                <Dot />
+                {tick}
+              </>
+            ) : null}
           </MessageHeader>
         ) : null}
 
@@ -231,7 +237,6 @@ export function WhatsAppMessageItem({
               <Dot />
             </>
           ) : null}
-          {tick}
           <WhatsAppMessageMoreMenu message={message} canEdit={canEdit} handlers={handlers} />
         </MessageFooter>
       </MessageContent>

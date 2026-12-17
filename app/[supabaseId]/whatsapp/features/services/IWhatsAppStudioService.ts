@@ -90,7 +90,6 @@ export interface IWhatsAppStudioService {
   ): Promise<WhatsAppConversation>
   markAsRead(teamId: string, conversationId: string): Promise<void>
   searchTeamLeads(supabaseId: string, teamId: string, search?: string): Promise<WhatsAppTeamLeadOption[]>
-  listTeamOperators(supabaseId: string, teamId: string): Promise<WhatsAppTeamOperatorOption[]>
   // --- chat-thread ---
   editMessage(
     teamId: string,
@@ -118,4 +117,11 @@ export interface IWhatsAppStudioService {
   ): Promise<LeadTagOption>
   deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void>
   listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]>
+  // --- create-lead ---
+  createLeadAndLink(
+    supabaseId: string,
+    teamId: string,
+    conversationId: string,
+    payload: { name: string; phone?: string | null },
+  ): Promise<WhatsAppConversation>
 }
