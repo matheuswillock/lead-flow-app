@@ -71,6 +71,10 @@ export interface FilterActionsContextValue<V = unknown, O = unknown> {
    *  has no route to the query at all. */
   convertToAdvanced: (() => void) | undefined
 
+  /** Offers "Remove" in the chip kebab. Off when the chrome's own control
+   *  already clears every filter, so the kebab is not a second clear. */
+  allowRemoveRule: boolean
+
   /** Path shortening, published so BOTH chromes render the same path. */
   pathCollapse: FilterPathCollapse
   maxPathSegments: number
