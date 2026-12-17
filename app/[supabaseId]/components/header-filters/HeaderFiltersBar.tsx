@@ -48,7 +48,7 @@ export function HeaderFiltersBar<V = unknown, O = unknown>({
   trailingSlot,
   hasActiveFilters = false,
   onClearAll,
-  clearLabel = "Limpar",
+  clearLabel = "Limpar filtros",
   actions,
   className,
 }: HeaderFiltersBarProps<V, O>) {
@@ -97,6 +97,7 @@ export function HeaderFiltersBar<V = unknown, O = unknown>({
             variant="basic"
             size="sm"
             showClear={false}
+            allowRemoveRule={!onClearAll}
             labels={HEADER_FILTER_LABELS}
             operatorLabels={HEADER_FILTER_OPERATOR_LABELS}
             editors={{ ...HEADER_FILTER_EDITORS, ...filters.editors }}

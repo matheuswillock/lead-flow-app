@@ -856,15 +856,17 @@ export function FilterRuleMenuItems({
           </span>
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuItem
-        variant="destructive"
-        disabled={locked}
-        onClick={() => actions.removeNode(ruleId)}
-      >
-        {/* No colour: the destructive variant already paints the row's svgs. */}
-        <Trash2Icon aria-hidden="true" />
-        <span className={FILTER_MENU_LABEL_CLASS}>{actions.labels.remove}</span>
-      </DropdownMenuItem>
+      {actions.allowRemoveRule ? (
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={locked}
+          onClick={() => actions.removeNode(ruleId)}
+        >
+          {/* No colour: the destructive variant already paints the row's svgs. */}
+          <Trash2Icon aria-hidden="true" />
+          <span className={FILTER_MENU_LABEL_CLASS}>{actions.labels.remove}</span>
+        </DropdownMenuItem>
+      ) : null}
     </>
   )
 }
@@ -900,6 +902,14 @@ function FilterChipImpl<V, O>({ rule, index }: FilterChipProps<V>) {
   const field = getFilterField(actions.index, rule.path)
   const operators = field ? actions.resolveOperators(field) : []
   const operator = getFilterOperator(operators, rule.operator)
+  // Mirrors the rows FilterRuleMenuItems draws, so a kebab with none is disabled.
+  const fieldFlags = (field?.data ?? {}) as { allowDuplicate?: boolean; allowNegate?: boolean }
+  const menuHasRows =
+    actions.allowRemoveRule ||
+    (Boolean(actions.convertToAdvanced) && actions.variant !== "advanced") ||
+    fieldFlags.allowDuplicate !== false ||
+    fieldFlags.allowNegate === true ||
+    Boolean(operator?.inverse && getFilterOperator(operators, operator.inverse))
 
   const {
     pathText,
@@ -1074,7 +1084,7 @@ function FilterChipImpl<V, O>({ rule, index }: FilterChipProps<V>) {
       >
         <DropdownMenuTrigger
           asChild
-          disabled={actions.disabled}
+          disabled={actions.disabled || !menuHasRows}
           {...filterReadOnlyProps(actions)}
         >
           <Button
