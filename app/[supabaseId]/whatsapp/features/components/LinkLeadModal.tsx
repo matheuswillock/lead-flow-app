@@ -1,21 +1,31 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Combobox as ComboboxPrimitive } from "@base-ui/react"
+import { ChevronsUpDownIcon, Loader2Icon, PlusIcon } from "lucide-react"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import FloatInput from "@/components/smoothui/float-input"
-import ScrollArea from "@/components/smoothui/scroll-area"
-import SmoothButton from "@/components/smoothui/smooth-button"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import { cn } from "@/lib/utils"
 import type { WhatsAppTeamLeadOption } from "../context/WhatsAppStudioTypes"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"
+
+const SEARCH_DEBOUNCE_MS = 250
 
 interface LinkLeadModalProps {
   open: boolean
@@ -23,6 +33,7 @@ interface LinkLeadModalProps {
   currentLeadId: string | null
   searchLeads: (query?: string) => Promise<WhatsAppTeamLeadOption[]>
   onSelectLead: (leadId: string | null) => Promise<void>
+  onCreateNewLead?: () => void
 }
 
 export function LinkLeadModal({
@@ -31,20 +42,42 @@ export function LinkLeadModal({
   currentLeadId,
   searchLeads,
   onSelectLead,
+  onCreateNewLead,
 }: LinkLeadModalProps) {
   const [search, setSearch] = useState("")
   const [leads, setLeads] = useState<WhatsAppTeamLeadOption[]>([])
+  const [selectedLead, setSelectedLead] = useState<WhatsAppTeamLeadOption | null>(null)
+  const [isSearching, setIsSearching] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    let cancelled = false
     const timer = setTimeout(() => {
-      void searchLeads(search).then(setLeads)
-    }, 200)
-    return () => clearTimeout(timer)
+      setIsSearching(true)
+      void searchLeads(search)
+        .then((result) => {
+          if (!cancelled) setLeads(result)
+        })
+        .finally(() => {
+          if (!cancelled) setIsSearching(false)
+        })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [open, search, searchLeads])
 
-  const handlePick = async (leadId: string | null) => {
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setSearch("")
+      setSelectedLead(null)
+    }
+    onOpenChange(nextOpen)
+  }
+
+  const handleLink = async (leadId: string | null) => {
     setIsSaving(true)
     try {
       await onSelectLead(leadId)
@@ -54,7 +87,7 @@ export function LinkLeadModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Atrelar lead à conversa</DialogTitle>
@@ -63,71 +96,119 @@ export function LinkLeadModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <FloatInput label="Buscar lead do time" value={search} onChange={setSearch} />
-
-          <ScrollArea className="h-64 rounded-xl border p-2">
-            {leads.length === 0 ? (
-              <p className="py-10 text-center text-xs text-muted-foreground">
-                Nenhum lead encontrado.
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {leads.map((lead) => {
-                  const statusMeta = getLeadStatusBadgeMeta(lead.status)
-                  const isCurrent = lead.id === currentLeadId
-                  return (
-                    <div
-                      key={lead.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg border px-3 py-2",
-                        isCurrent && "border-primary bg-primary/5",
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{lead.name}</p>
-                        <div className="mt-1 flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">
-                            {lead.phone || "Sem telefone"}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className={cn("h-5 text-[11px]", statusMeta.className)}
-                          >
-                            {statusMeta.label}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <SmoothButton
-                        type="button"
-                        disabled={isSaving || isCurrent}
-                        onClick={() => void handlePick(lead.id)}
-                        className="min-h-11 shrink-0"
-                      >
-                        {isCurrent ? "Atual" : "Atrelar"}
-                      </SmoothButton>
-                    </div>
-                  )
-                })}
-              </div>
+        <Combobox
+          value={selectedLead}
+          onValueChange={setSelectedLead}
+          items={leads}
+          filter={null}
+          inputValue={search}
+          onInputValueChange={(value, details) => {
+            // Selecting an item fills the input with its name; that must not trigger a new search.
+            if (details.reason === "item-press") return
+            setSearch(value)
+          }}
+          itemToStringLabel={(lead) => lead.name}
+          isItemEqualToValue={(a, b) => a.id === b.id}
+        >
+          <ComboboxInput
+            aria-label="Buscar lead do time"
+            placeholder="Buscar lead do time"
+            showTrigger={false}
+            showClear={true}
+            className="w-full"
+          >
+            {!selectedLead && (
+              <ComboboxPrimitive.Trigger data-slot="combobox-trigger">
+                <ChevronsUpDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+              </ComboboxPrimitive.Trigger>
             )}
-          </ScrollArea>
+          </ComboboxInput>
+          <ComboboxContent>
+            {isSearching ? (
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">Buscando leads...</p>
+            ) : null}
+            <ComboboxEmpty>Nenhum lead encontrado.</ComboboxEmpty>
+            <ComboboxList>
+              {(lead: WhatsAppTeamLeadOption) => {
+                const statusMeta = getLeadStatusBadgeMeta(lead.status)
+                return (
+                  <ComboboxItem key={lead.id} value={lead} className="items-start">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 truncate text-sm font-medium">
+                        {lead.name}
+                        {lead.id === currentLeadId ? (
+                          <Badge variant="secondary" className="h-5 text-[11px]">
+                            Atual
+                          </Badge>
+                        ) : null}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {lead.phone || "Sem telefone"}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn("h-5 text-[11px]", statusMeta.className)}
+                        >
+                          {statusMeta.label}
+                        </Badge>
+                      </div>
+                    </div>
+                  </ComboboxItem>
+                )
+              }}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
 
-          {currentLeadId ? (
-            <div className="flex justify-end">
+        <DialogFooter className="sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {onCreateNewLead ? (
               <Button
                 type="button"
                 variant="outline"
                 disabled={isSaving}
-                onClick={() => void handlePick(null)}
+                onClick={onCreateNewLead}
                 className="min-h-11"
               >
-                Remover vínculo do lead
+                <PlusIcon />
+                Criar novo lead
               </Button>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+            {currentLeadId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isSaving}
+                onClick={() => void handleLink(null)}
+                className="min-h-11"
+              >
+                Remover vínculo
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              className="min-h-11"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={!selectedLead || isSaving}
+              onClick={() => {
+                if (selectedLead) void handleLink(selectedLead.id)
+              }}
+              className="min-h-11"
+            >
+              {isSaving ? <Loader2Icon className="animate-spin" /> : null}
+              {isSaving ? "Atrelando..." : "Atrelar"}
+            </Button>
+          </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
