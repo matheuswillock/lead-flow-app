@@ -1,5 +1,4 @@
 import { Output } from "@/lib/output"
-import { isWhatsAppConversationUnowned } from "@/lib/whatsapp-studio/access"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -78,13 +77,27 @@ export class LinkConversationLeadUseCase {
       }
     }
 
-    const inheritOwner = isWhatsAppConversationUnowned(conversation)
+    // Depois de atrelar, chat e lead ficam com os mesmos donos: o lead com dono
+    // passa para a conversa; sem dono no lead, o lead recebe os da conversa.
+    const leadHasOwner = Boolean(lead.assignedTo || lead.closerId)
+    const conversationHasOwner = Boolean(conversation.sdrProfileId || conversation.closerProfileId)
+    const ownersFromLead = leadHasOwner
+      ? { sdrProfileId: lead.assignedTo, closerProfileId: lead.closerId }
+      : {}
+    const leadOwners =
+      !leadHasOwner && conversationHasOwner
+        ? {
+            leadId: lead.id,
+            assignedTo: conversation.sdrProfileId,
+            closerId: conversation.closerProfileId,
+          }
+        : undefined
+
     const updated = await this.repository.updateConversationLeadLink({
       conversationId: conversation.id,
       leadId: lead.id,
-      ...(inheritOwner
-        ? { sdrProfileId: lead.assignedTo, closerProfileId: lead.closerId }
-        : {}),
+      ...ownersFromLead,
+      ...(leadOwners ? { leadOwners } : {}),
       ...(avatarUrl ? { contactAvatarUrl: avatarUrl } : {}),
     })
 

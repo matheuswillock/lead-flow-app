@@ -5,7 +5,10 @@ import {
   resolveOperatorSelfAssignTarget,
 } from "@/lib/whatsapp-studio/access"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
-import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type {
+  IWhatsAppStudioRepository,
+  LeadOwnersPatch,
+} from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
@@ -28,6 +31,23 @@ export interface AssignConversationInput {
 
 function defaultFeatureAccessService(): IFeatureAccessService {
   return new FeatureAccessService(new FeatureAccessRepository())
+}
+
+/**
+ * SDR da conversa é o Responsável do lead (`assignedTo`) e CLOSER é `closerId`.
+ * O Responsável da conversa não entra aqui. Sem lead vinculado, não há o que gravar.
+ */
+function leadOwnersFromAssignment(
+  leadId: string | null,
+  target: { sdrProfileId?: string | null; closerProfileId?: string | null },
+): LeadOwnersPatch | undefined {
+  if (!leadId) return undefined
+  const patch: LeadOwnersPatch = {
+    leadId,
+    ...(target.sdrProfileId !== undefined ? { assignedTo: target.sdrProfileId } : {}),
+    ...(target.closerProfileId !== undefined ? { closerId: target.closerProfileId } : {}),
+  }
+  return patch.assignedTo === undefined && patch.closerId === undefined ? undefined : patch
 }
 
 export class AssignConversationUseCase {
@@ -122,6 +142,7 @@ export class AssignConversationUseCase {
       sdrProfileId: targetAssignment.sdrProfileId,
       closerProfileId: targetAssignment.closerProfileId,
       responsibleProfileId: input.responsibleProfileId,
+      leadOwners: leadOwnersFromAssignment(conversation.leadId, targetAssignment),
     })
 
     return {
