@@ -220,6 +220,12 @@ export interface FiltersProps<V = unknown, O = unknown> {
   onConvertToAdvanced?: () => void
 
   /**
+   * Offers "Remove" in every chip's kebab. Pass `false` when the surrounding
+   * bar already has a clear-all control, so the kebab is not a second one.
+   */
+  allowRemoveRule?: boolean
+
+  /**
    * Classes for the dropdown MENUS and the field PICKER panel, one prop each
    * rather than one per mount point. Merged after the default, so `w-*` wins.
    */
@@ -272,6 +278,7 @@ export function Filters<V = unknown, O = unknown>({
   readOnly = false,
   onBeforeQueryChange,
   onConvertToAdvanced,
+  allowRemoveRule = true,
   menuClassName,
   fieldPickerClassName,
   pathCollapse = "none",
@@ -864,6 +871,7 @@ export function Filters<V = unknown, O = unknown>({
       menuClassName,
       fieldPickerClassName,
       convertToAdvanced: onConvertToAdvanced,
+      allowRemoveRule,
       pathCollapse,
       maxPathSegments,
       resolveOperators,
@@ -910,6 +918,7 @@ export function Filters<V = unknown, O = unknown>({
       menuClassName,
       fieldPickerClassName,
       onConvertToAdvanced,
+      allowRemoveRule,
       pathCollapse,
       maxPathSegments,
       resolveOperators,
