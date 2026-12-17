@@ -436,6 +436,32 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       functions: member.functions ?? [],
     }))
   }
+
+  // --- create-lead ---
+  async createLeadAndLink(
+    supabaseId: string,
+    teamId: string,
+    conversationId: string,
+    payload: { name: string; phone?: string | null },
+  ): Promise<WhatsAppConversation> {
+    const phone = payload.phone?.trim()
+    const response = await fetch(`${API_CLIENT_BASE}/leads`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      body: JSON.stringify({ name: payload.name.trim(), phone: phone || undefined }),
+    })
+    const lead = await parseOutput<{ id: string }>(response, "Erro ao criar lead")
+    try {
+      return await this.linkLead(teamId, conversationId, lead.id)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Erro ao vincular lead"
+      throw new Error(`Lead criado (id ${lead.id}), mas não foi atrelado à conversa: ${reason}`)
+    }
+  }
 }
 
 export const whatsAppStudioService = new WhatsAppStudioService()

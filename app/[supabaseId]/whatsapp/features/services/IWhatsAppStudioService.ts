@@ -118,4 +118,11 @@ export interface IWhatsAppStudioService {
   ): Promise<LeadTagOption>
   deleteTeamTag(supabaseId: string, teamId: string, tagId: string): Promise<void>
   listTeamMemberOptions(supabaseId: string, teamId: string): Promise<TeamMemberOption[]>
+  // --- create-lead ---
+  createLeadAndLink(
+    supabaseId: string,
+    teamId: string,
+    conversationId: string,
+    payload: { name: string; phone?: string | null },
+  ): Promise<WhatsAppConversation>
 }

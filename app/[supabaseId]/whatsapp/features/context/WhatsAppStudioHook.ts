@@ -611,6 +611,30 @@ export function useWhatsAppStudioHook() {
     enabled: Boolean(activeTeamId && connectionState?.hasAddonAccess),
   })
 
+  // --- create-lead ---
+  const handleCreateLeadAndLink = useCallback(
+    async (payload: { name: string; phone?: string | null }) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      try {
+        const updated = await whatsAppStudioService.createLeadAndLink(
+          supabaseId,
+          activeTeamId,
+          selectedConversationId,
+          payload,
+        )
+        setConversations((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item)),
+        )
+        toast.success("Lead criado e atrelado à conversa")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao criar lead")
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId, supabaseId],
+  )
+
   return {
     ...conversationListCatalog,
     conversationFilters,
@@ -654,6 +678,7 @@ export function useWhatsAppStudioHook() {
     handleSendMessage,
     handleUploadMedia,
     handleLinkLead,
+    handleCreateLeadAndLink,
     handleAssignConversation,
     searchLeads,
     handleEditMessage,
