@@ -89,6 +89,18 @@ export class AssignConversationUseCase {
             closerProfileId: input.closerProfileId,
           }
 
+    if (!isPrivileged && !targetAssignment.sdrProfileId && !targetAssignment.closerProfileId) {
+      return {
+        output: new Output(
+          false,
+          [],
+          ["Para assumir a conversa você precisa ter a função SDR ou Closer"],
+          null,
+        ),
+        status: 403,
+      }
+    }
+
     if (!canAssignWhatsAppConversation(input.access, conversation, targetAssignment)) {
       return {
         output: new Output(
@@ -101,9 +113,9 @@ export class AssignConversationUseCase {
       }
     }
 
-    if (isPrivileged) {
-      // Qualquer papel do time pode ser responsável, desde que tenha a função do campo:
-      // SDR para `sdrProfileId` e CLOSER para `closerProfileId`.
+    {
+      // Vale para todos, inclusive o operador que assume: SDR exige a função SDR e CLOSER a função
+      // CLOSER (SDR também vira o Responsável do lead). O Responsável da conversa só exige ser do time.
       const targets = [
         { profileId: targetAssignment.sdrProfileId, requiredFunction: "SDR" },
         { profileId: targetAssignment.closerProfileId, requiredFunction: "CLOSER" },

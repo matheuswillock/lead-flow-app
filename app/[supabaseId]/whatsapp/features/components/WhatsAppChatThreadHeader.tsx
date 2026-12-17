@@ -45,8 +45,6 @@ interface WhatsAppChatThreadHeaderProps {
   statusMeta: LeadStatusBadgeMeta | null
   onBackMobile: () => void
   onOpenLinkLead: () => void
-  /** Legado: o modal de atribuição saiu do cabeçalho. Ainda repassado por WhatsAppChatThread. */
-  onOpenAssign?: () => void
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>

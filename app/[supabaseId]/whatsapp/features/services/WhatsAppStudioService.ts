@@ -258,40 +258,6 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     return result?.leads ?? []
   }
 
-  async listTeamOperators(
-    supabaseId: string,
-    teamId: string,
-  ): Promise<WhatsAppTeamOperatorOption[]> {
-    const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/members`, {
-      headers: {
-        "x-supabase-user-id": supabaseId,
-      },
-      cache: "no-store",
-    })
-    const data = (await response.json().catch(() => null)) as
-      | ApiOutput<{
-          members?: Array<{
-            profileId: string
-            role: string
-            functions?: string[]
-            name?: string | null
-            email?: string | null
-            profileIconUrl?: string | null
-            profile?: { fullName?: string | null; email?: string; profileIconUrl?: string | null }
-          }>
-        }>
-      | null
-    if (!response.ok || !data?.isValid) return []
-    const members = data.result?.members ?? []
-    // Todos os membros do time entram; o modal filtra por função (SDR/CLOSER) em cada campo.
-    return members.map((member) => ({
-      profileId: member.profileId,
-      fullName: member.name ?? member.profile?.fullName ?? null,
-      email: member.email ?? member.profile?.email ?? "",
-      profileIconUrl: member.profileIconUrl ?? member.profile?.profileIconUrl ?? null,
-      functions: member.functions ?? [],
-    }))
-  }
   // --- chat-thread ---
   async editMessage(
     teamId: string,
