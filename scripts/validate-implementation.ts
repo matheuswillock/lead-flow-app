@@ -41,6 +41,7 @@ const FAST_STEPS: Step[] = [
   { name: "governance:check-e2e-pages", cmd: "bun", args: ["run", "governance:check-e2e-pages"] },
   { name: "governance:check-responsive", cmd: "bun", args: ["run", "governance:check-responsive"] },
   { name: "governance:check-ui", cmd: "bun", args: ["run", "governance:check-ui"] },
+  { name: "governance:check-reui-migration", cmd: "bun", args: ["run", "governance:check-reui-migration"] },
   { name: "governance:check-api-masking", cmd: "bun", args: ["run", "governance:check-api-masking"] },
   { name: "lint:pt-br:strict", cmd: "bun", args: ["run", "lint:pt-br:strict"] },
   // Gera o client antes da fase paralela: no Windows o `test` carrega a DLL do engine

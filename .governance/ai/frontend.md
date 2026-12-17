@@ -6,7 +6,7 @@ Leia este arquivo somente para páginas, componentes, formulários, estilos ou i
 
 - Leia `DESIGN.md` e `PRODUCT.md` antes de UI ou copy.
 - Use `docs/design/ROTEAMENTO-SKILLS-DESIGN.md` para escolher skills; não escolha por semelhança de descrição.
-- Para tela ou componente visual novo ou alterado, siga `.claude/skills/screen-design-gate/SKILL.md`: briefing `impeccable shape` aprovado antes do JSX e validação completa depois da implementação. Depois do briefing aprovado, use `corretor-studio-design` e o workflow shadcn.
+- Para tela ou componente visual novo ou alterado, siga `.claude/skills/screen-design-gate/SKILL.md`: briefing `impeccable shape` aprovado antes do JSX e validação completa depois da implementação. Depois do briefing aprovado, use `corretor-studio-design` e o workflow RE UI.
 - Landing pública exige o gate e a aprovação de copy definidos em `docs/design/METODO-LANDING-PAGE.md`.
 
 ## Arquitetura
@@ -19,10 +19,11 @@ Leia este arquivo somente para páginas, componentes, formulários, estilos ou i
 
 ## Componentes e estilo
 
-- Pesquise, inspecione e instale o componente shadcn com Bun antes de criar markup próprio.
-- O style do shadcn é `radix-vega` (`components.json`). Registries: `@shadcn`, `@reui` e `@smoothui` seguem o style; `@animate-ui` não. Antes de qualquer `shadcn add`, rode `--dry-run`: dependências do shadcn sobrescrevem `components/ui/*` existentes. Nunca use `--yes` nem `--overwrite`; recuse os overwrites e revise o diff de `app/globals.css`.
+- A stack padrão é a RE UI (`docs/design/shadcn-to-reui-migration.md`). Antes de criar markup próprio, busque no MCP da RE UI (`search` → `get_component` → `get_examples`); onde a RE UI não tem componente, use o primitivo shadcn `radix-vega` instalado em `components/reui/`. Smooth UI e animate-ui continuam.
+- Código novo não importa módulo legado de `@/components/ui/*`. Arquivo da `uiShadcnLegacyAllowlist` que for tocado migra para RE UI e sai da lista no mesmo PR (`governance:check-reui-migration`).
+- O style é `radix-vega` e `aliases.ui` aponta para `@/components/reui` (`components.json`). Registries: `@shadcn`, `@reui` e `@smoothui` seguem o style; `@animate-ui` não. Antes de qualquer `shadcn add`, rode `--dry-run`: dependências sobrescrevem arquivos existentes de `components/reui/*`, inclusive os que carregam ajustes do projeto (toque de 44px, `btn-primary-accessible`). Nunca use `--yes` nem `--overwrite`; recuse os overwrites e revise o diff de `app/globals.css`.
 - Formulários usam `FieldGroup` e `Field`; layout usa `gap-*`; dimensões iguais usam `size-*`.
-- Use tokens semânticos, `cn()`, Lucide, `Skeleton`, `Badge`, `Separator` e `sonner`.
+- Use tokens semânticos, `cn()`, Lucide, `Skeleton`, `Badge` (estado com variante `-light`), `Separator` e o toast do Smooth UI.
 - Não use cores raw, override manual `dark:`, z-index em overlays, dialogs nativos ou `animate-pulse` artesanal.
 - Button icons usam `data-icon`; Avatar tem fallback; Dialog/Sheet/Drawer têm Title.
 - Conteúdo de dialog potencialmente longo precisa de altura máxima, corpo rolável e footer fixo.

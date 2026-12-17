@@ -101,7 +101,7 @@ Buttons:
 - `utility-chip`: compact contextual pills for filters/status.
 
 Lead status badge (`components/lead-status-badge.tsx`, class `.lead-status-badge`; tinted-pill style from the owner's CRM mockup, hues from §12):
-- Composed on the shadcn `Badge` (`variant="outline"`). The `.lead-status-badge` rule lives **outside** any `@layer`: the variant injects the `text-foreground` utility, and utilities beat anything in `@layer components` — only unlayered CSS wins over them.
+- Composed on the `Badge` (`variant="outline"`); new code uses the RE UI badge in `components/reui/badge`. The `.lead-status-badge` rule lives **outside** any `@layer`: the variant injects the `text-foreground` utility, and utilities beat anything in `@layer components` — only unlayered CSS wins over them.
 - Pill (`rounded-full`), `px-3 py-1`, `text-xs`, `font-bold`, **no dot** — label only.
 - Background `color-mix(in srgb, var(--stage-color) 16%, transparent)`, border `45%`.
 - Text `color-mix(in oklab, var(--stage-color) var(--stage-foreground-mix), var(--foreground))` — the hue darkens in light (55%) and lightens in dark (60%); the pure hue as text does not reach 4.5:1 on light tints (ceiling ≈3.6:1 for `#5b86d4`).
@@ -191,7 +191,7 @@ Mandatory:
 Engineering checks:
 - No hardcoded hex in JSX/TSX for themable UI.
 - No `window.alert`, `window.confirm`, `window.prompt`.
-- New visual components should reuse shadcn primitives first.
+- New visual components reuse RE UI first (`components/reui`, guide in `docs/design/shadcn-to-reui-migration.md`), then the radix-vega shadcn primitive; legacy `components/ui` shadcn modules are frozen.
 
 Measured decisions (WCAG relative luminance, verified in the rendered DOM):
 - Primary button `#ff6900` + white = **2.89:1**, below the 4.5:1 floor. Kept by explicit owner decision on 2026-09-15 to follow the UI Kit; do not "fix" it silently.
