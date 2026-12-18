@@ -13,6 +13,8 @@ const meeting = {
   joinAllowed: false,
   meetingLink: "https://meet.example.com/room",
   calendarEventUrl: null,
+  canRespondToRsvp: false,
+  rsvpStatus: null,
   isPreSchedule: false,
 };
 

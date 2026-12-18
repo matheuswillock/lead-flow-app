@@ -3,6 +3,7 @@ import {
   buildCloserScheduleNotificationEmailTemplate,
   buildMeetingContactNotificationEmailTemplate,
   buildMeetingInviteEmailTemplate,
+  buildMeetingRsvpEmailTemplate,
 } from "./meeting-schedule-templates"
 
 const MEETING_DATE = new Date("2026-10-01T14:00:00Z")
@@ -124,6 +125,28 @@ describe("buildMeetingInviteEmailTemplate — T-13.1, T-13.2 (V4)", () => {
 
     expect(html).toContain("José")
     expect(html).toContain("Ana &amp; &quot;Zé&quot; &lt;teste&gt;")
+  })
+})
+
+describe("buildMeetingRsvpEmailTemplate", () => {
+  test("escapes personalized content and requires a safe https RSVP URL", () => {
+    const { html } = buildMeetingRsvpEmailTemplate({
+      leadName: "<script>evilJs(1)</script>",
+      meetingTitle: "Reunião",
+      meetingDate: MEETING_DATE,
+      rsvpUrl: "https://app.example.test/meet/opaque-token/lead",
+    })
+
+    expect(html).not.toContain("<script>evilJs(1)</script>")
+    expect(html).toContain("&lt;script&gt;evilJs(1)&lt;/script&gt;")
+    expect(() =>
+      buildMeetingRsvpEmailTemplate({
+        leadName: "Ana",
+        meetingTitle: "Reunião",
+        meetingDate: MEETING_DATE,
+        rsvpUrl: "javascript:evilJs(1)",
+      }),
+    ).toThrow("URL pública de RSVP inválida.")
   })
 })
 

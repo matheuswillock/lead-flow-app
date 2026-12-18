@@ -19,6 +19,26 @@ export function PublicMeetingContainer({
 }
 
 function PublicMeetingViewFromContext() {
-  const { status, data, error, refresh } = usePublicMeetingContext();
-  return <PublicMeetingView status={status} data={data} error={error} onRetry={refresh} />;
+  const {
+    status,
+    data,
+    error,
+    refresh,
+    trackInteraction,
+    submitRsvp,
+    rsvpSubmitting,
+    rsvpError,
+  } = usePublicMeetingContext();
+  return (
+    <PublicMeetingView
+      status={status}
+      data={data}
+      error={error}
+      onRetry={refresh}
+      onInteraction={trackInteraction}
+      onRsvp={submitRsvp}
+      rsvpSubmitting={rsvpSubmitting}
+      rsvpError={rsvpError}
+    />
+  );
 }

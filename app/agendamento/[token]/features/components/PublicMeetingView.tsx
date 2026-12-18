@@ -4,14 +4,34 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/reui/button";
 import { formatIntimezone } from "@/lib/dates";
-import { CalendarDays, ExternalLink } from "lucide-react";
+import { CalendarDays, Check, CircleHelp, ExternalLink, X } from "lucide-react";
 import { usePublicScheduleShareContext } from "../context/PublicScheduleShareContext";
 import type { PublicScheduleShareData } from "../services/IPublicScheduleShareService";
 
 export function PublicMeetingContainer() {
-  const { status, data, error, refresh } = usePublicScheduleShareContext();
+  const {
+    status,
+    data,
+    error,
+    refresh,
+    trackInteraction,
+    submitRsvp,
+    rsvpSubmitting,
+    rsvpError,
+  } = usePublicScheduleShareContext();
 
-  return <PublicMeetingView status={status} data={data} error={error} onRetry={refresh} />;
+  return (
+    <PublicMeetingView
+      status={status}
+      data={data}
+      error={error}
+      onRetry={refresh}
+      onInteraction={trackInteraction}
+      onRsvp={submitRsvp}
+      rsvpSubmitting={rsvpSubmitting}
+      rsvpError={rsvpError}
+    />
+  );
 }
 
 export function PublicMeetingView({
@@ -19,11 +39,19 @@ export function PublicMeetingView({
   data,
   error,
   onRetry,
+  onInteraction,
+  onRsvp,
+  rsvpSubmitting = false,
+  rsvpError = null,
 }: {
   status: "loading" | "ready" | "error";
   data: PublicScheduleShareData | null;
   error: string | null;
   onRetry: () => Promise<void>;
+  onInteraction?: (eventType: "open" | "click") => Promise<void>;
+  onRsvp?: (response: "yes" | "maybe" | "no") => Promise<void>;
+  rsvpSubmitting?: boolean;
+  rsvpError?: string | null;
 }) {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
@@ -82,6 +110,59 @@ export function PublicMeetingView({
                 </p>
               </header>
 
+              {data.canRespondToRsvp && (
+                <section aria-labelledby="rsvp-title" className="flex flex-col gap-3">
+                  <h2 id="rsvp-title" className="text-center text-base font-semibold">
+                    Você vai participar?
+                  </h2>
+                  <div className="grid gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 justify-start"
+                      aria-pressed={data.rsvpStatus === "yes"}
+                      disabled={rsvpSubmitting}
+                      onClick={() => void onRsvp?.("yes")}
+                    >
+                      <Check data-icon="inline-start" />
+                      Sim, estarei
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 justify-start"
+                      aria-pressed={data.rsvpStatus === "maybe"}
+                      disabled={rsvpSubmitting}
+                      onClick={() => void onRsvp?.("maybe")}
+                    >
+                      <CircleHelp data-icon="inline-start" />
+                      Talvez
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 justify-start"
+                      aria-pressed={data.rsvpStatus === "no"}
+                      disabled={rsvpSubmitting}
+                      onClick={() => void onRsvp?.("no")}
+                    >
+                      <X data-icon="inline-start" />
+                      Não poderei
+                    </Button>
+                  </div>
+                  {rsvpSubmitting && <p role="status" className="text-sm text-muted-foreground">Registrando sua resposta…</p>}
+                  {rsvpError && <p role="alert" className="text-sm text-destructive">{rsvpError}</p>}
+                  {data.rsvpStatus && !rsvpSubmitting && (
+                    <p role="status" className="text-center text-sm text-muted-foreground">
+                      Resposta registrada: {formatRsvpStatus(data.rsvpStatus)}.
+                    </p>
+                  )}
+                  <p className="text-center text-xs text-muted-foreground">
+                    A atualização do convite do Google Calendar pode levar alguns instantes.
+                  </p>
+                </section>
+              )}
+
               <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 text-center shadow-sm">
                 <p aria-live="polite" className="text-sm text-muted-foreground">{countdown}</p>
                 <Button
@@ -91,7 +172,7 @@ export function PublicMeetingView({
                   asChild={data.joinAllowed && !!data.meetingLink}
                 >
                   {data.joinAllowed && data.meetingLink ? (
-                    <a href={data.meetingLink} target="_blank" rel="noreferrer">
+                    <a href={data.meetingLink} target="_blank" rel="noreferrer" onClick={() => void onInteraction?.("click")}>
                       <ExternalLink data-icon="inline-end" />
                       Entrar na reunião
                     </a>
@@ -107,11 +188,17 @@ export function PublicMeetingView({
                   href={data.calendarEventUrl}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => void onInteraction?.("click")}
                 >
                   <CalendarDays size={16} />
                   Ver evento no Google Calendar
                 </a>
               ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Para aceitar ou recusar, use o convite da reunião recebido por e-mail.
+                </p>
+              )}
+              {data.calendarEventUrl && !data.canRespondToRsvp && (
                 <p className="text-center text-sm text-muted-foreground">
                   Para aceitar ou recusar, use o convite da reunião recebido por e-mail.
                 </p>
@@ -125,6 +212,17 @@ export function PublicMeetingView({
       </footer>
     </main>
   );
+}
+
+function formatRsvpStatus(status: "yes" | "maybe" | "no"): string {
+  switch (status) {
+    case "yes":
+      return "sim, estarei";
+    case "maybe":
+      return "talvez";
+    case "no":
+      return "não poderei";
+  }
 }
 
 function formatCountdown(ms: number): string {

@@ -19,3 +19,25 @@ export async function GET(
     return NextResponse.json(new Output(false, [], ["Erro interno do servidor."], null), { status: 500 });
   }
 }
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ token: string }> },
+) {
+  await connection();
+
+  try {
+    const { token } = await params;
+    const body = await request.json().catch(() => null);
+    const output = await scheduleShareUseCase.recordPublicInteraction({
+      token,
+      eventType: body?.eventType,
+      idempotencyKey: request.headers.get("Idempotency-Key") ?? "",
+    });
+    return NextResponse.json(output, { status: output.isValid ? 202 : 400 });
+  } catch (error) {
+    rethrowIfPrerenderInterrupted(error);
+    console.error("[PublicScheduleShareApiRoute][POST]", error);
+    return NextResponse.json(new Output(false, [], ["Erro interno do servidor."], null), { status: 500 });
+  }
+}

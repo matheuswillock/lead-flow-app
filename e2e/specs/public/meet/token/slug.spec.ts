@@ -13,6 +13,8 @@ const meeting = {
   joinAllowed: false,
   meetingLink: "https://meet.example.com/room",
   calendarEventUrl: "https://calendar.google.com/calendar/event?eid=test",
+  canRespondToRsvp: false,
+  rsvpStatus: null,
   isPreSchedule: false,
 };
 
@@ -34,6 +36,42 @@ test("public meeting page respects the server join gate and fits mobile", async 
     "href",
     meeting.calendarEventUrl,
   );
+  await runResponsiveChecks(page);
+});
+
+test("individual invitee can record an RSVP", async ({ page }) => {
+  let rsvpStatus: "yes" | "maybe" | "no" | null = null;
+  await page.route(`**/api/q/public-schedules/${token}`, async (route) => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({ isValid: true, result: { recorded: true }, errorMessages: [] }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+      isValid: true,
+      result: { ...meeting, canRespondToRsvp: true, rsvpStatus },
+      errorMessages: [],
+      }),
+    });
+  });
+  await page.route(`**/api/q/public-schedules/${token}/rsvp`, async (route) => {
+    rsvpStatus = route.request().postDataJSON().response;
+    await route.fulfill({
+      status: 202,
+      contentType: "application/json",
+      body: JSON.stringify({ isValid: true, result: { recorded: true }, errorMessages: [] }),
+    });
+  });
+
+  await page.goto(`/meet/${token}/ana-souza`);
+  await page.getByRole("button", { name: "Sim, estarei" }).click();
+  await expect(page.getByText("Resposta registrada: sim, estarei.")).toBeVisible();
   await runResponsiveChecks(page);
 });
 
