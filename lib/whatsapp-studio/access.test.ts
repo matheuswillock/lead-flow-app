@@ -112,5 +112,19 @@ describe("WhatsApp Studio access rules", () => {
         ),
       ).toEqual({ sdrProfileId: "op-2" })
     })
+
+    it("operador sem função SDR nem CLOSER não tem papel a assumir", () => {
+      expect(
+        resolveOperatorSelfAssignTarget(makeAccess({ profileId: "op-3", functions: [] })),
+      ).toEqual({})
+    })
+
+    it("operador com SDR e CLOSER assume como SDR", () => {
+      expect(
+        resolveOperatorSelfAssignTarget(
+          makeAccess({ profileId: "op-4", functions: [UserFunction.SDR, UserFunction.CLOSER] }),
+        ),
+      ).toEqual({ sdrProfileId: "op-4" })
+    })
   })
 })

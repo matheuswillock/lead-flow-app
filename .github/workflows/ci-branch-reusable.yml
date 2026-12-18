@@ -145,6 +145,7 @@ jobs:
       governance-check: ${{ steps.ci-light-checks.outputs['governance-check'] }}
       api-masking-check: ${{ steps.ci-light-checks.outputs['api-masking-check'] }}
       ui-check: ${{ steps.ci-light-checks.outputs['ui-check'] }}
+      reui-migration-check: ${{ steps.ci-light-checks.outputs['reui-migration-check'] }}
       lint: ${{ steps.ci-light-checks.outputs.lint }}
       passed: ${{ steps.ci-light-checks.outputs.passed }}
       tests-result: ${{ steps.ci-light-checks.outputs['tests-result'] }}
@@ -152,6 +153,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # Histórico completo: a regra "tocou, migra" da RE UI compara com o merge-base da base do PR.
+          fetch-depth: 0
 
       - name: Setup Bun & deps
         uses: ./.github/actions/setup-bun-deps
@@ -161,6 +165,7 @@ jobs:
         uses: ./.github/actions/ci-vps-light-checks
         with:
           run-spellcheck: ${{ inputs.run-spellcheck }}
+          reui-migration-base-ref: origin/${{ inputs.pr-base }}
 
   typecheck:
     name: Typecheck
@@ -405,6 +410,7 @@ jobs:
           CI_LIGHT_GOV_CHECK: ${{ needs.ci-light.outputs['governance-check'] }}
           CI_LIGHT_API_MASKING: ${{ needs.ci-light.outputs['api-masking-check'] }}
           CI_LIGHT_UI_CHECK: ${{ needs.ci-light.outputs['ui-check'] }}
+          CI_LIGHT_REUI_CHECK: ${{ needs.ci-light.outputs['reui-migration-check'] }}
           CI_LIGHT_LINT: ${{ needs.ci-light.outputs.lint }}
         run: |
           set -uo pipefail
@@ -462,6 +468,7 @@ jobs:
                 echo "governance:check=${CI_LIGHT_GOV_CHECK:-<sem resultado>}"
                 echo "governance:check-api-masking=${CI_LIGHT_API_MASKING:-<sem resultado>}"
                 echo "governance:check-ui=${CI_LIGHT_UI_CHECK:-<sem resultado>}"
+                echo "governance:check-reui-migration=${CI_LIGHT_REUI_CHECK:-<sem resultado>}"
                 echo "lint=${CI_LIGHT_LINT:-<sem resultado>}"
               }
               assert_check "Testes unitários" "$CI_LIGHT_TESTS" "success" || failed=1
@@ -590,6 +597,7 @@ jobs:
               governanceCheck: '${{ needs.ci-light.outputs['governance-check'] }}',
               apiMaskingCheck: '${{ needs.ci-light.outputs['api-masking-check'] }}',
               uiCheck: '${{ needs.ci-light.outputs['ui-check'] }}',
+              reuiMigrationCheck: '${{ needs.ci-light.outputs['reui-migration-check'] }}',
               lint: '${{ needs.ci-light.outputs.lint }}',
               typecheck: '${{ needs.typecheck.result }}',
               build: '${{ needs.build.result }}',
@@ -616,6 +624,7 @@ jobs:
               body = replaceChecklistLine(body, '`bun run governance:check`', checks.governanceCheck, '`bun run governance:check`');
               body = replaceChecklistLine(body, '`bun run governance:check-api-masking`', checks.apiMaskingCheck, '`bun run governance:check-api-masking`');
               body = replaceChecklistLine(body, '`bun run governance:check-ui`', checks.uiCheck, '`bun run governance:check-ui`');
+              body = replaceChecklistLine(body, '`bun run governance:check-reui-migration`', checks.reuiMigrationCheck, '`bun run governance:check-reui-migration`');
               body = replaceChecklistLine(body, '`bun run typecheck`', checks.typecheck, '`bun run typecheck`');
               body = replaceChecklistLine(body, '`bun run lint`', checks.lint, '`bun run lint`');
               body = replaceChecklistLine(body, 'Manteve adapters sincronizados (`bun run governance:sync`)?', checks.governanceSync, 'Manteve adapters sincronizados (`bun run governance:sync`)?');

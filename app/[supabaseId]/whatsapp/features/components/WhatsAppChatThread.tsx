@@ -43,7 +43,6 @@ interface WhatsAppChatThreadProps {
   isConnectedAndEnabled: boolean
   onBackMobile: () => void
   onOpenLinkLead: () => void
-  onOpenAssign: () => void
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
   onStartNewConversation: () => void
   onSendMessage: (payload: SendMessagePayload) => Promise<WhatsAppMessage | null>
@@ -65,7 +64,6 @@ export function WhatsAppChatThread({
   isConnectedAndEnabled,
   onBackMobile,
   onOpenLinkLead,
-  onOpenAssign,
   onAssignConversation,
   onStartNewConversation,
   onSendMessage,
@@ -255,7 +253,6 @@ export function WhatsAppChatThread({
         statusMeta={statusMeta}
         onBackMobile={onBackMobile}
         onOpenLinkLead={onOpenLinkLead}
-        onOpenAssign={onOpenAssign}
         onAssignConversation={onAssignConversation}
         onLoadTeamTags={onLoadTeamTags}
         onAddLeadTag={onAddLeadTag}

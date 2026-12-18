@@ -18,7 +18,18 @@ import type {
   UpsertWebhookConversationInput,
   UpsertWebhookConversationResult,
   WhatsAppAddonProductCatalogItem,
+  LeadOwnersPatch,
 } from "./IWhatsAppStudioRepository"
+
+async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersPatch) {
+  await tx.lead.update({
+    where: { id: patch.leadId },
+    data: {
+      ...(patch.assignedTo !== undefined ? { assignedTo: patch.assignedTo } : {}),
+      ...(patch.closerId !== undefined ? { closerId: patch.closerId } : {}),
+    },
+  })
+}
 
 const conversationSelect = {
   id: true,
@@ -755,18 +766,24 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     sdrProfileId?: string | null
     closerProfileId?: string | null
     contactAvatarUrl?: string | null
+    leadOwners?: LeadOwnersPatch
   }): Promise<ConversationSummaryRecord> {
-    return prisma.whatsAppStudioConversation.update({
-      where: { id: input.conversationId },
-      data: {
-        leadId: input.leadId,
-        ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
-        ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
-        ...(input.contactAvatarUrl !== undefined
-          ? { contactAvatarUrl: input.contactAvatarUrl }
-          : {}),
-      },
-      select: conversationSelect,
+    return prisma.$transaction(async (tx) => {
+      // Conversa primeiro: o trigger do lead só reaplica donos às conversas já com o vínculo novo.
+      const conversation = await tx.whatsAppStudioConversation.update({
+        where: { id: input.conversationId },
+        data: {
+          leadId: input.leadId,
+          ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
+          ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+          ...(input.contactAvatarUrl !== undefined
+            ? { contactAvatarUrl: input.contactAvatarUrl }
+            : {}),
+        },
+        select: conversationSelect,
+      })
+      if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
+      return conversation
     })
   }
 
@@ -775,17 +792,22 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     sdrProfileId?: string | null
     closerProfileId?: string | null
     responsibleProfileId?: string | null
+    leadOwners?: LeadOwnersPatch
   }): Promise<ConversationSummaryRecord> {
-    return prisma.whatsAppStudioConversation.update({
-      where: { id: input.conversationId },
-      data: {
-        ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
-        ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
-        ...(input.responsibleProfileId !== undefined
-          ? { responsibleProfileId: input.responsibleProfileId }
-          : {}),
-      },
-      select: conversationSelect,
+    return prisma.$transaction(async (tx) => {
+      const conversation = await tx.whatsAppStudioConversation.update({
+        where: { id: input.conversationId },
+        data: {
+          ...(input.sdrProfileId !== undefined ? { sdrProfileId: input.sdrProfileId } : {}),
+          ...(input.closerProfileId !== undefined ? { closerProfileId: input.closerProfileId } : {}),
+          ...(input.responsibleProfileId !== undefined
+            ? { responsibleProfileId: input.responsibleProfileId }
+            : {}),
+        },
+        select: conversationSelect,
+      })
+      if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
+      return conversation
     })
   }
 

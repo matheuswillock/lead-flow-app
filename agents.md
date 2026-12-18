@@ -1,8 +1,8 @@
 <!-- CANONICAL AI GOVERNANCE FILE: agents.md -->
 # Lead Flow — AI Implementation Governance
 
-**Version:** 3.1.0
-**Last Updated:** 2026-10-16
+**Version:** 3.2.0
+**Last Updated:** 2026-12-17
 **Canonical Source:** `agents.md`
 **Adapters:** generated with `bun run governance:sync`
 
@@ -45,6 +45,7 @@ Detailed database and Git procedures are in `.governance/ai/database.md` and `.g
 - Do not abstract a few similar lines; remove duplicated business knowledge, not every repeated token.
 - Every operational execution script MUST be testable: keep its business behavior in testable functions or modules, isolate the CLI/entrypoint and external side effects behind explicit dependencies, and add automated coverage for its relevant success and failure paths before considering it complete.
 - Before touching a file listed in a Clean Code/SOLID allowlist, include removal of that violation and allowlist entry in the same change. Raise a scope conflict before coding if that is impossible.
+- UI design stack is RE UI (`docs/design/shadcn-to-reui-migration.md`). FOR NEW FEATURES, code MUST NOT import legacy shadcn modules from `@/components/ui/*`; use `@/components/reui/*` (Smooth UI and animate-ui stay). A file in `uiShadcnLegacyAllowlist` that a change touches MUST be migrated and removed from the allowlist in the same change; `governance:check-reui-migration` enforces it against the branch diff.
 
 ## Context routing
 
@@ -56,6 +57,7 @@ Load only the rows relevant to the task:
 | API, UseCase, Service, Repository, webhook, backoffice | `.governance/ai/backend.md` |
 | Prisma, SQL, Supabase, migration, RLS, seed | `.governance/ai/database.md` |
 | Page, component, form, style, browser interaction | `.governance/ai/frontend.md`, `DESIGN.md`, `PRODUCT.md` |
+| Migrating a screen or component from shadcn to RE UI | `docs/design/shadcn-to-reui-migration.md` |
 | Tests, E2E or visual verification | `.governance/ai/testing.md`, `.governance/ai/local-stack.md` |
 | Local environment, compose, running or validating a feature end to end | `.governance/ai/local-stack.md` |
 | Local Playwright setup failure | `.governance/ai/playwright-runbook.md` |
@@ -81,6 +83,7 @@ bun run governance:check
 bun run governance:check-e2e-pages
 bun run governance:check-responsive
 bun run governance:check-ui
+bun run governance:check-reui-migration
 bun run governance:check-api-masking
 bun run lint:pt-br:strict
 ```

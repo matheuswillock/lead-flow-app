@@ -34,6 +34,7 @@ import {
   toConversationListFilters,
 } from "./ConversationFilters"
 import { TagsManagerSheet } from "./TagsManagerSheet"
+import { LeadTagBadge } from "./WhatsAppLeadTagsControl"
 
 const VISIBLE_TAG_LIMIT = 2
 
@@ -61,14 +62,6 @@ function formatTime(iso: string | null): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ""
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-}
-
-function tagChipStyle(hex: string): React.CSSProperties {
-  return {
-    backgroundColor: `color-mix(in srgb, ${hex} 16%, transparent)`,
-    borderColor: `color-mix(in srgb, ${hex} 45%, transparent)`,
-    color: `color-mix(in oklab, ${hex} var(--stage-foreground-mix), var(--foreground))`,
-  }
 }
 
 function firstName(fullName: string | null | undefined): string | null {
@@ -253,13 +246,7 @@ export function WhatsAppConversationList({
                     {visibleTags.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1">
                         {visibleTags.map((tag) => (
-                          <span
-                            key={tag.id}
-                            className="inline-flex h-5 max-w-full items-center rounded-md border px-1.5 text-[11px] font-medium"
-                            style={tagChipStyle(tag.color)}
-                          >
-                            <span className="truncate">{tag.name}</span>
-                          </span>
+                          <LeadTagBadge key={tag.id} tag={tag} size="xs" />
                         ))}
                         {hiddenTagCount > 0 ? (
                           <span className="text-[11px] text-muted-foreground">+{hiddenTagCount}</span>

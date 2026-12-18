@@ -13,13 +13,12 @@ import { WhatsAppConversationList } from "../components/WhatsAppConversationList
 import { WhatsAppChatThread } from "../components/WhatsAppChatThread"
 import { NewConversationModal } from "../components/NewConversationModal"
 import { LinkLeadModal } from "../components/LinkLeadModal"
-import { AssignConversationModal } from "../components/AssignConversationModal"
+import { CreateLeadFromConversationDialog } from "../components/CreateLeadFromConversationDialog"
 
 export function WhatsAppStudioContainer() {
   const {
     supabaseId,
     currentUser,
-    isPrivilegedRole,
     connectionState,
     conversations,
     selectedConversation,
@@ -47,8 +46,10 @@ export function WhatsAppStudioContainer() {
     setIsNewConversationOpen,
     isLinkLeadOpen,
     setIsLinkLeadOpen,
-    isAssignModalOpen,
-    setIsAssignModalOpen,
+    isCreateLeadOpen,
+    setIsCreateLeadOpen,
+    isCreatingLead,
+    handleCreateLeadAndLink,
     handleStartAddonCheckout,
     handleStartConversation,
     handleSendMessage,
@@ -172,7 +173,6 @@ export function WhatsAppStudioContainer() {
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
-            onOpenAssign={() => setIsAssignModalOpen(true)}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
@@ -199,15 +199,18 @@ export function WhatsAppStudioContainer() {
         currentLeadId={selectedConversation?.leadId ?? null}
         searchLeads={searchLeads}
         onSelectLead={handleLinkLead}
+        onCreateNewLead={() => {
+          setIsLinkLeadOpen(false)
+          setIsCreateLeadOpen(true)
+        }}
       />
-
-      <AssignConversationModal
-        open={isAssignModalOpen}
-        onOpenChange={setIsAssignModalOpen}
-        conversation={selectedConversation}
-        isPrivilegedRole={isPrivilegedRole}
-        members={members}
-        onAssign={handleAssignConversation}
+      <CreateLeadFromConversationDialog
+        open={isCreateLeadOpen}
+        onOpenChange={setIsCreateLeadOpen}
+        defaultName={selectedConversation?.contactName ?? selectedConversation?.contactPhone ?? ""}
+        defaultPhone={selectedConversation?.contactPhone ?? ""}
+        onSubmit={handleCreateLeadAndLink}
+        isSubmitting={isCreatingLead}
       />
     </div>
   )
