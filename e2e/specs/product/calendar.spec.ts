@@ -213,6 +213,31 @@ test.describe("app/[supabaseId]/calendar", () => {
     await expect(page.getByText(fixture.titles.operatorTeamOtherTask, { exact: false })).toHaveCount(0);
   });
 
+  test("o filtro de closers contém somente membros do time ativo", async ({ page }) => {
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/calendar`);
+    await expect(page.getByText("Calendário").first()).toBeVisible({ timeout: 60_000 });
+
+    await page.getByRole("button", { name: "Filtros" }).click();
+    await page.getByRole("button", { name: "Filtro", exact: true }).click();
+    await page.getByRole("option", { name: "Closer", exact: true }).click();
+
+    const activeTeamCloser = await getPrisma().teamMember.findFirst({
+      where: { teamId: fixture.activeTeamId, functions: { has: "CLOSER" } },
+      select: { profile: { select: { fullName: true, email: true } } },
+    });
+    expect(activeTeamCloser).not.toBeNull();
+    const activeCloserName =
+      activeTeamCloser?.profile.fullName || activeTeamCloser?.profile.email || "Usuário";
+    await expect(
+      page.getByRole("option").filter({ hasText: activeCloserName }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("option")
+        .filter({ hasText: `E2E Colega de Time ${AGENDA_NAMESPACE.toUpperCase()}` }),
+    ).toHaveCount(0);
+  });
+
   test("responsivo: mobile-first sem overflow, touch targets e reduced-motion", async ({
     page,
   }) => {
