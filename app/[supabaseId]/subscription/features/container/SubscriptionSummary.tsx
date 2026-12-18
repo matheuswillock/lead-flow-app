@@ -2,9 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/reui/badge';
+import { Button } from '@/components/reui/button';
+import { Progress } from '@/components/reui/progress';
 import { cn } from '@/lib/utils';
 import type { UseSubscriptionUpgradeReturn } from '../context/SubscriptionUpgradeHook';
 import type { SubscriptionData } from '../types/subscription.types';

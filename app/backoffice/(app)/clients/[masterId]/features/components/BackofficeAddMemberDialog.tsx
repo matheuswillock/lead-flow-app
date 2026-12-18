@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import Combobox from "@/components/smoothui/combobox"
-import { Switch } from "@/components/ui/switch"
+import { Switch } from "@/components/reui/switch"
 import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 

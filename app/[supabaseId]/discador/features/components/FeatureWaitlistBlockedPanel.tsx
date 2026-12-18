@@ -2,8 +2,8 @@
 
 import Link from "next/link"
 import { ArrowLeft, Clock, Lock } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 
 interface FeatureWaitlistBlockedPanelProps {
   supabaseId: string

@@ -4,16 +4,16 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { BarChart3, Radar, RefreshCw, AlertTriangle } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
+import { Separator } from "@/components/reui/separator"
 import { cn } from "@/lib/utils"
 import { buildCampaignRadarSegmentSlug } from "@/lib/radar/segment-audience"
 import { CampaignLogsTab } from "../CampaignLogsTab"

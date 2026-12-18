@@ -1,6 +1,6 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
 import { BackofficeCrmTransitionRulesProvider } from "./features/context/BackofficeCrmTransitionRulesContext";
 import { BackofficeCrmTransitionRulesContainer } from "./features/container/BackofficeCrmTransitionRulesContainer";
 import { BackofficeCrmTransitionGatesContainer } from "./features/container/BackofficeCrmTransitionGatesContainer";

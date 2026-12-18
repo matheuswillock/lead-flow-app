@@ -8,8 +8,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/dialog"
+import { Button } from "@/components/reui/button"
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
 

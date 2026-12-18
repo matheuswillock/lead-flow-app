@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CalendarCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUserContext } from "@/app/context/UserContext";
 import { usePageBreadcrumb } from "@/app/context/PageBreadcrumbContext";

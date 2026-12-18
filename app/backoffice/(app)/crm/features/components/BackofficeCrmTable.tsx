@@ -53,10 +53,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+} from "@/components/reui/alert-dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,8 +68,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dropdown-menu"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
@@ -77,7 +77,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   Sheet,
   SheetContent,
@@ -85,7 +85,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet"
+} from "@/components/reui/sheet"
 import {
   Table,
   TableBody,
@@ -93,8 +93,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+} from "@/components/reui/table"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useBackofficeCrm } from "../context/BackofficeCrmHook"

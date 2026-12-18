@@ -1,7 +1,7 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Badge } from "@/components/reui/badge"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
 import type { RadarProfileListItem } from "../context/RadarTypes"
 
 export function EligibilityBadge({ profile }: { profile: RadarProfileListItem }) {

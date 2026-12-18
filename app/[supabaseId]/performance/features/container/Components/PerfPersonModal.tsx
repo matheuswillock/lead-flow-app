@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/reui/dialog";
 import { StatTile } from "./StatTile";
 
 interface PersonStats {

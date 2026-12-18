@@ -1,6 +1,6 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import SmoothButton from "@/components/smoothui/smooth-button";
 import { cn } from "@/lib/utils";
 import { ArrowUp, Paperclip, Square, X } from "lucide-react";

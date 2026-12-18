@@ -13,8 +13,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+} from "@/components/reui/alert-dialog";
+import { Button } from "@/components/reui/button";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
 /**

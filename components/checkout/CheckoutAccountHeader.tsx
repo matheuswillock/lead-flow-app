@@ -2,7 +2,7 @@ import Image from "next/image"
 import { LogOut } from "lucide-react"
 
 import { signout } from "@/app/actions/auth"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /** Cabeçalho dos checkouts logados (fora do shell da conta): identidade do produto e saída da sessão. */
 export function CheckoutAccountHeader() {

@@ -1,8 +1,8 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Separator } from "@/components/reui/separator"
+import { Alert, AlertDescription } from "@/components/reui/alert"
 import { formatIntimezone } from "@/lib/dates"
 import {
   formatPermanentBounceAlert,

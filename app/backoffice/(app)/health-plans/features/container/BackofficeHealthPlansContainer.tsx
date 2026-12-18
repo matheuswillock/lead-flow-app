@@ -11,7 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import {
   ArrowDown,
   ArrowUp,
@@ -41,9 +41,9 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table-v8"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Command,
   CommandEmpty,
@@ -51,7 +51,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@/components/ui/command"
+} from "@/components/reui/command"
 import {
   Dialog,
   DialogContent,
@@ -59,7 +59,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,11 +68,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/dropdown-menu"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
+import { Separator } from "@/components/reui/separator"
 import {
   Sheet,
   SheetContent,
@@ -80,11 +80,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/sheet"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   Table,
   TableBody,
@@ -92,8 +92,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+} from "@/components/reui/table"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import { useBackofficeHealthPlans } from "../context/BackofficeHealthPlansContext"
 import type { BackofficeHealthPlanItem } from "../services/IBackofficeHealthPlansService"
 import { cn } from "@/lib/utils"

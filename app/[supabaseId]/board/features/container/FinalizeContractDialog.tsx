@@ -17,11 +17,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/reui/dialog';
+import { Button } from '@/components/reui/button';
+import { Input } from '@/components/reui/input';
+import { Label } from '@/components/reui/label';
+import { Textarea } from '@/components/reui/textarea';
 import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
 import {
   Select,
@@ -29,11 +29,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+} from '@/components/reui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/reui/radio-group';
 import { cn } from '@/lib/utils';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
-import { Separator } from '@/components/ui/separator';
+import { Separator } from '@/components/reui/separator';
 import { formatDocumentInput, formatRgCpfInput, sanitizeDocumentDigits, sanitizeRgCpfDigits } from '@/lib/masks';
 import { API_CLIENT_BASE } from '@/lib/route-map';
 import { AddDependentModal } from './AddDependentModal';

@@ -1,7 +1,7 @@
 "use client"
 
 import { X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { getMessagePreview } from "./whatsAppMessageRules"
 

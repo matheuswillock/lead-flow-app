@@ -6,7 +6,7 @@ import {
   type SendingCampaign,
   type TerminalCampaign,
 } from "@/app/[supabaseId]/email/campanhas/features/context/CampaignDispatchRealtimeContext"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import { formatCampaignDispatchProgressLabel } from "@/lib/email/campaign-dispatch-progress"
 import { cn } from "@/lib/utils"
 

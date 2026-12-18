@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Check, CircleAlert, ExternalLink, Mail, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -13,8 +13,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+} from "@/components/reui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   buildNotificationPath,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogTrigger } from "@/components/ui/dialog"
+import { Button } from "@/components/reui/button"
+import { Dialog, DialogTrigger } from "@/components/reui/dialog"
 import { READ_ONLY_ACTION_TOOLTIP, ReadOnlyActionGuard } from "./ReadOnlyActionGuard"
 
 describe("ReadOnlyActionGuard", () => {

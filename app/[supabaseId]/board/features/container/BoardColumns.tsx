@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { FilePen, Mail, Phone } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { getLeadStatusStageColor } from "@/lib/lead-status";
 import { div as MotionDiv } from "framer-motion/client";
 import { COLUMNS, formatDate } from "../context/BoardContext";

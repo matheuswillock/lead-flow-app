@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { ptBR } from "date-fns/locale";
 import { DateRange } from "react-day-picker";
-import { Card, CardContent } from "@/components/ui/card";
-import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
+import { Card, CardContent } from "@/components/reui/card";
+import { Calendar, CalendarDayButton } from "@/components/reui/calendar";
 import { cn } from "@/lib/utils";
 import { formatLocalDateValue } from "@/lib/dates";
 import { useTimezone } from "@/app/context/TimezoneContext";

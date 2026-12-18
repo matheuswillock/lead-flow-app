@@ -3,7 +3,7 @@ import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 const attachmentVariants = cva(
   "group/attachment relative flex max-w-full min-w-0 shrink-0 flex-wrap gap-3 rounded-lg border bg-card p-3 text-card-foreground transition-colors has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",

@@ -11,19 +11,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@/components/reui/dialog';
+import { Button } from '@/components/reui/button';
+import { Input } from '@/components/reui/input';
+import { Label } from '@/components/reui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+} from '@/components/reui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/reui/popover';
+import { Calendar } from '@/components/reui/calendar';
 import { cn } from '@/lib/utils';
 import { formatRgCpfInput, sanitizeRgCpfDigits } from '@/lib/masks';
 import type { FinalizeContractDependent } from './FinalizeContractDialog';

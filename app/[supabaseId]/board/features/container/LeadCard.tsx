@@ -1,15 +1,15 @@
 "use client";
 
 import { memo } from "react";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/reui/card";
+import { Button } from "@/components/reui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";

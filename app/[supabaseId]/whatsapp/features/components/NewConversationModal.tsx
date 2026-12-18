@@ -7,8 +7,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+} from "@/components/reui/dialog"
+import { Badge } from "@/components/reui/badge"
 import FloatInput from "@/components/smoothui/float-input"
 import { PhoneInput } from "@/components/reui/phone-input"
 import {

@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/reui/button";
+import { Switch } from "@/components/reui/switch";
+import { Label } from "@/components/reui/label";
+import { Skeleton } from "@/components/reui/skeleton";
 import type { LeadFormQuoteSettingsActions, LeadFormQuoteSettingsState } from "../context/LeadFormPageTypes";
 
 const SWITCH_ID = "lead-form-quote-toggle";

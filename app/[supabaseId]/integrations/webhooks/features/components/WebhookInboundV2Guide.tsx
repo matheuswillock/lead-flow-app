@@ -3,7 +3,7 @@
 import ButtonCopy from "@/components/smoothui/button-copy";
 import Link from "next/link";
 import { toast } from "@/components/smoothui/toast";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import {
   Table,
   TableBody,
@@ -11,7 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 import {
   BODY_FIELDS,
   DURATION_NOTE,

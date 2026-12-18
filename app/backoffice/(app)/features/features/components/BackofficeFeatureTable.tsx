@@ -1,14 +1,14 @@
 "use client"
 
 import { Pencil, Trash2, GitBranch } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion"
+} from "@/components/reui/accordion"
 import {
   Table,
   TableBody,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { cn } from "@/lib/utils"
 import { isBetaGroupEligible } from "@/lib/features/is-beta-group-eligible"
 import type { BackofficeFeatureItem } from "../context/BackofficeFeatureTypes"

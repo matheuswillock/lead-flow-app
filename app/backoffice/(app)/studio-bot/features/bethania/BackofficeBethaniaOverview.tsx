@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CircleOff, Clock3, KeyRound, Link2, MessageSquare, Radio, ScrollText, Server, ServerCog, ShieldCheck, Webhook, XCircle } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import ButtonCopy from "@/components/smoothui/button-copy"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,10 +15,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/reui/alert-dialog"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Switch } from "@/components/reui/switch"
 import { useBackofficeBethania } from "./BackofficeBethaniaContext"
 
 const HEALTH_LABELS = { healthy: "Endpoint acessível", unhealthy: "Endpoint indisponível", unconfigured: "Endpoint não configurado" } as const

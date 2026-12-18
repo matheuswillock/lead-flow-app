@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { Braces, ChevronLeft, ChevronRight, ClipboardList, Clock3, ImageIcon, Lightbulb, MailX, PanelLeftClose, PanelLeftOpen, Video, AtSign, LayoutTemplate } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/reui/tooltip";
 import { cn } from "@/lib/utils";
 import { extractTemplateVariableKeys } from "@/lib/email/interpolate";
 import { useTemplateEditorContext } from "../context/TemplateEditorContext";

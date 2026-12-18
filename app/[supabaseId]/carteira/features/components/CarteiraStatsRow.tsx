@@ -1,14 +1,14 @@
 "use client";
 
 import { CheckCircle2, Clock, Info, Users, Wallet } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent } from '@/components/reui/card';
+import { Skeleton } from '@/components/reui/skeleton';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@/components/reui/tooltip';
 import { cn } from '@/lib/utils';
 import { useCarteiraContext } from '../context/CarteiraContext';
 

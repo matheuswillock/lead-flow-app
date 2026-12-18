@@ -1,9 +1,9 @@
 "use client";
 
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/reui/dialog";
+import { Button } from "@/components/reui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
+import { Label } from "@/components/reui/label";
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability";
 
 interface PendingPaymentEditDialogProps {

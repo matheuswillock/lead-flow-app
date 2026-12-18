@@ -1,10 +1,10 @@
 'use client';
 
 import { ColumnDef } from "@tanstack/react-table-v8";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip";
 import { GripVertical, MessageCircle, Phone } from "lucide-react";
 import { Lead } from "../context/PipelineTypes";
 import { formatDate } from "../context/PipelineContext";

@@ -1,8 +1,8 @@
 "use client"
 
 import ButtonCopy from "@/components/smoothui/button-copy"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/reui/collapsible"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { ChevronDown } from "lucide-react"
 
 type McpInstallPanelProps = {

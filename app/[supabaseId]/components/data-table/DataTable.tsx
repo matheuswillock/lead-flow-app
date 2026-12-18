@@ -23,7 +23,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 import { DataTableToolbar } from "./components/DataTableToolbar";
 import { DataTablePagination } from "./components/DataTablePagination";
 import type { DataTableToolbarConfig } from "./types";

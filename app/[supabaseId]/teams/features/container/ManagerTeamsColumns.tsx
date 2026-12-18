@@ -2,9 +2,9 @@
 
 import type { ColumnDef } from "@tanstack/react-table-v8";
 import { ArrowUpDown, CreditCard, ExternalLink, Loader2, XCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Switch } from "@/components/reui/switch";
 import { formatIntimezone } from "@/lib/dates";
 import type { ManagerTeamTableRow } from "../types";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";

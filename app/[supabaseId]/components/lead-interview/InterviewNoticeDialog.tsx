@@ -10,8 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
 
 /**
  * Logo depois de registrar a entrevista: avisar o cliente agora pelo WhatsApp do usuário, ou deixar

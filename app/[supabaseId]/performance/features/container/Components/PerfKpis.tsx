@@ -1,7 +1,7 @@
 "use client";
 
 import { Calendar, Handshake, Target, UserX } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { KpiCard } from "./KpiCard";
 import { usePerformanceContext } from "../../context/PerformanceContext";
 

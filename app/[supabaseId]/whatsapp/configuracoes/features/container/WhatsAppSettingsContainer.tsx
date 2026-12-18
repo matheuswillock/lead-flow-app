@@ -2,8 +2,8 @@
 
 import Link from "next/link"
 import { ArrowLeft, LoaderCircle, QrCode, RefreshCw, ShieldAlert, Unplug } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import MorphToggle from "@/components/smoothui/morph-toggle"

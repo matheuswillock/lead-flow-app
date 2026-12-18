@@ -1,8 +1,8 @@
 "use client"
 
 import { Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import { BackofficeProductDeleteDialog } from "../components/BackofficeProductDeleteDialog"
 import { BackofficeProductDialog } from "../components/BackofficeProductDialog"
 import { BackofficeProductTable } from "../components/BackofficeProductTable"

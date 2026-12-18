@@ -1,13 +1,13 @@
 import { ReactNode, useCallback, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { DateRange } from "react-day-picker";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/components/reui/input";
+import { Button } from "@/components/reui/button";
 import { ScrollText, Plus, Settings } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/reui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Label } from "@/components/reui/label";
 import useBoardContext from "../context/BoardHook";
 import type { LeadCardField } from "../context/BoardContext";
 import LeadImportButton from "@/app/[supabaseId]/components/LeadImportButton";
@@ -22,7 +22,7 @@ import { LeadsDateFilter } from "@/app/[supabaseId]/components/leads-filters/Lea
 import { LeadsFilterPresetsSheet } from "@/app/[supabaseId]/components/leads-filters/LeadsFilterPresetsSheet";
 import { LeadsCustomFieldFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsCustomFieldFilter";
 import { LEAD_ORIGIN_FILTER_OPTIONS, parseLeadOriginFilter } from "@/lib/leads/origin-filter";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/reui/separator";
 import { useParams } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useUser } from "@/app/context/UserContext";

@@ -5,7 +5,7 @@ import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 
 import { toPixImageSrc } from "@/components/public-checkout/pixImage"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { formatCountdown } from "../context/AdhesionAttemptTimerHook"
 import type { PublicAdhesionPayment } from "../context/PublicAdhesionTypes"
 

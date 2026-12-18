@@ -1,5 +1,5 @@
-import { Skeleton } from "@/components/ui/skeleton"
-import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Card } from "@/components/reui/card"
 
 export default function Loading() {
   return (

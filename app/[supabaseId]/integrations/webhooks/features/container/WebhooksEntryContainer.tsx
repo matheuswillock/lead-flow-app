@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { ArrowDownToLine, ArrowUpFromLine, Webhook } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/reui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/reui/card";
+import { Skeleton } from "@/components/reui/skeleton";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";

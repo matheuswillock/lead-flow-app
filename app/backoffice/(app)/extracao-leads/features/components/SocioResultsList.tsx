@@ -1,7 +1,7 @@
 "use client"
 
 import { Search } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import { SocioCard } from "./SocioCard"
 import { useBackofficeLeadExtraction } from "../context/BackofficeLeadExtractionHook"
 

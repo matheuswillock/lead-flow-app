@@ -23,7 +23,7 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import { SidebarCommandSearch, type SidebarSearchEntry } from "@/components/sidebar-command-search"
 import { TeamSwitcher } from "@/components/team-switcher"
 import { NavUser } from "./nav-user"

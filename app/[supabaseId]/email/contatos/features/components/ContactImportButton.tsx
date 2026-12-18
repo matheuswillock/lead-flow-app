@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useContactsContext } from "../context/ContactsContext";
 import { ContactImportDialog } from "./contact-import/ContactImportDialog";
 

@@ -6,13 +6,13 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { DateRange } from "react-day-picker";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { DateRangeSelectorField } from "@/components/date-range-selector-field";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/reui/popover";
 import { cn } from "@/lib/utils";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { nowInTz } from "@/lib/dates";

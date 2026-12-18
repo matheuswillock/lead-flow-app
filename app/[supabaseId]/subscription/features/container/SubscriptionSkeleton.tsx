@@ -1,6 +1,6 @@
 'use client';
 
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/reui/skeleton';
 
 /**
  * O skeleton espelha o layout real (header, abas e a coluna de seções do Resumo, sem cartões)

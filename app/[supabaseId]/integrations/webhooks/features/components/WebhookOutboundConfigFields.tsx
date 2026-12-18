@@ -1,17 +1,17 @@
 "use client";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Field, FieldGroup } from "@/components/ui/field";
+} from "@/components/reui/select";
+import { Field, FieldGroup } from "@/components/reui/field";
 import {
   WEBHOOK_EVENT_OPTIONS,
   type TeamWebhookDestinationPreset,

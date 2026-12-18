@@ -2,9 +2,9 @@
 
 import Link from "next/link"
 import { Settings } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import { ConnectionStatusIcon } from "../components/ConnectionStatusIcon"

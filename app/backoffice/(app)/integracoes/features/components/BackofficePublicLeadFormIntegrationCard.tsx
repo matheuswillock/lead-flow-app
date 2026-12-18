@@ -3,11 +3,11 @@
 import { ExternalLink, FileText } from "lucide-react"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import { getFullUrl } from "@/lib/utils/app-url"
 
 export function BackofficePublicLeadFormIntegrationCard() {

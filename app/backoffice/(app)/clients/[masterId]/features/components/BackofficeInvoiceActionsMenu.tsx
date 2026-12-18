@@ -2,13 +2,13 @@
 
 import Link from "next/link"
 import { CheckCircle2, Eye, ExternalLink, MoreHorizontal, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import type { BackofficeClientInvoice } from "../context/BackofficeClientDetailsTypes"
 import { canCancelInvoice, canMarkInvoicePaidExternally } from "../utils/invoiceActions"

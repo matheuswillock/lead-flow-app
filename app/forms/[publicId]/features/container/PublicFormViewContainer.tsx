@@ -1,8 +1,8 @@
 "use client"
 
 import { PublicFormRenderer } from "@/components/public-forms/PublicFormRenderer"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Alert, AlertDescription } from "@/components/reui/alert"
 import { usePublicFormViewContext } from "../context/PublicFormViewContext"
 
 export function PublicFormViewContainer() {

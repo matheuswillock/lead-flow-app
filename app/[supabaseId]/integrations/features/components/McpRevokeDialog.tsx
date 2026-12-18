@@ -11,8 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
 
 type McpRevokeDialogProps = {
   clientName: string

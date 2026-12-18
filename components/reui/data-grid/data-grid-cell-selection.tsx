@@ -22,7 +22,7 @@ import type {
 import { Subscribe } from "@tanstack/react-table"
 
 import { cn } from "cn"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /** Where a finished edit sends the focused cell, or null to stay. */
 type DataGridEditorAdvance = "down" | "up" | "right" | "left" | null

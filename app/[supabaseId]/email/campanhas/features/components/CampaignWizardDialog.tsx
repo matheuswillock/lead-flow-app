@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,12 +17,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Textarea } from "@/components/reui/textarea"
+import { Checkbox } from "@/components/reui/checkbox"
+import { Switch } from "@/components/reui/switch"
 import {
   Select,
   SelectContent,
@@ -31,15 +31,15 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+} from "@/components/reui/select"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
+} from "@/components/reui/field"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import {
   Table,
@@ -48,9 +48,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { Info, Loader2 } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useCampanhasContext } from "../context/CampanhasContext"
 import { useOptionalStudioEmailHost } from "@/lib/email/studio-email-host"
 import { useTimezone } from "@/app/context/TimezoneContext"

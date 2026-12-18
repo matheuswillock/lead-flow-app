@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Loader2, MessageSquare, Link2, ShieldCheck, Radio, Power, PowerOff, ServerCog, ScrollText } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,9 +13,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/alert-dialog"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeStudioBot } from "../context/BackofficeStudioBotHook"
 import { BackofficeBotChannelStatusBadge } from "../components/BackofficeBotChannelStatusBadge"
 import { formatWhatsappPhoneDisplay } from "@/lib/studio-bot/phone"

@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/reui/card"
 
 export default function BackofficeCalendarLoading() {
   return (

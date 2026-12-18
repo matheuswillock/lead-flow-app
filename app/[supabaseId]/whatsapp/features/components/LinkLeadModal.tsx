@@ -10,9 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -20,7 +20,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@/components/ui/combobox"
+} from "@/components/reui/combobox"
 import { cn } from "@/lib/utils"
 import type { WhatsAppTeamLeadOption } from "../context/WhatsAppStudioTypes"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"

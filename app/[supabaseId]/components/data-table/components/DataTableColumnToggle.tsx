@@ -2,13 +2,13 @@
 
 import { ChevronDown } from "lucide-react";
 import type { Table } from "@tanstack/react-table-v8";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/reui/dropdown-menu";
 import type { DataTableColumnsToggleConfig } from "../types";
 
 interface DataTableColumnToggleProps<TData> {

@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BackofficeLeadStatus, BackofficeLeadTransitionGateType } from "@prisma/client";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Switch } from "@/components/reui/switch";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/reui/dialog";
 import {
   Table,
   TableBody,
@@ -23,7 +23,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 import { CRM_GATE_TYPE_LABELS } from "@/lib/backoffice-crm-lead-status-transition-gates";
 import { BACKOFFICE_CRM_STATUS_LABELS } from "@/app/backoffice/(app)/crm/features/context/BackofficeCrmTypes";
 import { toast } from "@/components/smoothui/toast";

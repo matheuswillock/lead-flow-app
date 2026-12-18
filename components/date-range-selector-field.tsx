@@ -1,7 +1,7 @@
 "use client"
 
 import type { DateRange } from "react-day-picker"
-import { Calendar } from "@/components/ui/calendar"
+import { Calendar } from "@/components/reui/calendar"
 
 type DateRangeSelectorFieldProps = {
   /** Nome acessível do calendário (ex.: "Período"). */

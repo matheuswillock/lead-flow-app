@@ -2,10 +2,10 @@
 
 import Image from "next/image"
 import { Mail } from "lucide-react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeEmailUnsubscribeContext } from "../context/BackofficeEmailUnsubscribeContext"
 
 export function BackofficeEmailUnsubscribeContainer() {

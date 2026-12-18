@@ -1,7 +1,7 @@
 "use client"
 
 import { Mail } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { EmailUnsubscribePageView } from "@/components/email/EmailUnsubscribePageView"
 import { useDescadastroContext } from "../context/DescadastroContext"
 import { descadastroService } from "../services/DescadastroService"

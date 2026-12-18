@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { Loader2, UserPlus } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
 import { useBackofficeLeadQuickEntry } from "../context/BackofficeLeadQuickEntryHook"
 import { BackofficeLeadQuickEntryFields } from "../components/BackofficeLeadQuickEntryFields"
 import type { BackofficeLeadQuickEntryFormData } from "../context/BackofficeLeadQuickEntryTypes"

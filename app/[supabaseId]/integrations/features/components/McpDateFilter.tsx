@@ -5,8 +5,8 @@ import { ptBR } from "date-fns/locale"
 import { CalendarIcon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import { DateRangeSelectorField } from "@/components/date-range-selector-field"
-import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Button } from "@/components/reui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
 
 type McpDateFilterProps = {
   label: string

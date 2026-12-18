@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
 import { BackofficeStickyHelpButton } from "@/app/backoffice/components/BackofficeStickyHelpButton";
 import { BackofficeLeadStatusTransitionRulesProvider } from "./features/context/BackofficeLeadStatusTransitionRulesContext";
 import { BackofficeLeadStatusTransitionRulesContainer } from "./features/container/BackofficeLeadStatusTransitionRulesContainer";

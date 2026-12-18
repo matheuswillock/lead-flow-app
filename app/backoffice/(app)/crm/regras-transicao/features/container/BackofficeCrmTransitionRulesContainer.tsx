@@ -2,18 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { BackofficeLeadStatus } from "@prisma/client";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field";
+import { Label } from "@/components/reui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/reui/select";
+import { Skeleton } from "@/components/reui/skeleton";
 import { FIELD_CATALOG, type LeadTransitionFieldKey } from "@/lib/leadStatusTransitionFields";
 import { BACKOFFICE_CRM_STATUS_LABELS } from "@/app/backoffice/(app)/crm/features/context/BackofficeCrmTypes";
 import { useBackofficeCrmTransitionRulesContext } from "../context/BackofficeCrmTransitionRulesContext";

@@ -5,8 +5,8 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import type { DateRange } from "react-day-picker"
 import { CalendarIcon, Check, PlusCircle, X } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import { DateRangeSelectorField } from "@/components/date-range-selector-field"
 import {
   Command,
@@ -16,10 +16,10 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@/components/ui/command"
-import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/command"
+import { Input } from "@/components/reui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
+import { Separator } from "@/components/reui/separator"
 import { cn } from "@/lib/utils"
 import { useCronExecutions } from "../context/useCronExecutionsHook"
 import {

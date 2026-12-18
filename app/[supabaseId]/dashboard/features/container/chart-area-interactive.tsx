@@ -12,7 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@/components/reui/card'
 import {
   ChartConfig,
   ChartContainer,
@@ -20,7 +20,7 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-} from '@/components/ui/chart'
+} from '@/components/reui/chart'
 import { useDashboardContext } from "../context/DashboardContext"
 
 export const description = "Gráfico de Leads e Conversões por Período"

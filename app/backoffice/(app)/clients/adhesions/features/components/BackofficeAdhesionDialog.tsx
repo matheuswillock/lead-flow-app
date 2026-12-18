@@ -6,8 +6,8 @@ import ButtonCopy from "@/components/smoothui/button-copy"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -15,9 +15,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
@@ -25,13 +25,13 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Checkbox } from "@/components/ui/checkbox"
+} from "@/components/reui/select"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/reui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
+import { Separator } from "@/components/reui/separator"
+import { Switch } from "@/components/reui/switch"
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group"
+import { Checkbox } from "@/components/reui/checkbox"
 import type { IBackofficeAdhesionsService } from "../services/IBackofficeAdhesionsService"
 import { BackofficeAdhesionsRequestError } from "../services/BackofficeAdhesionsService"
 import {

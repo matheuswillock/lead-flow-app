@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowRight, Loader2, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/reui/button';
 import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
@@ -13,20 +13,20 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from '@/components/reui/dialog';
+import { Input } from '@/components/reui/input';
 import { BrazilianPhoneInput } from '@/components/forms/fields/BrazilianPhoneInput';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/reui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/reui/radio-group';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/reui/select';
+import { Separator } from '@/components/reui/separator';
+import { Textarea } from '@/components/reui/textarea';
 import { cn } from '@/lib/utils';
 import {
   formatDocumentInput,

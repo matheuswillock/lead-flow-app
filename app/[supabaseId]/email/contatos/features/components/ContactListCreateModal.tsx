@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/components/reui/dialog";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
 import { useContactsContext } from "../context/ContactsContext";
 
 type ContactListCreateModalProps = {

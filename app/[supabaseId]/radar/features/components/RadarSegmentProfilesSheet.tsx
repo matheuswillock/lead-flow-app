@@ -1,6 +1,6 @@
 "use client"
 
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/reui/sheet"
 import type { RadarProfileDetail } from "../context/RadarTypes"
 import { RadarSegmentProfilesList } from "./RadarSegmentProfilesList"
 
