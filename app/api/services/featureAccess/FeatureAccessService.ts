@@ -295,6 +295,7 @@ export class FeatureAccessService implements IFeatureAccessService {
         betaLabelSlugs: [],
         waitlistSlugs: [],
         waitlistFeatures: [],
+        comingSoonSlugs: [],
         userRole: safeUserRole,
       }
     }
@@ -414,10 +415,14 @@ export class FeatureAccessService implements IFeatureAccessService {
 
     const waitlistFeatures: WaitlistFeatureSummary[] = []
     const waitlistSlugsSet = new Set<string>()
+    const comingSoonSlugsSet = new Set<string>()
     for (const feature of features) {
       const effectiveFeature = resolveEffectiveFeature(feature.id) ?? feature
       if (effectiveFeature.waitlistEnabled === true) {
         waitlistSlugsSet.add(feature.slug)
+        if (effectiveFeature.comingSoonEnabled === true) {
+          comingSoonSlugsSet.add(feature.slug)
+        }
         waitlistFeatures.push({
           slug: feature.slug,
           name: feature.name,
@@ -539,6 +544,7 @@ export class FeatureAccessService implements IFeatureAccessService {
       betaLabelSlugs,
       waitlistSlugs,
       waitlistFeatures,
+      comingSoonSlugs: Array.from(comingSoonSlugsSet),
       userRole: safeUserRole,
       mode: accessMode,
     }

@@ -33,6 +33,7 @@ function makeSnapshot(overrides: Partial<SidebarAccessSnapshot> = {}): SidebarAc
     FEATURE_SLUGS.STUDIO_MCP,
   ])
   const waitlist = new Set<string>([FEATURE_SLUGS.DIALER])
+  const comingSoon = new Set<string>([FEATURE_SLUGS.DIALER])
   const beta = new Set<string>([FEATURE_SLUGS.WHATSAPP, FEATURE_SLUGS.RADAR])
 
   return {
@@ -50,6 +51,7 @@ function makeSnapshot(overrides: Partial<SidebarAccessSnapshot> = {}): SidebarAc
     hasAccess: (slug) => allowed.has(slug),
     showsBetaLabel: (slug) => beta.has(slug),
     isWaitlist: (slug) => waitlist.has(slug),
+    isComingSoon: (slug) => comingSoon.has(slug),
     ...overrides,
   }
 }
@@ -103,7 +105,7 @@ describe("app-sidebar-items", () => {
     ])
   })
 
-  it("habilita Discador em Em breve apenas para Master e Manager e desabilita para Operator", () => {
+  it("mostra Discador navegável para Operator e Master quando há lista de espera", () => {
     const masterSnapshot = makeSnapshot({ isTeamMaster: true, activeRole: "manager" })
     const managerSnapshot = makeSnapshot({ isTeamMaster: false, activeRole: "manager" })
     const operatorSnapshot = makeSnapshot({
@@ -138,6 +140,18 @@ describe("app-sidebar-items", () => {
     expect(managerState.disabled).toBe(false)
 
     expect(operatorState.badge?.label).toBe("Em breve")
-    expect(operatorState.disabled).toBe(true)
+    expect(operatorState.disabled).toBe(false)
+  })
+
+  it("permite lista de espera sem badge Em breve", () => {
+    const snapshot = makeSnapshot({
+      isComingSoon: () => false,
+    })
+    const dialer = buildAppSidebarGroups(snapshot)[0]?.items.find(
+      (item) => item.featureSlug === FEATURE_SLUGS.DIALER
+    )
+
+    expect(dialer).toBeDefined()
+    expect(resolveSidebarItemState(dialer!, snapshot).badge).toBeNull()
   })
 })

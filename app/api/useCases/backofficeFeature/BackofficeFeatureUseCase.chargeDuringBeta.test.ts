@@ -143,4 +143,25 @@ describe("BackofficeFeatureUseCase chargeDuringBeta", () => {
     expect(output.isValid).toBe(true)
     expect(updatedChargeDuringBeta).toBe(true)
   })
+
+  it("desativa Em breve quando a lista de espera é desligada", async () => {
+    let updatedComingSoonEnabled: boolean | undefined
+    const useCase = new BackofficeFeatureUseCase(
+      createRepositoryMock({
+        findById: async () =>
+          makeFeature({ waitlistEnabled: true, comingSoonEnabled: true }),
+        update: async (_id, data) => {
+          updatedComingSoonEnabled = data.comingSoonEnabled
+          return makeFeature({ ...data })
+        },
+      })
+    )
+
+    const output = await useCase.update("feature-1", {
+      waitlistEnabled: false,
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(updatedComingSoonEnabled).toBe(false)
+  })
 })

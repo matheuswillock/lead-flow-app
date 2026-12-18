@@ -106,6 +106,7 @@ const IGNORED_DIRECTORIES = new Set([
   "coverage",
   "test-results",
   "worktrees", // Claude Code worktrees — temporary isolated copies, not project code
+  ".worktrees", // hidden feature worktrees are also outside project source
   // Agent tool configuration directories — not project source code
   ".agents",
   ".claude",

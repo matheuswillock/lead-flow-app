@@ -16,6 +16,7 @@ test.describe("app/[supabaseId]/discador", () => {
   let masterProfileId: string | null = null
   let masterTeamId: string | null = null
   let dialerFeatureId: string | null = null
+  let originalComingSoonEnabled = false
 
   test.beforeAll(async () => {
     const prisma = getPrisma()
@@ -35,10 +36,15 @@ test.describe("app/[supabaseId]/discador", () => {
 
     const dialer = await prisma.backofficeFeature.findUnique({
       where: { slug: "discador" },
-      select: { id: true },
+      select: { id: true, comingSoonEnabled: true },
     })
     expect(dialer, "Feature discador deve existir no catálogo").not.toBeNull()
     dialerFeatureId = dialer!.id
+    originalComingSoonEnabled = dialer!.comingSoonEnabled
+    await prisma.backofficeFeature.update({
+      where: { id: dialerFeatureId },
+      data: { comingSoonEnabled: true },
+    })
 
     const opProfile = await prisma.profile.create({
       data: {
@@ -72,6 +78,14 @@ test.describe("app/[supabaseId]/discador", () => {
       await prisma.backofficeFeatureWaitlistEntry
         .deleteMany({
           where: { profileId: masterProfileId, featureId: dialerFeatureId },
+        })
+        .catch(() => null)
+    }
+    if (dialerFeatureId) {
+      await prisma.backofficeFeature
+        .update({
+          where: { id: dialerFeatureId },
+          data: { comingSoonEnabled: originalComingSoonEnabled },
         })
         .catch(() => null)
     }
@@ -110,6 +124,10 @@ test.describe("app/[supabaseId]/discador", () => {
 
     const dialerLink = sidebar.getByRole("link", { name: "Discador" })
     await expect(dialerLink).toBeVisible()
+    const featureAccessResponse = await page.request.get("/api/v1/features/access")
+    expect(featureAccessResponse.ok()).toBe(true)
+    const featureAccess = await featureAccessResponse.json()
+    expect(featureAccess.result.comingSoonSlugs).toContain("discador")
     await expect(sidebar.getByText("Em breve").first()).toBeVisible()
 
     // Colapsa para o modo somente ícones e expande de volta
@@ -140,10 +158,14 @@ test.describe("app/[supabaseId]/discador", () => {
     await runResponsiveChecks(page)
   })
 
-  test("desabilita Discador na sidebar e bloqueia a página para usuário operator", async ({
+  test("permite Operator abrir a página informativa sem entrar na lista de espera", async ({
     context,
     page,
   }) => {
+    await getPrisma().backofficeFeature.update({
+      where: { id: dialerFeatureId! },
+      data: { comingSoonEnabled: false },
+    })
     await injectE2eAuthCookie(context, {
       supabaseId: operatorSupabaseId,
       email: operatorEmail,
@@ -159,13 +181,13 @@ test.describe("app/[supabaseId]/discador", () => {
     const sidebar = page.locator('[data-slot="sidebar"]')
     await expect(sidebar).toBeVisible({ timeout: 60_000 })
 
-    const disabledDialerButton = sidebar.getByRole("button", { name: /Discador/i })
-    await expect(disabledDialerButton).toBeVisible()
-    await expect(disabledDialerButton).toBeDisabled()
-    await expect(disabledDialerButton).toHaveAttribute("aria-disabled", "true")
+    const dialerLink = sidebar.getByRole("link", { name: /Discador/i })
+    await expect(dialerLink).toBeVisible()
+    await expect(dialerLink).toBeEnabled()
 
-    await page.goto(`/${operatorSupabaseId}/discador`)
-    await expect(page.locator("h1:visible", { hasText: "Acesso restrito à gestão" })).toBeVisible({ timeout: 30_000 })
+    await expect(sidebar.getByText("Em breve")).toHaveCount(0)
+    await dialerLink.click()
+    await expect(page.locator("h1:visible", { hasText: "Acesso será liberado em breve" })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("button", { name: "Entrar na lista de espera" })).toHaveCount(0)
   })
 })
