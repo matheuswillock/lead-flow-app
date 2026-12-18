@@ -78,7 +78,7 @@ export class ListConversationsUseCase {
 
     return {
       output: new Output(true, [], [], {
-        conversations: items.map(toConversationDto),
+        conversations: items.map((item) => toConversationDto(item, input.access)),
         nextCursor,
       }),
       status: 200,

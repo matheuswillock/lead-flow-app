@@ -843,20 +843,29 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         select: { leadId: true },
       })
       // Lead principal saiu: o vínculo mais recente que restar vira o principal (ou nenhum).
-      const nextPrimaryLeadId =
+      // Os donos da conversa seguem o novo principal, se ele tiver dono (mesma regra do atrelar).
+      const promotedPrimary =
         current.leadId === input.leadId
-          ? ((
-              await tx.whatsAppStudioConversationLead.findFirst({
-                where: { conversationId: input.conversationId },
-                orderBy: { createdAt: "desc" },
-                select: { leadId: true },
-              })
-            )?.leadId ?? null)
-          : current.leadId
+          ? await tx.whatsAppStudioConversationLead.findFirst({
+              where: { conversationId: input.conversationId },
+              orderBy: { createdAt: "desc" },
+              select: { lead: { select: { id: true, assignedTo: true, closerId: true } } },
+            })
+          : null
+      const promotedLead = promotedPrimary?.lead ?? null
+      const promotedHasOwner = Boolean(promotedLead?.assignedTo || promotedLead?.closerId)
 
       return tx.whatsAppStudioConversation.update({
         where: { id: input.conversationId },
-        data: { leadId: nextPrimaryLeadId },
+        data: {
+          leadId: current.leadId === input.leadId ? (promotedLead?.id ?? null) : current.leadId,
+          ...(current.leadId === input.leadId && promotedHasOwner
+            ? {
+                sdrProfileId: promotedLead?.assignedTo ?? null,
+                closerProfileId: promotedLead?.closerId ?? null,
+              }
+            : {}),
+        },
         select: conversationSelect,
       })
     })

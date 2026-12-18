@@ -7,6 +7,7 @@ import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featu
 import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
 import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
 import { dApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/DApiWhatsAppProvider"
+import { hasLeadAccess } from "@/app/api/v1/utils/teamAccess"
 import {
   ensureWhatsAppAddonAccess,
   requireVisibleConversation,
@@ -22,6 +23,10 @@ export interface LinkConversationLeadInput {
   leadId: string | null
   /** `link` acrescenta o lead (sem trocar o principal); `unlink` remove só este lead. */
   action?: "link" | "unlink"
+}
+
+function canManageLeadLinks(access: TeamAccess): boolean {
+  return access.isMaster || Boolean(hasLeadAccess(access.teamMember))
 }
 
 function defaultFeatureAccessService(): IFeatureAccessService {
@@ -56,7 +61,7 @@ export class LinkConversationLeadUseCase {
         leadId: null,
       })
       return {
-        output: new Output(true, ["Leads desvinculados da conversa"], [], toConversationDto(updated)),
+        output: new Output(true, ["Leads desvinculados da conversa"], [], toConversationDto(updated, input.access)),
         status: 200,
       }
     }
@@ -64,6 +69,12 @@ export class LinkConversationLeadUseCase {
     const isLinked = conversation.leadLinks.some(({ lead }) => lead.id === input.leadId)
 
     if (input.action === "unlink") {
+      if (!canManageLeadLinks(input.access)) {
+        return {
+          output: new Output(false, [], ["Sem permissão para desvincular leads"], null),
+          status: 403,
+        }
+      }
       if (!isLinked) {
         return {
           output: new Output(false, [], ["Lead não está vinculado a esta conversa"], null),
@@ -75,14 +86,14 @@ export class LinkConversationLeadUseCase {
         leadId: input.leadId,
       })
       return {
-        output: new Output(true, ["Lead desvinculado da conversa"], [], toConversationDto(updated)),
+        output: new Output(true, ["Lead desvinculado da conversa"], [], toConversationDto(updated, input.access)),
         status: 200,
       }
     }
 
     if (isLinked) {
       return {
-        output: new Output(true, ["Lead já vinculado à conversa"], [], toConversationDto(conversation)),
+        output: new Output(true, ["Lead já vinculado à conversa"], [], toConversationDto(conversation, input.access)),
         status: 200,
       }
     }
@@ -103,7 +114,7 @@ export class LinkConversationLeadUseCase {
         leadId: lead.id,
       })
       return {
-        output: new Output(true, ["Lead vinculado à conversa"], [], toConversationDto(updated)),
+        output: new Output(true, ["Lead vinculado à conversa"], [], toConversationDto(updated, input.access)),
         status: 200,
       }
     }
@@ -147,7 +158,7 @@ export class LinkConversationLeadUseCase {
     })
 
     return {
-      output: new Output(true, ["Lead vinculado à conversa"], [], toConversationDto(updated)),
+      output: new Output(true, ["Lead vinculado à conversa"], [], toConversationDto(updated, input.access)),
       status: 200,
     }
   }

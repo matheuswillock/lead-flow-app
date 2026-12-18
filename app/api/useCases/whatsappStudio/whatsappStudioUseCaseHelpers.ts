@@ -7,7 +7,7 @@ import type {
 import { Output } from "@/lib/output"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { canViewWhatsAppConversation } from "@/lib/whatsapp-studio/access"
-import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+import { hasLeadAccess, type TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
 import type {
   ConversationMessageRecord,
@@ -93,7 +93,12 @@ export interface UseCaseFailure {
   status: number
 }
 
-export function toConversationDto(record: ConversationSummaryRecord): WhatsAppConversationDto {
+// Quem não tem acesso a leads (sem função SDR e sem gestão) vê só id e status dos leads vinculados.
+export function toConversationDto(
+  record: ConversationSummaryRecord,
+  access: TeamAccess,
+): WhatsAppConversationDto {
+  const canSeeLeadDetails = access.isMaster || Boolean(hasLeadAccess(access.teamMember))
   return {
     id: record.id,
     teamId: record.teamId,
@@ -120,9 +125,9 @@ export function toConversationDto(record: ConversationSummaryRecord): WhatsAppCo
       : null,
     leads: record.leadLinks.map(({ lead }) => ({
       id: lead.id,
-      name: lead.name,
+      name: canSeeLeadDetails ? lead.name : "Lead restrito",
       status: lead.status,
-      phone: lead.phone,
+      phone: canSeeLeadDetails ? lead.phone : null,
     })),
     sdr: record.sdr,
     closer: record.closer,

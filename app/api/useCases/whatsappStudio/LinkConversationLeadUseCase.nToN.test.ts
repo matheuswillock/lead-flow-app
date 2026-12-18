@@ -8,6 +8,7 @@ import type {
 import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
 import type { IDApiWhatsAppProvider } from "@/app/api/services/whatsappStudio/provider/IDApiWhatsAppProvider"
 import { LinkConversationLeadUseCase } from "./LinkConversationLeadUseCase"
+import { toConversationDto } from "./whatsappStudioUseCaseHelpers"
 
 /**
  * Vínculo N:N: a conversa tem um lead principal (`leadId`) e pode ter outros leads do mesmo
@@ -167,5 +168,50 @@ describe("LinkConversationLeadUseCase — vários leads por conversa", () => {
       teamId: "team-1",
       leadId: null,
     })
+  })
+})
+
+const OPERATOR_WITHOUT_LEADS = {
+  ...MANAGER,
+  profileId: "op-1",
+  teamMember: { role: "operator", functions: [] },
+  canManageTeamWhatsApp: false,
+  isMaster: false,
+} as unknown as TeamAccess
+
+describe("vínculos de lead: visibilidade e permissão", () => {
+  it("quem não tem acesso a leads não consegue desvincular", async () => {
+    const { useCase, unlinkConversationLead } = setup(
+      conversation({ leadId: "lead-a", leadLinks: [linkedLead("lead-a")] }),
+      null,
+    )
+
+    const result = await useCase.execute({
+      access: OPERATOR_WITHOUT_LEADS,
+      conversationId: "conv-1",
+      leadId: "lead-a",
+      action: "unlink",
+    })
+
+    expect(result.status).toBe(403)
+    expect(unlinkConversationLead).not.toHaveBeenCalled()
+  })
+
+  it("DTO oculta nome e telefone dos leads para quem não tem acesso, mantendo id e status", () => {
+    const dto = toConversationDto(
+      conversation({ leadId: "lead-a", leadLinks: [linkedLead("lead-a")] }),
+      OPERATOR_WITHOUT_LEADS,
+    )
+
+    expect(dto.leads).toEqual([{ id: "lead-a", name: "Lead restrito", status: null, phone: null }])
+  })
+
+  it("DTO mostra nome e telefone para quem tem acesso a leads", () => {
+    const dto = toConversationDto(
+      conversation({ leadId: "lead-a", leadLinks: [linkedLead("lead-a")] }),
+      MANAGER,
+    )
+
+    expect(dto.leads[0]).toEqual({ id: "lead-a", name: "Lead lead-a", status: null, phone: "5511988887777" })
   })
 })
