@@ -18,7 +18,6 @@ import type {
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppTeamLeadOption,
-  WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "./WhatsAppStudioTypes"
 import {
@@ -41,7 +40,6 @@ export function useWhatsAppStudioHook() {
   const [conversations, setConversations] = useState<WhatsAppConversation[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<WhatsAppMessage[]>([])
-  const [operators, setOperators] = useState<WhatsAppTeamOperatorOption[]>([])
 
   const [searchQuery, setSearchQuery] = useState("")
   const [conversationFilters, setConversationFilters] = useState<ConversationListFilters>(
@@ -59,7 +57,8 @@ export function useWhatsAppStudioHook() {
 
   const [isNewConversationOpen, setIsNewConversationOpen] = useState(false)
   const [isLinkLeadOpen, setIsLinkLeadOpen] = useState(false)
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
+  const [isCreateLeadOpen, setIsCreateLeadOpen] = useState(false)
+  const [isCreatingLead, setIsCreatingLead] = useState(false)
 
   const deepLinkHandledRef = useRef(false)
   const connectionMutationRef = useRef(false)
@@ -76,12 +75,6 @@ export function useWhatsAppStudioHook() {
     () => conversations.reduce((sum, item) => sum + (item.unreadCount ?? 0), 0),
     [conversations],
   )
-
-  const isPrivilegedRole = useMemo(() => {
-    if (!user) return false
-    if (user.isMaster) return true
-    return user.role === "manager" || user.role === "backoffice"
-  }, [user])
 
   const loadConnectionState = useCallback(async () => {
     if (!activeTeamId || connectionMutationRef.current) return null
@@ -192,11 +185,6 @@ export function useWhatsAppStudioHook() {
     }, 220)
     return () => clearTimeout(timer)
   }, [activeTeamId, connectionState?.hasAddonAccess, searchQuery, loadConversations])
-
-  useEffect(() => {
-    if (!activeTeamId || !connectionState?.hasAddonAccess || !isPrivilegedRole) return
-    void whatsAppStudioService.listTeamOperators(supabaseId, activeTeamId).then(setOperators)
-  }, [activeTeamId, connectionState?.hasAddonAccess, isPrivilegedRole, supabaseId])
 
   useEffect(() => {
     if (selectedConversationId) {
@@ -476,7 +464,6 @@ export function useWhatsAppStudioHook() {
         setConversations((prev) =>
           prev.map((item) => (item.id === updated.id ? updated : item)),
         )
-        setIsAssignModalOpen(false)
         toast.success("Atribuição atualizada")
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Erro ao atribuir conversa")
@@ -611,6 +598,33 @@ export function useWhatsAppStudioHook() {
     enabled: Boolean(activeTeamId && connectionState?.hasAddonAccess),
   })
 
+  // --- create-lead ---
+  const handleCreateLeadAndLink = useCallback(
+    async (payload: { name: string; phone?: string | null }) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      setIsCreatingLead(true)
+      try {
+        const updated = await whatsAppStudioService.createLeadAndLink(
+          supabaseId,
+          activeTeamId,
+          selectedConversationId,
+          payload,
+        )
+        setConversations((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item)),
+        )
+        toast.success("Lead criado e atrelado à conversa")
+        return true
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao criar lead")
+        return false
+      } finally {
+        setIsCreatingLead(false)
+      }
+    },
+    [activeTeamId, selectedConversationId, supabaseId],
+  )
+
   return {
     ...conversationListCatalog,
     conversationFilters,
@@ -618,14 +632,12 @@ export function useWhatsAppStudioHook() {
     supabaseId,
     activeTeamId,
     currentUser: user,
-    isPrivilegedRole,
     connectionState,
     conversations,
     selectedConversation,
     selectedConversationId,
     setSelectedConversationId,
     messages,
-    operators,
     totalUnreadCount,
     searchQuery,
     setSearchQuery,
@@ -642,8 +654,9 @@ export function useWhatsAppStudioHook() {
     setIsNewConversationOpen,
     isLinkLeadOpen,
     setIsLinkLeadOpen,
-    isAssignModalOpen,
-    setIsAssignModalOpen,
+    isCreateLeadOpen,
+    setIsCreateLeadOpen,
+    isCreatingLead,
     loadConnectionState,
     loadConversations,
     handleStartAddonCheckout,
@@ -654,6 +667,7 @@ export function useWhatsAppStudioHook() {
     handleSendMessage,
     handleUploadMedia,
     handleLinkLead,
+    handleCreateLeadAndLink,
     handleAssignConversation,
     searchLeads,
     handleEditMessage,

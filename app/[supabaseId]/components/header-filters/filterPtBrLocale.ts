@@ -53,7 +53,7 @@ export const HEADER_FILTER_LABELS: Partial<FilterLabels> = {
   duplicate: "Duplicar",
   negate: "Inverter",
   convertToAdvanced: "Editor avançado",
-  remove: "Remover",
+  remove: "Limpar filtros",
   chipMenu: (fieldLabel) => `Opções do filtro ${fieldLabel}`,
   filtersLabel: "Filtros",
   filterLabel: (condition) => condition,

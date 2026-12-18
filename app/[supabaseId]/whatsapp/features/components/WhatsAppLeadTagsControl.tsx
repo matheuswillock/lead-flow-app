@@ -15,12 +15,35 @@ interface WhatsAppLeadTagsControlProps {
   onRemoveTag: (tagId: string) => Promise<boolean>
 }
 
-// Cor da etiqueta é dado do usuário: só tinge o fundo e a borda; o texto segue o tema.
+// Paleta fixa de etiquetas: o texto deriva da cor (--stage-foreground-mix) para passar 4.5:1 nos dois temas.
 export function tagChipStyle(color: string): CSSProperties {
   return {
-    backgroundColor: `color-mix(in oklab, ${color} 16%, transparent)`,
-    borderColor: `color-mix(in oklab, ${color} 45%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`,
+    borderColor: `color-mix(in srgb, ${color} 45%, transparent)`,
+    color: `color-mix(in oklab, ${color} var(--stage-foreground-mix), var(--foreground))`,
   }
+}
+
+/** Chip de etiqueta do lead: Badge da ReUI com ícone de etiqueta e cor da etiqueta. */
+export function LeadTagBadge({
+  tag,
+  size = "default",
+}: {
+  tag: { id: string; name: string; color: string }
+  size?: "xs" | "sm" | "default"
+}) {
+  return (
+    <Badge
+      variant="outline"
+      size={size}
+      radius="full"
+      className="max-w-full gap-1"
+      style={tagChipStyle(tag.color)}
+    >
+      <Tag aria-hidden="true" className="size-3 shrink-0" />
+      <span className="truncate">{tag.name}</span>
+    </Badge>
+  )
 }
 
 export function WhatsAppLeadTagsControl({
@@ -57,17 +80,7 @@ export function WhatsAppLeadTagsControl({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {leadTags.map((tag) => (
-        <Badge
-          key={tag.id}
-          variant="outline"
-          size="default"
-          radius="full"
-          className="gap-1 text-foreground"
-          style={tagChipStyle(tag.color)}
-        >
-          <Tag aria-hidden="true" className="size-3" />
-          {tag.name}
-        </Badge>
+        <LeadTagBadge key={tag.id} tag={tag} />
       ))}
 
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
