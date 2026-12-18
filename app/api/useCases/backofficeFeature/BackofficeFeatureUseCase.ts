@@ -26,6 +26,7 @@ export interface CreateBackofficeFeatureInput {
   defaultAccessLevel?: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
   waitlistEnabled?: boolean
+  comingSoonEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean
@@ -43,6 +44,7 @@ export interface UpdateBackofficeFeatureInput {
   defaultAccessLevel?: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
   waitlistEnabled?: boolean
+  comingSoonEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean
@@ -135,6 +137,8 @@ export class BackofficeFeatureUseCase {
       const createBilledSeparately =
         createInheritParentSettings ? false : (input.billedSeparately ?? false)
       const createWaitlistEnabled = createInheritParentSettings ? false : (input.waitlistEnabled ?? false)
+      const createComingSoonEnabled =
+        !createInheritParentSettings && createWaitlistEnabled && (input.comingSoonEnabled ?? false)
       const createBetaEnabled =
         createInheritParentSettings || createWaitlistEnabled ? false : (input.betaEnabled ?? false)
       const createChargeDuringBeta =
@@ -180,6 +184,7 @@ export class BackofficeFeatureUseCase {
         defaultAccessLevel: input.defaultAccessLevel ?? "FULL",
         betaEnabled: createBetaEnabled,
         waitlistEnabled: createWaitlistEnabled,
+        comingSoonEnabled: createComingSoonEnabled,
         chargeDuringBeta: createChargeDuringBeta,
         inheritParentSettings: createInheritParentSettings,
         billedSeparately: input.parentId ? createBilledSeparately : false,
@@ -253,6 +258,10 @@ export class BackofficeFeatureUseCase {
         : input.betaEnabled !== undefined
           ? input.betaEnabled
           : existing.betaEnabled
+      const effectiveComingSoonEnabled =
+        effectiveWaitlistEnabled && !effectiveInheritParentSettings
+          ? input.comingSoonEnabled ?? existing.comingSoonEnabled
+          : false
       const effectiveAccessMode =
         input.accessMode !== undefined ? input.accessMode : existing.accessMode
       const effectiveProductSlug = Object.prototype.hasOwnProperty.call(input, "productSlug")
@@ -293,6 +302,7 @@ export class BackofficeFeatureUseCase {
         ...input,
         betaEnabled: effectiveBetaEnabled,
         waitlistEnabled: effectiveWaitlistEnabled,
+        comingSoonEnabled: effectiveComingSoonEnabled,
         chargeDuringBeta: effectiveChargeDuringBeta,
         ...(effectiveInheritParentSettings
           ? { billedSeparately: false }

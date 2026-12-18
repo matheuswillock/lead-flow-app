@@ -15,6 +15,7 @@ export interface BackofficeFeatureItem {
   betaEnabled: boolean
   chargeDuringBeta: boolean
   waitlistEnabled: boolean
+  comingSoonEnabled: boolean
   inheritParentSettings: boolean
   billedSeparately: boolean
   isActive: boolean
@@ -42,6 +43,7 @@ export interface BackofficeFeatureFormData {
   betaEnabled: boolean
   chargeDuringBeta: boolean
   waitlistEnabled: boolean
+  comingSoonEnabled: boolean
   inheritParentSettings: boolean
   billedSeparately: boolean
   isActive: boolean
@@ -59,6 +61,7 @@ export const EMPTY_FEATURE_FORM: BackofficeFeatureFormData = {
   betaEnabled: false,
   chargeDuringBeta: false,
   waitlistEnabled: false,
+  comingSoonEnabled: false,
   inheritParentSettings: false,
   billedSeparately: false,
   isActive: true,

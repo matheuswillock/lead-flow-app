@@ -21,6 +21,7 @@ const activeFeatureSelect = {
   parentId: true,
   inheritParentSettings: true,
   betaEnabled: true,
+  comingSoonEnabled: true,
   waitlistEnabled: true,
   chargeDuringBeta: true,
   accessMode: true,

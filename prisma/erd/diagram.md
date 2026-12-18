@@ -3779,6 +3779,7 @@ failed failed
     BackofficeFeatureAccessLevel defaultAccessLevel 
     Boolean betaEnabled 
     Boolean waitlist_enabled 
+    Boolean coming_soon_enabled
     Boolean charge_during_beta 
     Boolean inheritParentSettings 
     Boolean billedSeparately 

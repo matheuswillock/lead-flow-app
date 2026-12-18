@@ -23,7 +23,7 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import { SidebarCommandSearch, type SidebarSearchEntry } from "@/components/sidebar-command-search"
 import { TeamSwitcher } from "@/components/team-switcher"
 import { NavUser } from "./nav-user"
@@ -77,7 +77,7 @@ export function AppSidebar({
     canSupportSearch,
     enterSupportTeam,
   } = useTeamContext()
-  const { hasAccess, showsBetaLabel, isWaitlist } = useFeatureAccess()
+  const { hasAccess, showsBetaLabel, isWaitlist, isComingSoon } = useFeatureAccess()
   const { access: operationalAccess } = useOperationalAccess()
   const { unreadMessages } = useWhatsAppUnreadCount({ enabled: hasAccess(FEATURE_SLUGS.WHATSAPP) })
 
@@ -144,6 +144,7 @@ export function AppSidebar({
       hasAccess,
       showsBetaLabel,
       isWaitlist,
+      isComingSoon,
     }),
     [
       activeFunctions,
@@ -157,6 +158,7 @@ export function AppSidebar({
       hasAccess,
       isTeamMaster,
       isWaitlist,
+      isComingSoon,
       operationalAccess.associadosQueue,
       showsBetaLabel,
       supabaseId,

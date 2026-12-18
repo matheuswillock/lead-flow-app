@@ -119,6 +119,7 @@ export function BackofficeFeatureProvider({ children, featureService }: Props) {
       betaEnabled: feature.betaEnabled,
       chargeDuringBeta: feature.chargeDuringBeta ?? false,
       waitlistEnabled: feature.waitlistEnabled ?? false,
+      comingSoonEnabled: feature.comingSoonEnabled ?? false,
       inheritParentSettings: feature.inheritParentSettings,
       billedSeparately: feature.billedSeparately,
       isActive: feature.isActive,
@@ -148,6 +149,9 @@ export function BackofficeFeatureProvider({ children, featureService }: Props) {
         }
         if (field === "waitlistEnabled" && typeof value === "boolean") {
           return applyWaitlistEnabledChange(prev, value)
+        }
+        if (field === "comingSoonEnabled" && typeof value === "boolean") {
+          return { ...prev, comingSoonEnabled: prev.waitlistEnabled && value }
         }
         return { ...prev, [field]: value }
       })
