@@ -33,6 +33,7 @@ const FEATURE_BASE_SELECT = {
   defaultAccessLevel: true,
   betaEnabled: true,
   waitlistEnabled: true,
+  comingSoonEnabled: true,
   chargeDuringBeta: true,
   inheritParentSettings: true,
   billedSeparately: true,
@@ -161,6 +162,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
         defaultAccessLevel: data.defaultAccessLevel,
         betaEnabled: data.betaEnabled ?? false,
         waitlistEnabled: data.waitlistEnabled ?? false,
+        comingSoonEnabled: data.comingSoonEnabled ?? false,
         chargeDuringBeta: data.chargeDuringBeta ?? false,
         inheritParentSettings: data.inheritParentSettings ?? false,
         billedSeparately: data.billedSeparately ?? false,
@@ -190,6 +192,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
         }),
         ...(data.betaEnabled !== undefined && { betaEnabled: data.betaEnabled }),
         ...(data.waitlistEnabled !== undefined && { waitlistEnabled: data.waitlistEnabled }),
+        ...(data.comingSoonEnabled !== undefined && { comingSoonEnabled: data.comingSoonEnabled }),
         ...(data.chargeDuringBeta !== undefined && {
           chargeDuringBeta: data.chargeDuringBeta,
         }),

@@ -18,6 +18,7 @@ export default [
       'coverage/**',
       'test-results/**',
       'worktrees/**',
+      '.worktrees/**',
       '.agents/**',
       '.claude/**',
       '.codestudio/**',

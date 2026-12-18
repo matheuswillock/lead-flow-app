@@ -112,9 +112,14 @@ test.describe("app/backoffice/(app)/features/lista-de-espera", () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto("/backoffice/features")
     await page.getByRole("button", { name: "Nova funcionalidade" }).click()
-    await expect(
-      page.getByRole("switch", { name: "Habilitar Em breve e Lista de espera" })
-    ).toBeVisible()
+    const waitlistSwitch = page.getByRole("switch", { name: "Habilitar lista de espera" })
+    const comingSoonSwitch = page.getByRole("switch", { name: "Exibir tag Em breve no menu" })
+    await expect(waitlistSwitch).toBeVisible()
+    await expect(comingSoonSwitch).toBeDisabled()
+    await waitlistSwitch.click()
+    await expect(comingSoonSwitch).toBeEnabled()
+    await comingSoonSwitch.click()
+    await expect(comingSoonSwitch).toBeChecked()
 
     await page.goto("/backoffice/notificacoes-vendas")
     await expect(page.getByRole("tab", { name: /Lista de espera/i }).or(page.getByText("Lista de espera").first())).toBeVisible({

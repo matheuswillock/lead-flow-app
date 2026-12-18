@@ -141,6 +141,7 @@ const FEATURES: Array<{
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled: boolean
   waitlistEnabled?: boolean
+  comingSoonEnabled?: boolean
   inheritParentSettings: boolean
   isActive?: boolean
   sortOrder: number
@@ -149,7 +150,7 @@ const FEATURES: Array<{
 }> = [
   // ── CRM guarda-chuva ──────────────────────────────────────────────────────
   { slug: "crm", name: "CRM", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 10, productSlug: "crm" },
-  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, waitlistEnabled: true, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "crm" },
+  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, waitlistEnabled: true, comingSoonEnabled: true, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-dashboard",        name: "Dashboard",          accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 20, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-lead-transfers",   name: "Transferências",     accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 35, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-calendar",         name: "Calendário",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 40, parentSlug: "crm", productSlug: "crm" },
@@ -532,6 +533,8 @@ async function main() {
   for (const feature of FEATURES) {
     const inheritParentSettings = feature.inheritParentSettings
     const waitlistEnabled = inheritParentSettings ? false : (feature.waitlistEnabled ?? false)
+    const comingSoonEnabled =
+      inheritParentSettings || !waitlistEnabled ? false : (feature.comingSoonEnabled ?? false)
     const betaEnabled = inheritParentSettings || waitlistEnabled ? false : feature.betaEnabled
     const billedSeparately = resolveBilledSeparately(feature.parentSlug, inheritParentSettings)
     const isActive = feature.isActive ?? true
@@ -546,6 +549,7 @@ async function main() {
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
         waitlistEnabled,
+        comingSoonEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,
@@ -559,6 +563,7 @@ async function main() {
         defaultAccessLevel: feature.defaultAccessLevel,
         betaEnabled,
         waitlistEnabled,
+        comingSoonEnabled,
         inheritParentSettings,
         billedSeparately,
         sortOrder: feature.sortOrder,

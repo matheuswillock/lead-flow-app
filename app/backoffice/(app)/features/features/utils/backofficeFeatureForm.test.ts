@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { EMPTY_FEATURE_FORM } from "../context/BackofficeFeatureTypes"
 import {
   applyBetaEnabledChange,
+  applyWaitlistEnabledChange,
   canChargeDuringBeta,
   formToPayload,
   getChargeDuringBetaClientHint,
@@ -68,6 +69,16 @@ describe("backofficeFeatureForm chargeDuringBeta", () => {
     const next = applyBetaEnabledChange(prev, false)
     expect(next.betaEnabled).toBe(false)
     expect(next.chargeDuringBeta).toBe(false)
+    expect(next.comingSoonEnabled).toBe(false)
+  })
+
+  it("desligar lista de espera também desliga Em breve", () => {
+    const next = applyWaitlistEnabledChange(
+      { ...EMPTY_FEATURE_FORM, waitlistEnabled: true, comingSoonEnabled: true },
+      false
+    )
+    expect(next.waitlistEnabled).toBe(false)
+    expect(next.comingSoonEnabled).toBe(false)
   })
 
   it("formToPayload inclui chargeDuringBeta", () => {
@@ -76,10 +87,12 @@ describe("backofficeFeatureForm chargeDuringBeta", () => {
       name: "E-mail",
       betaEnabled: true,
       chargeDuringBeta: true,
+      comingSoonEnabled: true,
       accessMode: "ADDON",
       productSlug: "email",
     })
     expect(payload.chargeDuringBeta).toBe(true)
+    expect(payload.comingSoonEnabled).toBe(true)
     expect(payload.betaEnabled).toBe(true)
     expect(payload.productSlug).toBe("email")
   })
