@@ -1,6 +1,6 @@
 ---
 mode: 'agent'
-description: "Guardrail do Design System do Corretor Studio para TODA mudança de frontend. Usar SEMPRE que for criar OU alterar qualquer código visual em produção (TSX/JSX, componente, tela, página, modal, formulário, card, tabela, badge, layout, classes Tailwind, estilos, tokens) no corretor-studio-app — inclusive em edições pequenas de UI já existente. Garante uso dos tokens semânticos do DESIGN.md/globals.css, componentes shadcn/ui via MCP, ícones Lucide, tipografia Poppins/Inter e validação design:check antes de finalizar."
+description: "Guardrail do Design System do Corretor Studio para TODA mudança de frontend. Usar SEMPRE que for criar OU alterar qualquer código visual em produção (TSX/JSX, componente, tela, página, modal, formulário, card, tabela, badge, layout, classes Tailwind, estilos, tokens) no corretor-studio-app — inclusive em edições pequenas de UI já existente. Garante uso dos tokens semânticos do DESIGN.md/globals.css, componentes RE UI (e primitivos shadcn radix-vega) via MCP, ícones Lucide, tipografia Poppins/Inter e validação design:check antes de finalizar."
 ---
 
 <!-- GENERATED FILE - DO NOT EDIT DIRECTLY -->
@@ -42,16 +42,20 @@ Em conflito, vence o documento de tokens (`DESIGN.md` > `globals.css` > demais).
 
 Para briefs de tela nova, delegar ao skill `corretor-studio-design`. Para arquitetura de feature, ao `corretor-studio-frontend`. Este guardrail foca em **conformidade visual de cada edit**.
 
-## Passo 3 — shadcn primeiro (componente novo)
+## Passo 3 — RE UI primeiro (componente novo ou arquivo legado tocado)
 
-Antes de escrever markup customizado, consultar o registry via MCP:
+A stack padrão é a RE UI; o paralelo shadcn → RE UI está em `docs/design/shadcn-to-reui-migration.md`. Antes de escrever markup customizado, consultar o MCP da RE UI e só então o registry shadcn:
 
 ```
-shadcn:search_items_in_registries → shadcn:view_items_in_registries → shadcn:get_add_command_for_items
-bunx --bun shadcn@latest add <componente>
+reui:search → reui:get_component (API real) → reui:get_examples / get_example (agentNotes, whenNotToUse)
+bunx --bun shadcn@latest add @reui/<item> --dry-run   # instala em components/reui; recuse overwrites
 ```
 
-Só criar markup próprio quando o componente não existir no registry.
+- Onde a RE UI não tem componente (button, dialog, input…), use o primitivo shadcn `radix-vega` em `components/reui/`, com os ajustes do projeto portados.
+- Código novo não importa módulo legado de `@/components/ui/*`. Arquivo da `uiShadcnLegacyAllowlist` que for tocado migra e sai da lista no mesmo PR (`governance:check-reui-migration`).
+- Smooth UI (`components/smoothui`) e animate-ui continuam.
+
+Só criar markup próprio quando nem a RE UI nem o registry shadcn tiverem o componente.
 
 ## Regras inegociáveis (MUST)
 
@@ -102,12 +106,12 @@ Não reportar a tarefa como concluída se qualquer comando falhar.
 
 - [ ] Zero hex hardcoded em UI temável — só tokens semânticos.
 - [ ] Superfície correta (blur/orbs só em marketing).
-- [ ] Componentes priorizam shadcn/ui e `ui_kits/app/` antes de markup custom.
+- [ ] Componentes priorizam RE UI (`components/reui`), depois primitivo shadcn radix-vega e `ui_kits/app/`, antes de markup custom; nenhum import legado novo de `@/components/ui/*`.
 - [ ] Sem `dark:` manual de cor; light/dark coerentes pelos tokens.
 - [ ] Tipografia correta para a superfície (Poppins / Poppins+Inter).
 - [ ] Ícones Lucide, sem emoji; copy pt-BR sentence case.
 - [ ] CTA primário com shape e shadow quente únicos.
-- [ ] `design:check`, `lint`, `typecheck`, `governance:check`, `lint:pt-br` passaram.
+- [ ] `design:check`, `lint`, `typecheck`, `governance:check`, `governance:check-reui-migration`, `lint:pt-br` passaram.
 
 ## Anti-padrões (MUST NOT)
 
