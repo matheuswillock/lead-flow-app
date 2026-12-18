@@ -2,11 +2,11 @@
 
 import { useState } from "react"
 import { Archive, CalendarX, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, Eye, MoreHorizontal, Send, Trash2, Pencil, BarChart3, ScrollText } from "lucide-react"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +24,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import {
   Table,
   TableBody,
@@ -32,7 +32,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { CampaignStatusBadge } from "./CampaignStatusBadge"
 import {
   CampaignDispatchProgressLine,

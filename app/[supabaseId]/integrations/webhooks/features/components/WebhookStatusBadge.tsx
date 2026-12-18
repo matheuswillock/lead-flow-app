@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import type { TeamWebhookStatus } from "../services/ITeamWebhooksService";
 
 const STATUS_CONFIG: Record<

@@ -6,9 +6,9 @@ import { useParams } from "next/navigation";
 import { toast } from "@/components/smoothui/toast";
 import { AlertTriangle, Braces, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
 import {
   Field,
   FieldContent,
@@ -16,14 +16,14 @@ import {
   FieldError,
   FieldGroup,
   FieldTitle,
-} from "@/components/ui/field";
+} from "@/components/reui/field";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import {
   BUILTIN_EMAIL_VARIABLES,
   BUILTIN_EMAIL_FUNCTIONS,

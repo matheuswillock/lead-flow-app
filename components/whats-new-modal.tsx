@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Bot, Calculator, CalendarDays, Search } from "lucide-react"
 import { useTeamContext } from "@/app/context/TeamContext"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from "@/components/reui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/reui/dialog"
 
 export const WHATS_NEW_VERSION = "v2"
 

@@ -1,15 +1,15 @@
 "use client"
 
 import { BookUser } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/reui/button"
+import { Separator } from "@/components/reui/separator"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import { useContactsContext } from "../context/ContactsContext"
 import { ContactListPanel } from "../components/ContactListPanel"
 import { ContactListCreateModal } from "../components/ContactListCreateModal"

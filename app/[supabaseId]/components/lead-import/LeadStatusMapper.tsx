@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/ui/field";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/reui/field";
 import { ImportMappingHeader } from "@/components/import/ImportMappingHeader";
 import { ImportSelect } from "@/components/import/ImportSelect";
 import {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { ArrowRight } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 export const CHECKOUT_REDIRECT_SECONDS = 5
 

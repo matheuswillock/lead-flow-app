@@ -3,9 +3,9 @@
 import type { ReactNode } from "react";
 import { History, Pencil, Trash2 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Switch } from "@/components/reui/switch";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import type { AutomationRule } from "../context/AutomationsTypes";
 

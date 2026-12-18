@@ -1,7 +1,7 @@
 "use client"
 
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import { RADAR_IMPORT_FIELDS, isRadarNewFieldKey } from "@/lib/radarImport/radarImportFields"
 
 type RadarImportSummaryProps = {

@@ -1,8 +1,8 @@
 "use client"
 
 import { KeyRound, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"

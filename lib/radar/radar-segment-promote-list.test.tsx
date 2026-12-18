@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { TooltipProvider } from "@/components/reui/tooltip"
 import type { RadarProfileListItem } from "@/app/[supabaseId]/radar/features/context/RadarTypes"
 import { RadarSegmentProfilesList } from "@/app/[supabaseId]/radar/features/components/RadarSegmentProfilesList"
 import { removeProfileFromSegmentList } from "./radar-segment-promote-list"

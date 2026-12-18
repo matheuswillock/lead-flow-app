@@ -7,16 +7,16 @@ import { ptBR } from 'date-fns/locale';
 import { Mail, MessageCircle, MessageSquare, Phone, Smile } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/reui/button';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/reui/select';
+import { Skeleton } from '@/components/reui/skeleton';
+import { Textarea } from '@/components/reui/textarea';
 import { useTeamContext } from '@/app/context/TeamContext';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import type { LeadActivityResponseDTO } from '@/app/api/v1/leads/DTO/leadResponseDTO';

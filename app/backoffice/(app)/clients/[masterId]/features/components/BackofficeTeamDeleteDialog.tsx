@@ -12,7 +12,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 import { API_CLIENT_BASE } from "@/lib/route-map";
 

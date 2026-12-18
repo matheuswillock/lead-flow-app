@@ -15,8 +15,8 @@ import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { useUserContext } from "@/app/context/UserContext"
 import { TaskCard, type TaskItem } from "@/components/task-card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -24,9 +24,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/dialog"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
 import { formatIntimezone } from "@/lib/dates"
 import {
   getMeetingPresenceAlertLabel,

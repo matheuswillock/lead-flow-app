@@ -1,11 +1,11 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table-v8";
 import { ArrowUpDown, CircleCheck, CircleX } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatIntimezone } from "@/lib/dates";
 import { describeAccessSummary, type TeamMemberAccessSummary } from "@/lib/team-member-access/access-history";

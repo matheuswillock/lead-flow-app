@@ -2,7 +2,7 @@
 
 import { CreditCard } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /**
  * Cartão enviado e ainda sem confirmação da operadora. A tela atualiza sozinha; o botão só força

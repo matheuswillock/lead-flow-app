@@ -1,13 +1,13 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/reui/tooltip";
 import type { TeamWebhookStatus } from "../services/ITeamWebhooksService";
 
 type Props = {

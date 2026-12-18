@@ -4,11 +4,11 @@ import * as React from "react";
 import { toast } from "@/components/smoothui/toast";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/reui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/reui/dialog";
+import { Label } from "@/components/reui/label";
+import { Input } from "@/components/reui/input";
+import { Textarea } from "@/components/reui/textarea";
 
 export type LeadStatusTriggerPayload =
   | {

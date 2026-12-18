@@ -4,16 +4,16 @@ import Link from "next/link"
 import { useState } from "react"
 import { CalendarRange, CircleCheckBig, CircleX, Crown, ExternalLink, KeyRound, Mail, Send, ShieldBan } from "lucide-react"
 import { AvatarFallback, Avatar } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
+} from "@/components/reui/sheet"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { formatIntimezone } from "@/lib/dates/formatters"
 import { maskPhone } from "@/lib/masks"

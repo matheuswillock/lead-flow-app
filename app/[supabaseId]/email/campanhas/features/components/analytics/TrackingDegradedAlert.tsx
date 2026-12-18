@@ -3,8 +3,8 @@
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { AlertTriangle, Settings } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
 
 type TrackingDegradedAlertProps = {
   warnings?: string[] | null

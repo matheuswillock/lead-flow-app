@@ -2,17 +2,17 @@
 
 import { useEffect } from "react"
 import { RefreshCw } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent } from "@/components/reui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/reui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { useBackofficeClientEmailsContext } from "../context/BackofficeClientEmailsContext"
 import type { EmailSection } from "../context/BackofficeClientEmailsTypes"
 import { BackofficeCampanhasContainer } from "../campanhas/container/BackofficeCampanhasContainer"

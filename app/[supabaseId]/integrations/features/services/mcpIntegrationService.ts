@@ -9,12 +9,18 @@ export type TeamMcpGrantItem = {
   scopes: string[]
   lastUsedAt: string | null
   createdAt: string
+  /** Papel do membro no time: manager, backoffice ou operator. */
+  memberRole?: string | null
+  /** Funções do membro no time: SDR ou CLOSER. */
+  memberFunctions?: string[]
 }
 
 export async function listTeamMcpGrants(): Promise<{
   ok: boolean
   grants: TeamMcpGrantItem[]
   error?: string
+  /** Operador ou backoffice: o servidor só libera a lista para dono da conta e manager. */
+  forbidden?: boolean
 }> {
   const res = await fetch(`${API_CLIENT_BASE}/integrations/mcp`, {
     method: "GET",
@@ -27,6 +33,7 @@ export async function listTeamMcpGrants(): Promise<{
       ok: false,
       grants: [],
       error: data?.errorMessages?.join(" ") || "Não foi possível carregar as conexões MCP.",
+      forbidden: res.status === 403,
     }
   }
 

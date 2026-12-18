@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,7 +14,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import { cn } from "@/lib/utils"
 import { EmailCreatorAttribution } from "@/components/email/EmailCreatorAttribution"
 import type { StudioEmailContactList } from "../../services/IBackofficeStudioEmailService"

@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Calculator, ExternalLink } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Skeleton } from "@/components/reui/skeleton";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import type { Output } from "@/lib/output";
 

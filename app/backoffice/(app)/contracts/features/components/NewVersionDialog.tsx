@@ -4,17 +4,17 @@ import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { Loader2, FilePlus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import { ImportFileDropzone } from "@/components/import/ImportFileDropzone"
 import { PDF_IMPORT_DROPZONE_CONFIG } from "@/components/import/pdfDropzoneConfig"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
 import { useBackofficeContracts } from "../context/BackofficeContractsContext"
 
 export function NewVersionDialog({

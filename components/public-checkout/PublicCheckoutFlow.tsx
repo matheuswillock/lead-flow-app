@@ -26,8 +26,8 @@ import {
   phaseIndexForField,
   previousPhaseIndex,
 } from "@/components/checkout/checkoutPhases"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
 import type { AvailableBillingTypes } from "@/lib/payment-methods/availability"
 import { pickBillingType, resolveCheckoutMethods } from "./checkoutMethods"
 import { isPixExpired } from "./pixExpiry"

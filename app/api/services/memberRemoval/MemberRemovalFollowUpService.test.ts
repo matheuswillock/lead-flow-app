@@ -28,12 +28,47 @@ function build(overrides: Record<string, unknown> = {}) {
     revokeAuthSessions: mock(async (_authUserId: string) => {}),
     countRemainingTeamMemberships: mock(async (_profileId: string) => 0),
     moveActiveTeamAway: mock(async (_profileId: string, _removedTeamId: string) => {}),
+    revokeMcpGrantsOfMember: mock(async (_teamId: string, _profileId: string) => 1),
   }
   const repo = { ...base, ...overrides } as typeof base
   const invalidate = mock((_input: { recipientProfileIds: string[] }) => {})
   const service = new MemberRemovalFollowUpService(repo as IMemberRemovalRepository, invalidate)
   return { repo, invalidate, service }
 }
+
+describe("MemberRemovalFollowUpService — conexões MCP", () => {
+  it("revoga as conexões MCP do removido no time", async () => {
+    const { repo, service } = build()
+
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
+
+    expect(repo.revokeMcpGrantsOfMember).toHaveBeenCalledWith(TEAM, REMOVED)
+    expect(result.mcpGrantsRevoked).toBe(1)
+  })
+
+  it("falha ao revogar a conexão não desfaz a remoção nem impede as demais etapas", async () => {
+    const { repo, service } = build({
+      revokeMcpGrantsOfMember: mock(async () => {
+        throw new Error("db down")
+      }),
+    })
+
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
+
+    expect(result.mcpGrantsRevoked).toBe(0)
+    expect(repo.releaseLeadsOfMember).toHaveBeenCalled()
+    expect(repo.revokeAuthSessions).toHaveBeenCalled()
+  })
+
+  it("ao excluir o time, revoga as conexões MCP de cada membro removido", async () => {
+    const { repo, service } = build()
+
+    await service.handleTeamDeleted({ teamId: TEAM, memberProfileIds: ["m1", "m2"] })
+
+    expect(repo.revokeMcpGrantsOfMember).toHaveBeenCalledWith(TEAM, "m1")
+    expect(repo.revokeMcpGrantsOfMember).toHaveBeenCalledWith(TEAM, "m2")
+  })
+})
 
 describe("MemberRemovalFollowUpService — leads órfãos", () => {
   it("libera os leads do time do usuário removido", async () => {

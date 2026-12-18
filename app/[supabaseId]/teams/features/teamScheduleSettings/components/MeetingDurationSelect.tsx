@@ -1,6 +1,6 @@
 "use client";
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select";
 import { TEAM_MEETING_DURATION_OPTIONS, type TeamMeetingDurationMinutes } from "../types";
 
 export function MeetingDurationSelect({

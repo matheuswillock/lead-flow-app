@@ -13,8 +13,8 @@ import {
   Upload,
 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Card,
   CardAction,
@@ -22,7 +22,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/reui/card"
 import {
   Dialog,
   DialogContent,
@@ -30,9 +30,9 @@ import {
   DialogTitle,
   DialogDescription,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/dialog"
+import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
@@ -40,11 +40,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
+import { ScrollArea } from "@/components/reui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,7 +55,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import {
   EVOLUTION_HOST_ENV_KEYS,
   N8N_HOST_ENV_KEYS,

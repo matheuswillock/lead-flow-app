@@ -10,8 +10,8 @@ import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import { AvatarFallback, Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/reui/badge';
+import { Button } from '@/components/reui/button';
 import {
   Dialog,
   DialogClose,
@@ -20,9 +20,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@/components/reui/dialog';
+import { Input } from '@/components/reui/input';
+import { Label } from '@/components/reui/label';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
   Select,
@@ -30,10 +30,10 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/reui/select';
+import { Separator } from '@/components/reui/separator';
+import { Skeleton } from '@/components/reui/skeleton';
+import { Textarea } from '@/components/reui/textarea';
 import { formatDocumentInput, formatRgCpfInput, sanitizeRgCpfDigits } from '@/lib/masks';
 import { useTeamContext } from '@/app/context/TeamContext';
 import { useTeamClosers } from '@/hooks/useTeamMembersByFunction';

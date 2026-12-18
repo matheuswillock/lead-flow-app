@@ -13,8 +13,8 @@ import {
   ComboboxList,
   ComboboxValue,
   useComboboxAnchor,
-} from "@/components/ui/combobox"
-import { Item, ItemContent, ItemTitle } from "@/components/ui/item"
+} from "@/components/reui/combobox"
+import { Item, ItemContent, ItemTitle } from "@/components/reui/item"
 import { getInitials } from "./whatsAppMessageRules"
 
 export interface WhatsAppOwnerOption {

@@ -3,7 +3,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 
 export default function TemplateEditorError({
   error,

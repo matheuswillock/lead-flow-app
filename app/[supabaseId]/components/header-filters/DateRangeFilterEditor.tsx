@@ -2,11 +2,10 @@
 
 import * as React from "react";
 import { format, startOfMonth, subDays } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/reui/button";
+import { DateRangeSelectorField } from "@/components/date-range-selector-field";
+import { Separator } from "@/components/reui/separator";
 import type { FilterEditorProps } from "@/components/reui/filters/filters-types";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { nowInTz } from "@/lib/dates";
@@ -47,7 +46,6 @@ export function DateRangeFilterEditor({
 }: FilterEditorProps<unknown, unknown>) {
   const { tz } = useTimezone();
   const today = React.useMemo(() => nowInTz(tz), [tz]);
-  const currentYear = today.getFullYear();
 
   const fieldMeta = (field.data ?? {}) as { allowFutureDates?: boolean };
   const allowFutureDates = Boolean(fieldMeta.allowFutureDates);
@@ -124,17 +122,11 @@ export function DateRangeFilterEditor({
 
       <Separator />
 
-      <Calendar
-        mode="range"
-        selected={draftRange}
-        onSelect={handleSelect}
-        captionLayout="dropdown"
-        fromYear={2000}
-        toYear={allowFutureDates ? currentYear + 10 : currentYear}
-        weekdayLabelFormat="short"
-        locale={ptBR}
-        numberOfMonths={1}
-        disabled={allowFutureDates ? undefined : (day) => day > today}
+      <DateRangeSelectorField
+        label="Período"
+        value={draftRange}
+        onChange={handleSelect}
+        maxDate={allowFutureDates ? undefined : today}
       />
 
       <Separator />

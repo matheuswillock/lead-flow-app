@@ -1,11 +1,11 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Handshake } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Card, CardContent, CardHeader } from "@/components/reui/card";
+import { Skeleton } from "@/components/reui/skeleton";
 import {
   Table,
   TableBody,
@@ -13,7 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 import { useAssociadosContext } from "../context/AssociadosContext";
 import type { AssociateProposalRow } from "../context/AssociadosTypes";
 import { AssociadosFiltersBar } from "../components/AssociadosFiltersBar";

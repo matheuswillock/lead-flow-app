@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 
 /** Exportado só para o teste validar este texto literal contra uma entrega real (R20-5). */
 export const NODE_VERIFY_SAMPLE = `import crypto from "node:crypto";

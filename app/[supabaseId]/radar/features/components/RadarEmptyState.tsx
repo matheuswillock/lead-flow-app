@@ -1,7 +1,7 @@
 "use client"
 
 import { Inbox } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type RadarEmptyStateProps = {

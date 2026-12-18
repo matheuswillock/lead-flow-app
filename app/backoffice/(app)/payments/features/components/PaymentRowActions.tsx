@@ -1,13 +1,13 @@
 "use client"
 
 import { CheckCircle2, MoreHorizontal } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import type { BackofficePaymentItem } from "../services/IBackofficePaymentsService"
 import { canMarkPaymentPaidExternally } from "../utils/paymentActions"
 

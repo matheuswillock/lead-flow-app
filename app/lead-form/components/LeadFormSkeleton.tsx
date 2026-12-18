@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 
 /**
  * Skeleton com a silhueta do formulário público de lead — substitui os

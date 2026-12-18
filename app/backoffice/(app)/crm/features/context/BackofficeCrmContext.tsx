@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react"
-import type { VisibilityState } from "@tanstack/react-table"
+import type { VisibilityState } from "@tanstack/react-table-v8"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"

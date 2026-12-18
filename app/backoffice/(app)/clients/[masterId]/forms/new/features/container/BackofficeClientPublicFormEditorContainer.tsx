@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { PublicFormWizard } from "@/app/[supabaseId]/forms/features/container/PublicFormWizard"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { useBackofficeClientPublicFormEditorContext } from "../context/BackofficeClientPublicFormEditorContext"
 
 export function BackofficeClientPublicFormEditorContainer() {

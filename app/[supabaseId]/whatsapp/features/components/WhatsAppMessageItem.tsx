@@ -11,15 +11,15 @@ import {
   AttachmentDescription,
   AttachmentMedia,
   AttachmentTitle,
-} from "@/components/ui/attachment"
-import { Bubble, BubbleContent } from "@/components/ui/bubble"
+} from "@/components/reui/attachment"
+import { Bubble, BubbleContent } from "@/components/reui/bubble"
 import {
   Message,
   MessageAvatar,
   MessageContent,
   MessageFooter,
   MessageHeader,
-} from "@/components/ui/message"
+} from "@/components/reui/message"
 import { cn } from "@/lib/utils"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { WhatsAppStatusTick } from "./WhatsAppStatusTick"

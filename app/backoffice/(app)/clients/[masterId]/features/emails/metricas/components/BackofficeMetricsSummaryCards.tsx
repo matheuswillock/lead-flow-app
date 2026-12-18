@@ -1,7 +1,7 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { cn } from "@/lib/utils"
 import type { StudioEmailAnalytics } from "../../services/IBackofficeStudioEmailService"
 

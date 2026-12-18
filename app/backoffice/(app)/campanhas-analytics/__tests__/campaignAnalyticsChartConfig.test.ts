@@ -3,7 +3,7 @@ import { seriesChartConfig } from "../features/components/CampanhasAnalyticsSeri
 import { teamConversionChartConfig } from "../features/components/CampanhasAnalyticsTeamConversionBarChart"
 import { openRateChartConfig } from "../features/components/CampanhasAnalyticsOpenRateBarChart"
 import { formsFunnelChartConfig } from "../features/components/CampanhasAnalyticsFormsFunnelChart"
-import type { ChartConfig } from "@/components/ui/chart"
+import type { ChartConfig } from "@/components/reui/chart"
 
 const CHART_TOKEN_PATTERN = /^var\(--chart-[1-5]\)$/
 

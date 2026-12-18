@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { ScrollArea } from "@/components/reui/scroll-area"
+import { Skeleton } from "@/components/reui/skeleton"
 import { MessagingConversationItem } from "./MessagingConversationItem"
 import type { MessagingConversation } from "./types"
 

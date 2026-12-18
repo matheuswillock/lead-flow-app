@@ -1,5 +1,5 @@
-import { Skeleton } from "@/components/ui/skeleton"
-import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Separator } from "@/components/reui/separator"
 
 export default function DiscadorLoading() {
   return (

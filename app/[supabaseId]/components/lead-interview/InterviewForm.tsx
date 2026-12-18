@@ -2,11 +2,11 @@
 
 import { Loader2 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Textarea } from "@/components/reui/textarea"
 import { FOLLOW_UP_OFFSETS, type FollowUpOffsetKey } from "@/lib/lead-follow-up/reminder-plan"
 
 export type InterviewDraft = {

@@ -8,14 +8,14 @@ import type { AccountAccessRestrictionReason } from "@/app/api/shared/accountAcc
 import { signout } from "@/app/actions/auth"
 import { useOptionalTeamContext } from "@/app/context/TeamContext"
 import { TeamSwitcher } from "@/components/team-switcher"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
-} from "@/components/ui/card"
+} from "@/components/reui/card"
 import {
   Sidebar,
   SidebarContent,
@@ -30,7 +30,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import { getAccessPausedCopy } from "./accountAccessPausedCopy"
 import { getAccessPausedAction } from "./accountAccessRecovery"
 

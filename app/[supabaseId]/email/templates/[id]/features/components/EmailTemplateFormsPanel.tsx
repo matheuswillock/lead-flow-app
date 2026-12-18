@@ -7,16 +7,16 @@ import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 import { useTeamContext } from "@/app/context/TeamContext"
-import { Badge } from "@/components/ui/badge"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Badge } from "@/components/reui/badge"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/select"
+import { Skeleton } from "@/components/reui/skeleton"
 import { buildPublicFormLinkEmailSnippet } from "@/lib/email/public-form-link-embed"
 import { isApiRequestError } from "@/lib/http/api-request-error"
 import { usePublicFormShareBaseUrlInfo } from "@/lib/public-forms/share-base-url/usePublicFormShareBaseUrl"

@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
 import { LeadsDateFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsDateFilter";
 import { LeadsSingleFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsSingleFilter";
 import type { AssociateProposalRow, AssociadosFiltersState } from "../context/AssociadosTypes";

@@ -1,8 +1,8 @@
 'use client'
 
 import { Trophy } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Badge } from '@/components/reui/badge'
+import { Skeleton } from '@/components/reui/skeleton'
 import type { RankedForm } from '../context/PublicFormsTypes'
 
 export function FormRankingPanel({

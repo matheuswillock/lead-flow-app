@@ -1,6 +1,6 @@
 "use client";
 
-import type { Table } from "@tanstack/react-table";
+import type { Table } from "@tanstack/react-table-v8";
 import type { DataTableToolbarConfig } from "../types";
 import { DataTableSearch } from "./DataTableSearch";
 import { DataTableSelectFilter } from "./DataTableSelectFilter";

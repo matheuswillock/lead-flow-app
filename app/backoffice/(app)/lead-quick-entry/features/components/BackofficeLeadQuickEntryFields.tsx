@@ -1,9 +1,9 @@
 "use client"
 
-import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Textarea } from "@/components/reui/textarea"
+import { Checkbox } from "@/components/reui/checkbox"
 import type { BackofficeLeadQuickEntryFormData, BackofficeOptInCampaignInfo } from "../context/BackofficeLeadQuickEntryTypes"
 
 interface Props {

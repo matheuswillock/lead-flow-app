@@ -1,11 +1,11 @@
 "use client"
 
 import { AlertCircle, Info } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
 import { useCampanhasAnalytics } from "../context/useCampanhasAnalyticsHook"
 import { formatCampaignAnalyticsInteger, formatCampaignAnalyticsRate } from "../utils/campaignAnalyticsFormatters"
 

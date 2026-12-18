@@ -2,8 +2,8 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { TableCell, TableRow } from "@/components/ui/table";
-import { flexRender, Row } from "@tanstack/react-table";
+import { TableCell, TableRow } from "@/components/reui/table";
+import { flexRender, Row } from "@tanstack/react-table-v8";
 import { Lead } from "../context/PipelineTypes";
 import { cn } from "@/lib/utils";
 import { isDraftLead } from "@/lib/lead-status";
