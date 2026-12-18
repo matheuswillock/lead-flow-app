@@ -82,6 +82,7 @@ export interface IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     leadId: string | null,
+    action?: "link" | "unlink",
   ): Promise<WhatsAppConversation>
   assignConversation(
     teamId: string,

@@ -16,6 +16,11 @@ const tx = {
   leadAttachment: { updateMany: manyMock() },
   leadRequiredDocument: { updateMany: manyMock() },
   whatsAppStudioConversation: { updateMany: manyMock() },
+  whatsAppStudioConversationLead: {
+    findMany: mock(async () => [] as Array<{ conversationId: string; teamId: string }>),
+    createMany: mock(async () => ({ count: 0 })),
+    deleteMany: manyMock(),
+  },
   publicFormSubmission: { updateMany: manyMock() },
   leadDocumentRequest: { updateMany: manyMock() },
   teamMeetingSlotReservation: { updateMany: manyMock() },
@@ -111,6 +116,23 @@ describe("LeadRepository.mergeLeadsInTransaction", () => {
     expect(tx.publicFormSubmission.updateMany).toHaveBeenCalledWith({
       where: { leadId: SOURCE_LEAD_ID },
       data: { leadId: TARGET_LEAD_ID },
+    })
+  })
+
+  it("transfere os vínculos N:N da conversa para o alvo, sem duplicar e removendo os da origem", async () => {
+    tx.whatsAppStudioConversationLead.findMany.mockImplementationOnce(async () => [
+      { conversationId: "conv-1", teamId: "team-1" },
+    ])
+
+    const repo = new LeadRepository()
+    await repo.mergeLeadsInTransaction(baseInput())
+
+    expect(tx.whatsAppStudioConversationLead.createMany).toHaveBeenCalledWith({
+      data: [{ conversationId: "conv-1", leadId: TARGET_LEAD_ID, teamId: "team-1" }],
+      skipDuplicates: true,
+    })
+    expect(tx.whatsAppStudioConversationLead.deleteMany).toHaveBeenCalledWith({
+      where: { leadId: SOURCE_LEAD_ID },
     })
   })
 

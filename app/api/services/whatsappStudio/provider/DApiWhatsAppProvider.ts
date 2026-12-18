@@ -44,6 +44,15 @@ export function normalizeDapiPhone(raw: string): string {
   return raw.replace(/\D/g, "")
 }
 
+// D-API devolve a foto em `avatar` (URL persistida em S3); os demais nomes ficam como fallback.
+function readAvatarUrl(source: Record<string, unknown>): string | null {
+  for (const key of ["avatar", "avatarUrl", "url", "profilePictureUrl"]) {
+    const value = source[key]
+    if (typeof value === "string" && value) return value
+  }
+  return null
+}
+
 export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
   constructor(
     private readonly config: {
@@ -254,10 +263,7 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
         { method: "GET" },
       )
 
-      const direct =
-        (typeof data.avatarUrl === "string" && data.avatarUrl) ||
-        (typeof data.url === "string" && data.url) ||
-        (typeof data.profilePictureUrl === "string" && data.profilePictureUrl)
+      const direct = readAvatarUrl(data)
       if (direct) return direct
 
       const nested =
@@ -266,12 +272,7 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
           : null
       if (!nested) return null
 
-      return (
-        (typeof nested.avatarUrl === "string" && nested.avatarUrl) ||
-        (typeof nested.url === "string" && nested.url) ||
-        (typeof nested.profilePictureUrl === "string" && nested.profilePictureUrl) ||
-        null
-      )
+      return readAvatarUrl(nested)
     } catch (error) {
       if (error instanceof DApiProviderError) {
         if (

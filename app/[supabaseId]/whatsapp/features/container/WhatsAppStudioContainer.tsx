@@ -2,9 +2,9 @@
 
 import Link from "next/link"
 import { Settings } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import { ConnectionStatusIcon } from "../components/ConnectionStatusIcon"
@@ -55,6 +55,7 @@ export function WhatsAppStudioContainer() {
     handleSendMessage,
     handleUploadMedia,
     handleLinkLead,
+    handleUnlinkLead,
     handleAssignConversation,
     searchLeads,
     handleEditMessage,
@@ -173,6 +174,7 @@ export function WhatsAppStudioContainer() {
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
+            onUnlinkLead={handleUnlinkLead}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
@@ -196,7 +198,7 @@ export function WhatsAppStudioContainer() {
       <LinkLeadModal
         open={isLinkLeadOpen}
         onOpenChange={setIsLinkLeadOpen}
-        currentLeadId={selectedConversation?.leadId ?? null}
+        linkedLeadIds={selectedConversation?.leads.map((lead) => lead.id) ?? []}
         searchLeads={searchLeads}
         onSelectLead={handleLinkLead}
         onCreateNewLead={() => {

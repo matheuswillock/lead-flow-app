@@ -79,6 +79,50 @@ describe("DApiWhatsAppProvider", () => {
     expect(avatar).toBeNull()
   })
 
+  it("reads the contact photo from the documented avatar field", async () => {
+    const provider = new DApiWhatsAppProvider({
+      apiKey: "dapi_secret_123",
+      fetchFn: (async () =>
+        new Response(
+          JSON.stringify({
+            jid: "5511999998888@s.whatsapp.net",
+            avatar: "https://media.d-api.cloud/v1/Tq8Vn2Hc6WxB0kRm4ZsJ7e.jpg",
+          }),
+          { status: 200 },
+        )) as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+    })
+
+    const avatar = await provider.getContactAvatar({ sessionId: "team-1", phone: "5511999998888" })
+    expect(avatar).toBe("https://media.d-api.cloud/v1/Tq8Vn2Hc6WxB0kRm4ZsJ7e.jpg")
+  })
+
+  it("reads the avatar nested under data when the response wraps it", async () => {
+    const provider = new DApiWhatsAppProvider({
+      apiKey: "dapi_secret_123",
+      fetchFn: (async () =>
+        new Response(
+          JSON.stringify({ success: true, data: { avatar: "https://media.d-api.cloud/nested.jpg" } }),
+          { status: 200 },
+        )) as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+    })
+
+    const avatar = await provider.getContactAvatar({ sessionId: "team-1", phone: "5511999998888" })
+    expect(avatar).toBe("https://media.d-api.cloud/nested.jpg")
+  })
+
+  it("returns null when the response has success false with NO_PROFILE_PICTURE", async () => {
+    const provider = new DApiWhatsAppProvider({
+      apiKey: "dapi_secret_123",
+      fetchFn: (async () =>
+        new Response(JSON.stringify({ success: false, code: "NO_PROFILE_PICTURE" }), {
+          status: 200,
+        })) as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+    })
+
+    const avatar = await provider.getContactAvatar({ sessionId: "team-1", phone: "5511999998888" })
+    expect(avatar).toBeNull()
+  })
+
   it("normalizes recipient phone and extracts messageId on sendText", async () => {
     let sentBody: Record<string, unknown> = {}
     const provider = new DApiWhatsAppProvider({

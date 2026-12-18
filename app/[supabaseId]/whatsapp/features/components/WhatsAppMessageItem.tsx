@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Download, FileText } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Download, FileSpreadsheet, FileText, ImageOff } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/reui/avatar"
 import {
   Attachment,
   AttachmentAction,
@@ -11,19 +11,21 @@ import {
   AttachmentDescription,
   AttachmentMedia,
   AttachmentTitle,
-} from "@/components/ui/attachment"
-import { Bubble, BubbleContent } from "@/components/ui/bubble"
+  AttachmentTrigger,
+} from "@/components/reui/attachment"
+import { Bubble, BubbleContent } from "@/components/reui/bubble"
 import {
   Message,
   MessageAvatar,
   MessageContent,
   MessageFooter,
   MessageHeader,
-} from "@/components/ui/message"
+} from "@/components/reui/message"
 import { cn } from "@/lib/utils"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { WhatsAppStatusTick } from "./WhatsAppStatusTick"
 import { toast } from "@/components/smoothui/toast"
+import { WhatsAppImagePreviewDialog } from "./WhatsAppImagePreviewDialog"
 import {
   WhatsAppMessageContextMenu,
   WhatsAppMessageMoreMenu,
@@ -50,12 +52,34 @@ function Dot() {
   return <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-muted-foreground/40" />
 }
 
+const SPREADSHEET_EXTENSIONS = new Set(["xls", "xlsx", "csv", "ods"])
+
+function fileExtension(fileName: string | null): string | null {
+  const extension = fileName?.split(".").pop()
+  return extension && extension !== fileName ? extension.toLowerCase() : null
+}
+
 function documentTypeLabel(mimeType: string | null, fileName: string | null): string {
   if (mimeType?.includes("pdf")) return "PDF"
   if (mimeType?.includes("spreadsheet") || mimeType?.includes("excel")) return "Planilha"
   if (mimeType?.includes("word")) return "Documento"
-  const extension = fileName?.split(".").pop()
-  return extension && extension !== fileName ? extension.toUpperCase() : "Arquivo"
+  const extension = fileExtension(fileName)
+  return extension ? extension.toUpperCase() : "Arquivo"
+}
+
+function imageTypeLabel(mimeType: string | null, fileName: string | null): string {
+  const subtype = mimeType?.startsWith("image/") ? mimeType.slice("image/".length) : null
+  const label = subtype || fileExtension(fileName)
+  return label ? `Imagem · ${label.toUpperCase()}` : "Imagem"
+}
+
+function isSpreadsheet(mimeType: string | null, fileName: string | null): boolean {
+  const extension = fileExtension(fileName)
+  return Boolean(
+    mimeType?.includes("spreadsheet") ||
+      mimeType?.includes("excel") ||
+      (extension && SPREADSHEET_EXTENSIONS.has(extension)),
+  )
 }
 
 function openDownload(url: string) {
@@ -64,72 +88,118 @@ function openDownload(url: string) {
   }
 }
 
-function ImagePreview({ url, name }: { url: string; name: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) {
-    return (
-      <div role="img" aria-label={`Prévia indisponível: ${name}`} className="flex aspect-video items-center justify-center text-xs text-muted-foreground">
-        Prévia indisponível
-      </div>
-    )
-  }
+function DownloadAction({ name, onDownload }: { name: string; onDownload: () => void }) {
   return (
-    <img
-      src={url}
-      alt={name}
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
-  )
-}
-
-function renderAttachment(message: WhatsAppMessage) {
-  // Sem URL http(s) não há prévia nem download: a ação some em vez de abrir um esquema arbitrário.
-  if (!isSafeMediaUrl(message.mediaUrl)) return null
-  const mediaUrl = message.mediaUrl
-  const fileName = message.mediaFileName || `Arquivo de ${message.type}`
-  const download = (
     <AttachmentActions>
       <AttachmentAction
         type="button"
         variant="secondary"
         size="icon-sm"
-        aria-label={`Baixar ${fileName}`}
+        aria-label={`Baixar ${name}`}
         title="Baixar"
-        onClick={() => openDownload(mediaUrl)}
+        onClick={onDownload}
       >
         <Download aria-hidden="true" />
       </AttachmentAction>
     </AttachmentActions>
   )
+}
 
-  if (message.type === "image") {
-    return (
+function WhatsAppImageAttachment({ url, name, description }: { url: string; name: string; description: string }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const download = () => openDownload(url)
+
+  return (
+    <>
       <Attachment orientation="vertical" className="w-full max-w-56">
         <AttachmentMedia variant="image">
-          <ImagePreview url={mediaUrl} name={fileName} />
+          {failed ? (
+            <div role="img" aria-label={`Prévia indisponível: ${name}`} className="flex size-full items-center justify-center text-xs text-muted-foreground">
+              <ImageOff aria-hidden="true" />
+            </div>
+          ) : (
+            <img
+              src={url}
+              alt={name}
+              width={448}
+              height={448}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailed(true)}
+            />
+          )}
         </AttachmentMedia>
         <AttachmentContent>
-          <AttachmentTitle>{fileName}</AttachmentTitle>
+          <AttachmentTitle>{name}</AttachmentTitle>
+          <AttachmentDescription>{description}</AttachmentDescription>
         </AttachmentContent>
-        {download}
+        {failed ? null : (
+          <AttachmentTrigger aria-label={`Ver imagem ${name}`} onClick={() => setPreviewOpen(true)} />
+        )}
+        <DownloadAction name={name} onDownload={download} />
       </Attachment>
-    )
-  }
+      <WhatsAppImagePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        url={url}
+        name={name}
+        onDownload={download}
+      />
+    </>
+  )
+}
 
+function WhatsAppDocumentAttachment({ url, name, mimeType }: { url: string; name: string; mimeType: string | null }) {
+  const Icon = isSpreadsheet(mimeType, name) ? FileSpreadsheet : FileText
   return (
     <Attachment className="w-full max-w-64">
       <AttachmentMedia>
-        <FileText aria-hidden="true" />
+        <Icon aria-hidden="true" />
       </AttachmentMedia>
       <AttachmentContent>
-        <AttachmentTitle>{fileName}</AttachmentTitle>
-        <AttachmentDescription>{documentTypeLabel(message.mediaMimeType, fileName)}</AttachmentDescription>
+        <AttachmentTitle>{name}</AttachmentTitle>
+        <AttachmentDescription>{documentTypeLabel(mimeType, name)}</AttachmentDescription>
       </AttachmentContent>
-      {download}
+      <DownloadAction name={name} onDownload={() => openDownload(url)} />
     </Attachment>
   )
+}
+
+// Mídia sem URL http(s) segura (ainda não baixada ou recusada): o cartão explica em vez de sumir.
+function UnavailableMedia({ type }: { type: WhatsAppMessage["type"] }) {
+  const label = type === "image" ? "Imagem" : "Arquivo"
+  return (
+    <Attachment state="error" className="w-full max-w-64">
+      <AttachmentMedia>
+        <ImageOff aria-hidden="true" />
+      </AttachmentMedia>
+      <AttachmentContent>
+        <AttachmentTitle>{label} indisponível</AttachmentTitle>
+        <AttachmentDescription>Não foi possível exibir este arquivo</AttachmentDescription>
+      </AttachmentContent>
+    </Attachment>
+  )
+}
+
+function renderAttachment(message: WhatsAppMessage) {
+  if (message.type === "text") return null
+  if (!isSafeMediaUrl(message.mediaUrl)) return <UnavailableMedia type={message.type} />
+
+  const url = message.mediaUrl
+  const name = message.mediaFileName || (message.type === "image" ? "Imagem" : "Documento")
+
+  if (message.type === "image") {
+    return (
+      <WhatsAppImageAttachment
+        url={url}
+        name={name}
+        description={imageTypeLabel(message.mediaMimeType, message.mediaFileName)}
+      />
+    )
+  }
+
+  return <WhatsAppDocumentAttachment url={url} name={name} mimeType={message.mediaMimeType} />
 }
 
 function renderQuoted(message: WhatsAppMessage, contactName: string) {
