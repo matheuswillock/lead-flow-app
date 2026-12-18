@@ -2795,29 +2795,29 @@ failed failed
 
   "corretor_studio_public_schedule_rsvp_links" {
     String id "🗝️"
-    String attendeeEmail
+    String attendeeEmail 
     String attendeeName "❓"
-    String tokenHash
+    String tokenHash 
     String responseStatus "❓"
     DateTime responseUpdatedAt "❓"
-    DateTime expiresAt
-    DateTime createdAt
+    DateTime expiresAt 
+    DateTime createdAt 
     }
-
+  
 
   "corretor_studio_public_schedule_event_outbox" {
     String id "🗝️"
-    String eventType
-    String idempotencyKey
-    Json payload
-    String status
-    Int attemptCount
-    DateTime nextAttemptAt
+    String eventType 
+    String idempotencyKey 
+    Json payload 
+    String status 
+    Int attemptCount 
+    DateTime nextAttemptAt 
     String lastError "❓"
-    DateTime createdAt
-    DateTime updatedAt
+    DateTime createdAt 
+    DateTime updatedAt 
     }
-
+  
 
   "corretor_studio_lead_finalized" {
     String id "🗝️"
