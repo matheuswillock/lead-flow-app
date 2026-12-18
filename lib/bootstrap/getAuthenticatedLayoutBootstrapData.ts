@@ -24,6 +24,7 @@ export type LayoutFeatureAccessBootstrap = {
   betaSlugs: string[];
   betaLabelSlugs: string[];
   waitlistSlugs: string[];
+  comingSoonSlugs: string[];
   waitlistFeatures: WaitlistFeatureSummary[];
   userRole: UserRoleData | null;
   /** Chave usada na resolução server-side — permite ao provider validar o cache. */
@@ -120,6 +121,7 @@ async function fetchFeatureAccess(
       betaSlugs: string[];
       betaLabelSlugs: string[];
       waitlistSlugs?: string[];
+      comingSoonSlugs?: string[];
       waitlistFeatures?: WaitlistFeatureSummary[];
       userRole: UserRoleData | null;
     };
@@ -129,6 +131,7 @@ async function fetchFeatureAccess(
       betaSlugs: result.betaSlugs ?? [],
       betaLabelSlugs: result.betaLabelSlugs ?? [],
       waitlistSlugs: result.waitlistSlugs ?? [],
+      comingSoonSlugs: result.comingSoonSlugs ?? [],
       waitlistFeatures: result.waitlistFeatures ?? [],
       userRole: result.userRole ?? null,
       profileId: user.id,

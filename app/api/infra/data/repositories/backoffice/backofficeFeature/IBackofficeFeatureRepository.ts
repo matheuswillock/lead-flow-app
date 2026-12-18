@@ -42,6 +42,7 @@ export interface CreateBackofficeFeatureInput {
   defaultAccessLevel: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
   waitlistEnabled?: boolean
+  comingSoonEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean
@@ -58,6 +59,7 @@ export interface UpdateBackofficeFeatureInput {
   defaultAccessLevel?: BackofficeFeatureAccessLevel
   betaEnabled?: boolean
   waitlistEnabled?: boolean
+  comingSoonEnabled?: boolean
   chargeDuringBeta?: boolean
   inheritParentSettings?: boolean
   billedSeparately?: boolean

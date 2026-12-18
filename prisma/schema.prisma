@@ -5027,6 +5027,7 @@ model BackofficeFeature {
   defaultAccessLevel    BackofficeFeatureAccessLevel @default(FULL)
   betaEnabled           Boolean                      @default(false)
   waitlistEnabled       Boolean                      @default(false) @map("waitlist_enabled")
+  comingSoonEnabled     Boolean                      @default(false) @map("coming_soon_enabled")
   chargeDuringBeta      Boolean                      @default(false) @map("charge_during_beta")
   inheritParentSettings Boolean                      @default(false)
   billedSeparately      Boolean                      @default(false)

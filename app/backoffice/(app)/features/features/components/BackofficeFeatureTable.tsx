@@ -1,14 +1,14 @@
 "use client"
 
 import { Pencil, Trash2, GitBranch } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion"
+} from "@/components/reui/accordion"
 import {
   Table,
   TableBody,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { cn } from "@/lib/utils"
 import { isBetaGroupEligible } from "@/lib/features/is-beta-group-eligible"
 import type { BackofficeFeatureItem } from "../context/BackofficeFeatureTypes"
@@ -90,9 +90,14 @@ function FeatureRow({ feature, parent, isChild }: FeatureRowProps) {
         {feature.productSlug ?? <span className="text-muted-foreground/40">—</span>}
       </TableCell>
       <TableCell>
-        {feature.waitlistEnabled ? (
+        {feature.comingSoonEnabled && feature.waitlistEnabled ? (
           <Badge variant="outline" className="text-primary border-primary/40">
-            Em breve · Lista de espera
+            Em breve
+          </Badge>
+        ) : null}
+        {feature.waitlistEnabled ? (
+          <Badge variant="outline" className="text-muted-foreground">
+            Lista de espera
           </Badge>
         ) : isBetaGroupEligible(feature) ? (
           <Badge variant="outline" className="text-orange-500 border-orange-500/40">

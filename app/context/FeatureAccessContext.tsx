@@ -45,6 +45,7 @@ interface FeatureAccessContextValue {
   betaSlugs: string[]
   betaLabelSlugs: string[]
   waitlistSlugs: string[]
+  comingSoonSlugs: string[]
   waitlistFeatures: WaitlistFeatureSummary[]
   userRole: UserRoleData
   isLoading: boolean
@@ -52,6 +53,7 @@ interface FeatureAccessContextValue {
   isBeta: (slug: string) => boolean
   showsBetaLabel: (slug: string) => boolean
   isWaitlist: (slug: string) => boolean
+  isComingSoon: (slug: string) => boolean
   getWaitlistFeature: (slug: string) => WaitlistFeatureSummary | null
   refresh: (force?: boolean) => Promise<void>
 }
@@ -63,6 +65,7 @@ export interface FeatureAccessInitialData {
   betaSlugs: string[]
   betaLabelSlugs: string[]
   waitlistSlugs?: string[]
+  comingSoonSlugs?: string[]
   waitlistFeatures?: WaitlistFeatureSummary[]
   userRole: UserRoleData | null
   /** Chave da resolução server-side, para invalidar se o time ativo divergir. */
@@ -83,6 +86,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
   const [betaSlugs, setBetaSlugs] = useState<string[]>(initialAccess?.betaSlugs ?? [])
   const [betaLabelSlugs, setBetaLabelSlugs] = useState<string[]>(initialAccess?.betaLabelSlugs ?? [])
   const [waitlistSlugs, setWaitlistSlugs] = useState<string[]>(initialAccess?.waitlistSlugs ?? [])
+  const [comingSoonSlugs, setComingSoonSlugs] = useState<string[]>(initialAccess?.comingSoonSlugs ?? [])
   const [waitlistFeatures, setWaitlistFeatures] = useState<WaitlistFeatureSummary[]>(
     initialAccess?.waitlistFeatures ?? []
   )
@@ -117,6 +121,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setBetaSlugs([])
         setBetaLabelSlugs([])
         setWaitlistSlugs([])
+        setComingSoonSlugs([])
         setWaitlistFeatures([])
         setUserRole(DEFAULT_USER_ROLE)
         lastRequestKeyRef.current = ""
@@ -151,6 +156,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setBetaSlugs([])
         setBetaLabelSlugs([])
         setWaitlistSlugs([])
+        setComingSoonSlugs([])
         setWaitlistFeatures([])
         setUserRole(DEFAULT_USER_ROLE)
         setIsLoading(true)
@@ -190,6 +196,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
             setBetaSlugs([])
             setBetaLabelSlugs([])
             setWaitlistSlugs([])
+            setComingSoonSlugs([])
             setWaitlistFeatures([])
             setUserRole(DEFAULT_USER_ROLE)
           }
@@ -203,6 +210,9 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
         setBetaSlugs(Array.isArray(output.result?.betaSlugs) ? output.result.betaSlugs : [])
         setBetaLabelSlugs(Array.isArray(output.result?.betaLabelSlugs) ? output.result.betaLabelSlugs : [])
         setWaitlistSlugs(Array.isArray(output.result?.waitlistSlugs) ? output.result.waitlistSlugs : [])
+        setComingSoonSlugs(
+          Array.isArray(output.result?.comingSoonSlugs) ? output.result.comingSoonSlugs : []
+        )
         setWaitlistFeatures(
           Array.isArray(output.result?.waitlistFeatures) ? output.result.waitlistFeatures : []
         )
@@ -220,6 +230,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
           setBetaSlugs([])
           setBetaLabelSlugs([])
           setWaitlistSlugs([])
+          setComingSoonSlugs([])
           setWaitlistFeatures([])
           setUserRole(DEFAULT_USER_ROLE)
         }
@@ -267,6 +278,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
   const isBeta = useCallback((slug: string) => betaSlugs.includes(slug), [betaSlugs])
   const showsBetaLabel = useCallback((slug: string) => betaLabelSlugs.includes(slug), [betaLabelSlugs])
   const isWaitlist = useCallback((slug: string) => waitlistSlugs.includes(slug), [waitlistSlugs])
+  const isComingSoon = useCallback((slug: string) => comingSoonSlugs.includes(slug), [comingSoonSlugs])
   const getWaitlistFeature = useCallback(
     (slug: string) => waitlistFeatures.find((item) => item.slug === slug) ?? null,
     [waitlistFeatures]
@@ -278,6 +290,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
       betaSlugs,
       betaLabelSlugs,
       waitlistSlugs,
+      comingSoonSlugs,
       waitlistFeatures,
       userRole,
       isLoading,
@@ -285,6 +298,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
       isBeta,
       showsBetaLabel,
       isWaitlist,
+      isComingSoon,
       getWaitlistFeature,
       refresh: async (force = true) => {
         if (force) {
@@ -298,6 +312,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
       betaSlugs,
       betaLabelSlugs,
       waitlistSlugs,
+      comingSoonSlugs,
       waitlistFeatures,
       userRole,
       isLoading,
@@ -305,6 +320,7 @@ export function FeatureAccessProvider({ children, initialAccess = null }: Featur
       isBeta,
       showsBetaLabel,
       isWaitlist,
+      isComingSoon,
       getWaitlistFeature,
       fetchAccess,
     ]

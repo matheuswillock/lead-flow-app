@@ -27,6 +27,7 @@ function makeFeature(slug: string): ActiveFeatureRecord {
     parentId: null,
     inheritParentSettings: false,
     betaEnabled: false,
+    comingSoonEnabled: false,
     chargeDuringBeta: false,
     accessMode: "PUBLIC",
     defaultAccessLevel: "FULL",

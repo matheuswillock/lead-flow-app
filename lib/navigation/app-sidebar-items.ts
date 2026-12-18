@@ -75,6 +75,7 @@ export interface SidebarAccessSnapshot {
   hasAccess: (slug: string) => boolean
   showsBetaLabel: (slug: string) => boolean
   isWaitlist: (slug: string) => boolean
+  isComingSoon: (slug: string) => boolean
 }
 
 export interface ResolvedSidebarBadge {
@@ -109,10 +110,6 @@ function getStatusBadge(status?: SidebarItemStatus): ResolvedSidebarBadge | null
     default:
       return null
   }
-}
-
-export function canAccessWaitlistFeatures(snapshot: Pick<SidebarAccessSnapshot, "activeRole" | "isTeamMaster">): boolean {
-  return snapshot.isTeamMaster || snapshot.activeRole === "manager"
 }
 
 export function canShowSidebarItem(item: SidebarItem, snapshot: SidebarAccessSnapshot): boolean {
@@ -156,8 +153,6 @@ export function resolveSidebarItemState(
   snapshot: SidebarAccessSnapshot
 ): ResolvedSidebarItemState {
   const isWaitlisted = Boolean(item.featureSlug && snapshot.isWaitlist(item.featureSlug))
-  const canJoinWaitlist = canAccessWaitlistFeatures(snapshot)
-  const disabled = isWaitlisted && !canJoinWaitlist
 
   const locked =
     !isWaitlisted &&
@@ -167,7 +162,7 @@ export function resolveSidebarItemState(
   const hasUnread = (item.unreadCount ?? 0) > 0
 
   let badge: ResolvedSidebarBadge | null = null
-  if (hasUnread && !disabled) {
+  if (hasUnread) {
     badge = {
       label: (item.unreadCount ?? 0) > 99 ? "99+" : String(item.unreadCount ?? 0),
       className: "rounded-full bg-destructive px-1.5 text-destructive-foreground",
@@ -179,7 +174,7 @@ export function resolveSidebarItemState(
       className: "bg-muted text-muted-foreground",
       kind: "locked",
     }
-  } else if (isWaitlisted) {
+  } else if (isWaitlisted && item.featureSlug && snapshot.isComingSoon(item.featureSlug)) {
     badge = getStatusBadge("comingSoon")
   } else if (!item.forceStatusBadge && item.featureSlug && snapshot.showsBetaLabel(item.featureSlug)) {
     badge = getStatusBadge("beta")
@@ -187,9 +182,8 @@ export function resolveSidebarItemState(
     badge = getStatusBadge(item.status)
   }
 
-  const tooltip = disabled
-    ? `${item.title} — Em breve (disponível apenas para Master e Manager)`
-    : isWaitlisted
+  const tooltip =
+    isWaitlisted && item.featureSlug && snapshot.isComingSoon(item.featureSlug)
       ? `${item.title} — Em breve`
       : badge?.kind === "beta"
         ? `${item.title} (Beta)`
@@ -199,7 +193,7 @@ export function resolveSidebarItemState(
     item,
     locked,
     isWaitlisted,
-    disabled,
+    disabled: false,
     tooltip,
     badge,
   }
