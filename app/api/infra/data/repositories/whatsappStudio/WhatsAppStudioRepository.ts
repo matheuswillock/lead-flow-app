@@ -57,6 +57,10 @@ const conversationSelect = {
       tagAssignments: { select: { tag: { select: { id: true, name: true, color: true } } } },
     },
   },
+  leadLinks: {
+    orderBy: { createdAt: "asc" },
+    select: { lead: { select: { id: true, name: true, status: true, phone: true } } },
+  },
   responsible: {
     select: {
       id: true,
@@ -632,7 +636,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
 
     const where: Prisma.WhatsAppStudioConversationWhereInput = {
       teamId: input.teamId,
-      ...(input.leadId ? { leadId: input.leadId } : {}),
+      ...(input.leadId ? { leadLinks: { some: { leadId: input.leadId } } } : {}),
       ...(andFilters.length > 0 ? { AND: andFilters } : {}),
     }
 
@@ -677,7 +681,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     leadId: string,
   ): Promise<ConversationSummaryRecord | null> {
     return prisma.whatsAppStudioConversation.findFirst({
-      where: { teamId, leadId },
+      where: { teamId, leadLinks: { some: { leadId } } },
       orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       select: conversationSelect,
     })
@@ -762,6 +766,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
 
   async updateConversationLeadLink(input: {
     conversationId: string
+    teamId: string
     leadId: string | null
     sdrProfileId?: string | null
     closerProfileId?: string | null
@@ -769,6 +774,25 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     leadOwners?: LeadOwnersPatch
   }): Promise<ConversationSummaryRecord> {
     return prisma.$transaction(async (tx) => {
+      // Vínculo N:N antes dos donos: o trigger do lead alcança as conversas pela tabela de vínculo.
+      if (input.leadId === null) {
+        await tx.whatsAppStudioConversationLead.deleteMany({
+          where: { conversationId: input.conversationId },
+        })
+      } else {
+        await tx.whatsAppStudioConversationLead.upsert({
+          where: {
+            conversationId_leadId: { conversationId: input.conversationId, leadId: input.leadId },
+          },
+          create: {
+            conversationId: input.conversationId,
+            leadId: input.leadId,
+            teamId: input.teamId,
+          },
+          update: {},
+        })
+      }
+
       // Conversa primeiro: o trigger do lead só reaplica donos às conversas já com o vínculo novo.
       const conversation = await tx.whatsAppStudioConversation.update({
         where: { id: input.conversationId },
@@ -784,6 +808,57 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       })
       if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
       return conversation
+    })
+  }
+
+  async addConversationLeadLink(input: {
+    conversationId: string
+    teamId: string
+    leadId: string
+  }): Promise<ConversationSummaryRecord> {
+    await prisma.whatsAppStudioConversationLead.upsert({
+      where: {
+        conversationId_leadId: { conversationId: input.conversationId, leadId: input.leadId },
+      },
+      create: { conversationId: input.conversationId, leadId: input.leadId, teamId: input.teamId },
+      update: {},
+    })
+    return prisma.whatsAppStudioConversation.findUniqueOrThrow({
+      where: { id: input.conversationId },
+      select: conversationSelect,
+    })
+  }
+
+  async unlinkConversationLead(input: {
+    conversationId: string
+    leadId: string
+  }): Promise<ConversationSummaryRecord> {
+    return prisma.$transaction(async (tx) => {
+      await tx.whatsAppStudioConversationLead.deleteMany({
+        where: { conversationId: input.conversationId, leadId: input.leadId },
+      })
+
+      const current = await tx.whatsAppStudioConversation.findUniqueOrThrow({
+        where: { id: input.conversationId },
+        select: { leadId: true },
+      })
+      // Lead principal saiu: o vínculo mais recente que restar vira o principal (ou nenhum).
+      const nextPrimaryLeadId =
+        current.leadId === input.leadId
+          ? ((
+              await tx.whatsAppStudioConversationLead.findFirst({
+                where: { conversationId: input.conversationId },
+                orderBy: { createdAt: "desc" },
+                select: { leadId: true },
+              })
+            )?.leadId ?? null)
+          : current.leadId
+
+      return tx.whatsAppStudioConversation.update({
+        where: { id: input.conversationId },
+        data: { leadId: nextPrimaryLeadId },
+        select: conversationSelect,
+      })
     })
   }
 

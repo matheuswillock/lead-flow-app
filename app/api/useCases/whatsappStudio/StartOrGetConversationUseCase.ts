@@ -196,6 +196,7 @@ export class StartOrGetConversationUseCase {
       const inheritOwner = isWhatsAppConversationUnowned(conversation)
       return this.repository.updateConversationLeadLink({
         conversationId: conversation.id,
+        teamId: conversation.teamId,
         leadId: lead.id,
         ...(inheritOwner
           ? { sdrProfileId: lead.assignedTo, closerProfileId: lead.closerId }

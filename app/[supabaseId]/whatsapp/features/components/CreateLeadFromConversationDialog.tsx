@@ -8,10 +8,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/dialog"
+import { Button } from "@/components/reui/button"
 import FloatInput from "@/components/smoothui/float-input"
-import SmoothButton from "@/components/smoothui/smooth-button"
 
 const MIN_PHONE_DIGITS = 10
 
@@ -56,7 +55,7 @@ export function CreateLeadFromConversationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Criar lead a partir da conversa</DialogTitle>
           <DialogDescription>
@@ -64,7 +63,7 @@ export function CreateLeadFromConversationDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-4 pt-2">
           <FloatInput
             label="Nome do lead"
             value={name}
@@ -87,12 +86,25 @@ export function CreateLeadFromConversationDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => onOpenChange(false)}
+            disabled={isSubmitting}
+            className="min-h-11 min-w-28"
+          >
             Cancelar
           </Button>
-          <SmoothButton type="button" onClick={handleSubmit} disabled={isSubmitting} className="min-h-11">
+          <Button
+            type="button"
+            size="lg"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            className="min-h-11 min-w-28"
+          >
             {isSubmitting ? "Criando..." : "Criar"}
-          </SmoothButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

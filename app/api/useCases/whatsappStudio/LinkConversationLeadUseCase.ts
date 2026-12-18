@@ -18,7 +18,10 @@ import {
 export interface LinkConversationLeadInput {
   access: TeamAccess
   conversationId: string
+  /** `null` remove todos os vínculos da conversa. */
   leadId: string | null
+  /** `link` acrescenta o lead (sem trocar o principal); `unlink` remove só este lead. */
+  action?: "link" | "unlink"
 }
 
 function defaultFeatureAccessService(): IFeatureAccessService {
@@ -44,11 +47,32 @@ export class LinkConversationLeadUseCase {
     if ("failure" in visible) return visible.failure as UseCaseFailure
 
     const { conversation } = visible
+    const teamId = input.access.teamId
 
     if (input.leadId === null) {
       const updated = await this.repository.updateConversationLeadLink({
         conversationId: conversation.id,
+        teamId,
         leadId: null,
+      })
+      return {
+        output: new Output(true, ["Leads desvinculados da conversa"], [], toConversationDto(updated)),
+        status: 200,
+      }
+    }
+
+    const isLinked = conversation.leadLinks.some(({ lead }) => lead.id === input.leadId)
+
+    if (input.action === "unlink") {
+      if (!isLinked) {
+        return {
+          output: new Output(false, [], ["Lead não está vinculado a esta conversa"], null),
+          status: 404,
+        }
+      }
+      const updated = await this.repository.unlinkConversationLead({
+        conversationId: conversation.id,
+        leadId: input.leadId,
       })
       return {
         output: new Output(true, ["Lead desvinculado da conversa"], [], toConversationDto(updated)),
@@ -56,7 +80,14 @@ export class LinkConversationLeadUseCase {
       }
     }
 
-    const lead = await this.repository.findTeamLeadById(input.access.teamId, input.leadId)
+    if (isLinked) {
+      return {
+        output: new Output(true, ["Lead já vinculado à conversa"], [], toConversationDto(conversation)),
+        status: 200,
+      }
+    }
+
+    const lead = await this.repository.findTeamLeadById(teamId, input.leadId)
     if (!lead) {
       return {
         output: new Output(false, [], ["Lead não encontrado neste time"], null),
@@ -64,9 +95,22 @@ export class LinkConversationLeadUseCase {
       }
     }
 
+    // Já existe lead principal: o novo vínculo só acrescenta, sem mudar donos nem foto.
+    if (conversation.leadId !== null) {
+      const updated = await this.repository.addConversationLeadLink({
+        conversationId: conversation.id,
+        teamId,
+        leadId: lead.id,
+      })
+      return {
+        output: new Output(true, ["Lead vinculado à conversa"], [], toConversationDto(updated)),
+        status: 200,
+      }
+    }
+
     let avatarUrl: string | undefined
     if (!conversation.contactAvatarUrl) {
-      const connection = await this.repository.findConnectionByTeamId(input.access.teamId)
+      const connection = await this.repository.findConnectionByTeamId(teamId)
       if (connection && connection.status === "connected") {
         const fetched = await resolveContactAvatarSafe(
           this.provider,
@@ -95,6 +139,7 @@ export class LinkConversationLeadUseCase {
 
     const updated = await this.repository.updateConversationLeadLink({
       conversationId: conversation.id,
+      teamId,
       leadId: lead.id,
       ...ownersFromLead,
       ...(leadOwners ? { leadOwners } : {}),

@@ -38,6 +38,13 @@ export interface WhatsAppConversationDto {
     phone: string | null
     tags: Array<{ id: string; name: string; color: string }>
   } | null
+  /** Todos os leads vinculados; `lead` é o principal dentro desta lista. */
+  leads: Array<{
+    id: string
+    name: string
+    status: LeadStatus | null
+    phone: string | null
+  }>
   sdr: {
     id: string
     fullName: string | null
@@ -111,6 +118,12 @@ export function toConversationDto(record: ConversationSummaryRecord): WhatsAppCo
           tags: record.lead.tagAssignments.map((assignment) => assignment.tag),
         }
       : null,
+    leads: record.leadLinks.map(({ lead }) => ({
+      id: lead.id,
+      name: lead.name,
+      status: lead.status,
+      phone: lead.phone,
+    })),
     sdr: record.sdr,
     closer: record.closer,
     responsible: record.responsible,

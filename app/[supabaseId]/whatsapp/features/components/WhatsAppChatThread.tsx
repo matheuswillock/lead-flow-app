@@ -9,7 +9,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
+} from "@/components/reui/empty"
 import AIConversation from "@/components/smoothui/ai-conversation"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
@@ -43,6 +43,7 @@ interface WhatsAppChatThreadProps {
   isConnectedAndEnabled: boolean
   onBackMobile: () => void
   onOpenLinkLead: () => void
+  onUnlinkLead: (leadId: string) => Promise<void>
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
   onStartNewConversation: () => void
   onSendMessage: (payload: SendMessagePayload) => Promise<WhatsAppMessage | null>
@@ -64,6 +65,7 @@ export function WhatsAppChatThread({
   isConnectedAndEnabled,
   onBackMobile,
   onOpenLinkLead,
+  onUnlinkLead,
   onAssignConversation,
   onStartNewConversation,
   onSendMessage,
@@ -253,6 +255,7 @@ export function WhatsAppChatThread({
         statusMeta={statusMeta}
         onBackMobile={onBackMobile}
         onOpenLinkLead={onOpenLinkLead}
+        onUnlinkLead={onUnlinkLead}
         onAssignConversation={onAssignConversation}
         onLoadTeamTags={onLoadTeamTags}
         onAddLeadTag={onAddLeadTag}
