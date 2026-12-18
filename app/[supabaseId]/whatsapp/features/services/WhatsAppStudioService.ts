@@ -200,13 +200,14 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     leadId: string | null,
+    action: "link" | "unlink" = "link",
   ): Promise<WhatsAppConversation> {
     const response = await fetch(
       `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/link-lead`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId }),
+        body: JSON.stringify({ leadId, action }),
       },
     )
     return parseOutput<WhatsAppConversation>(response, "Erro ao vincular lead")

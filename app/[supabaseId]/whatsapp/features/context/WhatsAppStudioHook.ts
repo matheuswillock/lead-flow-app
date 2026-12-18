@@ -432,24 +432,36 @@ export function useWhatsAppStudioHook() {
   )
 
   const handleLinkLead = useCallback(
-    async (leadId: string | null) => {
+    async (leadId: string | null, action: "link" | "unlink" = "link") => {
       if (!activeTeamId || !selectedConversationId) return
       try {
         const updated = await whatsAppStudioService.linkLead(
           activeTeamId,
           selectedConversationId,
           leadId,
+          action,
         )
         setConversations((prev) =>
           prev.map((item) => (item.id === updated.id ? updated : item)),
         )
         setIsLinkLeadOpen(false)
-        toast.success(leadId ? "Lead atrelado à conversa" : "Lead desvinculado")
+        toast.success(
+          action === "unlink"
+            ? "Lead desvinculado da conversa"
+            : leadId
+              ? "Lead atrelado à conversa"
+              : "Leads desvinculados",
+        )
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Erro ao atualizar vínculo")
       }
     },
     [activeTeamId, selectedConversationId],
+  )
+
+  const handleUnlinkLead = useCallback(
+    (leadId: string) => handleLinkLead(leadId, "unlink"),
+    [handleLinkLead],
   )
 
   const handleAssignConversation = useCallback(
@@ -667,6 +679,7 @@ export function useWhatsAppStudioHook() {
     handleSendMessage,
     handleUploadMedia,
     handleLinkLead,
+    handleUnlinkLead,
     handleCreateLeadAndLink,
     handleAssignConversation,
     searchLeads,

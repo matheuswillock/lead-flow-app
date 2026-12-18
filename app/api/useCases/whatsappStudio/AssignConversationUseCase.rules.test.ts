@@ -32,6 +32,7 @@ const CONVERSATION: ConversationSummaryRecord = {
   createdAt: new Date("2026-12-09T12:00:00Z"),
   updatedAt: new Date("2026-12-09T12:05:00Z"),
   lead: null,
+  leadLinks: [],
   sdr: null,
   closer: null,
   responsible: null,

@@ -10,9 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -20,7 +20,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@/components/ui/combobox"
+} from "@/components/reui/combobox"
 import { cn } from "@/lib/utils"
 import type { WhatsAppTeamLeadOption } from "../context/WhatsAppStudioTypes"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"
@@ -30,16 +30,17 @@ const SEARCH_DEBOUNCE_MS = 250
 interface LinkLeadModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  currentLeadId: string | null
+  /** Leads já vinculados à conversa: somem da lista, pois o atrelamento só acrescenta. */
+  linkedLeadIds: string[]
   searchLeads: (query?: string) => Promise<WhatsAppTeamLeadOption[]>
-  onSelectLead: (leadId: string | null) => Promise<void>
+  onSelectLead: (leadId: string) => Promise<void>
   onCreateNewLead?: () => void
 }
 
 export function LinkLeadModal({
   open,
   onOpenChange,
-  currentLeadId,
+  linkedLeadIds,
   searchLeads,
   onSelectLead,
   onCreateNewLead,
@@ -77,7 +78,9 @@ export function LinkLeadModal({
     onOpenChange(nextOpen)
   }
 
-  const handleLink = async (leadId: string | null) => {
+  const availableLeads = leads.filter((lead) => !linkedLeadIds.includes(lead.id))
+
+  const handleLink = async (leadId: string) => {
     setIsSaving(true)
     try {
       await onSelectLead(leadId)
@@ -99,7 +102,7 @@ export function LinkLeadModal({
         <Combobox
           value={selectedLead}
           onValueChange={setSelectedLead}
-          items={leads}
+          items={availableLeads}
           filter={null}
           inputValue={search}
           onInputValueChange={(value, details) => {
@@ -134,14 +137,7 @@ export function LinkLeadModal({
                 return (
                   <ComboboxItem key={lead.id} value={lead} className="items-start">
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 truncate text-sm font-medium">
-                        {lead.name}
-                        {lead.id === currentLeadId ? (
-                          <Badge variant="secondary" className="h-5 text-[11px]">
-                            Atual
-                          </Badge>
-                        ) : null}
-                      </p>
+                      <p className="flex items-center gap-2 truncate text-sm font-medium">{lead.name}</p>
                       <div className="mt-1 flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">
                           {lead.phone || "Sem telefone"}
@@ -173,17 +169,6 @@ export function LinkLeadModal({
               >
                 <PlusIcon />
                 Criar novo lead
-              </Button>
-            ) : null}
-            {currentLeadId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isSaving}
-                onClick={() => void handleLink(null)}
-                className="min-h-11"
-              >
-                Remover vínculo
               </Button>
             ) : null}
           </div>

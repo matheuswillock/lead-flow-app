@@ -80,6 +80,7 @@ function makeConversation(
     createdAt: new Date("2026-12-09T12:00:00Z"),
     updatedAt: new Date("2026-12-09T12:05:00Z"),
     lead: null,
+    leadLinks: [],
     sdr: null,
     closer: null,
     responsible: null,
@@ -169,6 +170,8 @@ function makeRepositoryMock(
     listMessages: mock(async () => ({ items: [], nextCursor: null })),
     updateConversationAfterOutboundMessage: mock(async () => {}),
     updateConversationLeadLink: mock(async () => makeConversation({ leadId: "lead-1" })),
+    addConversationLeadLink: mock(async () => makeConversation({ leadId: "lead-1" })),
+    unlinkConversationLead: mock(async () => makeConversation({ leadId: null })),
     updateConversationAssignment: mock(async () =>
       makeConversation({ sdrProfileId: "profile-1" }),
     ),
@@ -428,6 +431,7 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     expect(result.status).toBe(200)
     expect(updateConversationLeadLink).toHaveBeenCalledWith({
       conversationId: "conv-1",
+      teamId: "team-1",
       leadId: "lead-1",
       sdrProfileId: "sdr-1",
       closerProfileId: "closer-1",

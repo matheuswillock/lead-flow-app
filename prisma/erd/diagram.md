@@ -5341,6 +5341,11 @@ failed failed
     }
   
 
+  "whatsapp_studio_conversation_leads" {
+    DateTime createdAt 
+    }
+  
+
   "whatsapp_studio_messages" {
     String id "🗝️"
     String externalMessageId "❓"
@@ -5985,6 +5990,9 @@ failed failed
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "sdr"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "closer"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "responsible"
+    "whatsapp_studio_conversation_leads" }o--|| whatsapp_studio_conversations : "conversation"
+    "whatsapp_studio_conversation_leads" }o--|| corretor_studio_leads : "lead"
+    "whatsapp_studio_conversation_leads" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
