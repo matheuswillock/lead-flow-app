@@ -175,8 +175,9 @@ export async function seedMultiTeamAgendaFixture(
       fullName: `E2E Colega de Time ${namespace.toUpperCase()}`,
       role: "operator",
       functions: ["SDR", "CLOSER"],
+      managerId: subject.id,
     },
-    update: {},
+    update: { managerId: subject.id },
   });
 
   // A conta do time B precisa estar ativa: o escopo member-all descarta time
