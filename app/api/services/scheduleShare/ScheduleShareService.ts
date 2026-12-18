@@ -1,10 +1,12 @@
 import { scheduleShareRepository } from "@/app/api/infra/data/repositories/scheduleShare/ScheduleShareRepository";
 import { DEFAULT_TZ } from "@/lib/dates";
+import { buildGoogleCalendarEventUrl } from "@/lib/google/calendar-event-url";
 import {
-  generateScheduleShareToken,
-  getScheduleJoinAvailableAt,
-  getScheduleShareExpiry,
+  generateOpaqueScheduleShareToken,
+  getPublicMeetingJoinAvailableAt,
+  getPublicMeetingExpiry,
   hashScheduleShareToken,
+  isOpaqueScheduleShareToken,
   isScheduleShareExpired,
   parseScheduleShareToken,
 } from "@/lib/schedule-share";
@@ -55,11 +57,8 @@ export class ScheduleShareService implements IScheduleShareService {
     const resolvedMeetingTitle =
       schedule.meetingTitle?.trim() || lead.meetingTitle?.trim() || `Reunião com ${lead.name}`;
 
-    const shareExpiresAt =
-      schedule.publicShareExpiresAt && !isScheduleShareExpired(schedule.publicShareExpiresAt)
-        ? schedule.publicShareExpiresAt
-        : getScheduleShareExpiry(resolvedMeetingDate);
-    const shareToken = generateScheduleShareToken(schedule.id, shareExpiresAt);
+    const shareExpiresAt = getPublicMeetingExpiry(resolvedMeetingDate);
+    const shareToken = generateOpaqueScheduleShareToken(schedule.id);
     const shareTokenHash = hashScheduleShareToken(shareToken);
 
     await scheduleShareRepository.updateScheduleShare(schedule.id, {
@@ -68,7 +67,7 @@ export class ScheduleShareService implements IScheduleShareService {
     });
 
     return {
-      publicUrl: getFullUrl(`/agendamento/${shareToken}`),
+      publicUrl: getFullUrl(`/meet/${shareToken}/${slugifyLeadName(lead.name)}`),
       expiresAt: shareExpiresAt.toISOString(),
       summary: {
         leadId: lead.id,
@@ -84,19 +83,22 @@ export class ScheduleShareService implements IScheduleShareService {
   }
 
   async getPublicShare(token: string): Promise<PublicScheduleShareResult> {
-    const parsedToken = parseScheduleShareToken(token);
     const tokenHash = hashScheduleShareToken(token);
-    const schedule = await scheduleShareRepository.findPublicScheduleById(parsedToken.scheduleId);
+    const isOpaqueToken = isOpaqueScheduleShareToken(token);
+    const legacyToken = isOpaqueToken ? null : parseScheduleShareToken(token);
+    const schedule = isOpaqueToken
+      ? await scheduleShareRepository.findPublicScheduleByTokenHash(tokenHash)
+      : await scheduleShareRepository.findPublicScheduleById(legacyToken!.scheduleId);
 
     if (!schedule) {
       throw new Error("Link de agendamento inválido.");
     }
 
-    if (schedule.publicShareTokenHash !== tokenHash) {
-      throw new Error("Link de agendamento inválido.");
-    }
-
-    if (isScheduleShareExpired(schedule.publicShareExpiresAt) || isScheduleShareExpired(parsedToken.expiresAt)) {
+    if (
+      (!isOpaqueToken && schedule.publicShareTokenHash !== tokenHash) ||
+      isScheduleShareExpired(schedule.publicShareExpiresAt) ||
+      (legacyToken && isScheduleShareExpired(legacyToken.expiresAt))
+    ) {
       throw new Error("Link de agendamento expirado.");
     }
 
@@ -112,7 +114,7 @@ export class ScheduleShareService implements IScheduleShareService {
     const resolvedMeetingDate = schedule.date;
     const resolvedMeetingLink = schedule.meetingLink?.trim() || schedule.leadMeetingLink?.trim() || null;
 
-    const availableAt = getScheduleJoinAvailableAt(resolvedMeetingDate);
+    const availableAt = getPublicMeetingJoinAvailableAt(resolvedMeetingDate);
     const joinAllowed = !!resolvedMeetingLink && new Date().getTime() >= availableAt.getTime();
 
     return {
@@ -125,6 +127,7 @@ export class ScheduleShareService implements IScheduleShareService {
       meetingType: resolvedMeetingType,
       expiresAt: schedule.publicShareExpiresAt!.toISOString(),
       availableAt: availableAt.toISOString(),
+      calendarEventUrl: buildGoogleCalendarEventUrl(schedule.googleEventId, schedule.googleCalendarId),
       timezone: schedule.closerTimezone ?? DEFAULT_TZ,
       joinAllowed,
       meetingLink: joinAllowed ? resolvedMeetingLink : null,
@@ -134,3 +137,8 @@ export class ScheduleShareService implements IScheduleShareService {
 }
 
 export const scheduleShareService = new ScheduleShareService();
+
+function slugifyLeadName(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "reuniao";
+}

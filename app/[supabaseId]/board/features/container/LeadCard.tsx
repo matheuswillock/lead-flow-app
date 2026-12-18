@@ -1,15 +1,15 @@
 "use client";
 
 import { memo } from "react";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/reui/card";
+import { Button } from "@/components/reui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
-import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import useBoardContext from "../context/BoardHook";
@@ -27,6 +27,10 @@ import {
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
 import { getInitials } from "@/lib/initials"
+import { useParams } from "next/navigation";
+import { useTeamContext } from "@/app/context/TeamContext";
+import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
+import { toastUserError } from "@/lib/ui/to-user-toast-message";
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -60,6 +64,9 @@ function LeadCardComponent({
     const { leadCardDisplay } = useBoardContext();
     const isReadOnlyAccess = useIsReadOnlyAccess();
     const { tz } = useTimezone();
+    const params = useParams();
+    const supabaseId = params.supabaseId as string;
+    const { activeTeamId } = useTeamContext();
     const showName = leadCardDisplay.name;
     const showId = leadCardDisplay.id;
     const showEntryDate = leadCardDisplay.entryDate;
@@ -146,7 +153,18 @@ function LeadCardComponent({
     const handleJoinMeeting = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!lead.meetingLink) return;
-        window.open(lead.meetingLink, "_blank", "noopener,noreferrer");
+        const meetingWindow = window.open("about:blank", "_blank");
+        if (!meetingWindow || !activeTeamId || !supabaseId) return;
+        void getLeadMeetingPublicUrl({
+            leadId: lead.id,
+            supabaseId,
+            teamId: activeTeamId,
+        }).then((publicUrl) => {
+            meetingWindow.location.href = publicUrl;
+        }).catch((error) => {
+            meetingWindow.close();
+            toastUserError(error);
+        });
     };
 
     const handleAttachmentClick = (e: React.MouseEvent) => {

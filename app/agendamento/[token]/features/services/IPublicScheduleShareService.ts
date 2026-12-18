@@ -8,6 +8,7 @@ export type PublicScheduleShareData = {
   timezone: string;
   joinAllowed: boolean;
   meetingLink: string | null;
+  calendarEventUrl: string | null;
   isPreSchedule: boolean;
 };
 

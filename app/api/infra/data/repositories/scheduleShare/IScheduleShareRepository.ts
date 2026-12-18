@@ -28,6 +28,8 @@ export type PublicScheduleShareRecord = {
   meetingType: string | null;
   publicShareTokenHash: string | null;
   publicShareExpiresAt: Date | null;
+  googleEventId: string | null;
+  googleCalendarId: string | null;
   leadName: string;
   leadMeetingDate: Date | null;
   leadMeetingTitle: string | null;
@@ -44,5 +46,6 @@ export interface IScheduleShareRepository {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
   }): Promise<void>;
+  findPublicScheduleByTokenHash(tokenHash: string): Promise<PublicScheduleShareRecord | null>;
   findPublicScheduleById(scheduleId: string): Promise<PublicScheduleShareRecord | null>;
 }

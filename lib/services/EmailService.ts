@@ -215,6 +215,7 @@ export interface MeetingInviteEmailData {
   meetingTitle?: string | null;
   meetingDate: Date;
   meetingLink?: string | null;
+  publicMeetingUrl?: string | null;
   organizerName: string;
   organizerEmail?: string | null;
   closerName?: string | null;
@@ -2148,6 +2149,7 @@ export class EmailService {
       meetingTitle: data.meetingTitle,
       meetingDate: data.meetingDate,
       meetingLink: data.meetingLink,
+      publicMeetingUrl: data.publicMeetingUrl,
       organizerName: data.organizerName,
       timezone: data.timezone,
     });

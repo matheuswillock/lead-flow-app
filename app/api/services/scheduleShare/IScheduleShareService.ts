@@ -16,6 +16,7 @@ export type PublicScheduleShareResult = {
   meetingType: string;
   expiresAt: string;
   availableAt: string;
+  calendarEventUrl: string | null;
   timezone: string;
   joinAllowed: boolean;
   meetingLink: string | null;

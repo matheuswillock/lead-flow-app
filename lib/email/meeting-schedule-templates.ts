@@ -30,6 +30,7 @@ export interface MeetingInviteEmailTemplateInput {
   meetingTitle?: string | null
   meetingDate: Date
   meetingLink?: string | null
+  publicMeetingUrl?: string | null
   organizerName: string
   timezone?: string | null
 }
@@ -51,7 +52,10 @@ export function buildMeetingInviteEmailTemplate(
   const safeTitle = escapeHtml(title)
   const safeLeadName = escapeHtml(input.leadName)
   const safeOrganizerName = escapeHtml(input.organizerName)
-  const linkMarkup = buildLinkMarkup(input.meetingLink, "Link não informado")
+  const linkMarkup = buildLinkMarkup(
+    input.publicMeetingUrl ?? input.meetingLink,
+    "Link não informado"
+  )
 
   const html = `
       <!DOCTYPE html>

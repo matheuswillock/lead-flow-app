@@ -102,6 +102,19 @@ describe("buildMeetingInviteEmailTemplate — T-13.1, T-13.2 (V4)", () => {
     expect(html).toContain('href="https://meet.google.com/abc-defg-hij"')
   })
 
+  test("link público substitui apenas o link exibido no HTML do convite", () => {
+    const { html } = buildMeetingInviteEmailTemplate({
+      leadName: "Lead Normal",
+      organizerName: "Ana Souza",
+      meetingDate: MEETING_DATE,
+      meetingLink: "https://meet.google.com/abc-defg-hij",
+      publicMeetingUrl: "https://app.example.test/meet/opaque-token/lead-normal",
+    })
+
+    expect(html).toContain('href="https://app.example.test/meet/opaque-token/lead-normal"')
+    expect(html).not.toContain('href="https://meet.google.com/abc-defg-hij"')
+  })
+
   test("caracteres acentuados e & continuam corretos (não quebram o layout)", () => {
     const { html } = buildMeetingInviteEmailTemplate({
       leadName: `Ana & "Zé" <teste>`,
