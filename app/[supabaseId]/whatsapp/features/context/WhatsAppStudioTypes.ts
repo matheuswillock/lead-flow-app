@@ -42,6 +42,13 @@ export interface WhatsAppConversationLead {
   tags: WhatsAppTeamTag[]
 }
 
+export interface WhatsAppConversationLinkedLead {
+  id: string
+  name: string
+  status: string | null
+  phone: string | null
+}
+
 export interface WhatsAppConversationAssignee {
   id: string
   fullName: string | null
@@ -64,6 +71,7 @@ export interface WhatsAppConversation {
   createdAt: string
   updatedAt: string
   lead: WhatsAppConversationLead | null
+  leads: WhatsAppConversationLinkedLead[]
   sdr: WhatsAppConversationAssignee | null
   closer: WhatsAppConversationAssignee | null
   responsible: WhatsAppConversationAssignee | null

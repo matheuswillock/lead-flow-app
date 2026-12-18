@@ -68,7 +68,7 @@ describe("WhatsAppStudioService.createLeadAndLink", () => {
 
     expect(linkCall.url).toBe("/api/q/teams/team-1/whatsapp-studio/conversations/conv-1/link-lead")
     expect(linkCall.init?.method).toBe("PATCH")
-    expect(JSON.parse(String(linkCall.init?.body))).toEqual({ leadId: "lead-1" })
+    expect(JSON.parse(String(linkCall.init?.body))).toEqual({ leadId: "lead-1", action: "link" })
   })
 
   it("omite o telefone vazio ao criar o lead", async () => {

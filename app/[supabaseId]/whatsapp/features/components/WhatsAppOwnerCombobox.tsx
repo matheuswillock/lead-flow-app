@@ -1,7 +1,7 @@
 "use client"
 
 import { X } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/reui/avatar"
 import {
   Combobox,
   ComboboxChip,
@@ -13,8 +13,8 @@ import {
   ComboboxList,
   ComboboxValue,
   useComboboxAnchor,
-} from "@/components/ui/combobox"
-import { Item, ItemContent, ItemTitle } from "@/components/ui/item"
+} from "@/components/reui/combobox"
+import { Item, ItemContent, ItemTitle } from "@/components/reui/item"
 import { getInitials } from "./whatsAppMessageRules"
 
 export interface WhatsAppOwnerOption {
@@ -62,6 +62,7 @@ export function WhatsAppOwnerCombobox({
         value={value}
         onValueChange={(next: WhatsAppOwnerOption | null) => onChange(next?.profileId ?? null)}
         itemToStringValue={ownerName}
+        itemToStringLabel={ownerName}
         isItemEqualToValue={(item: WhatsAppOwnerOption, selected: WhatsAppOwnerOption) =>
           item.profileId === selected.profileId
         }
@@ -97,10 +98,10 @@ export function WhatsAppOwnerCombobox({
               ) : null
             }
           </ComboboxValue>
-          {disabled ? null : (
+          {disabled || value ? null : (
             <ComboboxChipsInput
               aria-label={`Buscar ${label.toLowerCase()}`}
-              placeholder={value ? "Trocar" : "Sem atribuição"}
+              placeholder="Sem atribuição"
               className="min-w-14 bg-transparent text-xs"
             />
           )}

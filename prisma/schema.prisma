@@ -2866,6 +2866,7 @@ model Lead {
   meetingSlotReservations     TeamMeetingSlotReservation[]
   rescheduleAlerts            LeadRescheduleAlert[]
   whatsappStudioConversations WhatsAppStudioConversation[]
+  whatsappStudioConversationLeads WhatsAppStudioConversationLead[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3440,6 +3441,7 @@ model Team {
   // WhatsApp Studio
   whatsappStudioConnection    TeamWhatsAppConnection?
   whatsappStudioConversations WhatsAppStudioConversation[]
+  whatsappStudioConversationLeads WhatsAppStudioConversationLead[]
   whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
@@ -7882,6 +7884,7 @@ model WhatsAppStudioConversation {
   closer     Profile?                @relation("WhatsAppStudioCloser", fields: [closerProfileId], references: [id], onDelete: SetNull)
   responsible Profile?               @relation("WhatsAppStudioResponsible", fields: [responsibleProfileId], references: [id], onDelete: SetNull)
   messages   WhatsAppStudioMessage[]
+  leadLinks  WhatsAppStudioConversationLead[]
 
   @@unique([teamId, contactPhone])
   @@index([teamId, leadId])
@@ -7890,6 +7893,21 @@ model WhatsAppStudioConversation {
   @@index([teamId, responsibleProfileId])
   @@index([teamId, lastMessageAt(sort: Desc)])
   @@map("whatsapp_studio_conversations")
+}
+
+model WhatsAppStudioConversationLead {
+  conversationId String   @db.Uuid
+  leadId         String   @db.Uuid
+  teamId         String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  conversation WhatsAppStudioConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  lead         Lead                       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  team         Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, leadId])
+  @@index([teamId, leadId])
+  @@map("whatsapp_studio_conversation_leads")
 }
 
 model WhatsAppStudioMessage {
