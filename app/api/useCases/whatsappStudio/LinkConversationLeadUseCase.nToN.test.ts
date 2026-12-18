@@ -197,6 +197,22 @@ describe("vínculos de lead: visibilidade e permissão", () => {
     expect(unlinkConversationLead).not.toHaveBeenCalled()
   })
 
+  it("quem não tem acesso a leads não consegue remover todos os vínculos (leadId null)", async () => {
+    const { useCase, updateConversationLeadLink } = setup(
+      conversation({ leadId: "lead-a", leadLinks: [linkedLead("lead-a")] }),
+      null,
+    )
+
+    const result = await useCase.execute({
+      access: OPERATOR_WITHOUT_LEADS,
+      conversationId: "conv-1",
+      leadId: null,
+    })
+
+    expect(result.status).toBe(403)
+    expect(updateConversationLeadLink).not.toHaveBeenCalled()
+  })
+
   it("DTO oculta nome e telefone dos leads para quem não tem acesso, mantendo id e status", () => {
     const dto = toConversationDto(
       conversation({ leadId: "lead-a", leadLinks: [linkedLead("lead-a")] }),

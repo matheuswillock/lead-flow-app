@@ -31,6 +31,11 @@ async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersP
   })
 }
 
+// Invariante do N:N: conversa criada com lead principal já nasce com a linha de vínculo.
+function leadLinkCreate(teamId: string, leadId: string | null) {
+  return leadId ? { leadLinks: { create: { leadId, teamId } } } : {}
+}
+
 const conversationSelect = {
   id: true,
   teamId: true,
@@ -370,6 +375,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         teamId: input.teamId,
         connectionId: input.connectionId,
         leadId: input.leadId,
+        ...leadLinkCreate(input.teamId, input.leadId),
         sdrProfileId: input.sdrProfileId,
         closerProfileId: input.closerProfileId,
         contactPhone: input.contactPhone,
@@ -702,6 +708,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         teamId: input.teamId,
         connectionId: input.connectionId,
         leadId: input.leadId,
+        ...leadLinkCreate(input.teamId, input.leadId),
         sdrProfileId: input.sdrProfileId,
         closerProfileId: input.closerProfileId,
         contactPhone: input.contactPhone,

@@ -54,6 +54,15 @@ export class LinkConversationLeadUseCase {
     const { conversation } = visible
     const teamId = input.access.teamId
 
+    // Remover vínculos (um ou todos) exige acesso a leads.
+    const removesLinks = input.leadId === null || input.action === "unlink"
+    if (removesLinks && !canManageLeadLinks(input.access)) {
+      return {
+        output: new Output(false, [], ["Sem permissão para desvincular leads"], null),
+        status: 403,
+      }
+    }
+
     if (input.leadId === null) {
       const updated = await this.repository.updateConversationLeadLink({
         conversationId: conversation.id,
@@ -69,12 +78,6 @@ export class LinkConversationLeadUseCase {
     const isLinked = conversation.leadLinks.some(({ lead }) => lead.id === input.leadId)
 
     if (input.action === "unlink") {
-      if (!canManageLeadLinks(input.access)) {
-        return {
-          output: new Output(false, [], ["Sem permissão para desvincular leads"], null),
-          status: 403,
-        }
-      }
       if (!isLinked) {
         return {
           output: new Output(false, [], ["Lead não está vinculado a esta conversa"], null),
