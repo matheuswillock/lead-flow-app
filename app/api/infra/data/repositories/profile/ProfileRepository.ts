@@ -106,19 +106,6 @@ class PrismaProfileRepository implements IProfileRepository {
                         googleConnection: {
                             select: { refreshToken: true, revokedAt: true, googleEmail: true },
                         },
-                        operators: {
-                            select: {
-                                id: true,
-                                fullName: true,
-                                profileIconUrl: true,
-                                email: true,
-                                role: true,
-                                functions: true,
-                                googleConnection: {
-                                    select: { refreshToken: true, revokedAt: true, googleEmail: true },
-                                },
-                            }
-                        },
                         manager: {
                             select: {
                                 id: true,
@@ -156,31 +143,47 @@ class PrismaProfileRepository implements IProfileRepository {
                     (found as any).activeTeamMembership = activeTeamMembership;
                 }
 
-                // Se o usuário é um manager não-master, buscar todos os usuários do master
-                if (isManagerLikeRole(found.role) && !found.isMaster && found.managerId) {
-                    // Buscar todos os usuários associados ao master (incluindo o próprio master)
-                    const allTeamMembers = await prisma.profile.findMany({
-                        where: {
-                            OR: [
-                                { id: found.managerId }, // O master
-                                { managerId: found.managerId }, // Todos os usuários do master
-                            ]
-                        },
-                        select: {
-                            id: true,
-                            fullName: true,
-                            profileIconUrl: true,
-                            email: true,
-                            role: true,
-                            functions: true,
-                            googleConnection: {
-                                select: { refreshToken: true, revokedAt: true, googleEmail: true },
-                            },
-                        }
-                    });
+                const activeTeamMembership = (found as any).activeTeamMembership;
 
-                    // Substituir operators pelos membros da equipe completa
-                    (found as any).operators = allTeamMembers;
+                if (
+                    activeTeamMembership &&
+                    isManagerLikeRole(activeTeamMembership.role)
+                ) {
+                    const activeTeamMembers = found.activeTeamId
+                        ? await prisma.teamMember.findMany({
+                            where: { teamId: found.activeTeamId },
+                            select: {
+                                role: true,
+                                functions: true,
+                                profile: {
+                                    select: {
+                                        id: true,
+                                        fullName: true,
+                                        profileIconUrl: true,
+                                        email: true,
+                                        googleConnection: {
+                                            select: {
+                                                refreshToken: true,
+                                                revokedAt: true,
+                                                googleEmail: true,
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        })
+                        : [];
+
+                    // usersAssociated must follow the selected team, not the whole account.
+                    (found as any).operators = activeTeamMembers.map(
+                        ({ profile, role, functions }) => ({
+                            ...profile,
+                            role,
+                            functions,
+                        }),
+                    );
+                } else {
+                    (found as any).operators = [];
                 }
 
                 return found;
