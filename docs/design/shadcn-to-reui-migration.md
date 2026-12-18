@@ -69,6 +69,7 @@ Consumidores = arquivos que importam `@/components/ui/<módulo>` em `app/`, `com
 | `breadcrumb` | 1 | primitivo radix-vega | |
 | `combobox` | 1 | primitivo radix-vega | |
 | `context-menu` | 1 | primitivo radix-vega | |
+| `item` | 1 | primitivo radix-vega | Chegou da `develop` depois do levantamento (combobox de responsável do WhatsApp Studio). |
 | `kbd` | 1 | primitivo radix-vega | |
 | `input-group` | 0 | primitivo radix-vega | Usado só dentro de `components/ui`. |
 | `message-scroller` | 0 | primitivo radix-vega | Usado só dentro de `components/ui`. |
