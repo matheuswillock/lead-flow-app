@@ -6,7 +6,7 @@
  * Regras (cada uma nasceu de um achado real da revisão de UX):
  *   font-floor     texto funcional >= 11px (sem `text-[Npx]` ou `fontSize` abaixo disso)
  *   loading-null   `loading.tsx` não pode renderizar `null` (tela em branco no carregamento)
- *   touch-target   primitivos de `components/ui` com alvo < 44px precisam do par `max-lg:*-11`
+ *   touch-target   primitivos de `components/ui` e `components/reui` com alvo < 44px precisam do par `max-lg:*-11`
  *   stage-hues     cada estágio do pipeline tem cor própria em DESIGN.md (só os 3 de perda repetem)
  *   ui-kit-stages  a paleta de estágios do UI-Kit.html também não repete cor
  *
@@ -37,7 +37,16 @@ const SCAN_DIRECTORIES = ["app", "components"];
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".next", "dist", "coverage", "test-results", "worktrees"]);
 // HTML importado de terceiros: não é código de UI do produto.
 const IGNORED_PATH_FRAGMENTS = ["/imported-sources/"];
-const TOUCH_PRIMITIVES = ["components/ui/button.tsx", "components/ui/toggle.tsx", "components/ui/input.tsx"];
+// Primitivos legados (components/ui) e alvo da migração RE UI (components/reui); os que
+// ainda não existem no alvo entram na verificação quando forem instalados.
+const TOUCH_PRIMITIVES = [
+  "components/ui/button.tsx",
+  "components/ui/toggle.tsx",
+  "components/ui/input.tsx",
+  "components/reui/button.tsx",
+  "components/reui/toggle.tsx",
+  "components/reui/input.tsx",
+];
 
 export type UiRule = "font-floor" | "loading-null" | "touch-target" | "stage-hues" | "ui-kit-stages";
 
@@ -251,7 +260,8 @@ export async function runUiChecks(root: string, exceptions: UiLegacyExceptions):
 
   const touchViolations: UiViolation[] = [];
   for (const file of TOUCH_PRIMITIVES) {
-    touchViolations.push(...findUnpairedTouchSizes(file, await read(file)));
+    const content = await read(file).catch(() => null);
+    if (content !== null) touchViolations.push(...findUnpairedTouchSizes(file, content));
   }
 
   const font = applyAllowlist(fontViolations, exceptions.uiFontFloorAllowlist);

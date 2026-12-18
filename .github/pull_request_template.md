@@ -9,6 +9,7 @@
 - [ ] `bun run governance:check`
 - [ ] `bun run governance:check-api-masking`
 - [ ] `bun run governance:check-ui`
+- [ ] `bun run governance:check-reui-migration`
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
 

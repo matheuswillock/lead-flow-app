@@ -89,6 +89,16 @@ export interface ConversationLeadSummary {
   tagAssignments: Array<{ tag: { id: string; name: string; color: string } }>
 }
 
+/**
+ * Donos do lead a gravar: `assignedTo` (SDR) e `closerId` (CLOSER).
+ * Campo `undefined` não altera; `null` limpa. O Responsável da conversa nunca entra aqui.
+ */
+export interface LeadOwnersPatch {
+  leadId: string
+  assignedTo?: string | null
+  closerId?: string | null
+}
+
 export interface ConversationAssigneeSummary {
   id: string
   fullName: string | null
@@ -296,12 +306,16 @@ export interface IWhatsAppStudioRepository {
     sdrProfileId?: string | null
     closerProfileId?: string | null
     contactAvatarUrl?: string | null
+    /** Grava SDR/CLOSER no lead na mesma transação que a conversa. */
+    leadOwners?: LeadOwnersPatch
   }): Promise<ConversationSummaryRecord>
   updateConversationAssignment(input: {
     conversationId: string
     sdrProfileId?: string | null
     closerProfileId?: string | null
     responsibleProfileId?: string | null
+    /** Grava SDR/CLOSER no lead na mesma transação que a conversa. */
+    leadOwners?: LeadOwnersPatch
   }): Promise<ConversationSummaryRecord>
   /** Funções (SDR/CLOSER) do membro no time, ou `null` se ele não pertence ao time. */
   findTeamMemberFunctions(teamId: string, profileId: string): Promise<string[] | null>

@@ -65,9 +65,9 @@ export function canAssignWhatsAppConversation(
 export function resolveOperatorSelfAssignTarget(
   access: Pick<TeamAccess, "profileId" | "teamMember">,
 ): ConversationAssignmentInput {
+  // Só assume o papel da própria função; sem SDR nem CLOSER, não há papel a assumir.
   const functions = access.teamMember.functions ?? []
-  const isCloserOnly = functions.includes("CLOSER") && !functions.includes("SDR")
-  return isCloserOnly
-    ? { closerProfileId: access.profileId }
-    : { sdrProfileId: access.profileId }
+  if (functions.includes("SDR")) return { sdrProfileId: access.profileId }
+  if (functions.includes("CLOSER")) return { closerProfileId: access.profileId }
+  return {}
 }
