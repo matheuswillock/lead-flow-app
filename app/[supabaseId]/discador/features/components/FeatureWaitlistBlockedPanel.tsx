@@ -25,9 +25,9 @@ export function FeatureWaitlistBlockedPanel({
           Em breve
         </Badge>
         <div className="space-y-1.5">
-          <h1 className="text-lg font-semibold text-foreground">Acesso restrito à gestão</h1>
+          <h1 className="text-lg font-semibold text-foreground">Acesso será liberado em breve</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            {featureName} está em fase de pré-lançamento. Somente usuários Master e Manager podem acessar esta página para entrar na lista de espera.
+            {featureName} está em fase de pré-lançamento. Master e Manager podem entrar na lista de espera.
           </p>
         </div>
         <Button asChild variant="outline" className="mt-1 max-lg:h-11 sm:min-w-48">

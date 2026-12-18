@@ -234,4 +234,28 @@ describe("FeatureAccessService.resolveAllowedSlugs beta gate", () => {
     expect(access.betaSlugs).not.toContain("discador")
     expect(access.betaLabelSlugs).not.toContain("discador")
   })
+
+  it("mantém a lista de espera sem badge Em breve quando comingSoonEnabled está desativado", async () => {
+    repository.features = [
+      makeFeature({
+        id: "feature-discador",
+        slug: "discador",
+        name: "Discador",
+        betaEnabled: false,
+        waitlistEnabled: true,
+        comingSoonEnabled: false,
+        accessMode: "PAID",
+        productSlug: "crm",
+      }),
+    ]
+
+    const access = await service.resolveAllowedSlugs({
+      profileId: PROFILE_ID,
+      managerId: MANAGER_ID,
+      activeTeamId: TEAM_ID,
+    })
+
+    expect(access.waitlistSlugs).toContain("discador")
+    expect(access.comingSoonSlugs).not.toContain("discador")
+  })
 })

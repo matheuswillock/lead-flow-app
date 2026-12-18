@@ -77,7 +77,7 @@ export function AppSidebar({
     canSupportSearch,
     enterSupportTeam,
   } = useTeamContext()
-  const { hasAccess, showsBetaLabel, isWaitlist } = useFeatureAccess()
+  const { hasAccess, showsBetaLabel, isWaitlist, isComingSoon } = useFeatureAccess()
   const { access: operationalAccess } = useOperationalAccess()
   const { unreadMessages } = useWhatsAppUnreadCount({ enabled: hasAccess(FEATURE_SLUGS.WHATSAPP) })
 
@@ -144,6 +144,7 @@ export function AppSidebar({
       hasAccess,
       showsBetaLabel,
       isWaitlist,
+      isComingSoon,
     }),
     [
       activeFunctions,
@@ -157,6 +158,7 @@ export function AppSidebar({
       hasAccess,
       isTeamMaster,
       isWaitlist,
+      isComingSoon,
       operationalAccess.associadosQueue,
       showsBetaLabel,
       supabaseId,

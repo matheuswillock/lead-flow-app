@@ -34,6 +34,7 @@ export interface FeatureAccessResult {
   betaLabelSlugs: string[]
   waitlistSlugs?: string[]
   waitlistFeatures?: WaitlistFeatureSummary[]
+  comingSoonSlugs?: string[]
   userRole: UserRoleInfo
   /** Ausente/"full" = acesso normal. "read_only" = carência expirada; API recusa mutações. */
   mode?: "full" | "read_only"

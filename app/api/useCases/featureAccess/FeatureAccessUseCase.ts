@@ -34,7 +34,15 @@ export class FeatureAccessUseCase {
 
   async execute(input: ResolveFeatureAccessUseCaseInput): Promise<Output> {
     try {
-      const { slugs, betaSlugs, betaLabelSlugs, waitlistSlugs = [], waitlistFeatures = [], userRole } =
+      const {
+        slugs,
+        betaSlugs,
+        betaLabelSlugs,
+        waitlistSlugs = [],
+        waitlistFeatures = [],
+        comingSoonSlugs = [],
+        userRole,
+      } =
         this.service === featureAccessService
           ? await resolveCachedFeatureAccess(
               input.profileId,
@@ -49,6 +57,7 @@ export class FeatureAccessUseCase {
         betaLabelSlugs,
         waitlistSlugs,
         waitlistFeatures,
+        comingSoonSlugs,
         userRole,
       })
     } catch (error) {

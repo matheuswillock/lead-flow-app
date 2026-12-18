@@ -255,16 +255,31 @@ export function BackofficeFeatureDialog() {
 
           <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
             <div className="flex flex-col gap-0.5 pr-3">
-              <span className="text-sm font-medium">Em breve e Lista de espera</span>
+              <span className="text-sm font-medium">Lista de espera</span>
               <span className="text-xs text-muted-foreground">
-                Exibe a tag Em breve na barra lateral e libera a lista de espera apenas para Master e Manager (desativa o modo Beta).
+                Permite que Master e Manager entrem na lista; Operators veem a página de pré-lançamento.
               </span>
             </div>
             <Switch
               checked={formData.waitlistEnabled}
               onCheckedChange={(v) => setFormField("waitlistEnabled", v)}
               disabled={isSaving || isInheritingFromParent}
-              aria-label="Habilitar Em breve e Lista de espera"
+              aria-label="Habilitar lista de espera"
+            />
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
+            <div className="flex flex-col gap-0.5 pr-3">
+              <span className="text-sm font-medium">Em breve</span>
+              <span className="text-xs text-muted-foreground">
+                Exibe o badge no menu quando a lista de espera estiver ativa.
+              </span>
+            </div>
+            <Switch
+              checked={formData.comingSoonEnabled}
+              onCheckedChange={(v) => setFormField("comingSoonEnabled", v)}
+              disabled={isSaving || isInheritingFromParent || !formData.waitlistEnabled}
+              aria-label="Exibir tag Em breve no menu"
             />
           </div>
 
