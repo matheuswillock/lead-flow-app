@@ -323,11 +323,10 @@ export function DateTimePicker({
                     ? isDateDisabled
                     : undefined
                 }
-                initialFocus
                 locale={ptBR}
                 captionLayout="dropdown"
-                fromYear={yearBounds.fromYear}
-                toYear={yearBounds.toYear}
+                startMonth={new Date(yearBounds.fromYear, 0)}
+                endMonth={new Date(yearBounds.toYear, 11)}
               />
             </PopoverContent>
           </Popover>

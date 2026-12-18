@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, ReactNode, useMemo, useState, useEffect, useRef, useCallback } from "react";
-import type { VisibilityState } from "@tanstack/react-table";
+import type { VisibilityState } from "@tanstack/react-table-v8";
 import { toast } from "@/components/smoothui/toast";
 import { Lead, ColumnKey } from "./PipelineTypes";
 import { createBoardService } from "@/app/[supabaseId]/board/features/services/BoardService";

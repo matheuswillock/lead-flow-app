@@ -7,7 +7,7 @@ import { ptBR } from "date-fns/locale";
 import { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { DateRangeSelectorField } from "@/components/date-range-selector-field";
 import {
   Popover,
   PopoverContent,
@@ -31,7 +31,6 @@ export function LeadsDateFilter({
   allowFutureDates = false,
 }: LeadsDateFilterProps) {
   const { tz } = useTimezone();
-  const currentYear = nowInTz(tz).getFullYear();
   const handleClear = () => {
     onChange(undefined);
   };
@@ -63,18 +62,14 @@ export function LeadsDateFilter({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="range"
-          selected={value}
-          onSelect={onChange}
-          captionLayout="dropdown"
-          fromYear={2000}
-          toYear={allowFutureDates ? currentYear + 10 : currentYear}
-          weekdayLabelFormat="short"
-          locale={ptBR}
-          numberOfMonths={1}
-          disabled={allowFutureDates ? undefined : (date) => date > nowInTz(tz)}
-        />
+        <div className="p-2">
+          <DateRangeSelectorField
+            label="Período"
+            value={value}
+            onChange={onChange}
+            maxDate={allowFutureDates ? undefined : nowInTz(tz)}
+          />
+        </div>
         {(value?.from || value?.to) && (
           <div className="border-t p-2">
             <Button variant="ghost" size="sm" className="w-full" onClick={handleClear}>

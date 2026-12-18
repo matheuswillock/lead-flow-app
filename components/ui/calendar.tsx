@@ -32,6 +32,7 @@ function Calendar({
   weekdayLabelFormat = "short",
   formatters,
   components,
+  locale = ptBR,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
@@ -41,6 +42,7 @@ function Calendar({
 
   return (
     <DayPicker
+      locale={locale}
       showOutsideDays={showOutsideDays}
       className={cn(
         "bg-background group/calendar p-4 text-foreground [color-scheme:light] dark:[color-scheme:dark] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent [&_.rdp-dropdown]:text-foreground [&_.rdp-dropdown_root]:bg-background [&_.rdp-dropdown_root]:text-foreground [&_.rdp-dropdown_root]:border-input [&_option]:bg-background [&_option]:text-foreground",
@@ -101,7 +103,7 @@ function Calendar({
             : "[&>svg]:text-muted-foreground flex h-10 items-center gap-1 rounded-md pl-3 pr-2 text-base [&>svg]:size-4",
           defaultClassNames.caption_label
         ),
-        table: "w-full border-collapse",
+        month_grid: "w-full border-collapse",
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
           "text-muted-foreground flex flex-1 items-center justify-center text-center select-none rounded-md text-sm font-medium",

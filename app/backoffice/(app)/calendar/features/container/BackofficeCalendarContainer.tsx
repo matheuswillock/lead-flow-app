@@ -360,7 +360,7 @@ export function BackofficeCalendarContainer() {
               weekdayLabelFormat="short"
               className="bg-transparent p-0 [--cell-size:2.25rem] sm:[--cell-size:2.5rem]"
               formatters={{
-                formatMonthCaption: (date) => {
+                formatCaption: (date) => {
                   const raw = format(date, "MMM", { locale: ptBR })
                   const month = raw.endsWith(".") ? raw : `${raw}.`
                   return `${month} ${format(date, "yyyy")}`

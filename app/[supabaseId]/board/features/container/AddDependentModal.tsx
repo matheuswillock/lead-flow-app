@@ -116,9 +116,8 @@ export function AddDependentModal({ open, onOpenChange, onSave, initialData }: A
                   onSelect={setBirthDate}
                   locale={ptBR}
                   captionLayout="dropdown"
-                  fromYear={1920}
-                  toYear={new Date().getFullYear()}
-                  initialFocus
+                  startMonth={new Date(1920, 0)}
+                  endMonth={new Date(new Date().getFullYear(), 11)}
                 />
               </PopoverContent>
             </Popover>

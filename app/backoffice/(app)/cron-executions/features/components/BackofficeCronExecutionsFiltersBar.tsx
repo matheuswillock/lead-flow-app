@@ -7,7 +7,7 @@ import type { DateRange } from "react-day-picker"
 import { CalendarIcon, Check, PlusCircle, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { DateRangeSelectorField } from "@/components/date-range-selector-field"
 import {
   Command,
   CommandEmpty,
@@ -255,14 +255,13 @@ function BackofficeCronPeriodFilter() {
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="range"
-          selected={dateRange}
-          onSelect={handleDateChange}
-          weekdayLabelFormat="short"
-          locale={ptBR}
+        <DateRangeSelectorField
+          label="Período"
+          value={dateRange}
+          onChange={handleDateChange}
+          maxDate={new Date()}
+
           numberOfMonths={2}
-          disabled={(date) => date > new Date()}
         />
         {dateRange?.from ? (
           <div className="border-t p-2">

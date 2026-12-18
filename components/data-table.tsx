@@ -48,7 +48,7 @@ import {
   SortingState,
   useReactTable,
   VisibilityState,
-} from "@tanstack/react-table"
+} from "@tanstack/react-table-v8"
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 import { toast } from "@/components/smoothui/toast"
 import { z } from "zod"

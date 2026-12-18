@@ -23,6 +23,10 @@ export type TeamMcpOAuthGrantRecord = {
   clientName?: string
   profileName?: string | null
   profileEmail?: string | null
+  /** Papel do membro no time da listagem (manager, backoffice ou operator). */
+  memberRole?: string | null
+  /** Funções do membro no time (SDR, CLOSER). */
+  memberFunctions?: string[]
 }
 
 export type McpOAuthAuthorizationCodeRecord = {

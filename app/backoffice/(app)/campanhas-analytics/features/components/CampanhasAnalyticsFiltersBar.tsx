@@ -7,7 +7,7 @@ import type { DateRange } from "react-day-picker"
 import { AlertCircle, CalendarIcon, Check, PlusCircle, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { DateRangeSelectorField } from "@/components/date-range-selector-field"
 import {
   Command,
   CommandEmpty,
@@ -98,14 +98,13 @@ function CampanhasAnalyticsPeriodFilter() {
             Últimos 30 dias
           </Button>
         </div>
-        <Calendar
-          mode="range"
-          selected={dateRange}
-          onSelect={handleCalendarSelect}
-          weekdayLabelFormat="short"
-          locale={ptBR}
+        <DateRangeSelectorField
+          label="Período"
+          value={dateRange}
+          onChange={handleCalendarSelect}
+          maxDate={today}
+
           numberOfMonths={2}
-          disabled={(date) => date > today}
         />
         {rangeValidationError ? (
           <div className="flex items-start gap-2 border-t p-2 text-xs text-destructive">
