@@ -240,21 +240,26 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
     });
     if (result.count === 1) return true;
 
-    const replaced = await prisma.publicScheduleRsvpLink.updateMany({
+    const existing = await prisma.publicScheduleRsvpLink.findUnique({
       where: {
-        scheduleId: input.scheduleId,
-        attendeeEmail: input.attendeeEmail,
-        expiresAt: { lte: new Date() },
+        scheduleId_attendeeEmail: {
+          scheduleId: input.scheduleId,
+          attendeeEmail: input.attendeeEmail,
+        },
       },
+      select: { id: true },
+    });
+    if (!existing) return false;
+
+    await prisma.publicScheduleRsvpLink.update({
+      where: { id: existing.id },
       data: {
         attendeeName: input.attendeeName,
         tokenHash: input.tokenHash,
         expiresAt: input.expiresAt,
-        responseStatus: null,
-        responseUpdatedAt: null,
       },
     });
-    return replaced.count === 1;
+    return true;
   }
 
   async recordRsvp(input: {
@@ -287,6 +292,7 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
           eventType: "rsvp",
           idempotencyKey: input.idempotencyKey,
           payload: { response: input.response },
+          status: "processed",
         },
       });
       return true;
@@ -317,38 +323,7 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
         data: { status: "processing", nextAttemptAt: leaseExpiresAt },
       });
       if (result.count !== 1) continue;
-      const row = await prisma.publicScheduleEventOutbox.findUnique({
-        where: { id: event.id },
-        select: {
-          id: true,
-          attemptCount: true,
-          payload: true,
-          rsvpLink: {
-            select: {
-              attendeeEmail: true,
-              schedule: {
-                select: {
-                  googleEventId: true,
-                  googleCalendarId: true,
-                  lead: {
-                    select: {
-                      closer: {
-                        select: {
-                          id: true,
-                          supabaseId: true,
-                          timezone: true,
-                          googleConnection: true,
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
-      if (row) claimed.push(row);
+      claimed.push(event);
     }
     return claimed;
   }
@@ -360,22 +335,6 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
     });
   }
 
-  async retryPublicEvent(
-    id: string,
-    error: string,
-    nextAttemptAt: Date,
-    terminal: boolean,
-  ): Promise<void> {
-    await prisma.publicScheduleEventOutbox.update({
-      where: { id },
-      data: {
-        status: terminal ? "failed" : "pending",
-        attemptCount: { increment: 1 },
-        nextAttemptAt,
-        lastError: error.slice(0, 2000),
-      },
-    });
-  }
 }
 
 export const scheduleShareRepository = new ScheduleShareRepository();

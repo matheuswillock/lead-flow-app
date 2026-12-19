@@ -1,22 +1,13 @@
-import { ScheduleShareService } from "@/app/api/services/scheduleShare/ScheduleShareService";
-import {
-  getCalendarEventAttendees,
-  updateCalendarAttendeeResponse,
-} from "@/app/api/services/googleCalendar/GoogleCalendarService";
-import { emailService } from "@/lib/services/EmailService";
 import { Output } from "@/lib/output";
+import type { IScheduleShareService } from "@/app/api/services/scheduleShare/IScheduleShareService";
 import type { IScheduleShareUseCase } from "./IScheduleShareUseCase";
 
-const scheduleShareService = new ScheduleShareService({
-  sendRsvpEmail: (input) => emailService.sendMeetingRsvpEmail(input),
-  getCalendarEventAttendees,
-  updateCalendarAttendeeResponse,
-});
-
 export class ScheduleShareUseCase implements IScheduleShareUseCase {
+  constructor(private readonly scheduleShareService: IScheduleShareService) {}
+
   async createPublicShare(input: { leadId: string; teamId: string }): Promise<Output> {
     try {
-      const result = await scheduleShareService.createPublicShare(input);
+      const result = await this.scheduleShareService.createPublicShare(input);
       return new Output(true, ["Link público gerado com sucesso."], [], result);
     } catch (error) {
       return new Output(
@@ -30,7 +21,7 @@ export class ScheduleShareUseCase implements IScheduleShareUseCase {
 
   async getPublicShare(token: string): Promise<Output> {
     try {
-      const result = await scheduleShareService.getPublicShare(token);
+      const result = await this.scheduleShareService.getPublicShare(token);
       return new Output(true, [], [], result);
     } catch (error) {
       return new Output(
@@ -48,7 +39,7 @@ export class ScheduleShareUseCase implements IScheduleShareUseCase {
     idempotencyKey: string;
   }): Promise<Output> {
     try {
-      await scheduleShareService.recordPublicInteraction(input);
+      await this.scheduleShareService.recordPublicInteraction(input);
       return new Output(true, [], [], { recorded: true });
     } catch (error) {
       return new Output(
@@ -66,7 +57,7 @@ export class ScheduleShareUseCase implements IScheduleShareUseCase {
     idempotencyKey: string;
   }): Promise<Output> {
     try {
-      await scheduleShareService.recordPublicRsvp(input);
+      await this.scheduleShareService.recordPublicRsvp(input);
       return new Output(true, ["Resposta registrada."], [], { recorded: true });
     } catch (error) {
       return new Output(
@@ -80,7 +71,7 @@ export class ScheduleShareUseCase implements IScheduleShareUseCase {
 
   async processPendingRsvpEvents(): Promise<Output> {
     try {
-      const result = await scheduleShareService.processPendingRsvpEvents();
+      const result = await this.scheduleShareService.processPendingRsvpEvents();
       return new Output(true, [], [], result);
     } catch (error) {
       return new Output(
@@ -92,5 +83,3 @@ export class ScheduleShareUseCase implements IScheduleShareUseCase {
     }
   }
 }
-
-export const scheduleShareUseCase = new ScheduleShareUseCase();

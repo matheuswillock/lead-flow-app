@@ -31,6 +31,8 @@ import { useParams } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
+import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -67,6 +69,7 @@ function LeadCardComponent({
     const params = useParams();
     const supabaseId = params.supabaseId as string;
     const { activeTeamId } = useTeamContext();
+    const { hasAccess } = useFeatureAccess();
     const showName = leadCardDisplay.name;
     const showId = leadCardDisplay.id;
     const showEntryDate = leadCardDisplay.entryDate;
@@ -344,7 +347,7 @@ function LeadCardComponent({
                                 Marcar No-show
                             </Button>
                         )}
-                        {lead.meetingLink && (
+                        {lead.meetingLink && hasAccess(FEATURE_SLUGS.ANTI_NO_SHOW) && (
                             <Button
                                 size="sm"
                                 variant="default"

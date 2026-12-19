@@ -1,4 +1,4 @@
-import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareUseCase";
+import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareComposition";
 import { Output } from "@/lib/output";
 import { NextRequest, NextResponse, connection } from "next/server";
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';

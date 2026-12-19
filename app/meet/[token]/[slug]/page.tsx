@@ -1,4 +1,4 @@
-import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareUseCase";
+import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareComposition";
 import type { PublicMeetingData } from "./features/context/PublicMeetingTypes";
 import { PublicMeetingContainer } from "./features/container/PublicMeetingContainer";
 

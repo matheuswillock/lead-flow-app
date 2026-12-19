@@ -85,26 +85,6 @@ export interface IScheduleShareRepository {
     response: "yes" | "maybe" | "no";
     idempotencyKey: string;
   }): Promise<boolean>;
-  claimPendingRsvpEvents(limit: number): Promise<Array<{
-    id: string;
-    attemptCount: number;
-    payload: unknown;
-    rsvpLink: {
-      attendeeEmail: string;
-      schedule: {
-        googleEventId: string | null;
-        googleCalendarId: string | null;
-        lead: {
-          closer: {
-            id: string;
-            supabaseId: string | null;
-            timezone: string | null;
-            googleConnection: GoogleOAuthConnection | null;
-          } | null;
-        };
-      };
-    } | null;
-  }>>;
+  claimPendingRsvpEvents(limit: number): Promise<Array<{ id: string }>>;
   finishPublicEvent(id: string): Promise<void>;
-  retryPublicEvent(id: string, error: string, nextAttemptAt: Date, terminal: boolean): Promise<void>;
 }

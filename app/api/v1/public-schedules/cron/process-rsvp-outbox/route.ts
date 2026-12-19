@@ -1,4 +1,4 @@
-import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareUseCase";
+import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareComposition";
 import { withCronAudit } from "@/app/api/lib/cron/withCronAudit";
 import { getDefaultCronSlackCallback } from "@/app/api/lib/cron/cronSlackCallback";
 import { Output } from "@/lib/output";

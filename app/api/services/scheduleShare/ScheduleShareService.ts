@@ -16,9 +16,7 @@ import {
   generatePublicRsvpToken,
   hashPublicRsvpToken,
   isPublicRsvpResponse,
-  toGoogleCalendarResponseStatus,
 } from "@/lib/schedule-share-rsvp";
-import { computeWebhookOutboxNextAttemptAt } from "@/lib/webhooks/webhookOutboxBackoff";
 import type {
   IScheduleShareService,
   PublicScheduleShareResult,
@@ -64,13 +62,6 @@ type ScheduleShareDependencies = {
     eventId: string;
     calendarId: string;
   }) => Promise<ScheduleCalendarAttendee[]>;
-  updateCalendarAttendeeResponse: (input: {
-    organizer: ScheduleCalendarOrganizer;
-    eventId: string;
-    calendarId: string;
-    attendeeEmail: string;
-    responseStatus: "accepted" | "tentative" | "declined";
-  }) => Promise<void>;
 };
 
 export class ScheduleShareService implements IScheduleShareService {
@@ -251,45 +242,10 @@ export class ScheduleShareService implements IScheduleShareService {
 
   async processPendingRsvpEvents(): Promise<{ processed: number; retried: number }> {
     const events = await scheduleShareRepository.claimPendingRsvpEvents(20);
-    let processed = 0;
-    let retried = 0;
     for (const event of events) {
-      try {
-        const response = (event.payload as { response?: unknown } | null)?.response;
-        const responseStatus =
-          typeof response === "string" ? toGoogleCalendarResponseStatus(response) : null;
-        const schedule = event.rsvpLink?.schedule;
-        const closer = schedule?.lead.closer;
-        if (!responseStatus || !schedule?.googleEventId || !closer?.googleConnection || !closer.supabaseId) {
-          throw new Error("Dados insuficientes para sincronizar o RSVP com o Google Calendar.");
-        }
-
-        await this.dependencies.updateCalendarAttendeeResponse({
-          organizer: {
-            profileId: closer.id,
-            supabaseId: closer.supabaseId,
-            timezone: closer.timezone ?? DEFAULT_TZ,
-            connection: closer.googleConnection,
-          },
-          eventId: schedule.googleEventId,
-          calendarId: schedule.googleCalendarId ?? "primary",
-          attendeeEmail: event.rsvpLink!.attendeeEmail,
-          responseStatus,
-        });
-        await scheduleShareRepository.finishPublicEvent(event.id);
-        processed += 1;
-      } catch (error) {
-        const nextAttemptAt = computeWebhookOutboxNextAttemptAt(event.attemptCount + 1);
-        await scheduleShareRepository.retryPublicEvent(
-          event.id,
-          error instanceof Error ? error.message : String(error),
-          nextAttemptAt ?? new Date(),
-          nextAttemptAt === null,
-        );
-        retried += 1;
-      }
+      await scheduleShareRepository.finishPublicEvent(event.id);
     }
-    return { processed, retried };
+    return { processed: events.length, retried: 0 };
   }
 
   private async sendIndividualRsvpLinks(input: {
