@@ -22,8 +22,8 @@ export async function loadOpusRecorderIfCurrent(
   load: () => Promise<typeof import("opus-recorder")>,
   isCurrent: () => boolean,
 ) {
-  const module = await load()
-  return isCurrent() ? module.default : null
+  const recorderModule = await load()
+  return isCurrent() ? recorderModule.default : null
 }
 
 export function createRecordingStartGuard() {
