@@ -18,6 +18,7 @@ import {
   buildCloserScheduleNotificationEmailTemplate,
   buildMeetingContactNotificationEmailTemplate,
   buildMeetingInviteEmailTemplate,
+  buildMeetingRsvpEmailTemplate,
 } from "@/lib/email/meeting-schedule-templates";
 import {
   buildLeadNotificationEmailTemplate,
@@ -215,6 +216,7 @@ export interface MeetingInviteEmailData {
   meetingTitle?: string | null;
   meetingDate: Date;
   meetingLink?: string | null;
+  publicMeetingUrl?: string | null;
   organizerName: string;
   organizerEmail?: string | null;
   closerName?: string | null;
@@ -224,6 +226,18 @@ export interface MeetingInviteEmailData {
   teamId?: string;
   sourceType?: string;
   sourceId?: string;
+}
+
+export interface MeetingRsvpEmailData {
+  to: string;
+  leadName: string;
+  meetingTitle: string;
+  meetingDate: Date;
+  rsvpUrl: string;
+  timezone?: string | null;
+  teamId: string;
+  sourceId: string;
+  idempotencyKey: string;
 }
 
 export interface AccountDeletionFarewellEmailData {
@@ -2148,6 +2162,7 @@ export class EmailService {
       meetingTitle: data.meetingTitle,
       meetingDate: data.meetingDate,
       meetingLink: data.meetingLink,
+      publicMeetingUrl: data.publicMeetingUrl,
       organizerName: data.organizerName,
       timezone: data.timezone,
     });
@@ -2210,6 +2225,22 @@ export class EmailService {
     }
 
     return lastResult ?? { success: false, error: "Falha ao enviar convite de reunião" };
+  }
+
+  async sendMeetingRsvpEmail(data: MeetingRsvpEmailData) {
+    const { subject, html } = buildMeetingRsvpEmailTemplate(data);
+    return this.sendEmail({
+      to: [data.to],
+      subject,
+      html,
+      idempotencyKey: data.idempotencyKey,
+      tracking: {
+        teamId: data.teamId,
+        category: "meeting_invite",
+        sourceType: "public_schedule_rsvp",
+        sourceId: data.sourceId,
+      },
+    });
   }
 
   async sendMeetingContactNotificationEmail(data: MeetingContactNotificationEmailData) {

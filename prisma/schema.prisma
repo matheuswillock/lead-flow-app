@@ -3092,11 +3092,52 @@ model LeadsSchedule {
   updatedAt                   DateTime              @updatedAt @db.Timestamptz(6)
 
   // Relations
-  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead                Lead                         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  publicRsvpLinks      PublicScheduleRsvpLink[]
+  publicEventOutbox   PublicScheduleEventOutbox[]
 
   @@unique([leadId])
   @@index([publicShareTokenHash], map: "corretor_studio_leads_schedule_public_share_token_hash_idx")
   @@map("corretor_studio_leads_schedule")
+}
+
+model PublicScheduleRsvpLink {
+  id             String        @id @default(uuid()) @db.Uuid
+  scheduleId     String        @db.Uuid
+  attendeeEmail  String        @db.Text
+  attendeeName   String?       @db.Text
+  tokenHash      String        @unique @db.Text
+  responseStatus String?       @db.VarChar(9)
+  responseUpdatedAt DateTime?  @db.Timestamptz(6)
+  expiresAt      DateTime      @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  schedule       LeadsSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  events         PublicScheduleEventOutbox[]
+
+  @@unique([scheduleId, attendeeEmail])
+  @@index([scheduleId, expiresAt])
+  @@map("corretor_studio_public_schedule_rsvp_links")
+}
+
+model PublicScheduleEventOutbox {
+  id             String                 @id @default(uuid()) @db.Uuid
+  scheduleId     String                 @db.Uuid
+  rsvpLinkId     String?                @db.Uuid
+  eventType      String                 @db.Text
+  idempotencyKey String                 @unique @db.VarChar(255)
+  payload        Json
+  status         String                 @default("pending") @db.VarChar(24)
+  attemptCount   Int                    @default(0)
+  nextAttemptAt  DateTime               @default(now()) @db.Timestamptz(6)
+  lastError      String?                @db.Text
+  createdAt      DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(6)
+  schedule       LeadsSchedule          @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  rsvpLink       PublicScheduleRsvpLink? @relation(fields: [rsvpLinkId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt])
+  @@index([scheduleId, createdAt(sort: Desc)])
+  @@map("corretor_studio_public_schedule_event_outbox")
 }
 
 model LeadFinalized {
