@@ -381,6 +381,7 @@ export function WhatsAppChatThread({
           >
             {canRecordAudio ? (
               <WhatsAppVoiceRecorderButton
+                key={conversation.id}
                 disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
                 onRecorded={(file) => void handleFileSelection(file, "voice_recording")}
               />
