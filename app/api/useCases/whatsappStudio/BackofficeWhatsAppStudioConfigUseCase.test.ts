@@ -17,6 +17,8 @@ function record(overrides: Partial<BackofficeDapiConfigRecord> = {}): Backoffice
     baseUrl: "https://api.d-api.cloud",
     webhookSecret: null,
     webhookSecretPrevious: null,
+    audioRecordingEnabled: false,
+    audioRecordingTeamIds: [],
     updatedAt: new Date("2026-12-09T12:00:00Z"),
     ...overrides,
   }
@@ -26,6 +28,7 @@ function buildUseCase(options: {
   stored?: BackofficeDapiConfigRecord | null
   env?: Partial<TestEnv>
   onUpsert?: (input: Record<string, unknown>) => void
+  findTeamIds?: (ids: string[]) => string[]
 }) {
   const stored = options.stored === undefined ? null : options.stored
   return new BackofficeWhatsAppStudioConfigUseCase(
@@ -41,9 +44,13 @@ function buildUseCase(options: {
             input.webhookSecretPrevious !== undefined
               ? input.webhookSecretPrevious
               : (stored?.webhookSecretPrevious ?? null),
+          audioRecordingEnabled: input.audioRecordingEnabled ?? stored?.audioRecordingEnabled ?? false,
+          audioRecordingTeamIds: input.audioRecordingTeamIds ?? stored?.audioRecordingTeamIds ?? [],
           updatedAt: new Date("2026-12-09T13:00:00Z"),
         })
       },
+      findTeamsByIds: async (ids) =>
+        (options.findTeamIds?.(ids) ?? ids).map((id) => ({ id, name: `Time ${id}` })),
     },
     () => ({ ...NO_ENV, ...options.env }),
   )
@@ -69,6 +76,38 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
     expect(dto.hasApiKey).toBe(true)
     expect(dto.source).toBe("env")
     expect(dto.maskedApiKey).toBe("env_••••1234")
+  })
+
+  it("returns audio recording teams with names and saves the global/team grants", async () => {
+    let upserted: Record<string, unknown> = {}
+    const useCase = buildUseCase({
+      stored: record({ audioRecordingEnabled: false, audioRecordingTeamIds: ["team-1"] }),
+      onUpsert: (input) => (upserted = input),
+    })
+    const before = (await useCase.getConfig()).result as Record<string, unknown>
+    expect(before.audioRecordingEnabled).toBe(false)
+    expect(before.audioRecordingTeams).toEqual([{ id: "team-1", name: "Time team-1" }])
+
+    const output = await useCase.updateConfig({
+      audioRecordingEnabled: true,
+      audioRecordingTeamIds: ["team-2"],
+      actorProfileId: "bo-1",
+    })
+    expect(output.isValid).toBe(true)
+    expect(upserted.audioRecordingEnabled).toBe(true)
+    expect(upserted.audioRecordingTeamIds).toEqual(["team-2"])
+  })
+
+  it("rejects team IDs that do not exist", async () => {
+    const useCase = buildUseCase({
+      findTeamIds: (ids) => ids.filter((id) => id !== "missing"),
+    })
+    const output = await useCase.updateConfig({
+      audioRecordingTeamIds: ["team-1", "missing"],
+      actorProfileId: "bo-1",
+    })
+    expect(output.isValid).toBe(false)
+    expect(output.errorMessages[0]).toContain("time")
   })
 
   it("saves new token and normalized baseUrl via updateConfig", async () => {
@@ -201,6 +240,7 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
           getBackofficeDapiConfig: async () => {
             throw new Error("db down")
           },
+          findTeamsByIds: async () => [],
           upsertBackofficeDapiConfig: async () => record(),
         },
         () => NO_ENV,

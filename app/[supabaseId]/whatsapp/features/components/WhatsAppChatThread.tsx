@@ -12,18 +12,22 @@ import {
 } from "@/components/reui/empty"
 import AIConversation from "@/components/smoothui/ai-conversation"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
+import { WhatsAppAudioBubble } from "./WhatsAppAudioBubble"
+import { WhatsAppVoiceRecorderButton } from "./WhatsAppVoiceRecorderButton"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { toast } from "@/components/smoothui/toast"
 import { getLeadStatusBadgeMeta } from "./leadStatusBadge"
 import type {
   WhatsAppConversation,
+  WhatsAppContactProfile,
   WhatsAppMessage,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 import type {
   AssignConversationPayload,
   SendMessagePayload,
+  MediaUploadOrigin,
   UploadedWhatsAppMedia,
 } from "../services/IWhatsAppStudioService"
 import { WhatsAppMessageItem } from "./WhatsAppMessageItem"
@@ -47,7 +51,10 @@ interface WhatsAppChatThreadProps {
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
   onStartNewConversation: () => void
   onSendMessage: (payload: SendMessagePayload) => Promise<WhatsAppMessage | null>
-  onUploadMedia: (file: File) => Promise<UploadedWhatsAppMedia | null>
+  onUploadMedia: (file: File, origin?: MediaUploadOrigin) => Promise<UploadedWhatsAppMedia | null>
+  onLoadContactProfile: (conversationId: string) => Promise<WhatsAppContactProfile>
+  /** Flag do backoffice: mostra o botão de gravar áudio no composer. */
+  canRecordAudio: boolean
   onEditMessage: (messageId: string, content: string) => Promise<boolean>
   onDeleteMessage: (messageId: string) => Promise<boolean>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
@@ -63,6 +70,7 @@ export function WhatsAppChatThread({
   isSending,
   isUploadingMedia,
   isConnectedAndEnabled,
+  canRecordAudio,
   onBackMobile,
   onOpenLinkLead,
   onUnlinkLead,
@@ -70,6 +78,7 @@ export function WhatsAppChatThread({
   onStartNewConversation,
   onSendMessage,
   onUploadMedia,
+  onLoadContactProfile,
   onEditMessage,
   onDeleteMessage,
   onLoadTeamTags,
@@ -148,9 +157,9 @@ export function WhatsAppChatThread({
     onDelete: () => setDeletingMessage(message),
   })
 
-  const handleFileSelection = async (file: File | null | undefined) => {
+  const handleFileSelection = async (file: File | null | undefined, origin?: MediaUploadOrigin) => {
     if (!file || !isConnectedAndEnabled || isUploadingMedia) return
-    const uploaded = await onUploadMedia(file)
+    const uploaded = await onUploadMedia(file, origin)
     if (uploaded) {
       setPendingAttachment(uploaded)
     }
@@ -251,6 +260,7 @@ export function WhatsAppChatThread({
       <WhatsAppChatThreadHeader
         supabaseId={supabaseId}
         conversation={conversation}
+        onLoadContactProfile={onLoadContactProfile}
         title={title}
         statusMeta={statusMeta}
         onBackMobile={onBackMobile}
@@ -335,6 +345,17 @@ export function WhatsAppChatThread({
           onChange={handleFileInputChange}
         />
 
+        {pendingAttachment?.type === "audio" ? (
+          <div className="flex justify-end px-1 pb-2">
+            <WhatsAppAudioBubble
+              src={pendingAttachment.mediaUrl}
+              seed={pendingAttachment.mediaUrl}
+              tone="outbound"
+              label="áudio gravado"
+            />
+          </div>
+        ) : null}
+
         <div ref={composerRef}>
           <AIPromptInput
             aria-label="Digite uma mensagem"
@@ -357,7 +378,15 @@ export function WhatsAppChatThread({
             attachLabel="Anexar arquivo"
             disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
             placeholder="Digite uma mensagem ou arraste um arquivo..."
-          />
+          >
+            {canRecordAudio ? (
+              <WhatsAppVoiceRecorderButton
+                key={conversation.id}
+                disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+                onRecorded={(file) => void handleFileSelection(file, "voice_recording")}
+              />
+            ) : null}
+          </AIPromptInput>
         </div>
       </div>
 
