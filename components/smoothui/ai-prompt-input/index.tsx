@@ -1,6 +1,6 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import SmoothButton from "@/components/smoothui/smooth-button";
 import { cn } from "@/lib/utils";
 import { ArrowUp, Paperclip, Square, X } from "lucide-react";
@@ -383,9 +383,9 @@ const AIPromptSubmit = ({
   speed,
 }: AIPromptSubmitProps) => (
   <motion.button
-    aria-label={isStreaming ? "Stop generating" : "Send message"}
+    aria-label={isStreaming ? "Interromper geração" : "Enviar mensagem"}
     className={cn(
-      "flex size-9 items-center justify-center rounded-xl",
+      "flex size-9 items-center justify-center rounded-xl [@media(pointer:coarse)]:size-11",
       disabled
         ? "bg-muted text-muted-foreground"
         : "bg-foreground text-background"

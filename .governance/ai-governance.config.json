@@ -194,7 +194,8 @@
       "eslint.config.mjs",
       "postcss.config.mjs",
       ".github/scripts/generate-pr-description.py",
-      "public/sw.js"
+      "public/sw.js",
+      "public/vendor/opus-recorder/encoderWorker.min.js"
     ],
     "routeRepositoryImportAllowlist": [
       "app/api/v1/backoffice/clients/[id]/route.ts",
@@ -753,7 +754,6 @@
       "app/[supabaseId]/teams/features/teamScheduleSettings/components/TeamScheduleSettingsSection.tsx",
       "app/[supabaseId]/teams/loading.tsx",
       "app/[supabaseId]/teams/page.tsx",
-      "app/[supabaseId]/whatsapp/configuracoes/features/container/WhatsAppSettingsContainer.tsx",
       "app/[supabaseId]/whatsapp/features/components/ConnectionStatusIcon.tsx",
       "app/[supabaseId]/whatsapp/features/components/ConversationFilters.tsx",
       "app/[supabaseId]/whatsapp/features/components/NewConversationModal.tsx",
@@ -987,7 +987,6 @@
       "app/backoffice/(app)/users/features/components/NewUserDialog.tsx",
       "app/backoffice/(app)/users/features/components/OperatorAccountLinksField.tsx",
       "app/backoffice/(app)/users/features/container/BackofficeUsersContainer.tsx",
-      "app/backoffice/(app)/whatsapp/features/container/BackofficeWhatsAppStudioContainer.tsx",
       "app/backoffice/(app)/whatsapp/loading.tsx",
       "app/backoffice/components/BackofficeSidebar.tsx",
       "app/backoffice/components/BackofficeSidebarProvider.tsx",
@@ -1117,7 +1116,6 @@
       "components/reui/phone-input.tsx",
       "components/sidebar-command-search.tsx",
       "components/site-header.tsx",
-      "components/smoothui/ai-prompt-input/index.tsx",
       "components/subscription-guard.tsx",
       "components/support-request-dialog.tsx",
       "components/task-card.tsx",

@@ -7952,6 +7952,8 @@ model BackofficeWhatsAppStudioConfig {
   baseUrl               String   @default("https://api.d-api.cloud") @db.Text
   webhookSecret         String?  @db.Text
   webhookSecretPrevious String?  @db.Text
+  audioRecordingEnabled Boolean  @default(false)
+  audioRecordingTeamIds String[] @default([]) @db.Uuid
   updatedByProfileId    String?  @db.Uuid
   createdAt             DateTime @default(now()) @db.Timestamptz(6)
   updatedAt             DateTime @updatedAt @db.Timestamptz(6)

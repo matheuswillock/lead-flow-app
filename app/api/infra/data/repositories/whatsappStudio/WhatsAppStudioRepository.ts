@@ -164,6 +164,8 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   baseUrl: true,
   webhookSecret: true,
   webhookSecretPrevious: true,
+  audioRecordingEnabled: true,
+  audioRecordingTeamIds: true,
   updatedAt: true,
 } as const
 
@@ -176,10 +178,20 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     return row ?? null
   }
 
+  async findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>> {
+    if (ids.length === 0) return []
+    return prisma.team.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true },
+    })
+  }
+
   async upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
     webhookSecretPrevious?: string | null
+    audioRecordingEnabled?: boolean
+    audioRecordingTeamIds?: string[]
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord> {
@@ -188,6 +200,12 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       ...(input.webhookSecret !== undefined ? { webhookSecret: input.webhookSecret } : {}),
       ...(input.webhookSecretPrevious !== undefined
         ? { webhookSecretPrevious: input.webhookSecretPrevious }
+        : {}),
+      ...(input.audioRecordingEnabled !== undefined
+        ? { audioRecordingEnabled: input.audioRecordingEnabled }
+        : {}),
+      ...(input.audioRecordingTeamIds !== undefined
+        ? { audioRecordingTeamIds: input.audioRecordingTeamIds }
         : {}),
     }
     return prisma.backofficeWhatsAppStudioConfig.upsert({
