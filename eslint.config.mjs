@@ -33,6 +33,8 @@ export default [
       'skills/**',
       'e2e/**',
       'deploy/openwa-gateway/**',
+      // Worker minificado de terceiros requerido pelo opus-recorder no navegador.
+      'public/vendor/opus-recorder/encoderWorker.min.js',
       // Scripts de diagnostico descartavel (_tmp_*). Sao investigacoes pontuais
       // rodadas na mao, nunca commitadas — nao devem travar lint nem push.
       'scripts/_tmp_*.ts',

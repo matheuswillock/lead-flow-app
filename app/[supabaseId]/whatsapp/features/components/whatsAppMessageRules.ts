@@ -50,6 +50,14 @@ export function getMessagePreview(message: Pick<WhatsAppMessage, "type" | "conte
   return `[${message.type === "text" ? "mensagem" : message.type}]`
 }
 
+export function hasVisibleMessageBubble(
+  message: Pick<WhatsAppMessage, "type" | "content" | "quoted" | "deletedAt">,
+): boolean {
+  const hasDapiAudioPlaceholder =
+    message.type === "audio" && message.content?.trim().toLowerCase() === "audio message"
+  return Boolean(message.deletedAt || message.quoted || (message.content && !hasDapiAudioPlaceholder))
+}
+
 // Mídia só é exibida ou baixada com esquemas http(s); impede javascript: e data: vindos do payload.
 export function isSafeMediaUrl(url: string | null | undefined): url is string {
   if (!url) return false

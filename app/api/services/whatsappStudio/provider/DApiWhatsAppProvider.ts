@@ -1,6 +1,7 @@
 import type {
   DApiQrCodeResult,
   DApiQuotedMessage,
+  DApiContactProfile,
   DApiSendMessageResult,
   DApiSessionResult,
   IDApiWhatsAppProvider,
@@ -51,6 +52,52 @@ function readAvatarUrl(source: Record<string, unknown>): string | null {
     if (typeof value === "string" && value) return value
   }
   return null
+}
+
+function readBusinessProfile(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
+  const source = value as Record<string, unknown>
+  const profile: Record<string, unknown> = {}
+
+  for (const key of ["email", "address", "description"]) {
+    if (typeof source[key] === "string") profile[key] = source[key]
+  }
+  if (Array.isArray(source.websites)) {
+    profile.websites = source.websites.filter((website): website is string => typeof website === "string")
+  }
+  if (Array.isArray(source.categories)) {
+    profile.categories = source.categories.flatMap((category) =>
+      category &&
+      typeof category === "object" &&
+      "name" in category &&
+      typeof category.name === "string"
+        ? [{ name: category.name }]
+        : [],
+    )
+  }
+
+  return Object.keys(profile).length ? profile : undefined
+}
+
+function readContactProfile(data: Record<string, unknown>): DApiContactProfile {
+  const source =
+    data.data && typeof data.data === "object" ? (data.data as Record<string, unknown>) : data
+  const stringOrNull = (key: string) =>
+    typeof source[key] === "string" && source[key] ? (source[key] as string) : null
+  const businessProfile = readBusinessProfile(source.businessProfile)
+
+  return {
+    phone: stringOrNull("phone"),
+    contactName: stringOrNull("contactName"),
+    pushName: stringOrNull("pushName"),
+    username: stringOrNull("username"),
+    isBusiness: source.isBusiness === true,
+    isOfficial: source.isOfficial === true,
+    isOnWhatsApp: source.isOnWhatsApp === true,
+    status: stringOrNull("status"),
+    avatar: readAvatarUrl(source),
+    ...(businessProfile ? { businessProfile } : {}),
+  }
 }
 
 export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
@@ -287,6 +334,22 @@ export class DApiWhatsAppProvider implements IDApiWhatsAppProvider {
       }
       return null
     }
+  }
+
+  async getContactProfile(input: {
+    sessionId: string
+    phone: string
+    force?: boolean
+  }): Promise<DApiContactProfile> {
+    const phone = normalizeDapiPhone(input.phone)
+    if (!phone) throw new DApiProviderError("Número de telefone inválido", 400)
+    const query = new URLSearchParams({ sessionId: input.sessionId })
+    if (input.force) query.set("force", "true")
+    const data = await this.request<Record<string, unknown>>(
+      `/api/v1/contacts/${encodeURIComponent(phone)}?${query.toString()}`,
+      { method: "GET" },
+    )
+    return readContactProfile(data)
   }
 
   async sendText(input: {

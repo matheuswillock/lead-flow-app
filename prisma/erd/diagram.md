@@ -5373,6 +5373,8 @@ failed failed
     String baseUrl 
     String webhookSecret "❓"
     String webhookSecretPrevious "❓"
+    Boolean audioRecordingEnabled 
+    String audioRecordingTeamIds 
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 

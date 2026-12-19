@@ -54,6 +54,7 @@ export function WhatsAppStudioContainer() {
     handleStartConversation,
     handleSendMessage,
     handleUploadMedia,
+    handleLoadContactProfile,
     handleLinkLead,
     handleUnlinkLead,
     handleAssignConversation,
@@ -178,6 +179,8 @@ export function WhatsAppStudioContainer() {
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
+            onLoadContactProfile={handleLoadContactProfile}
+            canRecordAudio={Boolean(connectionState?.features?.audioRecording)}
             onAssignConversation={handleAssignConversation}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}

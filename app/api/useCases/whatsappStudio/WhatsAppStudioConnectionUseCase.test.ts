@@ -84,6 +84,7 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       },
       async () => true,
       (tok) => `https://app.test/api/webhooks/whatsapp/dapi/${tok}`,
+      async () => true,
     )
 
     const output = await useCase.getConnection(
@@ -98,10 +99,12 @@ describe("WhatsAppStudioConnectionUseCase", () => {
     const result = output.result as {
       hasAddonAccess: boolean
       canManage: boolean
+      features: { audioRecording: boolean }
       connection: Record<string, unknown>
     }
     expect(result.hasAddonAccess).toBe(true)
     expect(result.canManage).toBe(false)
+    expect(result.features.audioRecording).toBe(true)
     expect(result.connection.qrCode).toBeNull()
     expect(result.connection.qrCodeImage).toBeNull()
     expect(result.connection.webhookToken).toBeUndefined()
@@ -266,6 +269,8 @@ describe("WhatsAppStudioConnectionUseCase", () => {
         disconnectSession: async () => undefined,
       },
       async () => true,
+      undefined,
+      async () => false,
     )
 
     const result = (await useCase.getConnection(makeAccess())).result as {
@@ -294,6 +299,8 @@ describe("WhatsAppStudioConnectionUseCase", () => {
         disconnectSession: async () => undefined,
       },
       async () => true,
+      undefined,
+      async () => false,
     )
 
     const output = await useCase.connect(makeAccess())
@@ -402,6 +409,8 @@ describe("WhatsAppStudioConnectionUseCase", () => {
         disconnectSession: async () => undefined,
       },
       async () => true,
+      undefined,
+      async () => false,
     )
 
     const result = (await useCase.getConnection(makeAccess())).result as {

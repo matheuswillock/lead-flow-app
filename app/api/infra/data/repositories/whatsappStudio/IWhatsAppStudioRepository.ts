@@ -78,6 +78,8 @@ export interface BackofficeDapiConfigRecord {
   baseUrl: string
   webhookSecret: string | null
   webhookSecretPrevious: string | null
+  audioRecordingEnabled: boolean
+  audioRecordingTeamIds: string[]
   updatedAt: Date | null
 }
 
@@ -204,10 +206,13 @@ export interface TeamLeadForWhatsApp {
 
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
+  findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
     webhookSecretPrevious?: string | null
+    audioRecordingEnabled?: boolean
+    audioRecordingTeamIds?: string[]
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>
