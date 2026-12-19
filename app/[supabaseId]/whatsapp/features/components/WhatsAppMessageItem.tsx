@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { WhatsAppStatusTick } from "./WhatsAppStatusTick"
 import { toast } from "@/components/smoothui/toast"
+import { WhatsAppAudioBubble } from "./WhatsAppAudioBubble"
 import { WhatsAppImagePreviewDialog } from "./WhatsAppImagePreviewDialog"
 import {
   WhatsAppMessageContextMenu,
@@ -35,6 +36,7 @@ import {
   formatMessageTime,
   getInitials,
   getMessagePreview,
+  hasVisibleMessageBubble,
   isSafeMediaUrl,
 } from "./whatsAppMessageRules"
 
@@ -168,7 +170,7 @@ function WhatsAppDocumentAttachment({ url, name, mimeType }: { url: string; name
 
 // Mídia sem URL http(s) segura (ainda não baixada ou recusada): o cartão explica em vez de sumir.
 function UnavailableMedia({ type }: { type: WhatsAppMessage["type"] }) {
-  const label = type === "image" ? "Imagem" : "Arquivo"
+  const label = type === "image" ? "Imagem" : type === "audio" ? "Áudio" : "Arquivo"
   return (
     <Attachment state="error" className="w-full max-w-64">
       <AttachmentMedia>
@@ -182,11 +184,23 @@ function UnavailableMedia({ type }: { type: WhatsAppMessage["type"] }) {
   )
 }
 
-function renderAttachment(message: WhatsAppMessage) {
+function renderAttachment(message: WhatsAppMessage, contactName: string) {
   if (message.type === "text") return null
   if (!isSafeMediaUrl(message.mediaUrl)) return <UnavailableMedia type={message.type} />
 
   const url = message.mediaUrl
+  if (message.type === "audio") {
+    const isOutbound = message.direction === "outbound"
+    return (
+      <WhatsAppAudioBubble
+        src={url}
+        seed={message.id}
+        tone={isOutbound ? "outbound" : "inbound"}
+        label={isOutbound ? "áudio enviado" : `áudio de ${contactName}`}
+      />
+    )
+  }
+
   const name = message.mediaFileName || (message.type === "image" ? "Imagem" : "Documento")
 
   if (message.type === "image") {
@@ -227,8 +241,8 @@ export function WhatsAppMessageItem({
   const isOutbound = message.direction === "outbound"
   const isDeleted = Boolean(message.deletedAt)
   const senderLabel = isOutbound ? (message.sentBy?.fullName ?? null) : contactName
-  const attachment = isDeleted ? null : renderAttachment(message)
-  const hasBubble = isDeleted || Boolean(message.content) || Boolean(message.quoted)
+  const attachment = isDeleted ? null : renderAttachment(message, contactName)
+  const hasBubble = isDeleted || hasVisibleMessageBubble(message)
 
   const bubble = hasBubble ? (
     <Bubble

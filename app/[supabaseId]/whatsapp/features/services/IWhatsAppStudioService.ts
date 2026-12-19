@@ -1,11 +1,11 @@
 import type {
   WhatsAppConnectionStateResponse,
+  WhatsAppContactProfile,
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppMessagePatch,
   WhatsAppMessageType,
   WhatsAppTeamLeadOption,
-  WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 import type {
@@ -29,6 +29,9 @@ export interface SendMessagePayload {
   replyToMessageId?: string | null
 }
 
+/** De onde veio o arquivo: o servidor bloqueia gravações quando a flag está desligada. */
+export type MediaUploadOrigin = "voice_recording"
+
 export interface UploadedWhatsAppMedia {
   mediaUrl: string
   type: Exclude<WhatsAppMessageType, "text">
@@ -45,6 +48,7 @@ export interface AssignConversationPayload {
 
 export interface IWhatsAppStudioService {
   getConnectionState(teamId: string): Promise<WhatsAppConnectionStateResponse>
+  getContactProfile(teamId: string, conversationId: string): Promise<WhatsAppContactProfile>
   connect(teamId: string): Promise<WhatsAppConnectionStateResponse>
   disconnect(teamId: string): Promise<WhatsAppConnectionStateResponse>
   toggleEnabled(teamId: string, isEnabled: boolean): Promise<WhatsAppConnectionStateResponse>
@@ -77,6 +81,7 @@ export interface IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     file: File,
+    origin?: MediaUploadOrigin,
   ): Promise<UploadedWhatsAppMedia>
   linkLead(
     teamId: string,

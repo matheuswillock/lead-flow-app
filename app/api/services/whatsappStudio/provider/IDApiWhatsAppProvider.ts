@@ -26,6 +26,19 @@ export interface DApiQuotedMessage {
   text: string
 }
 
+export interface DApiContactProfile {
+  phone: string | null
+  contactName: string | null
+  pushName: string | null
+  username: string | null
+  isBusiness: boolean
+  isOfficial: boolean
+  isOnWhatsApp: boolean
+  status: string | null
+  avatar: string | null
+  businessProfile?: Record<string, unknown>
+}
+
 export interface IDApiWhatsAppProvider {
   createSession(input: { sessionId: string; webhookUrl: string }): Promise<void>
   reconnectSession(sessionId: string): Promise<void>
@@ -33,6 +46,11 @@ export interface IDApiWhatsAppProvider {
   getSession(sessionId: string): Promise<DApiSessionResult | null>
   disconnectSession(sessionId: string): Promise<void>
   getContactAvatar(input: { sessionId: string; phone: string }): Promise<string | null>
+  getContactProfile(input: {
+    sessionId: string
+    phone: string
+    force?: boolean
+  }): Promise<DApiContactProfile>
   sendText(input: {
     sessionId: string
     to: string

@@ -27,5 +27,10 @@ describe("WhatsAppOwnerCombobox", () => {
     expect(inputValues.some((value) => value.includes("profileId"))).toBe(false)
     expect(container.textContent).toContain("Nathiele Willock")
     expect(container.textContent).not.toContain("profileId")
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Remover responsável Nathiele Willock"]',
+      )?.className,
+    ).toContain("[@media(pointer:coarse)]:size-11")
   })
 })

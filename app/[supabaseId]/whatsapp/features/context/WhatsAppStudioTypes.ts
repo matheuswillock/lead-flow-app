@@ -24,8 +24,23 @@ export interface TeamWhatsAppConnection {
 
 export interface WhatsAppConnectionStateResponse {
   hasAddonAccess: boolean
+  /** Liberações do backoffice para este time. */
+  features?: { audioRecording: boolean }
   canManage: boolean
   connection: TeamWhatsAppConnection | null
+}
+
+export interface WhatsAppContactProfile {
+  phone: string | null
+  contactName: string | null
+  pushName: string | null
+  username: string | null
+  isBusiness: boolean
+  isOfficial: boolean
+  isOnWhatsApp: boolean
+  status: string | null
+  avatar: string | null
+  businessProfile?: Record<string, unknown>
 }
 
 export interface WhatsAppTeamTag {

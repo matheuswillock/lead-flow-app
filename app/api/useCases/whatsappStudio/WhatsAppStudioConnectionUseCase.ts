@@ -3,6 +3,7 @@ import type { WhatsAppStudioConnectionStatus } from "@prisma/client"
 import { Output } from "@/lib/output"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import { canManageWhatsAppConnection } from "@/lib/whatsapp-studio/access"
+import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
 import { getFullUrl } from "@/lib/utils/app-url"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
@@ -89,6 +90,12 @@ export class WhatsAppStudioConnectionUseCase {
       }),
     private readonly buildWebhookUrl: (token: string) => string = (token) =>
       getFullUrl(`/api/webhooks/whatsapp/dapi/${token}`),
+    private readonly audioRecordingEnabledForTeam: (teamId: string) => Promise<boolean> = async (
+      teamId,
+    ) => {
+      const config = await whatsAppStudioRepository.getBackofficeDapiConfig()
+      return config ? isAudioRecordingEnabled(config, teamId) : false
+    },
   ) {}
 
   async getConnection(access: TeamAccess): Promise<Output> {
@@ -149,6 +156,7 @@ export class WhatsAppStudioConnectionUseCase {
     return new Output(true, [], [], {
       hasAddonAccess,
       canManage,
+      features: { audioRecording: await this.audioRecordingEnabledForTeam(access.teamId) },
       connection: toConnectionDto(connection, canManage),
     })
   }

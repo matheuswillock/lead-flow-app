@@ -78,7 +78,7 @@ export function WhatsAppOwnerCombobox({
               selected ? (
                 <ComboboxChip
                   showRemove={false}
-                  className="h-7 rounded-full border bg-background py-0.5 pe-0.5 ps-1.5 shadow-xs"
+                  className="h-7 rounded-full border bg-background py-0.5 pe-0.5 ps-1.5 shadow-xs [@media(pointer:coarse)]:h-11"
                 >
                   <OwnerAvatar owner={selected} className="size-5" />
                   <span className="max-w-32 truncate">{ownerName(selected)}</span>
@@ -87,7 +87,7 @@ export function WhatsAppOwnerCombobox({
                       type="button"
                       aria-label={`Remover ${label.toLowerCase()} ${ownerName(selected)}`}
                       onClick={() => onChange(null)}
-                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
                     >
                       <X aria-hidden="true" className="size-3" />
                     </button>

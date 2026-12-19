@@ -116,11 +116,9 @@ const MorphToggle = ({
       aria-checked={checked}
       aria-label={label}
       className={cn(
-        "relative inline-flex shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors",
+        "relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-colors [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        checked ? "bg-brand" : "bg-muted-foreground/30",
         disabled && "cursor-not-allowed opacity-50",
-        sizeConfig.track,
         className
       )}
       disabled={disabled}
@@ -129,57 +127,65 @@ const MorphToggle = ({
       role="switch"
       type="button"
     >
-      <motion.span
-        animate={
-          shouldReduceMotion
-            ? {
-                x: getThumbTransform(),
-              }
-            : {
-                borderRadius: getThumbBorderRadius(),
-                x: getThumbTransform(),
-              }
-        }
+      <span
         className={cn(
-          "pointer-events-none flex items-center justify-center rounded-full border border-border bg-background shadow-sm",
-          sizeConfig.thumb
+          "relative inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors",
+          checked ? "bg-brand" : "bg-muted-foreground/30",
+          sizeConfig.track
         )}
-        initial={false}
-        style={{
-          borderRadius: getThumbBorderRadius(),
-        }}
-        transition={shouldReduceMotion ? { duration: 0 } : SPRING}
       >
-        {variant === "icon" && icons && (
-          <AnimatePresence initial={false} mode="wait">
-            <motion.span
-              animate={
-                shouldReduceMotion
-                  ? { opacity: 1 }
-                  : { opacity: 1, rotate: 0, scale: 1 }
-              }
-              className={cn(
-                "flex items-center justify-center text-muted-foreground",
-                sizeConfig.icon
-              )}
-              exit={
-                shouldReduceMotion
-                  ? { opacity: 0, transition: { duration: 0 } }
-                  : { opacity: 0, rotate: -90, scale: 0.5 }
-              }
-              initial={
-                shouldReduceMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, rotate: 90, scale: 0.5 }
-              }
-              key={checked ? "on" : "off"}
-              transition={shouldReduceMotion ? { duration: 0 } : SPRING}
-            >
-              {checked ? icons.on : icons.off}
-            </motion.span>
-          </AnimatePresence>
-        )}
-      </motion.span>
+        <motion.span
+          animate={
+            shouldReduceMotion
+              ? {
+                  x: getThumbTransform(),
+                }
+              : {
+                  borderRadius: getThumbBorderRadius(),
+                  x: getThumbTransform(),
+                }
+          }
+          className={cn(
+            "pointer-events-none flex items-center justify-center rounded-full border border-border bg-background shadow-sm",
+            sizeConfig.thumb
+          )}
+          initial={false}
+          style={{
+            borderRadius: getThumbBorderRadius(),
+          }}
+          transition={shouldReduceMotion ? { duration: 0 } : SPRING}
+        >
+          {variant === "icon" && icons && (
+            <AnimatePresence initial={false} mode="wait">
+              <motion.span
+                animate={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, rotate: 0, scale: 1 }
+                }
+                className={cn(
+                  "flex items-center justify-center text-muted-foreground",
+                  sizeConfig.icon
+                )}
+                exit={
+                  shouldReduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, rotate: -90, scale: 0.5 }
+                }
+                initial={
+                  shouldReduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, rotate: 90, scale: 0.5 }
+                }
+                key={checked ? "on" : "off"}
+                transition={shouldReduceMotion ? { duration: 0 } : SPRING}
+              >
+                {checked ? icons.on : icons.off}
+              </motion.span>
+            </AnimatePresence>
+          )}
+        </motion.span>
+      </span>
     </button>
   );
 };
