@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { DeletedLeadRow } from "@/app/api/infra/data/repositories/leadDeletion/ILeadDeletionRepository";
-import { sanitizeAuditValues, toDeletedLeadView } from "./deletedLeadView";
+import type { DeletedLeadRow, LeadAuditTrailItem } from "@/app/api/infra/data/repositories/leadDeletion/ILeadDeletionRepository";
+import { sanitizeAuditValues, toDeletedLeadAuditEntry, toDeletedLeadView } from "./deletedLeadView";
 
 const NOW = new Date("2026-12-22T15:00:00.000Z");
 
@@ -81,5 +81,58 @@ describe("sanitizeAuditValues", () => {
     expect(sanitizeAuditValues(null)).toBeNull();
     expect(sanitizeAuditValues(["x"])).toBeNull();
     expect(sanitizeAuditValues("texto")).toBeNull();
+  });
+});
+
+describe("toDeletedLeadAuditEntry: área e campos alterados", () => {
+  function trail(overrides: Partial<LeadAuditTrailItem>): LeadAuditTrailItem {
+    return {
+      id: "audit-1",
+      action: "UPDATE",
+      event: "UPDATE",
+      actorProfileId: null,
+      actorName: null,
+      source: "app",
+      createdAt: new Date("2026-12-22T15:00:00.000Z"),
+      before: null,
+      after: null,
+      metadata: { table: "corretor_studio_leads" },
+      ...overrides,
+    };
+  }
+
+  it("área vem da tabela gravada pelo trigger, sem nome técnico", () => {
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "corretor_studio_leads" } })).area).toBe("lead");
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "backoffice_leads" } })).area).toBe("lead");
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "corretor_studio_leads_schedule" } })).area).toBe("schedule");
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "corretor_studio_lead_tag_assignments" } })).area).toBe("tag");
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "corretor_studio_tasks" } })).area).toBe("task");
+    expect(toDeletedLeadAuditEntry(trail({ metadata: { table: "tabela_qualquer" } })).area).toBeNull();
+    expect(toDeletedLeadAuditEntry(trail({ metadata: null })).area).toBeNull();
+  });
+
+  it("troca de SDR, closer e time aparece como campo alterado, sem o id", () => {
+    const entry = toDeletedLeadAuditEntry(
+      trail({
+        // Nomes reais das colunas em corretor_studio_leads: o SDR é `assignedTo`.
+        before: { assignedTo: "11111111-1111-4111-8111-111111111111", closerId: null, teamId: null, status: "new_opportunity" },
+        after: {
+          assignedTo: "22222222-2222-4222-8222-222222222222",
+          closerId: "22222222-2222-4222-8222-222222222222",
+          teamId: "22222222-2222-4222-8222-222222222222",
+          status: "scheduled",
+        },
+      }),
+    );
+    expect(entry.changedFields).toEqual(["sdr", "closer", "team", "status"]);
+    expect(JSON.stringify(entry)).not.toContain("11111111-1111");
+    expect(JSON.stringify(entry)).not.toContain("22222222-2222");
+  });
+
+  it("updatedAt sozinho não é mudança", () => {
+    const entry = toDeletedLeadAuditEntry(
+      trail({ before: { updatedAt: "2026-12-21T10:00:00.000Z" }, after: { updatedAt: "2026-12-22T10:00:00.000Z" } }),
+    );
+    expect(entry.changedFields).toEqual([]);
   });
 });

@@ -21,10 +21,12 @@ export type DeletedLeadListPayload = {
   dir: string
   /** Opções dos filtros de quem excluiu, SDR e closer, no escopo inteiro (sem os filtros aplicados). */
   options: DeletedLeadFilterOptions
+  /** ISO do fim da pausa de exclusões do time, enquanto ela vale. Null sem pausa e fora do escopo de time. */
+  deletionPausedUntil: string | null
 }
 
 export type ListDeletedLeadsDependencies = {
-  repository: Pick<ILeadDeletionRepository, "list">
+  repository: Pick<ILeadDeletionRepository, "list" | "getDeletionPausedUntil">
   now?: () => Date
 }
 
@@ -40,8 +42,13 @@ export class ListDeletedLeadsUseCase {
     const result = await this.deps.repository.list(toDeletedLeadListQuery(input.params, input.scope, now))
     const pageSize = input.params.pageSize ?? DEFAULT_DELETED_LEAD_PAGE_SIZE
     const page = input.params.page ?? 1
+    const pausedUntil =
+      input.scope.kind === "team"
+        ? await this.deps.repository.getDeletionPausedUntil({ teamId: input.scope.teamId, now })
+        : null
 
     return new Output(true, [], [], {
+      deletionPausedUntil: pausedUntil ? pausedUntil.toISOString() : null,
       items: result.items.map((row) => toDeletedLeadView(row, now)),
       page,
       pageSize,

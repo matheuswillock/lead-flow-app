@@ -81,7 +81,7 @@ describe("app-sidebar-items", () => {
     expect(comercialTitles).not.toContain("Automações")
 
     const gestaoTitles = groups[1]?.items.map((item) => item.title) ?? []
-    expect(gestaoTitles).toEqual(["Dashboard", "Performance", "Carteira", "Comissões"])
+    expect(gestaoTitles).toEqual(["Dashboard", "Performance", "Carteira", "Comissões", "Leads excluídos"])
 
     const emailTitles = groups[3]?.items.map((item) => item.title) ?? []
     expect(emailTitles).toEqual([

@@ -20,6 +20,7 @@ import {
   ReceiptText,
   Send,
   Settings,
+  Trash2,
   Users,
   Webhook,
   Zap,
@@ -268,6 +269,12 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
       icon: ReceiptText,
       managerOnly: true,
       featureSlug: FEATURE_SLUGS.CRM_WALLET,
+    },
+    {
+      title: "Leads excluídos",
+      url: `${basePath}/leads-excluidos`,
+      icon: Trash2,
+      managerOnly: true,
     },
   ]
 

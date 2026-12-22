@@ -62,11 +62,15 @@ export type DeletedLeadAuditEntry = {
   id: string
   action: string
   event: string | null
+  /** Área da trilha ("lead", "schedule", "tag"...), vinda da tabela; null quando não é conhecida. */
+  area: string | null
   actorName: string | null
   source: string | null
   createdAt: string
   before: DeletedLeadAuditValues | null
   after: DeletedLeadAuditValues | null
+  /** Nomes seguros dos campos que mudaram ("status", "sdr", "closer", "team"...). Sem ids. */
+  changedFields: string[]
 }
 
 /** Chaves que não vão para a tela: identificadores (`id`, `teamId`...) e qualquer coisa que pareça segredo. */
@@ -88,15 +92,79 @@ export function sanitizeAuditValues(value: unknown): DeletedLeadAuditValues | nu
   return safe
 }
 
+/** Tabela gravada pelo trigger de auditoria -> área da tela. Tabela fora da lista não é exposta. */
+const AUDIT_AREA_BY_TABLE: Readonly<Record<string, string>> = {
+  corretor_studio_leads: "lead",
+  backoffice_leads: "lead",
+  corretor_studio_leads_schedule: "schedule",
+  backoffice_leads_schedule: "schedule",
+  corretor_studio_lead_tag_assignments: "tag",
+  corretor_studio_tasks: "task",
+  corretor_studio_lead_activities: "activity",
+  corretor_studio_lead_transfers: "transfer",
+  corretor_studio_lead_attachments: "attachment",
+  corretor_studio_lead_custom_field_values: "customField",
+  corretor_studio_lead_document_requests: "document",
+  corretor_studio_lead_document_request_items: "document",
+  corretor_studio_lead_finalized: "contract",
+  corretor_studio_lead_portfolio: "portfolio",
+}
+
+export function auditAreaFromMetadata(metadata: unknown): string | null {
+  if (typeof metadata !== "object" || metadata === null) return null
+  const table = (metadata as { table?: unknown }).table
+  return typeof table === "string" ? (AUDIT_AREA_BY_TABLE[table] ?? null) : null
+}
+
+/** Campos que mudam sem ser escalares da tela: a chave com id vira um nome seguro. */
+const ID_FIELD_NAMES: ReadonlyArray<[RegExp, string]> = [
+  // No lead, o SDR responsável é a coluna `assignedTo`.
+  [/^assignedTo$|sdr/i, "sdr"],
+  [/closer/i, "closer"],
+  [/team/i, "team"],
+]
+/** Carimbos de tempo não contam como mudança. */
+const NOT_A_CHANGE = /^(createdAt|updatedAt)$/
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+}
+
+/** Nomes seguros dos campos que mudaram: escalares que a tela mostra e trocas de SDR, closer ou time. */
+function changedFieldNames(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  shown: DeletedLeadAuditValues,
+): string[] {
+  const names: string[] = []
+  const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])
+  for (const key of keys) {
+    if (NOT_A_CHANGE.test(key) || sameValue(before?.[key], after?.[key])) continue
+    const idField = ID_FIELD_NAMES.find(([pattern]) => pattern.test(key))
+    const name = idField ? idField[1] : key in shown ? key : null
+    if (name && !names.includes(name)) names.push(name)
+  }
+  return names
+}
+
 export function toDeletedLeadAuditEntry(item: LeadAuditTrailItem): DeletedLeadAuditEntry {
+  const before = sanitizeAuditValues(item.before)
+  const after = sanitizeAuditValues(item.after)
+  const shown: DeletedLeadAuditValues = { ...(before ?? {}), ...(after ?? {}) }
   return {
     id: item.id,
     action: item.action,
     event: item.event,
+    area: auditAreaFromMetadata(item.metadata),
     actorName: item.actorName,
     source: item.source,
     createdAt: item.createdAt.toISOString(),
-    before: sanitizeAuditValues(item.before),
-    after: sanitizeAuditValues(item.after),
+    before,
+    after,
+    changedFields: changedFieldNames(asRecord(item.before), asRecord(item.after), shown),
   }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }

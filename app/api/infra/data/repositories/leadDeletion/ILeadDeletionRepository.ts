@@ -163,5 +163,7 @@ export interface ILeadDeletionRepository {
   restore(input: RestoreInput): Promise<RestoreResult>
   purgeExpired(input: PurgeExpiredInput): Promise<PurgeExpiredResult>
   list(input: DeletedLeadListQuery): Promise<DeletedLeadListResult>
+  /** Fim da pausa de exclusões do time, só se ainda estiver valendo em `now`; senão null. */
+  getDeletionPausedUntil(input: { teamId: string; now: Date }): Promise<Date | null>
   getAuditTrail(input: { leadId: string; teamId: string | null }): Promise<LeadAuditTrailItem[]>
 }

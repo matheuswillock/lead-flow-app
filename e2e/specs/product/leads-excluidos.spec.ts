@@ -195,12 +195,15 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await openDeletedLeads(page, token);
 
     await expect(page.getByRole("columnheader", { name: "Expira em" })).toBeVisible();
-    await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(10);
 
     await page.getByLabel("Linhas por página").click();
     for (const size of ["10", "25", "50", "100"]) {
       await expect(page.getByRole("option", { name: size, exact: true })).toBeVisible();
     }
+    await page.getByRole("option", { name: "10", exact: true }).click();
+    await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(10);
+
+    await page.getByLabel("Linhas por página").click();
     await page.getByRole("option", { name: "25", exact: true }).click();
     await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(11);
 
@@ -243,6 +246,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     const row = page.getByRole("row", { name: new RegExp(name) });
     await expect(row).toHaveCount(1);
     await row.getByRole("button", { name: "Restaurar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 
     await expect(async () => {
@@ -261,7 +265,8 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
 
     await openDeletedLeads(page, token);
     const row = page.getByRole("row", { name: new RegExp(name) });
-    await row.getByRole("button", { name: "Excluir definitivamente" }).click();
+    await row.getByRole("button", { name: /Mais ações para/ }).click();
+    await page.getByRole("menuitem", { name: "Excluir definitivamente" }).click();
 
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(/não tem volta/);
