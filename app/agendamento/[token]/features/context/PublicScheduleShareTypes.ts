@@ -7,10 +7,14 @@ export interface IPublicScheduleShareState {
   status: PublicScheduleShareStatus;
   data: PublicScheduleShareData | null;
   error: string | null;
+  rsvpSubmitting: boolean;
+  rsvpError: string | null;
 }
 
 export interface IPublicScheduleShareActions {
   refresh: () => Promise<void>;
+  trackInteraction: (eventType: "open" | "click") => Promise<void>;
+  submitRsvp: (response: "yes" | "maybe" | "no") => Promise<void>;
 }
 
 export interface IPublicScheduleShareContext

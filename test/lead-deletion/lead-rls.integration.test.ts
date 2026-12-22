@@ -279,6 +279,8 @@ describe("grants — tabelas de lead sem acesso direto para anon e authenticated
     "corretor_studio_lead_document_request_items",
     "corretor_studio_tasks",
     "corretor_studio_lead_file_purges",
+    "corretor_studio_public_schedule_rsvp_links",
+    "corretor_studio_public_schedule_event_outbox",
   ];
 
   for (const table of LOCKED_TABLES) {

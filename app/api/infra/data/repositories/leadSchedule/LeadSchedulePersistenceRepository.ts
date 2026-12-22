@@ -29,6 +29,7 @@ export type PersistLeadScheduleInput = {
   inviteDispatchLastAttemptAt: Date;
   inviteDispatchLastError: string | null;
   inviteDispatchLastPayload: Prisma.InputJsonValue | null;
+  publicShareTokenHash?: string;
   publicShareExpiresAt?: Date;
   existingSchedule: LeadsSchedule | null;
   isReschedule: boolean;
@@ -108,6 +109,7 @@ export class LeadSchedulePersistenceRepository {
           inviteDispatchLastAttemptAt: input.inviteDispatchLastAttemptAt,
           inviteDispatchLastError: input.inviteDispatchLastError,
           inviteDispatchLastPayload: inviteDispatchLastPayloadForDb,
+          publicShareTokenHash: input.publicShareTokenHash,
           publicShareExpiresAt: input.publicShareExpiresAt,
         },
         update: {
@@ -125,6 +127,9 @@ export class LeadSchedulePersistenceRepository {
           inviteDispatchLastAttemptAt: input.inviteDispatchLastAttemptAt,
           inviteDispatchLastError: input.inviteDispatchLastError,
           inviteDispatchLastPayload: inviteDispatchLastPayloadForDb,
+          ...(input.existingSchedule?.publicShareTokenHash
+            ? {}
+            : { publicShareTokenHash: input.publicShareTokenHash }),
           publicShareExpiresAt: input.publicShareExpiresAt,
           reminder30MinSentAt:
             input.existingSchedule?.date?.getTime() !== input.meetingDate.getTime()

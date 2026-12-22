@@ -108,6 +108,7 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "public-forms-mark-abandoned-sessions": 60,
   "public-forms-queue-event-failures-retry": 60,
   "public-forms-submission-dispatch": 60,
+  "public-schedule-rsvp-outbox": 60,
   "queue-processing-failures-retry": 60,
   "radar-import": 60,
   "radar-sync-email-contacts": 300,

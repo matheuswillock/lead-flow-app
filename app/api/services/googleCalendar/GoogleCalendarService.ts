@@ -364,6 +364,41 @@ export async function resendCalendarInvite({
   );
 }
 
+export async function updateCalendarAttendeeResponse({
+  organizer,
+  eventId,
+  calendarId = "primary",
+  attendeeEmail,
+  responseStatus,
+}: {
+  organizer: CorretorStudioOrganizer | LegacyOrganizerInput;
+  eventId: string;
+  calendarId?: string;
+  attendeeEmail: string;
+  responseStatus: "accepted" | "tentative" | "declined";
+}): Promise<void> {
+  const accessToken = await getValidAccessToken(organizer);
+  const eventsUrl = `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`;
+  const event = await googleCalendarFetch<{
+    attendees?: Array<Record<string, unknown> & { email?: string }>;
+  }>(`${eventsUrl}/${encodeURIComponent(eventId)}?fields=attendees`, accessToken, { method: "GET" });
+  const normalizedEmail = attendeeEmail.trim().toLowerCase();
+  const attendees = event.attendees ?? [];
+  const attendeeIndex = attendees.findIndex(
+    (attendee) => attendee.email?.trim().toLowerCase() === normalizedEmail,
+  );
+  if (attendeeIndex < 0) throw new Error("Participante não encontrado no evento do Google Calendar.");
+
+  const updatedAttendees = attendees.map((attendee, index) =>
+    index === attendeeIndex ? { ...attendee, responseStatus } : attendee,
+  );
+  await googleCalendarFetch<unknown>(
+    `${eventsUrl}/${encodeURIComponent(eventId)}?sendUpdates=none`,
+    accessToken,
+    { method: "PATCH", body: JSON.stringify({ attendees: updatedAttendees }) },
+  );
+}
+
 export async function cancelCalendarEvent({
   organizer,
   eventId,

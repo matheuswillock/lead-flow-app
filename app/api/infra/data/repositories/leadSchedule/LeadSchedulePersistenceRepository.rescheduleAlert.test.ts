@@ -85,6 +85,41 @@ describe("LeadSchedulePersistenceRepository.persist — resolve o alerta de rema
     });
   });
 
+  it("persiste o hash do link público ao criar o agendamento", async () => {
+    await new LeadSchedulePersistenceRepository().persist({
+      ...input,
+      publicShareTokenHash: "token-hash",
+      publicShareExpiresAt: new Date("2026-11-03T22:00:00.000Z"),
+    });
+
+    expect(scheduleUpsertMock.mock.calls[0]?.[0]).toMatchObject({
+      create: {
+        publicShareTokenHash: "token-hash",
+        publicShareExpiresAt: new Date("2026-11-03T22:00:00.000Z"),
+      },
+      update: {
+        publicShareTokenHash: "token-hash",
+        publicShareExpiresAt: new Date("2026-11-03T22:00:00.000Z"),
+      },
+    });
+  });
+
+  it("não substitui o hash público ao reagendar", async () => {
+    await new LeadSchedulePersistenceRepository().persist({
+      ...input,
+      publicShareTokenHash: "new-token-hash",
+      publicShareExpiresAt: new Date("2026-11-03T22:00:00.000Z"),
+      existingSchedule: {
+        publicShareTokenHash: "existing-token-hash",
+      } as PersistLeadScheduleInput["existingSchedule"],
+      isReschedule: true,
+    });
+
+    const update = scheduleUpsertMock.mock.calls[0]?.[0]?.update as Args;
+    expect(update).not.toHaveProperty("publicShareTokenHash");
+    expect(update.publicShareExpiresAt).toEqual(new Date("2026-11-03T22:00:00.000Z"));
+  });
+
   it("marca como resolvidos os alertas abertos do lead, na mesma transação", async () => {
     await new LeadSchedulePersistenceRepository().persist(input);
 

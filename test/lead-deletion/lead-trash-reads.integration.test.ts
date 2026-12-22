@@ -7,6 +7,7 @@ import { LeadDocumentRequestRepository } from "@/app/api/infra/data/repositories
 import { leadTransferRepository } from "@/app/api/infra/data/repositories/leadTransfer/LeadTransferRepository";
 import { PrismaPlanQuoteRepository } from "@/app/api/infra/data/repositories/planCatalog/PrismaPlanQuoteRepository";
 import { publicFormsRepository } from "@/app/api/infra/data/repositories/publicForms/PublicFormsRepository";
+import { scheduleShareRepository } from "@/app/api/infra/data/repositories/scheduleShare/ScheduleShareRepository";
 import { taskOverdueReminderRepository } from "@/app/api/infra/data/repositories/taskOverdueReminder/TaskOverdueReminderRepository";
 import { WhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository";
 import { buildFixedSegmentCountSql } from "@/lib/radar/fixed-segment-sql";
@@ -488,5 +489,42 @@ describe("cobrança de propostas em aberto: revisão de lead na lixeira não con
     expect(await repo.hasOpenProposalReviewsForAssociate(s.master.id)).toBe(false);
     await setLeadTrashed(s.leadId, false);
     expect(await repo.hasOpenProposalReviewsForAssociate(s.master.id)).toBe(true);
+  });
+});
+
+describe("agendamento público: link e RSVP de lead na lixeira não abrem", () => {
+  it("token do agendamento, token de RSVP e findPublicScheduleById devolvem o registro ativo e null na lixeira", async () => {
+    const s = await makeScenario("public-schedule-trash");
+    const shareTokenHash = `share-${randomUUID()}`;
+    const rsvpTokenHash = `rsvp-${randomUUID()}`;
+    await prisma.leadsSchedule.update({
+      where: { id: s.scheduleId },
+      data: { publicShareTokenHash: shareTokenHash, publicShareExpiresAt: new Date(Date.now() + 7 * DAY_MS) },
+    });
+    await prisma.publicScheduleRsvpLink.create({
+      data: {
+        scheduleId: s.scheduleId,
+        attendeeEmail: `convidado-${randomUUID()}@example.test`,
+        tokenHash: rsvpTokenHash,
+        expiresAt: new Date(Date.now() + 7 * DAY_MS),
+      },
+    });
+    const readAll = async () => ({
+      byShareToken: await scheduleShareRepository.findPublicScheduleByTokenHash(shareTokenHash),
+      byRsvpToken: await scheduleShareRepository.findPublicScheduleByTokenHash(rsvpTokenHash, rsvpTokenHash),
+      byId: await scheduleShareRepository.findPublicScheduleById(s.scheduleId),
+    });
+
+    const live = await readAll();
+    expect(live.byShareToken?.id).toBe(s.scheduleId);
+    expect(live.byRsvpToken?.id).toBe(s.scheduleId);
+    expect(live.byRsvpToken?.rsvpLink).not.toBeNull();
+    expect(live.byId?.id).toBe(s.scheduleId);
+
+    await setLeadTrashed(s.leadId, true);
+    const trashed = await readAll();
+    expect(trashed.byShareToken).toBeNull();
+    expect(trashed.byRsvpToken).toBeNull();
+    expect(trashed.byId).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
+import type { GoogleOAuthConnection } from "@prisma/client";
 
 export type LeadForScheduleShare = {
   id: string;
@@ -10,6 +11,12 @@ export type LeadForScheduleShare = {
   meetingType: string | null;
   closerTimezone: string | null;
   isTransfer: boolean;
+  email: string | null;
+  assigneeEmail: string | null;
+  closerEmail: string | null;
+  closerProfileId: string | null;
+  closerSupabaseId: string | null;
+  closerGoogleConnection: GoogleOAuthConnection | null;
 };
 
 export type ScheduleForScheduleShare = {
@@ -20,6 +27,9 @@ export type ScheduleForScheduleShare = {
   meetingType: string | null;
   publicShareTokenHash: string | null;
   publicShareExpiresAt: Date | null;
+  extraGuests: string[];
+  googleEventId: string | null;
+  googleCalendarId: string | null;
 };
 
 export type PublicScheduleShareRecord = {
@@ -30,6 +40,8 @@ export type PublicScheduleShareRecord = {
   meetingType: string | null;
   publicShareTokenHash: string | null;
   publicShareExpiresAt: Date | null;
+  googleEventId: string | null;
+  googleCalendarId: string | null;
   leadName: string;
   leadMeetingDate: Date | null;
   leadMeetingTitle: string | null;
@@ -37,6 +49,11 @@ export type PublicScheduleShareRecord = {
   leadMeetingType: string | null;
   closerTimezone: string | null;
   leadIsTransfer: boolean;
+  rsvpLink: {
+    id: string;
+    attendeeEmail: string;
+    responseStatus: string | null;
+  } | null;
 };
 
 export interface IScheduleShareRepository {
@@ -46,5 +63,29 @@ export interface IScheduleShareRepository {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
   }, audit: LeadAuditContext): Promise<void>;
+  findPublicScheduleByTokenHash(
+    tokenHash: string,
+    rsvpTokenHash?: string,
+  ): Promise<PublicScheduleShareRecord | null>;
   findPublicScheduleById(scheduleId: string): Promise<PublicScheduleShareRecord | null>;
+  recordPublicInteraction(input: {
+    scheduleId: string;
+    eventType: "open" | "click";
+    idempotencyKey: string;
+  }): Promise<void>;
+  createOrReplaceRsvpLink(input: {
+    scheduleId: string;
+    attendeeEmail: string;
+    attendeeName: string | null;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<boolean>;
+  recordRsvp(input: {
+    scheduleId: string;
+    rsvpLinkId: string;
+    response: "yes" | "maybe" | "no";
+    idempotencyKey: string;
+  }): Promise<boolean>;
+  claimPendingRsvpEvents(limit: number): Promise<Array<{ id: string }>>;
+  finishPublicEvent(id: string): Promise<void>;
 }

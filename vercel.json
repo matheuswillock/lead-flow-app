@@ -310,6 +310,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/v1/public-schedules/cron/process-rsvp-outbox",
+      "schedule": "*/2 * * * *"
+    },
+    {
       "path": "/api/cron/document-request-reminders",
       "schedule": "0 10 * * *"
     },

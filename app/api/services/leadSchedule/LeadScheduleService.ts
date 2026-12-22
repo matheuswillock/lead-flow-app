@@ -20,7 +20,12 @@ import { Output } from "@/lib/output";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink";
-import { getScheduleShareExpiry } from "@/lib/schedule-share";
+import {
+  generateOpaqueScheduleShareToken,
+  getPublicMeetingExpiry,
+  hashScheduleShareToken,
+} from "@/lib/schedule-share";
+import { getFullUrl } from "@/lib/utils/app-url";
 import type { ILeadScheduleService, CreateScheduleParams } from "./ILeadScheduleService";
 import { buildUniqueEmails, resolveParticipantDispatchGroups } from "./participantDispatch";
 import { resolveCloserCalendarTransfer } from "./resolveCloserCalendarTransfer";
@@ -58,6 +63,12 @@ const LOG_PREFIX = "[LeadScheduleService]";
 const NO_SHOW_SCHEDULE_CONFIRMATION_THRESHOLD = 3;
 
 const formatMeetingDate = (date: Date, tz: string) => formatIntimezone(date, "dd/MM/yyyy HH:mm", tz);
+
+const buildPublicMeetingUrl = (token: string, leadName: string) => {
+  const slug = leadName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "reuniao";
+  return getFullUrl(`/meet/${token}/${slug}`);
+};
 
 const getErrorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -325,6 +336,9 @@ export class LeadScheduleService implements ILeadScheduleService {
 
     const existingSchedule = await leadScheduleRepository.findLatestByLeadId(leadId);
     const scheduleId = existingSchedule?.id ?? randomUUID();
+    const publicMeetingToken = isOnlineMeeting
+      ? generateOpaqueScheduleShareToken(scheduleId)
+      : null;
     const noShowCount = existingSchedule?.noShowCount ?? 0;
     const isReschedule = !!(existingSchedule?.googleEventId);
 
@@ -783,6 +797,9 @@ export class LeadScheduleService implements ILeadScheduleService {
         meetingTitle: resolvedMeetingTitle,
         meetingDate,
         meetingLink: resolvedMeetingLink,
+        publicMeetingUrl: publicMeetingToken
+          ? buildPublicMeetingUrl(publicMeetingToken, leadName)
+          : null,
         organizerName,
         organizerEmail: closerEmail,
         eventUid: scheduleId,
@@ -875,8 +892,8 @@ export class LeadScheduleService implements ILeadScheduleService {
     }
 
     // --- Persist schedule + update lead ---
-    const refreshedPublicShareExpiresAt = existingSchedule?.publicShareTokenHash
-      ? getScheduleShareExpiry(meetingDate)
+    const refreshedPublicShareExpiresAt = publicMeetingToken
+      ? getPublicMeetingExpiry(meetingDate)
       : undefined;
 
     const persisted = await leadSchedulePersistenceRepository.persist({
@@ -899,6 +916,9 @@ export class LeadScheduleService implements ILeadScheduleService {
       inviteDispatchLastAttemptAt,
       inviteDispatchLastError,
       inviteDispatchLastPayload,
+      publicShareTokenHash: publicMeetingToken
+        ? hashScheduleShareToken(publicMeetingToken)
+        : undefined,
       publicShareExpiresAt: refreshedPublicShareExpiresAt,
       existingSchedule,
       isReschedule,
