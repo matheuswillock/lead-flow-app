@@ -129,6 +129,14 @@ describe("buildLeadDeletionReport (Excel de exclusoes)", () => {
     expect(shown).not.toContain("22/12/2026");
   });
 
+  it("nota maior que o limite de celula do Excel e cortada, sem impedir a planilha", async () => {
+    const buffer = await buildReport([snapshot({ notes: "n".repeat(40_000) })]);
+
+    const notes = String(sheetRows(buffer)[1]?.[8]);
+    expect(notes.length).toBeLessThanOrEqual(32_767);
+    expect(notes.endsWith("[texto cortado]")).toBe(true);
+  });
+
   it("neutraliza texto iniciado por = + - @ TAB e CR com apostrofo", async () => {
     const dangerous = ["=HYPERLINK(\"http://x\")", "+ação", "-SOMA(A1)", "@x", "\tTAB", "\rCR"];
     const buffer = await buildReport(
