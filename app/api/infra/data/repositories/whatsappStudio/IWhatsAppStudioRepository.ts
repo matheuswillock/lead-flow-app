@@ -5,6 +5,7 @@ import type {
   WhatsAppStudioMessageStatus,
   WhatsAppStudioMessageType,
 } from "@prisma/client"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export interface WhatsAppAddonProductCatalogItem {
   id: string
@@ -99,6 +100,8 @@ export interface LeadOwnersPatch {
   leadId: string
   assignedTo?: string | null
   closerId?: string | null
+  /** Quem alterou os donos e de onde: gravado na auditoria do lead, na mesma transação. */
+  audit: LeadAuditContext
 }
 
 export interface ConversationAssigneeSummary {

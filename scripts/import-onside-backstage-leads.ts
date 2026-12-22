@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient, LeadStatus, ActivityType, UserRole } from "@prisma/client";
 import { readXlsxRowsFromFile } from "../lib/spreadsheet/readXlsxRows";
+import { setLeadAuditContext, type LeadAuditContext } from "../lib/leads/lead-audit-context";
+
+/** Escrita feita por script operacional: sem usuário autenticado. */
+const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "script" };
 
 const prisma = new PrismaClient();
 
@@ -663,6 +667,7 @@ async function run() {
         }
 
         const createdLead = await prisma.$transaction(async (tx) => {
+          await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
           const lead = await tx.lead.create({
             data: {
               leadCode,

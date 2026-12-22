@@ -4,6 +4,7 @@ import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { getStatusesAllowedToAdvanceTo } from "@/lib/whatsapp-studio/message-status"
 import { normalizeAssignmentFilter } from "@/lib/whatsapp-studio/conversation-filters"
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   BackofficeDapiConfigRecord,
   ConversationMessageRecord,
@@ -22,6 +23,7 @@ import type {
 } from "./IWhatsAppStudioRepository"
 
 async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersPatch) {
+  await setLeadAuditContext(tx, patch.audit)
   await tx.lead.update({
     where: { id: patch.leadId },
     data: {

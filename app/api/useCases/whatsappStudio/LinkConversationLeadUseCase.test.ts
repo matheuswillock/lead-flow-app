@@ -120,7 +120,12 @@ describe("LinkConversationLeadUseCase — donos ao atrelar", () => {
     expect(result.status).toBe(200)
     expect(updateConversationLeadLink).toHaveBeenCalledWith(
       expect.objectContaining({
-        leadOwners: { leadId: "lead-1", assignedTo: "sdr-chat", closerId: "closer-chat" },
+        leadOwners: {
+          leadId: "lead-1",
+          assignedTo: "sdr-chat",
+          closerId: "closer-chat",
+          audit: { actorProfileId: "manager-1", source: "app" },
+        },
       }),
     )
     const input = updateConversationLeadLink.mock.calls[0]?.[0] as Record<string, unknown>
