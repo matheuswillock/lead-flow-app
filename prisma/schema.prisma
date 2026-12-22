@@ -887,6 +887,7 @@ enum NotificationType {
   LEAD_ORPHANED
   TEAM_EXPORT_READY
   TEAM_EXPORT_FAILED
+  LEAD_DELETION_BURST
 
   @@map("notification_type")
 }
@@ -1274,6 +1275,8 @@ model Profile {
   createdBackofficePayments                BackofficePayment[]                          @relation("BackofficePaymentCreator")
   invoiceExternalPayments                  InvoiceExternalPayment[]
   createdBackofficeLeads                   BackofficeLead[]                             @relation("BackofficeLeadCreator")
+  deletedBackofficeLeads                   BackofficeLead[]                             @relation("BackofficeLeadDeletedBy")
+  leadDeletionAlertDeliveries              LeadDeletionAlertDelivery[]                  @relation("LeadDeletionAlertRecipient")
   createdBackofficeContracts               BackofficeContract[]                         @relation("BackofficeContractCreator")
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
   sharedBackofficeContractVersions         BackofficeContractVersion[]                  @relation("BackofficeContractVersionShareGenerator")
@@ -2168,7 +2171,12 @@ model BackofficeLead {
   qualificationAvgUsers         String? @map("qualification_avg_users") @db.Text
   qualificationProfileFit       String? @map("qualification_profile_fit") @db.Text
 
+  deletedAt           DateTime? @map("deletedAt") @db.Timestamptz(6)
+  deletedByProfileId  String?   @map("deletedByProfileId") @db.Uuid
+  purgeAfter          DateTime? @map("purgeAfter") @db.Timestamptz(6)
+
   creator              Profile?                 @relation("BackofficeLeadCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
+  deletedBy            Profile?                 @relation("BackofficeLeadDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
   sourceWebhookEvent   BackofficeWebhookEvent?  @relation("BackofficeLeadSourceWebhookEvent", fields: [sourceWebhookEventId], references: [id], onDelete: SetNull, map: "backoffice_leads_source_webhook_event_id_fkey")
   sdrBackofficeUser    BackofficeUser?          @relation("BackofficeLeadSdr", fields: [sdrBackofficeUserId], references: [id], onDelete: SetNull, map: "backoffice_leads_sdr_backoffice_user_id_fkey")
   closerBackofficeUser BackofficeUser?          @relation("BackofficeLeadCloser", fields: [closerBackofficeUserId], references: [id], onDelete: SetNull, map: "backoffice_leads_closer_backoffice_user_id_fkey")
@@ -2838,6 +2846,8 @@ model Lead {
   updatedBy          String?   @db.Uuid
   deletedAt          DateTime? @db.Timestamptz(6)
   deletedByProfileId String?   @db.Uuid
+  /// Prazo da purga definitiva (30 dias após a exclusão). Preenchido pelo trigger de exclusão.
+  purgeAfter         DateTime? @db.Timestamptz(6)
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -2941,6 +2951,76 @@ model LeadActivityReaction {
   @@index([activityId])
   @@index([profileId])
   @@map("corretor_studio_lead_activity_reactions")
+}
+
+// -----------------------------
+// EXCLUSÃO DE LEADS (trava por time, rajadas e alertas por e-mail)
+// -----------------------------
+
+enum LeadDeletionAlertStatus {
+  pending
+  sending
+  sent
+  failed
+}
+
+/// Estado da trava de exclusão: uma linha por time. `recentDeletions` guarda as exclusões da janela de 5 min.
+model LeadDeletionGuard {
+  teamId            String    @id @db.Uuid
+  pausedUntil       DateTime? @db.Timestamptz(6)
+  consecutiveSeries Int       @default(0)
+  recentDeletions   Json      @default("[]")
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("corretor_studio_lead_deletion_guards")
+}
+
+/// Uma rajada de exclusões que abriu uma série (5 exclusões em 5 min). Base do relatório de alerta.
+model LeadDeletionBurst {
+  id              String   @id @default(uuid()) @db.Uuid
+  teamId          String   @db.Uuid
+  seriesNumber    Int
+  openedAt        DateTime @db.Timestamptz(6)
+  pausedUntil     DateTime @db.Timestamptz(6)
+  leadIds         String[] @db.Uuid
+  actorProfileIds String[] @db.Uuid
+  snapshot        Json?
+  alertTriggered  Boolean  @default(false)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  team       Team                        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  deliveries LeadDeletionAlertDelivery[]
+
+  @@index([teamId, openedAt(sort: Desc)])
+  @@map("corretor_studio_lead_deletion_bursts")
+}
+
+/// Entrega de alerta por destinatário de uma rajada. Único por (rajada, e-mail).
+model LeadDeletionAlertDelivery {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  burstId            String                  @db.Uuid
+  teamId             String                  @db.Uuid
+  recipientProfileId String?                 @db.Uuid
+  recipientEmail     String                  @db.Text
+  status             LeadDeletionAlertStatus @default(pending)
+  attempts           Int                     @default(0)
+  lastError          String?                 @db.Text
+  providerMessageId  String?                 @db.Text
+  nextAttemptAt      DateTime                @db.Timestamptz(6)
+  sentAt             DateTime?               @db.Timestamptz(6)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                @updatedAt @db.Timestamptz(6)
+
+  burst     LeadDeletionBurst @relation(fields: [burstId], references: [id], onDelete: Cascade)
+  team      Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  recipient Profile?          @relation("LeadDeletionAlertRecipient", fields: [recipientProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([burstId, recipientEmail])
+  @@index([status, nextAttemptAt])
+  @@map("corretor_studio_lead_deletion_alert_deliveries")
 }
 
 // -----------------------------
@@ -3451,6 +3531,11 @@ model Team {
 
   // Lead Tags
   leadTags LeadTag[]
+
+  // Exclusão de leads: trava por time, rajadas e entregas de alerta
+  leadDeletionGuard         LeadDeletionGuard?
+  leadDeletionBursts        LeadDeletionBurst[]
+  leadDeletionAlertDeliveries LeadDeletionAlertDelivery[]
 
   @@index([masterId])
   @@index([deletedAt])
