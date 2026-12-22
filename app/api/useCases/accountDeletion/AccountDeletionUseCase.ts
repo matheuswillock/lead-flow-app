@@ -29,6 +29,11 @@ export interface IAccountAuthUsers {
   remove(supabaseId: string): Promise<void>
 }
 
+export interface IAccountProfilePhotos {
+  /** Apaga todas as fotos de perfil da conta, inclusive as antigas. Lança erro se alguma ficar. */
+  removeAll(supabaseId: string): Promise<void>
+}
+
 /** Falha ao remover a conta de login: a transação é desfeita e nada do banco muda. */
 export class AccountAuthRemovalError extends Error {
   constructor(
@@ -56,7 +61,8 @@ const FAILURE_MESSAGES: Record<AccountDeletionFailure, string> = {
  * 1. senha validada no Supabase Auth;
  * 2. assinaturas canceladas no Asaas (idempotente: repetir a exclusão após uma falha é seguro);
  * 3. transação no banco: leads vão para a lixeira e os perfis viram tombstone; dentro dela, as contas
- *    de login são removidas ANTES do commit. Se a remoção do login falhar, a transação é desfeita.
+ *    de login são removidas ANTES do commit. Se a remoção do login falhar, a transação é desfeita;
+ * 4. depois do commit, as fotos de perfil saem do Storage. Falha aqui só é registrada: a conta já foi excluída.
  */
 export class AccountDeletionUseCase {
   constructor(
@@ -64,6 +70,7 @@ export class AccountDeletionUseCase {
     private readonly passwords: IAccountPasswordChecker,
     private readonly subscriptions: IAccountSubscriptionCanceller,
     private readonly authUsers: IAccountAuthUsers,
+    private readonly photos: IAccountProfilePhotos,
   ) {}
 
   async deleteAccount(input: { supabaseId: string; password?: string | null }): Promise<Output> {
@@ -100,6 +107,7 @@ export class AccountDeletionUseCase {
       return this.failure("persistence_failed")
     }
 
+    await this.removePhotos(account.authUserIds)
     console.info("✅ [DELETE Profile] Conta excluída", { profileId: account.profileId })
     return new Output(true, ["Conta deletada com sucesso"], [], { deleted: true })
   }
@@ -135,6 +143,19 @@ export class AccountDeletionUseCase {
         await this.authUsers.remove(supabaseId)
       } catch (error) {
         throw new AccountAuthRemovalError(supabaseId, error)
+      }
+    }
+  }
+
+  private async removePhotos(supabaseIds: string[]): Promise<void> {
+    for (const supabaseId of supabaseIds) {
+      try {
+        await this.photos.removeAll(supabaseId)
+      } catch (error) {
+        console.error("❌ [DELETE Profile] Foto de perfil não removida do Storage", {
+          supabaseId,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        })
       }
     }
   }

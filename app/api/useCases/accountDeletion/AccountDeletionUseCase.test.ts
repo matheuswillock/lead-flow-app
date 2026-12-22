@@ -52,6 +52,7 @@ function build(
     cancelError?: (subscriptionId: string) => Error | null;
     authError?: (supabaseId: string) => Error | null;
     persistError?: Error;
+    photoError?: (supabaseId: string) => Error | null;
   } = {},
 ) {
   const { repository, state } = buildRepository(account, { persistError: overrides.persistError });
@@ -70,19 +71,57 @@ function build(
       if (error) throw error;
     }),
   };
+  const photos = {
+    removeAll: mock(async (supabaseId: string) => {
+      if (!state.committed) throw new Error("foto apagada antes do commit");
+      const error = overrides.photoError?.(supabaseId);
+      if (error) throw error;
+    }),
+  };
   const useCase = new AccountDeletionUseCase(
     repository as unknown as IAccountDeletionRepository,
     passwords as unknown as IAccountPasswordChecker,
     subscriptions as unknown as IAccountSubscriptionCanceller,
     authUsers as unknown as IAccountAuthUsers,
+    photos,
   );
-  return { useCase, repository, passwords, subscriptions, authUsers, state };
+  return { useCase, repository, passwords, subscriptions, authUsers, photos, state };
 }
 
 const codeOf = (output: { result: unknown }) => (output.result as { code?: string } | null)?.code;
 
 beforeEach(() => {
   mock.restore();
+});
+
+describe("AccountDeletionUseCase.deleteAccount — foto de perfil", () => {
+  it("apaga as fotos do master e dos operadores depois do commit", async () => {
+    const { useCase, photos } = build(MASTER);
+
+    const output = await useCase.deleteAccount({ supabaseId: "sup-master", password: "senha" });
+
+    expect(output.isValid).toBe(true);
+    expect(photos.removeAll.mock.calls.map(([id]) => id)).toEqual(["sup-master", "sup-operator-1"]);
+  });
+
+  it("falha em uma foto não desfaz a exclusão e não impede as demais", async () => {
+    const { useCase, photos } = build(MASTER, {
+      photoError: (id) => (id === "sup-master" ? new Error("storage fora") : null),
+    });
+
+    const output = await useCase.deleteAccount({ supabaseId: "sup-master", password: "senha" });
+
+    expect(output.isValid).toBe(true);
+    expect(photos.removeAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("exclusão desfeita: nenhuma foto é apagada", async () => {
+    const { useCase, photos } = build(MASTER, { authError: () => new Error("auth fora") });
+
+    await useCase.deleteAccount({ supabaseId: "sup-master", password: "senha" });
+
+    expect(photos.removeAll).not.toHaveBeenCalled();
+  });
 });
 
 describe("AccountDeletionUseCase.deleteAccount — validações", () => {

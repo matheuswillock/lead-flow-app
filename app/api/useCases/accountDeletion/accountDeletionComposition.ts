@@ -1,11 +1,13 @@
 import { accountDeletionRepository } from "@/app/api/infra/data/repositories/accountDeletion/AccountDeletionRepository"
 import { AsaasSubscriptionService } from "@/app/api/services/AsaasSubscription/AsaasSubscriptionService"
+import { SupabaseStorageService, STORAGE_BUCKETS } from "@/lib/supabase/storage"
 import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted"
 import { createSupabaseAdmin } from "@/lib/supabase/server"
 import {
   AccountDeletionUseCase,
   type IAccountAuthUsers,
   type IAccountPasswordChecker,
+  type IAccountProfilePhotos,
   type IAccountSubscriptionCanceller,
 } from "./AccountDeletionUseCase"
 
@@ -43,9 +45,26 @@ const supabaseAuthUsers: IAccountAuthUsers = {
   },
 }
 
+/** As fotos ficam na pasta da conta (`<supabaseId>/arquivo`), então a listagem cobre também as antigas. */
+const supabaseProfilePhotos: IAccountProfilePhotos = {
+  async removeAll(supabaseId) {
+    const listed = await SupabaseStorageService.listFiles(supabaseId, STORAGE_BUCKETS.PROFILE_ICONS)
+    if (!listed.success) throw new Error(listed.error ?? "Falha ao listar fotos de perfil")
+
+    for (const file of listed.files ?? []) {
+      const removed = await SupabaseStorageService.deleteFile(
+        `${supabaseId}/${file.name}`,
+        STORAGE_BUCKETS.PROFILE_ICONS,
+      )
+      if (!removed.success) throw new Error(removed.error ?? "Falha ao apagar foto de perfil")
+    }
+  },
+}
+
 export const accountDeletionUseCase = new AccountDeletionUseCase(
   accountDeletionRepository,
   supabasePasswordChecker,
   asaasSubscriptionCanceller,
   supabaseAuthUsers,
+  supabaseProfilePhotos,
 )
