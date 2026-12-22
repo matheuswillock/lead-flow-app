@@ -25,7 +25,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
     return this.scheduleService.listSchedules(leadId)
   }
 
-  async scheduleLead(params: { leadId: string; payload: BackofficeLeadSchedulePayload }) {
+  async scheduleLead(params: { leadId: string; payload: BackofficeLeadSchedulePayload; actorProfileId: string }) {
     const body = params.payload ?? {}
     const leadEmail =
       typeof (body as { leadEmail?: unknown }).leadEmail === "string"
@@ -33,7 +33,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
         : null
 
     if (leadEmail) {
-      const emailUpdate = await this.leadUseCase.updateLead(params.leadId, { email: leadEmail })
+      const emailUpdate = await this.leadUseCase.updateLead(params.leadId, { email: leadEmail }, params.actorProfileId)
       if (!emailUpdate.isValid) return emailUpdate
     }
 
@@ -46,7 +46,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
       meetingType: (body as any)?.meetingType ?? null,
       meetingExtraGuests: stringArray((body as any)?.meetingExtraGuests) ??
         stringArray((body as any)?.extraGuests),
-    })
+    }, params.actorProfileId)
   }
 
   async cancelSchedule(params: {
@@ -73,7 +73,8 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
         meetingLink: null,
         meetingType: null,
         meetingExtraGuests: [],
-      }
+      },
+      params.canceledByProfileId
     )
 
     if (!leadOutput.isValid) return leadOutput

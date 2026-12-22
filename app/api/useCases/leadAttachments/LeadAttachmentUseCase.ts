@@ -1,30 +1,29 @@
 import { Output } from "@/lib/output";
 import { ILeadAttachmentUseCase } from "./ILeadAttachmentUseCase";
 import { leadAttachmentService } from "@/app/api/services/LeadAttachment/LeadAttachmentService";
-import { prisma } from "@/app/api/infra/data/prisma";
 import { ActivityType } from "@prisma/client";
+import type { ILeadAttachmentRepository } from "@/app/api/infra/data/repositories/leadAttachment/ILeadAttachmentRepository";
+import { leadAttachmentRepository } from "@/app/api/infra/data/repositories/leadAttachment/LeadAttachmentRepository";
+import { leadActivityRepository } from "@/app/api/infra/data/repositories/leadActivity/LeadActivityRepository";
+
+/** O autor de anexo é o perfil autenticado que envia ou remove; a rota já o resolveu no servidor. */
+const appAuthor = (profileId: string) => ({ actorProfileId: profileId, source: "app" as const });
 
 export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
+  constructor(private readonly repository: ILeadAttachmentRepository = leadAttachmentRepository) {}
+
   /**
    * Faz upload de um attachment e salva no banco de dados
    */
   async uploadAttachment(leadId: string, file: File, uploadedBy: string): Promise<Output> {
     try {
       // Validar se o lead existe
-      const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-      });
-
-      if (!lead) {
+      if (!(await this.repository.leadExists(leadId))) {
         return new Output(false, [], ["Lead not found"], null);
       }
 
       // Validar se o usuário existe
-      const user = await prisma.profile.findUnique({
-        where: { id: uploadedBy },
-      });
-
-      if (!user) {
+      if (!(await this.repository.profileExists(uploadedBy))) {
         return new Output(false, [], ["User not found"], null);
       }
 
@@ -44,8 +43,8 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
       const resolvedFileName = uploadResult.fileName || file.name;
 
       // Salvar registro no banco de dados
-      const attachment = await prisma.leadAttachment.create({
-        data: {
+      const attachment = await this.repository.create(
+        {
           leadId,
           fileName: resolvedFileName,
           fileUrl: uploadResult.publicUrl,
@@ -54,20 +53,12 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
           fileSize: uploadResult.fileSize || file.size,
           uploadedBy,
         },
-        include: {
-          uploader: {
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-            },
-          },
-        },
-      });
+        appAuthor(uploadedBy),
+      );
 
       try {
-        await prisma.leadActivity.create({
-          data: {
+        await leadActivityRepository.create(
+          {
             leadId,
             type: ActivityType.note,
             body: `Arquivo enviado: ${resolvedFileName}`,
@@ -78,7 +69,7 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
             },
             createdBy: uploadedBy,
           },
-        });
+        );
       } catch (error) {
         console.warn("Não foi possível registrar atividade de upload de anexo:", error);
       }
@@ -101,9 +92,7 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
   async deleteAttachment(attachmentId: string, leadId: string, deletedBy: string): Promise<Output> {
     try {
       // Buscar attachment no banco
-      const attachment = await prisma.leadAttachment.findUnique({
-        where: { id: attachmentId },
-      });
+      const attachment = await this.repository.findById(attachmentId);
 
       if (!attachment) {
         return new Output(false, [], ["Attachment not found"], null);
@@ -127,13 +116,11 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
       }
 
       // Deletar do banco de dados
-      await prisma.leadAttachment.delete({
-        where: { id: attachmentId },
-      });
+      await this.repository.delete(attachmentId, appAuthor(deletedBy));
 
       try {
-        await prisma.leadActivity.create({
-          data: {
+        await leadActivityRepository.create(
+          {
             leadId,
             type: ActivityType.note,
             body: `Arquivo removido: ${attachment.fileName}`,
@@ -144,7 +131,7 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
             },
             createdBy: deletedBy,
           },
-        });
+        );
       } catch (error) {
         console.warn("Não foi possível registrar atividade de remoção de anexo:", error);
       }
@@ -167,30 +154,12 @@ export class LeadAttachmentUseCase implements ILeadAttachmentUseCase {
   async listAttachments(leadId: string): Promise<Output> {
     try {
       // Verificar se o lead existe
-      const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-      });
-
-      if (!lead) {
+      if (!(await this.repository.leadExists(leadId))) {
         return new Output(false, [], ["Lead not found"], null);
       }
 
       // Buscar attachments do lead
-      const attachments = await prisma.leadAttachment.findMany({
-        where: { leadId },
-        include: {
-          uploader: {
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-            },
-          },
-        },
-        orderBy: {
-          uploadedAt: "desc",
-        },
-      });
+      const attachments = await this.repository.findManyByLeadId(leadId);
 
       return new Output(true, [], [], attachments);
     } catch (error) {

@@ -44,13 +44,17 @@ export async function setLeadAuditContext(
   `
 }
 
-/** Abre uma transação já com o autor definido e executa `run` dentro dela. */
+/**
+ * Abre uma transação já com o autor definido e executa `run` dentro dela.
+ * `options` é opcional: sem ele, valem os padrões do Prisma. Escritas em massa usam 30 s / 10 s.
+ */
 export async function withLeadAuditContext<T>(
   context: LeadAuditContext,
   run: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: { timeout?: number; maxWait?: number },
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     await setLeadAuditContext(tx, context)
     return run(tx)
-  })
+  }, options)
 }

@@ -1,11 +1,13 @@
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { LeadStatus, MeetingHeald, Prisma } from "@prisma/client";
 import { Output } from "@/lib/output";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { CreateLeadRequest } from "../../v1/leads/DTO/requestToCreateLead";
 import { UpdateLeadRequest } from "../../v1/leads/DTO/requestToUpdateLead";
 import { TransferLeadRequest } from "../../v1/leads/DTO/requestToTransferLead";
 import { TransferLeadBetweenTeamsRequest } from "../../v1/leads/DTO/requestToTransferLeadBetweenTeams";
 import type { TransferLeadBetweenTeamsResult } from "../../v1/leads/DTO/transferLeadBetweenTeamsResult";
+import type { LeadWriteOrigin } from "./LeadWriteOrigin";
 
 export interface LeadCreationActivityContext {
   body?: string;
@@ -15,6 +17,8 @@ export interface LeadCreationActivityContext {
 
 export interface LeadCreateOptions {
   autoScheduleMeeting?: boolean;
+  /** Origem da escrita. Sem ela, o autor é o perfil autenticado e a origem é `app`. */
+  origin?: LeadWriteOrigin;
 }
 
 export interface UpdateLeadStatusTriggerInput {
@@ -95,18 +99,25 @@ export interface ILeadUseCase {
       teamId?: string;
     }
   ): Promise<Output>;
-  updateLead(supabaseId: string, id: string, data: UpdateLeadRequest): Promise<Output>;
+  updateLead(supabaseId: string, id: string, data: UpdateLeadRequest, origin?: LeadWriteOrigin): Promise<Output>;
   deleteLead(supabaseId: string, id: string, options: LeadDeleteOptions): Promise<Output>;
   updateLeadStatus(
     supabaseId: string,
     id: string,
     status: LeadStatus,
     trigger?: UpdateLeadStatusTriggerInput,
-    mode?: LeadStatusTransitionMode
+    mode?: LeadStatusTransitionMode,
+    origin?: LeadWriteOrigin
   ): Promise<Output>;
-  assignLeadToOperator(supabaseId: string, id: string, operatorId: string): Promise<Output>;
-  transferLead(supabaseId: string, id: string, data: TransferLeadRequest): Promise<Output>;
-  transferLeadBetweenTeams(supabaseId: string, callerTeamId: string, id: string, data: TransferLeadBetweenTeamsRequest): Promise<Output>;
-  runDeferredTransferScheduleAfterTransfer(leadId: string, transferResult: TransferLeadBetweenTeamsResult): Promise<void>;
+  assignLeadToOperator(supabaseId: string, id: string, operatorId: string, origin?: LeadWriteOrigin): Promise<Output>;
+  transferLead(supabaseId: string, id: string, data: TransferLeadRequest, origin?: LeadWriteOrigin): Promise<Output>;
+  transferLeadBetweenTeams(
+    supabaseId: string,
+    callerTeamId: string,
+    id: string,
+    data: TransferLeadBetweenTeamsRequest,
+    origin?: LeadWriteOrigin
+  ): Promise<Output>;
+  runDeferredTransferScheduleAfterTransfer(leadId: string, transferResult: TransferLeadBetweenTeamsResult, audit: LeadAuditContext): Promise<void>;
   getLeadsByStatus(supabaseId: string, status: LeadStatus): Promise<Output>;
 }

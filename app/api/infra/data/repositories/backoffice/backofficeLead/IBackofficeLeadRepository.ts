@@ -1,3 +1,4 @@
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   BackofficeLead,
   BackofficeAdhesion,
@@ -89,11 +90,11 @@ export interface ListBackofficeLeadsParams {
 }
 
 export interface IBackofficeLeadRepository {
-  create(data: CreateBackofficeLeadInput): Promise<BackofficeLeadWithRelations>
+  create(data: CreateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
   findMany(params?: ListBackofficeLeadsParams): Promise<BackofficeLeadWithRelations[]>
   findById(id: string): Promise<BackofficeLeadWithRelations | null>
   findBySourceExternalId(sourceExternalId: string): Promise<BackofficeLeadWithRelations | null>
-  update(id: string, data: UpdateBackofficeLeadInput): Promise<BackofficeLeadWithRelations>
-  updateStatus(id: string, data: UpdateBackofficeLeadStatusInput): Promise<BackofficeLeadWithRelations>
+  update(id: string, data: UpdateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
+  updateStatus(id: string, data: UpdateBackofficeLeadStatusInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
   delete(id: string, options: DeleteBackofficeLeadOptions): Promise<void>
 }

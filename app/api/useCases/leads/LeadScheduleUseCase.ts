@@ -54,14 +54,15 @@ export class LeadScheduleUseCase {
     }
 
     await meetingSlotReservationService.releaseConsumedForLead({ leadId });
-    await this.schedules.delete(schedule.id);
+    const audit = { actorProfileId: access.profileId, source: "app" as const };
+    await this.schedules.delete(schedule.id, audit);
     await this.leads.update(leadId, {
       meetingDate: null,
       meetingTitle: null,
       meetingNotes: null,
       meetingLink: null,
       status: lead.status === "scheduled" ? "new_opportunity" : undefined,
-    });
+    }, audit);
     invalidateTeamCalendarCache({ teamId: access.teamId, leadId });
 
     return new Output(true, ["Agendamento cancelado com sucesso."], [], {
@@ -91,6 +92,7 @@ export class LeadScheduleUseCase {
     if (!normalizedGuests.valid) return new Output(false, [], [normalizedGuests.error], null);
 
     const output = await this.scheduleService.createSchedule({
+      audit: { actorProfileId: input.access.profileId, source: "app" },
       leadId: lead.id,
       leadName: lead.name,
       leadEmail: lead.email,
@@ -146,7 +148,7 @@ export class LeadScheduleUseCase {
         notes: input.notes ?? null,
         meetingType,
         extraGuests: normalizedGuests.guests,
-      });
+      }, { actorProfileId: input.access.profileId, source: "app" });
     } catch (error) {
       if (error instanceof PreScheduleSlotConflictError) {
         return new Output(false, [], [error.message], null);

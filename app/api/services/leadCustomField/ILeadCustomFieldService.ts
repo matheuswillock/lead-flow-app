@@ -1,4 +1,5 @@
 import type { LeadCustomFieldType, Prisma } from "@prisma/client";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
 import type {
   LeadCustomFieldDefinitionCreateInput,
@@ -35,6 +36,7 @@ export interface ILeadCustomFieldService {
     customFields?: Record<string, unknown>;
     enforceRequired: boolean;
     definitionsScope?: "active" | "public";
+    audit: LeadAuditContext;
   }): Promise<{ success: true } | { success: false; errors: string[] }>;
   getLeadCustomFieldValues(leadId: string): Promise<
     Array<{

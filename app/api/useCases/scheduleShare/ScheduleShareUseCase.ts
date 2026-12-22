@@ -4,7 +4,7 @@ import { Output } from "@/lib/output";
 import type { IScheduleShareUseCase } from "./IScheduleShareUseCase";
 
 export class ScheduleShareUseCase implements IScheduleShareUseCase {
-  async createPublicShare(input: { leadId: string; teamId: string }): Promise<Output> {
+  async createPublicShare(input: { leadId: string; teamId: string; actorProfileId: string }): Promise<Output> {
     try {
       const result = await scheduleShareService.createPublicShare(input);
       const publicUrl = await shortLinkService.getOrCreate({

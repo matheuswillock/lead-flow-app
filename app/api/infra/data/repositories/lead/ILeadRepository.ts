@@ -1,6 +1,7 @@
 import { Lead, LeadStatus, Prisma } from "@prisma/client";
 import type { LeadCloserForCalendar, LeadForAttendeesRoleMap } from "@/app/api/v1/leads/[id]/schedule/attendees/ScheduleAttendeesTypes";
 import type { CustomFieldFilterInput, CustomFieldSortInput } from "@/lib/leadCustomFields/customFieldQuery";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export type LeadRecord = Lead & {
   razaoSocial: string | null;
@@ -62,7 +63,8 @@ export type LeadTransferConflict = Pick<
 >;
 
 export interface ILeadRepository {
-  create(data: LeadCreateRepositoryInput): Promise<LeadRecord>;
+  /** Toda escrita recebe o autor e a origem explícitos (`audit`), nunca presumidos. */
+  create(data: LeadCreateRepositoryInput, audit: LeadAuditContext): Promise<LeadRecord>;
   findById(id: string): Promise<LeadRecord | null>;
   findAuthorizationSnapshotById(id: string): Promise<LeadAuthorizationSnapshot | null>;
   findScheduleContextById(id: string): Promise<LeadScheduleContext | null>;
@@ -80,7 +82,7 @@ export interface ILeadRepository {
   /** Leads do time destino que conflitam com o lead transferido. */
   findTransferConflictsInTeam(input: { targetTeamId: string; excludeLeadId: string; filters: Prisma.LeadWhereInput[] }): Promise<LeadTransferConflict[]>;
   /** Desmarca o estado de transferencia pendente do lead. */
-  clearTransferFlag(id: string): Promise<LeadRecord>;
+  clearTransferFlag(id: string, audit: LeadAuditContext): Promise<LeadRecord>;
   /**
    * Lead ja existente na conta com o mesmo e-mail. Usado pela ingestao do Meta
    * Lead Ads para nao duplicar contato entrando pelo mesmo formulario.
@@ -104,6 +106,7 @@ export interface ILeadRepository {
     displayName: string;
     masterId: string;
     conversationId: string;
+    audit: LeadAuditContext;
   }): Promise<{ id: string; created: boolean }>;
   findByManagerId(
     managerId: string, 
@@ -172,20 +175,21 @@ export interface ILeadRepository {
       limit?: number;
     }
   ): Promise<{ leads: Lead[]; total: number }>;
-  update(id: string, data: LeadUpdateRepositoryInput): Promise<LeadRecord>;
-  updateStatus(id: string, status: LeadStatus, extraData?: Prisma.LeadUpdateInput): Promise<Lead>;
-  assignToOperator(id: string, operatorId: string): Promise<Lead>;
-  transferToManager(id: string, newManagerId: string, reason?: string): Promise<Lead>;
+  update(id: string, data: LeadUpdateRepositoryInput, audit: LeadAuditContext): Promise<LeadRecord>;
+  updateStatus(id: string, status: LeadStatus, audit: LeadAuditContext, extraData?: Prisma.LeadUpdateInput): Promise<Lead>;
+  assignToOperator(id: string, operatorId: string, audit: LeadAuditContext): Promise<Lead>;
+  transferToManager(id: string, newManagerId: string, audit: LeadAuditContext, reason?: string): Promise<Lead>;
   transferToTeam(
     id: string,
     targetTeamId: string,
     closerId: string,
     sdrId: string | null,
+    audit: LeadAuditContext,
     sanitizations?: TransferToTeamSanitization[],
     options?: { targetManagerId?: string }
   ): Promise<Lead>;
   getLeadsByStatus(managerId: string, status: LeadStatus): Promise<Lead[]>;
-  reassignLeadsToMaster(deletedUserId: string, masterId: string): Promise<number>;
+  reassignLeadsToMaster(deletedUserId: string, masterId: string, audit: LeadAuditContext): Promise<number>;
   /** Busca apenas os dados do closer com tokens OAuth — usado pelo calendário para RSVP do Google */
   findCloserForCalendar(leadId: string): Promise<LeadCloserForCalendar | null>;
   /** Busca os dados mínimos necessários para montar o roleMap de participantes */

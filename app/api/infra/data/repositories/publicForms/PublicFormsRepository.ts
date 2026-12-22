@@ -2,6 +2,7 @@ import { ActivityType, Prisma } from "@prisma/client"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
 import type { PublicFormDraftInput, PublicFormListFilters } from "@/lib/public-forms/types"
 import { isThankYouRuleTarget, normalizeThankYouPages } from "@/lib/public-forms/thank-you-pages"
@@ -1524,16 +1525,18 @@ export class PublicFormsRepository implements IPublicFormsRepository {
     })
   }
 
-  updateLead(leadId: string, data: Prisma.LeadUncheckedUpdateInput) {
-    return prisma.lead.update({
-      where: { id: leadId },
-      data: {
-        ...data,
-        ...(typeof data.phone === "string" || data.phone === null
-          ? phoneContactFields(data.phone, "BR")
-          : {}),
-      },
-    })
+  updateLead(leadId: string, data: Prisma.LeadUncheckedUpdateInput, audit: LeadAuditContext) {
+    return withLeadAuditContext(audit, (tx) =>
+      tx.lead.update({
+        where: { id: leadId },
+        data: {
+          ...data,
+          ...(typeof data.phone === "string" || data.phone === null
+            ? phoneContactFields(data.phone, "BR")
+            : {}),
+        },
+      }),
+    )
   }
 
   async findCustomFieldDefinitionId(teamId: string, key: string) {
@@ -1548,12 +1551,15 @@ export class PublicFormsRepository implements IPublicFormsRepository {
     leadId: string,
     definitionId: string,
     value: Prisma.InputJsonValue,
+    audit: LeadAuditContext,
   ) {
-    await prisma.leadCustomFieldValue.upsert({
-      where: { leadId_definitionId: { leadId, definitionId } },
-      create: { leadId, definitionId, value },
-      update: { value },
-    })
+    await withLeadAuditContext(audit, (tx) =>
+      tx.leadCustomFieldValue.upsert({
+        where: { leadId_definitionId: { leadId, definitionId } },
+        create: { leadId, definitionId, value },
+        update: { value },
+      }),
+    )
   }
 
   private async syncSubmissionAnswers(
@@ -1878,8 +1884,10 @@ export class PublicFormsRepository implements IPublicFormsRepository {
 
   async completeSubmission<TMetricEvent extends PublicFormCompletedMetricEvent>(
     input: PublicFormCompleteSubmissionInput<TMetricEvent>,
+    audit: LeadAuditContext,
   ): Promise<TMetricEvent[]> {
     return prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, audit)
       // O `leadId` fica de fora deste update de propósito. `input.leadId` foi
       // resolvido lá atrás, em `processInBackground`, e o gate do Radar pode ter
       // reatribuído a sessão para um card de indicação nesse meio-tempo —
@@ -2154,15 +2162,17 @@ export class PublicFormsRepository implements IPublicFormsRepository {
     leadId: string
     body: string
     payload: Prisma.InputJsonValue
-  }) {
-    await prisma.leadActivity.create({
-      data: {
-        leadId: input.leadId,
-        type: ActivityType.note,
-        body: input.body,
-        payload: input.payload,
-      },
-    })
+  }, audit: LeadAuditContext) {
+    await withLeadAuditContext(audit, (tx) =>
+      tx.leadActivity.create({
+        data: {
+          leadId: input.leadId,
+          type: ActivityType.note,
+          body: input.body,
+          payload: input.payload,
+        },
+      }),
+    )
   }
 
   async findCompletedSubmissionsWithAnswersByLeadId(input: {

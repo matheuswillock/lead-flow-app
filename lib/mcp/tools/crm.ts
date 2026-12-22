@@ -213,7 +213,8 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         {
           body: "Lead criado via Corretor Studio MCP",
           authorAsStudio: true,
-        }
+        },
+        { origin: { source: "mcp" } }
       )
 
       if (!output.isValid) {
@@ -273,7 +274,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         )
       }
 
-      const output = await leadUseCase.updateLead(teamAccess.supabaseId, leadId, parsed.data)
+      const output = await leadUseCase.updateLead(teamAccess.supabaseId, leadId, parsed.data, { source: "mcp" })
       if (!output.isValid) {
         return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível atualizar o lead.")
       }

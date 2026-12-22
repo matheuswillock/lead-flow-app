@@ -13,7 +13,7 @@ import type {
   UpdateBackofficeLeadStatusInput,
   DeleteBackofficeLeadOptions,
 } from "./IBackofficeLeadRepository"
-import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 const backofficeLeadUserSelect = {
   id: true,
@@ -47,8 +47,8 @@ const backofficeLeadInclude = {
 } satisfies Prisma.BackofficeLeadInclude
 
 export class BackofficeLeadRepository implements IBackofficeLeadRepository {
-  async create(data: CreateBackofficeLeadInput): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.create({
+  async create(data: CreateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations> {
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.create({
       data: {
         id: data.id,
         name: data.name,
@@ -75,7 +75,7 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         qualificationProfileFit: data.qualificationProfileFit ?? null,
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
   async findMany(params?: ListBackofficeLeadsParams): Promise<BackofficeLeadWithRelations[]> {
@@ -104,9 +104,10 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
 
   async update(
     id: string,
-    data: UpdateBackofficeLeadInput
+    data: UpdateBackofficeLeadInput,
+    audit: LeadAuditContext
   ): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.update({
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.update({
       where: { id },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
@@ -134,14 +135,15 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         ...(data.qualificationProfileFit !== undefined ? { qualificationProfileFit: data.qualificationProfileFit } : {}),
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
   async updateStatus(
     id: string,
-    data: UpdateBackofficeLeadStatusInput
+    data: UpdateBackofficeLeadStatusInput,
+    audit: LeadAuditContext
   ): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.update({
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.update({
       where: { id },
       data: {
         status: data.status,
@@ -159,7 +161,7 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
           : {}),
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
   /**

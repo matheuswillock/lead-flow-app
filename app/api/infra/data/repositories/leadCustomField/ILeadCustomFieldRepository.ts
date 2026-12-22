@@ -1,5 +1,6 @@
 import type { LeadCustomFieldDefinition, LeadCustomFieldType, Prisma } from "@prisma/client";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import {
   type LeadCustomFieldDefinitionDTO,
   parseLeadCustomFieldOptions,
@@ -66,7 +67,8 @@ export interface ILeadCustomFieldRepository {
   >;
   upsertValuesForLead(
     leadId: string,
-    entries: Array<{ definitionId: string; value: Prisma.InputJsonValue }>
+    entries: Array<{ definitionId: string; value: Prisma.InputJsonValue }>,
+    audit: LeadAuditContext
   ): Promise<void>;
 }
 

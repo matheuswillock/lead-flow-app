@@ -661,7 +661,7 @@ export async function POST(
       inviteDispatchLastAttemptAt,
       inviteDispatchLastError,
       inviteDispatchLastPayload,
-    });
+    }, { actorProfileId: teamAccess.access.profileId, source: "app" });
 
     const inviteDispatch: InviteDispatchPublicResult = {
       status: inviteDispatchStatus,

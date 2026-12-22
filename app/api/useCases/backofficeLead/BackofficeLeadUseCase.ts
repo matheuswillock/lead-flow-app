@@ -415,7 +415,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
         qualificationLeadOrganization: trimOrNull(data.qualificationLeadOrganization),
         qualificationAvgUsers: trimOrNull(data.qualificationAvgUsers),
         qualificationProfileFit: trimOrNull(data.qualificationProfileFit),
-      })
+      }, { actorProfileId: createdByProfileId, source: "backoffice" })
 
       if (status === BackofficeLeadStatus.scheduled) {
         const scheduleOutput = await this.scheduleService.upsertSchedule({
@@ -446,7 +446,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
             meetingNotes: scheduleResult.schedule.notes,
             meetingLink: scheduleResult.meetingLink ?? null,
             meetingType: scheduleResult.schedule.meetingType ?? meetingTypeResult.value ?? "online",
-          })
+          }, { actorProfileId: createdByProfileId, source: "backoffice" })
         }
       }
 
@@ -461,7 +461,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
     }
   }
 
-  async updateLead(id: string, data: UpdateBackofficeLeadDTO): Promise<Output> {
+  async updateLead(id: string, data: UpdateBackofficeLeadDTO, actorProfileId: string): Promise<Output> {
     try {
       const existing = await this.repo.findById(id)
       if (!existing) {
@@ -632,7 +632,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
         qualificationLeadOrganization: data.qualificationLeadOrganization !== undefined ? trimOrNull(data.qualificationLeadOrganization) : undefined,
         qualificationAvgUsers: data.qualificationAvgUsers !== undefined ? trimOrNull(data.qualificationAvgUsers) : undefined,
         qualificationProfileFit: data.qualificationProfileFit !== undefined ? trimOrNull(data.qualificationProfileFit) : undefined,
-      })
+      }, { actorProfileId, source: "backoffice" })
 
       return new Output(true, ["Lead atualizado com sucesso"], [], mapLead(lead))
     } catch (error) {
@@ -644,7 +644,8 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
   async updateLeadStatus(
     id: string,
     status: BackofficeLeadStatus,
-    data?: UpdateBackofficeLeadStatusDTO
+    data: UpdateBackofficeLeadStatusDTO | undefined,
+    actorProfileId: string
   ): Promise<Output> {
     try {
       if (!isValidStatus(status)) {
@@ -818,7 +819,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
         meetingType: normalizedMeetingTypeForStatus,
         meetingExtraGuests:
           data?.meetingExtraGuests !== undefined ? meetingExtraGuestsValue : undefined,
-      })
+      }, { actorProfileId, source: "backoffice" })
       return new Output(true, ["Status atualizado com sucesso"], [], mapLead(lead))
     } catch (error) {
       console.error("[BackofficeLeadUseCase][updateLeadStatus]", error)

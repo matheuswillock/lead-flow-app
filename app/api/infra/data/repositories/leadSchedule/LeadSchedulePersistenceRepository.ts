@@ -3,6 +3,7 @@ import { prisma } from "../../prisma";
 import { buildStudioActivityData } from "@/lib/studio-feed-identity";
 import { buildScheduleChangePlan } from "@/lib/bethania/agenda-planner";
 import { enqueueBethaniaOutboxInTransaction } from "@/app/api/infra/data/repositories/bethania-outbox/EnqueueBethaniaOutboxTransaction";
+import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 type CalendarResult = {
   eventId: string;
@@ -35,6 +36,8 @@ export type PersistLeadScheduleInput = {
   leadStatus: LeadStatus;
   authorAsStudio: boolean;
   createdByProfileId: string;
+  /** Autor autenticado do agendamento (nulo quando nenhum usuário causou a mudança). */
+  audit: LeadAuditContext;
 };
 
 const STATUS_LABELS: Record<LeadStatus, string> = {
@@ -80,6 +83,7 @@ export class LeadSchedulePersistenceRepository {
     message: string;
   }> {
     return prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, input.audit);
       const inviteDispatchLastPayloadForDb =
         input.inviteDispatchLastPayload === null
           ? Prisma.JsonNull

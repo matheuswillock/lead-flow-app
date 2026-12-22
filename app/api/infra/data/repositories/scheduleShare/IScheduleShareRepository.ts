@@ -1,3 +1,5 @@
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
+
 export type LeadForScheduleShare = {
   id: string;
   teamId: string | null;
@@ -43,6 +45,6 @@ export interface IScheduleShareRepository {
   updateScheduleShare(id: string, data: {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
-  }): Promise<void>;
+  }, audit: LeadAuditContext): Promise<void>;
   findPublicScheduleById(scheduleId: string): Promise<PublicScheduleShareRecord | null>;
 }

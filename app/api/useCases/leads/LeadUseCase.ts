@@ -22,6 +22,8 @@ import {
 import { ILeadRepository } from "../../infra/data/repositories/lead/ILeadRepository";
 import type { LeadUpdateRepositoryInput, TransferToTeamSanitization } from "../../infra/data/repositories/lead/ILeadRepository";
 import { LeadRepository } from "../../infra/data/repositories/lead/LeadRepository";
+import { leadAuditFor, type LeadWriteOrigin } from "./LeadWriteOrigin";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { IProfileUseCase } from "../profiles/IProfileUseCase";
 import { Output } from "@/lib/output";
 import { LeadStatus, ActivityType, Prisma, TeamStatusRuleType } from "@prisma/client";
@@ -181,7 +183,14 @@ export class LeadUseCase implements ILeadUseCase {
     creationActivityContext?: LeadCreationActivityContext,
     options?: LeadCreateOptions
   ): Promise<Output> {
-    const leadOutput = await this.createLeadInternal(supabaseId, data, false, teamId, creationActivityContext);
+    const leadOutput = await this.createLeadInternal(
+      supabaseId,
+      data,
+      false,
+      teamId,
+      creationActivityContext,
+      options?.origin,
+    );
     const shouldAutoScheduleMeeting = options?.autoScheduleMeeting !== false;
 
     if (!shouldAutoScheduleMeeting) {
@@ -234,6 +243,7 @@ export class LeadUseCase implements ILeadUseCase {
         meetingLink: data.meetingLink,
         extraGuests: undefined,
         createdByProfileId: profileInfo.id,
+        audit: leadAuditFor(options?.origin, profileInfo.id),
         transitionStatusToScheduled: true,
       });
 
@@ -276,11 +286,13 @@ export class LeadUseCase implements ILeadUseCase {
       {
         body: "Lead criado via importação manual",
         payload: { source: "import_manual" },
-      }
+      },
+      { source: "import" }
     );
 
     if (output.isValid && data.status === LeadStatus.contract_finalized && output.result?.id) {
       const amount = Number(data.ticket ?? data.currentValue ?? 0);
+      const importer = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       await leadFinalizedRepository.create({
         leadId: output.result.id,
         finalizedAt: new Date(),
@@ -288,7 +300,7 @@ export class LeadUseCase implements ILeadUseCase {
         duration: 0,
         amount,
         notes: "Lead importado como negócio fechado",
-      });
+      }, { actorProfileId: importer?.id ?? null, source: "import" });
     }
 
     return output;
@@ -337,7 +349,8 @@ export class LeadUseCase implements ILeadUseCase {
     data: CreateLeadRequest,
     skipAutoAssign: boolean,
     teamId?: string,
-    creationActivityContext?: LeadCreationActivityContext
+    creationActivityContext?: LeadCreationActivityContext,
+    origin?: LeadWriteOrigin
   ): Promise<Output> {
     // SPEC 40 D25: declarado fora do `try` para o `catch` (resolução do
     // `existingLeadId` na corrida de índice único) também enxergar.
@@ -357,6 +370,8 @@ export class LeadUseCase implements ILeadUseCase {
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
+
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       if (!teamId) {
         return new Output(false, [], ["Team ID é obrigatório para criar lead"], null);
@@ -560,10 +575,10 @@ export class LeadUseCase implements ILeadUseCase {
                 author: { connect: { id: profileInfo.id } },
               },
         },
-      });
+      }, audit);
 
       if (lead.isTransfer === true && lead.meetingDate && lead.status !== null) {
-        await this.ensureTransferPreSchedule(lead);
+        await this.ensureTransferPreSchedule(lead, audit);
       }
 
       if (lead.isTransfer === true && lead.status !== null) {
@@ -610,7 +625,8 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.customFields !== undefined) {
         await leadCustomFieldRepository.upsertValuesForLead(
           lead.id,
-          await this.buildCustomFieldUpsertEntries(teamId, data.customFields)
+          await this.buildCustomFieldUpsertEntries(teamId, data.customFields),
+          audit
         );
       }
 
@@ -922,15 +938,16 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async updateLead(supabaseId: string, id: string, data: UpdateLeadRequest): Promise<Output> {
+  async updateLead(supabaseId: string, id: string, data: UpdateLeadRequest, origin?: LeadWriteOrigin): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-      
+
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
       const actorLabel = profileInfo.fullName || profileInfo.email || "Usuário";
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       const shouldTrackAssignment = data.assignedTo !== undefined;
       const shouldTrackMeetingHeald = data.meetingHeald !== undefined;
@@ -1189,7 +1206,7 @@ export class LeadUseCase implements ILeadUseCase {
       // Sempre atualizar o campo updater
       updateData.updater = { connect: { id: profileInfo.id } };
 
-      const lead = await this.leadRepository.update(id, updateData);
+      const lead = await this.leadRepository.update(id, updateData, audit);
       const leadWithRelations = lead as typeof lead & {
         assignee?: { fullName?: string | null; email?: string | null };
         closer?: { fullName?: string | null; email?: string | null };
@@ -1331,7 +1348,8 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.customFields !== undefined && leadForDraft.teamId) {
         await leadCustomFieldRepository.upsertValuesForLead(
           id,
-          await this.buildCustomFieldUpsertEntries(leadForDraft.teamId, data.customFields)
+          await this.buildCustomFieldUpsertEntries(leadForDraft.teamId, data.customFields),
+          audit
         );
       }
 
@@ -1464,16 +1482,18 @@ export class LeadUseCase implements ILeadUseCase {
     id: string,
     status: LeadStatus,
     trigger?: UpdateLeadStatusTriggerInput,
-    mode: LeadStatusTransitionMode = "apply"
+    mode: LeadStatusTransitionMode = "apply",
+    origin?: LeadWriteOrigin
   ): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-      
+
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
       const actorLabel = profileInfo.fullName || profileInfo.email || "Usuário";
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       // Buscar o lead para obter informações
       const existingLead = await this.leadRepository.findById(id);
@@ -1700,7 +1720,7 @@ export class LeadUseCase implements ILeadUseCase {
         }
 
         if (schedule) {
-          await leadScheduleRepository.delete(schedule.id);
+          await leadScheduleRepository.delete(schedule.id, audit);
         }
 
         statusUpdateExtraData.meetingDate = null;
@@ -1728,7 +1748,7 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       // Atualizar o status do lead
-      const lead = await this.leadRepository.updateStatus(id, status, statusUpdateExtraData);
+      const lead = await this.leadRepository.updateStatus(id, status, audit, statusUpdateExtraData);
 
       if (existingLead.status && existingLead.status !== status) {
         const fromLabel = getStatusLabel(existingLead.status);
@@ -1887,21 +1907,22 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async assignLeadToOperator(supabaseId: string, id: string, operatorId: string): Promise<Output> {
+  async assignLeadToOperator(supabaseId: string, id: string, operatorId: string, origin?: LeadWriteOrigin): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-      
+
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       const existingLead = await this.leadRepository.findById(id);
       if (!existingLead) {
         return new Output(false, [], ["Lead não encontrado"], null);
       }
 
-      const lead = await this.leadRepository.assignToOperator(id, operatorId);
+      const lead = await this.leadRepository.assignToOperator(id, operatorId, audit);
       const leadWithRelations = lead as typeof lead & {
         assignee?: { fullName?: string | null; email?: string | null };
       };
@@ -1977,14 +1998,15 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async transferLead(supabaseId: string, id: string, data: TransferLeadRequest): Promise<Output> {
+  async transferLead(supabaseId: string, id: string, data: TransferLeadRequest, origin?: LeadWriteOrigin): Promise<Output> {
     try {
       // Buscar informações do perfil do usuário atual
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-      
+
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       // Verificar se o usuário atual é um manager
       if (!isManagerLikeRole(profileInfo.role)) {
@@ -2012,6 +2034,7 @@ export class LeadUseCase implements ILeadUseCase {
       const transferredLead = await this.leadRepository.transferToManager(
         id, 
         data.newManagerId, 
+        audit,
         data.reason || undefined
       );
 
@@ -2026,13 +2049,15 @@ export class LeadUseCase implements ILeadUseCase {
     supabaseId: string,
     callerTeamId: string,
     id: string,
-    data: TransferLeadBetweenTeamsRequest
+    data: TransferLeadBetweenTeamsRequest,
+    origin?: LeadWriteOrigin
   ): Promise<Output> {
     try {
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
+      const audit = leadAuditFor(origin, profileInfo.id);
 
       if (!profileInfo.isMaster) {
         const transferMembership = await teamMembersRepository.findTransferAuthorization(callerTeamId, profileInfo.id);
@@ -2134,10 +2159,11 @@ export class LeadUseCase implements ILeadUseCase {
         data.targetTeamId,
         data.closerId,
         data.sdrId ?? null,
+        audit,
         conflictResolution.sanitizations
       );
 
-      const transferStateLead = await this.leadRepository.clearTransferFlag(transferredLead.id);
+      const transferStateLead = await this.leadRepository.clearTransferFlag(transferredLead.id, audit);
 
       const deferredSchedule = resolvedTransferSchedule
         ? {
@@ -2174,7 +2200,7 @@ export class LeadUseCase implements ILeadUseCase {
         transferTagUsed: lead.isTransfer === true,
         preScheduledAt: lead.meetingDate ?? null,
         scheduledAtTransfer: false,
-      });
+      }, audit);
 
       try {
         await publicFormsRepository.copyLeadSubmissionsOnTeamTransfer({
@@ -2228,7 +2254,8 @@ export class LeadUseCase implements ILeadUseCase {
 
   async runDeferredTransferScheduleAfterTransfer(
     leadId: string,
-    transferResult: TransferLeadBetweenTeamsResult
+    transferResult: TransferLeadBetweenTeamsResult,
+    audit: LeadAuditContext
   ): Promise<void> {
     const { deferredSchedule, transferredByProfileId, sourceTeamId, targetTeamId, lead } = transferResult;
     if (!deferredSchedule || !transferredByProfileId || !sourceTeamId || !targetTeamId) {
@@ -2260,10 +2287,16 @@ export class LeadUseCase implements ILeadUseCase {
     };
 
     try {
-      const scheduleOutput = await leadScheduleService.createSchedule(deferredSchedule);
+      const scheduleOutput = await leadScheduleService.createSchedule({
+        ...deferredSchedule,
+        audit,
+      });
 
       if (scheduleOutput.isValid) {
-        await leadTransferRepository.markScheduledAtTransfer({ leadId, toTeamId: targetTeamId });
+        await leadTransferRepository.markScheduledAtTransfer(
+          { leadId, toTeamId: targetTeamId },
+          audit,
+        );
         return;
       }
 
@@ -2743,7 +2776,7 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  private async ensureTransferPreSchedule(lead: any): Promise<void> {
+  private async ensureTransferPreSchedule(lead: any, audit: LeadAuditContext): Promise<void> {
     if (!lead?.id || !lead?.meetingDate) return;
 
     const meetingDate = lead.meetingDate instanceof Date ? lead.meetingDate : new Date(lead.meetingDate);
@@ -2756,7 +2789,7 @@ export class LeadUseCase implements ILeadUseCase {
       notes: lead.meetingNotes || lead.notes || null,
       meetingType: lead.meetingType || "online",
       extraGuests: Array.isArray(lead.extraGuests) ? lead.extraGuests : undefined,
-    });
+    }, audit);
   }
 
   async enrichLeadRazaoSocial(leadId: string, cnpj: string): Promise<void> {
@@ -2770,7 +2803,8 @@ export class LeadUseCase implements ILeadUseCase {
         return;
       }
 
-      await this.leadRepository.update(leadId, { razaoSocial });
+      // Enriquecimento automático a partir do CNPJ: não há usuário causando a mudança.
+      await this.leadRepository.update(leadId, { razaoSocial }, { actorProfileId: null, source: "automation" });
       console.info(
         "[LeadUseCase][enrichLeadRazaoSocial] Razão social atualizada em background",
         { leadId }

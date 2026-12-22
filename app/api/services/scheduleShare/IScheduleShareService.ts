@@ -26,6 +26,7 @@ export interface IScheduleShareService {
   createPublicShare(input: {
     leadId: string;
     teamId: string;
+    actorProfileId: string;
   }): Promise<{
     publicUrl: string;
     expiresAt: string;

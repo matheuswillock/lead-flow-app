@@ -21,6 +21,7 @@ export class ScheduleShareService implements IScheduleShareService {
   async createPublicShare(input: {
     leadId: string;
     teamId: string;
+    actorProfileId: string;
   }): Promise<{
     publicUrl: string;
     expiresAt: string;
@@ -62,10 +63,14 @@ export class ScheduleShareService implements IScheduleShareService {
     const shareToken = generateScheduleShareToken(schedule.id, shareExpiresAt);
     const shareTokenHash = hashScheduleShareToken(shareToken);
 
-    await scheduleShareRepository.updateScheduleShare(schedule.id, {
-      publicShareTokenHash: shareTokenHash,
-      publicShareExpiresAt: shareExpiresAt,
-    });
+    await scheduleShareRepository.updateScheduleShare(
+      schedule.id,
+      {
+        publicShareTokenHash: shareTokenHash,
+        publicShareExpiresAt: shareExpiresAt,
+      },
+      { actorProfileId: input.actorProfileId, source: "app" },
+    );
 
     return {
       publicUrl: getFullUrl(`/agendamento/${shareToken}`),

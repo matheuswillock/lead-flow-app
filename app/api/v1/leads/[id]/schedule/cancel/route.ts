@@ -3,6 +3,7 @@ import { Output } from "@/lib/output";
 import { statusAfterScheduleCancel } from "@/lib/lead-meeting";
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository";
 import { prisma } from "@/app/api/infra/data/prisma";
+import { withLeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { cancelCalendarEvent } from "@/app/api/services/googleCalendar/GoogleCalendarService";
 import { getTeamAccess, hasLeadAccess } from "@/app/api/v1/utils/teamAccess";
 import { isGoogleConnectionActive } from "@/lib/google/connection";
@@ -76,19 +77,22 @@ export async function POST(
     }
 
     await meetingSlotReservationService.releaseConsumedForLead({ leadId });
-    await leadScheduleRepository.delete(schedule.id);
+    const audit = { actorProfileId: teamAccess.access.profileId, source: "app" as const };
+    await leadScheduleRepository.delete(schedule.id, audit);
 
-    await prisma.lead.update({
-      where: { id: leadId },
-      data: {
-        meetingDate: null,
-        meetingTitle: null,
-        meetingNotes: null,
-        meetingLink: null,
-        meetingHeald: null,
-        status: statusAfterScheduleCancel(lead.status),
-      },
-    });
+    await withLeadAuditContext(audit, (tx) =>
+      tx.lead.update({
+        where: { id: leadId },
+        data: {
+          meetingDate: null,
+          meetingTitle: null,
+          meetingNotes: null,
+          meetingLink: null,
+          meetingHeald: null,
+          status: statusAfterScheduleCancel(lead.status),
+        },
+      }),
+    );
 
     try {
       await prisma.leadActivity.create({

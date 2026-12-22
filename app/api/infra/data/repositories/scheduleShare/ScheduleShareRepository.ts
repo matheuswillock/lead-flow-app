@@ -1,4 +1,5 @@
 import { prisma } from "../../prisma";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type {
   IScheduleShareRepository,
   LeadForScheduleShare,
@@ -60,11 +61,13 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
   async updateScheduleShare(id: string, data: {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
-  }): Promise<void> {
-    await prisma.leadsSchedule.update({
-      where: { id },
-      data,
-    });
+  }, audit: LeadAuditContext): Promise<void> {
+    await withLeadAuditContext(audit, (tx) =>
+      tx.leadsSchedule.update({
+        where: { id },
+        data,
+      }),
+    );
   }
 
   async findPublicScheduleById(scheduleId: string): Promise<PublicScheduleShareRecord | null> {

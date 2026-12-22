@@ -48,6 +48,9 @@ function buildTrackingNotes(input: CreatePublicBackofficeLeadFormInput): string 
   return lines.length > 0 ? lines.join("\n") : null
 }
 
+/** Formulário público do backoffice: não há usuário autenticado, então o autor da escrita é nulo. */
+const PUBLIC_FORM_AUDIT = { actorProfileId: null, source: "public_form" as const }
+
 export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFormUseCase {
   constructor(
     private readonly leadRepository: IBackofficeLeadRepository,
@@ -135,7 +138,7 @@ export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFor
     if (params.leadEmail) {
       await this.leadRepository.update(params.leadId, {
         email: params.leadEmail,
-      })
+      }, PUBLIC_FORM_AUDIT)
     }
 
     const lead = await this.leadRepository.updateStatus(params.leadId, {
@@ -146,7 +149,7 @@ export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFor
       meetingNotes: params.meetingNotes,
       meetingLink: scheduleResult?.meetingLink ?? null,
       meetingType: scheduleResult?.schedule?.meetingType ?? params.meetingType,
-    })
+    }, PUBLIC_FORM_AUDIT)
 
     return new Output(true, scheduleOutput.successMessages, [], {
       lead,
@@ -251,7 +254,7 @@ export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFor
         qualificationLeadOrganization: nullIfEmpty(input.qualificationLeadOrganization),
         qualificationAvgUsers: nullIfEmpty(input.qualificationAvgUsers),
         qualificationProfileFit: nullIfEmpty(input.qualificationProfileFit),
-      })
+      }, PUBLIC_FORM_AUDIT)
 
       if (wantsSchedule && meetingDate && input.closerBackofficeUserId) {
         const scheduleApply = await this.applySchedule({

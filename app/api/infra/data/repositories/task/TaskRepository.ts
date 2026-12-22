@@ -2,6 +2,7 @@ import type { Prisma, TaskAssigneeStatus, TaskType } from "@prisma/client";
 import { prisma } from "../../prisma";
 import { isGoogleConnectionActive } from "@/lib/google/connection";
 import { isTeamScopeVisibilityEmpty } from "@/lib/teams/teamScopeVisibility";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { buildTaskTeamScopeWhere } from "./taskTeamScopeWhere";
 import type {
   ITaskRepository,
@@ -31,9 +32,11 @@ const TASK_INCLUDE = {
 
 class TaskRepository implements ITaskRepository {
   async createActivityAndTask(
-    dto: CreateTaskDTO & { activityDto: CreateActivityDTO }
+    dto: CreateTaskDTO & { activityDto: CreateActivityDTO },
+    audit: LeadAuditContext,
   ): Promise<TaskWithRelations> {
-    const activity = await prisma.leadActivity.create({
+    return withLeadAuditContext(audit, async (tx) => {
+    const activity = await tx.leadActivity.create({
       data: {
         leadId: dto.activityDto.leadId,
         type: "task",
@@ -49,7 +52,7 @@ class TaskRepository implements ITaskRepository {
       },
     });
 
-    const task = await prisma.task.create({
+    const task = await tx.task.create({
       data: {
         leadId: dto.leadId,
         activityId: activity.id,
@@ -67,7 +70,7 @@ class TaskRepository implements ITaskRepository {
       include: TASK_INCLUDE,
     });
 
-    await prisma.leadActivity.update({
+    await tx.leadActivity.update({
       where: { id: activity.id },
       data: {
         payload: {
@@ -85,6 +88,7 @@ class TaskRepository implements ITaskRepository {
     });
 
     return task as TaskWithRelations;
+    });
   }
 
   async findByTeamScopeAndDateRange(
@@ -140,8 +144,9 @@ class TaskRepository implements ITaskRepository {
     startAt: Date | null;
     endAt: Date | null;
     assigneeProfileIds: string[];
-  }): Promise<TaskWithRelations> {
-    const updatedTask = await prisma.task.update({
+  }, audit: LeadAuditContext): Promise<TaskWithRelations> {
+    return withLeadAuditContext(audit, async (tx) => {
+    const updatedTask = await tx.task.update({
       where: { id: input.taskId },
       data: {
         title: input.title.trim(),
@@ -166,7 +171,7 @@ class TaskRepository implements ITaskRepository {
       return taskWithRelations;
     }
 
-    await prisma.leadActivity.updateMany({
+    await tx.leadActivity.updateMany({
       where: { id: taskWithRelations.activityId },
       data: {
         body: input.body.trim(),
@@ -185,6 +190,7 @@ class TaskRepository implements ITaskRepository {
     });
 
     return taskWithRelations;
+    });
   }
 
   async findByIdWithAssignees(taskId: string) {
