@@ -508,14 +508,19 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     )
   }
 
+  /**
+   * Nota de aceite no lead. Lead na lixeira não falha a liquidação: o pagamento já foi registrado
+   * na adesão, e a nota só é gravada num lead ativo.
+   */
   async appendLeadNote(leadId: string, note: string, audit: LeadAuditContext): Promise<void> {
     // shortcut: leitura e escrita separadas; duas tentativas simultâneas podem perder uma linha de aceite. Upgrade: concatenar no SQL.
     await withLeadAuditContext(audit, async (tx) => {
-      const lead = await tx.backofficeLead.findUniqueOrThrow({
+      const lead = await tx.backofficeLead.findUnique({
         where: { id: leadId },
         select: { notes: true },
       })
-      await tx.backofficeLead.update({
+      if (!lead) return
+      await tx.backofficeLead.updateMany({
         where: { id: leadId },
         data: { notes: [lead.notes, note].filter(Boolean).join("\n") },
       })
@@ -725,7 +730,8 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     await prisma.$transaction(async (tx) => {
       await setLeadAuditContext(tx, audit)
       await tx.backofficeAdhesion.delete({ where: { id: adhesionId } })
-      await tx.backofficeLead.update({
+      // updateMany: lead na lixeira não faz a cancelação falhar; o status só volta num lead ativo.
+      await tx.backofficeLead.updateMany({
         where: { id: adhesion.leadId },
         data: { status: previousLeadStatus },
       })

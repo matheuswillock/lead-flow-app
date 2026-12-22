@@ -61,11 +61,13 @@ const conversationSelect = {
       name: true,
       status: true,
       phone: true,
+      deletedAt: true,
       tagAssignments: { select: { tag: { select: { id: true, name: true, color: true } } } },
     },
   },
   leadLinks: {
     orderBy: { createdAt: "asc" },
+    where: { lead: { deletedAt: null } },
     select: { lead: { select: { id: true, name: true, status: true, phone: true } } },
   },
   responsible: {
@@ -90,6 +92,18 @@ const conversationSelect = {
     },
   },
 } as const
+
+/**
+ * Lead principal na lixeira some da conversa (`lead` e `leadId` nulos), sem apagar a conversa nem o
+ * vínculo: a extensão de lixeira não filtra a relação aninhada em `select`. O vínculo volta ao restaurar.
+ * `leadId` também some porque atribuir a conversa grava os donos no lead principal.
+ */
+function withVisiblePrimaryLead<T extends { leadId: string | null; lead: { deletedAt: Date | null } | null }>(
+  conversation: T,
+): T {
+  if (!conversation.lead?.deletedAt) return conversation
+  return { ...conversation, leadId: null, lead: null } as T
+}
 
 const messageSelect = {
   id: true,
@@ -675,7 +689,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
 
     const hasMore = rows.length > input.limit
-    const items = hasMore ? rows.slice(0, input.limit) : rows
+    const items = (hasMore ? rows.slice(0, input.limit) : rows).map(withVisiblePrimaryLead)
     const nextCursor = hasMore ? (items[items.length - 1]?.id ?? null) : null
     return { items, nextCursor }
   }
@@ -684,33 +698,36 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     teamId: string,
     conversationId: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findFirst({
+    const row = await prisma.whatsAppStudioConversation.findFirst({
       where: { id: conversationId, teamId },
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async findConversationByPhone(
     teamId: string,
     contactPhone: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findUnique({
+    const row = await prisma.whatsAppStudioConversation.findUnique({
       where: {
         teamId_contactPhone: { teamId, contactPhone },
       },
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async findConversationByLeadId(
     teamId: string,
     leadId: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findFirst({
-      where: { teamId, leadLinks: { some: { leadId } } },
+    const row = await prisma.whatsAppStudioConversation.findFirst({
+      where: { teamId, leadLinks: { some: { leadId, lead: { deletedAt: null } } } },
       orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async createConversation(input: {
@@ -723,7 +740,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     contactName: string | null
     contactAvatarUrl: string | null
   }): Promise<ConversationSummaryRecord> {
-    return prisma.whatsAppStudioConversation.create({
+    const row = await prisma.whatsAppStudioConversation.create({
       data: {
         teamId: input.teamId,
         connectionId: input.connectionId,
@@ -737,6 +754,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       },
       select: conversationSelect,
     })
+    return withVisiblePrimaryLead(row)
   }
 
   async findTeamLeadById(teamId: string, leadId: string): Promise<TeamLeadForWhatsApp | null> {
@@ -834,7 +852,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         select: conversationSelect,
       })
       if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
-      return conversation
+      return withVisiblePrimaryLead(conversation)
     })
   }
 
@@ -850,10 +868,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       create: { conversationId: input.conversationId, leadId: input.leadId, teamId: input.teamId },
       update: {},
     })
-    return prisma.whatsAppStudioConversation.findUniqueOrThrow({
+    const row = await prisma.whatsAppStudioConversation.findUniqueOrThrow({
       where: { id: input.conversationId },
       select: conversationSelect,
     })
+    return withVisiblePrimaryLead(row)
   }
 
   async unlinkConversationLead(input: {
@@ -874,7 +893,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       const promotedPrimary =
         current.leadId === input.leadId
           ? await tx.whatsAppStudioConversationLead.findFirst({
-              where: { conversationId: input.conversationId },
+              where: { conversationId: input.conversationId, lead: { deletedAt: null } },
               orderBy: { createdAt: "desc" },
               select: { lead: { select: { id: true, assignedTo: true, closerId: true } } },
             })
@@ -882,7 +901,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       const promotedLead = promotedPrimary?.lead ?? null
       const promotedHasOwner = Boolean(promotedLead?.assignedTo || promotedLead?.closerId)
 
-      return tx.whatsAppStudioConversation.update({
+      const updated = await tx.whatsAppStudioConversation.update({
         where: { id: input.conversationId },
         data: {
           leadId: current.leadId === input.leadId ? (promotedLead?.id ?? null) : current.leadId,
@@ -895,6 +914,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         },
         select: conversationSelect,
       })
+      return withVisiblePrimaryLead(updated)
     })
   }
 
@@ -918,7 +938,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         select: conversationSelect,
       })
       if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
-      return conversation
+      return withVisiblePrimaryLead(conversation)
     })
   }
 

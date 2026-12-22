@@ -1195,12 +1195,17 @@ export class PublicFormsRepository implements IPublicFormsRepository {
     return prisma.publicFormSubmission.findUnique({ where: { requestKey } })
   }
 
+  /**
+   * Lead ligado à submissão. Lead na lixeira devolve null: a extensão de lixeira só filtra
+   * consultas diretas em `lead`, não a relação aninhada em `select`.
+   */
   async findLeadForSubmission(submissionId: string) {
     const submission = await prisma.publicFormSubmission.findUnique({
       where: { id: submissionId },
-      select: { lead: true },
+      select: { leadId: true },
     })
-    return submission?.lead ?? null
+    if (!submission?.leadId) return null
+    return prisma.lead.findUnique({ where: { id: submission.leadId } })
   }
 
   async findSubmissionAcceptedAt(submissionId: string) {

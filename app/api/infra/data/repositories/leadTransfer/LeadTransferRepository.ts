@@ -192,7 +192,7 @@ export class LeadTransferRepository implements ILeadTransferRepository {
         ...(closerProfileIds?.length ? { receivedByProfileId: { in: closerProfileIds } } : {}),
         ...(transferDateRange ? { createdAt: transferDateRange } : {}),
         ...(preScheduledRange ? { preScheduledAt: preScheduledRange } : {}),
-        lead: leadWhere,
+        lead: { ...leadWhere, deletedAt: null },
       },
       select: {
         id: true,

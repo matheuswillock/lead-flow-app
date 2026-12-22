@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../support/db";
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal";
 import { assertNoHorizontalOverflow, runResponsiveChecks } from "../../support/responsive";
 
@@ -41,7 +42,7 @@ async function seedCrmLead({ id, leadCode, name, phone, activityCount = 0 }: See
   if (!profile.activeTeamId) throw new Error("Team E2E não encontrado");
   const teamId = profile.activeTeamId;
 
-  await prisma.lead.deleteMany({ where: { id } });
+  await hardDeleteLeadsByIds(prisma, [id]);
   await prisma.lead.create({
     data: {
       id,
@@ -215,7 +216,7 @@ test.describe("app/[supabaseId]/crm", () => {
       // DELETE via API falhar ou o poll estourar, o banco fica limpo e a
       // conexão fecha — a falha do cache ainda propaga depois do finally.
       await api.dispose();
-      await getPrisma().lead.deleteMany({ where: { id: { in: CRM_E2E_LEAD_IDS } } });
+      await hardDeleteLeadsByIds(getPrisma(), CRM_E2E_LEAD_IDS);
       await disconnectPrisma();
     }
   });

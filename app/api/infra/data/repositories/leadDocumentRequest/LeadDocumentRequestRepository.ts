@@ -66,7 +66,7 @@ export class LeadDocumentRequestRepository {
 
   async listRequestsByLead(leadId: string) {
     return prisma.leadDocumentRequest.findMany({
-      where: { leadId },
+      where: { leadId, lead: { deletedAt: null } },
       select: {
         id: true,
         leadId: true,
@@ -131,7 +131,7 @@ export class LeadDocumentRequestRepository {
 
   async findRequestForResend(requestId: string) {
     return prisma.leadDocumentRequest.findUnique({
-      where: { id: requestId },
+      where: { id: requestId, lead: { deletedAt: null } },
       select: {
         id: true,
         teamId: true,
@@ -146,7 +146,7 @@ export class LeadDocumentRequestRepository {
 
   async findRequestByPublicToken(publicToken: string) {
     return prisma.leadDocumentRequest.findUnique({
-      where: { publicToken },
+      where: { publicToken, lead: { deletedAt: null } },
       select: {
         id: true,
         publicToken: true,
@@ -172,7 +172,7 @@ export class LeadDocumentRequestRepository {
 
   async findItemForUpload(itemId: string) {
     return prisma.leadDocumentRequestItem.findUnique({
-      where: { id: itemId },
+      where: { id: itemId, request: { lead: { deletedAt: null } } },
       select: {
         id: true,
         uploadedAt: true,
@@ -207,6 +207,7 @@ export class LeadDocumentRequestRepository {
       where: {
         status: { in: ["pending", "partially_filled"] },
         expiresAt: { gt: now },
+        lead: { deletedAt: null },
         OR: [{ lastEmailSentAt: null }, { lastEmailSentAt: { lt: cutoffDate } }],
       },
       select: {
