@@ -5,7 +5,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { useTeamContext } from "@/app/context/TeamContext"
 import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLeadTypes"
 import { deletedLeadsService } from "../services/DeletedLeadsService"
-import { DeletedLeadsApiError } from "../services/deletedLeadsApiErrors"
+import { DeletedLeadsApiError } from "@/components/deleted-leads/deletedLeadsApiErrors"
 import {
   DEFAULT_DELETED_LEADS_FILTERS,
   changeDeletedLeadsFilter,
@@ -13,8 +13,8 @@ import {
   resolvePageForTotal,
   serializeDeletedLeadsFilters,
   type DeletedLeadsFilters,
-} from "./deletedLeadsFilters"
-import { createLatestRequestGate } from "./latestRequestGate"
+} from "@/components/deleted-leads/deletedLeadUrlFilters"
+import { createLatestRequestGate } from "@/components/deleted-leads/latestRequestGate"
 import { isPauseActive, latestPause, msUntilPauseEnds } from "./pauseState"
 import type { DeletedLeadsPage, RestoreLeadOutcome } from "./DeletedLeadsTypes"
 

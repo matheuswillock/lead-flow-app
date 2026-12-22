@@ -4,6 +4,7 @@ import {
   backofficeLeadKinds,
   deletedLeadListParamsSchema,
   readDeletedLeadParams,
+  resolveBackofficeDeletedLeadScope,
   saoPauloDay,
   saoPauloDayStart,
   toDeletedLeadListQuery,
@@ -86,5 +87,54 @@ describe("backofficeLeadKinds", () => {
     expect(backofficeLeadKinds("all")).toEqual(["studio", "backoffice"]);
     expect(backofficeLeadKinds("studio")).toEqual(["studio"]);
     expect(backofficeLeadKinds("backoffice")).toEqual(["backoffice"]);
+  });
+});
+
+describe("resolveBackofficeDeletedLeadScope (filtro por cliente do backoffice)", () => {
+  const MASTER_ID = "66666666-6666-4666-8666-666666666666";
+
+  it("masterId sem tipo: só os leads de estúdio dos times desse cliente", () => {
+    expect(resolveBackofficeDeletedLeadScope({ kind: undefined, masterId: MASTER_ID })).toEqual({
+      scope: { kind: "backoffice", leadKinds: ["studio"], masterId: MASTER_ID },
+    });
+  });
+
+  it("masterId com kind=studio também resolve para o cliente", () => {
+    expect(resolveBackofficeDeletedLeadScope({ kind: "studio", masterId: MASTER_ID })).toEqual({
+      scope: { kind: "backoffice", leadKinds: ["studio"], masterId: MASTER_ID },
+    });
+  });
+
+  it("masterId com kind=backoffice é recusado com mensagem clara", () => {
+    expect(resolveBackofficeDeletedLeadScope({ kind: "backoffice", masterId: MASTER_ID })).toEqual({
+      error: "O filtro por cliente só vale para leads de estúdio: não combine masterId com kind=backoffice.",
+    });
+  });
+
+  it("masterId que não é UUID é recusado", () => {
+    expect(resolveBackofficeDeletedLeadScope({ kind: undefined, masterId: "nao-e-uuid" })).toEqual({
+      error: "Cliente inválido: informe o identificador do cliente (UUID).",
+    });
+  });
+
+  it("sem masterId: mantém o escopo por tipo, sem cliente", () => {
+    expect(resolveBackofficeDeletedLeadScope({ kind: undefined, masterId: null })).toEqual({
+      scope: { kind: "backoffice", leadKinds: ["studio", "backoffice"] },
+    });
+  });
+});
+
+describe("masterId não alarga o escopo do app", () => {
+  const MASTER_ID = "66666666-6666-4666-8666-666666666666";
+
+  it("o schema da lista do app descarta masterId: a chave não chega ao caso de uso", () => {
+    const parsed = deletedLeadListParamsSchema.parse({ masterId: MASTER_ID });
+    expect("masterId" in parsed).toBe(false);
+  });
+
+  it("o escopo de time continua o do time, mesmo com masterId na URL", () => {
+    const parsed = deletedLeadListParamsSchema.parse({ masterId: MASTER_ID });
+    const query = toDeletedLeadListQuery(parsed, TEAM_SCOPE, NOW);
+    expect(query.scope).toEqual(TEAM_SCOPE);
   });
 });

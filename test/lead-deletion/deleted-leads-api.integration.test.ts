@@ -319,3 +319,84 @@ describe("lixeira do backoffice e desfazer do formulário público", () => {
     expect(softDelete?.metadata?.source).toBe("public_form");
   });
 });
+
+describe("lixeira do backoffice por cliente (masterId)", () => {
+  /** Dois clientes com o mesmo termo de busca. O cliente A tem um time excluído. */
+  async function seedTwoClients(token: string) {
+    const clientA = await seedTeam(`cli-a-${token}`);
+    const clientB = await seedTeam(`cli-b-${token}`);
+    const secondTeamA = await makeTeam(clientA.master.id, `Segundo time ${token}`);
+
+    const leadA = await makeLead(clientA.teamId, clientA.manager.id, `${token} lead A`);
+    await trashLead(leadA, clientA.manager);
+    const leadSecondA = await makeLead(secondTeamA, clientA.manager.id, `${token} lead time A2`);
+    await trashLead(leadSecondA, clientA.manager);
+    const leadB = await makeLead(clientB.teamId, clientB.manager.id, `${token} lead B`);
+    await trashLead(leadB, clientB.manager);
+
+    await prisma.team.update({ where: { id: secondTeamA }, data: { deletedAt: new Date() } });
+    return { clientA, clientB, secondTeamA, leadA, leadSecondA, leadB };
+  }
+
+  async function listForClient(masterId: string | null, token: string) {
+    const useCase = new modules.ListDeletedLeadsUseCase({ repository: modules.leadDeletionRepository, now: NOW });
+    const output = await useCase.execute({
+      scope: { kind: "backoffice", leadKinds: ["studio"], masterId },
+      params: modules.deletedLeadListParamsSchema.parse({ q: token }),
+    });
+    return output.result as {
+      items: Array<Record<string, unknown>>;
+      total: number;
+      options: { deletedBy: Array<{ id: string; name: string }> };
+    };
+  }
+
+  it("masterId traz só os leads de estúdio do cliente, inclusive os de time excluído", async () => {
+    const token = `CLI${randomUUID().slice(0, 8)}`;
+    const { leadA, leadSecondA, leadB, clientA } = await seedTwoClients(token);
+
+    const result = await listForClient(clientA.master.id, token);
+    const ids = result.items.map((item) => item.id);
+
+    expect(result.total).toBe(2);
+    expect(ids).toEqual(expect.arrayContaining([leadA, leadSecondA]));
+    expect(ids).not.toContain(leadB);
+    const secondTeamRow = result.items.find((item) => item.id === leadSecondA);
+    expect(secondTeamRow?.teamDeleted).toBe(true);
+    expect(secondTeamRow?.canRestore).toBe(false);
+  });
+
+  it("as opções de quem excluiu respeitam o cliente: não aparece autor de outro cliente", async () => {
+    const token = `OPC${randomUUID().slice(0, 8)}`;
+    const { clientA, clientB } = await seedTwoClients(token);
+
+    const result = await listForClient(clientA.master.id, token);
+    const authors = result.options.deletedBy.map((option) => option.id);
+
+    expect(authors).toContain(clientA.manager.id);
+    expect(authors).not.toContain(clientB.manager.id);
+  });
+
+  it("sem masterId o escopo continua o de todos os times (não quebra a visão atual)", async () => {
+    const token = `TDS${randomUUID().slice(0, 8)}`;
+    const { leadA, leadB } = await seedTwoClients(token);
+
+    const result = await listForClient(null, token);
+    const ids = result.items.map((item) => item.id);
+
+    expect(ids).toEqual(expect.arrayContaining([leadA, leadB]));
+  });
+
+  it("a lista do app ignora masterId da URL e segue só o time da sessão", async () => {
+    const token = `APP${randomUUID().slice(0, 8)}`;
+    const { clientA, clientB, leadA, leadB } = await seedTwoClients(token);
+
+    const params = modules.deletedLeadListParamsSchema.parse({ q: token, masterId: clientB.master.id });
+    const useCase = new modules.ListDeletedLeadsUseCase({ repository: modules.leadDeletionRepository, now: NOW });
+    const output = await useCase.execute({ scope: { kind: "team", teamId: clientA.teamId }, params });
+    const ids = (output.result.items as Array<Record<string, unknown>>).map((item) => item.id);
+
+    expect(ids).toEqual([leadA]);
+    expect(ids).not.toContain(leadB);
+  });
+});

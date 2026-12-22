@@ -46,6 +46,24 @@ export type DeletedLeadFilterOption = { id: string; name: string }
 export type DeletedLeadSortField = "deletedAt" | "purgeAfter"
 export type DeletedLeadSortDirection = "asc" | "desc"
 
+/** Resposta de `GET /api/v1/leads/deleted` e `GET /api/v1/backoffice/deleted-leads` (result do Output). */
+export type DeletedLeadsPage = {
+  items: DeletedLeadItem[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  sort: string
+  dir: string
+  options: DeletedLeadPeopleOptions
+  /** ISO do fim da pausa de exclusões do time, enquanto ela vale. Sempre null no backoffice. */
+  deletionPausedUntil: string | null
+}
+
+export type RestoreLeadOutcome = {
+  googleMeetingNeedsRescheduling: boolean
+}
+
 /** Rótulos de quem excluiu, SDR e closer, para os filtros. */
 export type DeletedLeadPeopleOptions = {
   deletedBy: DeletedLeadFilterOption[]

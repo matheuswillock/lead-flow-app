@@ -1,5 +1,5 @@
 import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLeadTypes"
-import type { DeletedLeadsFilters } from "../context/deletedLeadsFilters"
+import type { DeletedLeadsFilters } from "@/components/deleted-leads/deletedLeadUrlFilters"
 import type { DeletedLeadsPage, RestoreLeadOutcome } from "../context/DeletedLeadsTypes"
 
 export interface IDeletedLeadsService {

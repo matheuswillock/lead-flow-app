@@ -99,6 +99,29 @@ export function backofficeLeadKinds(kind: BackofficeLeadKindParam | undefined): 
   return ["studio", "backoffice"]
 }
 
+export const CLIENT_FILTER_INVALID_MESSAGE = "Cliente inválido: informe o identificador do cliente (UUID)."
+export const CLIENT_FILTER_KIND_CONFLICT_MESSAGE =
+  "O filtro por cliente só vale para leads de estúdio: não combine masterId com kind=backoffice."
+
+export type BackofficeDeletedLeadScopeResult = { scope: DeletedLeadListScope } | { error: string }
+
+/**
+ * Escopo da lixeira do backoffice. Com `masterId`, vale só para leads de estúdio dos times daquele
+ * cliente. Sem ele, o escopo é o de tipo (`kind`), como antes.
+ */
+export function resolveBackofficeDeletedLeadScope(input: {
+  kind: BackofficeLeadKindParam | undefined
+  masterId: string | null | undefined
+}): BackofficeDeletedLeadScopeResult {
+  const masterId = input.masterId ?? null
+  if (masterId === null) {
+    return { scope: { kind: "backoffice", leadKinds: backofficeLeadKinds(input.kind) } }
+  }
+  if (!z.uuid().safeParse(masterId).success) return { error: CLIENT_FILTER_INVALID_MESSAGE }
+  if (input.kind === "backoffice") return { error: CLIENT_FILTER_KIND_CONFLICT_MESSAGE }
+  return { scope: { kind: "backoffice", leadKinds: ["studio"], masterId } }
+}
+
 /**
  * Monta a consulta do repositório. Datas de filtro são dias em America/Sao_Paulo: o dia final
  * entra inteiro (o limite é o começo do dia seguinte, exclusivo). "Expira em N dias" = a purga cai

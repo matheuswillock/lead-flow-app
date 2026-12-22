@@ -57,6 +57,7 @@ const OPERATOR_PROFILE_ID = "44444444-4444-4444-8444-444444444444";
 const LEAD_ID = "22222222-2222-4222-8222-222222222222";
 const TEAM_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_TEAM_ID = "55555555-5555-4555-8555-555555555555";
+const CLIENT_ID = "66666666-6666-4666-8666-666666666666";
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 function grant(isOperator: boolean) {
@@ -163,6 +164,28 @@ describe("rotas do backoffice da lixeira: gerente", () => {
   it("GET lista: pageSize fora do contrato responde 400", async () => {
     const response = await listGet(request("/api/v1/backoffice/deleted-leads?pageSize=15"));
     expect(response.status).toBe(400);
+    expect(listExecute).not.toHaveBeenCalled();
+  });
+
+  it("GET lista com masterId: 200 e o escopo fica só nos leads de estúdio daquele cliente", async () => {
+    const response = await listGet(request(`/api/v1/backoffice/deleted-leads?masterId=${CLIENT_ID}`));
+    expect(response.status).toBe(200);
+    expect(calls(listExecute)[0]).toMatchObject({
+      scope: { kind: "backoffice", leadKinds: ["studio"], masterId: CLIENT_ID },
+    });
+  });
+
+  it("GET lista com masterId que não é UUID: 400 e sem chamar o caso de uso", async () => {
+    const response = await listGet(request("/api/v1/backoffice/deleted-leads?masterId=abc"));
+    expect(response.status).toBe(400);
+    expect(listExecute).not.toHaveBeenCalled();
+  });
+
+  it("GET lista com masterId e kind=backoffice: 400 com mensagem clara e sem chamar o caso de uso", async () => {
+    const response = await listGet(request(`/api/v1/backoffice/deleted-leads?masterId=${CLIENT_ID}&kind=backoffice`));
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { errorMessages: string[] };
+    expect(body.errorMessages[0]).toContain("kind=backoffice");
     expect(listExecute).not.toHaveBeenCalled();
   });
 

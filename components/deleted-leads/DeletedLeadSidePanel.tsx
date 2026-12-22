@@ -33,7 +33,10 @@ export type DeletedLeadSidePanelProps = {
   purgeBlocked: boolean
   purgeBlockedUntil: string | null
   onRestore: (item: DeletedLeadItem) => void
-  onPurge: (item: DeletedLeadItem) => void
+  /** Sem `onPurge` o painel não mostra "Excluir definitivamente" (backoffice). */
+  onPurge?: (item: DeletedLeadItem) => void
+  /** Rótulo do status. Padrão: status de estúdio. */
+  statusLabel?: (status: string) => string
 }
 
 export function DeletedLeadSidePanel(props: DeletedLeadSidePanelProps) {
@@ -49,7 +52,17 @@ export function DeletedLeadSidePanel(props: DeletedLeadSidePanelProps) {
 
 type DeletedLeadPanelBodyProps = DeletedLeadSidePanelProps & { item: DeletedLeadItem }
 
-function DeletedLeadPanelBody({ item, audit, onRetryAudit, restoring, purgeBlocked, purgeBlockedUntil, onRestore, onPurge }: DeletedLeadPanelBodyProps) {
+function DeletedLeadPanelBody({
+  item,
+  audit,
+  onRetryAudit,
+  restoring,
+  purgeBlocked,
+  purgeBlockedUntil,
+  onRestore,
+  onPurge,
+  statusLabel = getLeadStatusLabel,
+}: DeletedLeadPanelBodyProps) {
   return (
     <div className="flex flex-col gap-5 p-4">
       <SheetHeader className="p-0">
@@ -57,7 +70,7 @@ function DeletedLeadPanelBody({ item, audit, onRetryAudit, restoring, purgeBlock
         <SheetDescription>{item.leadCode ?? "Sem código"}</SheetDescription>
       </SheetHeader>
 
-      <DeletedLeadDetails item={item} />
+      <DeletedLeadDetails item={item} statusLabel={statusLabel} />
 
       <div className="flex flex-wrap items-center gap-2">
         {item.canRestore ? (
@@ -68,20 +81,24 @@ function DeletedLeadPanelBody({ item, audit, onRetryAudit, restoring, purgeBlock
         ) : (
           <DeletedLeadRowStatus item={item} />
         )}
-        <Button
-          type="button"
-          variant="destructive"
-          className="max-lg:h-11"
-          disabled={purgeBlocked}
-          onClick={() => onPurge(item)}
-        >
-          <Trash2 data-icon="inline-start" aria-hidden="true" />
-          Excluir definitivamente
-        </Button>
-        {purgeBlocked ? (
-          <p className="w-full text-xs text-muted-foreground">
-            Disponível após {purgeBlockedUntil ?? "a pausa"}.
-          </p>
+        {onPurge ? (
+          <>
+            <Button
+              type="button"
+              variant="destructive"
+              className="max-lg:h-11"
+              disabled={purgeBlocked}
+              onClick={() => onPurge(item)}
+            >
+              <Trash2 data-icon="inline-start" aria-hidden="true" />
+              Excluir definitivamente
+            </Button>
+            {purgeBlocked ? (
+              <p className="w-full text-xs text-muted-foreground">
+                Disponível após {purgeBlockedUntil ?? "a pausa"}.
+              </p>
+            ) : null}
+          </>
         ) : null}
       </div>
 
@@ -92,10 +109,10 @@ function DeletedLeadPanelBody({ item, audit, onRetryAudit, restoring, purgeBlock
   )
 }
 
-function DeletedLeadDetails({ item }: { item: DeletedLeadItem }) {
+function DeletedLeadDetails({ item, statusLabel }: { item: DeletedLeadItem; statusLabel: (status: string) => string }) {
   const rows: Array<[string, string]> = [
     ["Contato", [item.phone, item.email].filter(Boolean).join(" · ") || "—"],
-    ["Status", item.status ? getLeadStatusLabel(item.status) : "—"],
+    ["Status", item.status ? statusLabel(item.status) : "—"],
     ["SDR", item.sdrName ?? "—"],
     ["Closer", item.closerName ?? "—"],
     ["Time", item.teamName ?? "—"],

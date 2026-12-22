@@ -1,9 +1,9 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLeadTypes"
-import { serializeDeletedLeadsFilters, type DeletedLeadsFilters } from "../context/deletedLeadsFilters"
+import { serializeDeletedLeadsFilters, type DeletedLeadsFilters } from "@/components/deleted-leads/deletedLeadUrlFilters"
 import type { DeletedLeadsPage, RestoreLeadOutcome } from "../context/DeletedLeadsTypes"
 import type { IDeletedLeadsService } from "./IDeletedLeadsService"
-import { buildDeletedLeadsApiError } from "./deletedLeadsApiErrors"
+import { buildDeletedLeadsApiError } from "@/components/deleted-leads/deletedLeadsApiErrors"
 
 const LIST_FALLBACK = "Não foi possível carregar os leads excluídos."
 const AUDIT_FALLBACK = "Não foi possível carregar o histórico deste lead."

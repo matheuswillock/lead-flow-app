@@ -21,15 +21,14 @@ import { AUDIT_SOURCE_LABELS, formatSaoPauloTime } from "@/components/deleted-le
 import type { DeletedLeadItem, DeletedLeadPeopleOptions } from "@/components/deleted-leads/deletedLeadTypes"
 import { leadStatusLabels } from "@/lib/lead-status"
 import { useDeletedLeadsContext } from "../context/DeletedLeadsContext"
-import { createLatestRequestGate } from "../context/latestRequestGate"
+import { createLatestRequestGate } from "@/components/deleted-leads/latestRequestGate"
 import {
   DELETED_LEAD_EXPIRY_OPTIONS,
   DELETED_LEAD_PAGE_SIZE_OPTIONS,
   DELETED_LEAD_SOURCE_VALUES,
   countActiveDeletedLeadsFilters,
   type DeletedLeadsFilters as DeletedLeadsFilterState,
-} from "../context/deletedLeadsFilters"
-import { DeletedLeadsApiError } from "../services/deletedLeadsApiErrors"
+} from "@/components/deleted-leads/deletedLeadUrlFilters"
 
 const NO_PEOPLE: DeletedLeadPeopleOptions = { deletedBy: [], sdr: [], closer: [] }
 const STATUS_OPTIONS: DeletedLeadFilterOptionList = Object.entries(leadStatusLabels).map(([value, label]) => ({ value, label }))

@@ -4,12 +4,11 @@ import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../support/db";
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal";
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 import { runResponsiveChecks } from "../../support/responsive";
 
-// RED: a tela /leads-excluidos, o aviso de 30 dias no diálogo e as acoes de
-// restaurar/excluir definitivamente ainda nao existem. Seletores por papel e
-// texto acessivel. Os textos e rotulos usados aqui sao o contrato de UI do plano
-// (secao 5 e 6); qualquer ajuste de copy deve refletir aqui.
+// Seletores por papel e texto acessivel. Os textos e rotulos usados aqui sao o
+// contrato de UI da tela; qualquer ajuste de copy deve refletir aqui.
 
 const DAY_MS = 24 * 60 * 60_000;
 const E2E_API_BASE_URL =
@@ -119,7 +118,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     try {
       // Os leads de teste ficam fora da listagem de cache do CRM depois do cleanup.
       if (createdLeadIds.length > 0) {
-        await prisma.lead.deleteMany({ where: { id: { in: createdLeadIds } } });
+        await hardDeleteLeadsByIds(prisma, createdLeadIds);
       }
       if (createdProfileIds.length > 0) {
         await prisma.teamMember.deleteMany({ where: { profileId: { in: createdProfileIds } } });

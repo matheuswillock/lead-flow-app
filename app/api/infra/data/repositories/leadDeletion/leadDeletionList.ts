@@ -71,13 +71,19 @@ function buildDeletedRowsUnion(scope: DeletedLeadListScope): Prisma.Sql {
   return Prisma.join(branches, " UNION ALL ")
 }
 
-function branchesOf(scope: DeletedLeadListScope): Array<{ kind: DeletedLeadKind; teamId: string | null }> {
-  if (scope.kind === "team") return [{ kind: "studio", teamId: scope.teamId }]
-  return scope.leadKinds.map((kind) => ({ kind, teamId: null }))
+type LeadBranch = { kind: DeletedLeadKind; teamId: string | null; masterId: string | null }
+
+function branchesOf(scope: DeletedLeadListScope): LeadBranch[] {
+  if (scope.kind === "team") return [{ kind: "studio", teamId: scope.teamId, masterId: null }]
+  return scope.leadKinds.map((kind) => ({
+    kind,
+    teamId: null,
+    masterId: kind === "studio" ? (scope.masterId ?? null) : null,
+  }))
 }
 
-function branchSql(branch: { kind: DeletedLeadKind; teamId: string | null }): Prisma.Sql {
-  return branch.kind === "studio" ? studioBranch(branch.teamId) : backofficeBranch()
+function branchSql(branch: LeadBranch): Prisma.Sql {
+  return branch.kind === "studio" ? studioBranch(branch) : backofficeBranch()
 }
 
 /**
@@ -100,8 +106,15 @@ function latestExclusionLateral(leadIdColumn: "l.id" | "b.id"): Prisma.Sql {
     ) origin ON true`
 }
 
-function studioBranch(teamId: string | null): Prisma.Sql {
+/**
+ * Leads de estúdio. `masterId` restringe aos times desse cliente (incluindo os excluídos: o
+ * subselect não filtra `deletedAt`). O valor entra como parâmetro, nunca como texto do SQL.
+ */
+function studioBranch({ teamId, masterId }: { teamId: string | null; masterId: string | null }): Prisma.Sql {
   const teamFilter = teamId ? Prisma.sql`AND l."teamId" = ${teamId}::uuid` : Prisma.empty
+  const clientFilter = masterId
+    ? Prisma.sql`AND l."teamId" IN (SELECT ct.id FROM corretor_studio_teams ct WHERE ct."masterId" = ${masterId}::uuid)`
+    : Prisma.empty
   return Prisma.sql`
     SELECT 'studio'::text AS kind,
            l.id::text AS id,
@@ -134,7 +147,8 @@ function studioBranch(teamId: string | null): Prisma.Sql {
       LEFT JOIN corretor_studio_leads target
         ON target.id::text = origin."mergedIntoLeadId" AND target."teamId" = l."teamId"
      WHERE l."deletedAt" IS NOT NULL
-       ${teamFilter}`
+       ${teamFilter}
+       ${clientFilter}`
 }
 
 function backofficeBranch(): Prisma.Sql {

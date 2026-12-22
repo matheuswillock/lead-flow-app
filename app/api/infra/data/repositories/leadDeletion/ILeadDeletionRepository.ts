@@ -74,7 +74,11 @@ export type DeletedLeadKind = "studio" | "backoffice"
 /** App: um time. Backoffice: todos os times e/ou os leads do próprio backoffice. */
 export type DeletedLeadListScope =
   | { kind: "team"; teamId: string }
-  | { kind: "backoffice"; leadKinds: DeletedLeadKind[] }
+  /**
+   * `masterId` (perfil master do cliente): só os times desse cliente, inclusive os excluídos.
+   * Só se aplica a leads de estúdio; com ele, `leadKinds` deve ser `["studio"]`.
+   */
+  | { kind: "backoffice"; leadKinds: DeletedLeadKind[]; masterId?: string | null }
 
 export type DeletedLeadListQuery = {
   scope: DeletedLeadListScope

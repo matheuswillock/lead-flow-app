@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/reui/skeleton"
 import { getLeadStatusLabel } from "@/lib/lead-status"
 import { DeletedLeadCountdown } from "./DeletedLeadCountdown"
+import { DeletedLeadSelectBox } from "./DeletedLeadSelectBox"
+import { selectableLeadIds, type DeletedLeadSelection } from "./deletedLeadBatch"
 import { AUDIT_SOURCE_LABELS, auditActorLabel, formatSaoPauloDateTime } from "./deletedLeadRules"
 import type { DeletedLeadItem, DeletedLeadSortDirection, DeletedLeadSortField } from "./deletedLeadTypes"
 
@@ -22,7 +24,8 @@ export type DeletedLeadsTableProps = {
   onSortChange: (sort: DeletedLeadSortField, dir: DeletedLeadSortDirection) => void
   onOpen: (item: DeletedLeadItem) => void
   onRestore: (item: DeletedLeadItem) => void
-  onPurge: (item: DeletedLeadItem) => void
+  /** Sem `onPurge` não há menu de ações nem "Excluir definitivamente" (backoffice). */
+  onPurge?: (item: DeletedLeadItem) => void
   /** Id do lead que está sendo restaurado agora (botão em carregamento). */
   restoringId: string | null
   /** Pausa de exclusões ativa: a exclusão definitiva fica indisponível. */
@@ -30,6 +33,15 @@ export type DeletedLeadsTableProps = {
   /** Horário de liberação, já formatado, para o aviso do item bloqueado. */
   purgeBlockedUntil: string | null
   isLoading: boolean
+  /** Rótulo do status. Padrão: status de estúdio. O backoffice passa os seus. */
+  statusLabel?: (status: string) => string
+  /** Seleção para restaurar em lote. Sem ela, a tabela não tem caixas. */
+  selection?: DeletedLeadSelection
+  /** Coluna "Time" (página do cliente). */
+  showTeamColumn?: boolean
+  /** Restaura o time excluído. Sem ele, a linha mostra só "Time excluído". */
+  onRestoreTeam?: (item: DeletedLeadItem) => void
+  restoringTeamId?: string | null
 }
 
 const SKELETON_ROWS = 6
@@ -44,7 +56,18 @@ export function DeletedLeadsTable(props: DeletedLeadsTableProps) {
       <Table>
         <TableHeader>
           <TableRow>
+            {props.selection ? (
+              <TableHead className="w-11 p-0">
+                <DeletedLeadSelectBox
+                  checked={selectAllState(props.items, props.selection.selectedIds)}
+                  disabled={selectableLeadIds(props.items).length === 0}
+                  label="Selecionar todos os leads restauráveis da página"
+                  onToggle={props.selection.onToggleAll}
+                />
+              </TableHead>
+            ) : null}
             <TableHead>Lead</TableHead>
+            {props.showTeamColumn ? <TableHead>Time</TableHead> : null}
             <TableHead>Contato</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>SDR e closer</TableHead>
@@ -77,6 +100,14 @@ export function DeletedLeadsTable(props: DeletedLeadsTableProps) {
   )
 }
 
+/** Cabeçalho da seleção: marcado se todos os restauráveis da página estão marcados; parcial se alguns. */
+export function selectAllState(items: DeletedLeadItem[], selectedIds: ReadonlySet<string>): boolean | "indeterminate" {
+  const restorable = selectableLeadIds(items)
+  const marked = restorable.filter((id) => selectedIds.has(id)).length
+  if (restorable.length > 0 && marked === restorable.length) return true
+  return marked > 0 ? "indeterminate" : false
+}
+
 type SortableHeadProps = {
   label: string
   field: DeletedLeadSortField
@@ -107,11 +138,34 @@ function SortableHead({ label, field, sort, dir, onSortChange }: SortableHeadPro
 
 type DeletedLeadTableRowProps = DeletedLeadsTableProps & { item: DeletedLeadItem }
 
-function DeletedLeadTableRow({ item, onOpen, onRestore, onPurge, restoringId, purgeBlocked, purgeBlockedUntil }: DeletedLeadTableRowProps) {
+function DeletedLeadTableRow({
+  item,
+  onOpen,
+  onRestore,
+  onPurge,
+  restoringId,
+  purgeBlocked,
+  purgeBlockedUntil,
+  statusLabel = getLeadStatusLabel,
+  selection,
+  showTeamColumn = false,
+  onRestoreTeam,
+  restoringTeamId = null,
+}: DeletedLeadTableRowProps) {
   const isRestoring = restoringId === item.id
 
   return (
     <TableRow>
+      {selection ? (
+        <TableCell className="w-11 p-0">
+          <DeletedLeadSelectBox
+            checked={selection.selectedIds.has(item.id)}
+            disabled={!item.canRestore}
+            label={`Selecionar ${item.name}`}
+            onToggle={() => selection.onToggle(item.id)}
+          />
+        </TableCell>
+      ) : null}
       <TableCell>
         <div className="flex flex-col gap-0.5">
           <button
@@ -124,6 +178,7 @@ function DeletedLeadTableRow({ item, onOpen, onRestore, onPurge, restoringId, pu
           <span className="text-xs text-muted-foreground">{item.leadCode ?? "Sem código"}</span>
         </div>
       </TableCell>
+      {showTeamColumn ? <TableCell className="text-sm">{item.teamName ?? "—"}</TableCell> : null}
       <TableCell>
         <div className="flex flex-col gap-0.5 text-sm">
           <span>{item.phone ?? "—"}</span>
@@ -131,7 +186,7 @@ function DeletedLeadTableRow({ item, onOpen, onRestore, onPurge, restoringId, pu
         </div>
       </TableCell>
       <TableCell>
-        <span className="text-sm">{item.status ? getLeadStatusLabel(item.status) : "—"}</span>
+        <span className="text-sm">{item.status ? statusLabel(item.status) : "—"}</span>
       </TableCell>
       <TableCell>
         <div className="flex flex-col gap-0.5 text-sm">
@@ -147,7 +202,7 @@ function DeletedLeadTableRow({ item, onOpen, onRestore, onPurge, restoringId, pu
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-end gap-2">
-          <DeletedLeadRowStatus item={item} />
+          <DeletedLeadRowStatus item={item} onRestoreTeam={onRestoreTeam} restoringTeamId={restoringTeamId} />
           {item.canRestore ? (
             <Button
               type="button"
@@ -161,42 +216,51 @@ function DeletedLeadTableRow({ item, onOpen, onRestore, onPurge, restoringId, pu
               Restaurar
             </Button>
           ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="max-lg:size-11"
-                aria-label={`Mais ações para ${item.name}`}
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={purgeBlocked}
-                onClick={() => onPurge(item)}
-              >
-                <Trash2 aria-hidden="true" />
-                Excluir definitivamente
-              </DropdownMenuItem>
-              {purgeBlocked ? (
-                <p className="px-1.5 pt-1 text-xs text-muted-foreground">
-                  Disponível após {purgeBlockedUntil ?? "a pausa"}.
-                </p>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {onPurge ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="max-lg:size-11"
+                  aria-label={`Mais ações para ${item.name}`}
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={purgeBlocked}
+                  onClick={() => onPurge(item)}
+                >
+                  <Trash2 aria-hidden="true" />
+                  Excluir definitivamente
+                </DropdownMenuItem>
+                {purgeBlocked ? (
+                  <p className="px-1.5 pt-1 text-xs text-muted-foreground">
+                    Disponível após {purgeBlockedUntil ?? "a pausa"}.
+                  </p>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
       </TableCell>
     </TableRow>
   )
 }
 
+export type DeletedLeadRowStatusProps = {
+  item: DeletedLeadItem
+  /** Com esta ação, o time excluído ganha o botão "Restaurar time" (backoffice). */
+  onRestoreTeam?: (item: DeletedLeadItem) => void
+  restoringTeamId?: string | null
+}
+
 /** Mesclado e time excluído não podem ser restaurados: o motivo aparece no lugar do botão. */
-export function DeletedLeadRowStatus({ item }: { item: DeletedLeadItem }) {
+export function DeletedLeadRowStatus({ item, onRestoreTeam, restoringTeamId = null }: DeletedLeadRowStatusProps) {
   if (item.merged) {
     return (
       <span className="text-xs text-muted-foreground">
@@ -205,6 +269,23 @@ export function DeletedLeadRowStatus({ item }: { item: DeletedLeadItem }) {
     )
   }
   if (item.teamDeleted) {
+    if (onRestoreTeam && item.teamId) {
+      const isRestoringTeam = restoringTeamId === item.teamId
+      return (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-lg:h-11"
+          disabled={isRestoringTeam}
+          aria-busy={isRestoringTeam}
+          onClick={() => onRestoreTeam(item)}
+        >
+          <RotateCcw data-icon="inline-start" aria-hidden="true" />
+          Restaurar time
+        </Button>
+      )
+    }
     return <span className="text-xs text-muted-foreground">Time excluído</span>
   }
   return null

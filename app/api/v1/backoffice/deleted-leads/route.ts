@@ -1,8 +1,9 @@
 import { NextRequest, connection } from "next/server";
 import { Output } from "@/lib/output";
 import { listDeletedLeadsUseCase } from "@/app/api/useCases/deletedLeads/deletedLeadsInstances";
-import { backofficeLeadKinds } from "@/app/api/useCases/deletedLeads/deletedLeadQuery";
+import { resolveBackofficeDeletedLeadScope } from "@/app/api/useCases/deletedLeads/deletedLeadQuery";
 import {
+  badRequest,
   jsonOutput,
   parseDeletedLeadListParams,
   requireDeletedLeadsBackofficeAccess,
@@ -20,11 +21,19 @@ export async function GET(request: NextRequest) {
     const access = await requireDeletedLeadsBackofficeAccess(request);
     if ("response" in access) return access.response;
 
-    const parsed = parseDeletedLeadListParams(new URL(request.url).searchParams);
+    const searchParams = new URL(request.url).searchParams;
+    const parsed = parseDeletedLeadListParams(searchParams);
     if ("response" in parsed) return parsed.response;
 
+    // masterId não passa pelo schema da lista do app: é lido aqui, só no backoffice.
+    const resolved = resolveBackofficeDeletedLeadScope({
+      kind: parsed.params.kind,
+      masterId: searchParams.get("masterId") || null,
+    });
+    if ("error" in resolved) return badRequest(resolved.error);
+
     const output = await listDeletedLeadsUseCase.execute({
-      scope: { kind: "backoffice", leadKinds: backofficeLeadKinds(parsed.params.kind) },
+      scope: resolved.scope,
       params: parsed.params,
     });
     return jsonOutput(output, 200);
