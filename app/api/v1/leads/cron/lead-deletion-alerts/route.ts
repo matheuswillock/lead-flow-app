@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, connection } from "next/server"
 import { Output } from "@/lib/output"
 import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted"
-import { processLeadDeletionAlerts } from "@/app/api/services/leads/leadDeletionAlerts"
+import { processLeadDeletionAlerts } from "@/app/api/useCases/leads/leadDeletionAlerts"
 import { withCronAudit } from "@/app/api/lib/cron/withCronAudit"
 import { getDefaultCronSlackCallback } from "@/app/api/lib/cron/cronSlackCallback"
 

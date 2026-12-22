@@ -1,36 +1,11 @@
 import { escapeHtml } from "@/lib/email/escape-html"
 import { LEAD_RETENTION_DAYS } from "@/lib/leads/lead-deletion-policy"
-import { buildLeadDeletionReport, type LeadDeletionSnapshotRow } from "@/lib/leads/lead-deletion-report"
-
-export interface LeadDeletionAlertDeliveryPort {
-  claimPending(input: { now: Date; limit: number; burstId?: string }): Promise<ClaimedLeadDeletionAlert[]>
-  markSent(input: { deliveryId: string; providerMessageId: string | null; sentAt: Date }): Promise<void>
-  /** `nextAttemptAt` nulo quando as tentativas se esgotaram. */
-  markFailed(input: { deliveryId: string; error: string; nextAttemptAt: Date | null }): Promise<void>
-}
-
-export type ClaimedLeadDeletionAlert = {
-  deliveryId: string
-  burstId: string
-  teamId: string
-  teamName: string
-  recipientEmail: string
-  recipientName: string | null
-  /** Já inclui a tentativa atual. */
-  attempts: number
-  actorNames: string[]
-  rows: LeadDeletionSnapshotRow[]
-}
-
-export interface LeadDeletionAlertEmailPort {
-  sendEmail(options: {
-    to: string
-    subject: string
-    html: string
-    attachments: { filename: string; content: Buffer | string }[]
-    idempotencyKey: string
-  }): Promise<{ success: boolean; messageId?: string; error?: string }>
-}
+import { buildLeadDeletionReport } from "@/lib/leads/lead-deletion-report"
+import type {
+  ClaimedLeadDeletionAlert,
+  LeadDeletionAlertDeliveryPort,
+  LeadDeletionAlertEmailPort,
+} from "@/app/api/infra/data/repositories/leadDeletionAlert/ILeadDeletionAlert"
 
 export const LEAD_DELETION_ALERT_MAX_ATTEMPTS = 5
 

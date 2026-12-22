@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { withLeadSoftDelete } from "./lead-soft-delete-extension";
+import { withLeadSoftDelete } from "./repositories/leadSoftDelete/lead-soft-delete-extension";
 
 const globalForPrisma = global as unknown as { prisma: PrismaClient };
 

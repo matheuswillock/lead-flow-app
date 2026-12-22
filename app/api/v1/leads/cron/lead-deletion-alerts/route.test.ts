@@ -14,7 +14,7 @@ mock.module("next/server", () => ({
   connection: async () => {},
 }))
 
-mock.module("@/app/api/services/leads/leadDeletionAlerts", () => ({
+mock.module("@/app/api/useCases/leads/leadDeletionAlerts", () => ({
   processLeadDeletionAlerts: processMock,
 }))
 

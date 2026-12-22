@@ -1,6 +1,6 @@
 # Briefing de design: Leads excluídos
 
-**Superfície:** app autenticado (mesma tabela no backoffice). **Situação:** aguardando aprovação.
+**Superfície:** app autenticado (mesma tabela no backoffice). **Situação:** aprovado pelo usuário em 22/12/2026.
 
 ## Objetivo
 Permitir que o gestor veja o que foi excluído, por quem e quando, e recupere o lead antes do prazo de 30 dias.

@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import {
   LeadInTrashError,
   LeadPhysicalDeleteBlockedError,
-} from "@/app/api/infra/data/lead-soft-delete-extension";
+} from "@/app/api/infra/data/repositories/leadSoftDelete/lead-soft-delete-extension";
 import {
   captureError,
   cleanupLeadDeletionFixtures,

@@ -1,5 +1,5 @@
 import { createEmailService } from "@/lib/email/create-email-service"
-import type { LeadDeletionAlertEmailPort } from "@/app/api/services/leads/LeadDeletionAlertService"
+import type { LeadDeletionAlertEmailPort } from "./ILeadDeletionAlert"
 
 type AlertEmailOptions = Parameters<LeadDeletionAlertEmailPort["sendEmail"]>[0]
 

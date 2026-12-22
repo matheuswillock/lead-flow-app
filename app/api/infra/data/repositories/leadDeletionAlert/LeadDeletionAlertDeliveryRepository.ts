@@ -3,7 +3,7 @@ import { prisma } from "@/app/api/infra/data/prisma"
 import type {
   ClaimedLeadDeletionAlert,
   LeadDeletionAlertDeliveryPort,
-} from "@/app/api/services/leads/LeadDeletionAlertService"
+} from "./ILeadDeletionAlert"
 import type { LeadDeletionSnapshotRow } from "@/lib/leads/lead-deletion-report"
 import { claimDueDeliveries, type ClaimedDeliveryRow } from "./leadDeletionAlertClaim"
 import { clearSnapshotWhenSettled, lockBurst } from "./leadDeletionAlertSettlement"

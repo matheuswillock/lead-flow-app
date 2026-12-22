@@ -2,7 +2,7 @@ import { after, type NextRequest } from "next/server";
 import { Output } from "@/lib/output";
 import { purgeDeletedLeadUseCase } from "@/app/api/useCases/deletedLeads/deletedLeadsInstances";
 import { invalidateLeadFullCache } from "@/lib/cache/invalidation";
-import { handleLeadDeletionOutcome } from "@/app/api/services/leads/leadDeletionAlerts";
+import { handleLeadDeletionOutcome } from "@/app/api/useCases/leads/leadDeletionAlerts";
 import {
   isLeadId,
   jsonOutput,

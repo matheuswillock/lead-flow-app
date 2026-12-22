@@ -40,7 +40,7 @@ function fakeEmail(outcome: (call: EmailCall) => EmailOutcome = () => ({ success
 }
 
 async function loadAlertComposition() {
-  return import("@/app/api/services/leads/leadDeletionAlerts");
+  return import("@/app/api/useCases/leads/leadDeletionAlerts");
 }
 
 /** Abre 3 séries de 5 exclusões (15 leads). A 3ª série dispara o alerta e devolve o burstId dela. */

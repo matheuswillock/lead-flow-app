@@ -7,7 +7,16 @@ import type {
   LeadAttachmentWithUploader,
 } from "./ILeadAttachmentRepository";
 
-const uploaderInclude = {
+const attachmentWithUploaderSelect = {
+  id: true,
+  leadId: true,
+  fileName: true,
+  fileUrl: true,
+  storagePath: true,
+  fileType: true,
+  fileSize: true,
+  uploadedBy: true,
+  uploadedAt: true,
   uploader: {
     select: {
       id: true,
@@ -46,7 +55,7 @@ export class LeadAttachmentRepository implements ILeadAttachmentRepository {
     return withLeadAuditContext(audit, (tx) =>
       tx.leadAttachment.create({
         data,
-        include: uploaderInclude,
+        select: attachmentWithUploaderSelect,
       }),
     );
   }
@@ -64,7 +73,7 @@ export class LeadAttachmentRepository implements ILeadAttachmentRepository {
   async findManyByLeadId(leadId: string): Promise<LeadAttachmentWithUploader[]> {
     return prisma.leadAttachment.findMany({
       where: { leadId },
-      include: uploaderInclude,
+      select: attachmentWithUploaderSelect,
       orderBy: { uploadedAt: "desc" },
     });
   }

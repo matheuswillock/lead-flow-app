@@ -1,6 +1,28 @@
-import { InviteDispatchStatus, LeadsSchedule, MeetingHeald, Prisma } from "@prisma/client";
+import { InviteDispatchStatus, LeadsSchedule, LeadStatus, MeetingHeald, Prisma } from "@prisma/client";
 import type { TeamScopeVisibility } from "@/lib/teams/teamScopeVisibility";
 import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
+
+/** Perfil do closer com o que a integração Google lê (organizador) e a conexão ativa. */
+export interface ScheduleCloserProfile {
+  id: string;
+  supabaseId: string | null;
+  timezone: string;
+  email: string;
+  fullName: string | null;
+  googleConnectionId: string | null;
+  googleConnection: { refreshToken: string | null; revokedAt: Date | null } | null;
+}
+
+/** Lead com o necessário para cancelar ou reenviar convite a partir da agenda. */
+export interface ScheduleLeadForAction {
+  id: string;
+  teamId: string | null;
+  status: LeadStatus | null;
+  name: string;
+  email: string | null;
+  closer: ScheduleCloserProfile | null;
+  assignee: { email: string } | null;
+}
 
 export interface CreateLeadScheduleDTO {
   id?: string;
@@ -123,6 +145,19 @@ export interface ILeadScheduleRepository {
    * Deleta um agendamento
    */
   delete(id: string, audit: LeadAuditContext): Promise<void>;
+
+  /** Lead e closer/responsável para as ações de agenda (cancelar, reenviar convite). */
+  findLeadForScheduleAction(leadId: string): Promise<ScheduleLeadForAction | null>;
+
+  /** Zera a reunião do lead depois de cancelar a agenda, na mesma transação com o autor. */
+  clearLeadMeetingAfterCancel(
+    leadId: string,
+    status: Prisma.LeadUpdateInput["status"],
+    audit: LeadAuditContext
+  ): Promise<void>;
+
+  /** Registra uma atividade de agenda com o autor autenticado. */
+  createScheduleActivity(data: Prisma.LeadActivityUncheckedCreateInput, audit: LeadAuditContext): Promise<void>;
 
   /**
    * Agendamentos do dia para o widget de agenda do dashboard.

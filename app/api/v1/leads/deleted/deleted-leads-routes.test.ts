@@ -48,7 +48,7 @@ mock.module("@/lib/cache/invalidation", () => ({
 }));
 
 const handleOutcome = mock((_input: { teamId: string; result: unknown }) => undefined);
-mock.module("@/app/api/services/leads/leadDeletionAlerts", () => ({
+mock.module("@/app/api/useCases/leads/leadDeletionAlerts", () => ({
   handleLeadDeletionOutcome: handleOutcome,
 }));
 

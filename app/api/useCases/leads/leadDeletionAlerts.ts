@@ -4,11 +4,11 @@ import {
   LeadDeletionAlertEmailAdapter,
 } from "@/app/api/infra/data/repositories/leadDeletionAlert/LeadDeletionAlertEmailAdapter"
 import { isLeadDeletionPaused } from "@/app/api/useCases/leads/ILeadUseCase"
+import type { LeadDeletionAlertEmailPort } from "@/app/api/infra/data/repositories/leadDeletionAlert/ILeadDeletionAlert"
 import {
   LEAD_DELETION_ALERT_MAX_ATTEMPTS,
   LeadDeletionAlertService,
-  type LeadDeletionAlertEmailPort,
-} from "./LeadDeletionAlertService"
+} from "@/app/api/services/leads/LeadDeletionAlertService"
 
 const LOG_TAG = "[LeadDeletionAlert]"
 
