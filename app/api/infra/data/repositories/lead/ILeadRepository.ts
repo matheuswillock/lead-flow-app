@@ -89,11 +89,6 @@ export interface ILeadRepository {
     managerId: string,
     email: string
   ): Promise<LeadDuplicateByEmail | null>;
-  /**
-   * Remove o lead e, quando informado, o agendamento associado, na mesma
-   * transacao — o agendamento sai primeiro, como no fluxo original.
-   */
-  deleteWithSchedule(input: { leadId: string; scheduleId: string | null }): Promise<void>;
   findByLeadCode(leadCode: string): Promise<Lead | null>;
   findLeadByPhoneInTeam(teamId: string, normalizedPhone: string): Promise<Pick<Lead, "id"> | null>;
   /**
@@ -178,7 +173,6 @@ export interface ILeadRepository {
     }
   ): Promise<{ leads: Lead[]; total: number }>;
   update(id: string, data: LeadUpdateRepositoryInput): Promise<LeadRecord>;
-  delete(id: string): Promise<void>;
   updateStatus(id: string, status: LeadStatus, extraData?: Prisma.LeadUpdateInput): Promise<Lead>;
   assignToOperator(id: string, operatorId: string): Promise<Lead>;
   transferToManager(id: string, newManagerId: string, reason?: string): Promise<Lead>;

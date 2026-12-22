@@ -288,7 +288,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
     "studio_delete_lead",
     {
       description:
-        "Exclui PERMANENTEMENTE um lead do time autorizado, junto com o agendamento (o evento no Google Calendar é cancelado quando possível). Não há como desfazer. Exige autorização explícita do usuário: mostre nome e código do lead (studio_get_lead), peça a confirmação e só então chame com confirmLeadCode igual ao código. A exclusão é registrada na auditoria (quem, quando, lead e motivo). Operadores só excluem leads criados por eles.",
+        "Exclui um lead do time autorizado: ele vai para a lixeira e fica disponível para restauração por 30 dias, depois é apagado de vez. O agendamento continua no lead e o evento no Google Calendar é cancelado quando possível. Exige autorização explícita do usuário: mostre nome e código do lead (studio_get_lead), peça a confirmação e só então chame com confirmLeadCode igual ao código. A exclusão é registrada na auditoria (quem, quando, lead e motivo). Operadores só excluem leads criados por eles. Se o time excedeu o limite de exclusões em sequência, a resposta informa até quando a exclusão está pausada.",
       inputSchema: {
         teamId: z
           .string()
@@ -348,7 +348,11 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         return mcpErrorResult("Não foi possível registrar a auditoria da exclusão. O lead não foi excluído.")
       }
 
-      const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId)
+      const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId, {
+        source: "mcp",
+        teamId: teamAccess.teamId,
+        reason,
+      })
       if (!output.isValid) {
         const failure = output.errorMessages.join(" ") || "Não foi possível excluir o lead."
         await auditLogRepository
@@ -363,6 +367,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         warnings: output.successMessages.slice(1),
         leadId,
         deleted: true,
+        purgeAfter: output.result?.purgeAfter ?? null,
       })
     }
   )

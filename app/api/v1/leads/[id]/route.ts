@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse, connection } from "next/server";
 import { UpdateLeadRequestSchema } from "../DTO/requestToUpdateLead";
 import { Output } from "@/lib/output";
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance";
+import { isLeadDeletionPaused } from "@/app/api/useCases/leads/ILeadUseCase";
 import {
   authorizeLeadAccessUseCase,
   type AuthorizeLeadAccessInput,
@@ -233,9 +234,15 @@ export async function DELETE(
       return NextResponse.json(authorized.error, { status: authorized.status });
     }
 
-    const output = await leadUseCase.deleteLead(access.supabaseId, id);
+    const output = await leadUseCase.deleteLead(access.supabaseId, id, { source: "app", teamId });
     if (output.isValid) {
       invalidateLeadFullCache({ leadId: id, teamId });
+    }
+    if (isLeadDeletionPaused(output.result)) {
+      return NextResponse.json(output, {
+        status: 429,
+        headers: { "Retry-After": String(output.result.retryAfterSeconds) },
+      });
     }
     const status = output.isValid ? 200 : 400;
     return NextResponse.json(output, { status });

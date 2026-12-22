@@ -37,6 +37,22 @@ async function deleteFiveFrom(scenario: Scenario, actorId: string, leadIds: stri
   return last as Awaited<ReturnType<typeof softDeleteAt>>;
 }
 
+async function purgeAt(scenario: Scenario, lead: { id: string; leadCode: string }, now: Date) {
+  const repo = await loadLeadDeletionRepository();
+  const result = await repo.purgeNow({
+    leadId: lead.id,
+    teamId: scenario.teamId,
+    actorProfileId: scenario.manager.id,
+    confirmLeadCode: lead.leadCode,
+    now,
+  });
+  expect(result).toMatchObject({ status: "purged" });
+}
+
+function kindsByLead(snapshot: unknown): [string, string][] {
+  return (snapshot as { leadId: string; kind: string }[]).map((row) => [row.leadId, row.kind]);
+}
+
 describe("trava de exclusao em serie (Postgres)", () => {
   it("5 exclusoes pausam o time; a 6a volta paused e nao altera o lead", async () => {
     const scenario = await createScenario();
@@ -181,5 +197,51 @@ describe("trava de exclusao em serie (Postgres)", () => {
 
     const afterPurge = await softDeleteAt(scenario, scenario.manager.id, others[3]!.id, at(6000));
     expect(afterPurge).toMatchObject({ status: "paused" });
+  });
+
+  it("lixeira e purga do mesmo lead contam duas vezes, com uma linha por lead no snapshot", async () => {
+    const scenario = await createScenario();
+    const leads = [];
+    for (let index = 0; index < 3; index += 1) leads.push(await createLead(scenario));
+
+    await softDeleteAt(scenario, scenario.manager.id, leads[0]!.id, at(0));
+    await purgeAt(scenario, leads[0]!, at(1000));
+    await softDeleteAt(scenario, scenario.manager.id, leads[1]!.id, at(2000));
+    await purgeAt(scenario, leads[1]!, at(3000));
+    const fifth = await softDeleteAt(scenario, scenario.manager.id, leads[2]!.id, at(4000));
+    expect(fifth).toMatchObject({ status: "deleted", series: { seriesNumber: 1 } });
+
+    const prisma = await loadPrisma();
+    const burst = await prisma.leadDeletionBurst.findFirstOrThrow({ where: { teamId: scenario.teamId } });
+    expect(kindsByLead(burst.snapshot)).toEqual([
+      [leads[0]!.id, "purge"],
+      [leads[1]!.id, "purge"],
+      [leads[2]!.id, "soft"],
+    ]);
+  });
+
+  it("lead purgado entre as series continua no relatorio do alerta", async () => {
+    const scenario = await createScenario();
+    const leads: Awaited<ReturnType<typeof createLead>>[] = [];
+    for (let index = 0; index < 15; index += 1) leads.push(await createLead(scenario));
+    const batch = (series: number) => leads.slice(series * 5, series * 5 + 5).map((lead) => lead.id);
+    const cycle = 4000 + PAUSE_MS;
+
+    await deleteFiveFrom(scenario, scenario.manager.id, batch(0), at(0));
+    await purgeAt(scenario, leads[0]!, at(cycle));
+    // Fora da janela de 5 minutos: a purga nao entra em nenhuma serie por conta propria.
+    const second = cycle + FIVE_MIN_MS + 1000;
+    await deleteFiveFrom(scenario, scenario.manager.id, batch(1), at(second));
+    const alert = await deleteFiveFrom(scenario, scenario.manager.id, batch(2), at(second + cycle));
+    expect(alert).toMatchObject({ series: { seriesNumber: 3, sendAlertEmail: true } });
+
+    const prisma = await loadPrisma();
+    const burst = await prisma.leadDeletionBurst.findFirstOrThrow({
+      where: { teamId: scenario.teamId, alertTriggered: true },
+    });
+    const kinds = new Map(kindsByLead(burst.snapshot));
+    expect([...kinds.keys()].sort()).toEqual(leads.map((lead) => lead.id).sort());
+    expect(kinds.get(leads[0]!.id)).toBe("purge");
+    expect(kinds.get(leads[1]!.id)).toBe("soft");
   });
 });

@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { withLeadSoftDelete } from "./lead-soft-delete-extension";
 
 const globalForPrisma = global as unknown as { prisma: PrismaClient };
 
@@ -38,9 +39,9 @@ export function resolveQueryLogOptions(
   return { log: ["query"] };
 }
 
-export const prisma =
+export const prisma: PrismaClient =
   globalForPrisma.prisma ||
-  new PrismaClient(resolveQueryLogOptions());
+  withLeadSoftDelete(new PrismaClient(resolveQueryLogOptions()));
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
@@ -63,13 +64,15 @@ export function getImportCronPrisma(): PrismaClient {
       throw new Error("[prisma] DATABASE_URL is required for import cron client");
     }
     const limit = Number(process.env.IMPORT_CRON_CONNECTION_LIMIT ?? 6);
-    importCronPrismaClient = new PrismaClient({
-      datasources: {
-        db: {
-          url: buildDatabaseUrlWithConnectionLimit(databaseUrl, limit),
+    importCronPrismaClient = withLeadSoftDelete(
+      new PrismaClient({
+        datasources: {
+          db: {
+            url: buildDatabaseUrlWithConnectionLimit(databaseUrl, limit),
+          },
         },
-      },
-    });
+      }),
+    );
   }
   return importCronPrismaClient;
 }
@@ -86,13 +89,15 @@ export function getEmailCronPrisma(): PrismaClient {
       throw new Error("[prisma] DATABASE_URL is required for email cron client");
     }
     const limit = Number(process.env.EMAIL_CRON_CONNECTION_LIMIT ?? 3);
-    emailCronPrismaClient = new PrismaClient({
-      datasources: {
-        db: {
-          url: buildDatabaseUrlWithConnectionLimit(databaseUrl, limit),
+    emailCronPrismaClient = withLeadSoftDelete(
+      new PrismaClient({
+        datasources: {
+          db: {
+            url: buildDatabaseUrlWithConnectionLimit(databaseUrl, limit),
+          },
         },
-      },
-    });
+      }),
+    );
   }
   return emailCronPrismaClient;
 }

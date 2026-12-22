@@ -8,9 +8,17 @@ import { ILeadUseCase } from "./ILeadUseCase";
 import type {
   LeadCreateOptions,
   LeadCreationActivityContext,
+  LeadDeleteOptions,
   LeadStatusTransitionMode,
   UpdateLeadStatusTriggerInput,
 } from "./ILeadUseCase";
+import type { ILeadDeletionRepository, SoftDeleteResult } from "@/app/api/infra/data/repositories/leadDeletion/ILeadDeletionRepository";
+import { leadDeletionRepository } from "@/app/api/infra/data/repositories/leadDeletion/LeadDeletionRepository";
+import {
+  LEAD_DELETION_BURST_LIMIT,
+  LEAD_DELETION_WINDOW_MS,
+  LEAD_RETENTION_DAYS,
+} from "@/lib/leads/lead-deletion-policy";
 import { ILeadRepository } from "../../infra/data/repositories/lead/ILeadRepository";
 import type { LeadUpdateRepositoryInput, TransferToTeamSanitization } from "../../infra/data/repositories/lead/ILeadRepository";
 import { LeadRepository } from "../../infra/data/repositories/lead/LeadRepository";
@@ -116,6 +124,25 @@ type LeadStatusTransitionBlockerType =
 
 const defaultLeadRepository = new LeadRepository();
 
+const LEAD_DELETED_MESSAGE = `Lead excluído com sucesso. Ele fica na lixeira por ${LEAD_RETENTION_DAYS} dias e pode ser restaurado.`;
+const GOOGLE_EVENT_NOT_REMOVED_WARNING = "Aviso: evento no Google Calendar não foi removido.";
+
+/** Output da pausa da trava de série: a mensagem é a que o time vê na tela e no MCP. */
+function pausedDeletionOutput(paused: { pausedUntil: Date; retryAfterSeconds: number }): Output {
+  const until = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  }).format(paused.pausedUntil);
+  const windowMinutes = LEAD_DELETION_WINDOW_MS / 60_000;
+  const message = `Exclusão de leads pausada até ${until}: o time excluiu ${LEAD_DELETION_BURST_LIMIT} leads em ${windowMinutes} minutos.`;
+  return new Output(false, [], [message], {
+    status: "paused",
+    pausedUntil: paused.pausedUntil,
+    retryAfterSeconds: paused.retryAfterSeconds,
+  });
+}
+
 function serializeLeadForCache<T extends { currentValue?: unknown; ticket?: unknown }>(
   lead: T | null
 ): T | null {
@@ -144,6 +171,7 @@ export class LeadUseCase implements ILeadUseCase {
     private leadRepository: ILeadRepository,
     private profileUseCase: IProfileUseCase,
     private readonly outboundPublisher: IOutboundEventPublisher = outboundEventPublisher,
+    private readonly leadDeletion: ILeadDeletionRepository = leadDeletionRepository,
   ) {}
 
   async createLead(
@@ -1328,7 +1356,7 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async deleteLead(supabaseId: string, id: string): Promise<Output> {
+  async deleteLead(supabaseId: string, id: string, options: LeadDeleteOptions): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
@@ -1339,7 +1367,7 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       const existingLead = await this.leadRepository.findById(id);
-      if (!existingLead) {
+      if (!existingLead || existingLead.teamId !== options.teamId) {
         console.error("[LeadUseCase][deleteLead] Lead não encontrado:", id);
         return new Output(false, [], ["Lead não encontrado"], null);
       }
@@ -1350,53 +1378,84 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       const schedule = await leadScheduleRepository.findLatestByLeadId(id);
-      let calendarWarning: string | null = null;
 
-      if (schedule?.googleEventId) {
-        if (!existingLead.closerId) {
-          calendarWarning =
-            "Closer do agendamento não encontrado. Evento não foi cancelado no Google Calendar.";
-        }
-
-        if (existingLead.closerId) {
-          const closerProfile = await profileRepository.findWithGoogleConnectionById(existingLead.closerId);
-          const canUseGoogleCalendar = isGoogleConnectionActive(closerProfile?.googleConnection);
-
-          if (!closerProfile || !canUseGoogleCalendar) {
-            calendarWarning =
-              "Conta Google do closer não está conectada. Evento não foi cancelado no Google Calendar.";
-          }
-
-          if (closerProfile && canUseGoogleCalendar) {
-            try {
-              await cancelCalendarEvent({
-                organizer: closerProfile,
-                eventId: schedule.googleEventId,
-                calendarId: schedule.googleCalendarId ?? "primary",
-              });
-            } catch (calendarError) {
-              calendarWarning =
-                calendarError instanceof Error
-                  ? calendarError.message
-                  : "Falha ao cancelar evento no Google Calendar";
-            }
-          }
-        }
-      }
-
-      await this.leadRepository.deleteWithSchedule({
+      const deletion: SoftDeleteResult = await this.leadDeletion.softDelete({
         leadId: id,
-        scheduleId: schedule?.id ?? null,
+        teamId: options.teamId,
+        actorProfileId: profileInfo.id,
+        source: options.source,
+        reason: options.reason ?? null,
       });
 
-      const successMessages = ["Lead excluído com sucesso"];
-      if (calendarWarning) {
-        successMessages.push("Aviso: evento no Google Calendar não foi removido.");
+      if (deletion.status === "not_found") {
+        return new Output(false, [], ["Lead não encontrado"], null);
       }
-      return new Output(true, successMessages, [], null);
+      if (deletion.status === "paused") {
+        return pausedDeletionOutput(deletion);
+      }
+
+      // Só depois da exclusão confirmada: se o Google falhar, o lead continua excluído.
+      const calendarRemoved = await this.cancelScheduleCalendarEvent(existingLead, schedule);
+      const successMessages = [LEAD_DELETED_MESSAGE];
+      if (!calendarRemoved) {
+        successMessages.push(GOOGLE_EVENT_NOT_REMOVED_WARNING);
+      }
+      return new Output(true, successMessages, [], {
+        status: "deleted",
+        purgeAfter: deletion.purgeAfter,
+        series: deletion.series,
+      });
     } catch (error) {
       console.error("Erro ao excluir lead:", error);
       return new Output(false, [], ["Erro interno do servidor ao excluir lead"], null);
+    }
+  }
+
+  /**
+   * Cancela o evento do agendamento no Google Calendar. Devolve false quando o evento continua no
+   * calendário; nesse caso só ids e um motivo técnico vão para o log, nunca dados pessoais.
+   */
+  private async cancelScheduleCalendarEvent(
+    lead: { id: string; closerId: string | null },
+    schedule: Awaited<ReturnType<typeof leadScheduleRepository.findLatestByLeadId>>,
+  ): Promise<boolean> {
+    if (!schedule?.googleEventId) return true;
+
+    const failure = await this.googleEventCancelFailure(
+      lead.closerId,
+      schedule.googleEventId,
+      schedule.googleCalendarId,
+    );
+    if (failure) {
+      console.error("[LeadUseCase][deleteLead] Evento do Google Calendar não cancelado após a exclusão:", {
+        leadId: lead.id,
+        scheduleId: schedule.id,
+        reason: failure,
+      });
+    }
+    return failure === null;
+  }
+
+  private async googleEventCancelFailure(
+    closerId: string | null,
+    eventId: string,
+    calendarId: string | null,
+  ): Promise<string | null> {
+    if (!closerId) return "closer_missing";
+
+    try {
+      const closerProfile = await profileRepository.findWithGoogleConnectionById(closerId);
+      if (!closerProfile || !isGoogleConnectionActive(closerProfile.googleConnection)) {
+        return "google_not_connected";
+      }
+      await cancelCalendarEvent({
+        organizer: closerProfile,
+        eventId,
+        calendarId: calendarId ?? "primary",
+      });
+      return null;
+    } catch {
+      return "cancel_failed";
     }
   }
 

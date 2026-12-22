@@ -28,6 +28,24 @@ export interface UpdateLeadStatusTriggerInput {
 
 export type LeadStatusTransitionMode = "validate" | "apply";
 
+/** Quem pediu a exclusão: a tela (app) ou o agente via MCP. O time e o motivo vão para a auditoria. */
+export type LeadDeleteOptions = {
+  source: "app" | "mcp";
+  teamId: string;
+  reason?: string | null;
+};
+
+/** Resultado do Output quando a exclusão está pausada pela trava de série. */
+export type LeadDeletionPausedResult = {
+  status: "paused";
+  pausedUntil: Date;
+  retryAfterSeconds: number;
+};
+
+export function isLeadDeletionPaused(result: unknown): result is LeadDeletionPausedResult {
+  return typeof result === "object" && result !== null && (result as { status?: unknown }).status === "paused";
+}
+
 export interface ILeadUseCase {
   createLead(
     supabaseId: string,
@@ -78,7 +96,7 @@ export interface ILeadUseCase {
     }
   ): Promise<Output>;
   updateLead(supabaseId: string, id: string, data: UpdateLeadRequest): Promise<Output>;
-  deleteLead(supabaseId: string, id: string): Promise<Output>;
+  deleteLead(supabaseId: string, id: string, options: LeadDeleteOptions): Promise<Output>;
   updateLeadStatus(
     supabaseId: string,
     id: string,

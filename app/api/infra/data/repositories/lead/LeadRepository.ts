@@ -13,6 +13,7 @@ import {
   type CustomFieldSortInput,
 } from "@/lib/leadCustomFields/customFieldQuery";
 import { findManyByInChunks } from "@/lib/prisma/chunked-in-query";
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 // Statuses terminais não geram eventos de lead time no calendário.
 const CALENDAR_TERMINAL_STATUSES: LeadStatus[] = [
@@ -40,7 +41,7 @@ const OPEN_UNIQUENESS_WHERE: Prisma.LeadWhereInput[] = [
 /**
  * Nomes de model do Prisma (DMMF) que têm FK declarada para `Lead` e que
  * `mergeLeadsInTransaction` MUST re-apontar do lead de origem pro lead alvo
- * antes do `tx.lead.delete(source)` — senão a FK apaga em silêncio
+ * antes de mandar o lead de origem para a lixeira — senão a FK apaga em silêncio
  * (`onDelete: Cascade`, a maioria) ou orfaniza (`onDelete: SetNull`:
  * `PublicFormSubmission`, `WhatsAppStudioConversation`) os dados
  * do lado de origem. `Lead` aparece na própria lista por causa da
@@ -89,6 +90,25 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
  * justificada aqui, não silenciosa.
  */
 export const MERGE_LEAD_RELATIONS_DELIBERATELY_EXCLUDED: readonly string[] = [];
+
+/**
+ * A mesclagem não passa pela trava de exclusão: o lead de origem vai para a lixeira na mesma
+ * transação, com evento MERGE e o alvo em metadata. O contexto volta ao padrão logo depois, para
+ * que as demais alterações do alvo não sejam marcadas como mesclagem.
+ */
+async function softDeleteMergedSource(tx: Prisma.TransactionClient, input: LeadMergeTransactionInput): Promise<void> {
+  const actor = { actorProfileId: input.mergedByProfileId, source: "app" as const };
+  await setLeadAuditContext(tx, {
+    ...actor,
+    event: "MERGE",
+    metadata: { mergedIntoLeadId: input.targetLead.id },
+  });
+  await tx.lead.update({
+    where: { id: input.sourceLead.id },
+    data: { deletedAt: new Date(), deletedByProfileId: input.mergedByProfileId },
+  });
+  await setLeadAuditContext(tx, actor);
+}
 
 function buildLeadSearchFilter(search: string): Prisma.LeadWhereInput {
   const searchDigits = search.replace(/\D/g, "");
@@ -207,6 +227,7 @@ const CRM_LEAD_LIST_SELECT = {
   createdBy: true,
   updatedBy: true,
   deletedAt: true,
+  purgeAfter: true,
   deletedByProfileId: true,
   createdAt: true,
   updatedAt: true,
@@ -585,12 +606,6 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
-  }
-
-  async delete(id: string): Promise<void> {
-    await prisma.lead.delete({
-      where: { id },
     });
   }
 
@@ -1379,6 +1394,8 @@ export class LeadRepository implements ILeadRepository {
       input;
 
     await prisma.$transaction(async (tx) => {
+      // Antes da primeira escrita: as transferências de tarefas, anexos etc. também são auditadas.
+      await setLeadAuditContext(tx, { actorProfileId: mergedByProfileId, source: "app" });
       await tx.leadActivity.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
@@ -1468,8 +1485,7 @@ export class LeadRepository implements ILeadRepository {
       // `@@unique([leadId, tagId])`: transferir a tag de origem para o alvo
       // quebraria a constraint quando o alvo já tem a mesma tag. Regra: o
       // alvo vence — só migra as tags exclusivas do lead de origem; as
-      // repetidas ficam no registro de origem e o CASCADE do
-      // `tx.lead.delete` abaixo cuida delas.
+      // repetidas ficam no registro de origem, que vai para a lixeira.
       const targetTagIds = (
         await tx.leadTagAssignment.findMany({
           where: { leadId: targetLead.id },
@@ -1560,7 +1576,9 @@ export class LeadRepository implements ILeadRepository {
         });
       }
 
-      await tx.lead.delete({ where: { id: sourceLead.id } });
+      // Antes do fillPatch: o e-mail/CNPJ do alvo pode vir da origem, e os índices únicos
+      // parciais só deixam de ver a origem depois que ela sai dos leads abertos.
+      await softDeleteMergedSource(tx, input);
 
       if (Object.keys(fillPatch).length > 0) {
         await tx.lead.update({
@@ -1628,16 +1646,6 @@ export class LeadRepository implements ILeadRepository {
         OR: input.filters,
       },
       select: { id: true, email: true, cnpj: true, leadCode: true, name: true, status: true },
-    });
-  }
-
-  async deleteWithSchedule(input: { leadId: string; scheduleId: string | null }): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-      if (input.scheduleId) {
-        await tx.leadsSchedule.delete({ where: { id: input.scheduleId } });
-      }
-
-      await tx.lead.delete({ where: { id: input.leadId } });
     });
   }
 
