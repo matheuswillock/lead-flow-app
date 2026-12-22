@@ -15,10 +15,10 @@ import {
   XCircle,
   CircleX,
 } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Badge } from "@/components/reui/badge";
+import { Separator } from "@/components/reui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
 import { useUser } from "@/app/context/UserContext";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
@@ -35,11 +35,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+} from "@/components/reui/alert-dialog";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
 import {
   Select,
   SelectContent,
@@ -47,7 +47,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 import { CircleCheckBig } from "@/components/animate-ui/icons/circle-check-big";
@@ -61,6 +61,11 @@ import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { ProfileIconUpload } from "@/components/reui/c-file-upload-2";
 import { WhatsAppVerificationPanel } from "./features/components/WhatsAppVerificationPanel";
 import { getAccountReturnPath } from "./whatsappVerification.client";
+import {
+  accountDeletionImpactItems,
+  MEMBER_ACCOUNT_DELETION_LEADS_NOTICE,
+  OWNER_ACCOUNT_DELETION_LEADS_NOTICE,
+} from "@/lib/leads/lead-deletion-copy";
 
 const ALL_GOOGLE_SCOPES = [
   {
@@ -1230,8 +1235,13 @@ export default function AccountProfilePage() {
                         <div className="space-y-1">
                           <p className="text-sm font-medium">Deletar conta permanentemente</p>
                           <p className="text-xs text-muted-foreground">
-                            Esta ação é irreversível. Todos os seus dados, incluindo operadores e
-                            managers, serão removidos.
+                            Esta ação é irreversível.{" "}
+                            {user?.isMaster
+                              ? "Seus dados e os dos operadores e managers vinculados serão removidos."
+                              : "Seus dados pessoais serão removidos."}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {user?.isMaster ? OWNER_ACCOUNT_DELETION_LEADS_NOTICE : MEMBER_ACCOUNT_DELETION_LEADS_NOTICE}
                           </p>
                         </div>
                         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -1294,12 +1304,13 @@ export default function AccountProfilePage() {
                                         . Isso irá deletar permanentemente:
                                       </p>
                                       <ul className="list-disc list-inside space-y-1 text-sm">
-                                        <li>Sua conta e todos os dados pessoais</li>
-                                        <li>Todos os leads e informações de clientes</li>
-                                        <li>Todos os operadores vinculados à sua conta</li>
-                                        <li>Todos os managers relacionados</li>
-                                        <li>Histórico de atividades e relatórios</li>
+                                        {accountDeletionImpactItems(user?.isMaster === true).map((item) => (
+                                          <li key={item}>{item}</li>
+                                        ))}
                                       </ul>
+                                      <p className="text-sm">
+                                        {user?.isMaster ? OWNER_ACCOUNT_DELETION_LEADS_NOTICE : MEMBER_ACCOUNT_DELETION_LEADS_NOTICE}
+                                      </p>
                                       <p className="text-red-600 dark:text-red-500 font-medium pt-2">
                                         ⚠️ Esta ação é irreversível!
                                       </p>

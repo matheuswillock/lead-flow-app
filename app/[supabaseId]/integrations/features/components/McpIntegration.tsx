@@ -5,10 +5,10 @@ import Link from "next/link"
 import { ArrowLeft, Bot, ExternalLink, RefreshCw, ShieldCheck, Trash2 } from "lucide-react"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import {
@@ -26,7 +26,7 @@ const STUDIO_TOOLS_SUMMARY = [
   { name: "studio_create_lead", domain: "CRM", desc: "Cria um novo lead no funil do time" },
   { name: "studio_get_lead", domain: "CRM", desc: "Consulta status e detalhes de um lead" },
   { name: "studio_update_lead", domain: "CRM", desc: "Atualiza nome, e-mail ou telefone de um lead" },
-  { name: "studio_delete_lead", domain: "CRM", desc: "Exclui um lead com confirmação explícita e registro de auditoria" },
+  { name: "studio_delete_lead", domain: "CRM", desc: "Move o lead para a lixeira por 30 dias, com confirmação explícita e registro de auditoria" },
   { name: "studio_list_leads", domain: "CRM", desc: "Lista leads do time com paginação e filtros" },
   { name: "studio_list_available_slots", domain: "Calendário", desc: "Consulta horários disponíveis dos closers" },
   { name: "studio_list_meetings", domain: "Calendário", desc: "Lista agendamentos do time por período" },

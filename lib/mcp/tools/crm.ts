@@ -8,7 +8,11 @@ import { UpdateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToUpdateL
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
 import { AuditLogRepository } from "@/app/api/infra/data/repositories/audit/AuditLogRepository"
-import { buildLeadDeletionAuditEntry, getLeadDeletionConfirmationError } from "./leadDeletionAudit"
+import {
+  buildLeadDeletionAuditEntry,
+  getLeadDeletionConfirmationError,
+  STUDIO_DELETE_LEAD_TOOL_DESCRIPTION,
+} from "./leadDeletionAudit"
 import {
   loadMcpTeamLead,
   mcpErrorResult,
@@ -289,8 +293,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
   server.registerTool(
     "studio_delete_lead",
     {
-      description:
-        "Exclui um lead do time autorizado: ele vai para a lixeira e fica disponível para restauração por 30 dias, depois é apagado de vez. O agendamento continua no lead e o evento no Google Calendar é cancelado quando possível. Exige autorização explícita do usuário: mostre nome e código do lead (studio_get_lead), peça a confirmação e só então chame com confirmLeadCode igual ao código. A exclusão é registrada na auditoria (quem, quando, lead e motivo). Operadores só excluem leads criados por eles. Se o time excedeu o limite de exclusões em sequência, a resposta informa até quando a exclusão está pausada.",
+      description: STUDIO_DELETE_LEAD_TOOL_DESCRIPTION,
       inputSchema: {
         teamId: z
           .string()
