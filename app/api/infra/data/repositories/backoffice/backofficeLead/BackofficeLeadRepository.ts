@@ -11,7 +11,9 @@ import type {
   ListBackofficeLeadsParams,
   UpdateBackofficeLeadInput,
   UpdateBackofficeLeadStatusInput,
+  DeleteBackofficeLeadOptions,
 } from "./IBackofficeLeadRepository"
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 const backofficeLeadUserSelect = {
   id: true,
@@ -160,10 +162,27 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
     })
   }
 
-  async delete(id: string): Promise<void> {
+  /**
+   * Manda o lead para a lixeira (a exclusão física é bloqueada pelo banco). Adesões ficam: a purga
+   * recusa lead com adesão, e apagá-las aqui perderia dado de contrato.
+   * `sourceExternalId` é liberado em toda exclusão: o índice único não é parcial e a extensão esconde
+   * a lixeira da busca por chave, então um lead na lixeira bloquearia o próximo envio com a mesma chave.
+   * O valor antigo fica no `before` da linha de auditoria, então nada se perde.
+   */
+  async delete(id: string, options: DeleteBackofficeLeadOptions): Promise<void> {
+    const source = options.source ?? "backoffice"
+
     await prisma.$transaction(async (tx) => {
-      await tx.backofficeAdhesion.deleteMany({ where: { leadId: id } })
-      await tx.backofficeLead.delete({ where: { id } })
+      await setLeadAuditContext(tx, { actorProfileId: options.actorProfileId, source })
+      // `deletedAt` no where desliga a injeção de lixeira da extensão: o update enxerga só leads ativos.
+      await tx.backofficeLead.updateMany({
+        where: { id, deletedAt: null },
+        data: {
+          deletedAt: new Date(),
+          deletedByProfileId: options.actorProfileId,
+          sourceExternalId: null,
+        },
+      })
     })
   }
 }

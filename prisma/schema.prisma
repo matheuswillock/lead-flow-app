@@ -3023,6 +3023,23 @@ model LeadDeletionAlertDelivery {
   @@map("corretor_studio_lead_deletion_alert_deliveries")
 }
 
+/// Arquivo de lead a apagar do Storage depois da purga do lead. Sem FK: o lead já não existe.
+/// Um caminho só entra aqui quando nenhum outro lead o usa (unique por bucket + caminho).
+model LeadFilePurge {
+  id            String   @id @default(uuid()) @db.Uuid
+  leadId        String   @db.Uuid
+  bucket        String   @db.Text
+  path          String   @db.Text
+  attempts      Int      @default(0)
+  lastError     String?  @db.Text
+  nextAttemptAt DateTime @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([bucket, path])
+  @@index([nextAttemptAt])
+  @@map("corretor_studio_lead_file_purges")
+}
+
 // -----------------------------
 // AUDIT LOG (public.corretor_studio_audit_logs)
 // -----------------------------

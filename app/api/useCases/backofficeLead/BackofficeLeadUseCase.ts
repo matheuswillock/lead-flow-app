@@ -433,7 +433,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
         })
 
         if (!scheduleOutput.isValid) {
-          await this.repo.delete(leadId).catch((deleteError) =>
+          await this.repo.delete(leadId, { actorProfileId: createdByProfileId }).catch((deleteError) =>
             console.error("[BackofficeLeadUseCase][createLead][rollback]", deleteError)
           )
           return scheduleOutput
@@ -826,14 +826,14 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
     }
   }
 
-  async deleteLead(id: string): Promise<Output> {
+  async deleteLead(id: string, actorProfileId: string): Promise<Output> {
     try {
       const existing = await this.repo.findById(id)
       if (!existing) {
         return new Output(false, [], ["Lead não encontrado"], null)
       }
 
-      await this.repo.delete(id)
+      await this.repo.delete(id, { actorProfileId })
       return new Output(true, ["Lead removido com sucesso"], [], null)
     } catch (error) {
       console.error("[BackofficeLeadUseCase][deleteLead]", error)

@@ -63,5 +63,5 @@ export interface IBackofficeLeadUseCase {
     status: BackofficeLeadStatus,
     data?: UpdateBackofficeLeadStatusDTO
   ): Promise<Output>
-  deleteLead(id: string): Promise<Output>
+  deleteLead(id: string, actorProfileId: string): Promise<Output>
 }

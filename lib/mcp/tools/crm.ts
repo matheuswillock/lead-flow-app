@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { LeadStatus } from "@prisma/client"
 import { z } from "zod"
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
+import { handleLeadDeletionOutcome } from "@/app/api/services/leads/leadDeletionAlerts"
 import { CreateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToCreateLead"
 import { UpdateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToUpdateLead"
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
@@ -353,6 +354,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         teamId: teamAccess.teamId,
         reason,
       })
+      handleLeadDeletionOutcome({ teamId: teamAccess.teamId, result: output.result })
       if (!output.isValid) {
         const failure = output.errorMessages.join(" ") || "Não foi possível excluir o lead."
         await auditLogRepository

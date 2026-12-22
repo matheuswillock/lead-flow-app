@@ -266,7 +266,7 @@ export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFor
         })
 
         if (!scheduleApply.isValid) {
-          await this.leadRepository.delete(lead.id).catch((deleteError) =>
+          await this.leadRepository.delete(lead.id, { actorProfileId: null, source: "public_form" }).catch((deleteError) =>
             console.error("[BackofficePublicLeadFormUseCase][rollback]", deleteError)
           )
           return scheduleApply

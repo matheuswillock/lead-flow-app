@@ -21,6 +21,7 @@ import {
 import { recordDeletion } from "./leadDeletionSeries"
 import {
   callPurgeFunction,
+  enqueueLeadFilePurges,
   markPurgedInRetainedSnapshots,
   readStoragePaths,
   sweepExpiredRetention,
@@ -56,6 +57,7 @@ export async function purgeLeadNow(input: PurgeNowInput): Promise<PurgeNowResult
     const purged = await callPurgeFunction(tx, LEAD_TABLE, lead.id, input.actorProfileId, "manual")
     if (!purged) return { status: "not_found" }
 
+    await enqueueLeadFilePurges(tx, { leadId: lead.id, paths: storagePaths, now })
     await markPurgedInRetainedSnapshots(tx, input.teamId, lead.id)
 
     const item = toStoredDeletion({
@@ -87,12 +89,12 @@ type ExpiredCandidate = { id: string; table: LeadDeletionTable }
 export async function purgeExpiredLeads(input: PurgeExpiredInput): Promise<PurgeExpiredResult> {
   await prisma.$transaction((tx) => sweepExpiredRetention(tx, input.now), LEAD_DELETION_TX_OPTIONS)
 
-  const candidates = await findExpiredCandidates(input.now, input.limit)
+  const candidates = await findExpiredCandidates(input.now, input.limit, input.excludeIds ?? [])
   const result: PurgeExpiredResult = { purged: [], failed: [] }
 
   for (const candidate of candidates) {
     try {
-      const storagePaths = await purgeExpiredOne(candidate)
+      const storagePaths = await purgeExpiredOne(candidate, input.now)
       if (storagePaths === null) {
         result.failed.push({ ...candidate, error: "PURGA_RECUSADA" })
         continue
@@ -108,37 +110,43 @@ export async function purgeExpiredLeads(input: PurgeExpiredInput): Promise<Purge
 }
 
 /** Devolve os caminhos de storage quando purgou; null quando o banco recusou a purga. */
-async function purgeExpiredOne(candidate: ExpiredCandidate): Promise<string[] | null> {
+async function purgeExpiredOne(candidate: ExpiredCandidate, now: Date): Promise<string[] | null> {
   return prisma.$transaction(async (tx): Promise<string[] | null> => {
     await setLeadAuditContext(tx, { actorProfileId: null, source: "cron" })
     const storagePaths = candidate.table === LEAD_TABLE ? await readStoragePaths(tx, candidate.id) : []
 
     const purged = await callPurgeFunction(tx, candidate.table, candidate.id, null, "expired")
-    return purged ? storagePaths : null
+    if (!purged) return null
+    if (candidate.table === LEAD_TABLE) await enqueueLeadFilePurges(tx, { leadId: candidate.id, paths: storagePaths, now })
+    return storagePaths
   }, LEAD_DELETION_TX_OPTIONS)
 }
 
-async function findExpiredCandidates(now: Date, limit: number): Promise<ExpiredCandidate[]> {
+async function findExpiredCandidates(now: Date, limit: number, excludeIds: string[]): Promise<ExpiredCandidate[]> {
   const candidates: ExpiredCandidate[] = []
   for (const table of EXPIRED_BATCH_ORDER) {
     const remaining = limit - candidates.length
     if (remaining <= 0) break
-    const rows = await selectExpiredIds(table, now, remaining)
+    const rows = await selectExpiredIds(table, now, remaining, excludeIds)
     candidates.push(...rows.map((id) => ({ id, table })))
   }
   return candidates
 }
 
-async function selectExpiredIds(table: LeadDeletionTable, now: Date, limit: number): Promise<string[]> {
+async function selectExpiredIds(table: LeadDeletionTable, now: Date, limit: number, excludeIds: string[]): Promise<string[]> {
   const rows = table === LEAD_TABLE
     ? await prisma.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM corretor_studio_leads
          WHERE "deletedAt" IS NOT NULL AND "purgeAfter" <= ${now}
+           AND NOT (id = ANY(${excludeIds}::uuid[]))
          ORDER BY "purgeAfter", id
          LIMIT ${limit}`
+    // Lead com adesão nunca é purgável (a função do banco recusa): fica de fora da seleção.
     : await prisma.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM backoffice_leads
          WHERE "deletedAt" IS NOT NULL AND "purgeAfter" <= ${now}
+           AND NOT (id = ANY(${excludeIds}::uuid[]))
+           AND NOT EXISTS (SELECT 1 FROM backoffice_adhesions ad WHERE ad."leadId" = backoffice_leads.id)
          ORDER BY "purgeAfter", id
          LIMIT ${limit}`
   return rows.map((row) => row.id)

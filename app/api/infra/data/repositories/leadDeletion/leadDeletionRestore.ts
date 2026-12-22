@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
+import { LeadRestoreTeamDeletedError } from "@/lib/leads/lead-restore-errors"
 import type { RestoreInput, RestoreResult } from "./ILeadDeletionRepository"
 import { LEAD_DELETION_TX_OPTIONS, type Tx } from "./leadDeletionGuardStore"
 import {
@@ -17,6 +18,7 @@ import { isUniqueViolation, uniqueViolationField } from "./leadDeletionErrors"
 /**
  * Tira o lead da lixeira. Lead mesclado não volta (a mesclagem é definitiva). Conflito de e-mail ou
  * CNPJ com lead aberto do mesmo time devolve `conflict`, usando as mesmas regras do índice único parcial.
+ * Time excluído lança `LeadRestoreTeamDeletedError`, porque o resultado não tem esse caso.
  */
 export async function restoreDeletedLead(input: RestoreInput): Promise<RestoreResult> {
   try {
@@ -44,6 +46,7 @@ async function restoreInTransaction(tx: Tx, input: RestoreInput): Promise<Restor
   const lead = await lockLead(tx, input.leadId, input.teamId, true)
   if (!lead) return { status: "not_found" }
   if ((await latestExclusionEvent(tx, lead.id)) === "MERGE") return { status: "merged" }
+  if (await isTeamDeleted(tx, input.teamId)) throw new LeadRestoreTeamDeletedError()
 
   const conflict = await findRestoreConflict(tx, lead)
   if (conflict) return conflict
@@ -51,6 +54,14 @@ async function restoreInTransaction(tx: Tx, input: RestoreInput): Promise<Restor
   await setLeadAuditContext(tx, audit)
   await unmarkLeadDeleted(tx, lead.id, input.teamId, now)
   return { status: "restored" }
+}
+
+async function isTeamDeleted(tx: Tx, teamId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ deleted: boolean }[]>`
+    SELECT ("deletedAt" IS NOT NULL) AS deleted
+      FROM corretor_studio_teams
+     WHERE id = ${teamId}::uuid`
+  return rows[0]?.deleted === true
 }
 
 async function findRestoreConflict(tx: Tx, lead: LeadRecord): Promise<RestoreResult | null> {

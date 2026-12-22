@@ -1,6 +1,31 @@
 import { LEAD_DELETION_SERIES_RESET_MS, LEAD_DELETION_WINDOW_MS } from "@/lib/leads/lead-deletion-policy"
+import { STORAGE_BUCKETS } from "@/lib/supabase/storage"
 import type { LeadDeletionTable } from "./ILeadDeletionRepository"
 import type { Tx } from "./leadDeletionGuardStore"
+
+/**
+ * Enfileira, na mesma transação da purga, os arquivos do lead que nenhum outro lead usa: mesclagem e
+ * cópia podem apontar para o mesmo caminho, e apagá-lo tiraria o arquivo do lead que ficou.
+ * Chamar só depois de a purga ser confirmada, com os caminhos lidos antes dela.
+ */
+export async function enqueueLeadFilePurges(
+  tx: Tx,
+  input: { leadId: string; paths: string[]; now: Date },
+): Promise<void> {
+  if (input.paths.length === 0) return
+  await tx.$executeRaw`
+    INSERT INTO corretor_studio_lead_file_purges (id, "leadId", bucket, path, attempts, "nextAttemptAt", "createdAt")
+    SELECT gen_random_uuid(), ${input.leadId}::uuid, ${STORAGE_BUCKETS.LEAD_ATTACHMENTS}, candidate.path,
+           0, ${input.now}, ${input.now}
+      FROM (SELECT DISTINCT unnest(${input.paths}::text[]) AS path) AS candidate
+     WHERE NOT EXISTS (
+             SELECT 1 FROM corretor_studio_lead_attachments a
+              WHERE a."storagePath" = candidate.path AND a."leadId" <> ${input.leadId}::uuid)
+       AND NOT EXISTS (
+             SELECT 1 FROM corretor_studio_lead_finalized f
+              WHERE f."contractStoragePath" = candidate.path AND f."leadId" <> ${input.leadId}::uuid)
+    ON CONFLICT (bucket, path) DO NOTHING`
+}
 
 /**
  * Caminhos de storage do lead (anexos e contrato finalizado). Lidos ANTES da purga, porque
@@ -75,10 +100,14 @@ export async function sweepExpiredRetention(tx: Tx, now: Date): Promise<void> {
         WHERE (e->>'at')::timestamptz <= ${windowCutoff}
      )`
 
+  // Snapshot sai quando o ciclo terminou e nenhuma entrega do alerta ainda está em andamento.
+  // Rajada com alerta sem destinatário (sem entregas) também sai: não guarda dados pessoais para sempre.
   await tx.$executeRaw`
-    UPDATE corretor_studio_lead_deletion_bursts
+    UPDATE corretor_studio_lead_deletion_bursts b
        SET snapshot = NULL
-     WHERE snapshot IS NOT NULL
-       AND "alertTriggered" = false
-       AND "pausedUntil" <= ${cycleCutoff}`
+     WHERE b.snapshot IS NOT NULL
+       AND b."pausedUntil" <= ${cycleCutoff}
+       AND NOT EXISTS (
+         SELECT 1 FROM corretor_studio_lead_deletion_alert_deliveries d
+          WHERE d."burstId" = b.id AND d.status IN ('pending', 'sending'))`
 }

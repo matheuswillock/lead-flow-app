@@ -18,6 +18,7 @@ import {
 import { isManagerLikeRole } from "@/lib/roles";
 import { canMarkMeetingHeld } from "@/lib/lead-meeting";
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
+import { handleLeadDeletionOutcome } from "@/app/api/services/leads/leadDeletionAlerts";
 
 const LEAD_FUNCTION_DENIED_MESSAGE =
   "Acesso negado: funcao SDR ou Closer necessaria para visualizar leads.";
@@ -235,6 +236,7 @@ export async function DELETE(
     }
 
     const output = await leadUseCase.deleteLead(access.supabaseId, id, { source: "app", teamId });
+    handleLeadDeletionOutcome({ teamId, result: output.result });
     if (output.isValid) {
       invalidateLeadFullCache({ leadId: id, teamId });
     }

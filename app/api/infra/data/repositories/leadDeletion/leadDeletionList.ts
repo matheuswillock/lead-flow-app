@@ -1,94 +1,198 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
-import type { DeletedLeadListQuery, DeletedLeadListResult, DeletedLeadRow } from "./ILeadDeletionRepository"
+import type {
+  DeletedLeadFilterOption,
+  DeletedLeadFilterOptions,
+  DeletedLeadKind,
+  DeletedLeadListQuery,
+  DeletedLeadListResult,
+  DeletedLeadListScope,
+  DeletedLeadRow,
+} from "./ILeadDeletionRepository"
 
-const DAY_MS = 86_400_000
-
-/** Colunas ordenáveis. Qualquer outro valor cai no padrão: nunca vai texto do cliente para o SQL. */
-const SORT_COLUMNS: Record<DeletedLeadListQuery["sort"], string> = {
-  deletedAt: 'l."deletedAt"',
-  purgeAfter: 'l."purgeAfter"',
+/** Colunas ordenáveis. Só estes dois nomes entram no SQL; o cliente nunca escolhe a coluna em texto. */
+const SORT_COLUMNS: Record<DeletedLeadListQuery["sort"], Prisma.Sql> = {
+  deletedAt: Prisma.raw('d."deletedAt"'),
+  purgeAfter: Prisma.raw('d."purgeAfter"'),
 }
 
+const OPTIONS_LIMIT = 500
+
 /**
- * Lista da lixeira. Paginação, ordenação e filtros no banco. Nomes de SDR, closer e autor vêm
- * no mesmo SELECT (sem N+1). A origem é a da linha de auditoria da exclusão.
- * Todo valor do cliente entra como parâmetro; só nomes de coluna e direção vêm de lista fixa.
+ * Lixeira de leads: estúdio, backoffice ou ambos, num único SELECT. Filtros, ordenação e paginação
+ * acontecem no banco sobre a união das duas tabelas. Nomes de SDR, closer, autor, time e a origem
+ * da exclusão vêm do mesmo SELECT (sem N+1). Todo valor do cliente entra como parâmetro.
  */
 export async function listDeletedLeads(query: DeletedLeadListQuery): Promise<DeletedLeadListResult> {
-  const from = buildFrom()
+  const union = buildDeletedRowsUnion(query.scope)
   const where = buildWhere(query)
-  const sortColumn = SORT_COLUMNS[query.sort] ?? SORT_COLUMNS.deletedAt
   const direction = query.dir === "asc" ? Prisma.raw("ASC") : Prisma.raw("DESC")
   const offset = (query.page - 1) * query.pageSize
 
-  const [rows, totals] = await Promise.all([
+  const [items, totals, deletedBy, sdr, closer] = await Promise.all([
     prisma.$queryRaw<DeletedLeadRow[]>`
-      SELECT l.id::text AS id, l."teamId"::text AS "teamId", l."leadCode" AS "leadCode", l.name, l.phone, l.email,
-             l.status::text AS status, l."deletedAt" AS "deletedAt", l."purgeAfter" AS "purgeAfter",
-             l."deletedByProfileId"::text AS "deletedByProfileId",
-             COALESCE(deleter."fullName", deleter.email) AS "deletedByName",
-             COALESCE(sdr."fullName", sdr.email) AS "sdrName",
-             COALESCE(closer."fullName", closer.email) AS "closerName",
-             origin.source AS source
-        ${from}
+      SELECT d.*
+        FROM (${union}) AS d
         ${where}
-       ORDER BY ${Prisma.raw(sortColumn)} ${direction} NULLS LAST, l.id ${direction}
+       ORDER BY ${SORT_COLUMNS[query.sort]} ${direction} NULLS LAST, d.id ${direction}
        LIMIT ${query.pageSize} OFFSET ${offset}`,
-    prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${from} ${where}`,
+    prisma.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM (${union}) AS d ${where}`,
+    listFilterOptions(union, "deletedByProfileId", "deletedByName"),
+    listFilterOptions(union, "sdrProfileId", "sdrName"),
+    listFilterOptions(union, "closerProfileId", "closerName"),
   ])
 
-  return { items: rows, total: totals[0]?.total ?? 0 }
+  const options: DeletedLeadFilterOptions = { deletedBy, sdr, closer }
+  return { items, total: totals[0]?.total ?? 0, options }
 }
 
-/** Origem da exclusão: última linha SOFT_DELETE ou MERGE do lead. */
-function buildFrom(): Prisma.Sql {
+/** Perfis que aparecem no escopo, com nome. Uma consulta por filtro, todas pequenas (DISTINCT). */
+async function listFilterOptions(
+  union: Prisma.Sql,
+  idColumn: string,
+  nameColumn: string,
+): Promise<DeletedLeadFilterOption[]> {
+  const id = Prisma.raw(`d."${idColumn}"`)
+  const name = Prisma.raw(`d."${nameColumn}"`)
+  const rows = await prisma.$queryRaw<DeletedLeadFilterOption[]>`
+    SELECT ${id} AS id, COALESCE(MIN(${name}), 'Usuário') AS name
+      FROM (${union}) AS d
+     WHERE ${id} IS NOT NULL
+     GROUP BY ${id}
+     ORDER BY COALESCE(MIN(${name}), 'Usuário') ASC, ${id} ASC
+     LIMIT ${OPTIONS_LIMIT}`
+  return rows
+}
+
+/** Uma `SELECT` por tabela de origem, com as mesmas colunas, unidas por UNION ALL. */
+function buildDeletedRowsUnion(scope: DeletedLeadListScope): Prisma.Sql {
+  const branches = branchesOf(scope).map(branchSql)
+  return Prisma.join(branches, " UNION ALL ")
+}
+
+function branchesOf(scope: DeletedLeadListScope): Array<{ kind: DeletedLeadKind; teamId: string | null }> {
+  if (scope.kind === "team") return [{ kind: "studio", teamId: scope.teamId }]
+  return scope.leadKinds.map((kind) => ({ kind, teamId: null }))
+}
+
+function branchSql(branch: { kind: DeletedLeadKind; teamId: string | null }): Prisma.Sql {
+  return branch.kind === "studio" ? studioBranch(branch.teamId) : backofficeBranch()
+}
+
+/**
+ * Último evento de exclusão do lead (SOFT_DELETE ou MERGE): origem, se foi mesclagem e o alvo.
+ * Lateral por linha: uma leitura de auditoria por lead, sem consulta por item.
+ * `leadIdColumn` é uma coluna fixa do código (`l.id` ou `b.id`), nunca um valor do cliente.
+ */
+function latestExclusionLateral(leadIdColumn: "l.id" | "b.id"): Prisma.Sql {
   return Prisma.sql`
-    FROM corretor_studio_leads l
-    LEFT JOIN corretor_studio_profiles deleter ON deleter.id = l."deletedByProfileId"
-    LEFT JOIN corretor_studio_profiles sdr ON sdr.id = l."assignedTo"
-    LEFT JOIN corretor_studio_profiles closer ON closer.id = l."closerId"
     LEFT JOIN LATERAL (
-      SELECT a.metadata->>'source' AS source
+      SELECT a.metadata->>'source' AS source,
+             a.metadata->>'event' AS event,
+             a.metadata->>'mergedIntoLeadId' AS "mergedIntoLeadId"
         FROM corretor_studio_audit_logs a
        WHERE a."entityType"::text = 'LEAD'
-         AND a."entityId" = l.id
+         AND a."entityId" = ${Prisma.raw(leadIdColumn)}
          AND a.metadata->>'event' IN ('SOFT_DELETE', 'MERGE')
        ORDER BY a."createdAt" DESC, a.id DESC
        LIMIT 1
     ) origin ON true`
 }
 
-function buildWhere(query: DeletedLeadListQuery): Prisma.Sql {
-  const conditions: Prisma.Sql[] = [Prisma.sql`l."deletedAt" IS NOT NULL`]
-  const now = query.now ?? new Date()
+function studioBranch(teamId: string | null): Prisma.Sql {
+  const teamFilter = teamId ? Prisma.sql`AND l."teamId" = ${teamId}::uuid` : Prisma.empty
+  return Prisma.sql`
+    SELECT 'studio'::text AS kind,
+           l.id::text AS id,
+           l."teamId"::text AS "teamId",
+           t.name AS "teamName",
+           (t."deletedAt" IS NOT NULL) AS "teamDeleted",
+           l."leadCode" AS "leadCode",
+           l.name AS name,
+           l.phone AS phone,
+           l.email AS email,
+           l.status::text AS status,
+           l."deletedAt" AS "deletedAt",
+           l."purgeAfter" AS "purgeAfter",
+           l."deletedByProfileId"::text AS "deletedByProfileId",
+           COALESCE(deleter."fullName", deleter.email) AS "deletedByName",
+           l."assignedTo"::text AS "sdrProfileId",
+           COALESCE(sdr."fullName", sdr.email) AS "sdrName",
+           l."closerId"::text AS "closerProfileId",
+           COALESCE(closer."fullName", closer.email) AS "closerName",
+           origin.source AS source,
+           COALESCE(origin.event = 'MERGE', false) AS merged,
+           origin."mergedIntoLeadId" AS "mergedIntoLeadId",
+           target."leadCode" AS "mergedIntoLeadCode"
+      FROM corretor_studio_leads l
+      JOIN corretor_studio_teams t ON t.id = l."teamId"
+      LEFT JOIN corretor_studio_profiles deleter ON deleter.id = l."deletedByProfileId"
+      LEFT JOIN corretor_studio_profiles sdr ON sdr.id = l."assignedTo"
+      LEFT JOIN corretor_studio_profiles closer ON closer.id = l."closerId"
+      ${latestExclusionLateral("l.id")}
+      LEFT JOIN corretor_studio_leads target
+        ON target.id::text = origin."mergedIntoLeadId" AND target."teamId" = l."teamId"
+     WHERE l."deletedAt" IS NOT NULL
+       ${teamFilter}`
+}
 
-  if (query.teamId) conditions.push(Prisma.sql`l."teamId" = ${query.teamId}::uuid`)
-  if (query.masterProfileId) {
-    conditions.push(Prisma.sql`EXISTS (
-      SELECT 1 FROM corretor_studio_teams t
-       WHERE t.id = l."teamId" AND t."masterId" = ${query.masterProfileId}::uuid
-    )`)
-  }
+function backofficeBranch(): Prisma.Sql {
+  return Prisma.sql`
+    SELECT 'backoffice'::text AS kind,
+           b.id::text AS id,
+           NULL::text AS "teamId",
+           NULL::text AS "teamName",
+           false AS "teamDeleted",
+           NULL::text AS "leadCode",
+           b.name AS name,
+           b.phone AS phone,
+           b.email AS email,
+           b.status::text AS status,
+           b."deletedAt" AS "deletedAt",
+           b."purgeAfter" AS "purgeAfter",
+           b."deletedByProfileId"::text AS "deletedByProfileId",
+           COALESCE(deleter."fullName", deleter.email) AS "deletedByName",
+           sdrProfile.id::text AS "sdrProfileId",
+           COALESCE(sdrProfile."fullName", sdrProfile.email) AS "sdrName",
+           closerProfile.id::text AS "closerProfileId",
+           COALESCE(closerProfile."fullName", closerProfile.email) AS "closerName",
+           origin.source AS source,
+           false AS merged,
+           NULL::text AS "mergedIntoLeadId",
+           NULL::text AS "mergedIntoLeadCode"
+      FROM backoffice_leads b
+      LEFT JOIN corretor_studio_profiles deleter ON deleter.id = b."deletedByProfileId"
+      LEFT JOIN backoffice_users sdrUser ON sdrUser.id = b."sdrBackofficeUserId"
+      LEFT JOIN corretor_studio_profiles sdrProfile ON sdrProfile.id = sdrUser."profileId"
+      LEFT JOIN backoffice_users closerUser ON closerUser.id = b."closerBackofficeUserId"
+      LEFT JOIN corretor_studio_profiles closerProfile ON closerProfile.id = closerUser."profileId"
+      ${latestExclusionLateral("b.id")}
+     WHERE b."deletedAt" IS NOT NULL`
+}
+
+/** Filtros sobre a união: mesmos nomes de coluna nas duas tabelas. */
+function buildWhere(query: DeletedLeadListQuery): Prisma.Sql {
+  const conditions: Prisma.Sql[] = []
+
   const term = query.q?.trim()
   if (term) {
     const pattern = `%${escapeLikePattern(term)}%`
     conditions.push(Prisma.sql`(
-      l.name ILIKE ${pattern} OR l."leadCode" ILIKE ${pattern}
-      OR l.email ILIKE ${pattern} OR l.phone ILIKE ${pattern}
+      d.name ILIKE ${pattern} OR d."leadCode" ILIKE ${pattern}
+      OR d.email ILIKE ${pattern} OR d.phone ILIKE ${pattern}
     )`)
   }
-  if (query.from) conditions.push(Prisma.sql`l."deletedAt" >= ${query.from}`)
-  if (query.to) conditions.push(Prisma.sql`l."deletedAt" <= ${query.to}`)
-  if (query.deletedBy) conditions.push(Prisma.sql`l."deletedByProfileId" = ${query.deletedBy}::uuid`)
-  if (query.sdr) conditions.push(Prisma.sql`l."assignedTo" = ${query.sdr}::uuid`)
-  if (query.closer) conditions.push(Prisma.sql`l."closerId" = ${query.closer}::uuid`)
-  if (query.status) conditions.push(Prisma.sql`l.status::text = ${query.status}`)
-  if (query.source) conditions.push(Prisma.sql`origin.source = ${query.source}`)
-  if (query.expiresInDays !== null && query.expiresInDays !== undefined) {
-    conditions.push(Prisma.sql`l."purgeAfter" <= ${new Date(now.getTime() + query.expiresInDays * DAY_MS)}`)
-  }
+  if (query.from) conditions.push(Prisma.sql`d."deletedAt" >= ${query.from}`)
+  if (query.toExclusive) conditions.push(Prisma.sql`d."deletedAt" < ${query.toExclusive}`)
+  if (query.deletedBy) conditions.push(Prisma.sql`d."deletedByProfileId" = ${query.deletedBy}`)
+  if (query.sdr) conditions.push(Prisma.sql`d."sdrProfileId" = ${query.sdr}`)
+  if (query.closer) conditions.push(Prisma.sql`d."closerProfileId" = ${query.closer}`)
+  if (query.status) conditions.push(Prisma.sql`d.status = ${query.status}`)
+  if (query.source) conditions.push(Prisma.sql`d.source = ${query.source}`)
+  if (query.purgeBefore) conditions.push(Prisma.sql`d."purgeAfter" < ${query.purgeBefore}`)
 
+  if (conditions.length === 0) return Prisma.empty
   return Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
 }
 

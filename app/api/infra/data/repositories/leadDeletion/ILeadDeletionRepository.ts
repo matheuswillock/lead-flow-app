@@ -55,7 +55,8 @@ export type PurgeNowResult =
   | { status: "not_found" }
   | { status: "code_mismatch" }
 
-export type PurgeExpiredInput = { now: Date; limit: number }
+/** `excludeIds`: leads já tentados nesta execução (falhas), para a fila não travar no mesmo lead. */
+export type PurgeExpiredInput = { now: Date; limit: number; excludeIds?: string[] }
 
 export type PurgeExpiredResult = {
   purged: { id: string; table: LeadDeletionTable; storagePaths: string[] }[]
@@ -65,18 +66,27 @@ export type PurgeExpiredResult = {
 
 export type DeletedLeadSort = "deletedAt" | "purgeAfter"
 
+export type DeletedLeadPageSize = 10 | 25 | 50 | 100
+
+/** Tabela de origem de um lead na lixeira: estúdio (corretor_studio_leads) ou backoffice (backoffice_leads). */
+export type DeletedLeadKind = "studio" | "backoffice"
+
+/** App: um time. Backoffice: todos os times e/ou os leads do próprio backoffice. */
+export type DeletedLeadListScope =
+  | { kind: "team"; teamId: string }
+  | { kind: "backoffice"; leadKinds: DeletedLeadKind[] }
+
 export type DeletedLeadListQuery = {
-  /** Nulo = visão do backoffice, sem recorte por time. */
-  teamId: string | null
-  /** Só leads de times cujo master é este perfil. */
-  masterProfileId?: string | null
+  scope: DeletedLeadListScope
   page: number
-  pageSize: 10 | 25 | 50 | 100
+  pageSize: DeletedLeadPageSize
   sort: DeletedLeadSort
   dir: "asc" | "desc"
   q?: string | null
+  /** Início do primeiro dia do filtro (inclusive). */
   from?: Date | null
-  to?: Date | null
+  /** Início do dia seguinte ao último dia do filtro: o último dia entra inteiro. */
+  toExclusive?: Date | null
   deletedBy?: string | null
   /** Perfil SDR (responsável atual do lead). */
   sdr?: string | null
@@ -84,15 +94,23 @@ export type DeletedLeadListQuery = {
   status?: string | null
   /** Origem da exclusão, lida da linha de auditoria (app, mcp, backoffice...). */
   source?: LeadAuditSource | null
-  /** Só leads cuja purga cai em até N dias. */
-  expiresInDays?: number | null
+  /** Só leads cuja purga cai antes deste instante. */
+  purgeBefore?: Date | null
   now?: Date
 }
 
+/**
+ * Uma linha da lixeira, no mesmo formato para estúdio e backoffice. `teamId`, `teamName` e
+ * `teamDeleted` são nulos/falsos no backoffice; `leadCode` é nulo no backoffice (não tem código).
+ * `merged` vem do último evento de exclusão (MERGE); `mergedIntoLeadCode` só existe no mesmo time.
+ */
 export type DeletedLeadRow = {
+  kind: DeletedLeadKind
   id: string
   teamId: string | null
-  leadCode: string
+  teamName: string | null
+  teamDeleted: boolean
+  leadCode: string | null
   name: string
   phone: string | null
   email: string | null
@@ -101,12 +119,30 @@ export type DeletedLeadRow = {
   purgeAfter: Date | null
   deletedByProfileId: string | null
   deletedByName: string | null
+  sdrProfileId: string | null
   sdrName: string | null
+  closerProfileId: string | null
   closerName: string | null
   source: string | null
+  merged: boolean
+  mergedIntoLeadId: string | null
+  mergedIntoLeadCode: string | null
 }
 
-export type DeletedLeadListResult = { items: DeletedLeadRow[]; total: number }
+export type DeletedLeadFilterOption = { id: string; name: string }
+
+/** Opções dos filtros, calculadas sobre o escopo inteiro (sem os filtros da busca). */
+export type DeletedLeadFilterOptions = {
+  deletedBy: DeletedLeadFilterOption[]
+  sdr: DeletedLeadFilterOption[]
+  closer: DeletedLeadFilterOption[]
+}
+
+export type DeletedLeadListResult = {
+  items: DeletedLeadRow[]
+  total: number
+  options: DeletedLeadFilterOptions
+}
 
 export type LeadAuditTrailItem = {
   id: string

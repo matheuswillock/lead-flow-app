@@ -2766,6 +2766,18 @@ failed failed
     }
   
 
+  "corretor_studio_lead_file_purges" {
+    String id "🗝️"
+    String leadId 
+    String bucket 
+    String path 
+    Int attempts 
+    String lastError "❓"
+    DateTime nextAttemptAt 
+    DateTime createdAt 
+    }
+  
+
   "google_connection_events" {
     String id "🗝️"
     DateTime createdAt 

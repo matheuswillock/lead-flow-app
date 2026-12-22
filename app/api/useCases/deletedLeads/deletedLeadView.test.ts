@@ -1,0 +1,85 @@
+import { describe, expect, it } from "bun:test";
+import type { DeletedLeadRow } from "@/app/api/infra/data/repositories/leadDeletion/ILeadDeletionRepository";
+import { sanitizeAuditValues, toDeletedLeadView } from "./deletedLeadView";
+
+const NOW = new Date("2026-12-22T15:00:00.000Z");
+
+function row(overrides: Partial<DeletedLeadRow> = {}): DeletedLeadRow {
+  return {
+    kind: "studio",
+    id: "lead-1",
+    teamId: "team-1",
+    teamName: "Time A",
+    teamDeleted: false,
+    leadCode: "LD-1",
+    name: "Maria",
+    phone: null,
+    email: "maria@example.test",
+    status: "new_opportunity",
+    deletedAt: new Date("2026-12-20T12:00:00.000Z"),
+    purgeAfter: new Date("2027-01-19T12:00:00.000Z"),
+    deletedByProfileId: "profile-1",
+    deletedByName: "Ana",
+    sdrProfileId: null,
+    sdrName: null,
+    closerProfileId: null,
+    closerName: null,
+    source: "app",
+    merged: false,
+    mergedIntoLeadId: null,
+    mergedIntoLeadCode: null,
+    ...overrides,
+  };
+}
+
+describe("toDeletedLeadView", () => {
+  it("mostra a linha com datas ISO e dias até a purga", () => {
+    const view = toDeletedLeadView(row(), NOW);
+    expect(view.deletedAt).toBe("2026-12-20T12:00:00.000Z");
+    expect(view.purgeAfter).toBe("2027-01-19T12:00:00.000Z");
+    expect(view.daysUntilPurge).toBe(28);
+    expect(view.canRestore).toBe(true);
+  });
+
+  it("lead mesclado não pode ser restaurado", () => {
+    const view = toDeletedLeadView(
+      row({ merged: true, mergedIntoLeadId: "lead-2", mergedIntoLeadCode: "LD-2" }),
+      NOW,
+    );
+    expect(view.canRestore).toBe(false);
+    expect(view.mergedIntoLeadId).toBe("lead-2");
+    expect(view.mergedIntoLeadCode).toBe("LD-2");
+  });
+
+  it("lead de time excluído não pode ser restaurado antes do time", () => {
+    expect(toDeletedLeadView(row({ teamDeleted: true }), NOW).canRestore).toBe(false);
+  });
+
+  it("não expõe os ids de autor, SDR e closer", () => {
+    const view = toDeletedLeadView(row(), NOW) as unknown as Record<string, unknown>;
+    expect(view).not.toHaveProperty("deletedByProfileId");
+    expect(view).not.toHaveProperty("sdrProfileId");
+    expect(view).not.toHaveProperty("closerProfileId");
+  });
+});
+
+describe("sanitizeAuditValues", () => {
+  it("remove ids internos (pela chave ou pelo valor UUID) e segredos, e mantém só valores escalares", () => {
+    const safe = sanitizeAuditValues({
+      name: "Maria",
+      teamId: "team-1",
+      assignedTo: "33333333-3333-4333-8333-333333333333",
+      inviteToken: "abc",
+      payload: { raw: true },
+      notes: null,
+      score: 3,
+    });
+    expect(safe).toEqual({ name: "Maria", notes: null, score: 3 });
+  });
+
+  it("não aceita o que não é objeto", () => {
+    expect(sanitizeAuditValues(null)).toBeNull();
+    expect(sanitizeAuditValues(["x"])).toBeNull();
+    expect(sanitizeAuditValues("texto")).toBeNull();
+  });
+});

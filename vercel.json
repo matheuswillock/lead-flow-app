@@ -262,6 +262,14 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/v1/leads/cron/lead-deletion-alerts",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/v1/leads/cron/purge-deleted-leads",
+      "schedule": "0 6 * * *"
+    },
+    {
       "path": "/api/v1/teams/cron/team-deletion-exports",
       "schedule": "*/10 * * * *"
     },
