@@ -58,6 +58,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
       leadId: params.leadId,
       canceledByProfileId: params.canceledByProfileId,
       reason: typeof params.reason === "string" ? params.reason : null,
+      audit: { actorProfileId: params.canceledByProfileId, source: "backoffice" },
     })
 
     if (!cancelOutput.isValid) return cancelOutput
@@ -94,8 +95,15 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
     target: "all" | "single" | "new"
     email?: string
     emails?: string[]
+    actorProfileId: string
   }): Promise<Output> {
-    return this.scheduleService.resendInvite(params)
+    return this.scheduleService.resendInvite({
+      leadId: params.leadId,
+      target: params.target,
+      email: params.email,
+      emails: params.emails,
+      audit: { actorProfileId: params.actorProfileId, source: "backoffice" },
+    })
   }
 }
 

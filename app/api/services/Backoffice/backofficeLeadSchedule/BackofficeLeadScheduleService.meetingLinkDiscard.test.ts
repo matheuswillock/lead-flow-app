@@ -106,6 +106,7 @@ describe("BackofficeLeadScheduleService.upsertSchedule — descarte do link fora
       meetingTitle: "Ligação",
       meetingType: "call",
       meetingLink: "http://smuggled-insecure-link.example.com",
+      audit: { actorProfileId: "op-1", source: "backoffice" },
     })
 
     expect(output.isValid).toBe(true)
@@ -125,6 +126,7 @@ describe("BackofficeLeadScheduleService.upsertSchedule — descarte do link fora
       meetingTitle: "WhatsApp",
       meetingType: "whatsapp",
       meetingLink: "http://outro-link-novo.example.com",
+      audit: { actorProfileId: "op-1", source: "backoffice" },
     })
 
     expect(getUpdateData().meetingLink).toBeNull()
@@ -142,6 +144,7 @@ describe("BackofficeLeadScheduleService.upsertSchedule — descarte do link fora
       meetingTitle: "Demonstração",
       meetingType: "online",
       meetingLink: "https://meet.google.com/abc-defg-hij",
+      audit: { actorProfileId: "op-1", source: "backoffice" },
     })
 
     expect(output.isValid).toBe(true)
@@ -160,6 +163,7 @@ describe("BackofficeLeadScheduleService.upsertSchedule — descarte do link fora
       meetingTitle: "Demonstração",
       meetingType: "online",
       meetingLink: "http://novo-nao-legado.example.com",
+      audit: { actorProfileId: "op-1", source: "backoffice" },
     })
 
     expect(output.isValid).toBe(false)

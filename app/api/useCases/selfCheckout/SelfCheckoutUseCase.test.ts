@@ -54,7 +54,7 @@ describe("SelfCheckoutUseCase.create", () => {
 
     expect(output.isValid).toBe(true)
     expect(output.result).toEqual({ token: "tok-1" })
-    expect(createSelfCheckout).toHaveBeenCalledWith(REQUEST)
+    expect(createSelfCheckout).toHaveBeenCalledWith(REQUEST, { actorProfileId: null, source: "public_form" })
   })
 
   it("cartão não passa pelo gate do PIX (o Abacate pode estar fora e o cartão segue pelo Asaas)", async () => {

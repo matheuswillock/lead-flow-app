@@ -126,6 +126,7 @@ export class BackofficePublicLeadFormUseCase implements IBackofficePublicLeadFor
       meetingNotes: params.meetingNotes,
       meetingType: params.meetingType,
       createdByProfileId: null,
+      audit: { actorProfileId: null, source: "public_form" },
     })
 
     if (!scheduleOutput.isValid) return scheduleOutput

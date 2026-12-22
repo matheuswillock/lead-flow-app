@@ -430,6 +430,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
           meetingType: meetingTypeResult.value ?? "online",
           extraGuests: meetingExtraGuests.value,
           createdByProfileId,
+          audit: { actorProfileId: createdByProfileId, source: "backoffice" },
         })
 
         if (!scheduleOutput.isValid) {
@@ -600,6 +601,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
             meetingType: (finalMeetingType as "online" | "call" | "whatsapp" | null) ?? "online",
             extraGuests: finalMeetingExtraGuests ?? [],
             createdByProfileId: existing.createdByProfileId,
+            audit: { actorProfileId, source: "backoffice" },
           })
           if (!scheduleOutput.isValid) return scheduleOutput
 
@@ -769,6 +771,7 @@ export class BackofficeLeadUseCase implements IBackofficeLeadUseCase {
             meetingType: (finalMeetingType as "online" | "call" | "whatsapp" | null) ?? "online",
             extraGuests: finalMeetingExtraGuests ?? [],
             createdByProfileId: existing.createdByProfileId,
+            audit: { actorProfileId, source: "backoffice" },
           })
           if (!scheduleOutput.isValid) return scheduleOutput
 
