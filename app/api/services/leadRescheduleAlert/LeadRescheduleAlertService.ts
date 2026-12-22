@@ -30,16 +30,20 @@ export class LeadRescheduleAlertService {
   ) {}
 
   async flag(input: FlagLeadForRescheduleInput): Promise<{ alertId: string; created: boolean; notified: boolean }> {
-    const opened = await this.alerts.open({
-      teamId: input.teamId,
-      leadId: input.leadId,
-      reasonCode: input.reasonCode,
-      requestedStartsAt: input.requestedStartsAt,
-      requestedCloserId: input.requestedCloserId,
-      conflictingLeadId: input.conflictingLeadId,
-      suggestedSlots: input.suggestedSlots,
-      sourceEventId: input.sourceEventId,
-    });
+    const opened = await this.alerts.open(
+      {
+        teamId: input.teamId,
+        leadId: input.leadId,
+        reasonCode: input.reasonCode,
+        requestedStartsAt: input.requestedStartsAt,
+        requestedCloserId: input.requestedCloserId,
+        conflictingLeadId: input.conflictingLeadId,
+        suggestedSlots: input.suggestedSlots,
+        sourceEventId: input.sourceEventId,
+      },
+      // Só o webhook de entrada abre este alerta: não há usuário autenticado por trás.
+      { actorProfileId: null, source: "webhook" },
+    );
 
     // Retry do mesmo evento: o alerta já existia e as pessoas já foram avisadas.
     if (!opened.created) return { alertId: opened.id, created: false, notified: false };

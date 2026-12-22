@@ -7,6 +7,7 @@ import type {
   ReleasedLead,
 } from "@/app/api/infra/data/repositories/memberRemoval/IMemberRemovalRepository"
 import { invalidateNotificationsCache } from "@/lib/cache/invalidation"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { CLOSED_LEAD_STATUSES } from "@/app/api/shared/leads/closedLeadStatuses"
 
 /** Lead encerrado não precisa de redistribuição: libera o responsável, mas não avisa ninguém. */
@@ -32,14 +33,19 @@ export class MemberRemovalFollowUpService {
     private readonly invalidate: (input: { recipientProfileIds: string[] }) => void = invalidateNotificationsCache,
   ) {}
 
-  async handle(input: { teamId: string; removedProfileId: string }): Promise<MemberRemovalFollowUpResult> {
+  async handle(input: {
+    teamId: string
+    removedProfileId: string
+    /** Quem removeu o usuário: vira o autor da liberação dos leads na auditoria. */
+    audit: LeadAuditContext
+  }): Promise<MemberRemovalFollowUpResult> {
     const { teamId, removedProfileId } = input
     const profile = await this.safely("buscar perfil", () => this.repository.findProfileForRemoval(removedProfileId), null)
     const removedName = profile?.fullName || profile?.email || "Um usuário"
 
     const released = await this.safely(
       "liberar leads",
-      () => this.repository.releaseLeadsOfMember(teamId, removedProfileId),
+      () => this.repository.releaseLeadsOfMember(teamId, removedProfileId, input.audit),
       [] as ReleasedLead[],
     )
     const notifiedLeads = await this.notifyOrphans(teamId, removedProfileId, removedName, released)

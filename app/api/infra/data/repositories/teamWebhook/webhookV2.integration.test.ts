@@ -136,7 +136,11 @@ describeIntegration("webhook v2 — Postgres real", () => {
     if (!RUN_INTEGRATION) return;
     await prisma.leadRescheduleAlert.deleteMany({ where: { leadId: { in: created.leadIds } } });
     await prisma.teamMeetingSlotReservation.deleteMany({ where: { teamId: { in: created.teamIds } } });
-    await prisma.lead.deleteMany({ where: { id: { in: created.leadIds } } });
+    // Lead só sai do banco com a exceção de testes ligada na mesma transação.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.allow_lead_hard_delete', 'on', true)`;
+      await tx.$executeRaw`DELETE FROM corretor_studio_leads WHERE id = ANY(${created.leadIds}::uuid[])`;
+    });
     await prisma.teamWebhookInboundEvent.deleteMany({ where: { teamId: { in: created.teamIds } } });
     await prisma.teamApiRequestLog.deleteMany({ where: { teamId: { in: created.teamIds } } });
     await prisma.teamApiResourceActivation.deleteMany({ where: { teamId: { in: created.teamIds } } });
@@ -355,9 +359,11 @@ describeIntegration("webhook v2 — Postgres real", () => {
       const eventId = randomUUID();
       const input = { teamId: fx.teamA, leadId, reasonCode: "schedule_conflict", suggestedSlots: [], sourceEventId: eventId };
 
-      const [a, b] = await Promise.all([alertRepo.open(input), alertRepo.open(input)]);
+      const audit = { actorProfileId: null, source: "webhook" } as const;
+
+      const [a, b] = await Promise.all([alertRepo.open(input, audit), alertRepo.open(input, audit)]);
       // Concorrência: pode haver 1 ou 2 criações; depois do retry sequencial nunca passa de uma linha por evento.
-      const again = await alertRepo.open(input);
+      const again = await alertRepo.open(input, audit);
       expect(again.created).toBe(false);
       expect(a.id === b.id || a.created !== b.created || a.created).toBeTruthy();
 
