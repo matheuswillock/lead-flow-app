@@ -90,3 +90,21 @@ describe("avisos de exclusão de conta e de time sobre os leads", () => {
     expect(MEMBER_REMOVAL_LEADS_NOTICE).toBe("Os leads dele continuam no time, sem responsável.");
   });
 });
+
+describe("avisos dos diálogos de exclusão no backoffice", () => {
+  it("exclusão de cliente: times e leads guardados por 30 dias, sem restauração de conta pelo backoffice", async () => {
+    const { BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE } = await import("./lead-deletion-copy");
+
+    expect(BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE).toBe(
+      "Os times e os leads do cliente ficam guardados por 30 dias e depois são apagados definitivamente. O backoffice não restaura a conta: nesse prazo, recuperar os dados depende da equipe técnica.",
+    );
+  });
+
+  it("exclusão de membro que é master de outra conta: times e leads dessa conta guardados por 30 dias", async () => {
+    const { BACKOFFICE_MASTER_MEMBER_DELETION_LEADS_NOTICE } = await import("./lead-deletion-copy");
+
+    expect(BACKOFFICE_MASTER_MEMBER_DELETION_LEADS_NOTICE).toBe(
+      "Os times e os leads da conta dele ficam guardados por 30 dias e depois são apagados definitivamente. O backoffice não restaura a conta: nesse prazo, recuperar os dados depende da equipe técnica.",
+    );
+  });
+});

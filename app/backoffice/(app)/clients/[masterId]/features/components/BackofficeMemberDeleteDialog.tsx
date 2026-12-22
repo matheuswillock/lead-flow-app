@@ -4,16 +4,20 @@ import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, Eye, EyeOff, Mail } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Button } from "@/components/ui/button"
+import {
+  BACKOFFICE_MASTER_MEMBER_DELETION_LEADS_NOTICE,
+  MEMBER_REMOVAL_LEADS_NOTICE,
+} from "@/lib/leads/lead-deletion-copy"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import type { BackofficeClientTeamMember } from "../context/BackofficeClientDetailsTypes"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 
@@ -73,7 +77,7 @@ export function BackofficeMemberDeleteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" />
-            Atenção: Esta ação é irreversível
+            Atenção: a conta e o acesso não podem ser restaurados pelo app
           </DialogTitle>
         </DialogHeader>
 
@@ -91,7 +95,7 @@ export function BackofficeMemberDeleteDialog({
             </div>
             <div className="flex items-start gap-2 text-sm text-destructive">
               <span className="mt-0.5">•</span>
-              <span>Os leads atribuídos a este operador serão deletados</span>
+              <span>{member.isMaster ? BACKOFFICE_MASTER_MEMBER_DELETION_LEADS_NOTICE : MEMBER_REMOVAL_LEADS_NOTICE}</span>
             </div>
             <div className="flex items-start gap-2 text-sm text-destructive">
               <span className="mt-0.5">•</span>
@@ -157,7 +161,7 @@ export function BackofficeMemberDeleteDialog({
             onClick={() => void handleDelete()}
             disabled={!password || isDeleting}
           >
-            {isDeleting ? "Excluindo..." : "Excluir conta permanentemente"}
+            {isDeleting ? "Excluindo..." : "Excluir conta"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -58,3 +58,19 @@ export const MEMBER_ACCOUNT_DELETION_LEADS_NOTICE = "Seus leads continuam no tim
 
 /** Remover um usuário do time: os leads dele não são apagados. */
 export const MEMBER_REMOVAL_LEADS_NOTICE = "Os leads dele continuam no time, sem responsável.";
+
+/**
+ * Exclusão de cliente no backoffice: times e leads ficam guardados. O backoffice não restaura a conta
+ * (restoreTeam devolve master_deleted), então a recuperação depende da equipe técnica.
+ */
+export const BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE =
+  `Os times e os leads do cliente ficam guardados por ${LEAD_RETENTION_DAYS} dias e depois são apagados definitivamente. ` +
+  "O backoffice não restaura a conta: nesse prazo, recuperar os dados depende da equipe técnica.";
+
+/**
+ * Exclusão de membro que é master de outra conta: times e leads dessa conta ficam guardados, com a
+ * mesma regra de recuperação pela equipe técnica.
+ */
+export const BACKOFFICE_MASTER_MEMBER_DELETION_LEADS_NOTICE =
+  `Os times e os leads da conta dele ficam guardados por ${LEAD_RETENTION_DAYS} dias e depois são apagados definitivamente. ` +
+  "O backoffice não restaura a conta: nesse prazo, recuperar os dados depende da equipe técnica.";
