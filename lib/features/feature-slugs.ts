@@ -11,6 +11,7 @@ export const FEATURE_SLUGS = {
   CRM_TIME_MANAGE_USERS: "crm-time-manage-users",
   CRM_WALLET: "crm-wallet",
   CRM_AUTOMATIONS: "crm-automations",
+  ANTI_NO_SHOW: "anti-no-show",
   EMAIL: "email",
   EMAIL_TEMPLATES: "email-templates",
   EMAIL_CONTACTS: "email-contacts",
