@@ -37,8 +37,8 @@ export interface ITeamRepository {
   updateTeamWithTransferRoutes(input: UpdateTeamWithTransferRoutesInput): Promise<TeamUpdateResult>;
   /** Snapshot do time antes de remover, para o log de auditoria. */
   findAuditSnapshot(teamId: string): Promise<TeamAuditSnapshot | null>;
-  /** Remove o time. */
-  deleteTeam(teamId: string): Promise<void>;
+  /** Exclui o time logicamente; os leads vão para a lixeira com o autor informado. */
+  deleteTeam(teamId: string, actorProfileId: string): Promise<void>;
 }
 
 export type TeamUpdateFailureReason = "TEAM_NOT_FOUND" | "CANNOT_UNSET_ONLY_DEFAULT";

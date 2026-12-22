@@ -139,9 +139,9 @@ class PrismaSubscriptionCreditRepository {
     if (!master) return null;
 
     const [teamCount, teamMembers, subscription] = await Promise.all([
-      tx.team.count({ where: { masterId } }),
+      tx.team.count({ where: { masterId, deletedAt: null } }),
       tx.teamMember.findMany({
-        where: { team: { masterId }, profile: EXCLUDE_CORRETOR_STUDIO_STAFF_PROFILE_FILTER },
+        where: { team: { masterId, deletedAt: null }, profile: EXCLUDE_CORRETOR_STUDIO_STAFF_PROFILE_FILTER },
         select: { profileId: true },
         distinct: ["profileId"],
       }),

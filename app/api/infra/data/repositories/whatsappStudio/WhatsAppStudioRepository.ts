@@ -181,7 +181,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
   async findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>> {
     if (ids.length === 0) return []
     return prisma.team.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, deletedAt: null },
       select: { id: true, name: true },
     })
   }

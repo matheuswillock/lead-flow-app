@@ -32,7 +32,7 @@ export class MemberRemovalRepository implements IMemberRemovalRepository {
 
   async findRedistributionRecipientIds(teamId: string): Promise<string[]> {
     const team = await prisma.team.findFirst({
-      where: { id: teamId },
+      where: { id: teamId, deletedAt: null },
       select: {
         masterId: true,
         members: { where: { role: UserRole.manager }, select: { profileId: true } },

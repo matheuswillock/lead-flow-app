@@ -92,7 +92,7 @@ export class BackofficeBannedUsersRepository implements IBackofficeBannedUsersRe
     }
 
     const ownsTeam = await prisma.team.findFirst({
-      where: { masterId: profileId },
+      where: { masterId: profileId, deletedAt: null },
       select: { id: true },
     })
 
