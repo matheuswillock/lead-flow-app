@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { PanelLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Drawer,
   DrawerContent,
@@ -10,7 +10,7 @@ import {
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-} from "@/components/ui/drawer"
+} from "@/components/reui/drawer"
 import { useDocsContext } from "../context/DocsContext"
 import { DocsChapterSection } from "../components/DocsChapterSection"
 import { DocsIndex } from "../components/DocsIndex"

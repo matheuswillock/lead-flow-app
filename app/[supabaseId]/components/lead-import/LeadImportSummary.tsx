@@ -1,9 +1,9 @@
 "use client";
 
 import { CheckCircle2, FileCheck, Info, TriangleAlert, XCircle } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Separator } from "@/components/reui/separator";
 import { cn } from "@/lib/utils";
 import { ImportMappingHeader } from "@/components/import/ImportMappingHeader";
 import { ImportProgressSummary } from "@/components/import/ImportProgressSummary";

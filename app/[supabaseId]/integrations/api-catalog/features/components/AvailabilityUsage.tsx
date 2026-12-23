@@ -1,11 +1,11 @@
 "use client";
 
 import { RefreshCcw } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table";
 import { formatIntimezone } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { ApiResourceUsageItem } from "../services/IApiResourcesService";

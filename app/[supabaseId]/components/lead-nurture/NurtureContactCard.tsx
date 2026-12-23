@@ -2,8 +2,8 @@
 
 import { BadgeCheck, Lightbulb, MessageCircle, Trash2 } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import type { NurtureContact } from "./meetingNurtureService"
 

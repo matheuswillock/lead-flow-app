@@ -1,4 +1,5 @@
 import type { LeadStatus } from "@prisma/client";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export type LeadTransferProfileRef = {
   id: string;
@@ -76,9 +77,9 @@ export interface ILeadTransferRepository {
    */
   existsTransferFromTeam(params: { leadId: string; fromTeamId: string }): Promise<boolean>;
   /** Registra a transferencia de um lead entre times. */
-  create(data: CreateLeadTransferDTO): Promise<void>;
+  create(data: CreateLeadTransferDTO, audit: LeadAuditContext): Promise<void>;
   /** Marca que o agendamento foi criado junto da transferencia. */
-  markScheduledAtTransfer(params: { leadId: string; toTeamId: string }): Promise<void>;
+  markScheduledAtTransfer(params: { leadId: string; toTeamId: string }, audit: LeadAuditContext): Promise<void>;
   findPendingByTeam(filters: LeadTransferListFilters): Promise<LeadTransferPendingRow[]>;
   findCompletedByTeam(filters: LeadTransferListFilters): Promise<LeadTransferCompletedRow[]>;
   findFacetsByTeam(teamId: string): Promise<{

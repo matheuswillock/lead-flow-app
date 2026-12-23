@@ -3,9 +3,9 @@
 import { useState } from "react"
 import { Check, Loader2, Tag, X } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
 import {
   SELF_CHECKOUT_COUPON_MAX_LENGTH,
   type SelfCheckoutCouponQuote,

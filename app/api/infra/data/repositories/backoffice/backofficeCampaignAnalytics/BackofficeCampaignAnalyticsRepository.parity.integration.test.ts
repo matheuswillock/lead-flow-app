@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { randomUUID } from "node:crypto"
+import { hardDeleteLeadsByIds } from "@/test/support/lead-hard-delete"
 
 // Fixture de paridade (T-10.11, D4) com os números medidos no artefato de
 // 31/08 (Janela B: 26/08 18:00 -> 31/08 UTC — aqui reproduzida dentro de um
@@ -239,7 +240,7 @@ describe.skipIf(!RUN_INTEGRATION)("BackofficeCampaignAnalyticsRepository — fix
       await prisma.publicFormPublication.deleteMany({ where: { formId: scope.trapFormId } })
       await prisma.publicForm.deleteMany({ where: { id: scope.trapFormId } })
     }
-    if (scope.leadIds.length) await prisma.lead.deleteMany({ where: { id: { in: scope.leadIds } } })
+    if (scope.leadIds.length) await hardDeleteLeadsByIds(prisma, scope.leadIds)
     if (scope.dispatchIds.length) await prisma.emailCampaignDispatch.deleteMany({ where: { id: { in: scope.dispatchIds } } })
     await prisma.emailCampaign.deleteMany({
       where: { teamId: { in: [scope.teamLiberId, scope.teamKathreinId, scope.teamFillerId].filter((id): id is string => Boolean(id)) } },

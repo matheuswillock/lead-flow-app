@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { Building2, Plus, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Command,
   CommandEmpty,
@@ -11,10 +11,10 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/command"
+import { Label } from "@/components/reui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
+import { Skeleton } from "@/components/reui/skeleton"
 import type { OperatorLinkDraft } from "../context/useOperatorAccountLinks"
 import type {
   IBackofficeOperatorLinksService,

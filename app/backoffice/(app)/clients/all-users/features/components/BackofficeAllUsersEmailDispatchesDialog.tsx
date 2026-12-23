@@ -6,7 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import { BackofficeEmailDispatchesPanel } from "@/app/backoffice/(app)/clients/shared/email-dispatches/components/BackofficeEmailDispatchesPanel"
 import { useBackofficeAllUsers } from "../context/BackofficeAllUsersContext"
 

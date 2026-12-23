@@ -1,6 +1,6 @@
 "use client"
 
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import { BackofficeBetaFeatureCard } from "../components/BackofficeBetaFeatureCard"
 import { BackofficeBetaAddDialog } from "../components/BackofficeBetaAddDialog"
 import { useBackofficeBeta } from "../context/BackofficeBetaContext"

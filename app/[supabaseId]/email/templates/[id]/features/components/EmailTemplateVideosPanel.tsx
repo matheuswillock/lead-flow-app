@@ -4,9 +4,9 @@ import { useCallback, useState } from "react"
 import { Video } from "lucide-react"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
-import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/reui/button"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import {
   buildYouTubeEmailSnippet,
   buildYouTubeThumbnailUrl,

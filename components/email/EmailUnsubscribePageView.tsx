@@ -1,11 +1,11 @@
 "use client"
 
 import { Check } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
+import { Label } from "@/components/reui/label"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Alert, AlertDescription } from "@/components/reui/alert"
 import { cn } from "@/lib/utils"
 
 export type EmailUnsubscribePageViewProps = {

@@ -7,6 +7,7 @@ import type {
   ReleasedLead,
 } from "@/app/api/infra/data/repositories/memberRemoval/IMemberRemovalRepository"
 import { invalidateNotificationsCache } from "@/lib/cache/invalidation"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { CLOSED_LEAD_STATUSES } from "@/app/api/shared/leads/closedLeadStatuses"
 
 /** Lead encerrado não precisa de redistribuição: libera o responsável, mas não avisa ninguém. */
@@ -15,6 +16,7 @@ export type MemberRemovalFollowUpResult = {
   releasedLeads: number
   notifiedLeads: number
   sessionsRevoked: boolean
+  mcpGrantsRevoked: number
 }
 
 function buildMessage(lead: ReleasedLead, removedName: string): string {
@@ -32,20 +34,35 @@ export class MemberRemovalFollowUpService {
     private readonly invalidate: (input: { recipientProfileIds: string[] }) => void = invalidateNotificationsCache,
   ) {}
 
-  async handle(input: { teamId: string; removedProfileId: string }): Promise<MemberRemovalFollowUpResult> {
+  async handle(input: {
+    teamId: string
+    removedProfileId: string
+    /** Quem removeu o usuário: vira o autor da liberação dos leads na auditoria. */
+    audit: LeadAuditContext
+  }): Promise<MemberRemovalFollowUpResult> {
     const { teamId, removedProfileId } = input
     const profile = await this.safely("buscar perfil", () => this.repository.findProfileForRemoval(removedProfileId), null)
     const removedName = profile?.fullName || profile?.email || "Um usuário"
 
     const released = await this.safely(
       "liberar leads",
-      () => this.repository.releaseLeadsOfMember(teamId, removedProfileId),
+      () => this.repository.releaseLeadsOfMember(teamId, removedProfileId, input.audit),
       [] as ReleasedLead[],
     )
     const notifiedLeads = await this.notifyOrphans(teamId, removedProfileId, removedName, released)
+    const mcpGrantsRevoked = await this.revokeMcpGrants(teamId, removedProfileId)
     const sessionsRevoked = await this.endAccessIfNoTeamLeft(teamId, removedProfileId, profile?.supabaseId ?? null)
 
-    return { releasedLeads: released.length, notifiedLeads, sessionsRevoked }
+    return { releasedLeads: released.length, notifiedLeads, sessionsRevoked, mcpGrantsRevoked }
+  }
+
+  /** Quem saiu do time perde as conexões MCP que davam acesso a ele, mesmo que ainda esteja em outro time. */
+  private async revokeMcpGrants(teamId: string, removedProfileId: string): Promise<number> {
+    return this.safely(
+      "revogar conexões MCP",
+      () => this.repository.revokeMcpGrantsOfMember(teamId, removedProfileId),
+      0,
+    )
   }
 
   /**
@@ -61,6 +78,7 @@ export class MemberRemovalFollowUpService {
       const revoked = await this.safely(
         "tratar membro do time excluído",
         async () => {
+          await this.revokeMcpGrants(input.teamId, profileId)
           const profile = await this.repository.findProfileForRemoval(profileId)
           return this.endAccessIfNoTeamLeft(input.teamId, profileId, profile?.supabaseId ?? null)
         },

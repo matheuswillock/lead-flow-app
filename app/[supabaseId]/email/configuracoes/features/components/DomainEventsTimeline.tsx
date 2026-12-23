@@ -3,7 +3,7 @@
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { CircleCheck, Globe, ListChecks, TriangleAlert, type LucideIcon } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { cn } from "@/lib/utils"
 import type { DomainEvent, DomainEventType, ResendDomainStatus } from "../context/EmailSettingsTypes"
 

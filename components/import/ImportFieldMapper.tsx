@@ -2,15 +2,15 @@
 
 import { useMemo } from "react";
 import { Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldGroup,
   FieldTitle,
-} from "@/components/ui/field";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+} from "@/components/reui/field";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import { cn } from "@/lib/utils";
 import { ImportMappingHeader } from "./ImportMappingHeader";
 import { ImportSelect } from "./ImportSelect";

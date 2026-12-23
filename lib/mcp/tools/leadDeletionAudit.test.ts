@@ -1,5 +1,19 @@
 import { describe, expect, it } from "bun:test"
-import { buildLeadDeletionAuditEntry, getLeadDeletionConfirmationError } from "./leadDeletionAudit"
+import {
+  buildLeadDeletionAuditEntry,
+  getLeadDeletionConfirmationError,
+  STUDIO_DELETE_LEAD_TOOL_DESCRIPTION,
+} from "./leadDeletionAudit"
+
+describe("descrição da tool studio_delete_lead", () => {
+  it("diz que o lead vai para a lixeira por 30 dias e que a pausa vem após 5 exclusões em 5 minutos", () => {
+    expect(STUDIO_DELETE_LEAD_TOOL_DESCRIPTION).toContain("lixeira")
+    expect(STUDIO_DELETE_LEAD_TOOL_DESCRIPTION).toContain("30 dias")
+    expect(STUDIO_DELETE_LEAD_TOOL_DESCRIPTION).toContain("5 exclusões em 5 minutos")
+    expect(STUDIO_DELETE_LEAD_TOOL_DESCRIPTION).toContain("15 minutos")
+    expect(STUDIO_DELETE_LEAD_TOOL_DESCRIPTION).not.toContain("permanente")
+  })
+})
 
 const lead = { id: "l1", leadCode: "T12069R", name: "Fulano", status: "new_opportunity", teamId: "t1" }
 
@@ -12,6 +26,13 @@ describe("getLeadDeletionConfirmationError", () => {
     const message = getLeadDeletionConfirmationError(lead, "OUTRO")
     expect(message).toContain("autorização explícita")
     expect(message).toContain("confirmLeadCode")
+  })
+
+  it("descreve a exclusão como ida à lixeira de 30 dias, não como exclusão permanente", () => {
+    const message = getLeadDeletionConfirmationError(lead, "OUTRO")
+    expect(message).toContain("lixeira")
+    expect(message).toContain("30 dias")
+    expect(message).not.toContain("é permanente")
   })
 
   it("recusa quando o lead não tem código (nunca confirma por vazio)", () => {

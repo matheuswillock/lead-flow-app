@@ -874,6 +874,7 @@ LEAD_FOLLOW_UP_REMINDER LEAD_FOLLOW_UP_REMINDER
 LEAD_ORPHANED LEAD_ORPHANED
 TEAM_EXPORT_READY TEAM_EXPORT_READY
 TEAM_EXPORT_FAILED TEAM_EXPORT_FAILED
+LEAD_DELETION_BURST LEAD_DELETION_BURST
         }
     
 
@@ -1162,6 +1163,15 @@ MULTISKILL_TRANSFER_ORIGIN MULTISKILL_TRANSFER_ORIGIN
 accepted accepted
 expired expired
 revoked revoked
+        }
+    
+
+
+        LeadDeletionAlertStatus {
+            pending pending
+sending sending
+sent sent
+failed failed
         }
     
 
@@ -2258,6 +2268,8 @@ failed failed
     String qualification_lead_organization "❓"
     String qualification_avg_users "❓"
     String qualification_profile_fit "❓"
+    DateTime deletedAt "❓"
+    DateTime purgeAfter "❓"
     }
   
 
@@ -2691,6 +2703,7 @@ failed failed
     LeadOriginChannel originChannel "❓"
     Json originMetadata "❓"
     DateTime deletedAt "❓"
+    DateTime purgeAfter "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2713,6 +2726,54 @@ failed failed
     String id "🗝️"
     String emoji 
     String emojiUnified 
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_lead_deletion_guards" {
+    DateTime pausedUntil "❓"
+    Int consecutiveSeries 
+    Json recentDeletions 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_lead_deletion_bursts" {
+    String id "🗝️"
+    Int seriesNumber 
+    DateTime openedAt 
+    DateTime pausedUntil 
+    String leadIds 
+    String actorProfileIds 
+    Json snapshot "❓"
+    Boolean alertTriggered 
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_lead_deletion_alert_deliveries" {
+    String id "🗝️"
+    String recipientEmail 
+    LeadDeletionAlertStatus status 
+    Int attempts 
+    String lastError "❓"
+    String providerMessageId "❓"
+    DateTime nextAttemptAt 
+    DateTime sentAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "corretor_studio_lead_file_purges" {
+    String id "🗝️"
+    String leadId 
+    String bucket 
+    String path 
+    Int attempts 
+    String lastError "❓"
+    DateTime nextAttemptAt 
     DateTime createdAt 
     }
   
@@ -5451,6 +5512,7 @@ failed failed
     "backoffice_leads" |o--|| "BackofficeLeadStatus" : "enum:status"
     "backoffice_leads" |o--|| "BackofficeLeadOrigin" : "enum:origin"
     "backoffice_leads" }o--|o corretor_studio_profiles : "creator"
+    "backoffice_leads" }o--|o corretor_studio_profiles : "deletedBy"
     "backoffice_leads" |o--|o backoffice_webhook_events : "sourceWebhookEvent"
     "backoffice_leads" }o--|o backoffice_users : "sdrBackofficeUser"
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
@@ -5529,6 +5591,12 @@ failed failed
     "corretor_studio_lead_activities" }o--|o corretor_studio_profiles : "author"
     "corretor_studio_lead_activity_reactions" }o--|| corretor_studio_lead_activities : "activity"
     "corretor_studio_lead_activity_reactions" }o--|| corretor_studio_profiles : "profile"
+    "corretor_studio_lead_deletion_guards" |o--|| corretor_studio_teams : "team"
+    "corretor_studio_lead_deletion_bursts" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_lead_deletion_alert_deliveries" |o--|| "LeadDeletionAlertStatus" : "enum:status"
+    "corretor_studio_lead_deletion_alert_deliveries" }o--|| corretor_studio_lead_deletion_bursts : "burst"
+    "corretor_studio_lead_deletion_alert_deliveries" }o--|| corretor_studio_teams : "team"
+    "corretor_studio_lead_deletion_alert_deliveries" }o--|o corretor_studio_profiles : "recipient"
     "google_connection_events" |o--|| "GoogleConnectionEventType" : "enum:eventType"
     "google_connection_events" |o--|| "GoogleConnectionFlow" : "enum:flow"
     "google_connection_events" }o--|o corretor_studio_profiles : "profile"

@@ -5,9 +5,9 @@ import { AlertTriangle } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { MonacoCodeEditor } from "@/components/editors/MonacoCodeEditor";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Skeleton } from "@/components/reui/skeleton";
 import { analyzeEmailHtml } from "../utils/analyze-email-html";
 
 function getFallbackPreviewHtml() {

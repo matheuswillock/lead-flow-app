@@ -1,8 +1,8 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Table,
   TableBody,
@@ -10,7 +10,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useHistoricoContext } from "../context/HistoricoContext"
 import type { EmailLog, EmailLogCategory, EmailLogStatus } from "../context/HistoricoTypes"
 import { getEmailLogCategoryLabel } from "@/lib/email/email-log-category-labels"

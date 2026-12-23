@@ -4,6 +4,7 @@ import type {
   IPaymentProviderSessionRepository,
   StoredPaymentProviderAttemptRecord,
 } from "@/app/api/infra/data/repositories/paymentProviderSession/IPaymentProviderSessionRepository"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import type { PaymentMethod } from "@/lib/payment-provider/types"
 import { paymentMethodFromFingerprint } from "@/lib/payment-provider/attempt-method"
@@ -13,6 +14,8 @@ import { createPaymentOwnerSettlement } from "./paymentOwnerSettlementCompositio
 import type { PaymentOwnerSettlement } from "./PaymentOwnerSettlementService"
 
 const DEFAULT_BATCH_SIZE = 50
+/** Manutenção roda no cron, sem usuário autenticado. */
+const CRON_AUDIT: LeadAuditContext = { actorProfileId: null, source: "cron" }
 
 type QueryProviderResolver = (input: {
   readonly provider: StoredPaymentProviderAttemptRecord["provider"]
@@ -103,6 +106,7 @@ export class PaymentProviderMaintenanceService {
         const result = await this.dependencies.reconciliation.reconcile({
           attempt,
           method,
+          audit: CRON_AUDIT,
           provider: await this.dependencies.resolveQueryProvider({
             provider: attempt.provider,
             environment: attempt.environment,
@@ -253,6 +257,7 @@ export class PaymentProviderMaintenanceService {
       try {
         const result = await this.dependencies.reconciliation.reconcile({
           attempt,
+          audit: CRON_AUDIT,
           method: paymentMethodFromFingerprint(attempt.requestFingerprint) ?? "PIX",
           provider: await this.dependencies.resolveQueryProvider({
             provider: attempt.provider,
@@ -296,6 +301,7 @@ export class PaymentProviderMaintenanceService {
           externalId: attempt.externalId,
           amountInCents: remote.amountInCents,
           paidAt: this.now(),
+          audit: CRON_AUDIT,
         })
         ownerSettlementsRepaired += 1
       } catch (error) {

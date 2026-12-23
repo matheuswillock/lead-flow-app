@@ -1,10 +1,10 @@
 "use client";
 
 import { UseFormReturn } from "react-hook-form";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
 import { cn } from "@/lib/utils";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
 import { Eye, EyeOff } from "lucide-react";
 import { useState, useEffect } from "react";
 import { updateAccountFormData } from "@/lib/validations/validationForms";

@@ -9,7 +9,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import { buildOutboundPayloadExample } from "@/lib/webhooks/webhookPayloadExamples";
 import {
   WEBHOOK_EVENT_OPTIONS,

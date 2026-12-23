@@ -9,8 +9,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { buttonVariants } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { buttonVariants } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 
 type CampaignListStrategyDialogProps = {

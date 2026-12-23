@@ -2,10 +2,10 @@
 
 import { Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useConfirmDelete } from "@/components/confirm-delete-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Separator } from "@/components/reui/separator";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/reui/sheet";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import { cn } from "@/lib/utils";
 import { INSTALLMENT_STATE_LABELS, type CommissionEntry } from "../context/ComissoesTypes";

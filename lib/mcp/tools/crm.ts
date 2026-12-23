@@ -2,12 +2,17 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { LeadStatus } from "@prisma/client"
 import { z } from "zod"
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance"
+import { handleLeadDeletionOutcome } from "@/app/api/useCases/leads/leadDeletionAlerts"
 import { CreateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToCreateLead"
 import { UpdateLeadRequestSchema } from "@/app/api/v1/leads/DTO/requestToUpdateLead"
 import { invalidateTeamCalendarCache } from "@/lib/cache/invalidation"
 import type { McpAccessContext } from "@/lib/mcp/auth/getMcpAccess"
 import { AuditLogRepository } from "@/app/api/infra/data/repositories/audit/AuditLogRepository"
-import { buildLeadDeletionAuditEntry, getLeadDeletionConfirmationError } from "./leadDeletionAudit"
+import {
+  buildLeadDeletionAuditEntry,
+  getLeadDeletionConfirmationError,
+  STUDIO_DELETE_LEAD_TOOL_DESCRIPTION,
+} from "./leadDeletionAudit"
 import {
   loadMcpTeamLead,
   mcpErrorResult,
@@ -212,7 +217,8 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         {
           body: "Lead criado via Corretor Studio MCP",
           authorAsStudio: true,
-        }
+        },
+        { origin: { source: "mcp" } }
       )
 
       if (!output.isValid) {
@@ -272,7 +278,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         )
       }
 
-      const output = await leadUseCase.updateLead(teamAccess.supabaseId, leadId, parsed.data)
+      const output = await leadUseCase.updateLead(teamAccess.supabaseId, leadId, parsed.data, { source: "mcp" })
       if (!output.isValid) {
         return mcpErrorResult(output.errorMessages.join(" ") || "Não foi possível atualizar o lead.")
       }
@@ -287,8 +293,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
   server.registerTool(
     "studio_delete_lead",
     {
-      description:
-        "Exclui PERMANENTEMENTE um lead do time autorizado, junto com o agendamento (o evento no Google Calendar é cancelado quando possível). Não há como desfazer. Exige autorização explícita do usuário: mostre nome e código do lead (studio_get_lead), peça a confirmação e só então chame com confirmLeadCode igual ao código. A exclusão é registrada na auditoria (quem, quando, lead e motivo). Operadores só excluem leads criados por eles.",
+      description: STUDIO_DELETE_LEAD_TOOL_DESCRIPTION,
       inputSchema: {
         teamId: z
           .string()
@@ -348,7 +353,12 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         return mcpErrorResult("Não foi possível registrar a auditoria da exclusão. O lead não foi excluído.")
       }
 
-      const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId)
+      const output = await leadUseCase.deleteLead(teamAccess.supabaseId, leadId, {
+        source: "mcp",
+        teamId: teamAccess.teamId,
+        reason,
+      })
+      handleLeadDeletionOutcome({ teamId: teamAccess.teamId, result: output.result })
       if (!output.isValid) {
         const failure = output.errorMessages.join(" ") || "Não foi possível excluir o lead."
         await auditLogRepository
@@ -363,6 +373,7 @@ export function registerCrmTools(server: McpServer, context: McpAccessContext) {
         warnings: output.successMessages.slice(1),
         leadId,
         deleted: true,
+        purgeAfter: output.result?.purgeAfter ?? null,
       })
     }
   )

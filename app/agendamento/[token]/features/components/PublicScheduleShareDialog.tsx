@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/dialog";
+import { Separator } from "@/components/reui/separator";
 import { formatIntimezone } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { ExternalLink, RefreshCcw } from "lucide-react";

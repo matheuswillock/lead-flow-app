@@ -50,12 +50,12 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   useSidebar,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+} from "@/components/reui/collapsible"
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -64,7 +64,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"
 import { createSupabaseBrowser } from "@/lib/supabase/browser"
 import { cn } from "@/lib/utils"

@@ -206,7 +206,7 @@ export interface IBackofficePlatformUsersRepository {
 
   findMasterUserForDeletion(masterProfileId: string): Promise<MasterUserForDeletionRecord | null>
 
-  deleteMasterUserWithAllMembers(masterProfileId: string): Promise<{
+  deleteMasterUserWithAllMembers(masterProfileId: string, actorProfileId: string): Promise<{
     masterSupabaseId: string | null
     memberSupabaseIds: string[]
   }>
@@ -226,6 +226,7 @@ export interface IBackofficePlatformUsersRepository {
     supabaseId: string | null
     isMaster: boolean
     managerId: string | null
+    hasPermanentSubscription: boolean
   } | null>
 
   profileBelongsToMasterAccount(profileId: string, masterProfileId: string): Promise<boolean>
@@ -275,7 +276,7 @@ export interface IBackofficePlatformUsersRepository {
     createdBy: string
   ): Promise<void>
 
-  deleteTeam(teamId: string, masterId: string): Promise<void>
+  deleteTeam(teamId: string, masterId: string, actorProfileId: string): Promise<void>
 
   updateSupabaseIdForProfile(profileId: string, supabaseId: string): Promise<void>
 

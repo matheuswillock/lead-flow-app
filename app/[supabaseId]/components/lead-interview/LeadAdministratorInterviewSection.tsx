@@ -6,7 +6,7 @@ import { toast } from "@/components/smoothui/toast"
 
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { parseLocalToUtc } from "@/lib/dates"
 import { availableOffsets, INTERVIEW_REMINDER_OFFSETS } from "@/lib/lead-follow-up/reminder-plan"
 import { buildInterviewMessage, buildWhatsAppLink, formatInterviewLocal } from "@/lib/lead-interview/interview-whatsapp"

@@ -3,9 +3,9 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Card, CardContent } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/reui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
+import { Input } from "@/components/reui/input";
 import { useEffect } from "react";
 
 // Schema de validação Zod conforme documentação Asaas

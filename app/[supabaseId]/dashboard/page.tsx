@@ -7,8 +7,8 @@ import { useDashboardContext } from "./features/context/DashboardContext";
 import { DashboardSkeleton } from "./features/container/components/DashboardSkeleton";
 import { SectionCardsWithContext } from "./features/container/section-cards-with-context";
 import { UpcomingMeetings } from "./features/container/upcoming-meetings";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Button } from "@/components/reui/button";
 
 // Carrega o gráfico (recharts, bundle pesado) fora do bundle inicial do dashboard.
 const ChartAreaInteractive = dynamic(

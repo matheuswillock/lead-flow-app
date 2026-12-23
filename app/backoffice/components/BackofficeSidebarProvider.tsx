@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
+import { SidebarProvider, SidebarInset } from "@/components/reui/sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { BackofficeSidebar } from "./BackofficeSidebar"
 import { useBackofficeUser } from "@/app/backoffice/context/BackofficeUserContext"

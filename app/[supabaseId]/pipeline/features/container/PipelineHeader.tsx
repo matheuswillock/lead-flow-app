@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/components/reui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select";
+import { Button } from "@/components/reui/button";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { Filter, Table2, User, Plus } from "lucide-react";
 import usePipelineContext from "../context/PipelineHook";

@@ -7,8 +7,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+} from "@/components/reui/dialog"
+import { Badge } from "@/components/reui/badge"
 import {
   Table,
   TableBody,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { formatDateTime } from "@/lib/dates"
 import { DEFAULT_TZ } from "@/lib/dates/DEFAULT_TZ"
 import { useBackofficeEmailCampaigns } from "../context/BackofficeEmailCampaignsHook"

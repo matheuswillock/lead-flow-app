@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useAdquirirCreditos } from "../context/AdquirirCreditosHook";
 
 export function AdquirirCreditosContainer() {

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/app/api/infra/data/prisma";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { TransferToTeamSanitization } from "@/app/api/infra/data/repositories/lead/ILeadRepository";
 import { isGoogleConnectionActive } from "@/lib/google/connection";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
@@ -49,13 +50,13 @@ export class MultiskillTransferRepository implements IMultiskillTransferReposito
 
   async findDefaultTeamForMaster(masterId: string): Promise<{ id: string; name: string } | null> {
     const defaultTeam = await prisma.team.findFirst({
-      where: { masterId, isDefault: true },
+      where: { masterId, isDefault: true, deletedAt: null },
       select: { id: true, name: true },
     });
     if (defaultTeam) return defaultTeam;
 
     return prisma.team.findFirst({
-      where: { masterId },
+      where: { masterId, deletedAt: null },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
     });
@@ -413,12 +414,14 @@ export class MultiskillTransferRepository implements IMultiskillTransferReposito
     });
   }
 
-  async clearLeadTransferFlag(leadId: string) {
-    return prisma.lead.update({
-      where: { id: leadId },
-      data: { isTransfer: false },
-      select: { id: true },
-    });
+  async clearLeadTransferFlag(leadId: string, audit: LeadAuditContext) {
+    return withLeadAuditContext(audit, (tx) =>
+      tx.lead.update({
+        where: { id: leadId },
+        data: { isTransfer: false },
+        select: { id: true },
+      }),
+    );
   }
 
   async createMultiskillLeadTransfer(data: {
@@ -431,8 +434,8 @@ export class MultiskillTransferRepository implements IMultiskillTransferReposito
     toManagerId: string;
     transferTagUsed: boolean;
     preScheduledAt: Date | null;
-  }) {
-    return prisma.leadTransfer.create({ data });
+  }, audit: LeadAuditContext) {
+    return withLeadAuditContext(audit, (tx) => tx.leadTransfer.create({ data }));
   }
 }
 

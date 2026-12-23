@@ -1,14 +1,14 @@
 "use client"
 
 import { Fragment, useMemo } from "react"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   renderFormPrivacyPolicy,
   type PublicFormLegalNotice,

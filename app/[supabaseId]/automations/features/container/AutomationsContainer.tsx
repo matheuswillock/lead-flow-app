@@ -11,8 +11,8 @@ import type { AutomationRule } from "../context/AutomationsTypes";
 import { AutomationRuleDialog } from "../components/AutomationRuleDialog";
 import { AutomationRunsSheet } from "../components/AutomationRunsSheet";
 import { AutomationRuleCard } from "../components/AutomationRuleCard";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/reui/button";
+import { Skeleton } from "@/components/reui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/reui/alert-dialog";
 import { cn } from "@/lib/utils";
 
 const TRIGGER_LABELS: Record<AutomationRule["triggerType"], string> = {

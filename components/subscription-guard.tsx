@@ -1,8 +1,8 @@
 "use client"
 
 import { Lock } from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card"
+import { Button } from "@/components/reui/button"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { isManagerLikeRole } from "@/lib/roles"

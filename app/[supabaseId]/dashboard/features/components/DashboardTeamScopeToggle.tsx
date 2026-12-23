@@ -1,6 +1,6 @@
 'use client';
 
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ToggleGroup, ToggleGroupItem } from '@/components/reui/toggle-group';
 import { useDashboardContext } from '../context/DashboardContext';
 import type { DashboardTeamScope } from '../context/DashboardTypes';
 

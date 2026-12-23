@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { LeadStatusBadge } from "@/components/lead-status-badge";
 import { getLeadStatusStageColor } from "@/lib/lead-status";
 import { cn } from "@/lib/utils";

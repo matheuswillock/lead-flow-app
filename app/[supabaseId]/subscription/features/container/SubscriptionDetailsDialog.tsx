@@ -1,8 +1,8 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/reui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/reui/dialog';
+import { Separator } from '@/components/reui/separator';
 import type { SubscriptionData } from '../types/subscription.types';
 import { formatBillingType, formatCurrency, formatDate } from './subscription-format';
 

@@ -4,15 +4,15 @@ import * as React from "react"
 import { MessageCircle, Plus, Search, UserCheck } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AvatarMessageCount } from "@/components/avatar-message-count"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
+} from "@/components/reui/empty"
 import type { FilterQuery } from "@/components/reui/filters/filters-types"
 import { createFilterQuery } from "@/components/reui/filters/filters-query"
 import FloatInput from "@/components/smoothui/float-input"

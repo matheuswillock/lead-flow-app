@@ -4,8 +4,8 @@ import { useId } from "react"
 
 import type { PublicAdhesionBillingType } from "@/app/adesao/[token]/features/context/PublicAdhesionTypes"
 import { formatBRL, installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { Badge } from "@/components/ui/badge"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Badge } from "@/components/reui/badge"
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group"
 import { cn } from "@/lib/utils"
 
 function MethodRow({

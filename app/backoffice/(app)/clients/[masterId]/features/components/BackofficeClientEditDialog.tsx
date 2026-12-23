@@ -6,17 +6,18 @@ import { AlertTriangle, ShieldBan, Trash2 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { BanUserDialog } from "@/app/backoffice/(app)/clients/all-users/features/components/BanUserDialog"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE } from "@/lib/leads/lead-deletion-copy"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
@@ -24,8 +25,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
 import { maskCEP, unmask, formatDocumentInput } from "@/lib/masks"
 import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
 import type { BackofficeClientDetails } from "../context/BackofficeClientDetailsTypes"
@@ -515,8 +516,7 @@ export function BackofficeClientEditDialog({
 
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Excluir esta conta é uma ação permanente e irreversível. Todos os times, dados e
-                  acessos serão removidos.
+                  Excluir esta conta tira o acesso dos usuários do cliente. {BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE}
                 </p>
                 <Button
                   type="button"

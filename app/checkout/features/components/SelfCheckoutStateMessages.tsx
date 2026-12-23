@@ -3,9 +3,9 @@
 import Link from "next/link"
 import { AlertCircle, ShoppingCart } from "lucide-react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/reui/empty"
 
 export function SelfCheckoutLoadError({
   message,

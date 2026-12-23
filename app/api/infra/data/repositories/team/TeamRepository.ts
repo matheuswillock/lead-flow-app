@@ -1,4 +1,6 @@
 import { prisma } from "../../prisma";
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context";
+import { TEAM_CASCADE_TX_OPTIONS, softDeleteTeamTx } from "../accountDeletion/softDeleteCascade";
 import { TeamUpdateError } from "./ITeamRepository";
 import type {
   ITeamRepository,
@@ -37,7 +39,7 @@ export class TeamRepository implements ITeamRepository {
 
   async findDefaultTeamIdByMaster(masterId: string): Promise<string | null> {
     const team = await prisma.team.findFirst({
-      where: { masterId },
+      where: { masterId, deletedAt: null },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
       select: { id: true },
     });
@@ -59,7 +61,7 @@ export class TeamRepository implements ITeamRepository {
 
     return await prisma.$transaction(async (tx) => {
       const existingTeam = await tx.team.findFirst({
-        where: { id: teamId, masterId },
+        where: { id: teamId, masterId, deletedAt: null },
         select: { id: true, name: true, isDefault: true },
       });
 
@@ -69,7 +71,7 @@ export class TeamRepository implements ITeamRepository {
 
       if (input.isDefault === false) {
         const otherDefaultTeam = await tx.team.findFirst({
-          where: { masterId, isDefault: true, NOT: { id: teamId } },
+          where: { masterId, isDefault: true, deletedAt: null, NOT: { id: teamId } },
           select: { id: true },
         });
 
@@ -99,6 +101,7 @@ export class TeamRepository implements ITeamRepository {
       if (input.transferTargetTeamIds) {
         const validTargets = await tx.team.findMany({
           where: {
+            deletedAt: null,
             id: { in: input.transferTargetTeamIds },
             masterId,
             NOT: { id: teamId },
@@ -131,8 +134,16 @@ export class TeamRepository implements ITeamRepository {
     });
   }
 
-  async deleteTeam(teamId: string): Promise<void> {
-    await prisma.team.delete({ where: { id: teamId } });
+  /** Exclusão lógica: o time e os leads vão para a lixeira com o autor gravado na auditoria. */
+  async deleteTeam(teamId: string, actorProfileId: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      // Primeira escrita da transação: o trigger de auditoria precisa do autor já definido.
+      await setLeadAuditContext(tx, { actorProfileId, source: "app" });
+      const deleted = await softDeleteTeamTx(tx, { teamId, actorProfileId, now: new Date() });
+      if (!deleted) {
+        throw new Error("Time não encontrado ou já excluído");
+      }
+    }, TEAM_CASCADE_TX_OPTIONS);
   }
 }
 

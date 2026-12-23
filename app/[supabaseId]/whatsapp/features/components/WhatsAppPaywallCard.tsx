@@ -1,7 +1,7 @@
 "use client"
 
 import { MessageCircle, Sparkles } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import SmoothButton from "@/components/smoothui/smooth-button"
 

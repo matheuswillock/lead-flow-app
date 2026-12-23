@@ -1,5 +1,5 @@
 import type { BackofficeBotChannelStatus } from "../context/BackofficeStudioBotTypes"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { cn } from "@/lib/utils"
 
 const STATUS_LABELS: Record<BackofficeBotChannelStatus, string> = {

@@ -3,7 +3,7 @@
 import { Loader2 } from "lucide-react"
 
 import { formatBRL } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /**
  * Barra fixa do celular: total e ação sempre à vista. Com `onContinue` a ação avança de fase;

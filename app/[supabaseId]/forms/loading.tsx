@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 export default function Loading() {
   return (
     <div className="space-y-4 p-6">

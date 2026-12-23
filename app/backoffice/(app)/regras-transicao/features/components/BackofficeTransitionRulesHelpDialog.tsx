@@ -6,8 +6,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/dialog";
+import { Separator } from "@/components/reui/separator";
 import { FIELD_CATALOG, LEAD_TRANSITION_FIELD_KEYS } from "@/lib/leadStatusTransitionFields";
 import { GATE_TYPE_LABELS } from "@/lib/leadStatusTransitionGates";
 

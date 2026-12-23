@@ -1,7 +1,7 @@
 'use client';
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardHeader, CardFooter } from '@/components/ui/card';
+import { Skeleton } from '@/components/reui/skeleton';
+import { Card, CardHeader, CardFooter } from '@/components/reui/card';
 
 export function DashboardSkeleton() {
   return (

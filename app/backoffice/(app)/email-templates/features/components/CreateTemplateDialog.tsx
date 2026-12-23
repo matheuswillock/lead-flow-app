@@ -2,24 +2,24 @@
 
 import { useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/reui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { MonacoCodeEditor } from "@/components/editors/MonacoCodeEditor"
 import type { CreateTemplateFormData, VariableFormItem } from "../services/IBackofficeEmailTemplatesService"
 import { HtmlEmailPreview } from "./HtmlEmailPreview"

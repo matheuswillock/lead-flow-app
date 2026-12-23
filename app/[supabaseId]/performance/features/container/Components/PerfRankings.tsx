@@ -3,7 +3,7 @@
 import { ArrowUp, Calendar, Check, Handshake, Medal, Trophy, UserPlus, UserX } from "lucide-react";
 import { useState } from "react";
 import { useTeamContext } from "@/app/context/TeamContext";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { PerfPersonModal, type PerfPersonModalPerson } from "./PerfPersonModal";
 import { RankRow } from "./RankRow";
 import { usePerformanceContext } from "../../context/PerformanceContext";

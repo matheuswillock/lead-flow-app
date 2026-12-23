@@ -1,6 +1,6 @@
 "use client";
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
 import { BrazilianPhoneInput } from "./BrazilianPhoneInput";
 import type { CountryCode } from "libphonenumber-js/min";
 import { Control, FieldValues, Path } from "react-hook-form";

@@ -1,10 +1,10 @@
 "use client"
 
 import { Loader2, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Separator } from "@/components/reui/separator"
 import { MultiCheckboxSelect } from "./MultiCheckboxSelect"
 import { useBackofficeLeadExtraction } from "../context/BackofficeLeadExtractionHook"
 

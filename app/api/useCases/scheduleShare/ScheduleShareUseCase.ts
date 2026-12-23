@@ -5,7 +5,11 @@ import type { IScheduleShareUseCase } from "./IScheduleShareUseCase";
 export class ScheduleShareUseCase implements IScheduleShareUseCase {
   constructor(private readonly scheduleShareService: IScheduleShareService) {}
 
-  async createPublicShare(input: { leadId: string; teamId: string }): Promise<Output> {
+  async createPublicShare(input: {
+    leadId: string;
+    teamId: string;
+    actorProfileId: string;
+  }): Promise<Output> {
     try {
       const result = await this.scheduleShareService.createPublicShare(input);
       return new Output(true, ["Link público gerado com sucesso."], [], result);

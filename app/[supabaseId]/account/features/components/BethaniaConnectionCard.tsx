@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CircleCheckBig, ExternalLink, Link2, MessageCircle, Unlink } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import {
   AlertDialog,
@@ -15,9 +15,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/reui/alert-dialog";
+import { Badge } from "@/components/reui/badge";
+import { Skeleton } from "@/components/reui/skeleton";
 import { formatWhatsappPhoneDisplay } from "@/lib/studio-bot/phone";
 import type { BethaniaLinkInitiateResult, BethaniaLinkStatus } from "../services/IBethaniaLinkService";
 import { bethaniaLinkService } from "../services/BethaniaLinkService";

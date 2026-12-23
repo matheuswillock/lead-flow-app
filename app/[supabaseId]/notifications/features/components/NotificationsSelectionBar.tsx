@@ -12,7 +12,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/reui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 
 type NotificationsSelectionBarProps = {
   selectedCount: number;

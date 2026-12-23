@@ -7,10 +7,10 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useBackofficeEmailContatos } from "../context/BackofficeEmailContatosHook"
 import type { BackofficeEmailContactItem, BackofficeEmailContactListItem } from "../context/BackofficeEmailContatosTypes"
 

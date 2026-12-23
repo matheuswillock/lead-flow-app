@@ -2,6 +2,8 @@ import { describe, expect, it, mock } from "bun:test"
 import { PaymentOwnerSettlementService } from "./PaymentOwnerSettlementService"
 
 const PAID_AT = new Date("2026-10-21T12:00:00.000Z")
+/** Confirmação vinda do webhook do provedor: sem usuário autenticado. */
+const WEBHOOK_AUDIT = { actorProfileId: null, source: "webhook" as const }
 
 function makeHarness(
   overrides: {
@@ -51,6 +53,7 @@ describe("PaymentOwnerSettlementService — PENDING_ACTION_ADDON", () => {
     externalId: "bill_1",
     amountInCents: 29990,
     paidAt: PAID_AT,
+    audit: WEBHOOK_AUDIT,
   }
 
   it("aplica a ação quando o valor pago confere com a cobrança", async () => {
@@ -102,6 +105,7 @@ describe("PaymentOwnerSettlementService", () => {
       externalId: "pix_1",
       amountInCents: 29990,
       paidAt: PAID_AT,
+      audit: WEBHOOK_AUDIT,
     })
 
     expect(result).toBe("settled")
@@ -117,7 +121,7 @@ describe("PaymentOwnerSettlementService", () => {
     const { service, markPaidFromProvider } = makeHarness({ adhesionPayment: null })
 
     await expect(
-      service.settleConfirmed({ ownerType: "BACKOFFICE_ADHESION", ownerId: "x", externalId: "pix_1", amountInCents: null, paidAt: PAID_AT }),
+      service.settleConfirmed({ ownerType: "BACKOFFICE_ADHESION", ownerId: "x", externalId: "pix_1", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT }),
     ).rejects.toThrow("Pagamento da adesão não encontrado")
     expect(markPaidFromProvider).not.toHaveBeenCalled()
   })
@@ -125,16 +129,16 @@ describe("PaymentOwnerSettlementService", () => {
   it("BILLING_GRACE_PAYMENT: confirma e restaura o acesso", async () => {
     const { service, markConfirmed, completeAndRestoreAccess } = makeHarness()
 
-    await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT })
+    await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT })
 
     expect(markConfirmed).toHaveBeenCalledWith({ id: "grace-1", providerExternalId: "pix_2", confirmedAt: PAID_AT })
-    expect(completeAndRestoreAccess).toHaveBeenCalledWith("grace-1")
+    expect(completeAndRestoreAccess).toHaveBeenCalledWith("grace-1", WEBHOOK_AUDIT)
   })
 
   it("BILLING_GRACE_PAYMENT: depois de renovar, passa a conta legada para o provedor que recebeu", async () => {
     const { service, cutOver } = makeHarness()
 
-    await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT })
+    await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT })
 
     expect(cutOver).toHaveBeenCalledWith("account-1", "ROUTED_KEY")
   })
@@ -142,7 +146,7 @@ describe("PaymentOwnerSettlementService", () => {
   it("BILLING_GRACE_PAYMENT: regularização já concluída não renova de novo, mas repete o corte", async () => {
     const { service, markConfirmed, completeAndRestoreAccess, cutOver } = makeHarness({ gracePayment: { status: "completed" } })
 
-    const result = await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT })
+    const result = await service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT })
 
     expect(result).toBe("settled")
     expect(markConfirmed).not.toHaveBeenCalled()
@@ -155,20 +159,20 @@ describe("PaymentOwnerSettlementService", () => {
     cutOver.mockRejectedValueOnce(new Error("Asaas 500"))
 
     await expect(
-      service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT }),
+      service.settleConfirmed({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT }),
     ).rejects.toThrow("Asaas 500")
   })
 
   it("owner sem efeito de domínio neste serviço devolve unsupported", async () => {
     const { service } = makeHarness()
     expect(
-      await service.settleConfirmed({ ownerType: "PLATFORM_PURCHASE", ownerId: "p", externalId: "e", amountInCents: null, paidAt: PAID_AT }),
+      await service.settleConfirmed({ ownerType: "PLATFORM_PURCHASE", ownerId: "p", externalId: "e", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT }),
     ).toBe("unsupported")
   })
 })
 
 describe("PaymentOwnerSettlementService — notificação de venda da regularização", () => {
-  const event = { ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT }
+  const event = { ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_2", amountInCents: null, paidAt: PAID_AT, audit: WEBHOOK_AUDIT }
 
   it("avisa a central de vendas quando a regularização é paga", async () => {
     const { service, notifyPaid } = makeHarness()

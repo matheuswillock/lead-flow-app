@@ -12,7 +12,7 @@ import LeadDialog from "@/app/[supabaseId]/components/LeadDialog"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { TaskFormDialog, type TaskCreatedPayload } from "@/components/task-form-dialog"
 import type { TaskItem } from "@/components/task-card"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -20,10 +20,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
 import { formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { CalendarDayEventsDialog } from "../components/CalendarDayEventsDialog"

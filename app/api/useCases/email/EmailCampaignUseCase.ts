@@ -26,9 +26,9 @@ import {
 import { inlineEmailHtml } from "@/lib/email/inline-email-html"
 import { featureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService"
 import { teamEmailDispatchLogger } from "@/lib/email/team-email-dispatch-logger"
+import { isValidRadarSegmentAudience } from "@/lib/radar/validate-segment-audience"
 import {
   CUSTOM_RADAR_SEGMENT_PREFIX,
-  isValidRadarSegmentAudience,
   radarSegmentLockKey,
 } from "@/lib/radar/segment-audience"
 import { CAMPAIGN_CANCELED_ALL_SUPPRESSED_MESSAGE } from "@/lib/email/campaign-audience-pruning-constants"

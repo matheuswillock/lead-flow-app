@@ -6,8 +6,8 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/reui/accordion";
+import { Badge } from "@/components/reui/badge";
 import type { McpScopeDefinition } from "../context/McpConsentTypes";
 
 interface McpConsentPermissionsSectionProps {

@@ -13,23 +13,23 @@ import {
 } from "@/lib/validations/publicLeadFormSchema";
 import { buildLeadCustomFieldsSchema } from "@/lib/leadCustomFields/schema";
 import { usePublicLeadFormContext } from "../context/PublicLeadFormContext";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
 import { PublicQuoteProvider, usePublicQuote, type LeadFormBridge } from "../quote/context/PublicQuoteContext";
 import type { SharedLeadFields } from "../quote/context/quoteSteps";
 import { PublicQuoteContainer } from "../quote/container/PublicQuoteContainer";
 import { LeadFormSkeleton } from "@/app/lead-form/components/LeadFormSkeleton";
 import { SchedulingSection } from "./SchedulingSection";
 import { PreScheduleSection } from "./PreScheduleSection";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
+import { Button } from "@/components/reui/button";
+import { Separator } from "@/components/reui/separator";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { getInitials } from "@/lib/initials";
 import { normalizeLeadPhoneDigits, unmask } from "@/lib/masks";

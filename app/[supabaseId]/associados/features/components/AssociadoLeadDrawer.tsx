@@ -3,38 +3,38 @@
 import { useRef, useState } from "react";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field";
+import { Input } from "@/components/reui/input";
+import { Separator } from "@/components/reui/separator";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+} from "@/components/reui/sheet";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Textarea } from "@/components/reui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/reui/tooltip";
 import type { AssociateProposalRow } from "../context/AssociadosTypes";
 import { DOCUMENT_TYPE_LABELS } from "../context/AssociadosTypes";
 import { useAssociadosContext } from "../context/AssociadosContext";

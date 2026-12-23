@@ -1,7 +1,7 @@
 "use client";
 
 import type { MonthlySummaryRow } from "@/lib/commissions/commissionSchedule";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/reui/table";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatMonthLong, formatPercent } from "../utils/format";
 

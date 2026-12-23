@@ -83,7 +83,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ScrollArea } from "@/components/reui/scroll-area"
 import { ChevronDownIcon, XIcon } from "lucide-react"
 
 /** Stable `filteredItems` for a level swap; a fixed identity cannot loop. */

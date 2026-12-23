@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/reui/progress";
+import { Skeleton } from "@/components/reui/skeleton";
 import { DocumentItemCard } from "../components/DocumentItemCard";
 import { useDocumentRequestContext } from "../context/DocumentRequestHook";
 

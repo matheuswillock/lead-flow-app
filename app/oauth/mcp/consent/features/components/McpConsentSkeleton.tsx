@@ -1,8 +1,8 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card } from "@/components/reui/card";
+import { Separator } from "@/components/reui/separator";
+import { Skeleton } from "@/components/reui/skeleton";
 
 export function McpConsentSkeleton() {
   return (

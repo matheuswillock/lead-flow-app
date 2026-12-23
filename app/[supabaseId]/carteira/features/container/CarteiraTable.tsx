@@ -7,9 +7,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
 import { cn } from '@/lib/utils';
 import { AvatarFallback, Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/reui/badge';
+import { Button } from '@/components/reui/button';
+import { Skeleton } from '@/components/reui/skeleton';
 import {
   Table,
   TableBody,
@@ -17,13 +17,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@/components/reui/table';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@/components/reui/tooltip';
 import { CarteiraDetailModal } from '../components/CarteiraDetailModal';
 import { useCarteiraContext } from '../context/CarteiraContext';
 import {

@@ -309,7 +309,7 @@ export class BackofficeBotActionUseCase implements IBackofficeBotActionUseCase {
           fileType: uploadResult.fileType ?? mimeType,
           fileSize: uploadResult.fileSize ?? buffer.length,
           uploadedBy: access.profileId,
-        });
+        }, { actorProfileId: access.profileId, source: "bot" });
         await studioBotActionRepository.createStudioBotActivity(
           id,
           `Anexo via Bethânia: ${attachment.fileName}`,
@@ -333,6 +333,7 @@ export class BackofficeBotActionUseCase implements IBackofficeBotActionUseCase {
             ? params.closerId
             : lead.closerId ?? access.profileId;
         return leadScheduleService.createSchedule({
+          audit: { actorProfileId: access.profileId, source: "bot" },
           leadId: id,
           leadName: lead.name,
           leadEmail: lead.email,
@@ -369,7 +370,7 @@ export class BackofficeBotActionUseCase implements IBackofficeBotActionUseCase {
         if (!exists) {
           return new Output(false, [], ["Lead não encontrado"], { errorCode: "LEAD_NOT_FOUND" });
         }
-        const schedule = await studioBotActionRepository.cancelLatestSchedule(id);
+        const schedule = await studioBotActionRepository.cancelLatestSchedule(id, { actorProfileId: access.profileId, source: "bot" });
         if (!schedule) {
           return new Output(false, [], ["Agendamento não encontrado"], null);
         }

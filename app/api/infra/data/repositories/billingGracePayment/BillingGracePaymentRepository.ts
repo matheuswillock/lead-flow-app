@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BillingGracePayment, Prisma } from "@prisma/client"
+import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import {
   isAnnualRenewalCycle,
   resolveActiveTeamAfterRevoke,
@@ -207,8 +208,14 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     })
   }
 
-  async completeAndRestoreAccess(id: string, now = new Date()): Promise<CompletedBillingGracePayment | null> {
+  async completeAndRestoreAccess(
+    id: string,
+    audit: LeadAuditContext,
+    now = new Date(),
+  ): Promise<CompletedBillingGracePayment | null> {
     return prisma.$transaction(async (transaction) => {
+      // Primeira instrução: a liberação em massa de leads abaixo grava a auditoria com este autor.
+      await setLeadAuditContext(transaction, audit)
       const payment = await transaction.billingGracePayment.findFirst({
         where: { id, status: "confirmed" },
       })
@@ -278,7 +285,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         data: { status: "completed", completedAt: now },
       })
       return { ...completed, releasedLeads }
-    })
+    }, { timeout: 30_000, maxWait: 10_000 })
   }
 
   async findPendingRenewalInvites(paymentId: string): Promise<{

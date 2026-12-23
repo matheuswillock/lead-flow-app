@@ -9,10 +9,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Textarea } from "@/components/reui/textarea"
 
 interface LiftBanDialogProps {
   open: boolean
