@@ -225,7 +225,7 @@ describe("AccountDeletionUseCase.deleteAccount — ordem e atomicidade", () => {
 
     expect(output.isValid).toBe(true);
     expect(state.committed).toBe(true);
-    expect(order).toEqual(["auth:sup-master:committed=false", "auth:sup-operator-1:committed=false"]);
+    expect(order).toEqual(["auth:sup-operator-1:committed=false", "auth:sup-master:committed=false"]);
   });
 
   it("falha ao remover o login: auth_removal_failed e a transação não é commitada (nada fica pela metade)", async () => {
@@ -238,6 +238,22 @@ describe("AccountDeletionUseCase.deleteAccount — ordem e atomicidade", () => {
     expect(output.isValid).toBe(false);
     expect(codeOf(output)).toBe("auth_removal_failed");
     expect(state.committed).toBe(false);
+  });
+
+  it("falha em um operador preserva o login do master, que repete a exclusão até o fim", async () => {
+    const failing = new Set(["sup-operator-1"]);
+    const { useCase, authUsers, state } = build(MASTER, {
+      authError: (id) => (failing.has(id) ? new Error("Auth indisponível") : null),
+    });
+
+    const first = await useCase.deleteAccount({ supabaseId: "sup-master", password: "senha" });
+    expect(codeOf(first)).toBe("auth_removal_failed");
+    expect(authUsers.remove.mock.calls.map(([id]) => id)).not.toContain("sup-master");
+
+    failing.clear();
+    const second = await useCase.deleteAccount({ supabaseId: "sup-master", password: "senha" });
+    expect(second.isValid).toBe(true);
+    expect(state.committed).toBe(true);
   });
 
   it("falha no banco: persistence_failed, sem resposta de sucesso", async () => {

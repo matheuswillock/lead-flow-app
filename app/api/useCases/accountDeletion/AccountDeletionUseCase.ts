@@ -61,7 +61,8 @@ const FAILURE_MESSAGES: Record<AccountDeletionFailure, string> = {
  * 1. senha validada no Supabase Auth;
  * 2. assinaturas canceladas no Asaas (idempotente: repetir a exclusão após uma falha é seguro);
  * 3. transação no banco: leads vão para a lixeira e os perfis viram tombstone; dentro dela, as contas
- *    de login são removidas ANTES do commit. Se a remoção do login falhar, a transação é desfeita;
+ *    de login são removidas ANTES do commit. Se a remoção do login falhar, a transação é desfeita.
+ *    O login de quem pediu sai por último: sem ele, a pessoa não conseguiria repetir a exclusão;
  * 4. depois do commit, as fotos de perfil saem do Storage. Falha aqui só é registrada: a conta já foi excluída.
  */
 export class AccountDeletionUseCase {
@@ -93,7 +94,7 @@ export class AccountDeletionUseCase {
     try {
       await this.accounts.softDeleteAccount(
         { profileId: account.profileId, actorProfileId: account.profileId },
-        { beforeCommit: () => this.removeAuthUsers(account.authUserIds) },
+        { beforeCommit: () => this.removeAuthUsers(requesterLast(account.authUserIds, input.supabaseId)) },
       )
     } catch (error) {
       if (error instanceof AccountAuthRemovalError) {
@@ -163,6 +164,11 @@ export class AccountDeletionUseCase {
   private failure(code: AccountDeletionFailure): Output {
     return new Output(false, [], [FAILURE_MESSAGES[code]], { code })
   }
+}
+
+function requesterLast(authUserIds: string[], requesterId: string): string[] {
+  const others = authUserIds.filter((id) => id !== requesterId)
+  return authUserIds.includes(requesterId) ? [...others, requesterId] : others
 }
 
 export function isIdempotentAsaasCancelError(errorMessage: string): boolean {
