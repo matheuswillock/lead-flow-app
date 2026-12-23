@@ -54,7 +54,7 @@ export function DeletedLeadsTable(props: DeletedLeadsTableProps) {
   return (
     <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
       <Table>
-        <TableHeader>
+        <TableHeader className="whitespace-nowrap">
           <TableRow>
             {props.selection ? (
               <TableHead className="w-11 p-0">
@@ -87,7 +87,7 @@ export function DeletedLeadsTable(props: DeletedLeadsTableProps) {
               dir={props.dir}
               onSortChange={props.onSortChange}
             />
-            <TableHead className="text-right">Ações</TableHead>
+            <TableHead>Ações</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -153,6 +153,8 @@ function DeletedLeadTableRow({
   restoringTeamId = null,
 }: DeletedLeadTableRowProps) {
   const isRestoring = restoringId === item.id
+  const sdrText = `SDR: ${item.sdrName ?? "—"}`
+  const closerText = `Closer: ${item.closerName ?? "—"}`
 
   return (
     <TableRow>
@@ -170,6 +172,7 @@ function DeletedLeadTableRow({
         <div className="flex flex-col gap-0.5">
           <button
             type="button"
+            data-deleted-lead-trigger={item.id}
             className="w-fit text-left font-medium hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             onClick={() => onOpen(item)}
           >
@@ -180,18 +183,26 @@ function DeletedLeadTableRow({
       </TableCell>
       {showTeamColumn ? <TableCell className="text-sm">{item.teamName ?? "—"}</TableCell> : null}
       <TableCell>
-        <div className="flex flex-col gap-0.5 text-sm">
-          <span>{item.phone ?? "—"}</span>
-          <span className="text-muted-foreground">{item.email ?? ""}</span>
+        <div className="flex max-w-52 flex-col gap-0.5 text-sm">
+          <span className="truncate" title={item.phone ?? undefined}>
+            {item.phone ?? "—"}
+          </span>
+          <span className="truncate text-muted-foreground" title={item.email ?? undefined}>
+            {item.email ?? ""}
+          </span>
         </div>
       </TableCell>
       <TableCell>
         <span className="text-sm">{item.status ? statusLabel(item.status) : "—"}</span>
       </TableCell>
       <TableCell>
-        <div className="flex flex-col gap-0.5 text-sm">
-          <span>SDR: {item.sdrName ?? "—"}</span>
-          <span className="text-muted-foreground">Closer: {item.closerName ?? "—"}</span>
+        <div className="flex max-w-44 flex-col gap-0.5 text-sm">
+          <span className="truncate" title={sdrText}>
+            {sdrText}
+          </span>
+          <span className="truncate text-muted-foreground" title={closerText}>
+            {closerText}
+          </span>
         </div>
       </TableCell>
       <TableCell className="text-sm">{auditActorLabel(item.deletedByName, item.source)}</TableCell>
@@ -206,6 +217,7 @@ function DeletedLeadTableRow({
           {item.canRestore ? (
             <Button
               type="button"
+              variant="outline"
               size="sm"
               className="max-lg:h-11"
               disabled={isRestoring}

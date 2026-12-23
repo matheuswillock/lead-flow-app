@@ -17,7 +17,8 @@ import { DeletedLeadsTable } from "@/components/deleted-leads/DeletedLeadsTable"
 import { DeletedLeadSidePanel, type DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadSidePanel"
 import { PurgeDeletedLeadDialog } from "@/components/deleted-leads/PurgeDeletedLeadDialog"
 import { RestoreDeletedLeadDialog } from "@/components/deleted-leads/RestoreDeletedLeadDialog"
-import { AUDIT_SOURCE_LABELS, formatSaoPauloTime } from "@/components/deleted-leads/deletedLeadRules"
+import { AUDIT_SOURCE_LABELS, formatSaoPauloTime, sidePanelIsOpen } from "@/components/deleted-leads/deletedLeadRules"
+import { DELETED_LEADS_TITLE_ID, focusLeadAfterOverlayClosed } from "@/components/deleted-leads/deletedLeadFocus"
 import type { DeletedLeadItem, DeletedLeadPeopleOptions } from "@/components/deleted-leads/deletedLeadTypes"
 import { leadStatusLabels } from "@/lib/lead-status"
 import { useDeletedLeadsContext } from "../context/DeletedLeadsContext"
@@ -64,11 +65,19 @@ export function DeletedLeadsContainer() {
   const [purgeTarget, setPurgeTarget] = useState<DeletedLeadItem | null>(null)
   const [purgeBusy, setPurgeBusy] = useState(false)
   const [purgeError, setPurgeError] = useState<string | null>(null)
+  /** Último lead aberto ou com diálogo: para ele o foco volta ao fechar (a linha pode já ter saído da lista). */
+  const lastLeadIdRef = useRef<string | null>(null)
 
   const items = useMemo(() => data?.items ?? [], [data])
   const selectedItem = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
   const pausedUntilLabel = pausedUntil ? formatSaoPauloTime(pausedUntil) : null
   const activeCount = countActiveDeletedLeadsFilters(filters)
+  /**
+   * O painel é montado só quando nenhum diálogo está aberto, e os diálogos só existem enquanto abertos.
+   * Desmontar (e não apenas fechar com animação) faz a troca acontecer num único commit: o Radix do painel
+   * e o do diálogo são cópias diferentes e, se coexistirem, o pointer-events do body fica preso em "none".
+   */
+  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, purgeTarget !== null])
 
   /** Um só caminho para carregar o histórico, na abertura e em "Tentar de novo". Resposta de lead antigo não entra. */
   const loadAudit = useCallback(
@@ -93,7 +102,16 @@ export function DeletedLeadsContainer() {
     else auditGateRef.current.begin()
   }, [selectedId, loadAudit])
 
-  const openLead = useCallback((item: DeletedLeadItem) => setSelectedId(item.id), [])
+  const openLead = useCallback((item: DeletedLeadItem) => {
+    lastLeadIdRef.current = item.id
+    setSelectedId(item.id)
+  }, [])
+
+  /** Painel e diálogos são desmontados (não só fechados) ao trocar: ver a montagem condicional abaixo. */
+  const returnFocusToLead = useCallback((event: Event) => {
+    event.preventDefault()
+    focusLeadAfterOverlayClosed(lastLeadIdRef.current)
+  }, [])
 
   /** Os campos de filtro são um subconjunto de `DeletedLeadsFilters`, com os mesmos nomes e tipos. */
   const changeFilter = useCallback(
@@ -123,6 +141,7 @@ export function DeletedLeadsContainer() {
 
   const openPurge = useCallback(
     (item: DeletedLeadItem) => {
+      lastLeadIdRef.current = item.id
       setPurgeError(null)
       setPurgeTarget(item)
     },
@@ -149,7 +168,10 @@ export function DeletedLeadsContainer() {
     [purgeTarget, purgeBusy, purgeLead],
   )
 
-  const requestRestore = useCallback((item: DeletedLeadItem) => setRestoreTarget(item), [])
+  const requestRestore = useCallback((item: DeletedLeadItem) => {
+    lastLeadIdRef.current = item.id
+    setRestoreTarget(item)
+  }, [])
 
   if (forbidden) {
     return (
@@ -277,22 +299,25 @@ export function DeletedLeadsContainer() {
         />
       ) : null}
 
-      <DeletedLeadSidePanel
-        item={selectedItem}
-        open={selectedItem !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedId(null)
-        }}
-        audit={audit}
-        onRetryAudit={() => {
-          if (selectedId) loadAudit(selectedId)
-        }}
-        restoring={restoringId !== null && restoringId === selectedId}
-        purgeBlocked={pausedUntilLabel !== null}
-        purgeBlockedUntil={pausedUntilLabel}
-        onRestore={requestRestore}
-        onPurge={openPurge}
-      />
+      {sidePanelOpen && selectedItem ? (
+        <DeletedLeadSidePanel
+          item={selectedItem}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelectedId(null)
+          }}
+          onCloseAutoFocus={returnFocusToLead}
+          audit={audit}
+          onRetryAudit={() => {
+            if (selectedId) loadAudit(selectedId)
+          }}
+          restoring={restoringId !== null && restoringId === selectedId}
+          purgeBlocked={pausedUntilLabel !== null}
+          purgeBlockedUntil={pausedUntilLabel}
+          onRestore={requestRestore}
+          onPurge={openPurge}
+        />
+      ) : null}
 
       {restoreTarget ? (
         <RestoreDeletedLeadDialog
@@ -303,6 +328,7 @@ export function DeletedLeadsContainer() {
           leadName={restoreTarget.name}
           pending={restoringId !== null}
           onConfirm={() => void confirmRestore()}
+          onCloseAutoFocus={returnFocusToLead}
         />
       ) : null}
 
@@ -318,6 +344,7 @@ export function DeletedLeadsContainer() {
           error={purgeError}
           pausedUntilLabel={pausedUntilLabel}
           onConfirm={(code) => void confirmPurge(code)}
+          onCloseAutoFocus={returnFocusToLead}
         />
       ) : null}
     </PageShell>
@@ -328,7 +355,9 @@ function PageShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Leads excluídos</h1>
+        <h1 id={DELETED_LEADS_TITLE_ID} tabIndex={-1} className="text-2xl font-bold tracking-tight">
+          Leads excluídos
+        </h1>
         <p className="text-sm text-muted-foreground">
           Leads excluídos ficam aqui por 30 dias. Depois disso, são apagados definitivamente.
         </p>

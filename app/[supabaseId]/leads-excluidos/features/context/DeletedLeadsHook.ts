@@ -7,13 +7,12 @@ import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLe
 import { deletedLeadsService } from "../services/DeletedLeadsService"
 import { DeletedLeadsApiError } from "@/components/deleted-leads/deletedLeadsApiErrors"
 import {
-  DEFAULT_DELETED_LEADS_FILTERS,
-  changeDeletedLeadsFilter,
   parseDeletedLeadsFilters,
   resolvePageForTotal,
   serializeDeletedLeadsFilters,
   type DeletedLeadsFilters,
 } from "@/components/deleted-leads/deletedLeadUrlFilters"
+import { useRequestedDeletedLeadsFilters } from "@/components/deleted-leads/useRequestedDeletedLeadsFilters"
 import { createLatestRequestGate } from "@/components/deleted-leads/latestRequestGate"
 import { isPauseActive, latestPause, msUntilPauseEnds } from "./pauseState"
 import type { DeletedLeadsPage, RestoreLeadOutcome } from "./DeletedLeadsTypes"
@@ -50,7 +49,22 @@ export function useDeletedLeadsHook() {
 
   // Filtros derivados do texto da query: o mesmo conteúdo de URL não gera nova busca.
   const rawQuery = searchParams.toString()
-  const filters = useMemo(() => parseDeletedLeadsFilters(new URLSearchParams(rawQuery)), [rawQuery])
+  const urlFilters = useMemo(() => parseDeletedLeadsFilters(new URLSearchParams(rawQuery)), [rawQuery])
+  const urlKey = serializeDeletedLeadsFilters(urlFilters).toString()
+
+  const replaceFilters = useCallback(
+    (next: DeletedLeadsFilters) => {
+      const query = serializeDeletedLeadsFilters(next).toString()
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    },
+    [pathname, router],
+  )
+
+  const { filters, requestFilters, setFilter, setSort, clearFilters } = useRequestedDeletedLeadsFilters({
+    urlFilters,
+    urlKey,
+    replaceUrl: replaceFilters,
+  })
   const queryKey = serializeDeletedLeadsFilters(filters).toString()
   const teamKey = `${supabaseId}|${activeTeamId ?? ""}`
 
@@ -107,43 +121,11 @@ export function useDeletedLeadsHook() {
   }, [pausedUntilRaw])
   const pausedUntil = isPauseActive(pausedUntilRaw, nowMs) ? pausedUntilRaw : null
 
-  const replaceFilters = useCallback(
-    (next: DeletedLeadsFilters) => {
-      const query = serializeDeletedLeadsFilters(next).toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-    },
-    [pathname, router],
-  )
-
   useEffect(() => {
     if (data && dataQueryKey === queryKey && pageTarget !== filters.page) {
-      replaceFilters({ ...filters, page: pageTarget })
+      requestFilters({ ...filters, page: pageTarget })
     }
-  }, [data, dataQueryKey, queryKey, pageTarget, filters, replaceFilters])
-
-  const setFilter = useCallback(
-    <K extends keyof DeletedLeadsFilters>(key: K, value: DeletedLeadsFilters[K]) => {
-      replaceFilters(changeDeletedLeadsFilter(filters, key, value))
-    },
-    [filters, replaceFilters],
-  )
-
-  /** Ordenação e direção juntas, numa só troca de URL (chamar setFilter duas vezes perderia uma delas). */
-  const setSort = useCallback(
-    (sort: DeletedLeadsFilters["sort"], dir: DeletedLeadsFilters["dir"]) => {
-      replaceFilters({ ...filters, sort, dir, page: 1 })
-    },
-    [filters, replaceFilters],
-  )
-
-  const clearFilters = useCallback(() => {
-    replaceFilters({
-      ...DEFAULT_DELETED_LEADS_FILTERS,
-      pageSize: filters.pageSize,
-      sort: filters.sort,
-      dir: filters.dir,
-    })
-  }, [filters, replaceFilters])
+  }, [data, dataQueryKey, queryKey, pageTarget, filters, requestFilters])
 
   /** Tentar de novo: a mesma carga da primeira vez (um só caminho). */
   const retry = useCallback(() => loadList(filters, queryKey), [filters, queryKey, loadList])

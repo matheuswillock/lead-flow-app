@@ -18,13 +18,14 @@ export type RestoreDeletedLeadDialogProps = {
   leadName: string
   pending: boolean
   onConfirm: () => void
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** Confirmação simples antes de devolver o lead ao funil. */
-export function RestoreDeletedLeadDialog({ open, onOpenChange, leadName, pending, onConfirm }: RestoreDeletedLeadDialogProps) {
+export function RestoreDeletedLeadDialog({ open, onOpenChange, leadName, pending, onConfirm, onCloseAutoFocus }: RestoreDeletedLeadDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Restaurar {leadName}?</AlertDialogTitle>
           <AlertDialogDescription>

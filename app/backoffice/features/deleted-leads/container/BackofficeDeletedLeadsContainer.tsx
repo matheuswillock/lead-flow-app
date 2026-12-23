@@ -2,28 +2,27 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { AlertTriangle, ArrowLeft, RotateCcw, ShieldAlert, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ShieldAlert, Trash2 } from "lucide-react"
 import { Button } from "@/components/reui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/reui/empty"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/reui/alert-dialog"
 import { toast } from "@/components/smoothui/toast"
+import { BatchRestoreDeletedLeadsDialog } from "@/components/deleted-leads/BatchRestoreDeletedLeadsDialog"
+import { BatchSelectionBar, BatchSummaryNotice, restoreCountLabel } from "@/components/deleted-leads/DeletedLeadBatchNotices"
 import { DeletedLeadsFilters, type DeletedLeadFilterOptionList, type DeletedLeadFilterValues } from "@/components/deleted-leads/DeletedLeadsFilters"
 import { DeletedLeadsMobileList } from "@/components/deleted-leads/DeletedLeadsMobileList"
 import { DeletedLeadsPagination } from "@/components/deleted-leads/DeletedLeadsPagination"
 import { DeletedLeadsTable } from "@/components/deleted-leads/DeletedLeadsTable"
 import { DeletedLeadSidePanel, type DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadSidePanel"
 import { RestoreDeletedLeadDialog } from "@/components/deleted-leads/RestoreDeletedLeadDialog"
-import { AUDIT_SOURCE_LABELS } from "@/components/deleted-leads/deletedLeadRules"
+import { RestoreDeletedTeamDialog } from "@/components/deleted-leads/RestoreDeletedTeamDialog"
+import { AUDIT_SOURCE_LABELS, sidePanelIsOpen } from "@/components/deleted-leads/deletedLeadRules"
+import {
+  DELETED_LEADS_BATCH_TRIGGER_SELECTOR,
+  DELETED_LEADS_TITLE_ID,
+  focusAfterOverlayClosed,
+  focusLeadAfterOverlayClosed,
+} from "@/components/deleted-leads/deletedLeadFocus"
 import type { DeletedLeadItem, DeletedLeadPeopleOptions, RestoreLeadOutcome } from "@/components/deleted-leads/deletedLeadTypes"
-import type { BatchRestoreSummary } from "@/components/deleted-leads/deletedLeadBatch"
 import {
   DELETED_LEAD_EXPIRY_OPTIONS,
   DELETED_LEAD_PAGE_SIZE_OPTIONS,
@@ -49,10 +48,6 @@ const RESCHEDULE_WARNING =
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
-}
-
-function restoreCountLabel(count: number): string {
-  return count === 1 ? "Restaurar 1 lead" : `Restaurar ${count} leads`
 }
 
 export type BackofficeDeletedLeadsContainerProps = {
@@ -109,6 +104,8 @@ export function BackofficeDeletedLeadsContainer({
   const [teamTarget, setTeamTarget] = useState<DeletedLeadItem | null>(null)
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false)
   const [batchNames, setBatchNames] = useState<Record<string, string>>({})
+  /** Último lead aberto ou com diálogo: para ele o foco volta ao fechar (a linha pode já ter saído da lista). */
+  const lastLeadIdRef = useRef<string | null>(null)
 
   const items = data?.items ?? []
   const selectedItem = items.find((item) => item.id === selectedId) ?? null
@@ -117,6 +114,39 @@ export function BackofficeDeletedLeadsContainer({
   const showNoFilterResults = data !== null && !isLoading && !hasItems && activeCount > 0
   const showEmpty = data !== null && !isLoading && !hasItems && activeCount === 0
   const showErrorOnly = error !== null && data === null
+  /** Painel e diálogos são montados só quando é a vez deles (ver a montagem condicional no JSX). */
+  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, teamTarget !== null, batchConfirmOpen])
+  const listLoading = isLoading || data === null
+  const selection = { selectedIds, onToggle: toggleLead, onToggleAll: toggleAllOnPage }
+
+  const openLead = useCallback((item: DeletedLeadItem) => {
+    lastLeadIdRef.current = item.id
+    setSelectedId(item.id)
+  }, [])
+
+  const requestRestore = useCallback((item: DeletedLeadItem) => {
+    lastLeadIdRef.current = item.id
+    setRestoreTarget(item)
+  }, [])
+
+  const requestTeamRestore = useCallback((item: DeletedLeadItem) => {
+    lastLeadIdRef.current = item.id
+    setTeamTarget(item)
+  }, [])
+
+  /** Ao sair, o foco volta ao lead (se outro painel ou diálogo já abriu, ele cuida do foco). */
+  const returnFocusToLead = useCallback((event: Event) => {
+    event.preventDefault()
+    focusLeadAfterOverlayClosed(lastLeadIdRef.current)
+  }, [])
+
+  /** Diálogo de lote: o foco volta ao botão "Restaurar N leads"; sem ele, ao título. */
+  const returnFocusToBatch = useCallback((event: Event) => {
+    event.preventDefault()
+    focusAfterOverlayClosed(DELETED_LEADS_BATCH_TRIGGER_SELECTOR)
+  }, [])
+
+  const teamRestore = showTeamColumn ? requestTeamRestore : undefined
 
   const loadAudit = useCallback(
     (leadId: string) => {
@@ -181,11 +211,8 @@ export function BackofficeDeletedLeadsContainer({
     const targets = selectedItems
     setBatchNames(Object.fromEntries(targets.map((item) => [item.id, item.name])))
     try {
-      const summary: BatchRestoreSummary | null = await restoreSelected(targets)
-      if (!summary) return
-      if (summary.outcome === "all_restored") toast.success(summary.title)
-      else if (summary.outcome === "partial") toast.warning(summary.title)
-      else toast.error(summary.title)
+      // O resumo aparece no aviso fixo da página (BatchSummaryNotice), não num toast.
+      await restoreSelected(targets)
     } catch (err) {
       toast.error(messageOf(err, "Não foi possível restaurar os leads selecionados."))
     }
@@ -221,42 +248,11 @@ export function BackofficeDeletedLeadsContainer({
       />
 
       {selectedItems.length > 0 ? (
-        <div
-          role="region"
-          aria-label="Restauração em lote"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"
-        >
-          <span className="text-sm">
-            {selectedItems.length === 1 ? "1 lead selecionado" : `${selectedItems.length} leads selecionados`}
-          </span>
-          <Button type="button" className="max-lg:h-11" disabled={batchBusy} aria-busy={batchBusy} onClick={() => setBatchConfirmOpen(true)}>
-            <RotateCcw data-icon="inline-start" aria-hidden="true" />
-            {restoreCountLabel(selectedItems.length)}
-          </Button>
-        </div>
+        <BatchSelectionBar count={selectedItems.length} busy={batchBusy} onRestore={() => setBatchConfirmOpen(true)} />
       ) : null}
 
       {batchSummary ? (
-        <div
-          role={batchSummary.outcome === "all_restored" ? "status" : "alert"}
-          className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">{batchSummary.title}</span>
-            <Button type="button" variant="ghost" size="sm" className="max-lg:h-11" onClick={clearBatchSummary}>
-              Fechar aviso
-            </Button>
-          </div>
-          {batchSummary.failures.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {batchSummary.failures.map((failure) => (
-                <li key={failure.leadId}>
-                  <span className="font-medium">{batchNames[failure.leadId] ?? "Lead"}:</span> {failure.message}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <BatchSummaryNotice summary={batchSummary} namesById={batchNames} onClose={clearBatchSummary} />
       ) : null}
 
       {error && !data ? (
@@ -318,27 +314,27 @@ export function BackofficeDeletedLeadsContainer({
             sort={filters.sort}
             dir={filters.dir}
             onSortChange={setSort}
-            onOpen={(item) => setSelectedId(item.id)}
-            onRestore={setRestoreTarget}
+            onOpen={openLead}
+            onRestore={requestRestore}
             restoringId={restoringId}
             purgeBlocked={false}
             purgeBlockedUntil={null}
-            isLoading={isLoading || data === null}
+            isLoading={listLoading}
             statusLabel={config.statusLabel}
-            selection={{ selectedIds, onToggle: toggleLead, onToggleAll: toggleAllOnPage }}
+            selection={selection}
             showTeamColumn={showTeamColumn}
-            onRestoreTeam={showTeamColumn ? setTeamTarget : undefined}
+            onRestoreTeam={teamRestore}
             restoringTeamId={restoringTeamId}
           />
           <DeletedLeadsMobileList
             items={items}
-            isLoading={isLoading || data === null}
-            onOpen={(item) => setSelectedId(item.id)}
-            onRestore={setRestoreTarget}
+            isLoading={listLoading}
+            onOpen={openLead}
+            onRestore={requestRestore}
             restoringId={restoringId}
-            selection={{ selectedIds, onToggle: toggleLead, onToggleAll: toggleAllOnPage }}
+            selection={selection}
             showTeamColumn={showTeamColumn}
-            onRestoreTeam={showTeamColumn ? setTeamTarget : undefined}
+            onRestoreTeam={teamRestore}
             restoringTeamId={restoringTeamId}
           />
         </>
@@ -356,22 +352,25 @@ export function BackofficeDeletedLeadsContainer({
         />
       ) : null}
 
-      <DeletedLeadSidePanel
-        item={selectedItem}
-        open={selectedItem !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedId(null)
-        }}
-        audit={audit}
-        onRetryAudit={() => {
-          if (selectedId) loadAudit(selectedId)
-        }}
-        restoring={restoringId !== null && restoringId === selectedId}
-        purgeBlocked={false}
-        purgeBlockedUntil={null}
-        onRestore={setRestoreTarget}
-        statusLabel={config.statusLabel}
-      />
+      {sidePanelOpen && selectedItem ? (
+        <DeletedLeadSidePanel
+          item={selectedItem}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelectedId(null)
+          }}
+          onCloseAutoFocus={returnFocusToLead}
+          audit={audit}
+          onRetryAudit={() => {
+            if (selectedId) loadAudit(selectedId)
+          }}
+          restoring={restoringId !== null && restoringId === selectedId}
+          purgeBlocked={false}
+          purgeBlockedUntil={null}
+          onRestore={requestRestore}
+          statusLabel={config.statusLabel}
+        />
+      ) : null}
 
       {restoreTarget ? (
         <RestoreDeletedLeadDialog
@@ -382,50 +381,32 @@ export function BackofficeDeletedLeadsContainer({
           leadName={restoreTarget.name}
           pending={restoringId !== null}
           onConfirm={() => void confirmRestore()}
+          onCloseAutoFocus={returnFocusToLead}
         />
       ) : null}
 
-      <AlertDialog
-        open={teamTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && restoringTeamId === null) setTeamTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restaurar {teamTarget?.teamName ?? "este time"}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              O time volta a funcionar. Os leads continuam na lixeira até serem restaurados. A cobrança do cliente é
-              recalculada.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={restoringTeamId !== null}>Cancelar</AlertDialogCancel>
-            <Button type="button" disabled={restoringTeamId !== null} aria-busy={restoringTeamId !== null} onClick={() => void confirmTeamRestore()}>
-              <RotateCcw data-icon="inline-start" aria-hidden="true" />
-              Restaurar time
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {teamTarget !== null ? (
+        <RestoreDeletedTeamDialog
+          teamName={teamTarget.teamName}
+          pending={restoringTeamId !== null}
+          onOpenChange={(open) => {
+            if (!open && restoringTeamId === null) setTeamTarget(null)
+          }}
+          onConfirm={() => void confirmTeamRestore()}
+          onCloseAutoFocus={returnFocusToLead}
+        />
+      ) : null}
 
-      <AlertDialog open={batchConfirmOpen} onOpenChange={setBatchConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{restoreCountLabel(selectedItems.length)}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {config.batchDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <Button type="button" disabled={batchBusy} aria-busy={batchBusy} onClick={() => void confirmBatch()}>
-              <RotateCcw data-icon="inline-start" aria-hidden="true" />
-              {restoreCountLabel(selectedItems.length)}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {batchConfirmOpen ? (
+        <BatchRestoreDeletedLeadsDialog
+          label={restoreCountLabel(selectedItems.length)}
+          description={config.batchDescription}
+          busy={batchBusy}
+          onOpenChange={setBatchConfirmOpen}
+          onConfirm={() => void confirmBatch()}
+          onCloseAutoFocus={returnFocusToBatch}
+        />
+      ) : null}
     </PageShell>
   )
 }
@@ -441,7 +422,9 @@ function PageShell({ children, backHref, backLabel }: { children: ReactNode; bac
           <ArrowLeft aria-hidden="true" className="size-4" />
           {backLabel}
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Leads excluídos</h1>
+        <h1 id={DELETED_LEADS_TITLE_ID} tabIndex={-1} className="text-2xl font-bold tracking-tight">
+          Leads excluídos
+        </h1>
         <p className="text-sm text-muted-foreground">
           Leads excluídos ficam aqui por 30 dias. Depois disso, são apagados definitivamente.
         </p>

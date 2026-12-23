@@ -26,6 +26,7 @@ export type PurgeDeletedLeadDialogProps = {
   /** Pausa de exclusões ativa: o botão fica indisponível e o aviso mostra a liberação. */
   pausedUntilLabel: string | null
   onConfirm: (confirmLeadCode: string) => void
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** Exclusão definitiva: só libera quando o código digitado é igual ao código do lead. Um lead por vez. */
@@ -38,6 +39,7 @@ export function PurgeDeletedLeadDialog({
   error,
   pausedUntilLabel,
   onConfirm,
+  onCloseAutoFocus,
 }: PurgeDeletedLeadDialogProps) {
   const inputId = useId()
   const [typedCode, setTypedCode] = useState("")
@@ -51,7 +53,7 @@ export function PurgeDeletedLeadDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Excluir {leadName} definitivamente?</AlertDialogTitle>
           <AlertDialogDescription>

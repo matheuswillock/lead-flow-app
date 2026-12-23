@@ -18,6 +18,20 @@ export function countdownLabel(days: number | null): string {
   return days === 1 ? "1 dia" : `${days} dias`
 }
 
+/** Prazo com verbo, para a lista do celular, onde "30 dias" sozinho não diz nada. */
+export function countdownPhrase(days: number | null): string {
+  if (days === null || days <= 0) return countdownLabel(days)
+  return `Expira em ${countdownLabel(days)}`
+}
+
+/**
+ * O painel lateral fica fechado enquanto um diálogo de restaurar ou excluir está aberto.
+ * Os dois são overlays de bibliotecas Radix diferentes: abertos juntos, o Esc e o pointer-events do body se perdem.
+ */
+export function sidePanelIsOpen(hasSelection: boolean, dialogsOpen: readonly boolean[]): boolean {
+  return hasSelection && !dialogsOpen.some(Boolean)
+}
+
 /** Origens automáticas ganham nome próprio quando não há autor humano. Nunca inventa um nome. */
 export const AUDIT_SOURCE_LABELS: Readonly<Record<string, string>> = {
   app: "Usuário do app",

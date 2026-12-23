@@ -42,9 +42,9 @@ mock.module("@/app/api/useCases/deletedLeads/deletedLeadsInstances", () => ({
   restoreDeletedLeadsBatchUseCase: { execute: batchExecute },
 }));
 
-const invalidateLeadFullCache = mock((_input: { leadId: string; teamId: string }) => undefined);
+const invalidateRestoredLeadCache = mock((_input: { leadId: string; teamId: string }) => undefined);
 mock.module("@/lib/cache/invalidation", () => ({
-  invalidateLeadFullCache,
+  invalidateRestoredLeadCache,
 }));
 
 const { GET: listGet } = await import("./route");
@@ -94,7 +94,7 @@ beforeEach(() => {
   auditExecute.mockClear();
   restoreExecute.mockClear();
   batchExecute.mockClear();
-  invalidateLeadFullCache.mockClear();
+  invalidateRestoredLeadCache.mockClear();
 });
 
 describe("rotas do backoffice da lixeira: sem acesso ao backoffice", () => {
@@ -211,7 +211,7 @@ describe("rotas do backoffice da lixeira: gerente", () => {
       actorProfileId: MANAGER_PROFILE_ID,
       source: "backoffice",
     });
-    expect(invalidateLeadFullCache).not.toHaveBeenCalled();
+    expect(invalidateRestoredLeadCache).not.toHaveBeenCalled();
   });
 
   it("POST restore de lead de estúdio: 200 e invalida o cache do time daquele lead", async () => {
@@ -223,7 +223,7 @@ describe("rotas do backoffice da lixeira: gerente", () => {
       params(LEAD_ID),
     );
     expect(response.status).toBe(200);
-    expect(invalidateLeadFullCache).toHaveBeenCalledWith({ leadId: LEAD_ID, teamId: TEAM_ID });
+    expect(invalidateRestoredLeadCache).toHaveBeenCalledWith({ leadId: LEAD_ID, teamId: TEAM_ID });
   });
 
   it("POST restore de estúdio sem teamId: 400 e sem chamar o caso de uso", async () => {
@@ -301,7 +301,7 @@ describe("rotas do backoffice da lixeira: gerente", () => {
     expect(body.result.results).toHaveLength(3);
     expect(body.result.restored).toBe(2);
     expect(body.result.failed).toBe(1);
-    expect(invalidateLeadFullCache.mock.calls).toEqual([[{ leadId: studioOk, teamId: TEAM_ID }]]);
+    expect(invalidateRestoredLeadCache.mock.calls).toEqual([[{ leadId: studioOk, teamId: TEAM_ID }]]);
   });
 
   it("não existe rota de purge no backoffice", () => {

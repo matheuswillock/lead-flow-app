@@ -7,7 +7,13 @@ import { Input } from "@/components/reui/input"
 import { Label } from "@/components/reui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/reui/sheet"
+import { DELETED_LEAD_SHEET_CLOSE_CLASS } from "./deletedLeadSheetClasses"
 import type { DeletedLeadPeopleOptions } from "./deletedLeadTypes"
+
+/** Um só estilo para todos os rótulos da barra e do painel de filtros (datas e selects). */
+const FILTER_LABEL_CLASS = "text-xs font-medium text-muted-foreground"
+/** Campos com a mesma altura: 40 px no desktop (como o select), 44 px no toque. */
+const FILTER_FIELD_CLASS = "h-10 max-lg:h-11"
 
 /** Valores dos filtros como a tela os guarda. Vazio = sem filtro. */
 export type DeletedLeadFilterValues = {
@@ -76,12 +82,12 @@ function MobileFiltersSheet(props: DeletedLeadsFiltersProps) {
           {props.activeCount > 0 ? <span className="tabular-nums">({props.activeCount})</span> : null}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
-        <SheetHeader>
+      <SheetContent side="bottom" className={`max-h-[85vh] overflow-y-auto ${DELETED_LEAD_SHEET_CLOSE_CLASS}`}>
+        <SheetHeader className="text-left">
           <SheetTitle>Filtros</SheetTitle>
           <SheetDescription>Combine quantos filtros quiser.</SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-3 px-4 pb-6">
+        <div className="flex flex-col gap-3 px-4 pt-4 pb-6">
           <DeletedLeadFilterFields {...props} stacked />
         </div>
       </SheetContent>
@@ -98,24 +104,24 @@ function DeletedLeadFilterFields({ values, people, statusOptions, sourceOptions,
   return (
     <>
       <div className={`${fieldClass} ${stacked ? "" : "w-40"}`}>
-        <Label htmlFor={fromId}>Excluído de</Label>
+        <Label htmlFor={fromId} className={FILTER_LABEL_CLASS}>Excluído de</Label>
         <Input
           id={fromId}
           type="date"
           value={values.from}
           max={values.to || undefined}
-          className="max-lg:h-11"
+          className={FILTER_FIELD_CLASS}
           onChange={(event) => onChange("from", event.target.value)}
         />
       </div>
       <div className={`${fieldClass} ${stacked ? "" : "w-40"}`}>
-        <Label htmlFor={toId}>Excluído até</Label>
+        <Label htmlFor={toId} className={FILTER_LABEL_CLASS}>Excluído até</Label>
         <Input
           id={toId}
           type="date"
           value={values.to}
           min={values.from || undefined}
-          className="max-lg:h-11"
+          className={FILTER_FIELD_CLASS}
           onChange={(event) => onChange("to", event.target.value)}
         />
       </div>
@@ -147,14 +153,15 @@ type FilterSelectProps = {
 
 /** Select com "Todos" como primeiro item; a escolha vazia vira o sentinela e volta para "" ao sair. */
 function FilterSelect({ label, value, options, onChange }: FilterSelectProps) {
+  const triggerId = useId()
   return (
     <div className="flex min-w-40 flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <Label htmlFor={triggerId} className={FILTER_LABEL_CLASS}>{label}</Label>
       <Select
         value={value === "" ? ALL_VALUE : value}
         onValueChange={(next) => onChange(next === ALL_VALUE ? "" : next)}
       >
-        <SelectTrigger aria-label={label} className="w-full max-lg:h-11">
+        <SelectTrigger id={triggerId} className="w-full max-lg:h-11">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -196,10 +203,10 @@ function DeletedLeadSearchField({ value, onChange }: { value: string; onChange: 
     <Input
       type="search"
       aria-label="Buscar"
-      placeholder="Buscar por nome, código, e-mail ou telefone"
+      placeholder="Nome, código, e-mail ou telefone"
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
-      className="max-lg:h-11"
+      className={FILTER_FIELD_CLASS}
     />
   )
 }

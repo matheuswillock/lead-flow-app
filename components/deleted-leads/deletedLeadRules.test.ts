@@ -4,10 +4,40 @@ import {
   auditChangedFieldLabel,
   auditEventLabel,
   countdownLabel,
+  countdownPhrase,
   countdownTone,
   formatSaoPauloDateTime,
   formatSaoPauloTime,
+  sidePanelIsOpen,
 } from "./deletedLeadRules"
+
+describe("countdownPhrase", () => {
+  it("diz Expira em antes do prazo, para a lista do celular", () => {
+    expect(countdownPhrase(30)).toBe("Expira em 30 dias")
+    expect(countdownPhrase(1)).toBe("Expira em 1 dia")
+    expect(countdownPhrase(5)).toBe("Expira em 5 dias")
+  })
+
+  it("mantém Expira hoje no último dia e travessão sem prazo", () => {
+    expect(countdownPhrase(0)).toBe("Expira hoje")
+    expect(countdownPhrase(null)).toBe("—")
+  })
+})
+
+describe("sidePanelIsOpen", () => {
+  it("abre só com um lead selecionado e nenhum diálogo por cima", () => {
+    expect(sidePanelIsOpen(true, [false, false])).toBe(true)
+  })
+
+  it("fecha enquanto um diálogo de restaurar ou excluir está aberto", () => {
+    expect(sidePanelIsOpen(true, [true, false])).toBe(false)
+    expect(sidePanelIsOpen(true, [false, true])).toBe(false)
+  })
+
+  it("sem lead selecionado não abre", () => {
+    expect(sidePanelIsOpen(false, [false, false])).toBe(false)
+  })
+})
 
 describe("countdownTone", () => {
   it("não destaca prazo longo", () => {

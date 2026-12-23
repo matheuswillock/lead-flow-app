@@ -15,6 +15,7 @@ import {
   auditEventLabel,
   formatSaoPauloDateTime,
 } from "./deletedLeadRules"
+import { DELETED_LEAD_SHEET_CLOSE_CLASS } from "./deletedLeadSheetClasses"
 import type { DeletedLeadAuditEntry, DeletedLeadAuditValues, DeletedLeadItem } from "./deletedLeadTypes"
 
 export type DeletedLeadAuditState = {
@@ -37,14 +38,20 @@ export type DeletedLeadSidePanelProps = {
   onPurge?: (item: DeletedLeadItem) => void
   /** Rótulo do status. Padrão: status de estúdio. */
   statusLabel?: (status: string) => string
+  /** Ao fechar, a tela decide o foco (o gatilho do lead ou o título). Ver `deletedLeadFocus.ts`. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function DeletedLeadSidePanel(props: DeletedLeadSidePanelProps) {
-  const { item, open, onOpenChange } = props
+  const { item, open, onOpenChange, onCloseAutoFocus } = props
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-        {item ? <DeletedLeadPanelBody {...props} item={item} /> : <SheetHeader><SheetTitle className="sr-only">Lead excluído</SheetTitle></SheetHeader>}
+      <SheetContent
+        side="right"
+        className={`w-full overflow-y-auto sm:max-w-md ${DELETED_LEAD_SHEET_CLOSE_CLASS}`}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        {item ? <DeletedLeadPanelBody {...props} item={item} /> : <SheetHeader className="text-left"><SheetTitle className="sr-only">Lead excluído</SheetTitle></SheetHeader>}
       </SheetContent>
     </Sheet>
   )
@@ -65,7 +72,7 @@ function DeletedLeadPanelBody({
 }: DeletedLeadPanelBodyProps) {
   return (
     <div className="flex flex-col gap-5 p-4">
-      <SheetHeader className="p-0">
+      <SheetHeader className="p-0 pr-10 text-left">
         <SheetTitle className="text-xl">{item.name}</SheetTitle>
         <SheetDescription>{item.leadCode ?? "Sem código"}</SheetDescription>
       </SheetHeader>
@@ -111,7 +118,8 @@ function DeletedLeadPanelBody({
 
 function DeletedLeadDetails({ item, statusLabel }: { item: DeletedLeadItem; statusLabel: (status: string) => string }) {
   const rows: Array<[string, string]> = [
-    ["Contato", [item.phone, item.email].filter(Boolean).join(" · ") || "—"],
+    ["Telefone", item.phone || "—"],
+    ["E-mail", item.email || "—"],
     ["Status", item.status ? statusLabel(item.status) : "—"],
     ["SDR", item.sdrName ?? "—"],
     ["Closer", item.closerName ?? "—"],
@@ -190,7 +198,7 @@ function DeletedLeadTimeline({ audit, onRetry }: { audit: DeletedLeadAuditState;
             <span className="text-xs text-muted-foreground">
               {formatSaoPauloDateTime(entry.createdAt)} · {auditActorLabel(entry.actorName, entry.source)}
             </span>
-            <AuditChanges before={entry.before} after={entry.after} changedFields={entry.changedFields} />
+            <AuditChanges event={entry.event} before={entry.before} after={entry.after} changedFields={entry.changedFields} />
           </li>
         ))}
       </ol>
@@ -198,17 +206,21 @@ function DeletedLeadTimeline({ audit, onRetry }: { audit: DeletedLeadAuditState;
   )
 }
 
+/** Na criação não há "antes": mostra só o valor inicial e nenhuma linha de "alterado". */
 function AuditChanges({
+  event,
   before,
   after,
   changedFields,
 }: {
+  event: string | null
   before: DeletedLeadAuditValues | null
   after: DeletedLeadAuditValues | null
   changedFields: string[]
 }) {
+  const creation = event === "CREATE"
   const scalarKeys = Object.keys(after ?? before ?? {}).filter((key) => FIELD_LABELS[key] !== undefined && changedFields.includes(key))
-  const idLines = changedFields.map((field) => auditChangedFieldLabel(field)).filter((line): line is string => line !== null)
+  const idLines = creation ? [] : changedFields.map((field) => auditChangedFieldLabel(field)).filter((line): line is string => line !== null)
   if (scalarKeys.length === 0 && idLines.length === 0) return null
 
   return (
@@ -218,7 +230,9 @@ function AuditChanges({
       ))}
       {scalarKeys.map((key) => (
         <li key={key}>
-          {FIELD_LABELS[key]}: {formatValue(key, before?.[key])} → {formatValue(key, after?.[key])}
+          {creation
+            ? `${FIELD_LABELS[key]}: ${formatValue(key, after?.[key])}`
+            : `${FIELD_LABELS[key]}: ${formatValue(key, before?.[key])} → ${formatValue(key, after?.[key])}`}
         </li>
       ))}
     </ul>

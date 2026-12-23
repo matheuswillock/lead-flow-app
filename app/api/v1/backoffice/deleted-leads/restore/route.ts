@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Output } from "@/lib/output";
 import { restoreDeletedLeadsBatchUseCase } from "@/app/api/useCases/deletedLeads/deletedLeadsInstances";
-import { invalidateLeadFullCache } from "@/lib/cache/invalidation";
+import { invalidateRestoredLeadCache } from "@/lib/cache/invalidation";
 import {
   backofficeRestoreBatchBodySchema,
   jsonOutput,
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     for (const result of output.result.results as Array<{ leadId: string; kind: string; restored: boolean }>) {
       const item = items.find((candidate) => candidate.leadId === result.leadId);
       if (result.restored && result.kind === "studio" && item?.teamId) {
-        invalidateLeadFullCache({ leadId: result.leadId, teamId: item.teamId });
+        invalidateRestoredLeadCache({ leadId: result.leadId, teamId: item.teamId });
       }
     }
     return jsonOutput(output, 200);

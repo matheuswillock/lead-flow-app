@@ -241,18 +241,23 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     const { master } = await findTeamContext();
     await seedDeletedLead({ name, leadCode: `E2ERST${token}`, deletedById: master.id });
 
+    // Funil aberto antes da restauração: a listagem fica em cache sem o lead, como numa sessão real.
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
+    await page.getByPlaceholder("Filtrar por nome...").fill(name);
+    await expect(page.getByText(name)).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+
     await openDeletedLeads(page, token);
     const row = page.getByRole("row", { name: new RegExp(name) });
     await expect(row).toHaveCount(1);
-    await row.getByRole("button", { name: "Restaurar" }).click();
+    await row.getByRole("button", { name: "Restaurar", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 
-    await expect(async () => {
-      await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
-      await page.getByPlaceholder("Filtrar por nome...").fill(name);
-      await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
-    }).toPass({ timeout: 60_000 });
+    // Uma única abertura do funil: retentar a navegação escondia o defeito da primeira leitura.
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
+    await page.getByPlaceholder("Filtrar por nome...").fill(name);
+    await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
   });
 
   test("excluir definitivamente só libera após digitar o código do lead", async ({ page }) => {
@@ -285,6 +290,92 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
     expect(await getPrisma().lead.findUnique({ where: { id: lead.id } })).toBeNull();
+  });
+
+  test("painel → Restaurar → Esc fecha só o diálogo; o Esc seguinte fecha o painel com foco no lead", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Painel Esc E2E ${token}`;
+    const { master } = await findTeamContext();
+    await seedDeletedLead({ name, leadCode: `E2EPEA${token}`, deletedById: master.id });
+
+    await openDeletedLeads(page, token);
+    const leadButton = page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name, exact: true });
+    await leadButton.click();
+
+    const panel = page.getByRole("dialog", { name });
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Restaurar", exact: true }).click();
+
+    const restoreDialog = page.getByRole("alertdialog", { name: `Restaurar ${name}?` });
+    await expect(restoreDialog).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(restoreDialog).toHaveCount(0);
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(leadButton).toBeFocused();
+    await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+    await page.getByRole("searchbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
+  });
+
+  test("painel → Restaurar → Cancelar devolve o painel e o foco ao lead; a página aceita clique", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Painel Cancelar E2E ${token}`;
+    const { master } = await findTeamContext();
+    await seedDeletedLead({ name, leadCode: `E2EPCA${token}`, deletedById: master.id });
+
+    await openDeletedLeads(page, token);
+    const leadButton = page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name, exact: true });
+    await leadButton.click();
+
+    const panel = page.getByRole("dialog", { name });
+    await panel.getByRole("button", { name: "Restaurar", exact: true }).click();
+
+    const restoreDialog = page.getByRole("alertdialog", { name: `Restaurar ${name}?` });
+    await expect(restoreDialog).toBeVisible();
+    await restoreDialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(restoreDialog).toHaveCount(0);
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(leadButton).toBeFocused();
+    await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+    await page.getByRole("searchbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
+    expect(await getPrisma().lead.findFirst({ where: { name, deletedAt: { not: null } } })).not.toBeNull();
+  });
+
+  test("painel → Excluir definitivamente → Cancelar devolve o painel e o foco ao lead", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Painel Purga E2E ${token}`;
+    const { master } = await findTeamContext();
+    await seedDeletedLead({ name, leadCode: `E2EPPG${token}`, deletedById: master.id });
+
+    await openDeletedLeads(page, token);
+    const leadButton = page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name, exact: true });
+    await leadButton.click();
+
+    const panel = page.getByRole("dialog", { name });
+    await panel.getByRole("button", { name: "Excluir definitivamente", exact: true }).click();
+
+    const purgeDialog = page.getByRole("alertdialog", { name: `Excluir ${name} definitivamente?` });
+    await expect(purgeDialog).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await purgeDialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(purgeDialog).toHaveCount(0);
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(leadButton).toBeFocused();
+    await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+    await page.getByRole("searchbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
   });
 
   test("operador não acessa a tela nem a API de leads excluídos", async ({ context, page }) => {

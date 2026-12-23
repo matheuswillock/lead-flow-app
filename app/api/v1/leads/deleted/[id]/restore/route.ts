@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Output } from "@/lib/output";
 import { restoreDeletedLeadUseCase } from "@/app/api/useCases/deletedLeads/deletedLeadsInstances";
-import { invalidateLeadFullCache } from "@/lib/cache/invalidation";
+import { invalidateRestoredLeadCache } from "@/lib/cache/invalidation";
 import {
   isLeadId,
   jsonOutput,
@@ -31,7 +31,7 @@ export async function POST(
       actorProfileId: profileId,
       source: "app",
     });
-    if (output.isValid) invalidateLeadFullCache({ leadId: id, teamId });
+    if (output.isValid) invalidateRestoredLeadCache({ leadId: id, teamId });
     return jsonOutput(output, restoreHttpStatus(output));
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);

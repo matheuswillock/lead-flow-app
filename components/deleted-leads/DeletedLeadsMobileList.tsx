@@ -74,6 +74,7 @@ export function DeletedLeadsMobileList({
               ) : null}
               <button
                 type="button"
+                data-deleted-lead-trigger={item.id}
                 className="flex flex-col items-start gap-1 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 onClick={() => onOpen(item)}
               >
@@ -83,7 +84,7 @@ export function DeletedLeadsMobileList({
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <DeletedLeadCountdown days={item.daysUntilPurge} />
+              <DeletedLeadCountdown days={item.daysUntilPurge} verbose />
               <span className="text-muted-foreground">
                 Excluído por {auditActorLabel(item.deletedByName, item.source)}
               </span>
@@ -93,6 +94,7 @@ export function DeletedLeadsMobileList({
               {item.canRestore ? (
                 <Button
                   type="button"
+                  variant="outline"
                   className="ml-auto h-11"
                   disabled={restoringId === item.id}
                   aria-busy={restoringId === item.id}

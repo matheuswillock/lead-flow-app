@@ -43,7 +43,9 @@ mock.module("@/app/api/useCases/deletedLeads/deletedLeadsInstances", () => ({
   listDeletedLeadAuditUseCase: { execute: mock(async () => new Output(true, [], [], { items: [] })) },
 }));
 
+const invalidateRestoredLeadCache = mock((_input: { leadId: string; teamId: string }) => undefined);
 mock.module("@/lib/cache/invalidation", () => ({
+  invalidateRestoredLeadCache,
   invalidateLeadFullCache: mock(() => undefined),
 }));
 
@@ -165,6 +167,19 @@ describe("POST /api/v1/leads/deleted/{id}/purge", () => {
 });
 
 describe("POST /api/v1/leads/deleted/{id}/restore", () => {
+  it("restauração válida invalida o cache do lead com expiração imediata", async () => {
+    grant("manager");
+    invalidateRestoredLeadCache.mockClear();
+    const response = await restorePost(
+      new NextRequest(`http://localhost/api/v1/leads/deleted/${LEAD_ID}/restore`, { method: "POST" }),
+      params(LEAD_ID),
+    );
+    expect(response.status).toBe(200);
+    expect(invalidateRestoredLeadCache.mock.calls).toEqual([
+      [{ leadId: LEAD_ID, teamId: "11111111-1111-4111-8111-111111111111" }],
+    ]);
+  });
+
   it("conflito responde 409 com o código do lead que conflita", async () => {
     grant("manager");
     restoreExecute.mockImplementationOnce(async () =>

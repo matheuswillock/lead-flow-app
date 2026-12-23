@@ -86,7 +86,7 @@ test.describe("app/backoffice/(app)/clients/[masterId]/leads-excluidos", () => {
     await expect(page.getByRole("heading", { name: "Leads excluídos" })).toBeVisible({ timeout: 60_000 });
 
     const row = page.getByRole("row", { name: new RegExp(leadName) });
-    await expect(row.getByRole("cell", { name: teamName })).toBeVisible();
+    await expect(row.getByRole("cell", { name: teamName, exact: true })).toBeVisible();
     await expect(page.getByText("Excluir definitivamente")).toHaveCount(0);
 
     await row.getByRole("button", { name: "Restaurar time" }).click();
