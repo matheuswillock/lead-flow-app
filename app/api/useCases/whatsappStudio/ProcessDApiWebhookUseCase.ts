@@ -137,7 +137,6 @@ export class ProcessDApiWebhookUseCase {
           category: "other",
           sourceType: "whatsapp_studio_disconnected",
           sourceId: connectionId,
-          teamId,
           profileId: target.masterProfileId,
         },
       )
