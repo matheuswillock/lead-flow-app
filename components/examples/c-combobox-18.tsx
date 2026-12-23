@@ -10,8 +10,8 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@/components/ui/combobox"
-import { Field } from "@/components/ui/field"
+} from "@/components/reui/combobox"
+import { Field } from "@/components/reui/field"
 import { ChevronsUpDownIcon } from "lucide-react"
 
 const frameworks = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]

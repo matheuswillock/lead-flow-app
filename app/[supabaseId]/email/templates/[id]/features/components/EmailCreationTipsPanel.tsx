@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import { AlertTriangle, Info, Lightbulb } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { useTemplateEditorStudioContext } from "@/components/email/template-editor/TemplateEditorStudioContext"
 import { useTeamContext } from "@/app/context/TeamContext"
 import { createTemplateEditorService } from "../services/TemplateEditorService"

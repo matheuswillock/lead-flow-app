@@ -1,15 +1,15 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   Sheet,
   SheetContent,
@@ -17,9 +17,9 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/sheet"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Separator } from "@/components/reui/separator"
 import { CampaignStatusBadge } from "@/components/email/CampaignStatusBadge"
 import { formatEmailCreatorLabel } from "@/lib/email/format-email-creator"
 import { DEFAULT_TZ, formatIntimezone } from "@/lib/dates"

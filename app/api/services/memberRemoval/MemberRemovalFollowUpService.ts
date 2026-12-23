@@ -16,6 +16,7 @@ export type MemberRemovalFollowUpResult = {
   releasedLeads: number
   notifiedLeads: number
   sessionsRevoked: boolean
+  mcpGrantsRevoked: number
 }
 
 function buildMessage(lead: ReleasedLead, removedName: string): string {
@@ -49,9 +50,19 @@ export class MemberRemovalFollowUpService {
       [] as ReleasedLead[],
     )
     const notifiedLeads = await this.notifyOrphans(teamId, removedProfileId, removedName, released)
+    const mcpGrantsRevoked = await this.revokeMcpGrants(teamId, removedProfileId)
     const sessionsRevoked = await this.endAccessIfNoTeamLeft(teamId, removedProfileId, profile?.supabaseId ?? null)
 
-    return { releasedLeads: released.length, notifiedLeads, sessionsRevoked }
+    return { releasedLeads: released.length, notifiedLeads, sessionsRevoked, mcpGrantsRevoked }
+  }
+
+  /** Quem saiu do time perde as conexões MCP que davam acesso a ele, mesmo que ainda esteja em outro time. */
+  private async revokeMcpGrants(teamId: string, removedProfileId: string): Promise<number> {
+    return this.safely(
+      "revogar conexões MCP",
+      () => this.repository.revokeMcpGrantsOfMember(teamId, removedProfileId),
+      0,
+    )
   }
 
   /**
@@ -67,6 +78,7 @@ export class MemberRemovalFollowUpService {
       const revoked = await this.safely(
         "tratar membro do time excluído",
         async () => {
+          await this.revokeMcpGrants(input.teamId, profileId)
           const profile = await this.repository.findProfileForRemoval(profileId)
           return this.endAccessIfNoTeamLeft(input.teamId, profileId, profile?.supabaseId ?? null)
         },

@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { Building2, Crown, Users } from "lucide-react"
 
 import { formatBRL, installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import type { PublicCheckoutBillingType, PublicCheckoutDetails } from "./publicCheckoutTypes"
 
 function iconFor(icon: PublicCheckoutDetails["invoiceItems"][number]["icon"]) {

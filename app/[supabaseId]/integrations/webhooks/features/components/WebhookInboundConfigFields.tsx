@@ -1,10 +1,10 @@
 "use client";
 
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Field, FieldGroup } from "@/components/ui/field";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
+import { Field, FieldGroup } from "@/components/reui/field";
 
 export type WebhookInboundFormValues = {
   name: string;

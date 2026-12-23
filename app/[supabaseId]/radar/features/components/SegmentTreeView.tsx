@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { ChevronDown, ChevronRight, Mail, GitBranch } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import { RadarSegmentCard } from "./RadarSegmentCard"
 import type { RadarCustomSegmentListItem } from "../context/RadarTypes"

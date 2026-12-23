@@ -8,15 +8,15 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from "@/components/ui/context-menu"
+} from "@/components/reui/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/dropdown-menu"
+import { Button } from "@/components/reui/button"
 import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { cn } from "@/lib/utils"
 import { EDIT_WINDOW_HINT } from "./whatsAppMessageRules"

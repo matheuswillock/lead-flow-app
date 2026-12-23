@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,10 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/dialog"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Textarea } from "@/components/reui/textarea"
 import type { UseBackofficeContatosReturn } from "../hooks/useBackofficeContatos"
 
 type Props = Pick<UseBackofficeContatosReturn, "canManage" | "creatingList" | "handleCreateList">

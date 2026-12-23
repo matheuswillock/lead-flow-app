@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +13,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/reui/alert-dialog";
 import type { TemplateHistoryItem, TemplateVersionItem } from "../context/TemplateEditorTypes";
 
 const HISTORY_LABELS: Record<string, string> = {

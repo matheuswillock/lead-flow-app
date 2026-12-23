@@ -2,12 +2,12 @@
 
 import { useState } from "react"
 import { CheckCircle2, Globe, LoaderCircle, Mail, Plus, Star, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Table,
   TableBody,
@@ -15,7 +15,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import type { useBackofficeSettings } from "../hooks/useBackofficeSettings"
 

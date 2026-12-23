@@ -15,25 +15,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/select"
+import { Skeleton } from "@/components/reui/skeleton"
 import type { UpsertEmailVariableData } from "../services/IEmailSettingsService"
 import { useEmailSettingsContext } from "../context/EmailSettingsContext"
 import type { EmailGlobalVariable, EmailVariableValueSource } from "../context/EmailSettingsTypes"

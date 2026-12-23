@@ -1,11 +1,11 @@
 import { Mail } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
 
 type Props = {

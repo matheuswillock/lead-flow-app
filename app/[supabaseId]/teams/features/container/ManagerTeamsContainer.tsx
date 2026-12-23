@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/reui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip";
 import { Clock, RefreshCw } from "lucide-react";
 import { DataTable } from "@/app/[supabaseId]/components/data-table/DataTable";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";

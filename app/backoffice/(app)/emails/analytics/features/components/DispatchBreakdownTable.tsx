@@ -5,9 +5,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/table"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { formatDateTime } from "@/lib/dates"
 import { DEFAULT_TZ } from "@/lib/dates/DEFAULT_TZ"
 import { DispatchStatusBadge } from "./DispatchStatusBadge"

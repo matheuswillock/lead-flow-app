@@ -2,14 +2,14 @@
 
 import { Download, GitBranch, ListPlus, Lock, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { useOptionalTeamContext } from "@/app/context/TeamContext"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import type { RadarExportFormat } from "@/lib/radar/exportRadarProfiles"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type RefObject } from "react"
 import { Info, Loader2, Lock } from "lucide-react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 
 import { CardTokenizationField } from "@/components/payments/CardTokenizationField"
 import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization"
@@ -21,7 +21,7 @@ import {
   phaseIndexForField,
   previousPhaseIndex,
 } from "@/components/checkout/checkoutPhases"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { SelfCheckoutAddons } from "../components/SelfCheckoutAddons"
 import { SelfCheckoutBuyerFields } from "../components/SelfCheckoutBuyerFields"
 import { SelfCheckoutCoupon } from "../components/SelfCheckoutCoupon"

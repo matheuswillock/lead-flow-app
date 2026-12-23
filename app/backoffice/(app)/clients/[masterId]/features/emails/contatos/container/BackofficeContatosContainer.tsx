@@ -1,14 +1,14 @@
 "use client"
 
 import { BookUser } from "lucide-react"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import { useBackofficeContatos } from "../hooks/useBackofficeContatos"
 import { BackofficeContactListPanel } from "../components/BackofficeContactListPanel"
 import { BackofficeContactListCreateModal } from "../components/BackofficeContactListCreateModal"

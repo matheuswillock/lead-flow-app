@@ -1,19 +1,19 @@
 'use client';
 
 import * as React from 'react';
-import { Column } from '@tanstack/react-table';
+import { Column } from '@tanstack/react-table-v8';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { DateRange } from 'react-day-picker';
 
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
+import { Button } from '@/components/reui/button';
+import { DateRangeSelectorField } from '@/components/date-range-selector-field';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
+} from '@/components/reui/popover';
 import { cn } from '@/lib/utils';
 
 interface DataTableDateFilterProps<TData, TValue> {
@@ -75,15 +75,16 @@ export function DataTableDateFilter<TData, TValue>({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="range"
-          selected={dateRange}
-          onSelect={handleDateSelect}
-          weekdayLabelFormat="short"
-          locale={ptBR}
-          numberOfMonths={2}
-          disabled={(date) => date > new Date()}
-        />
+        <div className="p-2">
+          <DateRangeSelectorField
+            label="Período"
+            value={dateRange}
+            onChange={handleDateSelect}
+            maxDate={new Date()}
+
+            numberOfMonths={2}
+          />
+        </div>
         {(dateRange?.from || dateRange?.to) && (
           <div className="border-t p-2">
             <Button

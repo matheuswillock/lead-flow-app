@@ -1,5 +1,5 @@
 // import { DashboardMetrics } from '@/app/api/services/DashboardInfosService'
-// import { Badge } from '@/components/ui/badge'
+// import { Badge } from '@/components/reui/badge'
 import {
   Card,
   CardAction,
@@ -7,7 +7,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@/components/reui/card'
 import { DashboardMetricsData } from '../services/IDashboardMetricsService'
 // import { TrendingDown, TrendingUp } from 'lucide-react'
 

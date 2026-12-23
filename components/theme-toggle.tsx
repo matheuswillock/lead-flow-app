@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTheme } from "next-themes"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { SunIcon } from "./ui/sun"
 import { MoonIcon } from "./ui/moon"
 

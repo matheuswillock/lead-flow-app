@@ -2,8 +2,8 @@
 
 import { Check } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Badge } from "@/components/reui/badge"
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group"
 import type {
   SelfCheckoutBillingType,
   SelfCheckoutCycle,

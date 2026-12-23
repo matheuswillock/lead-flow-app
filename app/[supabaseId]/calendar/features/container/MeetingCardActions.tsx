@@ -2,7 +2,7 @@
 
 import { BadgeCheck, CalendarClock, CircleCheckBig, Loader2, UserX, XCircle } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 
 type ToggleAction = { saving: boolean; onClick: () => void }

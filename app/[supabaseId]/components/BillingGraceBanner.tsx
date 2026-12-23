@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { AlertTriangle, ArrowRight } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /** "08/11" no fuso de São Paulo, o mesmo da regra de vencimento. */
 function formatGraceDate(iso: string): string {

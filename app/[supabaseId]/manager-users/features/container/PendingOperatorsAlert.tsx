@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, RefreshCw } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 
 interface PendingOperatorsAlertProps {
   count: number;

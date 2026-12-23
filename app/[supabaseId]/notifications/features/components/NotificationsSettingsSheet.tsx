@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Switch } from "@/components/ui/switch";
+} from "@/components/reui/sheet";
+import { Switch } from "@/components/reui/switch";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { WEB_PUSH_CONSENT_VERSION } from "@/lib/web-push/constants";
 import { useWebPushNotifications } from "../hooks/useWebPushNotifications";

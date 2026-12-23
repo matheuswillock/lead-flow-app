@@ -1,7 +1,7 @@
 "use client"
 
 import { ShieldCheck } from "lucide-react"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Field,
   FieldContent,
@@ -10,8 +10,8 @@ import {
   FieldLabel,
   FieldSeparator,
   FieldTitle,
-} from "@/components/ui/field"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/field"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useEmailSettingsContext } from "../context/EmailSettingsContext"
 import { EmailSettingsSectionCard } from "./EmailSettingsSectionCard"
 

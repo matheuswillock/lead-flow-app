@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 
 import { coerceBillingType } from "@/lib/payment-methods/availability-client";
 import { useAvailableBillingTypes } from "@/lib/payment-methods/useAvailableBillingTypes";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/reui/dialog";
 import {
   Form,
   FormControl,
@@ -24,11 +24,11 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+} from "@/components/reui/form";
+import { Input } from "@/components/reui/input";
 import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput";
-import { Switch } from "@/components/ui/switch";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/reui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
 import {
   Table,
   TableBody,
@@ -36,7 +36,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 
 import {
   CreateManagerUserSchema,

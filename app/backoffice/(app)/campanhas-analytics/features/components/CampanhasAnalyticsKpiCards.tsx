@@ -1,9 +1,9 @@
 "use client"
 
 import { AlertCircle } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useCampanhasAnalytics } from "../context/useCampanhasAnalyticsHook"
 import {
   formatCampaignAnalyticsInteger,

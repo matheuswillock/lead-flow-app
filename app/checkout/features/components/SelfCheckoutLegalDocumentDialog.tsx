@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import { contractingLegalDocuments } from "@/lib/legal/contracting-legal-documents"
 import type { LegalSegment } from "@/lib/legal/legal-document-types"
 

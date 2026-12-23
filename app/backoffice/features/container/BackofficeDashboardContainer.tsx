@@ -1,8 +1,8 @@
 "use client"
 
 import { Users, CreditCard, CheckCircle, DollarSign } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeDashboard } from "../context/BackofficeDashboardContext"
 
 function formatCurrency(value: number) {

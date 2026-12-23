@@ -20,8 +20,8 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+} from "@/components/reui/dialog"
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
 import { cn } from "@/lib/utils"
 import { isValidPhone, maskPhone, unmask } from "@/lib/masks"
 

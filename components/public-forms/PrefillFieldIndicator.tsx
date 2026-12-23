@@ -4,7 +4,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/reui/tooltip"
 
 export const PREFILL_FIELD_INDICATOR_MESSAGE =
   "Preenchido automaticamente a partir do seu cadastro. Confira e corrija se não for você."

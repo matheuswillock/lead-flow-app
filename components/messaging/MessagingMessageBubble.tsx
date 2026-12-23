@@ -11,15 +11,15 @@ import {
 } from "lucide-react"
 import { format, parseISO } from "date-fns"
 import { useState, type ReactNode } from "react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Bubble, BubbleContent } from "@/components/ui/bubble"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
+import { Bubble, BubbleContent } from "@/components/reui/bubble"
 import {
   Message,
   MessageContent,
   MessageFooter,
   MessageHeader,
-} from "@/components/ui/message"
+} from "@/components/reui/message"
 import { cn } from "@/lib/utils"
 import { MessagingFormattedText } from "./formatMessagingText"
 import type { MessagingContactLookup, MessagingLinkPreview, MessagingMessage } from "./types"

@@ -2,8 +2,8 @@
 
 import type { ComponentProps } from "react"
 
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import { formatDocumentInput } from "@/lib/masks"
 import type {
   AdhesionPaymentFieldErrors,

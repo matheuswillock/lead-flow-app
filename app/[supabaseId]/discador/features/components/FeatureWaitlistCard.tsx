@@ -11,18 +11,18 @@ import {
 } from "lucide-react"
 import type { CountryCode } from "libphonenumber-js/min"
 import { BrazilianPhoneInput } from "@/components/forms/fields/BrazilianPhoneInput"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/field"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Textarea } from "@/components/reui/textarea"
 import type { FeatureWaitlistStatusData } from "../context/FeatureWaitlistTypes"
 
 interface FeatureWaitlistCardProps {

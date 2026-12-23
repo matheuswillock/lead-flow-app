@@ -22,9 +22,9 @@ export function DeletedLeadCountdown({ days, verbose = false }: DeletedLeadCount
   return (
     <Badge
       variant="outline"
-      className="gap-1 border-semantic-warning-border bg-semantic-warning-surface font-semibold text-semantic-warning"
+      className="gap-1 whitespace-nowrap border-semantic-warning-border bg-semantic-warning-surface font-semibold text-semantic-warning"
     >
-      <AlarmClock aria-hidden="true" />
+      <AlarmClock aria-hidden="true" className="size-3 shrink-0" />
       {label}
     </Badge>
   )

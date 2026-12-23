@@ -3,8 +3,8 @@
 import { useCallback, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowRightLeft } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Card, CardContent } from "@/components/reui/card";
 import LeadDialog from "@/app/[supabaseId]/components/LeadDialog";
 import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes";
 import { useUserContext } from "@/app/context/UserContext";

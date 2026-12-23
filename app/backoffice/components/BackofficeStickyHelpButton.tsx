@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleHelp } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { cn } from "@/lib/utils";
 
 type BackofficeStickyHelpButtonProps = {

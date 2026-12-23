@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/reui/card";
 import { OperatorConfirmedContainer } from "./features/container/OperatorConfirmedContainer";
 import { OperatorConfirmedProvider } from "./features/context/OperatorConfirmedContext";
 

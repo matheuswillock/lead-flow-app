@@ -56,6 +56,7 @@ Fotos de SDR e closer, filtros RE UI, ações no menu de três pontos, lead comp
 | O menu não abria dentro do painel | o menu nasce dentro do painel |
 | Esc no menu fecharia o painel junto | Esc fecha só o menu |
 | Texto digitado logo após "Limpar filtros" se perdia | a busca é limpa na hora, sem esperar a URL |
+| Com o `Badge` novo da `develop`, o selo de prazo ficou com ícone grande e quebrava linha | tamanho do ícone fixado e texto em uma linha |
 
 Os dois contrastes do tema claro vêm de token e componente compartilhados do app e não foram alterados aqui.
 

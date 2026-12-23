@@ -5,20 +5,20 @@ import { format, differenceInCalendarDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { X } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/reui/badge';
+import { Button } from '@/components/reui/button';
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/reui/dialog';
+import { Input } from '@/components/reui/input';
+import { Label } from '@/components/reui/label';
+import { Separator } from '@/components/reui/separator';
+import { Skeleton } from '@/components/reui/skeleton';
+import { Textarea } from '@/components/reui/textarea';
 import { cn } from '@/lib/utils';
 import { useCarteiraContext } from '../context/CarteiraContext';
 import {

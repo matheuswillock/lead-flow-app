@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { ArrowRight, Check, Copy, Mail, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/reui/badge'
+import { Button } from '@/components/reui/button'
 import { formatEmailCreatorLabel } from '@/lib/email/format-email-creator'
 import {
   DropdownMenu,
@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/components/reui/dropdown-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,16 +22,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@/components/reui/alert-dialog'
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+} from '@/components/reui/dialog'
+import { Label } from '@/components/reui/label'
+import { Textarea } from '@/components/reui/textarea'
 import { Spinner } from '@/components/ui/spinner'
 import type { Template } from '../context/TemplatesTypes'
 import { useOptionalStudioEmailHost } from '@/lib/email/studio-email-host'

@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { ClipboardList } from "lucide-react"
 import { renderActivityBodyWithMentions } from "./TimelineActivityReactions"
 

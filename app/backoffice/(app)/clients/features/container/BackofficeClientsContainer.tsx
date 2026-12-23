@@ -4,18 +4,18 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { AlertCircle, ChevronDown, Mail, Plus, Users, X } from "lucide-react"
-import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
+import { Accordion, AccordionContent, AccordionItem } from "@/components/reui/accordion"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/select"
+import { Skeleton } from "@/components/reui/skeleton"
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout"
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter"
 import {
@@ -25,7 +25,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useBackofficeClients } from "../context/BackofficeClientsContext"
 import type {
   BackofficeClientsFilters,

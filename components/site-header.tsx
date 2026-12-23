@@ -3,8 +3,8 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Separator } from '@/components/ui/separator'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { Separator } from '@/components/reui/separator'
+import { SidebarTrigger } from '@/components/reui/sidebar'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { NotificationsDropdown, type NotificationFeedItem } from '@/components/examples/c-dropdown-menu-11'
 import { useNotifications } from '@/app/[supabaseId]/notifications/features/context/NotificationsHook'
@@ -15,7 +15,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+} from '@/components/reui/breadcrumb'
 import { usePageBreadcrumb } from '@/app/context/PageBreadcrumbContext'
 
 const EMAIL_SECTION_LABELS: Record<string, string> = {
