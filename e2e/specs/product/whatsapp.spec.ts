@@ -72,7 +72,22 @@ test.describe("app/[supabaseId]/whatsapp", () => {
         json: {
           isValid: true,
           errorMessages: [],
-          result: { hasAddonAccess: true, canManage: true, connection: null },
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            connection: {
+              id: "connection-e2e",
+              teamId: "team-e2e",
+              status: "connected",
+              isEnabled: true,
+              phoneNumber: "5511999999999",
+              displayName: "E2E",
+              qrCode: null,
+              qrCodeImage: null,
+              connectedAt: null,
+              disconnectedReason: null,
+            },
+          },
         },
       }),
     )
@@ -214,5 +229,46 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await expect(page.getByRole("button", { name: "Gravar áudio" })).toBeEnabled()
     await expect.poll(() => mediaUploadCount).toBe(0)
     await expect(page.getByText("áudio gravado")).toHaveCount(0)
+  })
+
+  test("bloqueia o uso quando desconectado e exibe botão de reconexão para o master", async ({
+    page,
+  }) => {
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/connection$/, (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            connection: {
+              id: "connection-e2e",
+              teamId: "team-e2e",
+              status: "logged_out",
+              isEnabled: true,
+              phoneNumber: "5511920115511",
+              displayName: "Backstage",
+              qrCode: null,
+              qrCodeImage: null,
+              connectedAt: null,
+              disconnectedReason: "401: logged out from another device",
+            },
+          },
+        },
+      }),
+    )
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(
+      page.getByRole("heading", { name: "WhatsApp desconectado — conexão pendente" }),
+    ).toBeVisible()
+    const reconnectLink = page.getByRole("link", { name: "Reconectar WhatsApp" })
+    await expect(reconnectLink).toBeVisible()
+    await expect(reconnectLink).toHaveAttribute(
+      "href",
+      `/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`,
+    )
+    await expect(page.getByPlaceholder("Buscar conversa ou telefone")).toHaveCount(0)
   })
 })

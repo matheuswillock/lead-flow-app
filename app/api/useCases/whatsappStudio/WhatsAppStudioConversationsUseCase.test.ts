@@ -140,6 +140,7 @@ function makeRepositoryMock(
   return {
     getBackofficeDapiConfig: mock(async () => null),
     findTeamsByIds: mock(async () => []),
+    findTeamMasterForWhatsAppNotification: mock(async () => null),
     upsertBackofficeDapiConfig: mock(async () => ({
       apiKey: null,
       baseUrl: "https://api.d-api.cloud",
@@ -153,6 +154,7 @@ function makeRepositoryMock(
     findConnectionByTeamId: mock(async () => makeConnection()),
     findConnectionByWebhookToken: mock(async () => null),
     upsertConnection: mock(async () => makeConnection()),
+    claimDisconnectFromConnected: mock(async () => false),
     updateConnectionBySessionId: mock(async () => makeConnection()),
     findUniqueLeadMatchByPhone: mock(async () => null),
     upsertConversationFromWebhook: mock(async () => ({ id: "conv-1", contactAvatarUrl: null })),

@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import { ConnectionStatusIcon } from "../components/ConnectionStatusIcon"
+import { WhatsAppConnectionPendingCard } from "../components/WhatsAppConnectionPendingCard"
 import { WhatsAppPaywallCard } from "../components/WhatsAppPaywallCard"
 import { WhatsAppConversationList } from "../components/WhatsAppConversationList"
 import { WhatsAppChatThread } from "../components/WhatsAppChatThread"
@@ -132,6 +133,15 @@ export function WhatsAppStudioContainer() {
         ) : null}
       </header>
 
+      {!isConnectedAndEnabled ? (
+        <WhatsAppConnectionPendingCard
+          supabaseId={supabaseId}
+          isMaster={Boolean(currentUser?.isMaster)}
+          status={connection?.status ?? null}
+          isEnabled={Boolean(connection?.isEnabled)}
+          disconnectedReason={connection?.disconnectedReason ?? null}
+        />
+      ) : (
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className={
@@ -190,6 +200,7 @@ export function WhatsAppStudioContainer() {
           />
         </div>
       </div>
+      )}
 
       <NewConversationModal
         open={isNewConversationOpen}

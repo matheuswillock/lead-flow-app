@@ -207,9 +207,21 @@ export interface TeamLeadForWhatsApp {
   closerId: string | null
 }
 
+export interface TeamMasterWhatsAppNotificationTarget {
+  teamId: string
+  teamName: string
+  masterProfileId: string
+  masterSupabaseId: string | null
+  masterEmail: string
+  masterName: string | null
+}
+
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
+  findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
@@ -245,6 +257,15 @@ export interface IWhatsAppStudioRepository {
       disconnectedReason?: string | null
     },
   ): Promise<TeamWhatsAppConnectionRecord | null>
+  claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: WhatsAppStudioConnectionStatus
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean>
   findUniqueLeadMatchByPhone(teamId: string, phoneDigits: string): Promise<LeadMatchForPhone | null>
   upsertConversationFromWebhook(
     input: UpsertWebhookConversationInput,
