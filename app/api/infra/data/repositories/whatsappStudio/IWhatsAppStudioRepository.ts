@@ -257,6 +257,15 @@ export interface IWhatsAppStudioRepository {
       disconnectedReason?: string | null
     },
   ): Promise<TeamWhatsAppConnectionRecord | null>
+  claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: WhatsAppStudioConnectionStatus
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean>
   findUniqueLeadMatchByPhone(teamId: string, phoneDigits: string): Promise<LeadMatchForPhone | null>
   upsertConversationFromWebhook(
     input: UpsertWebhookConversationInput,

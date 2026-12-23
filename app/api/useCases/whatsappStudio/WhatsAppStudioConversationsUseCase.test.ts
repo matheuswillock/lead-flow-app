@@ -154,6 +154,7 @@ function makeRepositoryMock(
     findConnectionByTeamId: mock(async () => makeConnection()),
     findConnectionByWebhookToken: mock(async () => null),
     upsertConnection: mock(async () => makeConnection()),
+    claimDisconnectFromConnected: mock(async () => false),
     updateConnectionBySessionId: mock(async () => makeConnection()),
     findUniqueLeadMatchByPhone: mock(async () => null),
     upsertConversationFromWebhook: mock(async () => ({ id: "conv-1", contactAvatarUrl: null })),

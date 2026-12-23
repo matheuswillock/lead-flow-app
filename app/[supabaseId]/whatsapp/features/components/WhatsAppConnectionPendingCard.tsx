@@ -65,7 +65,7 @@ export function WhatsAppConnectionPendingCard({
     <div className="flex min-h-0 flex-1 items-center justify-center p-4 md:p-8">
       <GlowHoverCard className="w-full max-w-xl rounded-2xl border bg-card p-6 md:p-8">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-warning/10 text-warning">
             <WifiOff aria-hidden="true" className="h-5 w-5" />
           </div>
           <Badge variant="secondary">{copy.badge}</Badge>
