@@ -386,6 +386,19 @@ describe("lead do backoffice com adesão: anonimizado, com a adesão preservada"
     expect(purges[0]?.n).toBe(1);
   });
 
+  it("lead inserido já excluído ganha prazo: só o anonimizado fica sem, então a lixeira não o esconde", async () => {
+    const prisma = await loadPrisma();
+    const repo = await loadLeadDeletionRepository();
+    const name = `Lixeira ${randomUUID()}`;
+    const lead = await prisma.backofficeLead.create({ data: { name, deletedAt: T }, select: { id: true, purgeAfter: true } });
+
+    expect(lead.purgeAfter).toEqual(new Date(T.getTime() + 30 * DAY_MS));
+    const trash = await repo.list({
+      scope: { kind: "backoffice", leadKinds: ["backoffice"] }, page: 1, pageSize: 10, sort: "deletedAt", dir: "desc", q: name,
+    });
+    expect(trash.items.map((item) => item.id)).toEqual([lead.id]);
+  });
+
   it("sem adesão, o lead é apagado e o evento de captação perde o conteúdo", async () => {
     const prisma = await loadPrisma();
     const repo = await loadLeadDeletionRepository();

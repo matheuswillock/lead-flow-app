@@ -3,6 +3,29 @@
 -- Lead do backoffice com adesão não pode ser apagado (FK restrict): é anonimizado, e a adesão fica.
 -- Um lead anonimizado fica com "deletedAt" preenchido e "purgeAfter" nulo.
 
+-- "purgeAfter" nulo identifica o lead anonimizado, então toda exclusão precisa de prazo. O trigger de
+-- UPDATE já cobre quem é excluído depois; este cobre a linha inserida já excluída.
+CREATE OR REPLACE FUNCTION public.lead_deletion_deadline_before_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW."deletedAt" IS NOT NULL AND NEW."purgeAfter" IS NULL THEN
+    NEW."purgeAfter" := NEW."deletedAt" + interval '30 days';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER corretor_studio_leads_deletion_deadline_insert
+  BEFORE INSERT ON public.corretor_studio_leads
+  FOR EACH ROW EXECUTE FUNCTION public.lead_deletion_deadline_before_insert();
+
+CREATE OR REPLACE TRIGGER backoffice_leads_deletion_deadline_insert
+  BEFORE INSERT ON public.backoffice_leads
+  FOR EACH ROW EXECUTE FUNCTION public.lead_deletion_deadline_before_insert();
+
 -- Mesmo telefone, com ou sem DDI e máscara. Regra de findUniqueLeadMatchByPhone (WhatsAppStudioRepository).
 CREATE OR REPLACE FUNCTION public.lead_phone_matches_contact(p_lead_phone text, p_contact_phone text)
 RETURNS boolean
