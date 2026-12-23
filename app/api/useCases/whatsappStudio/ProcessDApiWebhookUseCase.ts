@@ -99,6 +99,7 @@ export class ProcessDApiWebhookUseCase {
       IWhatsAppStudioRepository,
       | "findConnectionByWebhookToken"
       | "updateConnectionBySessionId"
+      | "claimDisconnectFromConnected"
       | "findUniqueLeadMatchByPhone"
       | "upsertConversationFromWebhook"
       | "insertMessageIdempotent"
@@ -123,7 +124,7 @@ export class ProcessDApiWebhookUseCase {
         ? getFullUrl(`/${target.masterSupabaseId}/whatsapp/configuracoes`)
         : getFullUrl("/sign-in")
       const emailService = createEmailService()
-      await emailService.sendEmailWithProfileTracking(
+      const result = await emailService.sendEmailWithProfileTracking(
         {
           to: [target.masterEmail],
           subject: `Corretor Studio - WhatsApp desconectado (${target.teamName})`,
@@ -138,10 +139,15 @@ export class ProcessDApiWebhookUseCase {
           category: "other",
           sourceType: "whatsapp_studio_disconnected",
           sourceId: connectionId,
-          teamId,
           profileId: target.masterProfileId,
         },
       )
+      if (!result.success) {
+        console.error(
+          "[ProcessDApiWebhookUseCase] Falha ao enviar e-mail de desconexão:",
+          result.error,
+        )
+      }
     },
   ) {}
 
@@ -170,18 +176,34 @@ export class ProcessDApiWebhookUseCase {
     if (event === "connection.status") {
       const nextStatus = mapConnectionStatus(data.status)
       const reason = typeof data.reason === "string" ? data.reason : null
-      const wasConnected = connection.status === "connected"
-      await this.repository.updateConnectionBySessionId(connection.sessionId, {
-        status: nextStatus,
-        ...(typeof data.phone === "string" ? { phoneNumber: normalizeDapiPhone(data.phone) } : {}),
-        ...(typeof data.name === "string" ? { displayName: data.name } : {}),
-        ...(nextStatus === "connected"
-          ? { qrCode: null, qrCodeImage: null, connectedAt: new Date(), disconnectedReason: null }
-          : {}),
-        ...(reason ? { disconnectedReason: reason } : {}),
-      })
+      const phonePayload = typeof data.phone === "string" ? { phoneNumber: normalizeDapiPhone(data.phone) } : {}
+      const namePayload = typeof data.name === "string" ? { displayName: data.name } : {}
+      const reasonPayload = reason ? { disconnectedReason: reason } : {}
+
+      let claimedDisconnect = false
+      if (nextStatus === "disconnected" || nextStatus === "logged_out") {
+        claimedDisconnect = await this.repository.claimDisconnectFromConnected(connection.sessionId, {
+          status: nextStatus,
+          ...phonePayload,
+          ...namePayload,
+          ...reasonPayload,
+        })
+      }
+
+      if (!claimedDisconnect) {
+        await this.repository.updateConnectionBySessionId(connection.sessionId, {
+          status: nextStatus,
+          ...phonePayload,
+          ...namePayload,
+          ...(nextStatus === "connected"
+            ? { qrCode: null, qrCodeImage: null, connectedAt: new Date(), disconnectedReason: null }
+            : {}),
+          ...reasonPayload,
+        })
+      }
+
       await this.broadcastEvent(connection.teamId, { type: "connection", status: nextStatus }).catch(() => null)
-      if (wasConnected && (nextStatus === "disconnected" || nextStatus === "logged_out")) {
+      if (claimedDisconnect) {
         await this.notifyDisconnected({
           teamId: connection.teamId,
           connectionId: connection.id,
