@@ -7,11 +7,17 @@ const createAddMemberPendingAction = mock(async () => ({
   remainingMonths: 1,
 }))
 
+const fakeEmailService = {
+  sendEmailWithProfileTracking: async () => undefined,
+  sendEmail: async () => undefined,
+}
+
 mock.module("server-only", () => ({}))
 mock.module("@/lib/services/EmailService", () => ({
-  createEmailService: () => ({
-    sendEmailWithProfileTracking: async () => undefined,
-  }),
+  EmailService: class {},
+  emailService: fakeEmailService,
+  createEmailService: () => fakeEmailService,
+  getEmailService: () => fakeEmailService,
 }))
 mock.module("@/app/api/useCases/audit/AuditLogWriter", () => ({
   auditLogWriter: {
