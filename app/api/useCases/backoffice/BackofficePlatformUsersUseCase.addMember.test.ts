@@ -1,12 +1,19 @@
 import { describe, expect, it, mock } from "bun:test"
 
+const createAddMemberPendingAction = mock(async () => ({
+  pendingActionId: "pa-1",
+  checkoutUrl: "https://example.com/checkout",
+  totalCharge: 19.9,
+  remainingMonths: 1,
+}))
+
 mock.module("server-only", () => ({}))
-mock.module("@/lib/email", () => ({
+mock.module("@/lib/services/EmailService", () => ({
   createEmailService: () => ({
     sendEmailWithProfileTracking: async () => undefined,
   }),
 }))
-mock.module("@/lib/audit/auditLogWriter", () => ({
+mock.module("@/app/api/useCases/audit/AuditLogWriter", () => ({
   auditLogWriter: {
     logAudit: async () => undefined,
   },
@@ -20,6 +27,12 @@ mock.module("@/app/api/useCases/billing/MemberProBillingUseCase", () => ({
 mock.module("@/app/api/services/billing/IncrementalBillingService", () => ({
   incrementalBillingService: {
     projectBilling: async () => ({ billingDelta: 19.9 }),
+  },
+}))
+mock.module("./BackofficeIncrementalBillingCoordinator", () => ({
+  backofficeIncrementalBillingCoordinator: {
+    assertChargeableMaster: () => null,
+    createAddMemberPendingAction,
   },
 }))
 
@@ -64,6 +77,7 @@ function makeRepository(overrides?: { existingPermanent?: boolean }) {
 
 describe("BackofficePlatformUsersUseCase.addMemberToMasterUser", () => {
   it("não gera cobrança para usuário de suporte/permanente mesmo com generateCharge=true", async () => {
+    createAddMemberPendingAction.mockClear()
     const { repo, addExistingProfileToTeam, assertUserSubscriptionCapacity } = makeRepository({
       existingPermanent: true,
     })
@@ -82,9 +96,11 @@ describe("BackofficePlatformUsersUseCase.addMemberToMasterUser", () => {
     expect(output.result).toEqual({ profileId: "support-1" })
     expect(addExistingProfileToTeam).toHaveBeenCalledTimes(1)
     expect(assertUserSubscriptionCapacity).not.toHaveBeenCalled()
+    expect(createAddMemberPendingAction).not.toHaveBeenCalled()
   })
 
   it("não gera cobrança para usuário existente quando generateCharge=false", async () => {
+    createAddMemberPendingAction.mockClear()
     const { repo, addExistingProfileToTeam, assertUserSubscriptionCapacity } = makeRepository({
       existingPermanent: false,
     })
@@ -103,5 +119,6 @@ describe("BackofficePlatformUsersUseCase.addMemberToMasterUser", () => {
     expect(output.result).toEqual({ profileId: "support-1" })
     expect(addExistingProfileToTeam).toHaveBeenCalledTimes(1)
     expect(assertUserSubscriptionCapacity).not.toHaveBeenCalled()
+    expect(createAddMemberPendingAction).not.toHaveBeenCalled()
   })
 })
