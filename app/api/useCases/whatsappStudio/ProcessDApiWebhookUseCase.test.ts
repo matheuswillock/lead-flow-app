@@ -33,6 +33,7 @@ describe("ProcessDApiWebhookUseCase", () => {
         findConnectionByWebhookToken: async (tok) =>
           tok === "valid-token" ? makeConnection() : null,
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
@@ -66,6 +67,7 @@ describe("ProcessDApiWebhookUseCase", () => {
           updatedData = data as Record<string, unknown>
           return makeConnection({ status: "connected" })
         },
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
@@ -104,6 +106,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => ({
           id: "lead-1",
           assignedTo: "sdr-1",
@@ -171,6 +174,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: "x" }),
         insertMessageIdempotent: async (input) => {
@@ -301,6 +305,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
         updateConnectionBySessionId: async () => makeConnection({ status: "logged_out" }),
+        claimDisconnectFromConnected: async () => true,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
@@ -339,6 +344,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "logged_out" }),
         updateConnectionBySessionId: async () => makeConnection({ status: "disconnected" }),
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),

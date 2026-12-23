@@ -342,6 +342,30 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  async claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: TeamWhatsAppConnectionRecord["status"]
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean> {
+    const claimed = await prisma.teamWhatsAppConnection.updateMany({
+      where: { sessionId, status: "connected" },
+      data: {
+        ...data,
+        ...(data.phoneNumber !== undefined
+          ? {
+              phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+              phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
+            }
+          : {}),
+      },
+    })
+    return claimed.count === 1
+  }
+
   async updateConnectionBySessionId(
     sessionId: string,
     data: {
