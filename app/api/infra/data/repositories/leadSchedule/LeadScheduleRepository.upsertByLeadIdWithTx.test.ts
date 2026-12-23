@@ -20,14 +20,14 @@ import { LeadScheduleRepository } from "./LeadScheduleRepository"
 describe("LeadScheduleRepository.upsertByLeadIdWithTx — T-13.5/R13-16", () => {
   test("inviteDispatchLastError: null (sucesso) chega como null no update, não undefined", async () => {
     const upsertMock = mock(async ({ update }: any) => ({ id: "schedule-1", ...update }))
-    const fakeTx = { leadsSchedule: { upsert: upsertMock } } as any
+    const fakeTx = { leadsSchedule: { upsert: upsertMock }, $queryRaw: mock(async () => []) } as any
     const repo = new LeadScheduleRepository()
 
     await repo.upsertByLeadIdWithTx(fakeTx, "lead-1", {
       leadId: "lead-1",
       date: new Date("2026-10-01T14:00:00Z"),
       inviteDispatchLastError: null,
-    })
+    }, { actorProfileId: null, source: "app" })
 
     const call = upsertMock.mock.calls[0]?.[0] as any
     expect(call.update.inviteDispatchLastError).toBeNull()
@@ -36,14 +36,14 @@ describe("LeadScheduleRepository.upsertByLeadIdWithTx — T-13.5/R13-16", () => 
 
   test("inviteDispatchLastError com mensagem chega intacto", async () => {
     const upsertMock = mock(async ({ update }: any) => ({ id: "schedule-1", ...update }))
-    const fakeTx = { leadsSchedule: { upsert: upsertMock } } as any
+    const fakeTx = { leadsSchedule: { upsert: upsertMock }, $queryRaw: mock(async () => []) } as any
     const repo = new LeadScheduleRepository()
 
     await repo.upsertByLeadIdWithTx(fakeTx, "lead-1", {
       leadId: "lead-1",
       date: new Date("2026-10-01T14:00:00Z"),
       inviteDispatchLastError: "Falha ao criar evento no Google Calendar",
-    })
+    }, { actorProfileId: null, source: "app" })
 
     const call = upsertMock.mock.calls[0]?.[0] as any
     expect(call.update.inviteDispatchLastError).toBe("Falha ao criar evento no Google Calendar")
@@ -51,13 +51,13 @@ describe("LeadScheduleRepository.upsertByLeadIdWithTx — T-13.5/R13-16", () => 
 
   test("usa o tx recebido, não o prisma global", async () => {
     const upsertMock = mock(async ({ update }: any) => ({ id: "schedule-1", ...update }))
-    const fakeTx = { leadsSchedule: { upsert: upsertMock }, __marker: "fake-tx" } as any
+    const fakeTx = { leadsSchedule: { upsert: upsertMock }, $queryRaw: mock(async () => []), __marker: "fake-tx" } as any
     const repo = new LeadScheduleRepository()
 
     await repo.upsertByLeadIdWithTx(fakeTx, "lead-1", {
       leadId: "lead-1",
       date: new Date("2026-10-01T14:00:00Z"),
-    })
+    }, { actorProfileId: null, source: "app" })
 
     expect(upsertMock).toHaveBeenCalledTimes(1)
   })

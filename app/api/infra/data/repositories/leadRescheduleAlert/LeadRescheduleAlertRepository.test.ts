@@ -6,7 +6,10 @@ const findFirstMock = mock(async (_args: Args) => null as { id: string } | null)
 const createMock = mock(async (_args: Args) => ({ id: "alert-1" }));
 const leadUpdateMock = mock(async (_args: Args) => ({}));
 
+const audit = { actorProfileId: null, source: "webhook" } as const;
+
 const tx = {
+  $queryRaw: mock(async (..._args: unknown[]) => []),
   leadRescheduleAlert: { findFirst: findFirstMock, create: createMock },
   lead: { update: leadUpdateMock },
 };
@@ -37,7 +40,7 @@ describe("LeadRescheduleAlertRepository.open", () => {
   });
 
   it("cria o alerta e sinaliza o lead na mesma transação", async () => {
-    const result = await new LeadRescheduleAlertRepository().open(input);
+    const result = await new LeadRescheduleAlertRepository().open(input, audit);
 
     expect(result).toEqual({ id: "alert-1", created: true });
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
@@ -56,7 +59,7 @@ describe("LeadRescheduleAlertRepository.open", () => {
   it("é idempotente por evento: o retry do mesmo evento não duplica o alerta", async () => {
     findFirstMock.mockResolvedValueOnce({ id: "alert-existing" });
 
-    const result = await new LeadRescheduleAlertRepository().open(input);
+    const result = await new LeadRescheduleAlertRepository().open(input, audit);
 
     expect(result).toEqual({ id: "alert-existing", created: false });
     expect(createMock).not.toHaveBeenCalled();
@@ -66,7 +69,7 @@ describe("LeadRescheduleAlertRepository.open", () => {
   });
 
   it("sem evento de origem não há como deduplicar: sempre cria", async () => {
-    await new LeadRescheduleAlertRepository().open({ ...input, sourceEventId: null });
+    await new LeadRescheduleAlertRepository().open({ ...input, sourceEventId: null }, audit);
     expect(findFirstMock).not.toHaveBeenCalled();
     expect(createMock).toHaveBeenCalledTimes(1);
   });

@@ -168,6 +168,7 @@ describe("RadarLeadGateUnitOfWork.findIdentityMatches — curinga de ILIKE", () 
     const findFirst = makeLeadFindFirst(rows)
     const transaction = {
       $executeRaw: async () => 0,
+      $queryRaw: async () => [],
       lead: { findFirst },
     }
     const database = {

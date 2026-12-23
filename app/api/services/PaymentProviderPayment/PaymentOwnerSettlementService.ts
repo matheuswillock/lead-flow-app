@@ -6,6 +6,7 @@ import type {
 import type { BackofficeAdhesionProviderPaymentInput } from "../backofficeAdhesion/IBackofficeAdhesionService"
 import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
 import type { Output } from "@/lib/output"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export type OwnerSettlementInput = {
   readonly ownerType: string
@@ -14,6 +15,8 @@ export type OwnerSettlementInput = {
   /** Valor confirmado pelo provider (webhook/consulta), em centavos; null = não informado. */
   readonly amountInCents: number | null
   readonly paidAt: Date
+  /** Quem confirmou e de onde: webhook/cron sem usuário (actorProfileId null) ou o usuário que confirmou na tela. */
+  readonly audit: LeadAuditContext
 }
 
 export type OwnerSettlementResult = "settled" | "unsupported"
@@ -152,7 +155,7 @@ export class PaymentOwnerSettlementService implements PaymentOwnerSettlement {
       confirmedAt: input.paidAt,
     })
     if (!payment) throw new Error("Regularização não encontrada ou já processada")
-    const completed = await gracePayments.completeAndRestoreAccess(payment.id)
+    const completed = await gracePayments.completeAndRestoreAccess(payment.id, input.audit)
     // Falha do corte propaga: o evento é reentregue e o ramo acima tenta de novo.
     await this.dependencies.legacyAsaasCutover?.cutOver(payment.accountId, (completed ?? payment).provider)
     // A venda já foi liquidada: falha no aviso não pode derrubar o webhook (a reentrega cairia no ramo "completed").

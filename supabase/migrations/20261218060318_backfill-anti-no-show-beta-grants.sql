@@ -69,6 +69,7 @@ BEGIN
   RETURNING id INTO anti_no_show_feature_id;
 
   INSERT INTO public.backoffice_feature_grants (
+    id,
     "featureId",
     "profileId",
     "grantType",
@@ -79,6 +80,7 @@ BEGIN
     "updatedAt"
   )
   SELECT
+    gen_random_uuid(),
     anti_no_show_feature_id,
     eligible.profile_id,
     'BETA',

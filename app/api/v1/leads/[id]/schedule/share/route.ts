@@ -50,6 +50,7 @@ export async function POST(
     const output = await scheduleShareUseCase.createPublicShare({
       leadId,
       teamId: teamAccess.access.teamId,
+      actorProfileId: teamAccess.access.profileId,
     });
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 });

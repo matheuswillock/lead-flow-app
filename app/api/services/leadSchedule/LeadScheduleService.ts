@@ -897,6 +897,7 @@ export class LeadScheduleService implements ILeadScheduleService {
       : undefined;
 
     const persisted = await leadSchedulePersistenceRepository.persist({
+      audit: params.audit,
       scheduleId,
       leadId,
       leadName,

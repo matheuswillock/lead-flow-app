@@ -116,7 +116,7 @@ export async function DELETE(
 
     const { id } = await params
     const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
-    const output = await useCase.deleteMasterUser(id)
+    const output = await useCase.deleteMasterUser(id, result.access.profileId)
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);

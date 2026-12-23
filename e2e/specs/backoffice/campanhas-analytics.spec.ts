@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { disconnectPrisma, getPrisma } from "../../support/db";
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 
 function uniqueEmail(prefix: string): string {
   return `${prefix}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -229,7 +230,7 @@ test.describe("app/backoffice/(app)/campanhas-analytics", () => {
     if (submissionIds.length) {
       await prisma.publicFormSubmission.deleteMany({ where: { id: { in: submissionIds } } }).catch(() => null);
     }
-    if (leadId) await prisma.lead.deleteMany({ where: { id: leadId } }).catch(() => null);
+    if (leadId) await hardDeleteLeadsByIds(prisma, [leadId]).catch(() => null);
     if (formId) {
       await prisma.publicFormMetricEvent.deleteMany({ where: { formId } }).catch(() => null);
       await prisma.publicFormPublication.deleteMany({ where: { formId } }).catch(() => null);
@@ -269,9 +270,8 @@ test.describe("app/backoffice/(app)/campanhas-analytics", () => {
     await expect(chart).toBeVisible({ timeout: 30_000 });
     await expect(chart.locator("svg")).toBeVisible({ timeout: 30_000 });
 
-    const box = await chart.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    // `hover` espera o gráfico parar de se mover: os cartões acima carregam depois e empurram a página.
+    await chart.hover();
     await expect(chart.locator(".recharts-tooltip-wrapper").first()).toContainText("Enviados", { timeout: 10_000 });
   });
 

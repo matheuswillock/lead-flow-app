@@ -6,6 +6,7 @@ import type {
 } from "@prisma/client"
 import { productHasFeatureSlug } from "@/lib/backoffice-products/product-feature-slugs"
 import type { AsaasAccountId } from "@/lib/asaas"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import {
   BACKOFFICE_ADHESION_CYCLE_LABELS,
   BACKOFFICE_ADHESION_CYCLE_MONTHS,
@@ -131,7 +132,10 @@ export class ChargeCancellationError extends Error {
   }
 }
 
-export const CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE = "Parcelamento inválido para este pagamento."
+/** Fluxos públicos (auto-checkout, pix e cartão por link): sem usuário autenticado. */
+const PUBLIC_FORM_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "public_form" }
+
+export const CARD_INVALID_INSTALLMENTS_PUBLIC_MESSAGE ="Parcelamento inválido para este pagamento."
 export const PIX_PENDING_SWITCH_BLOCKED_MESSAGE =
   "Já existe um PIX aguardando pagamento. Pague-o ou aguarde o vencimento para trocar a forma de pagamento."
 export const NO_DUE_INSTALLMENT_MESSAGE =
@@ -950,7 +954,10 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     return "CREDIT_CARD"
   }
 
-  async createSelfCheckout(input: SelfCheckoutRequest): Promise<SelfCheckoutResponse> {
+  async createSelfCheckout(
+    input: SelfCheckoutRequest,
+    audit: LeadAuditContext = PUBLIC_FORM_LEAD_AUDIT
+  ): Promise<SelfCheckoutResponse> {
     const product = await this.findActiveDefaultProduct(CRM_PRODUCT_SLUG)
     const extras: SelfCheckoutExtras = { extraUsers: input.extraUsers ?? 0, extraTeams: input.extraTeams ?? 0 }
     const addOns = extras.extraUsers > 0 || extras.extraTeams > 0 ? await this.loadSelfCheckoutAddOns() : undefined
@@ -1011,7 +1018,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         cnpj: input.cnpj,
         companyLegalName: input.companyLegalName,
         ...(input.companyTradeName ? { companyTradeName: input.companyTradeName } : {}),
-      })
+      }, audit)
 
       const { token, fields } = issueAdhesionToken()
       await this.repo.createAndMoveLeadToAdhesion({
@@ -1025,7 +1032,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         extraUsers: plan.extraUsers,
         ...fields,
         createdByBackofficeUserId: null,
-      })
+      }, audit)
       return { token }
     } catch (error) {
       if (coupon) {
@@ -1039,7 +1046,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
 
   async create(
     input: BackofficeAdhesionCreateInput,
-    createdByBackofficeUserId: string | null
+    createdByBackofficeUserId: string | null,
+    audit: LeadAuditContext
   ): Promise<BackofficeAdhesionCreationResult> {
     const normalized = this.normalizeCommercialInput(input)
     // Só a criação exige: editar adesões antigas sem celular não pode travar por isso.
@@ -1159,7 +1167,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       // Cobrança pelo link segue o provider ativo (roteador) e as parcelas do cartão são escolhidas no
       // pagamento: sem livro por provider. Só pagamento por fora (parcelas já pagas) grava o livro.
       installmentLedger: anyExternal ? ledger : [],
-    })
+    }, audit)
 
     if (normalized.userType === "guest") {
       const guestEmail = normalized.email
@@ -1185,7 +1193,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
           activationMode: "external_paid",
         }
       } catch (guestErr) {
-        await this.repo.cancelAdhesionAndRestoreLead(adhesion.id, lead.status).catch((rollbackErr) => {
+        await this.repo.cancelAdhesionAndRestoreLead(adhesion.id, lead.status, audit).catch((rollbackErr) => {
           console.error("[BackofficeAdhesionService][create][rollback]", rollbackErr)
         })
         throw guestErr
@@ -1252,7 +1260,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
           activationMode: "external_paid",
         }
       } catch (externalPaidErr) {
-        await this.repo.cancelAdhesionAndRestoreLead(adhesion.id, lead.status).catch((rollbackErr) => {
+        await this.repo.cancelAdhesionAndRestoreLead(adhesion.id, lead.status, audit).catch((rollbackErr) => {
           console.error("[BackofficeAdhesionService][create][rollback]", rollbackErr)
         })
         throw externalPaidErr
@@ -1280,7 +1288,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
   }
 
-  async update(id: string, input: BackofficeAdhesionUpdateInput): Promise<BackofficeAdhesionDTO> {
+  async update(id: string, input: BackofficeAdhesionUpdateInput, audit: LeadAuditContext): Promise<BackofficeAdhesionDTO> {
     const existing = await this.repo.findById(id)
     if (!existing) {
       throw new Error("Adesão não encontrada")
@@ -1401,7 +1409,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       : updated
 
     if (existing.email?.trim().toLowerCase() !== (next.email ?? "").trim().toLowerCase()) {
-      await this.syncAdhesionEmailArtifacts(persisted, next.email ?? "", existing.email ?? null)
+      await this.syncAdhesionEmailArtifacts(persisted, next.email ?? "", existing.email ?? null, audit)
     }
 
     if (next.activationMode === "external_paid") {
@@ -1435,7 +1443,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     return mapAdhesion(persisted)
   }
 
-  async deletePending(id: string): Promise<void> {
+  async deletePending(id: string, audit: LeadAuditContext): Promise<void> {
     const existing = await this.repo.findById(id)
     if (!existing) {
       throw new Error("Adesão não encontrada")
@@ -1445,7 +1453,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
 
     try {
-      await this.repo.cancelAdhesionAndRestoreLead(existing.id, "new_opportunity")
+      await this.repo.cancelAdhesionAndRestoreLead(existing.id, "new_opportunity", audit)
     } catch (deleteError) {
       console.error("[BackofficeAdhesionService][deletePending]", deleteError)
       throw new Error("Não foi possível excluir a adesão pendente")
@@ -1474,7 +1482,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     if (leadEmail) {
       const emailService = createEmailService()
       await emailService.sendBackofficeAdhesionCheckoutEmail({
-        userName: updated.lead.name ?? updated.fullName,
+        userName: updated.fullName || updated.lead.name,
         userEmail: leadEmail,
         checkoutUrl,
         expiresAt: updated.expiresAt,
@@ -1489,7 +1497,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     }
   }
 
-  async resendInvite(id: string): Promise<{ email: string }> {
+  async resendInvite(id: string, audit: LeadAuditContext): Promise<{ email: string }> {
     const existing = await this.repo.findById(id)
     if (!existing) {
       throw new Error("Adesão não encontrada")
@@ -1506,7 +1514,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       return { email: existing.email }
     }
 
-    await this.syncAdhesionEmailArtifactsIfNeeded(existing)
+    await this.syncAdhesionEmailArtifactsIfNeeded(existing, audit)
 
     const fresh = (await this.repo.findById(id)) ?? existing
     if (!fresh.email) {
@@ -1723,10 +1731,11 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
   }
 
   /** Carimba o aceite dos documentos legais nas notas do lead, mesmo lugar do auto-checkout. */
-  private async registerTermsAcceptance(leadId: string): Promise<void> {
+  private async registerTermsAcceptance(leadId: string, audit: LeadAuditContext): Promise<void> {
     await this.repo.appendLeadNote(
       leadId,
-      buildTermsAcceptanceNote(new Date().toISOString(), LEGAL_DOCUMENTS_VERSION)
+      buildTermsAcceptanceNote(new Date().toISOString(), LEGAL_DOCUMENTS_VERSION),
+      audit
     )
   }
 
@@ -1737,7 +1746,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
   async createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,
-    idempotencyKey: string
+    idempotencyKey: string,
+    audit: LeadAuditContext = PUBLIC_FORM_LEAD_AUDIT
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError> {
     const validation = await validateBackofficeAdhesionToken(token, { allowedStatuses: PAYABLE_STATUSES })
     if (validation.status !== "valid") return tokenError(validation.status)
@@ -1746,7 +1756,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const found = await this.repo.findById(validation.adhesionId)
     if (!found) return tokenError("not_found")
 
-    await this.registerTermsAcceptance(found.leadId)
+    await this.registerTermsAcceptance(found.leadId, audit)
     const payer = this.normalizePixPayer(input)
     const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, found.productId)
     const target = await this.resolveCheckoutTarget(found, payer.email, () =>
@@ -1772,7 +1782,8 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
   async createCardCheckout(
     token: string,
     input: BackofficeAdhesionCardCheckoutInput,
-    idempotencyKey: string
+    idempotencyKey: string,
+    audit: LeadAuditContext = PUBLIC_FORM_LEAD_AUDIT
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError> {
     const validation = await validateBackofficeAdhesionToken(token, { allowedStatuses: PAYABLE_STATUSES })
     if (validation.status !== "valid") return tokenError(validation.status)
@@ -1784,7 +1795,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     const cardCheckout = await this.resolveCardCheckout()
     if (!cardCheckout) throw new PaymentMethodUnavailableError()
 
-    await this.registerTermsAcceptance(found.leadId)
+    await this.registerTermsAcceptance(found.leadId, audit)
     const payer = this.normalizePixPayer(input.payer)
     const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, found.productId)
     const publicDetails = mapPublicAdhesion(found, crmProduct?.paymentRules ?? [], {
@@ -3350,7 +3361,8 @@ amountCents:
   private async syncAdhesionEmailArtifacts(
     adhesion: BackofficeAdhesionWithRelations,
     newEmail: string,
-    _previousEmail: string | null
+    _previousEmail: string | null,
+    audit: LeadAuditContext
   ): Promise<void> {
     const trimmed = newEmail.trim()
     const normalizedNew = trimmed.toLowerCase()
@@ -3364,8 +3376,11 @@ amountCents:
 
     // Transação atômica para lead + profile
     const maybeRepo = this.repo as unknown as {
-      syncLeadAndProfileEmails?: (input: { leadId: string; profileId: string | null; email: string }) => Promise<void>
-      updateLeadEmail?: (id: string, email: string) => Promise<void>
+      syncLeadAndProfileEmails?: (
+        input: { leadId: string; profileId: string | null; email: string },
+        audit: LeadAuditContext
+      ) => Promise<void>
+      updateLeadEmail?: (id: string, email: string, audit: LeadAuditContext) => Promise<void>
       updateProfileEmail?: (id: string, email: string) => Promise<void>
     }
 
@@ -3374,10 +3389,10 @@ amountCents:
         leadId: adhesion.leadId,
         profileId: adhesion.createdProfileId ?? null,
         email: trimmed,
-      })
+      }, audit)
     } else {
       // fallback legado mantido para testes unitários com mock parcial
-      await maybeRepo.updateLeadEmail?.(adhesion.leadId, trimmed)
+      await maybeRepo.updateLeadEmail?.(adhesion.leadId, trimmed, audit)
       if (adhesion.createdProfileId) {
         await maybeRepo.updateProfileEmail?.(adhesion.createdProfileId, trimmed)
       }
@@ -3426,7 +3441,8 @@ amountCents:
   }
 
   private async syncAdhesionEmailArtifactsIfNeeded(
-    adhesion: BackofficeAdhesionWithRelations
+    adhesion: BackofficeAdhesionWithRelations,
+    audit: LeadAuditContext
   ): Promise<void> {
     if (!adhesion.email) return
 
@@ -3472,7 +3488,7 @@ amountCents:
     }
 
     if (needsSync) {
-      await this.syncAdhesionEmailArtifacts(adhesion, targetEmail, previousEmail)
+      await this.syncAdhesionEmailArtifacts(adhesion, targetEmail, previousEmail, audit)
     }
   }
 }

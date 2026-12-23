@@ -263,7 +263,7 @@ export class PerformanceService implements IPerformanceService {
             gte: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
             lte: endDate,
           },
-          lead: leadScope,
+          lead: { ...leadScope, deletedAt: null },
           type: { in: ['note', 'status_change'] },
         },
         select: {

@@ -1,3 +1,4 @@
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { GoogleOAuthConnection } from "@prisma/client";
 
 export type LeadForScheduleShare = {
@@ -61,7 +62,7 @@ export interface IScheduleShareRepository {
   updateScheduleShare(id: string, data: {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
-  }): Promise<void>;
+  }, audit: LeadAuditContext): Promise<void>;
   findPublicScheduleByTokenHash(
     tokenHash: string,
     rsvpTokenHash?: string,

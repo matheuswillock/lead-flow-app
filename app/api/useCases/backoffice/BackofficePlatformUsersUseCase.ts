@@ -2215,7 +2215,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
-  async deleteMasterUser(masterProfileId: string): Promise<Output> {
+  async deleteMasterUser(masterProfileId: string, actorProfileId: string): Promise<Output> {
     try {
       const master = await this.platformUsersRepository.findMasterUserForDeletion(masterProfileId)
       if (!master) {
@@ -2242,7 +2242,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       )
 
       const { masterSupabaseId, memberSupabaseIds } =
-        await this.platformUsersRepository.deleteMasterUserWithAllMembers(masterProfileId)
+        await this.platformUsersRepository.deleteMasterUserWithAllMembers(masterProfileId, actorProfileId)
 
       const supabaseAdmin = createSupabaseAdmin()
       const allSupabaseIds = [
@@ -2800,7 +2800,8 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
 
   async deleteTeamFromMasterUser(
     masterProfileId: string,
-    teamId: string
+    teamId: string,
+    actorProfileId: string
   ): Promise<Output> {
     try {
       const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
@@ -2813,7 +2814,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         return new Output(false, [], ["Time não encontrado"], null)
       }
 
-      await this.platformUsersRepository.deleteTeam(teamId, masterProfileId)
+      await this.platformUsersRepository.deleteTeam(teamId, masterProfileId, actorProfileId)
 
       console.info("[BackofficePlatformUsersUseCase][deleteTeamFromMasterUser] Time excluído:", teamId)
       await memberProBillingUseCase.syncBillingAfterUsageChange(masterProfileId, "remove_team")

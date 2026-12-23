@@ -350,7 +350,7 @@ describe("POST /api/v1/webhooks/payment-provider/abacate — owner BILLING_GRACE
 
     expect(response.status).toBe(202)
     expect(graceMarkConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: "grace-1", providerExternalId: "pix_char_prod_1" }))
-    expect(graceComplete).toHaveBeenCalledWith("grace-1")
+    expect(graceComplete).toHaveBeenCalledWith("grace-1", { actorProfileId: null, source: "webhook" })
   })
 
   it("ownerType desconhecido gera alerta estruturado em vez de passar em silêncio", async () => {

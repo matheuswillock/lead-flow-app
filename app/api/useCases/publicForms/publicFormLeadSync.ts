@@ -51,6 +51,9 @@ export {
 
 const leadUseCase = new LeadUseCase(new LeadRepository(), new RegisterNewUserProfile())
 
+/** Formulário público: não há usuário autenticado, então o autor da escrita é nulo. */
+const PUBLIC_FORM_ORIGIN = { source: "public_form" as const, actorProfileId: null }
+
 function json(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue
 }
@@ -147,7 +150,7 @@ async function attachToLiveLead(
     notes,
     updatedBy: context.form.team.master.id,
     ...(originPromotion ?? {}),
-  })
+  }, PUBLIC_FORM_ORIGIN)
   for (const [key, value] of Object.entries(extracted.custom)) {
     const definitionId = await publicFormsRepository.findCustomFieldDefinitionId(
       context.form.teamId,
@@ -158,6 +161,7 @@ async function attachToLiveLead(
         lead.id,
         definitionId,
         value as Prisma.InputJsonValue,
+        PUBLIC_FORM_ORIGIN,
       )
     }
   }
@@ -181,7 +185,7 @@ async function attachToDeletedLead(match: Lead): Promise<UpsertLeadOutcome> {
   const notes = previousNotes
     ? `${previousNotes}\n${DELETED_LEAD_ATTACH_NOTE}`
     : DELETED_LEAD_ATTACH_NOTE
-  const lead = await publicFormsRepository.updateLead(match.id, { notes })
+  const lead = await publicFormsRepository.updateLead(match.id, { notes }, PUBLIC_FORM_ORIGIN)
   console.info("[publicFormLeadSync][attachToDeletedLead] submissão anexada a lead na lixeira", {
     leadId: match.id,
     teamId: match.teamId,
@@ -431,7 +435,7 @@ export async function upsertLeadFromFormAnswers(input: {
           : {}),
       },
     },
-    { autoScheduleMeeting: false },
+    { autoScheduleMeeting: false, origin: PUBLIC_FORM_ORIGIN },
   )
   if (!output.isValid) {
     // Achado codex PR #1148 (P1): quando o create usou o e-mail HERDADO do

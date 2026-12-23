@@ -112,7 +112,9 @@ class PromoteRadarProfileToLeadUseCase {
             notes: buildPromotionNotes(Boolean(phone)),
             ...(input.confirmDuplicate === true ? { confirmDuplicate: true } : {}),
           } as unknown as CreateLeadRequest,
-          input.access.teamId
+          input.access.teamId,
+          undefined,
+          { origin: { source: "radar" } }
         )
       } catch (createError) {
         await this.releaseClaim(input.access.teamId, claim.identityId)

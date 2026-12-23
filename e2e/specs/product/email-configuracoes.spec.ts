@@ -333,7 +333,7 @@ test.describe("app/[supabaseId]/email/configuracoes", () => {
       // Medido, não julgado: o badge é filho de `flex flex-col`, que estica por
       // `align-items: stretch`. A regressão aparece como badge da largura da
       // coluna inteira, não como texto errado.
-      const statusBadge = domainField(page, "Status").locator("div").first()
+      const statusBadge = domainField(page, "Status").locator('[data-slot="badge"]')
       await expect(statusBadge).toHaveText("Pendente")
 
       const statusColumn = domainField(page, "Status")

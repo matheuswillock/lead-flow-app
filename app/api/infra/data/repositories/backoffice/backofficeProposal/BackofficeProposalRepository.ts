@@ -35,6 +35,7 @@ const PROPOSAL_SELECT = {
       name: true,
       email: true,
       phone: true,
+      deletedAt: true,
     },
   },
   product: {
@@ -46,6 +47,15 @@ const PROPOSAL_SELECT = {
     },
   },
 } as const
+
+/**
+ * Lead na lixeira some da proposta (`lead: null`) sem apagar a proposta: a extensão não filtra a
+ * relação aninhada em `select`. A proposta segue válida; o lead volta ao restaurar.
+ */
+function withVisibleLead<T extends { lead: { deletedAt: Date | null } | null }>(proposal: T): T {
+  if (!proposal.lead?.deletedAt) return proposal
+  return { ...proposal, lead: null } as T
+}
 
 export class BackofficeProposalRepository implements IBackofficeProposalRepository {
   async create(data: CreateBackofficeProposalInput): Promise<BackofficeProposalRecord> {
@@ -71,17 +81,19 @@ export class BackofficeProposalRepository implements IBackofficeProposalReposito
   }
 
   async findById(id: string): Promise<BackofficeProposalRecord | null> {
-    return prisma.backofficeProposal.findUnique({
+    const row = await prisma.backofficeProposal.findUnique({
       where: { id },
       select: PROPOSAL_SELECT,
     })
+    return row ? withVisibleLead(row) : null
   }
 
   async findByPublicCode(publicCode: string): Promise<BackofficeProposalRecord | null> {
-    return prisma.backofficeProposal.findUnique({
+    const row = await prisma.backofficeProposal.findUnique({
       where: { publicCode },
       select: PROPOSAL_SELECT,
     })
+    return row ? withVisibleLead(row) : null
   }
 
   async findByLeadId(leadId: string): Promise<BackofficeProposalRecord[]> {
@@ -94,7 +106,7 @@ export class BackofficeProposalRepository implements IBackofficeProposalReposito
 
   async findAll(filters?: ListBackofficeProposalsFilters): Promise<BackofficeProposalRecord[]> {
     const search = filters?.search?.trim()
-    return prisma.backofficeProposal.findMany({
+    const rows = await prisma.backofficeProposal.findMany({
       where: {
         ...(filters?.leadId ? { leadId: filters.leadId } : {}),
         ...(filters?.status ? { status: filters.status } : {}),
@@ -112,6 +124,7 @@ export class BackofficeProposalRepository implements IBackofficeProposalReposito
       select: PROPOSAL_SELECT,
       orderBy: { createdAt: "desc" },
     })
+    return rows.map(withVisibleLead)
   }
 
   async markSent(id: string, sentAt: Date): Promise<BackofficeProposalRecord> {

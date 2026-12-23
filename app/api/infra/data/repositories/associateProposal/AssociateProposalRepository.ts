@@ -1,6 +1,7 @@
 import type { ActivityType, LeadProposalReviewStatus, LeadRequiredDocumentStatus, LeadRequiredDocumentType, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/app/api/infra/data/prisma";
 import { STUDIO_FEED_IDENTITY } from "@/lib/studio-feed-identity";
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export const REQUIRED_ASSOCIATE_DOC_TYPES: LeadRequiredDocumentType[] = [
   "rg",
@@ -384,10 +385,12 @@ export class AssociateProposalRepository {
     reviewedByProfileId: string;
     assigneeId: string | null;
     createdByProfileId: string;
+    audit: LeadAuditContext;
   }) {
     let createdTaskId: string | null = null;
 
     await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, input.audit);
       await tx.leadProposalReview.upsert({
         where: { leadId: input.leadId },
         create: {
@@ -463,8 +466,10 @@ export class AssociateProposalRepository {
     reviewedByProfileId: string;
     operatorName: string;
     salePayload: Prisma.InputJsonValue;
+    audit: LeadAuditContext;
   }) {
     await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, input.audit);
       await tx.leadProposalReview.upsert({
         where: { leadId: input.leadId },
         create: {
@@ -536,8 +541,10 @@ export class AssociateProposalRepository {
     documentType: LeadRequiredDocumentType;
     reason: string;
     reviewedByProfileId: string;
+    audit: LeadAuditContext;
   }) {
     await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, input.audit);
       await tx.leadRequiredDocument.update({
         where: { leadId_documentType: { leadId: input.leadId, documentType: input.documentType } },
         data: {
@@ -567,6 +574,7 @@ export class AssociateProposalRepository {
     leadId: string;
     documentType: LeadRequiredDocumentType;
     reviewedByProfileId: string;
+    audit: LeadAuditContext;
   }) {
     await prisma.leadRequiredDocument.update({
       where: { leadId_documentType: { leadId: input.leadId, documentType: input.documentType } },
@@ -582,25 +590,28 @@ export class AssociateProposalRepository {
     });
 
     if (docs.every((doc) => doc.status === "approved")) {
-      await prisma.leadActivity.create({
-        data: {
-          leadId: input.leadId,
-          type: "note" as ActivityType,
-          body: "Documentos obrigatórios aprovados",
-          createdBy: null,
-          payload: { kind: "docs_complete", ...STUDIO_FEED_IDENTITY },
-        },
-      });
+      await withLeadAuditContext(input.audit, (tx) =>
+        tx.leadActivity.create({
+          data: {
+            leadId: input.leadId,
+            type: "note" as ActivityType,
+            body: "Documentos obrigatórios aprovados",
+            createdBy: null,
+            payload: { kind: "docs_complete", ...STUDIO_FEED_IDENTITY },
+          },
+        })
+      );
     }
   }
 
-  async uploadPaymentProof(leadId: string, attachmentId: string) {
+  async uploadPaymentProof(leadId: string, attachmentId: string, audit: LeadAuditContext) {
     const attachment = await this.findLeadAttachmentForLead(leadId, attachmentId);
     if (!attachment) {
       throw new Error("Anexo não pertence ao lead");
     }
 
     await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, audit);
       await tx.leadActivity.create({
         data: {
           leadId,
