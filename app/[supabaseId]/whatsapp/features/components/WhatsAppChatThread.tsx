@@ -115,7 +115,7 @@ export function WhatsAppChatThread({
     if (sent) {
       setReplyTo(null)
     }
-    return sent
+    return Boolean(sent)
   }
 
   const voiceRecorder = useVoiceRecorder({
