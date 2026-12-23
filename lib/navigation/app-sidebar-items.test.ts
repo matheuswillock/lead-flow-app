@@ -57,6 +57,19 @@ function makeSnapshot(overrides: Partial<SidebarAccessSnapshot> = {}): SidebarAc
 }
 
 describe("app-sidebar-items", () => {
+  it("Lixeira fica aninhada ao CRM e só aparece para gestor e master", () => {
+    const crmChildren = (overrides: Partial<SidebarAccessSnapshot> = {}) =>
+      buildAppSidebarGroups(makeSnapshot(overrides))
+        .flatMap((group) => group.items)
+        .find((item) => item.title === "CRM")
+        ?.children?.map((child) => [child.title, child.url])
+    const notManager = { isTeamMaster: false, canCreateAccountUsers: false, canManageAccountTeams: false }
+
+    expect(crmChildren()).toEqual([["Lixeira", "/sup-1/leads-excluidos"]])
+    expect(crmChildren({ ...notManager, activeRole: "manager" })).toEqual([["Lixeira", "/sup-1/leads-excluidos"]])
+    expect(crmChildren({ ...notManager, activeRole: "operator" })).toEqual([])
+  })
+
   it("organiza o menu nos 5 novos grupos e oculta Automações inativa e o bloco de Time", () => {
     const snapshot = makeSnapshot()
     const groups = buildAppSidebarGroups(snapshot)
@@ -81,7 +94,7 @@ describe("app-sidebar-items", () => {
     expect(comercialTitles).not.toContain("Automações")
 
     const gestaoTitles = groups[1]?.items.map((item) => item.title) ?? []
-    expect(gestaoTitles).toEqual(["Dashboard", "Performance", "Carteira", "Comissões", "Leads excluídos"])
+    expect(gestaoTitles).toEqual(["Dashboard", "Performance", "Carteira", "Comissões"])
 
     const emailTitles = groups[3]?.items.map((item) => item.title) ?? []
     expect(emailTitles).toEqual([

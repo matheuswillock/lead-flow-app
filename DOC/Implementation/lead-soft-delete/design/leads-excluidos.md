@@ -54,6 +54,6 @@ No celular cada linha vira um item com nome, prazo, quem excluiu e o botão Rest
 Restaurar ou excluir vários de uma vez no app. Exportar a lista.
 
 ## Decisões adotadas
-- Menu: grupo Gestão, item "Leads excluídos", ícone de lixeira.
+- Menu: "Lixeira", aninhada ao CRM no grupo Comercial. Só gestor e master veem.
 - Ordenação inicial: excluídos mais recentemente primeiro. Página com 25.
 - Geração de imagens de direção visual não executada; a proposta foi apresentada como mockup.

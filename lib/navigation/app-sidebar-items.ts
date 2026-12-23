@@ -149,6 +149,11 @@ export function canShowSidebarItem(item: SidebarItem, snapshot: SidebarAccessSna
   return true
 }
 
+function withVisibleChildren(item: SidebarItem, snapshot: SidebarAccessSnapshot): SidebarItem {
+  if (!item.children) return item
+  return { ...item, children: item.children.filter((child) => canShowSidebarItem(child, snapshot)) }
+}
+
 export function resolveSidebarItemState(
   item: SidebarItem,
   snapshot: SidebarAccessSnapshot
@@ -206,7 +211,13 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
   const isCloser = snapshot.activeFunctions.includes("CLOSER")
 
   const comercialCandidates: SidebarItem[] = [
-    { title: "CRM", url: `${basePath}/crm`, icon: Users, featureSlug: FEATURE_SLUGS.CRM },
+    {
+      title: "CRM",
+      url: `${basePath}/crm`,
+      icon: Users,
+      featureSlug: FEATURE_SLUGS.CRM,
+      children: [{ title: "Lixeira", url: `${basePath}/leads-excluidos`, icon: Trash2, managerOnly: true }],
+    },
     { title: "Discador", url: `${basePath}/discador`, icon: PhoneCall, featureSlug: FEATURE_SLUGS.DIALER },
     {
       title: "WhatsApp",
@@ -269,12 +280,6 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
       icon: ReceiptText,
       managerOnly: true,
       featureSlug: FEATURE_SLUGS.CRM_WALLET,
-    },
-    {
-      title: "Leads excluídos",
-      url: `${basePath}/leads-excluidos`,
-      icon: Trash2,
-      managerOnly: true,
     },
   ]
 
@@ -348,7 +353,9 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
     },
   ]
 
-  const visibleComercial = comercialCandidates.filter((item) => canShowSidebarItem(item, snapshot))
+  const visibleComercial = comercialCandidates
+    .filter((item) => canShowSidebarItem(item, snapshot))
+    .map((item) => withVisibleChildren(item, snapshot))
   const visibleGestao = gestaoCandidates.filter((item) => canShowSidebarItem(item, snapshot))
   const visibleBackoffice = snapshot.isAssociateOwnAccount
     ? []
