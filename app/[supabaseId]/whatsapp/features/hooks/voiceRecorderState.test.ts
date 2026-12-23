@@ -1,44 +1,41 @@
 import { describe, expect, it } from "bun:test"
 import {
-  createRecordingStartGuard,
-  loadOpusRecorderIfCurrent,
+  initialVoiceRecorderState,
+  voiceRecorderReducer,
 } from "./voiceRecorderState"
 
-describe("createRecordingStartGuard", () => {
-  it("invalidates a pending start when recording is cancelled", () => {
-    const guard = createRecordingStartGuard()
-    const pendingStart = guard.begin()
+describe("voiceRecorderReducer", () => {
+  it("transita de idle -> requesting -> recording -> processing -> preview -> sending -> idle", () => {
+    let state = voiceRecorderReducer(initialVoiceRecorderState, { type: "request" })
+    expect(state.status).toBe("requesting")
 
-    guard.cancel()
+    state = voiceRecorderReducer(state, { type: "started", at: 1000 })
+    expect(state.status).toBe("recording")
 
-    expect(guard.isCurrent(pendingStart)).toBe(false)
+    state = voiceRecorderReducer(state, { type: "stopping", intent: "preview" })
+    expect(state.status).toBe("processing")
+    expect(state.stopIntent).toBe("preview")
+
+    state = voiceRecorderReducer(state, { type: "preview_ready" })
+    expect(state.status).toBe("preview")
+
+    state = voiceRecorderReducer(state, { type: "sending_preview" })
+    expect(state.status).toBe("sending")
+
+    state = voiceRecorderReducer(state, { type: "finished" })
+    expect(state).toEqual(initialVoiceRecorderState)
   })
 
-  it("keeps a newer recording start current after cancelling an older one", () => {
-    const guard = createRecordingStartGuard()
-    const oldStart = guard.begin()
-    guard.cancel()
-    const newStart = guard.begin()
-
-    expect(guard.isCurrent(oldStart)).toBe(false)
-    expect(guard.isCurrent(newStart)).toBe(true)
+  it("mantém o áudio em preview quando o envio falha", () => {
+    const preview = { status: "preview" as const, startedAt: null, stopIntent: null }
+    const sending = voiceRecorderReducer(preview, { type: "sending_preview" })
+    const back = voiceRecorderReducer(sending, { type: "send_failed" })
+    expect(back.status).toBe("preview")
   })
 
-  it("does not return the recorder module when its import resolves after cancellation", async () => {
-    const guard = createRecordingStartGuard()
-    const pendingStart = guard.begin()
-    let resolveImport!: (module: typeof import("opus-recorder")) => void
-    const importPromise = new Promise<typeof import("opus-recorder")>((resolve) => {
-      resolveImport = resolve
-    })
-    const result = loadOpusRecorderIfCurrent(
-      () => importPromise,
-      () => guard.isCurrent(pendingStart),
-    )
-
-    guard.cancel()
-    resolveImport({ default: class {} } as unknown as typeof import("opus-recorder"))
-
-    expect(await result).toBeNull()
+  it("permite regravar diretamente a partir de preview", () => {
+    const preview = { status: "preview" as const, startedAt: null, stopIntent: null }
+    const requesting = voiceRecorderReducer(preview, { type: "request" })
+    expect(requesting.status).toBe("requesting")
   })
 })

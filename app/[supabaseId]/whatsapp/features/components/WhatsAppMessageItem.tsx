@@ -246,13 +246,10 @@ export function WhatsAppMessageItem({
 
   const bubble = hasBubble ? (
     <Bubble
-      variant="ghost"
+      variant={isOutbound ? "tinted" : "muted"}
       align={isOutbound ? "end" : "start"}
       className={cn(
         "max-w-[85%] md:max-w-prose",
-        isOutbound
-          ? "border border-primary/25 bg-[color-mix(in_oklab,var(--primary)_16%,var(--card))]"
-          : "border border-border/70 bg-card",
         message.status === "pending" && "opacity-70",
       )}
     >
