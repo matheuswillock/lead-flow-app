@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { MessageCircle, Plus, Search, UserCheck } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/reui/avatar"
 import { AvatarMessageCount } from "@/components/avatar-message-count"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
