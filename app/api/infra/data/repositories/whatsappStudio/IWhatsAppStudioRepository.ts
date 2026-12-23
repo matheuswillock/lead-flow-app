@@ -207,9 +207,21 @@ export interface TeamLeadForWhatsApp {
   closerId: string | null
 }
 
+export interface TeamMasterWhatsAppNotificationTarget {
+  teamId: string
+  teamName: string
+  masterProfileId: string
+  masterSupabaseId: string | null
+  masterEmail: string
+  masterName: string | null
+}
+
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
+  findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null

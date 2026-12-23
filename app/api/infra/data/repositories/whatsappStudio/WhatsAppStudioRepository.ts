@@ -16,6 +16,7 @@ import type {
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
   TeamLeadForWhatsApp,
+  TeamMasterWhatsAppNotificationTarget,
   TeamWhatsAppConnectionRecord,
   UpsertWebhookConversationInput,
   UpsertWebhookConversationResult,
@@ -206,6 +207,35 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       where: { id: { in: ids }, deletedAt: null },
       select: { id: true, name: true },
     })
+  }
+
+  async findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null> {
+    const team = await prisma.team.findFirst({
+      where: { id: teamId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        master: {
+          select: {
+            id: true,
+            supabaseId: true,
+            email: true,
+            fullName: true,
+          },
+        },
+      },
+    })
+    if (!team?.master?.email) return null
+    return {
+      teamId: team.id,
+      teamName: team.name,
+      masterProfileId: team.master.id,
+      masterSupabaseId: team.master.supabaseId,
+      masterEmail: team.master.email,
+      masterName: team.master.fullName,
+    }
   }
 
   async upsertBackofficeDapiConfig(input: {
