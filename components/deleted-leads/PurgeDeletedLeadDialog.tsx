@@ -62,7 +62,7 @@ export function PurgeDeletedLeadDialog({
         </AlertDialogHeader>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={inputId}>
+          <Label htmlFor={inputId} className="leading-snug">
             Digite o código do lead{leadCode ? ` (${leadCode})` : ""} para confirmar
           </Label>
           <Input
