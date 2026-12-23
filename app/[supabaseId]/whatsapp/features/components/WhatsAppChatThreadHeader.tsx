@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import type {
   WhatsAppConversation,
+  WhatsAppContactProfile,
   WhatsAppConversationAssignee,
   WhatsAppConversationLinkedLead,
   WhatsAppTeamTag,
@@ -24,6 +25,7 @@ import type {
 import type { AssignConversationPayload } from "../services/IWhatsAppStudioService"
 import { getLeadStatusBadgeMeta, type LeadStatusBadgeMeta } from "./leadStatusBadge"
 import { WhatsAppLeadTagsControl } from "./WhatsAppLeadTagsControl"
+import { WhatsAppContactProfileSheet } from "./WhatsAppContactProfileSheet"
 import { WhatsAppOwnerCombobox, type WhatsAppOwnerOption } from "./WhatsAppOwnerCombobox"
 import {
   resolveOwnerOptions,
@@ -104,6 +106,7 @@ interface WhatsAppChatThreadHeaderProps {
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>
   onRemoveLeadTag: (tagId: string) => Promise<boolean>
+  onLoadContactProfile: (conversationId: string) => Promise<WhatsAppContactProfile>
 }
 
 export function WhatsAppChatThreadHeader({
@@ -118,6 +121,7 @@ export function WhatsAppChatThreadHeader({
   onLoadTeamTags,
   onAddLeadTag,
   onRemoveLeadTag,
+  onLoadContactProfile,
 }: WhatsAppChatThreadHeaderProps) {
   const { currentUser, members } = useWhatsAppStudioContext()
 
@@ -184,6 +188,14 @@ export function WhatsAppChatThreadHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <WhatsAppContactProfileSheet
+            key={conversation.id}
+            conversationId={conversation.id}
+            title={title}
+            phone={conversation.contactPhone}
+            currentAvatar={conversation.contactAvatarUrl}
+            onLoad={onLoadContactProfile}
+          />
           {linkedLeads.length > 0 ? (
             <>
               <OpenLeadControl

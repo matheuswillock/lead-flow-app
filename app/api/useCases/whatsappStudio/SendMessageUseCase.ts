@@ -3,6 +3,7 @@ import { Output } from "@/lib/output"
 import { STORAGE_BUCKETS, SupabaseStorageService } from "@/lib/supabase/storage"
 import { isArchivedMediaRef, resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
+import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
@@ -50,6 +51,7 @@ export interface UploadMediaInput {
   access: TeamAccess
   conversationId: string
   file: File
+  origin?: "voice_recording"
 }
 
 export interface UploadMediaDeps {
@@ -104,6 +106,16 @@ export class SendMessageUseCase {
       input.conversationId,
     )
     if ("failure" in visible) return visible.failure as UseCaseFailure
+
+    if (input.origin === "voice_recording") {
+      const config = await this.repository.getBackofficeDapiConfig()
+      if (!config || !isAudioRecordingEnabled(config, input.access.teamId)) {
+        return {
+          output: new Output(false, [], ["Gravação de áudio desativada"], null),
+          status: 403,
+        }
+      }
+    }
 
     if (!input.file || input.file.size <= 0) {
       return {

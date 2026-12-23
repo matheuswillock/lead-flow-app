@@ -11,6 +11,8 @@ const updateSchema = z.object({
   baseUrl: z.string().url("URL base inválida").optional(),
   webhookSecret: z.string().optional(),
   clearPreviousWebhookSecret: z.boolean().optional(),
+  audioRecordingEnabled: z.boolean().optional(),
+  audioRecordingTeamIds: z.array(z.string().uuid()).optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -51,6 +53,8 @@ export async function PUT(request: NextRequest) {
       baseUrl: parsed.data.baseUrl,
       webhookSecret: parsed.data.webhookSecret,
       clearPreviousWebhookSecret: parsed.data.clearPreviousWebhookSecret,
+      audioRecordingEnabled: parsed.data.audioRecordingEnabled,
+      audioRecordingTeamIds: parsed.data.audioRecordingTeamIds,
       actorProfileId: auth.access.profileId,
     })
 

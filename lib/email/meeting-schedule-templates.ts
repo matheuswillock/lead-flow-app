@@ -30,6 +30,7 @@ export interface MeetingInviteEmailTemplateInput {
   meetingTitle?: string | null
   meetingDate: Date
   meetingLink?: string | null
+  publicMeetingUrl?: string | null
   organizerName: string
   timezone?: string | null
 }
@@ -51,7 +52,10 @@ export function buildMeetingInviteEmailTemplate(
   const safeTitle = escapeHtml(title)
   const safeLeadName = escapeHtml(input.leadName)
   const safeOrganizerName = escapeHtml(input.organizerName)
-  const linkMarkup = buildLinkMarkup(input.meetingLink, "Link não informado")
+  const linkMarkup = buildLinkMarkup(
+    input.publicMeetingUrl ?? input.meetingLink,
+    "Link não informado"
+  )
 
   const html = `
       <!DOCTYPE html>
@@ -104,6 +108,37 @@ export function buildMeetingInviteEmailTemplate(
     `
 
   return { title, html }
+}
+
+export function buildMeetingRsvpEmailTemplate(input: {
+  leadName: string
+  meetingTitle: string
+  meetingDate: Date
+  rsvpUrl: string
+  timezone?: string | null
+}): { subject: string; html: string } {
+  const timezone = resolveTimezone(input.timezone ?? DEFAULT_TZ)
+  const subject = `Responda ao convite: ${input.meetingTitle}`
+  const rsvpHref = sanitizeEmailHref(input.rsvpUrl)
+  if (!rsvpHref) throw new Error("URL pública de RSVP inválida.")
+
+  return {
+    subject,
+    html: `<!DOCTYPE html>
+      <html lang="pt-BR">
+        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <body style="margin:0;padding:24px;background-color:#f5f5f5;font-family:Arial,sans-serif;color:#171717">
+          <main style="max-width:560px;margin:0 auto;padding:28px;background:#fff;border-radius:12px">
+            <h1 style="font-size:22px;margin:0 0 16px">Confirme sua presença</h1>
+            <p>Olá ${escapeHtml(input.leadName)},</p>
+            <p>Responda ao convite de <strong>${escapeHtml(input.meetingTitle)}</strong>.</p>
+            <p>${escapeHtml(formatIntimezone(input.meetingDate, "EEEE, dd 'de' MMMM 'às' HH:mm", timezone))} · ${escapeHtml(timezone)}</p>
+            <p><a href="${rsvpHref}" style="display:inline-block;padding:12px 18px;background:#ff6900;color:#fff;border-radius:10px;text-decoration:none">Responder ao convite</a></p>
+            <p style="font-size:12px;color:#525252">Este link é individual e válido até o fim do período de acesso à reunião.</p>
+          </main>
+        </body>
+      </html>`,
+  }
 }
 
 export interface CloserScheduleNotificationEmailTemplateInput {

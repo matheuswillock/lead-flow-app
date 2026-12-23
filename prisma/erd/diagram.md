@@ -2793,6 +2793,32 @@ failed failed
     }
   
 
+  "corretor_studio_public_schedule_rsvp_links" {
+    String id "🗝️"
+    String attendeeEmail 
+    String attendeeName "❓"
+    String tokenHash 
+    String responseStatus "❓"
+    DateTime responseUpdatedAt "❓"
+    DateTime expiresAt 
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_public_schedule_event_outbox" {
+    String id "🗝️"
+    String eventType 
+    String idempotencyKey 
+    Json payload 
+    String status 
+    Int attemptCount 
+    DateTime nextAttemptAt 
+    String lastError "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "corretor_studio_lead_finalized" {
     String id "🗝️"
     DateTime finalizedDateAt 
@@ -5347,6 +5373,8 @@ failed failed
     String baseUrl 
     String webhookSecret "❓"
     String webhookSecretPrevious "❓"
+    Boolean audioRecordingEnabled 
+    String audioRecordingTeamIds 
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -5516,6 +5544,9 @@ failed failed
     "corretor_studio_task_assignees" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_leads_schedule" |o--|o "InviteDispatchStatus" : "enum:inviteDispatchStatus"
     "corretor_studio_leads_schedule" }o--|| corretor_studio_leads : "lead"
+    "corretor_studio_public_schedule_rsvp_links" }o--|| corretor_studio_leads_schedule : "schedule"
+    "corretor_studio_public_schedule_event_outbox" }o--|| corretor_studio_leads_schedule : "schedule"
+    "corretor_studio_public_schedule_event_outbox" }o--|o corretor_studio_public_schedule_rsvp_links : "rsvpLink"
     "corretor_studio_lead_finalized" |o--|| "ContractType" : "enum:contractType"
     "corretor_studio_lead_finalized" }o--|| corretor_studio_leads : "lead"
     "corretor_studio_lead_finalized" }o--|o corretor_studio_profiles : "closer"

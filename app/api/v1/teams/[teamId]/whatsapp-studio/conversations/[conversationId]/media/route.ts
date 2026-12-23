@@ -29,10 +29,12 @@ export async function POST(
     )
   }
 
+  const origin = formData.get("origin")
   const result = await sendMessageUseCase.uploadMedia({
     access: resolved.access,
     conversationId,
     file,
+    ...(origin === "voice_recording" ? { origin } : {}),
   })
 
   return NextResponse.json(result.output, { status: result.status })

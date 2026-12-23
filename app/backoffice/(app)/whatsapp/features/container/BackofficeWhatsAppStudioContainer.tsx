@@ -1,8 +1,11 @@
 "use client"
 
-import { KeyRound, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
+import { useEffect, useState } from "react"
+import { KeyRound, ShieldCheck, AlertTriangle, CheckCircle2, Search, X } from "lucide-react"
+import { Badge } from "@/components/reui/badge"
+import { Input } from "@/components/reui/input"
+import { Switch } from "@/components/reui/switch"
+import { toast } from "sonner"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
 import FloatInput from "@/components/smoothui/float-input"
 import SmoothButton from "@/components/smoothui/smooth-button"
@@ -24,6 +27,11 @@ export function BackofficeWhatsAppStudioContainer() {
     setWebhookSecretInput,
     baseUrlInput,
     setBaseUrlInput,
+    audioRecordingEnabled,
+    setAudioRecordingEnabled,
+    audioRecordingTeams,
+    setAudioRecordingTeams,
+    searchTeams,
     isLoading,
     isSaving,
     isEndingRotation,
@@ -36,6 +44,44 @@ export function BackofficeWhatsAppStudioContainer() {
   const webhookSourceLabel = describeSource(config?.webhookSecretSource)
   const hasPkLiveApiKey = apiKeyInput.trim().startsWith("pk_live_")
   const hasPkLiveWebhookSecret = webhookSecretInput.trim().startsWith("pk_live_")
+  const [teamSearch, setTeamSearch] = useState("")
+  const [teamOptions, setTeamOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [isSearchingTeams, setIsSearchingTeams] = useState(false)
+  const availableTeams = teamOptions.filter(
+    (team) => !audioRecordingTeams.some((selected) => selected.id === team.id),
+  )
+
+  useEffect(() => {
+    const query = teamSearch.trim()
+    setTeamOptions([])
+    if (query.length < 2) {
+      setIsSearchingTeams(false)
+      return
+    }
+
+    let active = true
+    setIsSearchingTeams(true)
+    const timeoutId = window.setTimeout(() => {
+      void searchTeams(query)
+        .then((teams) => {
+          if (active) setTeamOptions(teams)
+        })
+        .catch(() => {
+          if (active) {
+            setTeamOptions([])
+            toast.error("Não foi possível buscar os times")
+          }
+        })
+        .finally(() => {
+          if (active) setIsSearchingTeams(false)
+        })
+    }, 250)
+
+    return () => {
+      active = false
+      window.clearTimeout(timeoutId)
+    }
+  }, [searchTeams, teamSearch])
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
@@ -54,9 +100,9 @@ export function BackofficeWhatsAppStudioContainer() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-2.5">
             {config?.hasApiKey ? (
-              <ShieldCheck className="h-5 w-5 text-emerald-500" />
+              <ShieldCheck className="h-5 w-5 text-semantic-success" />
             ) : (
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <AlertTriangle className="h-5 w-5 text-semantic-warning" />
             )}
             <div>
               <p className="text-sm font-medium">
@@ -91,21 +137,26 @@ export function BackofficeWhatsAppStudioContainer() {
             />
             <p className="text-xs text-muted-foreground">
               No painel D-API, acesse{" "}
-              <strong className="text-foreground">Integrações → Chaves de API → Chave da conta</strong>{" "}
+              <strong className="text-foreground">
+                Integrações → Chaves de API → Chave da conta
+              </strong>{" "}
               (ou <strong className="text-foreground">Minha Conta → Perfil → Chave de API</strong>).
               Não use chaves <code className="rounded bg-muted px-1 py-0.5">pk_live_...</code>{" "}
               (Publishable Keys servem apenas para o onboarding da API Oficial no frontend).
             </p>
             {hasPkLiveApiKey ? (
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Chave inválida para este campo</AlertTitle>
-                <AlertDescription>
-                  Chaves <code className="font-mono">pk_live_...</code> não autenticam a API REST
-                  da D-API. Copie a <strong>Chave da conta</strong> na seção superior da tela{" "}
+              <div
+                role="alert"
+                className="flex gap-3 rounded-md border border-semantic-danger-border bg-semantic-danger-surface p-4 text-sm"
+              >
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-semantic-danger" />
+                <div className="flex flex-col gap-1">
+                  <p className="font-medium">Chave inválida para este campo</p>
+                  Chaves <code className="font-mono">pk_live_...</code> não autenticam a API REST da
+                  D-API. Copie a <strong>Chave da conta</strong> na seção superior da tela{" "}
                   <strong>Chaves de API</strong>.
-                </AlertDescription>
-              </Alert>
+                </div>
+              </div>
             ) : null}
           </div>
 
@@ -150,32 +201,37 @@ export function BackofficeWhatsAppStudioContainer() {
                   Integrações → Webhooks → Segurança dos webhooks das conexões
                 </strong>{" "}
                 e ative <strong className="text-foreground">Assinar os webhooks (HMAC)</strong>. O
-                segredo completo começa com <code className="rounded bg-muted px-1 py-0.5">whsec_</code>.
-                Salve aqui antes de ativar na D-API; ao trocar por um novo, o anterior continua aceito
-                até você encerrar a rotação.
+                segredo completo começa com{" "}
+                <code className="rounded bg-muted px-1 py-0.5">whsec_</code>. Salve aqui antes de
+                ativar na D-API; ao trocar por um novo, o anterior continua aceito até você encerrar
+                a rotação.
               </p>
               {hasPkLiveWebhookSecret ? (
-                <Alert variant="destructive">
-                  <AlertTriangle className="h-4 w-4" />
-                  <AlertTitle>Segredo inválido para este campo</AlertTitle>
-                  <AlertDescription>
+                <div
+                  role="alert"
+                  className="flex gap-3 rounded-md border border-semantic-danger-border bg-semantic-danger-surface p-4 text-sm"
+                >
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-semantic-danger" />
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">Segredo inválido para este campo</p>
                     Chaves <code className="font-mono">pk_live_...</code> não são segredos HMAC de
                     webhook. Use o segredo <code className="font-mono">whsec_...</code> exibido em{" "}
                     <strong>Integrações → Webhooks</strong>.
-                  </AlertDescription>
-                </Alert>
+                  </div>
+                </div>
               ) : null}
             </div>
 
             {config?.hasPreviousWebhookSecret ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-semantic-warning-border bg-semantic-warning-surface p-3">
                 <div className="space-y-0.5">
                   <p className="text-xs font-medium text-foreground">
                     Rotação de segredo em andamento
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    O segredo anterior ainda é aceito para não perder webhooks em voo. Clique ao lado
-                    assim que confirmar que os novos eventos estão chegando com o segredo atual.
+                    O segredo anterior ainda é aceito para não perder webhooks em voo. Clique ao
+                    lado assim que confirmar que os novos eventos estão chegando com o segredo
+                    atual.
                   </p>
                 </div>
                 <SmoothButton
@@ -188,21 +244,123 @@ export function BackofficeWhatsAppStudioContainer() {
                 </SmoothButton>
               </div>
             ) : rotationEndedAt ? (
-              <Alert>
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                <AlertTitle>Rotação encerrada ({rotationEndedAt})</AlertTitle>
-                <AlertDescription>
-                  O segredo anterior foi removido. Apenas o segredo atual (
-                  <code className="font-mono">{config?.maskedWebhookSecret ?? "configurado"}</code>) é
-                  aceito nos webhooks da D-API.
-                </AlertDescription>
-              </Alert>
+              <div
+                role="status"
+                className="flex gap-3 rounded-md border border-semantic-success-border bg-semantic-success-surface p-4 text-sm"
+              >
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-semantic-success" />
+                <div className="flex flex-col gap-1">
+                  <p className="font-medium">Rotação encerrada ({rotationEndedAt})</p>O segredo
+                  anterior foi removido. Apenas o segredo atual (
+                  <code className="font-mono">{config?.maskedWebhookSecret ?? "configurado"}</code>)
+                  é aceito nos webhooks da D-API.
+                </div>
+              </div>
             ) : null}
           </div>
 
+          <section
+            className="flex flex-col gap-4 border-t pt-5"
+            aria-labelledby="audio-recording-title"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 id="audio-recording-title" className="text-base font-semibold">
+                  Gravação de áudio
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Controle global e exceções por time.
+                </p>
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <span className="text-sm font-medium">Ativar globalmente</span>
+                <Switch
+                  checked={audioRecordingEnabled}
+                  onCheckedChange={setAudioRecordingEnabled}
+                  disabled={isLoading || isSaving}
+                  aria-label="Ativar gravação de áudio globalmente"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-medium">Exceções por time</p>
+              {audioRecordingTeams.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {audioRecordingTeams.map((team) => (
+                    <li key={team.id}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 items-center gap-2 rounded-full border bg-muted px-3 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Remover exceção de ${team.name}`}
+                        disabled={isLoading || isSaving}
+                        onClick={() =>
+                          setAudioRecordingTeams((teams) =>
+                            teams.filter((item) => item.id !== team.id),
+                          )
+                        }
+                      >
+                        {team.name}
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Nenhuma exceção adicionada.</p>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="audio-recording-team-search"
+                  className="text-sm text-muted-foreground"
+                >
+                  Buscar time para adicionar
+                </label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="audio-recording-team-search"
+                    value={teamSearch}
+                    onChange={(event) => setTeamSearch(event.target.value)}
+                    placeholder="Digite o nome do time"
+                    className="min-h-11 pl-9"
+                    disabled={isLoading || isSaving}
+                    autoComplete="off"
+                  />
+                </div>
+                {teamSearch.trim().length >= 2 ? (
+                  <div className="flex flex-col gap-1" aria-live="polite">
+                    {isSearchingTeams ? (
+                      <p className="py-2 text-sm text-muted-foreground">Buscando times...</p>
+                    ) : availableTeams.length ? (
+                      availableTeams.map((team) => (
+                        <button
+                          key={team.id}
+                          type="button"
+                          className="min-h-11 rounded-md px-3 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => {
+                            setAudioRecordingTeams((teams) => [...teams, team])
+                            setTeamSearch("")
+                            setTeamOptions([])
+                          }}
+                        >
+                          {team.name}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="py-2 text-sm text-muted-foreground">Nenhum time encontrado.</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <KeyRound className="h-3.5 w-3.5" />O token nunca é reexibido em texto puro após salvo.
+              <KeyRound className="h-3.5 w-3.5" />O token nunca é reexibido em texto puro após
+              salvo.
             </span>
 
             <SmoothButton

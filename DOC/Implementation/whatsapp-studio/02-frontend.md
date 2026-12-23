@@ -189,3 +189,26 @@ O projeto já possui o registry `@smoothui` configurado em `components.json` (`"
   - Renomear e trocar a cor de uma etiqueta: `app/api/v1/leads/tags/[tagId]/route.ts` só tem `DELETE`. A aba "Renomear e trocar cor" do painel ficou fora; precisa de `PATCH`.
   - Contagem exata por etiqueta no painel de exclusão: o `GET /leads/tags` não devolve contagem. Hoje o painel conta só as conversas carregadas na lista (mostrado como "conversas carregadas").
   - Estado de erro da lista (faixa com "Tentar de novo"): o carregamento de conversas ainda só mostra toast (função existente do hook, fora do escopo).
+
+## F8 — Áudio gravado e consulta de perfil
+
+- **Estado:** Implementado; verificação renderizada pendente.
+- **Arquivos:** `WhatsAppVoiceRecorderButton.tsx`, `WhatsAppAudioBubble.tsx`, `WhatsAppContactProfileSheet.tsx`, `useVoiceRecorder.ts`, `WhatsAppChatThread.tsx`, `WhatsAppChatThreadHeader.tsx`, `WhatsAppSettingsContainer.tsx`, `BackofficeWhatsAppStudioContainer.tsx`.
+- **Briefings:** `design/audio-mensagens.md` e `design/verificar-perfil.md` aprovados pelo usuário.
+- **Gates:**
+  - [x] F8.G1: typecheck, lint e gates estáticos.
+    - CHECK: `bun run typecheck`; `bun run lint`; `bun run governance:check`; `bun run governance:check-e2e-pages`; `bun run governance:check-responsive`; `bun run governance:check-ui`; `bun run governance:check-reui-migration`; `bun run governance:check-api-masking`; `bun run lint:pt-br:strict`; `bun run design:check`.
+    - EXPECT: Exit code 0.
+    - EVIDENCE: typecheck EXIT=0; lint sem erros (avisos existentes); gates de governança, idioma e design OK em 2026-12-18.
+  - [x] F8.G2: detector mecânico de UI.
+    - CHECK: `impeccable detect --json` nos sete componentes alterados de WhatsApp.
+    - EXPECT: Sem achados.
+    - EVIDENCE: `[]` em 2026-12-18.
+  - [ ] F8.G3: auditoria de design e inspeção renderizada em 375 px e 1440 px.
+    - CHECK: etapas `impeccable harden/clarify/adapt/typeset/colorize/polish`; `browser-harness` com estados vazio, carregando e erro, console e foco.
+    - EXPECT: Sequência completa e visual confirmado em ambos os tamanhos.
+    - EVIDENCE: não verificado. O binário disponível de `impeccable` só oferece `detect` (não `audit` ou etapas de refinamento); não foi executada inspeção renderizada local autenticada nesta sessão.
+  - [x] F8.G4: testes unitários em container.
+    - CHECK: `bun run test:compose:unit`.
+    - EXPECT: Exit code 0.
+    - EVIDENCE: EXIT=0; 167 testes passaram, 0 falharam em 2026-12-18.
