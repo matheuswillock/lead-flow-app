@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 
 export default function BackofficeStudioBotVinculacoesLoading() {
   return (

@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
 
 /**

@@ -9,8 +9,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/reui/alert-dialog";
+import { Badge } from "@/components/reui/badge";
 import { Loader2, CopyX } from "lucide-react";
 import type { LeadDuplicateCandidateDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 import { LeadStatusBadge } from "@/components/lead-status-badge";

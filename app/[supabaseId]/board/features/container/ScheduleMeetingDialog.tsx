@@ -9,11 +9,11 @@ import {
   DialogHeader,
   DialogClose,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+} from "@/components/reui/dialog";
+import { Button } from "@/components/reui/button";
+import { Label } from "@/components/reui/label";
+import { Input } from "@/components/reui/input";
+import { Textarea } from "@/components/reui/textarea";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import {
   AlertDialog,
@@ -24,21 +24,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/reui/alert-dialog";
 import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Lead } from "../context/BoardTypes";
 import { useParams } from "next/navigation";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/reui/dropdown-menu";
 import { Loader2, Mail, Share2, X } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { useTeamContext } from "@/app/context/TeamContext";

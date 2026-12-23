@@ -5,8 +5,8 @@ import { ExternalLink, Loader2, MessageCircle, Plus, Trash2 } from "lucide-react
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -14,18 +14,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
+import { Textarea } from "@/components/reui/textarea"
 import type {
   BackofficeProposalItem,
   BackofficeProposalLeadOption,

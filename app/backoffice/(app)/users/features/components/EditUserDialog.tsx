@@ -11,8 +11,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -20,12 +20,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Separator } from "@/components/reui/separator"
+import { Switch } from "@/components/reui/switch"
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group"
 import { toast } from "sonner"
 import { useOperatorAccountLinks } from "../context/useOperatorAccountLinks"
 import type { IBackofficeOperatorLinksService } from "../services/IBackofficeOperatorLinksService"

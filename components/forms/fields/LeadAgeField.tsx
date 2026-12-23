@@ -1,7 +1,7 @@
 "use client";
 
 import { AgeEntryInput } from "@/components/ui/age-entry-input";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
 import { Control, FieldValues, Path } from "react-hook-form";
 
 interface LeadAgeFieldProps<T extends FieldValues> {

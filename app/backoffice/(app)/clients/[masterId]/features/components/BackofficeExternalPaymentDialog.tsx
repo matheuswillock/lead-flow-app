@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -10,9 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/dialog"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 
 const REFERENCE_FIELD_ID = "external-payment-reference"

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { AlertCircle } from "lucide-react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/reui/alert"
 import type { SelfCheckoutSubmitFailure } from "../context/SelfCheckoutTypes"
 
 export function SelfCheckoutSubmitFailureAlert({ failure }: { failure: SelfCheckoutSubmitFailure }) {

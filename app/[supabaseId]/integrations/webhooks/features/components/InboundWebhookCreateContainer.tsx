@@ -7,11 +7,11 @@ import { ArrowLeft } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Field, FieldGroup } from "@/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Field, FieldGroup } from "@/components/reui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
 import { useTeamContext } from "@/app/context/TeamContext";
 import type {
   CreateInboundWebhookPayload,

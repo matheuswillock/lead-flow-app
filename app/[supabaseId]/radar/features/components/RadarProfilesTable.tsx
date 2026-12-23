@@ -2,10 +2,10 @@
 
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Table,
   TableBody,
@@ -13,7 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import type { RadarProfileListItem } from "../context/RadarTypes"
 import { EligibilityBadge, SourceBadges } from "./RadarProfileBadges"
 import { RadarEngagementBadge } from "./RadarEngagementBadge"

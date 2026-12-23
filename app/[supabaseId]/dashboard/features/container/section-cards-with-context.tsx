@@ -11,8 +11,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+} from '@/components/reui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/reui/alert';
 import {
   TrendingUp,
   Calendar,
@@ -32,10 +32,10 @@ import {
   BanknoteArrowUp,
   FileText,
 } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
-import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/reui/separator';
+import { Button } from '@/components/reui/button';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/reui/tooltip';
 import { MetricsFilters } from '../services/IDashboardMetricsService';
 import { useTimezone } from '@/app/context/TimezoneContext';
 import { DateRange } from "react-day-picker";

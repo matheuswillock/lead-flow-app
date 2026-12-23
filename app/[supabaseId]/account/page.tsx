@@ -15,10 +15,10 @@ import {
   XCircle,
   CircleX,
 } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Badge } from "@/components/reui/badge";
+import { Separator } from "@/components/reui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
 import { useUser } from "@/app/context/UserContext";
 import { toast } from "@/components/smoothui/toast";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
@@ -35,11 +35,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+} from "@/components/reui/alert-dialog";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
 import {
   Select,
   SelectContent,
@@ -47,7 +47,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 import { CircleCheckBig } from "@/components/animate-ui/icons/circle-check-big";

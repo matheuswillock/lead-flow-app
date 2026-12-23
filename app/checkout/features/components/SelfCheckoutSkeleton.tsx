@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 
 /** Estado de carregamento: mesma estrutura da página pronta (formulário e resumo), sem texto. */
 export function SelfCheckoutSkeleton() {

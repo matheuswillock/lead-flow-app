@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { CalendarDays } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import { formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useCalendarContext } from "../context/CalendarContext"

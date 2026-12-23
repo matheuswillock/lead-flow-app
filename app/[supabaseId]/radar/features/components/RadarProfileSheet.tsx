@@ -6,31 +6,31 @@ import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ChevronDown, ExternalLink, Mail, Mails, UserPlus } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/reui/collapsible"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   RADAR_PROFILE_GENDER_LABELS,
   RADAR_PROFILE_GENDER_VALUES,
 } from "@/lib/radar/radar-profile-gender"
 import type { RadarGender } from "@/lib/radar/gender"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+} from "@/components/reui/sheet"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import type {
   RadarFinalizedContract,
   RadarProfileContracts,

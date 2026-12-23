@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Lock, type LucideIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/reui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/reui/card";
 import { cn } from "@/lib/utils";
 
 interface IntegrationEntryBadge {

@@ -3,8 +3,8 @@
 import { useState } from "react"
 import Link from "next/link"
 import { ChevronDown, Clock } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import { getPaymentRecoveryHref, type GraceBannerState } from "./accountAccessRecovery"
 

@@ -4,22 +4,20 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// Aparência do primitivo legado (components/ui/badge.tsx) portada para o componente do ReUI:
+// tamanho padrão com padding e raio do legado, e hover/sombra das variantes default, secondary e destructive.
 const badgeVariants = cva(
-  [
-    "relative inline-flex shrink-0 items-center justify-center w-fit border border-transparent font-medium whitespace-nowrap outline-none transition-shadow",
-    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
-    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3",
-  ],
+  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground",
-        outline: "border-border bg-transparent dark:bg-input/32",
-        secondary: "bg-secondary text-secondary-foreground",
+        default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
+        outline: "text-foreground",
+        secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         info: "bg-info text-white",
         success: "bg-success text-white",
         warning: "bg-warning text-white",
-        destructive: "bg-destructive text-white",
+        destructive: "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
         focus: "bg-focus text-focus-foreground",
         invert: "bg-invert text-invert-foreground",
         "primary-light":
@@ -54,14 +52,13 @@ const badgeVariants = cva(
       size: {
         xs: "px-1 py-0.25 text-[0.6875rem] leading-none h-4 min-w-4 gap-1",
         sm: "px-1 py-0.25 text-[0.6875rem] leading-none h-4.5 min-w-4.5 gap-1",
-        default: "px-1.25 py-0.5 text-xs h-5 min-w-5 gap-1",
+        default: "px-2.5 py-0.5 text-xs font-semibold gap-1",
         lg: "px-1.5 py-0.5 text-xs h-5.5 min-w-5.5 gap-1",
         xl: "px-2 py-0.75 text-sm h-6 min-w-6 gap-1.5",
       },
-      /** `default`: active style radius. `full`: pill radius. */
+      /** `default`: raio do legado (rounded-md). `full`: pill radius. */
       radius: {
-        default:
-          "rounded-sm",
+        default: "rounded-md",
         full: "rounded-full",
       },
     },

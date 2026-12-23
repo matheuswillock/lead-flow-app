@@ -3,8 +3,8 @@
 import { type CSSProperties, useState } from "react"
 import { Check, Loader2, Tag } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
-import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Button } from "@/components/reui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
 import { cn } from "@/lib/utils"
 import type { WhatsAppTeamTag } from "../context/WhatsAppStudioTypes"
 

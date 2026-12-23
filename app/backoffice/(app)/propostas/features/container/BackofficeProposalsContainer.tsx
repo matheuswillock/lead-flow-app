@@ -5,18 +5,18 @@ import ButtonCopy from "@/components/smoothui/button-copy"
 import { Ban, ExternalLink, FileText, MessageCircle, Plus, Search } from "lucide-react"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/select"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Table,
   TableBody,
@@ -24,7 +24,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useBackofficeProposals } from "../context/BackofficeProposalsHook"
 import type {
   BackofficeProposalItem,

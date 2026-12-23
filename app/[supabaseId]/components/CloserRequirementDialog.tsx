@@ -9,16 +9,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+} from '@/components/reui/dialog';
+import { Button } from '@/components/reui/button';
+import { Label } from '@/components/reui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/reui/select';
 import type { UserAssociated } from '@/app/api/v1/profiles/DTO/profileResponseDTO';
 
 export interface CloserRequirementPayload {

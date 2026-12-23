@@ -8,10 +8,10 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/reui/sheet";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Skeleton } from "@/components/reui/skeleton";
 
 type Props = {
   rule: AutomationRule | null;

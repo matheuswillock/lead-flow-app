@@ -13,7 +13,7 @@ import type {
   PublicCheckoutPaymentView,
   PublicCheckoutPayerPrefill,
 } from "@/components/public-checkout/publicCheckoutTypes"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import { usePublicAdhesion } from "../context/PublicAdhesionHook"
 import { SelfCheckoutPaymentContainer } from "./SelfCheckoutPaymentContainer"
 import type { PublicAdhesionCheckoutInput } from "../context/PublicAdhesionTypes"

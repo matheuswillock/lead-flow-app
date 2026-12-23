@@ -1,8 +1,8 @@
 "use client"
 
 import { Download, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import { CompanyCard } from "./CompanyCard"
 import { useBackofficeLeadExtraction } from "../context/BackofficeLeadExtractionHook"
 

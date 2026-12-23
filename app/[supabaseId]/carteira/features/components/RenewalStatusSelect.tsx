@@ -4,22 +4,22 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ReadOnlyActionGuard } from '@/app/[supabaseId]/components/ReadOnlyActionGuard';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/reui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+} from '@/components/reui/dialog';
+import { Label } from '@/components/reui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/reui/select';
 import {
   RENEWAL_STATUS_LABELS,
   type RenewalStatus,

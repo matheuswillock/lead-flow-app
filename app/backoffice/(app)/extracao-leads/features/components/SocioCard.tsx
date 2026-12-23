@@ -1,7 +1,7 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
+import { Badge } from "@/components/reui/badge"
+import { Separator } from "@/components/reui/separator"
 import { Building2 } from "lucide-react"
 import type { SocioResultItem } from "../services/IBackofficeLeadExtractionService"
 

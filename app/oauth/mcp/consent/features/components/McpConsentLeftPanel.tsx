@@ -2,8 +2,8 @@
 
 import { ArrowLeftRight, Blocks, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/reui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import { getInitials } from "../context/mcpConsentHelpers";
 import type { McpOAuthRequestContext, McpUserAccount } from "../context/McpConsentTypes";
 

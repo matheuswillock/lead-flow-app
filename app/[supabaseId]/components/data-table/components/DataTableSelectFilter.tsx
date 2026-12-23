@@ -1,13 +1,13 @@
 "use client";
 
-import type { Table } from "@tanstack/react-table";
+import type { Table } from "@tanstack/react-table-v8";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import type { DataTableSelectFilterConfig } from "../types";
 
 interface DataTableSelectFilterProps<TData> {

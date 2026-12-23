@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react"
 import type { LeadStatus } from "@prisma/client"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { cn } from "@/lib/utils"
 import { getLeadStatusLabel, getLeadStatusStageColor } from "@/lib/lead-status"
 

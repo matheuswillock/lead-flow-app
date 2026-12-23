@@ -3,7 +3,7 @@
 import { ChevronDown, Gift, Infinity, Minus, Plus, UsersRound, UserRound } from "lucide-react"
 import { useState, type ComponentType } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { SELF_CHECKOUT_EXTRAS_MAX, type SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
 import { formatBRL, hasUnlimitedUsers } from "../utils/selfCheckoutForm"
 

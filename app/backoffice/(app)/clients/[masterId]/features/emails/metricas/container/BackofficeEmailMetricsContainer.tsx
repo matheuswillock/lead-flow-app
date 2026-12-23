@@ -1,7 +1,7 @@
 "use client"
 
 import { RefreshCw } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import { DeliverabilityChart } from "@/app/[supabaseId]/email/campanhas/features/components/analytics/DeliverabilityChart"
 import { MetricsSummaryCards } from "@/app/[supabaseId]/email/campanhas/features/components/analytics/MetricsSummaryCards"

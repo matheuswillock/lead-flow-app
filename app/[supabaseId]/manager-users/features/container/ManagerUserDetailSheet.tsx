@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { CreditCard, ExternalLink, Loader2, LogIn, Mail, Pencil, RefreshCw, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/reui/button";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/reui/sheet";
+import { Skeleton } from "@/components/reui/skeleton";
 import { cn } from "@/lib/utils";
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard";
 import {

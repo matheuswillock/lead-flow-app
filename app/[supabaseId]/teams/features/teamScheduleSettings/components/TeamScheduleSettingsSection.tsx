@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/reui/button";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/reui/field";
+import { Skeleton } from "@/components/reui/skeleton";
 import { MeetingDurationSelect } from "./MeetingDurationSelect";
 import { useTeamScheduleSettings } from "../context/TeamScheduleSettingsContext";
 import type { TeamMeetingDurationMinutes } from "../types";

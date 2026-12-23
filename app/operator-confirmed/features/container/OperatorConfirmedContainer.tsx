@@ -1,10 +1,10 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2, RotateCcw, UserPlus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card";
+import { Separator } from "@/components/reui/separator";
 import { classifyPaymentStatus } from "@/lib/billing/payment-status-vocabulary";
 import { cn } from "@/lib/utils";
 import { useOperatorConfirmed } from "../context/OperatorConfirmedHook";

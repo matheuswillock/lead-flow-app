@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckCircle2, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import {
   Form,
@@ -15,17 +15,17 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/form"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
+import { Textarea } from "@/components/reui/textarea"
 import { formatLocalDateValue } from "@/lib/dates"
 import { formatDocumentInput, isValidCNPJ, isValidCPF, sanitizeDocumentDigits } from "@/lib/masks"
 import { useBackofficePublicLeadFormContext } from "../context/BackofficePublicLeadFormContext"

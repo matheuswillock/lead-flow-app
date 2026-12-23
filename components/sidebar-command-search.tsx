@@ -10,14 +10,14 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
+} from "@/components/reui/command";
+import { Kbd, KbdGroup } from "@/components/reui/kbd";
 import {
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar";
+} from "@/components/reui/sidebar";
 import { cn } from "@/lib/utils";
 
 export type SidebarSearchEntry = {

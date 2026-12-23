@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { usePageBreadcrumb } from "@/app/context/PageBreadcrumbContext";
 import { PlanSimulatorShell } from "@/components/plan-simulator/PlanSimulatorShell";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { usePlanSimulatorContext } from "../context/PlanSimulatorContext";
 import { QuoteResults } from "../components/QuoteResults";
 import { QuotesHome } from "../components/QuotesHome";

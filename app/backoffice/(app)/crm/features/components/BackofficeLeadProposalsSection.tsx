@@ -5,9 +5,9 @@ import ButtonCopy from "@/components/smoothui/button-copy"
 import { Ban, ExternalLink, FileText, MessageCircle, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import { BackofficeProposalWizardDialog } from "@/app/backoffice/(app)/propostas/features/components/BackofficeProposalWizardDialog"
 import type {
   BackofficeProposalItem,

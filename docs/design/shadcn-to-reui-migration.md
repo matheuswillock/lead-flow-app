@@ -74,6 +74,8 @@ Consumidores = arquivos que importam `@/components/ui/<módulo>` em `app/`, `com
 | `input-group` | 0 | primitivo radix-vega | Usado só dentro de `components/ui`. |
 | `message-scroller` | 0 | primitivo radix-vega | Usado só dentro de `components/ui`. |
 | `toggle` | 0 | primitivo radix-vega | Usado só dentro de `components/ui`. |
+| `pagination` | 1 | primitivo radix-vega | Usado em `McpMembersPanel`. |
+| `native-select` | 1 | primitivo radix-vega | Usado em `McpMembersPanel`. |
 
 ### Mantidos (`reuiMigration.keptUiModules`, nunca legado)
 

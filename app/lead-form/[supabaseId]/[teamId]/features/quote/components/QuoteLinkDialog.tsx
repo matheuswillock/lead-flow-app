@@ -2,9 +2,9 @@
 
 import { MessageCircle } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/reui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/reui/dialog";
+import { Input } from "@/components/reui/input";
 import { toast } from "@/components/smoothui/toast";
 import { whatsappHref } from "@/components/plan-simulator/whatsappHref";
 

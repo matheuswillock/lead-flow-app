@@ -1,7 +1,7 @@
 "use client";
 
 import { Bot, Code2, FileText, Radio, Webhook } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { IntegrationEntryCard } from "../components/IntegrationEntryCard";
 import { IntegrationFlowChecklist, buildIntegrationFlowSteps } from "../components/IntegrationFlowChecklist";
 import { IntegrationsPageSkeleton } from "../components/IntegrationsPageSkeleton";

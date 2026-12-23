@@ -1,7 +1,7 @@
 "use client";
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
+import { Input } from "@/components/reui/input";
 import { Control, FieldValues, Path } from "react-hook-form";
 
 interface LeadRazaoSocialFieldProps<T extends FieldValues> {

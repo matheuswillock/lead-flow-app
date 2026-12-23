@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/reui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table";
 
 const AVAILABILITY_PATH = "/api/studio/v1/availability";
 

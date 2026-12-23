@@ -9,9 +9,9 @@ import {
   AlertCircle,
   Loader2,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@/components/reui/button';
+import { Input } from '@/components/reui/input';
+import { Label } from '@/components/reui/label';
 import {
   Card,
   CardContent,
@@ -19,8 +19,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+} from '@/components/reui/card';
+import { Alert, AlertDescription } from '@/components/reui/alert';
 import { useForgotPasswordContext } from '../context/ForgotPasswordContext';
 
 const SUCCESS_MESSAGE = 'Link enviado com sucesso para seu e-mail.';
