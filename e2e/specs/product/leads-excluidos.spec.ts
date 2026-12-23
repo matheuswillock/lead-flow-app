@@ -271,7 +271,13 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("button", { name: "Restaurar", exact: true })).toHaveCount(0);
     await chooseAction(page, row, "Restaurar");
+    // Com o diálogo aberto a tabela sai da árvore de acessibilidade: "linha sumiu" passava antes de a restauração terminar.
+    const restored = page.waitForResponse(
+      (response) => response.request().method() === "POST" && /\/deleted\/[^/]+\/restore$/.test(new URL(response.url()).pathname),
+    );
     await page.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
+    expect((await restored).ok()).toBe(true);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 
     // Uma única abertura do funil: retentar a navegação escondia o defeito da primeira leitura.
