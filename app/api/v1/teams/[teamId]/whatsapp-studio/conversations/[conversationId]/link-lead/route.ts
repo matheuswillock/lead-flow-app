@@ -6,6 +6,7 @@ import { resolveTeamScopedAccess } from "../../../utils/resolveTeamScopedAccess"
 
 const linkLeadSchema = z.object({
   leadId: z.string().uuid().nullable(),
+  action: z.enum(["link", "unlink"]).optional(),
 })
 
 export async function PATCH(
@@ -35,6 +36,7 @@ export async function PATCH(
     access: resolved.access,
     conversationId,
     leadId: parsed.data.leadId,
+    action: parsed.data.action,
   })
 
   return NextResponse.json(result.output, { status: result.status })

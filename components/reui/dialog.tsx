@@ -10,11 +10,8 @@ import { cn } from "@/lib/utils"
 // não mude os diálogos das telas (largura máxima, raio, padding e o prop `hideClose`).
 
 const Dialog = DialogPrimitive.Root
-
 const DialogTrigger = DialogPrimitive.Trigger
-
 const DialogPortal = DialogPrimitive.Portal
-
 const DialogClose = DialogPrimitive.Close
 
 const DialogOverlay = React.forwardRef<

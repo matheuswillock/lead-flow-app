@@ -2,17 +2,18 @@ import { API_CLIENT_BASE } from "@/lib/route-map"
 import type {
   AssignConversationPayload,
   IWhatsAppStudioService,
+  MediaUploadOrigin,
   SendMessagePayload,
   StartConversationPayload,
   UploadedWhatsAppMedia,
 } from "./IWhatsAppStudioService"
 import type {
   WhatsAppConnectionStateResponse,
+  WhatsAppContactProfile,
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppMessagePatch,
   WhatsAppTeamLeadOption,
-  WhatsAppTeamOperatorOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
 import type {
@@ -62,6 +63,14 @@ async function parseOutputOrValue<T>(response: Response, fallbackMessage: string
 }
 
 export class WhatsAppStudioService implements IWhatsAppStudioService {
+  async getContactProfile(teamId: string, conversationId: string): Promise<WhatsAppContactProfile> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/contact-profile`,
+      { cache: "no-store" },
+    )
+    return parseOutput<WhatsAppContactProfile>(response, "Erro ao consultar perfil do WhatsApp")
+  }
+
   async getConnectionState(teamId: string): Promise<WhatsAppConnectionStateResponse> {
     const response = await fetch(`${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/connection`, {
       cache: "no-store",
@@ -183,9 +192,11 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     file: File,
+    origin?: MediaUploadOrigin,
   ): Promise<UploadedWhatsAppMedia> {
     const formData = new FormData()
     formData.append("file", file)
+    if (origin) formData.append("origin", origin)
     const response = await fetch(
       `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/media`,
       {
@@ -200,13 +211,14 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     leadId: string | null,
+    action: "link" | "unlink" = "link",
   ): Promise<WhatsAppConversation> {
     const response = await fetch(
       `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/link-lead`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId }),
+        body: JSON.stringify({ leadId, action }),
       },
     )
     return parseOutput<WhatsAppConversation>(response, "Erro ao vincular lead")

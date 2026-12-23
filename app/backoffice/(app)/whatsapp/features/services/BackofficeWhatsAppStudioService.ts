@@ -36,6 +36,21 @@ export class BackofficeWhatsAppStudioService implements IBackofficeWhatsAppStudi
     }
     return payload.result
   }
+
+  async searchTeams(query: string): Promise<Array<{ id: string; name: string }>> {
+    const params = new URLSearchParams({ q: query })
+    const response = await fetch(
+      `${API_CLIENT_BASE}/backoffice/team-email-limit-grants?${params.toString()}`,
+      { cache: "no-store" },
+    )
+    const payload = (await response.json()) as OutputEnvelope<{
+      teams: Array<{ id: string; name: string }>
+    }>
+    if (!response.ok || !payload.isValid || !payload.result) {
+      throw new Error(payload.errorMessages?.[0] ?? "Não foi possível buscar os times")
+    }
+    return payload.result.teams
+  }
 }
 
 export const backofficeWhatsAppStudioService = new BackofficeWhatsAppStudioService()

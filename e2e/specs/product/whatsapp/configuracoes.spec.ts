@@ -110,4 +110,63 @@ test.describe("app/[supabaseId]/whatsapp/configuracoes", () => {
     await expect(page.getByText("Não foi possível gerar um QR Code no momento. Tente novamente em instantes.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Conectar via QR Code" })).toBeEnabled()
   })
+
+  test("só desconecta o número após confirmação explícita", async ({ page }) => {
+    let isDisconnected = false
+    let disconnectRequests = 0
+
+    await page.route("**/whatsapp-studio/connection", (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            connection: isDisconnected
+              ? null
+              : {
+                  id: "connection-1",
+                  teamId: "team-1",
+                  status: "connected",
+                  isEnabled: true,
+                  phoneNumber: "5511999999999",
+                },
+          },
+        },
+      }),
+    )
+    await page.route("**/whatsapp-studio/connection/disconnect", (route) => {
+      disconnectRequests += 1
+      isDisconnected = true
+      return route.fulfill({
+        json: {
+          isValid: true,
+          result: { hasAddonAccess: true, canManage: true, connection: null },
+        },
+      })
+    })
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp/configuracoes`)
+    const disconnectButton = page.getByRole("button", { name: "Desconectar número" })
+    await expect(disconnectButton).toBeVisible()
+
+    await disconnectButton.click()
+    const confirmation = page.getByRole("alertdialog")
+    await expect(confirmation).toBeVisible()
+    expect(disconnectRequests).toBe(0)
+    await page.keyboard.press("Escape")
+    await expect(confirmation).toBeHidden()
+    expect(disconnectRequests).toBe(0)
+
+    await disconnectButton.click()
+    await expect(confirmation).toBeVisible()
+    await confirmation.getByRole("button", { name: "Cancelar" }).click()
+    await expect(confirmation).toBeHidden()
+    expect(disconnectRequests).toBe(0)
+
+    await disconnectButton.click()
+    await confirmation.getByRole("button", { name: "Desconectar", exact: true }).click()
+    await expect(page.getByText("Nenhum número conectado no momento")).toBeVisible()
+    expect(disconnectRequests).toBe(1)
+  })
 })

@@ -42,6 +42,8 @@ import { useCalendarContext } from "../context/CalendarContext"
 import type { CalendarDisplayItem } from "../context/CalendarTypes"
 import type { AttendeeRole, ScheduleAttendee } from "../services/ICalendarService"
 import { getCloserLabel } from "../utils/calendarHelpers"
+import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url"
+import { toastUserError } from "@/lib/ui/to-user-toast-message"
 
 const RSVP_LABEL: Record<ScheduleAttendee["responseStatus"], string> = {
   accepted: "Confirmado",
@@ -118,6 +120,22 @@ export function CalendarEventDetailDialog({
     item?.kind === "lead-event" && item.event.type === "meeting"
       ? item.event.lead
       : null
+
+  const handleJoinMeeting = async (lead: Lead) => {
+    const meetingWindow = window.open("about:blank", "_blank")
+    if (!meetingWindow || !supabaseId || !activeTeamId) return
+    try {
+      const publicUrl = await getLeadMeetingPublicUrl({
+        leadId: lead.id,
+        supabaseId,
+        teamId: activeTeamId,
+      })
+      meetingWindow.location.href = publicUrl
+    } catch (error) {
+      meetingWindow.close()
+      toastUserError(error)
+    }
+  }
 
   React.useEffect(() => {
     if (open && meetingLead) {
@@ -254,6 +272,18 @@ export function CalendarEventDetailDialog({
                   <p className="text-sm text-muted-foreground">
                     {lead.meetingNotes || `Reunião agendada com ${lead.name}`}
                   </p>
+
+                  {lead.meetingLink && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-fit"
+                      onClick={() => void handleJoinMeeting(lead)}
+                    >
+                      <ExternalLink data-icon="inline-start" />
+                      Entrar na reunião
+                    </Button>
+                  )}
 
                   <Separator />
 

@@ -158,7 +158,7 @@ export class AssignConversationUseCase {
     })
 
     return {
-      output: new Output(true, ["Atribuição da conversa atualizada"], [], toConversationDto(updated)),
+      output: new Output(true, ["Atribuição da conversa atualizada"], [], toConversationDto(updated, input.access)),
       status: 200,
     }
   }

@@ -19,6 +19,8 @@ export interface BackofficeDapiConfigDto {
   maskedWebhookSecret: string | null
   webhookSecretSource: ConfigSource
   hasPreviousWebhookSecret: boolean
+  audioRecordingEnabled: boolean
+  audioRecordingTeams: Array<{ id: string; name: string }>
   updatedAt: string | null
 }
 
@@ -53,14 +55,14 @@ export class BackofficeWhatsAppStudioConfigUseCase {
   constructor(
     private readonly repository: Pick<
       IWhatsAppStudioRepository,
-      "getBackofficeDapiConfig" | "upsertBackofficeDapiConfig"
+       "getBackofficeDapiConfig" | "findTeamsByIds" | "upsertBackofficeDapiConfig"
     > = whatsAppStudioRepository,
     private readonly readEnv: () => DapiEnv = readProcessEnv,
   ) {}
 
   async getConfig(): Promise<Output> {
     const record = await this.repository.getBackofficeDapiConfig()
-    return new Output(true, [], [], this.toDto(record))
+    return new Output(true, [], [], await this.toDto(record))
   }
 
   /**
@@ -81,6 +83,8 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     baseUrl?: string | null
     webhookSecret?: string | null
     clearPreviousWebhookSecret?: boolean
+    audioRecordingEnabled?: boolean
+    audioRecordingTeamIds?: string[]
     actorProfileId: string
   }): Promise<Output> {
     const baseUrl = (input.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "")
@@ -110,16 +114,30 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       )
     }
 
+    const audioRecordingTeamIds = input.audioRecordingTeamIds
+      ? [...new Set(input.audioRecordingTeamIds)]
+      : undefined
+    if (audioRecordingTeamIds) {
+      const teams = await this.repository.findTeamsByIds(audioRecordingTeamIds)
+      if (teams.length !== audioRecordingTeamIds.length) {
+        return new Output(false, [], ["Um ou mais times informados não existem"], null)
+      }
+    }
+
     const secretChange = await this.resolveWebhookSecretChange(input)
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
       ...(trimmedKey !== undefined ? { apiKey: trimmedKey || null } : {}),
       ...secretChange,
+      ...(input.audioRecordingEnabled !== undefined
+        ? { audioRecordingEnabled: input.audioRecordingEnabled }
+        : {}),
+      ...(audioRecordingTeamIds !== undefined ? { audioRecordingTeamIds } : {}),
       baseUrl,
       updatedByProfileId: input.actorProfileId,
     })
 
-    return new Output(true, ["Configuração da D-API salva com sucesso"], [], this.toDto(saved))
+    return new Output(true, ["Configuração da D-API salva com sucesso"], [], await this.toDto(saved))
   }
 
   /**
@@ -141,12 +159,13 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     return input.clearPreviousWebhookSecret ? { webhookSecretPrevious: null } : {}
   }
 
-  private toDto(record: BackofficeDapiConfigRecord | null): BackofficeDapiConfigDto {
+  private async toDto(record: BackofficeDapiConfigRecord | null): Promise<BackofficeDapiConfigDto> {
     const env = this.readEnv()
     const dbKey = record?.apiKey?.trim() || null
     const effectiveKey = dbKey ?? env.apiKey
     const dbSecret = record?.webhookSecret?.trim() || null
     const effectiveSecret = dbSecret ?? env.webhookSecret
+    const audioRecordingTeamIds = record?.audioRecordingTeamIds ?? []
 
     return {
       hasApiKey: Boolean(effectiveKey),
@@ -159,6 +178,8 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       hasPreviousWebhookSecret: Boolean(
         record?.webhookSecretPrevious?.trim() || env.webhookSecretPrevious,
       ),
+      audioRecordingEnabled: record?.audioRecordingEnabled ?? false,
+      audioRecordingTeams: await this.repository.findTeamsByIds(audioRecordingTeamIds),
       updatedAt: record?.updatedAt ? record.updatedAt.toISOString() : null,
     }
   }

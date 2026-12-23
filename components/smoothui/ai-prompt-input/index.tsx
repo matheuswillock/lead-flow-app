@@ -383,9 +383,9 @@ const AIPromptSubmit = ({
   speed,
 }: AIPromptSubmitProps) => (
   <motion.button
-    aria-label={isStreaming ? "Stop generating" : "Send message"}
+    aria-label={isStreaming ? "Interromper geração" : "Enviar mensagem"}
     className={cn(
-      "flex size-9 items-center justify-center rounded-xl",
+      "flex size-9 items-center justify-center rounded-xl [@media(pointer:coarse)]:size-11",
       disabled
         ? "bg-muted text-muted-foreground"
         : "bg-foreground text-background"

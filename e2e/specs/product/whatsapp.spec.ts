@@ -5,6 +5,12 @@ import { disconnectPrisma, findE2eMasterProfile } from "../../support/db"
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
 import { runResponsiveChecks } from "../../support/responsive"
 
+test.use({
+  launchOptions: {
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  },
+})
+
 test.describe("app/[supabaseId]/whatsapp", () => {
   test.setTimeout(180_000)
 
@@ -90,5 +96,116 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await page.getByRole("button", { name: "Tentar novamente" }).click()
     await expect(page.getByText("Nenhuma conversa ainda")).toBeVisible()
     await expect(conversationLoadError).toHaveCount(0)
+  })
+
+  test("descarta a gravação quando a conversa muda antes de parar", async ({ page, context }) => {
+    await context.grantPermissions(["microphone"])
+    let mediaUploadCount = 0
+    const conversations = ["conversation-a", "conversation-b"].map((id, index) => ({
+      id,
+      teamId: "team-e2e",
+      connectionId: "connection-e2e",
+      leadId: null,
+      sdrProfileId: null,
+      closerProfileId: null,
+      contactPhone: `551199999990${index}`,
+      contactName: `Contato ${index === 0 ? "A" : "B"}`,
+      contactAvatarUrl: null,
+      lastMessagePreview: null,
+      lastMessageAt: null,
+      unreadCount: 0,
+      createdAt: "2026-12-19T00:00:00.000Z",
+      updatedAt: "2026-12-19T00:00:00.000Z",
+      lead: null,
+      leads: [],
+      sdr: null,
+      closer: null,
+      responsible: null,
+    }))
+
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/connection$/, (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: {
+            hasAddonAccess: true,
+            canManage: true,
+            features: { audioRecording: true },
+            connection: {
+              id: "connection-e2e",
+              teamId: "team-e2e",
+              status: "connected",
+              isEnabled: true,
+              phoneNumber: "5511999999999",
+              displayName: "E2E",
+              qrCode: null,
+              qrCodeImage: null,
+              connectedAt: null,
+              disconnectedReason: null,
+            },
+          },
+        },
+      }),
+    )
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/conversations(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: { conversations, nextCursor: null },
+        },
+      }),
+    )
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/conversations\/[^/]+\/messages(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: { messages: [], nextCursor: null },
+        },
+      }),
+    )
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/conversations\/[^/]+\/media$/, (route) => {
+      mediaUploadCount += 1
+      return route.fulfill({
+        json: {
+          isValid: true,
+          errorMessages: [],
+          result: {
+            mediaUrl: "https://example.test/recording.ogg",
+            type: "audio",
+            fileName: "recording.ogg",
+            mimeType: "audio/ogg; codecs=opus",
+            size: 128,
+          },
+        },
+      })
+    })
+    await page.route("**/api/q/leads/tags", (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/q\/teams\/[^/]+\/members$/, (route) =>
+      route.fulfill({ json: { isValid: true, errorMessages: [], result: { members: [] } } }),
+    )
+    await page.route(/\/api\/q\/teams\/[^/]+\/whatsapp-studio\/conversations\/[^/]+\/read$/, (route) =>
+      route.fulfill({ status: 204, body: "" }),
+    )
+
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
+    await expect(page.getByRole("button", { name: "Contato A" })).toBeVisible()
+    await page.getByRole("button", { name: "Contato A" }).click()
+    await page.getByRole("button", { name: "Gravar áudio" }).click()
+    await expect(page.getByRole("button", { name: "Parar gravação" })).toBeVisible()
+    await expect(page.getByRole("timer")).toHaveText("0:01")
+
+    await page.getByRole("button", { name: "Contato B" }).click()
+    await expect(page.getByRole("heading", { name: "Contato B" })).toBeVisible()
+    const stopRecording = page.getByRole("button", { name: "Parar gravação" })
+    if (await stopRecording.count()) {
+      await stopRecording.click()
+    }
+
+    await expect(page.getByRole("button", { name: "Gravar áudio" })).toBeEnabled()
+    await expect.poll(() => mediaUploadCount).toBe(0)
+    await expect(page.getByText("áudio gravado")).toHaveCount(0)
   })
 })

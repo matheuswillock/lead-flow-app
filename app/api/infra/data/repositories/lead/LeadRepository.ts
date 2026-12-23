@@ -69,6 +69,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "LeadAttachment",
   "LeadRequiredDocument",
   "WhatsAppStudioConversation",
+  "WhatsAppStudioConversationLead",
   "LeadPortfolio",
   "LeadProposalReview",
   "PublicFormSubmission",
@@ -1409,6 +1410,22 @@ export class LeadRepository implements ILeadRepository {
       await tx.whatsAppStudioConversation.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
+      });
+      // Vínculos N:N: a conversa que já tinha o destino fica com uma linha só (skipDuplicates).
+      const sourceConversationLinks = await tx.whatsAppStudioConversationLead.findMany({
+        where: { leadId: sourceLead.id },
+        select: { conversationId: true, teamId: true },
+      });
+      await tx.whatsAppStudioConversationLead.createMany({
+        data: sourceConversationLinks.map((link) => ({
+          conversationId: link.conversationId,
+          leadId: targetLead.id,
+          teamId: link.teamId,
+        })),
+        skipDuplicates: true,
+      });
+      await tx.whatsAppStudioConversationLead.deleteMany({
+        where: { leadId: sourceLead.id },
       });
       // SetNull na FK: sem este updateMany, o delete do lead de origem zera
       // leadId e a aba Formulários do lead sobrevivente nunca mais mostra a

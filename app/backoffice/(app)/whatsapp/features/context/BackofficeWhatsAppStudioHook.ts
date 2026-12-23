@@ -15,6 +15,10 @@ export function useBackofficeWhatsAppStudioHook() {
   const [apiKeyInput, setApiKeyInput] = useState("")
   const [webhookSecretInput, setWebhookSecretInput] = useState("")
   const [baseUrlInput, setBaseUrlInput] = useState(DEFAULT_BASE_URL)
+  const [audioRecordingEnabled, setAudioRecordingEnabled] = useState(false)
+  const [audioRecordingTeams, setAudioRecordingTeams] = useState<
+    BackofficeDapiConfig["audioRecordingTeams"]
+  >([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isEndingRotation, setIsEndingRotation] = useState(false)
@@ -26,6 +30,8 @@ export function useBackofficeWhatsAppStudioHook() {
       const data = await backofficeWhatsAppStudioService.getConfig()
       setConfig(data)
       setBaseUrlInput(data.baseUrl)
+      setAudioRecordingEnabled(data.audioRecordingEnabled ?? false)
+      setAudioRecordingTeams(data.audioRecordingTeams ?? [])
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao carregar configuração D-API")
     } finally {
@@ -37,25 +43,22 @@ export function useBackofficeWhatsAppStudioHook() {
     void loadConfig()
   }, [loadConfig])
 
-  const save = useCallback(
-    async (input: SaveBackofficeDapiConfigInput, successMessage: string) => {
-      setIsSaving(true)
-      try {
-        const updated = await backofficeWhatsAppStudioService.saveConfig(input)
-        setConfig(updated)
-        setApiKeyInput("")
-        setWebhookSecretInput("")
-        toast.success(successMessage)
-        return true
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Erro ao salvar configuração D-API")
-        return false
-      } finally {
-        setIsSaving(false)
-      }
-    },
-    [],
-  )
+  const save = useCallback(async (input: SaveBackofficeDapiConfigInput, successMessage: string) => {
+    setIsSaving(true)
+    try {
+      const updated = await backofficeWhatsAppStudioService.saveConfig(input)
+      setConfig(updated)
+      setApiKeyInput("")
+      setWebhookSecretInput("")
+      toast.success(successMessage)
+      return true
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao salvar configuração D-API")
+      return false
+    } finally {
+      setIsSaving(false)
+    }
+  }, [])
 
   const handleSave = useCallback(
     async (event: React.FormEvent) => {
@@ -83,11 +86,20 @@ export function useBackofficeWhatsAppStudioHook() {
           baseUrl: baseUrlInput.trim() || DEFAULT_BASE_URL,
           ...(trimmedKey ? { apiKey: trimmedKey } : {}),
           ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
+          audioRecordingEnabled,
+          audioRecordingTeamIds: audioRecordingTeams.map((team) => team.id),
         },
         "Credenciais da D-API salvas com sucesso",
       )
     },
-    [apiKeyInput, baseUrlInput, save, webhookSecretInput],
+    [
+      apiKeyInput,
+      audioRecordingEnabled,
+      audioRecordingTeams,
+      baseUrlInput,
+      save,
+      webhookSecretInput,
+    ],
   )
 
   const handleEndSecretRotation = useCallback(async () => {
@@ -107,6 +119,11 @@ export function useBackofficeWhatsAppStudioHook() {
     }
   }, [baseUrlInput, save])
 
+  const searchTeams = useCallback(
+    (query: string) => backofficeWhatsAppStudioService.searchTeams(query),
+    [],
+  )
+
   return {
     config,
     apiKeyInput,
@@ -115,6 +132,11 @@ export function useBackofficeWhatsAppStudioHook() {
     setWebhookSecretInput,
     baseUrlInput,
     setBaseUrlInput,
+    audioRecordingEnabled,
+    setAudioRecordingEnabled,
+    audioRecordingTeams,
+    setAudioRecordingTeams,
+    searchTeams,
     isLoading,
     isSaving,
     isEndingRotation,

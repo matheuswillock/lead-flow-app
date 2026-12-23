@@ -126,7 +126,9 @@ describe("ProcessDApiWebhookUseCase", () => {
           savedAvatar = url
         },
       },
-      { getContactAvatar: async () => "https://cdn.whatsapp.net/avatar.jpg" },
+      {
+        getContactAvatar: async () => "https://cdn.whatsapp.net/avatar.jpg",
+      },
     )
 
     const msgRes = await useCase.execute("valid-token", {

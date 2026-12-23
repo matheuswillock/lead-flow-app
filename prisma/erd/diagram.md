@@ -2793,6 +2793,32 @@ failed failed
     }
   
 
+  "corretor_studio_public_schedule_rsvp_links" {
+    String id "🗝️"
+    String attendeeEmail 
+    String attendeeName "❓"
+    String tokenHash 
+    String responseStatus "❓"
+    DateTime responseUpdatedAt "❓"
+    DateTime expiresAt 
+    DateTime createdAt 
+    }
+  
+
+  "corretor_studio_public_schedule_event_outbox" {
+    String id "🗝️"
+    String eventType 
+    String idempotencyKey 
+    Json payload 
+    String status 
+    Int attemptCount 
+    DateTime nextAttemptAt 
+    String lastError "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "corretor_studio_lead_finalized" {
     String id "🗝️"
     DateTime finalizedDateAt 
@@ -5315,6 +5341,11 @@ failed failed
     }
   
 
+  "whatsapp_studio_conversation_leads" {
+    DateTime createdAt 
+    }
+  
+
   "whatsapp_studio_messages" {
     String id "🗝️"
     String externalMessageId "❓"
@@ -5342,6 +5373,8 @@ failed failed
     String baseUrl 
     String webhookSecret "❓"
     String webhookSecretPrevious "❓"
+    Boolean audioRecordingEnabled 
+    String audioRecordingTeamIds 
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -5511,6 +5544,9 @@ failed failed
     "corretor_studio_task_assignees" }o--|| corretor_studio_profiles : "profile"
     "corretor_studio_leads_schedule" |o--|o "InviteDispatchStatus" : "enum:inviteDispatchStatus"
     "corretor_studio_leads_schedule" }o--|| corretor_studio_leads : "lead"
+    "corretor_studio_public_schedule_rsvp_links" }o--|| corretor_studio_leads_schedule : "schedule"
+    "corretor_studio_public_schedule_event_outbox" }o--|| corretor_studio_leads_schedule : "schedule"
+    "corretor_studio_public_schedule_event_outbox" }o--|o corretor_studio_public_schedule_rsvp_links : "rsvpLink"
     "corretor_studio_lead_finalized" |o--|| "ContractType" : "enum:contractType"
     "corretor_studio_lead_finalized" }o--|| corretor_studio_leads : "lead"
     "corretor_studio_lead_finalized" }o--|o corretor_studio_profiles : "closer"
@@ -5956,6 +5992,9 @@ failed failed
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "sdr"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "closer"
     "whatsapp_studio_conversations" }o--|o corretor_studio_profiles : "responsible"
+    "whatsapp_studio_conversation_leads" }o--|| whatsapp_studio_conversations : "conversation"
+    "whatsapp_studio_conversation_leads" }o--|| corretor_studio_leads : "lead"
+    "whatsapp_studio_conversation_leads" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"

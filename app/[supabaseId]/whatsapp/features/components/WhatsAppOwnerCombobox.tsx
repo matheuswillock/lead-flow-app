@@ -1,7 +1,7 @@
 "use client"
 
 import { X } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/reui/avatar"
 import {
   Combobox,
   ComboboxChip,
@@ -62,6 +62,7 @@ export function WhatsAppOwnerCombobox({
         value={value}
         onValueChange={(next: WhatsAppOwnerOption | null) => onChange(next?.profileId ?? null)}
         itemToStringValue={ownerName}
+        itemToStringLabel={ownerName}
         isItemEqualToValue={(item: WhatsAppOwnerOption, selected: WhatsAppOwnerOption) =>
           item.profileId === selected.profileId
         }
@@ -77,7 +78,7 @@ export function WhatsAppOwnerCombobox({
               selected ? (
                 <ComboboxChip
                   showRemove={false}
-                  className="h-7 rounded-full border bg-background py-0.5 pe-0.5 ps-1.5 shadow-xs"
+                  className="h-7 rounded-full border bg-background py-0.5 pe-0.5 ps-1.5 shadow-xs [@media(pointer:coarse)]:h-11"
                 >
                   <OwnerAvatar owner={selected} className="size-5" />
                   <span className="max-w-32 truncate">{ownerName(selected)}</span>
@@ -86,7 +87,7 @@ export function WhatsAppOwnerCombobox({
                       type="button"
                       aria-label={`Remover ${label.toLowerCase()} ${ownerName(selected)}`}
                       onClick={() => onChange(null)}
-                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex size-5 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
                     >
                       <X aria-hidden="true" className="size-3" />
                     </button>
@@ -97,10 +98,10 @@ export function WhatsAppOwnerCombobox({
               ) : null
             }
           </ComboboxValue>
-          {disabled ? null : (
+          {disabled || value ? null : (
             <ComboboxChipsInput
               aria-label={`Buscar ${label.toLowerCase()}`}
-              placeholder={value ? "Trocar" : "Sem atribuição"}
+              placeholder="Sem atribuição"
               className="min-w-14 bg-transparent text-xs"
             />
           )}

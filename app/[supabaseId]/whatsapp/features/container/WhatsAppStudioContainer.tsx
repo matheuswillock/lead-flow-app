@@ -54,7 +54,9 @@ export function WhatsAppStudioContainer() {
     handleStartConversation,
     handleSendMessage,
     handleUploadMedia,
+    handleLoadContactProfile,
     handleLinkLead,
+    handleUnlinkLead,
     handleAssignConversation,
     searchLeads,
     handleEditMessage,
@@ -173,9 +175,12 @@ export function WhatsAppStudioContainer() {
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
+            onUnlinkLead={handleUnlinkLead}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
             onSendMessage={handleSendMessage}
             onUploadMedia={handleUploadMedia}
+            onLoadContactProfile={handleLoadContactProfile}
+            canRecordAudio={Boolean(connectionState?.features?.audioRecording)}
             onAssignConversation={handleAssignConversation}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}
@@ -196,7 +201,7 @@ export function WhatsAppStudioContainer() {
       <LinkLeadModal
         open={isLinkLeadOpen}
         onOpenChange={setIsLinkLeadOpen}
-        currentLeadId={selectedConversation?.leadId ?? null}
+        linkedLeadIds={selectedConversation?.leads.map((lead) => lead.id) ?? []}
         searchLeads={searchLeads}
         onSelectLead={handleLinkLead}
         onCreateNewLead={() => {

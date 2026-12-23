@@ -1,4 +1,4 @@
-import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareUseCase";
+import { scheduleShareUseCase } from "@/app/api/useCases/scheduleShare/ScheduleShareComposition";
 import { PublicScheduleShareContextProvider } from "./features/context/PublicScheduleShareContext";
 import { PublicScheduleShareContainer } from "./features/container/PublicScheduleShareContainer";
 import type { PublicScheduleShareData } from "./features/services/IPublicScheduleShareService";

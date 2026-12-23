@@ -16,9 +16,12 @@ export type PublicScheduleShareResult = {
   meetingType: string;
   expiresAt: string;
   availableAt: string;
+  calendarEventUrl: string | null;
   timezone: string;
   joinAllowed: boolean;
   meetingLink: string | null;
+  canRespondToRsvp: boolean;
+  rsvpStatus: "yes" | "maybe" | "no" | null;
   isPreSchedule: boolean;
 };
 
@@ -32,4 +35,15 @@ export interface IScheduleShareService {
     summary: ScheduleShareSummary;
   }>;
   getPublicShare(token: string): Promise<PublicScheduleShareResult>;
+  recordPublicInteraction(input: {
+    token: string;
+    eventType: "open" | "click";
+    idempotencyKey: string;
+  }): Promise<void>;
+  recordPublicRsvp(input: {
+    token: string;
+    response: "yes" | "maybe" | "no";
+    idempotencyKey: string;
+  }): Promise<void>;
+  processPendingRsvpEvents(): Promise<{ processed: number; retried: number }>;
 }

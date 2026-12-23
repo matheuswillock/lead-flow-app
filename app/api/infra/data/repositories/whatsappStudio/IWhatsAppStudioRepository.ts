@@ -78,6 +78,8 @@ export interface BackofficeDapiConfigRecord {
   baseUrl: string
   webhookSecret: string | null
   webhookSecretPrevious: string | null
+  audioRecordingEnabled: boolean
+  audioRecordingTeamIds: string[]
   updatedAt: Date | null
 }
 
@@ -132,6 +134,13 @@ export interface WhatsAppStudioMessageActionRecord {
   }
 }
 
+export interface ConversationLeadLinkSummary {
+  id: string
+  name: string
+  status: LeadStatus | null
+  phone: string | null
+}
+
 export interface ConversationSummaryRecord {
   id: string
   teamId: string
@@ -150,6 +159,8 @@ export interface ConversationSummaryRecord {
   createdAt: Date
   updatedAt: Date
   lead: ConversationLeadSummary | null
+  /** Todos os leads vinculados (inclui o principal), na ordem em que foram atrelados. */
+  leadLinks: Array<{ lead: ConversationLeadLinkSummary }>
   sdr: ConversationAssigneeSummary | null
   closer: ConversationAssigneeSummary | null
   responsible: ConversationAssigneeSummary | null
@@ -195,10 +206,13 @@ export interface TeamLeadForWhatsApp {
 
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
+  findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
     webhookSecretPrevious?: string | null
+    audioRecordingEnabled?: boolean
+    audioRecordingTeamIds?: string[]
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>
@@ -300,8 +314,18 @@ export interface IWhatsAppStudioRepository {
     lastMessagePreview: string
     lastMessageAt: Date
   }): Promise<void>
+  addConversationLeadLink(input: {
+    conversationId: string
+    teamId: string
+    leadId: string
+  }): Promise<ConversationSummaryRecord>
+  unlinkConversationLead(input: {
+    conversationId: string
+    leadId: string
+  }): Promise<ConversationSummaryRecord>
   updateConversationLeadLink(input: {
     conversationId: string
+    teamId: string
     leadId: string | null
     sdrProfileId?: string | null
     closerProfileId?: string | null

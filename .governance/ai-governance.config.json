@@ -194,7 +194,8 @@
       "eslint.config.mjs",
       "postcss.config.mjs",
       ".github/scripts/generate-pr-description.py",
-      "public/sw.js"
+      "public/sw.js",
+      "public/vendor/opus-recorder/encoderWorker.min.js"
     ],
     "routeRepositoryImportAllowlist": [
       "app/api/v1/backoffice/clients/[id]/route.ts",

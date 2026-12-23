@@ -1,9 +1,20 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, LoaderCircle, QrCode, RefreshCw, ShieldAlert, Unplug } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/reui/alert-dialog"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import MorphToggle from "@/components/smoothui/morph-toggle"
@@ -20,6 +31,7 @@ const QR_STEPS = [
 ]
 
 export function WhatsAppSettingsContainer() {
+  const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false)
   const {
     supabaseId,
     currentUser,
@@ -147,7 +159,7 @@ export function WhatsAppSettingsContainer() {
                 type="button"
                 variant="destructive"
                 disabled={isMutatingConnection}
-                onClick={() => void handleDisconnect()}
+                onClick={() => setIsDisconnectDialogOpen(true)}
                 className="min-h-11 gap-1.5"
               >
                 {pendingConnectionAction === "disconnect" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Unplug className="size-4" />}
@@ -220,6 +232,36 @@ export function WhatsAppSettingsContainer() {
             </SmoothButton>
           </div>
         )}
+        <AlertDialog
+          open={isDisconnectDialogOpen}
+          onOpenChange={(open) => {
+            if (!isMutatingConnection) setIsDisconnectDialogOpen(open)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Desconectar número?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O número será desconectado do atendimento compartilhado. Para retomar o atendimento,
+                será necessário conectá-lo novamente.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isMutatingConnection}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={isMutatingConnection}
+                onClick={(event) => {
+                  event.preventDefault()
+                  setIsDisconnectDialogOpen(false)
+                  void handleDisconnect()
+                }}
+              >
+                Desconectar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   )

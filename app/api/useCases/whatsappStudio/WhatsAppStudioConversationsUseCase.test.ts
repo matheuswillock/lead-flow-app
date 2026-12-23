@@ -80,6 +80,7 @@ function makeConversation(
     createdAt: new Date("2026-12-09T12:00:00Z"),
     updatedAt: new Date("2026-12-09T12:05:00Z"),
     lead: null,
+    leadLinks: [],
     sdr: null,
     closer: null,
     responsible: null,
@@ -121,6 +122,7 @@ function makeProviderMock(overrides: Partial<IDApiWhatsAppProvider> = {}): IDApi
     getSession: mock(async () => null),
     disconnectSession: mock(async () => {}),
     getContactAvatar: mock(async () => "https://cdn.example.com/avatar.jpg"),
+    getContactProfile: mock(async () => ({}) as never),
     sendText: mock(async () => ({ messageId: "msg-ext-1", status: "sent" })),
     sendImage: mock(async () => ({ messageId: "msg-ext-img", status: "sent" })),
     sendAudio: mock(async () => ({ messageId: "msg-ext-aud", status: "sent" })),
@@ -137,11 +139,14 @@ function makeRepositoryMock(
 ): IWhatsAppStudioRepository {
   return {
     getBackofficeDapiConfig: mock(async () => null),
+    findTeamsByIds: mock(async () => []),
     upsertBackofficeDapiConfig: mock(async () => ({
       apiKey: null,
       baseUrl: "https://api.d-api.cloud",
       webhookSecret: null,
       webhookSecretPrevious: null,
+      audioRecordingEnabled: false,
+      audioRecordingTeamIds: [],
       updatedAt: null,
     })),
     findActiveWhatsAppAddonProduct: mock(async () => null),
@@ -169,6 +174,8 @@ function makeRepositoryMock(
     listMessages: mock(async () => ({ items: [], nextCursor: null })),
     updateConversationAfterOutboundMessage: mock(async () => {}),
     updateConversationLeadLink: mock(async () => makeConversation({ leadId: "lead-1" })),
+    addConversationLeadLink: mock(async () => makeConversation({ leadId: "lead-1" })),
+    unlinkConversationLead: mock(async () => makeConversation({ leadId: null })),
     updateConversationAssignment: mock(async () =>
       makeConversation({ sdrProfileId: "profile-1" }),
     ),
@@ -406,6 +413,75 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     expect(createSignedUrl).toHaveBeenCalledTimes(1)
   })
 
+  it("blocks voice recording upload when the backoffice flag is off", async () => {
+    const uploadFile = mock(async () => ({ success: true, fileId: "unused" }))
+    const repo = makeRepositoryMock({
+      getBackofficeDapiConfig: mock(async () => ({
+        apiKey: null,
+        baseUrl: "https://api.d-api.cloud",
+        webhookSecret: null,
+        webhookSecretPrevious: null,
+        audioRecordingEnabled: false,
+        audioRecordingTeamIds: [],
+        updatedAt: null,
+      })),
+    })
+    const useCase = new SendMessageUseCase(
+      repo,
+      makeProviderMock(),
+      makeFeatureAccessService(true),
+      async (url) => url ?? null,
+      { uploadFile },
+    )
+
+    const result = await useCase.uploadMedia({
+      access: makeAccess(),
+      conversationId: "conv-1",
+      file: new File(["audio"], "voice.ogg", { type: "audio/ogg" }),
+      origin: "voice_recording",
+    })
+
+    expect(result.status).toBe(403)
+    expect(result.output.errorMessages).toContain("Gravação de áudio desativada")
+    expect(uploadFile).not.toHaveBeenCalled()
+  })
+
+  it("allows voice recording upload for a team grant", async () => {
+    const uploadFile = mock(async () => ({ success: true, fileId: "team-1/conv-1/audio.ogg" }))
+    const repo = makeRepositoryMock({
+      getBackofficeDapiConfig: mock(async () => ({
+        apiKey: null,
+        baseUrl: "https://api.d-api.cloud",
+        webhookSecret: null,
+        webhookSecretPrevious: null,
+        audioRecordingEnabled: false,
+        audioRecordingTeamIds: ["team-1"],
+        updatedAt: null,
+      })),
+    })
+    const useCase = new SendMessageUseCase(
+      repo,
+      makeProviderMock(),
+      makeFeatureAccessService(true),
+      async (url) => url ?? null,
+      {
+        uploadFile,
+        createSignedUrl: async () => ({ success: true, signedUrl: "https://storage.test/audio.ogg" }),
+      },
+    )
+
+    const result = await useCase.uploadMedia({
+      access: makeAccess(),
+      conversationId: "conv-1",
+      file: new File(["audio"], "voice.ogg", { type: "audio/ogg" }),
+      origin: "voice_recording",
+    })
+
+    expect(result.status).toBe(201)
+    expect(result.output.isValid).toBe(true)
+    expect(uploadFile).toHaveBeenCalledTimes(1)
+  })
+
   it("LinkConversationLeadUseCase links lead, inherits SDR/Closer when unowned, and refreshes avatar", async () => {
     const updateConversationLeadLink = mock(async () =>
       makeConversation({
@@ -428,6 +504,7 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
     expect(result.status).toBe(200)
     expect(updateConversationLeadLink).toHaveBeenCalledWith({
       conversationId: "conv-1",
+      teamId: "team-1",
       leadId: "lead-1",
       sdrProfileId: "sdr-1",
       closerProfileId: "closer-1",
