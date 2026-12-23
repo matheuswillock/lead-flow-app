@@ -5,6 +5,7 @@ import { QrCode, WifiOff } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import { GlowHoverCard } from "@/components/smoothui/glow-hover-card"
+import { resolveWhatsAppDisconnectReason } from "@/lib/whatsapp-studio/disconnect-reason"
 import type { WhatsAppConnectionStatus } from "../context/WhatsAppStudioTypes"
 
 interface WhatsAppConnectionPendingCardProps {
@@ -59,6 +60,7 @@ export function WhatsAppConnectionPendingCard({
   disconnectedReason,
 }: WhatsAppConnectionPendingCardProps) {
   const copy = resolvePendingCopy(status, isEnabled)
+  const reasonCopy = resolveWhatsAppDisconnectReason(disconnectedReason, status)
   const reconnectHref = `/${supabaseId}/whatsapp/configuracoes`
 
   return (
@@ -76,9 +78,9 @@ export function WhatsAppConnectionPendingCard({
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">{copy.description}</p>
 
-        {disconnectedReason ? (
+        {reasonCopy ? (
           <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            Motivo: {disconnectedReason}
+            Motivo: {reasonCopy}
           </p>
         ) : null}
 
