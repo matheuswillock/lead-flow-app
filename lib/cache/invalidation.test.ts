@@ -3,16 +3,19 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 mock.module("server-only", () => ({}));
 
 const revalidatedTags: string[] = [];
+const revalidatedProfiles: unknown[] = [];
 
 mock.module("next/cache", () => ({
-  revalidateTag: mock((tag: string) => {
+  revalidateTag: mock((tag: string, profile: unknown) => {
     revalidatedTags.push(tag);
+    revalidatedProfiles.push(profile);
   }),
 }));
 
 const {
   invalidateLeadCache,
   invalidateLeadFullCache,
+  invalidateRestoredLeadCache,
   invalidateTeamCalendarCache,
   invalidateTeamLeadsCache,
   invalidateTeamMembersCache,
@@ -23,6 +26,7 @@ const {
 
 beforeEach(() => {
   revalidatedTags.length = 0;
+  revalidatedProfiles.length = 0;
 });
 
 describe("invalidateLeadCache", () => {
@@ -67,6 +71,32 @@ describe("invalidateLeadFullCache", () => {
     expect(revalidatedTags).toContain("lead-activities:lead-1");
     expect(revalidatedTags).toContain("lead-schedules:lead-1");
     expect(revalidatedTags).toContain("team-calendar:team-1");
+  });
+});
+
+describe("invalidateRestoredLeadCache", () => {
+  it("derruba as mesmas tags de invalidateLeadFullCache", () => {
+    invalidateRestoredLeadCache({ leadId: "lead-1", teamId: "team-1" });
+    const restoredTags = [...revalidatedTags];
+
+    revalidatedTags.length = 0;
+    invalidateLeadFullCache({ leadId: "lead-1", teamId: "team-1" });
+
+    expect(restoredTags.length).toBeGreaterThan(0);
+    expect(new Set(restoredTags)).toEqual(new Set(revalidatedTags));
+  });
+
+  it("expira na hora (expire: 0) em vez do perfil max, que ainda serve a lista antiga", () => {
+    invalidateRestoredLeadCache({ leadId: "lead-1", teamId: "team-1" });
+
+    expect(revalidatedProfiles.length).toBe(revalidatedTags.length);
+    expect(revalidatedProfiles.every((profile) => JSON.stringify(profile) === '{"expire":0}')).toBe(true);
+  });
+
+  it("mantem o perfil max em invalidateLeadFullCache", () => {
+    invalidateLeadFullCache({ leadId: "lead-1", teamId: "team-1" });
+
+    expect(revalidatedProfiles.every((profile) => profile === "max")).toBe(true);
   });
 });
 

@@ -175,6 +175,7 @@ describe("createApplyPaymentEvent - confirmação reconsultada no provider", () 
         externalId: "charge-1",
         amountInCents: 9900,
         paidAt: new Date("2026-10-27T12:00:00.000Z"),
+        audit: { actorProfileId: null, source: "webhook" },
       },
     ])
   })
@@ -282,6 +283,7 @@ describe("createApplyPaymentEvent - confirmação reconsultada no provider", () 
         externalId: "charge-1",
         amountInCents: 9900,
         paidAt: new Date("2026-10-27T12:00:00.000Z"),
+        audit: { actorProfileId: null, source: "webhook" },
       },
     ])
   })

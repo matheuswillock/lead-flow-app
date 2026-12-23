@@ -20,7 +20,11 @@ export async function POST(
       return NextResponse.json(output, { status: 400 });
     }
 
-    const output = await leadDocumentRequestUseCase.resendEmail(requestId, teamAccess.access.teamId);
+    const output = await leadDocumentRequestUseCase.resendEmail(
+      requestId,
+      teamAccess.access.teamId,
+      teamAccess.access.profileId,
+    );
 
     if (!output.isValid) {
       const status = output.errorMessages.some((m) => m.includes("não encontrada")) ? 404 : 400;

@@ -156,6 +156,31 @@ function applySqlStub(dbUrl: string, relativePath: string, okMessage: string) {
   );
 }
 
+/**
+ * Liga o guard de hard delete de leads no banco de testes descartável. Suítes que apagam times e
+ * perfis em cascata dependem disso. Só roda no Postgres local 127.0.0.1:55322, nunca em outro host.
+ */
+function enableLeadHardDeleteOnLocalDb(dbUrl: string) {
+  if (!dbUrl.includes("@127.0.0.1:55322/")) {
+    fail("ALTER DATABASE do guard de exclusão só é permitido no Postgres local 127.0.0.1:55322.");
+  }
+  const result = spawnSync(
+    "psql",
+    [
+      LOCAL_DB_ADMIN_URL,
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      "ALTER DATABASE postgres SET app.allow_lead_hard_delete = 'on'",
+    ],
+    { stdio: "inherit", shell: false, encoding: "utf8" },
+  );
+  if (result.error || (result.status ?? 1) !== 0) {
+    fail("Falha ao ligar app.allow_lead_hard_delete no banco local de testes.");
+  }
+  info("✓ app.allow_lead_hard_delete = 'on' no banco local de testes");
+}
+
 function applyLocalStubs(dbUrl: string) {
   step("Probing storage/auth catalog");
   let catalog = probeStorageAuthCatalog(dbUrl);
@@ -468,6 +493,7 @@ async function main() {
     );
   }
   applyLocalMigrations(dbUrl);
+  enableLeadHardDeleteOnLocalDb(dbUrl);
   seedBackofficeCatalog(dbUrl);
 
   const prisma = new PrismaClient({ datasourceUrl: dbUrl });

@@ -87,7 +87,12 @@ describe("AssignConversationUseCase — espelhamento no lead", () => {
     expect(result.status).toBe(200)
     expect(updateConversationAssignment).toHaveBeenCalledWith(
       expect.objectContaining({
-        leadOwners: { leadId: "lead-1", assignedTo: "sdr-1", closerId: "closer-1" },
+        leadOwners: {
+          leadId: "lead-1",
+          assignedTo: "sdr-1",
+          closerId: "closer-1",
+          audit: { actorProfileId: "manager-1", source: "app" },
+        },
       }),
     )
   })
@@ -122,7 +127,11 @@ describe("AssignConversationUseCase — espelhamento no lead", () => {
     const input = updateConversationAssignment.mock.calls[0]?.[0] as {
       leadOwners?: Record<string, unknown>
     }
-    expect(input.leadOwners).toEqual({ leadId: "lead-1", assignedTo: "sdr-1" })
+    expect(input.leadOwners).toEqual({
+      leadId: "lead-1",
+      assignedTo: "sdr-1",
+      audit: { actorProfileId: "manager-1", source: "app" },
+    })
     expect(input.leadOwners).not.toHaveProperty("responsibleProfileId")
     expect(input.leadOwners).not.toHaveProperty("closerId")
   })
@@ -136,7 +145,11 @@ describe("AssignConversationUseCase — espelhamento no lead", () => {
     const input = updateConversationAssignment.mock.calls[0]?.[0] as {
       leadOwners?: Record<string, unknown>
     }
-    expect(input.leadOwners).toEqual({ leadId: "lead-1", closerId: null })
+    expect(input.leadOwners).toEqual({
+      leadId: "lead-1",
+      closerId: null,
+      audit: { actorProfileId: "manager-1", source: "app" },
+    })
     expect(input.leadOwners).not.toHaveProperty("assignedTo")
   })
 
@@ -149,7 +162,11 @@ describe("AssignConversationUseCase — espelhamento no lead", () => {
     expect(result.status).toBe(200)
     expect(updateConversationAssignment).toHaveBeenCalledWith(
       expect.objectContaining({
-        leadOwners: { leadId: "lead-1", assignedTo: "op-sdr" },
+        leadOwners: {
+          leadId: "lead-1",
+          assignedTo: "op-sdr",
+          audit: { actorProfileId: "op-sdr", source: "app" },
+        },
       }),
     )
   })

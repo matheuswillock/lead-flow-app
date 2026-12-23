@@ -44,6 +44,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/crm",
   "/discador",
   "/lead-transfers",
+  "/leads-excluidos",
   "/associados",
   "/calendar",
   "/performance",
@@ -78,7 +79,7 @@ export const TENANT_ROUTE_PREFIXES = [
   "/subscription",
 ] as const
 
-export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes"] as const
+export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes", "/leads-excluidos"] as const
 
 export const AUTH_REDIRECT_ROUTES = ["/sign-in"] as const
 

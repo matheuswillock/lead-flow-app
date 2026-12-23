@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, mock } from "bun:test"
 
 type UpdateManyArgs = { where: Record<string, unknown>; data: Record<string, unknown> }
 
+const audit = { actorProfileId: "master-1", source: "app" } as const
+
 const tx = {
+  $queryRaw: mock(async (..._args: unknown[]) => []),
   lead: {
     findMany: mock(async (_args: { where: Record<string, unknown> }) => [
       { id: "lead-1", leadCode: "LD-1", name: "Maria", status: "new_opportunity" },
@@ -40,7 +43,7 @@ beforeEach(() => {
 
 describe("MemberRemovalRepository.releaseLeadsOfMember", () => {
   it("busca só leads do time, ativos e fora da carteira, onde o usuário é SDR ou closer", async () => {
-    await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1")
+    await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1", audit)
 
     expect(tx.lead.findMany.mock.calls[0][0].where).toEqual({
       teamId: "team-1",
@@ -51,7 +54,7 @@ describe("MemberRemovalRepository.releaseLeadsOfMember", () => {
   })
 
   it("zera SDR e closer só dos leads encontrados e devolve quais ficaram órfãos", async () => {
-    const released = await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1")
+    const released = await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1", audit)
 
     const calls = tx.lead.updateMany.mock.calls.map(([args]) => args)
     expect(calls).toContainEqual({ where: { id: { in: ["lead-1", "lead-2"] }, assignedTo: "profile-1" }, data: { assignedTo: null } })
@@ -62,7 +65,7 @@ describe("MemberRemovalRepository.releaseLeadsOfMember", () => {
   it("sem leads, não atualiza nada", async () => {
     tx.lead.findMany.mockResolvedValueOnce([])
 
-    expect(await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1")).toEqual([])
+    expect(await new MemberRemovalRepository().releaseLeadsOfMember("team-1", "profile-1", audit)).toEqual([])
     expect(tx.lead.updateMany).not.toHaveBeenCalled()
   })
 })

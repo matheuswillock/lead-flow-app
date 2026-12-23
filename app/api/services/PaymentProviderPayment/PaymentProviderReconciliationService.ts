@@ -4,6 +4,7 @@ import type {
   IPaymentProviderSessionRepository,
   StoredPaymentProviderAttemptRecord,
 } from "@/app/api/infra/data/repositories/paymentProviderSession/IPaymentProviderSessionRepository"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import type { PaymentMethod } from "@/lib/payment-provider/types"
 import { createPaymentOwnerSettlement } from "./paymentOwnerSettlementComposition"
@@ -16,6 +17,8 @@ export type ReconcilePaymentAttemptInput = {
   readonly attempt: StoredPaymentProviderAttemptRecord
   readonly method: PaymentMethod
   readonly provider: PaymentQueryCapability
+  /** Quem reconcilia (cron, sem usuário): vai para a auditoria se a conciliação confirmar a liquidação. */
+  readonly audit: LeadAuditContext
 }
 
 export type ReconciledPaymentAttempt = {
@@ -147,6 +150,7 @@ export class PaymentProviderReconciliationService {
           externalId: result.externalId,
           amountInCents: result.amountInCents,
           paidAt: this.now(),
+          audit: input.audit,
         })
         purchaseStatus = "paid"
       }

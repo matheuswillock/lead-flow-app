@@ -95,6 +95,7 @@ function isClosed(teamId: string): Prisma.Sql {
       WHERE i."profileId" = p.id AND i."teamId" = ${teamId}::uuid
         AND i."type" = 'lead_id'
         AND l."teamId" = ${teamId}::uuid
+        AND l."deletedAt" IS NULL
         AND l."status" IN ('contract_finalized')
     )
   )`

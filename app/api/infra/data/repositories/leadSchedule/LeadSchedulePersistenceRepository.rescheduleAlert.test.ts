@@ -17,6 +17,7 @@ const bethaniaOutboxFindUniqueMock = mock(async () => {
 const bethaniaDeliveryLogCreateMock = mock(async (_args: Args) => ({}));
 
 const tx = {
+  $queryRaw: mock(async () => []),
   leadsSchedule: { upsert: scheduleUpsertMock },
   lead: { update: leadUpdateMock },
   leadActivity: { create: activityCreateMock },
@@ -57,6 +58,7 @@ const input = {
   leadStatus: "new_opportunity",
   authorAsStudio: true,
   createdByProfileId: "profile-1",
+  audit: { actorProfileId: "profile-1", source: "app" },
 } satisfies PersistLeadScheduleInput;
 
 /**

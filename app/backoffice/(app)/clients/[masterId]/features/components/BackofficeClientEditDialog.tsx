@@ -6,6 +6,7 @@ import { AlertTriangle, ShieldBan, Trash2 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { BanUserDialog } from "@/app/backoffice/(app)/clients/all-users/features/components/BanUserDialog"
+import { BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE } from "@/lib/leads/lead-deletion-copy"
 import { Button } from "@/components/reui/button"
 import { Checkbox } from "@/components/reui/checkbox"
 import {
@@ -515,8 +516,7 @@ export function BackofficeClientEditDialog({
 
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Excluir esta conta é uma ação permanente e irreversível. Todos os times, dados e
-                  acessos serão removidos.
+                  Excluir esta conta tira o acesso dos usuários do cliente. {BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE}
                 </p>
                 <Button
                   type="button"

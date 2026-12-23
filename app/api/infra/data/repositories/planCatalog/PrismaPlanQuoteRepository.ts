@@ -24,7 +24,7 @@ const quoteSelect = {
   id: true,
   nome: true,
   leadId: true,
-  lead: { select: leadSummarySelect },
+  lead: { select: { ...leadSummarySelect, deletedAt: true } },
   state: true,
   resumo: true,
   source: true,
@@ -32,25 +32,44 @@ const quoteSelect = {
   updatedAt: true,
 } as const
 
+type QuoteRowWithLead = { lead: (Record<string, unknown> & { deletedAt: Date | null }) | null }
+
+/**
+ * Lead na lixeira some da cotação (`lead: null`): a extensão de lixeira não filtra a relação aninhada
+ * em `select`. A cotação segue; o lead volta ao restaurar. `deletedAt` não vai para a resposta.
+ */
+function presentQuote<T extends QuoteRowWithLead>(
+  quote: T,
+): Omit<T, "lead"> & { lead: Omit<NonNullable<T["lead"]>, "deletedAt"> | null } {
+  const { lead, ...rest } = quote
+  if (!lead || lead.deletedAt) return { ...rest, lead: null }
+  const { deletedAt: _deletedAt, ...visibleLead } = lead
+  return { ...rest, lead: visibleLead as Omit<NonNullable<T["lead"]>, "deletedAt"> }
+}
+
 export class PrismaPlanQuoteRepository {
   async list(scope: PlanQuoteScope) {
-    return prisma.planQuote.findMany({
+    const rows = await prisma.planQuote.findMany({
       where: scope,
       select: quoteSelect,
       orderBy: { updatedAt: "desc" },
     })
+    return rows.map(presentQuote)
   }
 
   async findOwned(id: string, scope: PlanQuoteScope) {
-    return prisma.planQuote.findFirst({ where: { id, ...scope }, select: quoteSelect })
+    const row = await prisma.planQuote.findFirst({ where: { id, ...scope }, select: quoteSelect })
+    return row ? presentQuote(row) : null
   }
 
   async create(scope: PlanQuoteScope, data: PlanQuoteInput) {
-    return prisma.planQuote.create({ data: { ...scope, ...data }, select: quoteSelect })
+    const row = await prisma.planQuote.create({ data: { ...scope, ...data }, select: quoteSelect })
+    return presentQuote(row)
   }
 
   async update(id: string, data: Partial<PlanQuoteInput>) {
-    return prisma.planQuote.update({ where: { id }, data, select: quoteSelect })
+    const row = await prisma.planQuote.update({ where: { id }, data, select: quoteSelect })
+    return presentQuote(row)
   }
 
   async delete(id: string) {
@@ -114,9 +133,10 @@ export class PrismaPlanQuoteRepository {
     })
   }
 
+  /** Link público some enquanto o lead da cotação estiver na lixeira (o snapshot não é apagado). */
   async findShareByToken(token: string) {
     return prisma.planQuoteShare.findUnique({
-      where: { token },
+      where: { token, quote: { OR: [{ leadId: null }, { lead: { deletedAt: null } }] } },
       select: { token: true, payload: true, createdAt: true, expiresAt: true },
     })
   }

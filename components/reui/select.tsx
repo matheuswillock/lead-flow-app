@@ -2,7 +2,9 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { Select as SelectPrimitive } from "radix-ui"
+// Mesmo pacote do Dialog e do Sheet: o `radix-ui` traz outra cópia da camada de sobreposição, e dentro de
+// um diálogo o conteúdo ficaria sem clique e sem foco.
+import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 function Select({

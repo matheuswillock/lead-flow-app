@@ -43,7 +43,11 @@ export async function POST(
 
     const { id } = await params
     const body = await request.json().catch(() => ({}))
-    const output = await backofficeLeadScheduleUseCase.scheduleLead({ leadId: id, payload: body })
+    const output = await backofficeLeadScheduleUseCase.scheduleLead({
+      leadId: id,
+      payload: body,
+      actorProfileId: accessResult.access.profileId,
+    })
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {

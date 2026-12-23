@@ -84,7 +84,7 @@ export async function PATCH(
       closerBackofficeUserId: optionalString(data, "closerBackofficeUserId"),
       hasUnlimitedUsers:
         typeof data.hasUnlimitedUsers === "boolean" ? data.hasUnlimitedUsers : undefined,
-    })
+    }, { actorProfileId: access.access.profileId, source: "backoffice" })
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
@@ -107,7 +107,7 @@ export async function DELETE(
     if (denied) return denied
 
     const { id } = await params
-    const output = await backofficeAdhesionUseCase.deletePending(id)
+    const output = await backofficeAdhesionUseCase.deletePending(id, { actorProfileId: access.access.profileId, source: "backoffice" })
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {

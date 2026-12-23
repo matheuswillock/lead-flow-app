@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { removeProfileRecord } from "@/app/api/infra/data/repositories/accountDeletion/profileRecordRemoval";
 import { phoneContactFields } from "@/lib/phone-contact";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
 import type { PendingAction, PendingOperator, Prisma, TeamMember } from "@prisma/client";
@@ -187,8 +188,9 @@ export class ManagerAccountUserRepository implements IManagerAccountUserReposito
     });
   }
 
+  /** Rollback de convite: sem leads apaga de fato; com leads, vira exclusão lógica. */
   async deleteProfile(profileId: string): Promise<void> {
-    await prisma.profile.delete({ where: { id: profileId } });
+    await removeProfileRecord(profileId);
   }
 
   async createPendingAddUserAction(

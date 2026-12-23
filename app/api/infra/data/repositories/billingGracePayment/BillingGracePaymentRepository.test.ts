@@ -26,6 +26,7 @@ prismaModuleMock.billingGracePayment = {
 }
 prismaModuleMock.$transaction = mock(async (callback: (tx: unknown) => Promise<unknown>) =>
   callback({
+    $queryRaw: mock(async () => []),
     billingGracePayment: {
       findFirst: billingGracePaymentFindFirst,
       update: billingGracePaymentUpdate,
@@ -215,7 +216,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess", () => {
       userTypeAssignment: null,
     })
 
-    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", new Date("2026-11-02T12:00:00.000Z"))
+    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", { actorProfileId: null, source: "webhook" }, new Date("2026-11-02T12:00:00.000Z"))
 
     expect(profileUpdate).toHaveBeenCalledWith({
       where: { id: "master-1" },
@@ -248,7 +249,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess", () => {
       userTypeAssignment: null,
     })
 
-    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-2", new Date("2026-11-02T12:00:00.000Z"))
+    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-2", { actorProfileId: null, source: "webhook" }, new Date("2026-11-02T12:00:00.000Z"))
 
     expect(profileUpdate).toHaveBeenCalledWith({
       where: { id: "master-1" },

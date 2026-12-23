@@ -31,7 +31,11 @@ const profileFindUnique = mock(async () => ({
 const profileUpdate = mock(async () => ({}))
 const profileSubscriptionUpdateMany = mock(async () => ({ count: 1 }))
 
+/** Quem confirma a renovação sem usuário autenticado (webhook do provedor). */
+const WEBHOOK_AUDIT = { actorProfileId: null, source: "webhook" as const }
+
 const transaction = {
+  $queryRaw: mock(async () => []),
   billingGracePayment: { findFirst: paymentFindFirst, update: paymentUpdate },
   profile: { findUnique: profileFindUnique, findMany: profileFindMany, update: profileUpdate },
   profileSubscription: { updateMany: profileSubscriptionUpdateMany },
@@ -82,7 +86,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
   })
 
   it("solta responsável e closer dos leads da conta, sem apagar o lead", async () => {
-    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(leadUpdateMany).toHaveBeenCalledWith({
       where: { managerId: "master-1", deletedAt: null, assignedTo: { in: ["op-1"] } },
@@ -95,7 +99,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
   })
 
   it("remove tarefas atribuídas e elegibilidade de formulário público do usuário revogado", async () => {
-    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(taskAssigneeDeleteMany).toHaveBeenCalledWith({
       where: { profileId: { in: ["op-1"] }, task: { lead: { managerId: "master-1" } } },
@@ -106,7 +110,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
   })
 
   it("devolve os leads soltos para o aviso, com o time de cada um", async () => {
-    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(completed?.releasedLeads).toEqual([
       { id: "lead-1", leadCode: "L1", name: "Cliente A", status: "contacted", teamId: "team-1" },
@@ -119,7 +123,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
       { id: "rem-done", ownerProfileId: "op-1", notifyProfileIds: [], processedAt: new Date() },
     ])
 
-    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(reminderUpdate).toHaveBeenCalledWith({
       where: { id: "rem-pending" },
@@ -134,7 +138,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
   it("sem usuário revogado não toca em leads, tarefas nem lembretes", async () => {
     paymentFindFirst.mockImplementation(async () => confirmedPayment([]))
 
-    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(leadUpdateMany).not.toHaveBeenCalled()
     expect(taskAssigneeDeleteMany).not.toHaveBeenCalled()
@@ -144,7 +148,7 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess (revogação)",
   it("renovação já concluída devolve null e não solta nada de novo", async () => {
     paymentFindFirst.mockImplementation(async () => null)
 
-    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1")
+    const completed = await new BillingGracePaymentRepository().completeAndRestoreAccess("pay-1", WEBHOOK_AUDIT)
 
     expect(completed).toBeNull()
     expect(leadUpdateMany).not.toHaveBeenCalled()

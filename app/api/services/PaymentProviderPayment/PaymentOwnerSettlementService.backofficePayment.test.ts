@@ -33,6 +33,7 @@ const event = {
   externalId: "pix_char_1",
   amountInCents: 1000,
   paidAt: PAID_AT,
+  audit: { actorProfileId: "bo-op-1", source: "backoffice" as const },
 }
 
 describe("PaymentOwnerSettlementService — BACKOFFICE_PAYMENT", () => {

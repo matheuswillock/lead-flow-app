@@ -102,7 +102,7 @@ export interface IBackofficePlatformUsersUseCase {
     }
   ): Promise<Output>
 
-  deleteMasterUser(masterProfileId: string): Promise<Output>
+  deleteMasterUser(masterProfileId: string, actorProfileId: string): Promise<Output>
 
   addMemberToMasterUser(
     masterProfileId: string,
@@ -141,6 +141,7 @@ export interface IBackofficePlatformUsersUseCase {
 
   deleteTeamFromMasterUser(
     masterProfileId: string,
-    teamId: string
+    teamId: string,
+    actorProfileId: string
   ): Promise<Output>
 }

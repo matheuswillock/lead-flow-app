@@ -4,10 +4,13 @@ import type { PaymentQueryCapability } from "@/lib/payment-provider/contracts"
 import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
 import type { PaymentAttemptStatus, PaymentProviderEnvironment } from "@/lib/payment-provider/types"
 import type { PaymentOwnerSettlement } from "./PaymentOwnerSettlementService"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export type PendingActionProviderPaymentTarget = {
   readonly id: string
   readonly providerAttemptId: string | null
+  /** Quem confirmou a ação (usuário autenticado na tela) e de onde. */
+  readonly audit: LeadAuditContext
 }
 
 export type PendingActionProviderPaymentResult =
@@ -91,6 +94,7 @@ export class PendingActionProviderPaymentService implements PendingActionProvide
         externalId,
         amountInCents: remote.amountInCents,
         paidAt: now(),
+        audit: action.audit,
       })
       return { outcome: "settled" }
     } catch (error) {
