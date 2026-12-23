@@ -23,7 +23,7 @@ import {
   callPurgeFunction,
   enqueueLeadFilePurges,
   markPurgedInRetainedSnapshots,
-  readStoragePaths,
+  readLeadFiles,
   sweepExpiredRetention,
 } from "./leadDeletionPurgeQueries"
 import { safeErrorCode } from "./leadDeletionErrors"
@@ -50,14 +50,14 @@ export async function purgeLeadNow(input: PurgeNowInput): Promise<PurgeNowResult
     }
 
     const deletedByName = await profileDisplayName(tx, input.actorProfileId)
-    // Caminhos lidos antes da purga: depois dela as linhas de anexo e contrato somem.
-    const storagePaths = await readStoragePaths(tx, lead.id)
+    // Arquivos lidos antes da purga: depois dela os anexos, o contrato e a mídia das conversas somem.
+    const files = await readLeadFiles(tx, lead.id)
 
     await setLeadAuditContext(tx, { actorProfileId: input.actorProfileId, source: "app" })
     const purged = await callPurgeFunction(tx, LEAD_TABLE, lead.id, input.actorProfileId, "manual")
     if (!purged) return { status: "not_found" }
 
-    await enqueueLeadFilePurges(tx, { leadId: lead.id, paths: storagePaths, now })
+    await enqueueLeadFilePurges(tx, { leadId: lead.id, files, now })
     await markPurgedInRetainedSnapshots(tx, input.teamId, lead.id)
 
     const item = toStoredDeletion({
@@ -76,7 +76,7 @@ export async function purgeLeadNow(input: PurgeNowInput): Promise<PurgeNowResult
       item,
     })
 
-    return { status: "purged", storagePaths, series }
+    return { status: "purged", storagePaths: files.map((file) => file.path), series }
   }, LEAD_DELETION_TX_OPTIONS)
 }
 
@@ -113,12 +113,12 @@ export async function purgeExpiredLeads(input: PurgeExpiredInput): Promise<Purge
 async function purgeExpiredOne(candidate: ExpiredCandidate, now: Date): Promise<string[] | null> {
   return prisma.$transaction(async (tx): Promise<string[] | null> => {
     await setLeadAuditContext(tx, { actorProfileId: null, source: "cron" })
-    const storagePaths = candidate.table === LEAD_TABLE ? await readStoragePaths(tx, candidate.id) : []
+    const files = candidate.table === LEAD_TABLE ? await readLeadFiles(tx, candidate.id) : []
 
     const purged = await callPurgeFunction(tx, candidate.table, candidate.id, null, "expired")
     if (!purged) return null
-    if (candidate.table === LEAD_TABLE) await enqueueLeadFilePurges(tx, { leadId: candidate.id, paths: storagePaths, now })
-    return storagePaths
+    await enqueueLeadFilePurges(tx, { leadId: candidate.id, files, now })
+    return files.map((file) => file.path)
   }, LEAD_DELETION_TX_OPTIONS)
 }
 
@@ -141,12 +141,11 @@ async function selectExpiredIds(table: LeadDeletionTable, now: Date, limit: numb
            AND NOT (id = ANY(${excludeIds}::uuid[]))
          ORDER BY "purgeAfter", id
          LIMIT ${limit}`
-    // Lead com adesão nunca é purgável (a função do banco recusa): fica de fora da seleção.
+    // Lead com adesão entra: o banco o anonimiza, zera o prazo e ele não volta à seleção.
     : await prisma.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM backoffice_leads
          WHERE "deletedAt" IS NOT NULL AND "purgeAfter" <= ${now}
            AND NOT (id = ANY(${excludeIds}::uuid[]))
-           AND NOT EXISTS (SELECT 1 FROM backoffice_adhesions ad WHERE ad."leadId" = backoffice_leads.id)
          ORDER BY "purgeAfter", id
          LIMIT ${limit}`
   return rows.map((row) => row.id)

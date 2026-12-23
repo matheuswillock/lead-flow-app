@@ -329,8 +329,8 @@ describe("retenção do snapshot de alerta (varredura diária)", () => {
   });
 });
 
-describe("lead de backoffice com adesão: a purga é sempre recusada e não pode travar a fila", () => {
-  it("vencido com adesão fica fora de purged e failed e continua no banco; o vencido sem adesão é purgado na mesma execução", async () => {
+describe("lead de backoffice com adesão: é anonimizado, não apagado, e não trava a fila", () => {
+  it("vencido com adesão é processado uma única vez e a linha continua no banco; o vencido sem adesão é apagado", async () => {
     const prisma = await loadPrisma();
     const deletedAt = new Date(T.getTime() - 40 * DAY_MS);
     const purgeAfter = new Date(deletedAt.getTime() + 30 * DAY_MS);
@@ -356,7 +356,9 @@ describe("lead de backoffice com adesão: a purga é sempre recusada e não pode
     const result = await repo.purgeExpired({ now: T, limit: 1000 });
 
     expect(result.purged.map((item) => item.id)).toContain(withoutAdhesion.id);
-    expect(result.purged.map((item) => item.id)).not.toContain(withAdhesion.id);
+    expect(result.purged.map((item) => item.id)).toContain(withAdhesion.id);
+    const again = await repo.purgeExpired({ now: T, limit: 1000 });
+    expect([...again.purged, ...again.failed].map((item) => item.id)).not.toContain(withAdhesion.id);
     expect(result.failed.map((item) => item.id)).not.toContain(withAdhesion.id);
     const remaining = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM backoffice_leads WHERE id = ${withAdhesion.id}::uuid`;

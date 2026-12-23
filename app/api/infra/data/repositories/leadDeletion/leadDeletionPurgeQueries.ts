@@ -2,22 +2,27 @@ import { LEAD_DELETION_SERIES_RESET_MS, LEAD_DELETION_WINDOW_MS } from "@/lib/le
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage"
 import type { LeadDeletionTable } from "./ILeadDeletionRepository"
 import type { Tx } from "./leadDeletionGuardStore"
+import { conversationMediaPath } from "@/lib/whatsapp-studio/anonymized-conversation"
+
+export type LeadStoredFile = { bucket: string; path: string }
 
 /**
  * Enfileira, na mesma transação da purga, os arquivos do lead que nenhum outro lead usa: mesclagem e
  * cópia podem apontar para o mesmo caminho, e apagá-lo tiraria o arquivo do lead que ficou.
- * Chamar só depois de a purga ser confirmada, com os caminhos lidos antes dela.
+ * Chamar só depois de a purga ser confirmada, com os arquivos lidos antes dela.
  */
 export async function enqueueLeadFilePurges(
   tx: Tx,
-  input: { leadId: string; paths: string[]; now: Date },
+  input: { leadId: string; files: LeadStoredFile[]; now: Date },
 ): Promise<void> {
-  if (input.paths.length === 0) return
+  if (input.files.length === 0) return
   await tx.$executeRaw`
     INSERT INTO corretor_studio_lead_file_purges (id, "leadId", bucket, path, attempts, "nextAttemptAt", "createdAt")
-    SELECT gen_random_uuid(), ${input.leadId}::uuid, ${STORAGE_BUCKETS.LEAD_ATTACHMENTS}, candidate.path,
+    SELECT gen_random_uuid(), ${input.leadId}::uuid, candidate.bucket, candidate.path,
            0, ${input.now}, ${input.now}
-      FROM (SELECT DISTINCT unnest(${input.paths}::text[]) AS path) AS candidate
+      FROM (SELECT DISTINCT file.bucket, file.path
+              FROM unnest(${input.files.map((file) => file.bucket)}::text[], ${input.files.map((file) => file.path)}::text[])
+                AS file(bucket, path)) AS candidate
      WHERE NOT EXISTS (
              SELECT 1 FROM corretor_studio_lead_attachments a
               WHERE a."storagePath" = candidate.path AND a."leadId" <> ${input.leadId}::uuid)
@@ -41,6 +46,24 @@ export async function readStoragePaths(tx: Tx, leadId: string): Promise<string[]
       FROM corretor_studio_lead_finalized f
      WHERE f."leadId" = ${leadId}::uuid AND f."contractStoragePath" IS NOT NULL`
   return rows.map((row) => row.path)
+}
+
+/**
+ * Arquivos a apagar com o lead: anexos, contrato e a mídia das conversas que são só dele. A regra de
+ * quais conversas entram é a mesma função que a purga usa para anonimizá-las. Ler ANTES da purga.
+ */
+export async function readLeadFiles(tx: Tx, leadId: string): Promise<LeadStoredFile[]> {
+  const attachments = await readStoragePaths(tx, leadId)
+  const media = await tx.$queryRaw<{ teamId: string; conversationId: string; mediaUrl: string }[]>`
+    SELECT m."teamId"::text AS "teamId", m."conversationId"::text AS "conversationId", m."mediaUrl" AS "mediaUrl"
+      FROM whatsapp_studio_messages m
+     WHERE m."conversationId" IN (SELECT public.lead_exclusive_conversation_ids(${leadId}::uuid))
+       AND m."mediaUrl" IS NOT NULL`
+  const mediaPaths = media.map(conversationMediaPath).filter((path): path is string => path !== null)
+  return [
+    ...attachments.map((path) => ({ bucket: STORAGE_BUCKETS.LEAD_ATTACHMENTS, path })),
+    ...mediaPaths.map((path) => ({ bucket: STORAGE_BUCKETS.WHATSAPP_MEDIA, path })),
+  ]
 }
 
 /**

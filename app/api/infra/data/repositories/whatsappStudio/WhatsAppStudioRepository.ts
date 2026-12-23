@@ -1,3 +1,4 @@
+import { ANONYMIZED_CONTACT_PREFIX } from "@/lib/whatsapp-studio/anonymized-conversation"
 import { Prisma, type LeadStatus, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
@@ -37,6 +38,11 @@ async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersP
 function leadLinkCreate(teamId: string, leadId: string | null) {
   return leadId ? { leadLinks: { create: { leadId, teamId } } } : {}
 }
+
+/** Conversa anonimizada pela exclusão definitiva do lead: sem contato nem conteúdo, não é exibida. */
+const NOT_ANONYMIZED = {
+  NOT: { contactPhone: { startsWith: ANONYMIZED_CONTACT_PREFIX } },
+} satisfies Prisma.WhatsAppStudioConversationWhereInput
 
 const conversationSelect = {
   id: true,
@@ -676,6 +682,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
 
     const where: Prisma.WhatsAppStudioConversationWhereInput = {
       teamId: input.teamId,
+      ...NOT_ANONYMIZED,
       ...(input.leadId ? { leadLinks: { some: { leadId: input.leadId } } } : {}),
       ...(andFilters.length > 0 ? { AND: andFilters } : {}),
     }
@@ -699,7 +706,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     conversationId: string,
   ): Promise<ConversationSummaryRecord | null> {
     const row = await prisma.whatsAppStudioConversation.findFirst({
-      where: { id: conversationId, teamId },
+      where: { id: conversationId, teamId, ...NOT_ANONYMIZED },
       select: conversationSelect,
     })
     return row ? withVisiblePrimaryLead(row) : null

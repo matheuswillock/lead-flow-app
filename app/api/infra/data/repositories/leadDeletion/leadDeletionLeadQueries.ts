@@ -74,10 +74,11 @@ export async function unmarkLeadDeleted(tx: Tx, leadId: string, teamId: string |
      WHERE id = ${leadId}::uuid AND "teamId" = ${teamId}::uuid AND "deletedAt" IS NOT NULL`
 }
 
+/** Sem `purgeAfter`, o lead já foi anonimizado (tinha adesão): não há o que restaurar. */
 export async function lockBackofficeLeadInTrash(tx: Tx, leadId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id::text AS id FROM backoffice_leads
-     WHERE id = ${leadId}::uuid AND "deletedAt" IS NOT NULL
+     WHERE id = ${leadId}::uuid AND "deletedAt" IS NOT NULL AND "purgeAfter" IS NOT NULL
        FOR UPDATE`
   return rows.length > 0
 }

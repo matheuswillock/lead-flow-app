@@ -151,6 +151,7 @@ function studioBranch({ teamId, masterId }: { teamId: string | null; masterId: s
        ${clientFilter}`
 }
 
+/** Lead anonimizado (tinha adesão) fica sem `purgeAfter` e não aparece na lixeira. */
 function backofficeBranch(): Prisma.Sql {
   return Prisma.sql`
     SELECT 'backoffice'::text AS kind,
@@ -182,7 +183,8 @@ function backofficeBranch(): Prisma.Sql {
       LEFT JOIN backoffice_users closerUser ON closerUser.id = b."closerBackofficeUserId"
       LEFT JOIN corretor_studio_profiles closerProfile ON closerProfile.id = closerUser."profileId"
       ${latestExclusionLateral("b.id")}
-     WHERE b."deletedAt" IS NOT NULL`
+     WHERE b."deletedAt" IS NOT NULL
+       AND b."purgeAfter" IS NOT NULL`
 }
 
 /** Filtros sobre a união: mesmos nomes de coluna nas duas tabelas. */

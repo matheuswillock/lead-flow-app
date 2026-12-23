@@ -1482,7 +1482,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     if (leadEmail) {
       const emailService = createEmailService()
       await emailService.sendBackofficeAdhesionCheckoutEmail({
-        userName: updated.lead.name ?? updated.fullName,
+        userName: updated.fullName || updated.lead.name,
         userEmail: leadEmail,
         checkoutUrl,
         expiresAt: updated.expiresAt,

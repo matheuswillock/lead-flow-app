@@ -46,8 +46,8 @@ export type PurgeNowInput = {
 }
 
 /**
- * `storagePaths` são caminhos no bucket `STORAGE_BUCKETS.LEAD_ATTACHMENTS`
- * (anexos e contratos de lead compartilham o bucket). Quem chama remove os objetos.
+ * `storagePaths`: arquivos do lead (anexos, contrato e mídia das conversas só dele). O bucket de cada
+ * um está na fila de arquivos, gravada na mesma transação.
  */
 export type PurgeNowResult =
   | { status: "purged"; storagePaths: string[]; series: LeadDeletionSeriesSummary | null }
