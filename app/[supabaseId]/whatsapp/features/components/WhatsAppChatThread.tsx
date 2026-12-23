@@ -333,8 +333,11 @@ export function WhatsAppChatThread({
                 contactPhone={conversation.contactPhone}
                 canEdit={canEditMessage(message, now)}
                 showContactAvatar={
-                  message.direction !== "outbound" &&
-                  (index === 0 || messages[index - 1]?.direction === "outbound")
+                  message.direction === "outbound"
+                    ? index === 0 ||
+                      messages[index - 1]?.direction !== "outbound" ||
+                      messages[index - 1]?.sentByProfileId !== message.sentByProfileId
+                    : index === 0 || messages[index - 1]?.direction === "outbound"
                 }
                 handlers={handlersFor(message)}
               />

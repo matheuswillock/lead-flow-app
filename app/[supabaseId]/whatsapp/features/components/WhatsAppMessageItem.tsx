@@ -274,18 +274,22 @@ export function WhatsAppMessageItem({
     <WhatsAppStatusTick status={message.status} />
   )
 
+  const avatarUrl = isOutbound ? (message.sentBy?.profileIconUrl ?? null) : contactAvatarUrl
+  const avatarAlt = isOutbound ? (message.sentBy?.fullName ?? "Você") : contactName
+  const avatarFallback = isOutbound
+    ? getInitials(message.sentBy?.fullName ?? "Você", "VO")
+    : getInitials(contactName, contactPhone)
+
   return (
     <Message align={isOutbound ? "end" : "start"}>
-      {!isOutbound ? (
-        <MessageAvatar className={!showContactAvatar ? "invisible" : undefined} aria-hidden={!showContactAvatar}>
-          {showContactAvatar ? (
-            <Avatar className="size-7">
-              {contactAvatarUrl ? <AvatarImage src={contactAvatarUrl} alt={contactName} /> : null}
-              <AvatarFallback className="text-[11px]">{getInitials(contactName, contactPhone)}</AvatarFallback>
-            </Avatar>
-          ) : null}
-        </MessageAvatar>
-      ) : null}
+      <MessageAvatar className={!showContactAvatar ? "invisible" : undefined} aria-hidden={!showContactAvatar}>
+        {showContactAvatar ? (
+          <Avatar className="size-7">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt={avatarAlt} /> : null}
+            <AvatarFallback className="text-[11px]">{avatarFallback}</AvatarFallback>
+          </Avatar>
+        ) : null}
+      </MessageAvatar>
 
       <MessageContent className={cn(isOutbound && "items-end")}>
         {senderLabel || message.timestamp || tick ? (
