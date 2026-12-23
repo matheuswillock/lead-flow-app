@@ -2348,11 +2348,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
 
         const existingDisplayName = existingProfile.fullName ?? trimmedName
 
-        if (!belongsToMaster) {
+        const generateCharge = data.generateCharge === true
+        const isPermanentOrSupportProfile = existingProfile.hasPermanentSubscription === true
+
+        if (!belongsToMaster && generateCharge && !isPermanentOrSupportProfile) {
           const billingOwner = master as BillingOwnerProfile
           const bypassCharge = await memberProBillingUseCase.shouldBypassIncrementalCharge(
             masterProfileId,
-            { forceCharge: data.generateCharge }
+            { forceCharge: generateCharge }
           )
 
           if (!bypassCharge) {

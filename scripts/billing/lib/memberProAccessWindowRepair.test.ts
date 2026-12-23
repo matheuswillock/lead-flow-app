@@ -16,16 +16,16 @@ describe("resolveMemberProAccessWindowRepair", () => {
     expect(result.accessExpiresAt).toEqual(new Date("2026-11-09T12:00:00.000Z"))
   })
 
-  it("não reduz janelas maiores que 100 dias", () => {
+  it("reduz janelas legadas maiores que 100 dias", () => {
     const result = resolveMemberProAccessWindowRepair({
       sourceStart: start,
       currentAccessStartsAt: null,
-      currentAccessExpiresAt: new Date("2027-02-01T12:00:00.000Z"),
+      currentAccessExpiresAt: new Date("2027-08-01T12:00:00.000Z"),
     })
 
     expect(result.changed).toBe(true)
-    expect(result.preservesLongerWindow).toBe(true)
-    expect(result.accessExpiresAt).toEqual(new Date("2027-02-01T12:00:00.000Z"))
+    expect(result.shortensLegacyWindow).toBe(true)
+    expect(result.accessExpiresAt).toEqual(new Date("2026-11-09T12:00:00.000Z"))
   })
 
   it("é idempotente depois da correção", () => {

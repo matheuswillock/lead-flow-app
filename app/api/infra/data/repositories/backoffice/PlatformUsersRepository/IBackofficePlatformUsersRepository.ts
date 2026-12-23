@@ -226,6 +226,7 @@ export interface IBackofficePlatformUsersRepository {
     supabaseId: string | null
     isMaster: boolean
     managerId: string | null
+    hasPermanentSubscription: boolean
   } | null>
 
   profileBelongsToMasterAccount(profileId: string, masterProfileId: string): Promise<boolean>

@@ -14,7 +14,7 @@ type RepairTarget = {
   currentAccessExpiresAt: string | null
   targetAccessStartsAt: string
   targetAccessExpiresAt: string
-  preservesLongerWindow: boolean
+  shortensLegacyWindow: boolean
 }
 type ExpiredTarget = {
   profileId: string
@@ -86,7 +86,7 @@ async function findRepairPlan(profileId?: string): Promise<{ targets: RepairTarg
         currentAccessExpiresAt: row.accessExpiresAt?.toISOString() ?? null,
         targetAccessStartsAt: repair.accessStartsAt.toISOString(),
         targetAccessExpiresAt: repair.accessExpiresAt.toISOString(),
-        preservesLongerWindow: repair.preservesLongerWindow,
+        shortensLegacyWindow: repair.shortensLegacyWindow,
         changed: repair.changed,
       }
     })
