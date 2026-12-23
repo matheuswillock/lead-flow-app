@@ -1,5 +1,7 @@
 import { describe, expect, it, mock } from "bun:test"
 
+process.env.NEXT_PUBLIC_APP_URL ??= "http://localhost:3000"
+
 const createAddMemberPendingAction = mock(async () => ({
   pendingActionId: "pa-1",
   checkoutUrl: "https://example.com/checkout",
