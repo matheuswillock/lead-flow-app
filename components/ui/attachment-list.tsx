@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   Attachment as AttachmentCard,
   AttachmentAction,
@@ -11,13 +11,13 @@ import {
   AttachmentMedia,
   AttachmentTitle,
   AttachmentTrigger,
-} from "@/components/ui/attachment";
+} from "@/components/reui/attachment";
 import { Upload, X, FileIcon, Image as ImageIcon, File as FileTextIcon, Loader2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Input } from "./input";
+import { Input } from "@/components/reui/input";
 import { useConfirmDelete } from "@/components/confirm-delete-dialog";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 

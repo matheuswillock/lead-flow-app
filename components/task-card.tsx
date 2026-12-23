@@ -17,10 +17,10 @@ import {
   CalendarClock,
   MoreHorizontal,
 } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/reui/card"
+import { Badge } from "@/components/reui/badge"
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,8 +30,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import { formatIntimezone } from "@/lib/dates"
 import { API_CLIENT_BASE } from "@/lib/route-map"

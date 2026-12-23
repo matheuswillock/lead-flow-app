@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { LeadImportDialog } from "./lead-import/LeadImportDialog";
 import { ReadOnlyActionGuard } from "./ReadOnlyActionGuard";

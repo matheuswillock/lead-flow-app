@@ -6,19 +6,19 @@ import { API_CLIENT_BASE } from "@/lib/route-map";
 import { useCallback, useEffect, useRef, useState } from "react";
 import React from "react";
 import { UseFormReturn } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
-import { Input } from "../ui/input";
-import { Button } from "../ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
+import { Input } from "@/components/reui/input";
+import { Button } from "@/components/reui/button";
 import ButtonCopy from "../smoothui/button-copy";
-import { Textarea } from "../ui/textarea";
-import { Checkbox } from "../ui/checkbox";
-import { Badge } from "../ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Textarea } from "@/components/reui/textarea";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Badge } from "@/components/reui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
 import { getInitials } from "@/lib/initials";
-import { DateTimePicker } from "../ui/date-time-picker";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { UserAssociated } from "@/app/api/v1/profiles/DTO/profileResponseDTO";
-import { AttachmentList } from "../ui/attachment-list";
+import { AttachmentList } from "@/components/ui/attachment-list";
 import { SaveWithDraftButton } from "./SaveWithDraftButton";
 import { BadgeCheck, Badge as BadgeIcon, CalendarArrowUp, CalendarClock, CalendarSync, CalendarX2, ExternalLink, Loader2, Mail, Share2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
@@ -43,7 +43,7 @@ import { LeadAdditionalNotesField } from "./fields/LeadAdditionalNotesField";
 import { LeadCustomFieldsSection } from "./fields/LeadCustomFieldsSection";
 import type { LeadCustomFieldDefinitionDTO } from "@/lib/leadCustomFields/types";
 import type { LeadFormWithCustomFields } from "@/hooks/useForms";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/reui/separator";
 import { LeadAgeField } from "./fields/LeadAgeField";
 import { LeadCnpjField } from "./fields/LeadCnpjField";
 import { LeadRazaoSocialField } from "./fields/LeadRazaoSocialField";
@@ -63,7 +63,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-} from "../ui/alert-dialog";
+} from "@/components/reui/alert-dialog";
 import { isLandlinePhone, normalizeLeadPhoneDigits } from "@/lib/masks";
 import {
     getPendingRequiredFieldsFeedback,

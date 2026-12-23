@@ -1,7 +1,7 @@
 "use client"
 
 import { Plus, Users } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Empty,
   EmptyContent,
@@ -9,7 +9,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
+} from "@/components/reui/empty"
 import { ReadOnlyActionGuard } from "./ReadOnlyActionGuard"
 import { useIsReadOnlyAccess } from "./useIsReadOnlyAccess"
 

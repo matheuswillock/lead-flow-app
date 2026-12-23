@@ -3,10 +3,10 @@
 import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { Archive, ArchiveRestore, FileText, History, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import { useBackofficeContracts } from "../context/BackofficeContractsContext"
 import { NewContractDialog } from "../components/NewContractDialog"
 import { ContractVersionsSheet } from "../components/ContractVersionsSheet"

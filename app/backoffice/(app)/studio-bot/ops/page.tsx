@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useMemo } from "react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import { BackofficeStudioBotOpsProvider } from "./features/context/BackofficeStudioBotOpsContext"
 import { BackofficeStudioBotOpsContainer } from "./features/container/BackofficeStudioBotOpsContainer"
 import { BackofficeStudioBotOpsService } from "./features/services/BackofficeStudioBotOpsService"

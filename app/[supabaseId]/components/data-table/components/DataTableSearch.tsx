@@ -1,8 +1,8 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import type { Table } from "@tanstack/react-table";
+import { Input } from "@/components/reui/input";
+import type { Table } from "@tanstack/react-table-v8";
 import type { DataTableSearchConfig } from "../types";
 
 interface DataTableSearchProps<TData> {

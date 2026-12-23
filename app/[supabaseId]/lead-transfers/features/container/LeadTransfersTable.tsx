@@ -9,22 +9,22 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import { AvatarFallback, Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/reui/tooltip";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/reui/select";
+import { Skeleton } from "@/components/reui/skeleton";
 import {
   Table,
   TableBody,
@@ -32,7 +32,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/reui/table";
 import { LeadStatusBadge } from "@/components/lead-status-badge";
 import { useLeadTransfersContext } from "../context/LeadTransfersContext";
 import type { LeadTransferMemberRef, LeadTransferRow } from "../context/LeadTransfersTypes";

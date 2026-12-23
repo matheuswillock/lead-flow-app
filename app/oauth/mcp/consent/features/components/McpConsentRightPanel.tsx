@@ -9,11 +9,11 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Field, FieldGroup } from "@/components/reui/field";
+import { Input } from "@/components/reui/input";
+import { Separator } from "@/components/reui/separator";
 import { cn } from "@/lib/utils";
 import { getInitials, getTeamToneClass } from "../context/mcpConsentHelpers";
 import type {

@@ -5,15 +5,15 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { Download, RefreshCw, CalendarDays } from "lucide-react"
 import { useSearchParams } from "next/navigation"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
+import { DateRangeSelectorField } from "@/components/date-range-selector-field"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useOptionalTeamContext } from "@/app/context/TeamContext"
 import { combineDateAndTimeInTz, formatLocalTimeValue } from "@/lib/dates"
@@ -84,7 +84,7 @@ export function LandingAnalyticsDashboard({ teamId, headers }: { teamId: string;
   return <main className="container mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="mb-1 text-sm font-medium text-primary">Landing pages</p><h1 className="text-2xl font-semibold tracking-tight">Analytics das landing pages</h1><p className="mt-1 text-sm text-muted-foreground">Acompanhe visitas, interações e conversões por campanha.</p></div><div className="flex gap-2"><Button variant="outline" className="min-h-11" onClick={() => void load()}><RefreshCw data-icon="inline-start" />Atualizar</Button>{isSupportAccess ? null : <Button className="min-h-11" onClick={exportCsv} disabled={!summary}><Download data-icon="inline-start" />Exportar CSV</Button>}</div></div>
     <Card><CardHeader><CardTitle className="text-base">Filtros</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="flex flex-col gap-2 sm:col-span-2"><Label>Período</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="min-h-11 justify-start text-left font-normal"><CalendarDays data-icon="inline-start" />{rangeLabel}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto max-w-[calc(100vw-2rem)] p-3"><Calendar mode="range" selected={range} onSelect={updateRange} numberOfMonths={1} locale={ptBR} /><div className="grid grid-cols-2 gap-3 border-t pt-3"><div className="flex flex-col gap-2"><Label htmlFor="analytics-from-time">Início</Label><Input id="analytics-from-time" type="time" value={startTime} onChange={(event) => updateTime("from", event.target.value)} /></div><div className="flex flex-col gap-2"><Label htmlFor="analytics-to-time">Fim</Label><Input id="analytics-to-time" type="time" value={endTime} onChange={(event) => updateTime("to", event.target.value)} /></div></div></PopoverContent></Popover>{rangeError ? <p className="text-sm text-destructive" role="alert">{rangeError}</p> : null}</div>
+      <div className="flex flex-col gap-2 sm:col-span-2"><Label>Período</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="min-h-11 justify-start text-left font-normal"><CalendarDays data-icon="inline-start" />{rangeLabel}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto max-w-[calc(100vw-2rem)] p-3"><DateRangeSelectorField label="Período" value={range} onChange={updateRange} /><div className="grid grid-cols-2 gap-3 border-t pt-3"><div className="flex flex-col gap-2"><Label htmlFor="analytics-from-time">Início</Label><Input id="analytics-from-time" type="time" value={startTime} onChange={(event) => updateTime("from", event.target.value)} /></div><div className="flex flex-col gap-2"><Label htmlFor="analytics-to-time">Fim</Label><Input id="analytics-to-time" type="time" value={endTime} onChange={(event) => updateTime("to", event.target.value)} /></div></div></PopoverContent></Popover>{rangeError ? <p className="text-sm text-destructive" role="alert">{rangeError}</p> : null}</div>
       <FilterSelect label="Campanha" value={filters.campaignId} options={options?.campaigns ?? []} onChange={(value) => setFilter("campaignId", value)} />
       <FilterSelect label="Landing page" value={filters.landingPageId} options={options?.landingPages ?? []} onChange={(value) => setFilter("landingPageId", value)} />
       <FilterSelect label="Template" value={filters.templateSlug} options={options?.templates ?? []} onChange={(value) => setFilter("templateSlug", value)} />

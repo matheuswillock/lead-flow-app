@@ -3,9 +3,9 @@
 import { ExternalLink } from "lucide-react"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { toast } from "@/components/smoothui/toast"
-import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/reui/button"
+import { Field, FieldDescription, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 
 type HostCopyableLinkProps = {
   id: string

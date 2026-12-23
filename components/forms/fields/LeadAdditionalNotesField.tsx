@@ -1,7 +1,7 @@
 "use client";
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Textarea } from "@/components/ui/textarea";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/reui/form";
+import { Textarea } from "@/components/reui/textarea";
 import { Control, FieldValues, Path } from "react-hook-form";
 
 interface LeadAdditionalNotesFieldProps<T extends FieldValues> {

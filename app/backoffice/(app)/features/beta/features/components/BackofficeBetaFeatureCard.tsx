@@ -1,10 +1,10 @@
 "use client"
 
 import { Settings2, UserPlus, X, Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
 import { AvatarFallback, Avatar } from "@/components/ui/avatar"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/reui/separator"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import type { BetaFeatureItem, BetaGrantItem } from "../context/BackofficeBetaTypes"
 import { useBackofficeBeta } from "../context/BackofficeBetaContext"

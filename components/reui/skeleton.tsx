@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils"
 
+// Cor portada do primitivo legado (components/ui/skeleton.tsx) para manter a aparência das telas.
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

@@ -3,10 +3,10 @@
 import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { Eye, EyeOff, Lock } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Separator } from "@/components/reui/separator"
 import { createSupabaseBrowser } from "@/lib/supabase/browser"
 import {
   BACKOFFICE_EMAIL_DOMAIN,

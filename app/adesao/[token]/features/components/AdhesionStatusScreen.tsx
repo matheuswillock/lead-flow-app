@@ -4,7 +4,7 @@ import Link from "next/link"
 import { AlertTriangle, CheckCircle2, Clock3 } from "lucide-react"
 import type { ReactNode } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 export type AdhesionStatusKind = "paid" | "expired-order" | "expired-attempt"
 

@@ -4,19 +4,19 @@ import { useState } from "react"
 import { format, isValid, parse } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { CalendarIcon, Filter } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Button } from "@/components/reui/button"
+import { DateRangeSelectorField } from "@/components/date-range-selector-field"
+import { Field, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+} from "@/components/reui/select"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/reui/sheet"
 import { cn } from "@/lib/utils"
 
 type RadarProfileFiltersProps = {
@@ -66,15 +66,13 @@ function DateFilterField({
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="single"
-            selected={selected}
-            onSelect={(date) => onChange(date ? format(date, "yyyy-MM-dd") : "")}
-            locale={ptBR}
-            captionLayout="dropdown"
-            fromYear={2000}
-            toYear={new Date().getFullYear() + 1}
-          />
+          <div className="p-2">
+            <DateRangeSelectorField
+              label="Data"
+              allowRange={false}
+              value={selected ? { from: selected, to: selected } : undefined}
+              onChange={(range) => onChange(range?.from ? format(range.from, "yyyy-MM-dd") : "")}
+            />
           {value ? (
             <div className="border-t p-2">
               <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => onChange("")}>
@@ -82,6 +80,7 @@ function DateFilterField({
               </Button>
             </div>
           ) : null}
+          </div>
         </PopoverContent>
       </Popover>
     </Field>

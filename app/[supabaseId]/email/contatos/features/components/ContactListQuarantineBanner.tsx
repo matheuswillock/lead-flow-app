@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ShieldAlert } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,8 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
 import type { ContactList } from "../context/ContatosTypes"
 
 type ContactListQuarantineBannerProps = {

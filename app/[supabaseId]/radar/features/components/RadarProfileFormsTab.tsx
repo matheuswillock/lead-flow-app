@@ -3,8 +3,8 @@
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { CircleAlert, CircleCheck, CircleDashed, FileText, type LucideIcon } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Skeleton } from "@/components/reui/skeleton"
 import { cn } from "@/lib/utils"
 import {
   RADAR_PROFILE_FORM_COMPLETION,

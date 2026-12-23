@@ -10,7 +10,7 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/reui/select";
 import { cn } from "@/lib/utils";
 
 const IGNORE_VALUE = "__ignore__";

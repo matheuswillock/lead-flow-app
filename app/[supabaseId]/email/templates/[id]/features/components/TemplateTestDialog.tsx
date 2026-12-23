@@ -2,17 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Send } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+} from "@/components/reui/dialog";
+import { Input } from "@/components/reui/input";
 import {
   Field,
   FieldContent,
@@ -20,8 +20,8 @@ import {
   FieldError,
   FieldGroup,
   FieldTitle,
-} from "@/components/ui/field";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/field";
+import { Separator } from "@/components/reui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import {
   BUILTIN_EMAIL_VARIABLES,

@@ -1,9 +1,9 @@
 "use client"
 
 import { Plus, Table2 } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/reui/button"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeCrm } from "../context/BackofficeCrmHook"
 import { BackofficeCrmColumnSettingsButton, BackofficeCrmTable } from "../components/BackofficeCrmTable"
 import { BackofficeCrmFiltersBar } from "../components/BackofficeCrmFiltersBar"

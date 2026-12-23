@@ -1,6 +1,6 @@
 "use client";
 
-import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/reui/dialog";
 import { cn } from "@/lib/utils";
 
 interface ImportStepperProps {

@@ -4,7 +4,7 @@ import { ReactNode } from "react";
 import PipelineTable from "./PipelineTable";
 import LeadDialog from "@/app/[supabaseId]/components/LeadDialog";
 import { Table2, Plus, Settings, GripVertical } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   DndContext,
   PointerSensor,
@@ -15,10 +15,10 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/reui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Label } from "@/components/reui/label";
 import usePipelineContext from "../context/PipelineHook";
 import {
   DEFAULT_PIPELINE_TABLE_COLUMN_ORDER,

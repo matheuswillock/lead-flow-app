@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { Loader2 } from "lucide-react";
 
 /**

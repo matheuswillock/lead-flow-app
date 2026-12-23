@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Heart } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { cn } from "@/lib/utils";
 
 interface FilterPresetsTriggerButtonProps extends React.ComponentPropsWithoutRef<typeof Button> {

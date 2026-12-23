@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useCheckoutReturn } from "../context/CheckoutReturnHook";
 
 export function CheckoutReturnContainer() {

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { ArrowRight, CheckCircle2, Mail } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { formatBRL } from "../utils/adhesionPayment"
 
 const NEXT_STEPS = [

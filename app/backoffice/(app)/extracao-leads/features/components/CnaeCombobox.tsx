@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Command,
   CommandEmpty,
@@ -10,8 +10,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+} from "@/components/reui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
 import { cn } from "@/lib/utils"
 import { useBackofficeLeadExtraction } from "../context/BackofficeLeadExtractionHook"
 import type { CnaeOption } from "../services/IBackofficeLeadExtractionService"

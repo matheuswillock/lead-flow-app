@@ -3,8 +3,8 @@
 import { useId } from "react"
 
 import { formatBRL, installmentAmounts } from "@/app/adesao/[token]/features/utils/adhesionPayment"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/reui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select"
 
 /**
  * Parcelas do cartão em Select do shadcn. O total é o mesmo em qualquer parcela; o valor de cada

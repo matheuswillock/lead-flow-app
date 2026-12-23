@@ -4,26 +4,26 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import ButtonCopy from "@/components/smoothui/button-copy"
 import { AlertCircle, Plus, ExternalLink } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Badge } from "@/components/reui/badge"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   Table,
   TableBody,
@@ -31,7 +31,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useBackofficePayments } from "../context/BackofficePaymentsContext"
 import type {
   BackofficeCardCheckout,

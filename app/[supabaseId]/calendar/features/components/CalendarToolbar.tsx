@@ -30,16 +30,16 @@ import {
   type CalendarFiltersState,
 } from "@/app/[supabaseId]/components/header-filters/adapters/calendarFilterAdapter"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
 import {
   endOfMonthInTz,
   formatIntimezone,

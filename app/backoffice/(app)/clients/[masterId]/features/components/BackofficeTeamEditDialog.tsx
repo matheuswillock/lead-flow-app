@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Separator } from "@/components/reui/separator"
+import { Switch } from "@/components/reui/switch"
 import type { IBackofficeClientDetailsService } from "../services/IBackofficeClientDetailsService"
 
 interface BackofficeTeamEditDialogProps {

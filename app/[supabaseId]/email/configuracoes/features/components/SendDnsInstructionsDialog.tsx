@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { LoaderCircle, Mail } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   Field,
   FieldContent,
@@ -18,8 +18,8 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import { isValidResendRecipientEmail } from "@/lib/email/is-valid-resend-recipient-email"
 
 type SendDnsInstructionsDialogProps = {

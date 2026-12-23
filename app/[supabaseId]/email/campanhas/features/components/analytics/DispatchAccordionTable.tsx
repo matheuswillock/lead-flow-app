@@ -8,12 +8,12 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+} from "@/components/reui/accordion"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { CampaignAnalyticsService } from "../../services/CampaignAnalyticsService"
 import { DispatchEmailPreviewDialog } from "./DispatchEmailPreviewDialog"
 import { DispatchStatusBadge } from "./DispatchStatusBadge"

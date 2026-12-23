@@ -1,9 +1,9 @@
 "use client"
 
 import { Info } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
 import type { AnalyticsData, MetricDelta } from "./AnalyticsTypes"
 import { MetricTrendIndicator } from "./MetricTrendIndicator"

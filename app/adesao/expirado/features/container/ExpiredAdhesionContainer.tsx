@@ -2,14 +2,14 @@
 
 import Link from "next/link"
 import { AlertTriangle } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/reui/card"
 import { useExpiredAdhesion } from "../context/ExpiredAdhesionHook"
 
 export function ExpiredAdhesionContainer() {

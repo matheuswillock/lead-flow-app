@@ -13,7 +13,7 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
-} from "@tanstack/react-table";
+} from "@tanstack/react-table-v8";
 import {
   DndContext,
   closestCenter,
@@ -37,10 +37,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/reui/table";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
+import { Skeleton } from "@/components/reui/skeleton";
 import usePipelineContext from "../context/PipelineHook";
 import { Lead } from "../context/PipelineTypes";
 import { DraggableRow } from "./DraggableRow";

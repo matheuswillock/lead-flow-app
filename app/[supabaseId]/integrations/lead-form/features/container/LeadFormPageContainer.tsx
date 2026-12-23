@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import { useIntegrationsContext } from "@/app/[supabaseId]/integrations/features/context/IntegrationsContext";
 import { LeadFormIntegration } from "@/app/[supabaseId]/integrations/features/components/LeadFormIntegration";
 import { useLeadFormPage } from "../context/LeadFormPageHook";

@@ -19,9 +19,9 @@ import { CheckoutStepper } from "@/components/checkout/CheckoutStepper";
 import { CheckoutSuccess } from "@/components/checkout/CheckoutSuccess";
 import { CheckoutTermsNotice } from "@/components/checkout/CheckoutTermsNotice";
 import { isPixExpired } from "@/components/public-checkout/pixExpiry";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/reui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import { formatDocumentInput, maskPhone, unmask } from "@/lib/masks"
 import { toast } from "@/components/smoothui/toast"
 import {

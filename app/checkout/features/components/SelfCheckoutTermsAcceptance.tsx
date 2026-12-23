@@ -1,6 +1,6 @@
 "use client"
 
-import { Field, FieldError } from "@/components/ui/field"
+import { Field, FieldError } from "@/components/reui/field"
 import { SelfCheckoutLegalDocumentDialog } from "./SelfCheckoutLegalDocumentDialog"
 
 /**

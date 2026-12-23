@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Mail } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { EmailCreatorAttribution } from "@/components/email/EmailCreatorAttribution"
 import type { StudioEmailTemplate } from "../../services/IBackofficeStudioEmailService"
 

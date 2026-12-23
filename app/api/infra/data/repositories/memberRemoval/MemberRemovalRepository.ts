@@ -73,6 +73,18 @@ export class MemberRemovalRepository implements IMemberRemovalRepository {
     })
   }
 
+  async revokeMcpGrantsOfMember(teamId: string, profileId: string): Promise<number> {
+    const result = await prisma.teamMcpOAuthGrant.updateMany({
+      where: {
+        profileId,
+        revokedAt: null,
+        OR: [{ teamId }, { teamIds: { has: teamId } }],
+      },
+      data: { revokedAt: new Date() },
+    })
+    return result.count
+  }
+
   async revokeAuthSessions(authUserId: string): Promise<void> {
     // Apaga as sessões (e, em cascata, os refresh tokens) do Supabase Auth: o login cai na próxima requisição.
     await prisma.$executeRaw`DELETE FROM auth.sessions WHERE user_id = ${authUserId}::uuid`

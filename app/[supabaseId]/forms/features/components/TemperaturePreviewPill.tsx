@@ -1,7 +1,7 @@
 "use client"
 
 import { Flame, Snowflake, Thermometer, ThermometerSun } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { cn } from "@/lib/utils"
 import type { EngagementBand } from "@/lib/radar/engagement-score"
 import { TEMPERATURE_BAND_LABEL } from "@/lib/public-forms/temperature-preview"

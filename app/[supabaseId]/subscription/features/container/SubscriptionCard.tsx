@@ -1,8 +1,8 @@
 'use client';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/reui/card';
+import { Badge } from '@/components/reui/badge';
+import { Button } from '@/components/reui/button';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
+} from '@/components/reui/dialog';
 import { Calendar, CreditCard, Users, AlertCircle, Layers } from 'lucide-react';
 import type { SubscriptionData } from '../types/subscription.types';
 import { toast } from '@/components/smoothui/toast';

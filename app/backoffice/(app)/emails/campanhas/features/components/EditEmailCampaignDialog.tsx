@@ -2,23 +2,23 @@
 
 import { useEffect, useState } from "react"
 import { Loader2, Pencil } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/reui/dialog"
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { useBackofficeEmailCampaigns } from "../context/BackofficeEmailCampaignsHook"
 import type { BackofficeEmailCampaignItem } from "../context/BackofficeEmailCampaignsTypes"

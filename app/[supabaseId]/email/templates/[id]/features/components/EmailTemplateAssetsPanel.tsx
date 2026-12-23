@@ -15,10 +15,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/alert-dialog"
+import { Button } from "@/components/reui/button"
+import { Input } from "@/components/reui/input"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useTeamContext } from "@/app/context/TeamContext"
 import {
   validateEmailTemplateAssetFile,

@@ -2,6 +2,8 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+// Aparência do primitivo legado (components/ui/input.tsx) portada para o ReUI, para que a troca de import
+// não mude os campos das telas.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input

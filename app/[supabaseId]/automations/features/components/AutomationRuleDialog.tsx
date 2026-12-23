@@ -9,19 +9,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/dialog";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
+import { Textarea } from "@/components/reui/textarea";
+import { Separator } from "@/components/reui/separator";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+} from "@/components/reui/select";
+import { Field, FieldGroup, FieldLabel } from "@/components/reui/field";
 
 const STATUS_OPTIONS = [
   { value: "new_opportunity", label: "Nova oportunidade" },
