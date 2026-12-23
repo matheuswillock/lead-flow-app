@@ -19,7 +19,9 @@ export type DeletedLeadItem = {
   daysUntilPurge: number | null
   deletedByName: string | null
   sdrName: string | null
+  sdrAvatarUrl: string | null
   closerName: string | null
+  closerAvatarUrl: string | null
   merged: boolean
   mergedIntoLeadId: string | null
   mergedIntoLeadCode: string | null
@@ -27,6 +29,13 @@ export type DeletedLeadItem = {
 }
 
 export type DeletedLeadAuditValues = Record<string, string | number | boolean | null>
+
+/** Pessoa, time ou tag citada na movimentação, pelo nome. */
+export type DeletedLeadAuditReference = {
+  field: "sdr" | "closer" | "team" | "tag"
+  before: string | null
+  after: string | null
+}
 
 export type DeletedLeadAuditEntry = {
   id: string
@@ -39,9 +48,14 @@ export type DeletedLeadAuditEntry = {
   before: DeletedLeadAuditValues | null
   after: DeletedLeadAuditValues | null
   changedFields: string[]
+  references: DeletedLeadAuditReference[]
+  /** Tipo da atividade do CRM ("note", "call", "schedule"...). Só nas atividades. */
+  activityType: string | null
+  /** Texto da atividade. */
+  detail: string | null
 }
 
-export type DeletedLeadFilterOption = { id: string; name: string }
+export type DeletedLeadFilterOption = { id: string; name: string; avatarUrl: string | null }
 
 export type DeletedLeadSortField = "deletedAt" | "purgeAfter"
 export type DeletedLeadSortDirection = "asc" | "desc"

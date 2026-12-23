@@ -65,6 +65,14 @@ export function useRequestedDeletedLeadsFilters({ urlFilters, urlKey, replaceUrl
     [latestFilters, requestFilters],
   )
 
+  /** Vários filtros numa só troca de URL (o período muda início e fim juntos). Volta para a primeira página. */
+  const setFilters = useCallback(
+    (patch: Partial<DeletedLeadsFilters>) => {
+      requestFilters({ ...latestFilters(), ...patch, page: 1 })
+    },
+    [latestFilters, requestFilters],
+  )
+
   /** Ordenação e direção juntas, numa só troca de URL (chamar setFilter duas vezes perderia uma delas). */
   const setSort = useCallback(
     (sort: DeletedLeadsFilters["sort"], dir: DeletedLeadsFilters["dir"]) => {
@@ -83,5 +91,5 @@ export function useRequestedDeletedLeadsFilters({ urlFilters, urlKey, replaceUrl
     })
   }, [latestFilters, requestFilters])
 
-  return { filters, requestFilters, setFilter, setSort, clearFilters }
+  return { filters, requestFilters, setFilter, setFilters, setSort, clearFilters }
 }

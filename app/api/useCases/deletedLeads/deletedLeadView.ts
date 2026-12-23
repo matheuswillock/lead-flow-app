@@ -19,7 +19,9 @@ export type DeletedLeadView = {
   daysUntilPurge: number | null
   deletedByName: string | null
   sdrName: string | null
+  sdrAvatarUrl: string | null
   closerName: string | null
+  closerAvatarUrl: string | null
   merged: boolean
   mergedIntoLeadId: string | null
   mergedIntoLeadCode: string | null
@@ -48,7 +50,9 @@ export function toDeletedLeadView(row: DeletedLeadRow, now: Date): DeletedLeadVi
     daysUntilPurge: row.purgeAfter ? daysUntilPurge(row.purgeAfter, now) : null,
     deletedByName: row.deletedByName,
     sdrName: row.sdrName,
+    sdrAvatarUrl: row.sdrAvatarUrl,
     closerName: row.closerName,
+    closerAvatarUrl: row.closerAvatarUrl,
     merged: row.merged,
     mergedIntoLeadId: row.mergedIntoLeadId,
     mergedIntoLeadCode: row.mergedIntoLeadCode,
@@ -57,6 +61,13 @@ export function toDeletedLeadView(row: DeletedLeadRow, now: Date): DeletedLeadVi
 }
 
 export type DeletedLeadAuditValues = Record<string, string | number | boolean | null>
+
+/** Pessoa, time ou tag citada numa movimentação: só o nome, nunca o id. */
+export type DeletedLeadAuditReference = {
+  field: "sdr" | "closer" | "team" | "tag"
+  before: string | null
+  after: string | null
+}
 
 export type DeletedLeadAuditEntry = {
   id: string
@@ -71,12 +82,20 @@ export type DeletedLeadAuditEntry = {
   after: DeletedLeadAuditValues | null
   /** Nomes seguros dos campos que mudaram ("status", "sdr", "closer", "team"...). Sem ids. */
   changedFields: string[]
+  references: DeletedLeadAuditReference[]
+  /** Tipo da atividade ("note", "call"...), só nas atividades. */
+  activityType: string | null
+  /** Texto da atividade. */
+  detail: string | null
 }
 
 /** Chaves que não vão para a tela: identificadores (`id`, `teamId`...) e qualquer coisa que pareça segredo. */
-const HIDDEN_AUDIT_KEY = /(^id$|Id$|_id$|token|secret|password|senha|payload)/i
+const HIDDEN_AUDIT_KEY = /(^id$|Id$|_id$|token|secret|password|senha|payload|storagePath|hash)/i
 /** Valor que é um id interno (UUID), venha de qual campo vier (`assignedTo`, `closerId`...). */
 const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Listas de texto que a tela mostra juntas (convidados da reunião). */
+const TEXT_LIST_KEYS: ReadonlySet<string> = new Set(["extraGuests"])
 
 /** Só valores escalares sem id interno; objetos e listas (JSON aninhado) ficam de fora. */
 export function sanitizeAuditValues(value: unknown): DeletedLeadAuditValues | null {
@@ -84,6 +103,10 @@ export function sanitizeAuditValues(value: unknown): DeletedLeadAuditValues | nu
   const safe: DeletedLeadAuditValues = {}
   for (const [key, field] of Object.entries(value)) {
     if (HIDDEN_AUDIT_KEY.test(key)) continue
+    if (TEXT_LIST_KEYS.has(key) && Array.isArray(field)) {
+      safe[key] = field.filter((item) => typeof item === "string").join(", ")
+      continue
+    }
     if (typeof field === "string" && UUID_VALUE.test(field)) continue
     if (field === null || typeof field === "string" || typeof field === "number" || typeof field === "boolean") {
       safe[key] = field
@@ -123,6 +146,48 @@ const ID_FIELD_NAMES: ReadonlyArray<[RegExp, string]> = [
   [/closer/i, "closer"],
   [/team/i, "team"],
 ]
+
+/** Colunas com id que viram nome no histórico. */
+const REFERENCE_COLUMNS: ReadonlyArray<[string, DeletedLeadAuditReference["field"]]> = [
+  ["assignedTo", "sdr"],
+  ["sdrBackofficeUserId", "sdr"],
+  ["closerId", "closer"],
+  ["closerBackofficeUserId", "closer"],
+  ["teamId", "team"],
+  ["tagId", "tag"],
+]
+
+function referenceId(value: unknown): string | null {
+  return typeof value === "string" && UUID_VALUE.test(value) ? value : null
+}
+
+/** Ids de pessoas, times e tags citados na trilha, sem repetição, para buscar os nomes de uma vez. */
+export function auditReferenceIds(items: readonly LeadAuditTrailItem[]): string[] {
+  const ids = new Set<string>()
+  for (const item of items) {
+    for (const source of [asRecord(item.before), asRecord(item.after)]) {
+      for (const [column] of REFERENCE_COLUMNS) {
+        const id = referenceId(source?.[column])
+        if (id) ids.add(id)
+      }
+    }
+  }
+  return [...ids]
+}
+
+function auditReferences(item: LeadAuditTrailItem, names: ReadonlyMap<string, string>): DeletedLeadAuditReference[] {
+  const before = asRecord(item.before)
+  const after = asRecord(item.after)
+  return REFERENCE_COLUMNS.flatMap(([column, field]) => {
+    const beforeId = referenceId(before?.[column])
+    const afterId = referenceId(after?.[column])
+    if (beforeId === afterId) return []
+    const beforeName = beforeId ? (names.get(beforeId) ?? null) : null
+    const afterName = afterId ? (names.get(afterId) ?? null) : null
+    return beforeName || afterName ? [{ field, before: beforeName, after: afterName }] : []
+  })
+}
+
 /** Carimbos de tempo não contam como mudança. */
 const NOT_A_CHANGE = /^(createdAt|updatedAt)$/
 
@@ -147,7 +212,12 @@ function changedFieldNames(
   return names
 }
 
-export function toDeletedLeadAuditEntry(item: LeadAuditTrailItem): DeletedLeadAuditEntry {
+const NO_NAMES: ReadonlyMap<string, string> = new Map()
+
+export function toDeletedLeadAuditEntry(
+  item: LeadAuditTrailItem,
+  names: ReadonlyMap<string, string> = NO_NAMES,
+): DeletedLeadAuditEntry {
   const before = sanitizeAuditValues(item.before)
   const after = sanitizeAuditValues(item.after)
   const shown: DeletedLeadAuditValues = { ...(before ?? {}), ...(after ?? {}) }
@@ -162,6 +232,9 @@ export function toDeletedLeadAuditEntry(item: LeadAuditTrailItem): DeletedLeadAu
     before,
     after,
     changedFields: changedFieldNames(asRecord(item.before), asRecord(item.after), shown),
+    references: auditReferences(item, names),
+    activityType: null,
+    detail: null,
   }
 }
 

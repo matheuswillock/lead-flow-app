@@ -32,12 +32,14 @@ mock.module("@/app/api/v1/backoffice/utils/getBackofficeAccess", () => ({
 
 const listExecute = mock(async (_input: unknown) => new Output(true, [], [], { items: [] }));
 const auditExecute = mock(async (_input: unknown) => new Output(true, [], [], { items: [] }));
+const cardExecute = mock(async (_input: unknown) => new Output(true, [], [], { id: "card" }));
 const restoreExecute = mock(async (_input: unknown) => new Output(true, [], [], { status: "restored" }));
 const batchExecute = mock(async (_input: unknown) => new Output(true, [], [], { results: [], restored: 0, failed: 0 }));
 
 mock.module("@/app/api/useCases/deletedLeads/deletedLeadsInstances", () => ({
   listDeletedLeadsUseCase: { execute: listExecute },
   listDeletedLeadAuditUseCase: { execute: auditExecute },
+  getDeletedLeadCardUseCase: { execute: cardExecute },
   restoreDeletedLeadUseCase: { execute: restoreExecute },
   restoreDeletedLeadsBatchUseCase: { execute: batchExecute },
 }));
@@ -49,6 +51,7 @@ mock.module("@/lib/cache/invalidation", () => ({
 
 const { GET: listGet } = await import("./route");
 const { GET: auditGet } = await import("./[id]/audit/route");
+const { GET: detailsGet } = await import("./[id]/details/route");
 const { POST: restorePost } = await import("./[id]/restore/route");
 const { POST: batchPost } = await import("./restore/route");
 
@@ -92,13 +95,14 @@ function calls(mocked: { mock: { calls: unknown[][] } }): unknown[] {
 beforeEach(() => {
   listExecute.mockClear();
   auditExecute.mockClear();
+  cardExecute.mockClear();
   restoreExecute.mockClear();
   batchExecute.mockClear();
   invalidateRestoredLeadCache.mockClear();
 });
 
 describe("rotas do backoffice da lixeira: sem acesso ao backoffice", () => {
-  it("devolve o status do getBackofficeAccess e não chama o caso de uso (4 rotas)", async () => {
+  it("devolve o status do getBackofficeAccess e não chama o caso de uso (5 rotas)", async () => {
     deny(401);
     expect((await listGet(request("/api/v1/backoffice/deleted-leads"))).status).toBe(401);
     expect((await auditGet(request(`/api/v1/backoffice/deleted-leads/${LEAD_ID}/audit`), params(LEAD_ID))).status).toBe(401);
@@ -108,8 +112,10 @@ describe("rotas do backoffice da lixeira: sem acesso ao backoffice", () => {
     expect(
       (await batchPost(request("/api/v1/backoffice/deleted-leads/restore", { method: "POST", body: { items: [{ leadId: LEAD_ID, kind: "backoffice" }] } }))).status,
     ).toBe(401);
+    expect((await detailsGet(request(`/api/v1/backoffice/deleted-leads/${LEAD_ID}/details`), params(LEAD_ID))).status).toBe(401);
     expect(listExecute).not.toHaveBeenCalled();
     expect(auditExecute).not.toHaveBeenCalled();
+    expect(cardExecute).not.toHaveBeenCalled();
     expect(restoreExecute).not.toHaveBeenCalled();
     expect(batchExecute).not.toHaveBeenCalled();
   });
@@ -128,6 +134,12 @@ describe("rotas do backoffice da lixeira: operador do backoffice", () => {
     const response = await auditGet(request(`/api/v1/backoffice/deleted-leads/${LEAD_ID}/audit`), params(LEAD_ID));
     expect(response.status).toBe(403);
     expect(auditExecute).not.toHaveBeenCalled();
+  });
+
+  it("GET details: 403 e sem chamar o caso de uso", async () => {
+    const response = await detailsGet(request(`/api/v1/backoffice/deleted-leads/${LEAD_ID}/details`), params(LEAD_ID));
+    expect(response.status).toBe(403);
+    expect(cardExecute).not.toHaveBeenCalled();
   });
 
   it("POST restore: 403 e sem chamar o caso de uso", async () => {
@@ -242,6 +254,14 @@ describe("rotas do backoffice da lixeira: gerente", () => {
     );
     expect(response.status).toBe(404);
     expect(restoreExecute).not.toHaveBeenCalled();
+  });
+
+  it("GET details: 200 sem filtro de time; id que não é UUID responde 404", async () => {
+    const response = await detailsGet(request(`/api/v1/backoffice/deleted-leads/${LEAD_ID}/details`), params(LEAD_ID));
+    expect(response.status).toBe(200);
+    expect(calls(cardExecute)).toEqual([{ leadId: LEAD_ID, teamId: null }]);
+    expect((await detailsGet(request("/api/v1/backoffice/deleted-leads/abc/details"), params("abc"))).status).toBe(404);
+    expect(cardExecute).toHaveBeenCalledTimes(1);
   });
 
   it("GET audit com id que não é UUID: 404", async () => {

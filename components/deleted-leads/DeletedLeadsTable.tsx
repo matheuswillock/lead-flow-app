@@ -1,20 +1,16 @@
 "use client"
 
-import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
-import { Button } from "@/components/reui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/reui/dropdown-menu"
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table"
 import { Skeleton } from "@/components/reui/skeleton"
 import { getLeadStatusLabel } from "@/lib/lead-status"
+import { DeletedLeadActionsMenu, DeletedLeadRowStatus, type DeletedLeadActions } from "./DeletedLeadActionsMenu"
 import { DeletedLeadCountdown } from "./DeletedLeadCountdown"
+import { DeletedLeadPeople } from "./DeletedLeadPerson"
 import { DeletedLeadSelectBox } from "./DeletedLeadSelectBox"
 import { selectableLeadIds, type DeletedLeadSelection } from "./deletedLeadBatch"
 import { AUDIT_SOURCE_LABELS, auditActorLabel, formatSaoPauloDateTime } from "./deletedLeadRules"
+import { formatLeadPhone } from "./deletedLeadText"
 import type { DeletedLeadItem, DeletedLeadSortDirection, DeletedLeadSortField } from "./deletedLeadTypes"
 
 export type DeletedLeadsTableProps = {
@@ -23,15 +19,7 @@ export type DeletedLeadsTableProps = {
   dir: DeletedLeadSortDirection
   onSortChange: (sort: DeletedLeadSortField, dir: DeletedLeadSortDirection) => void
   onOpen: (item: DeletedLeadItem) => void
-  onRestore: (item: DeletedLeadItem) => void
-  /** Sem `onPurge` não há menu de ações nem "Excluir definitivamente" (backoffice). */
-  onPurge?: (item: DeletedLeadItem) => void
-  /** Id do lead que está sendo restaurado agora (botão em carregamento). */
-  restoringId: string | null
-  /** Pausa de exclusões ativa: a exclusão definitiva fica indisponível. */
-  purgeBlocked: boolean
-  /** Horário de liberação, já formatado, para o aviso do item bloqueado. */
-  purgeBlockedUntil: string | null
+  actions: DeletedLeadActions
   isLoading: boolean
   /** Rótulo do status. Padrão: status de estúdio. O backoffice passa os seus. */
   statusLabel?: (status: string) => string
@@ -39,9 +27,6 @@ export type DeletedLeadsTableProps = {
   selection?: DeletedLeadSelection
   /** Coluna "Time" (página do cliente). */
   showTeamColumn?: boolean
-  /** Restaura o time excluído. Sem ele, a linha mostra só "Time excluído". */
-  onRestoreTeam?: (item: DeletedLeadItem) => void
-  restoringTeamId?: string | null
 }
 
 const SKELETON_ROWS = 6
@@ -87,7 +72,9 @@ export function DeletedLeadsTable(props: DeletedLeadsTableProps) {
               dir={props.dir}
               onSortChange={props.onSortChange}
             />
-            <TableHead>Ações</TableHead>
+            <TableHead>
+              <span className="sr-only">Ações</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -141,21 +128,11 @@ type DeletedLeadTableRowProps = DeletedLeadsTableProps & { item: DeletedLeadItem
 function DeletedLeadTableRow({
   item,
   onOpen,
-  onRestore,
-  onPurge,
-  restoringId,
-  purgeBlocked,
-  purgeBlockedUntil,
+  actions,
   statusLabel = getLeadStatusLabel,
   selection,
   showTeamColumn = false,
-  onRestoreTeam,
-  restoringTeamId = null,
 }: DeletedLeadTableRowProps) {
-  const isRestoring = restoringId === item.id
-  const sdrText = `SDR: ${item.sdrName ?? "—"}`
-  const closerText = `Closer: ${item.closerName ?? "—"}`
-
   return (
     <TableRow>
       {selection ? (
@@ -185,7 +162,7 @@ function DeletedLeadTableRow({
       <TableCell>
         <div className="flex max-w-52 flex-col gap-0.5 text-sm">
           <span className="truncate" title={item.phone ?? undefined}>
-            {item.phone ?? "—"}
+            {item.phone ? formatLeadPhone(item.phone) : "—"}
           </span>
           <span className="truncate text-muted-foreground" title={item.email ?? undefined}>
             {item.email ?? ""}
@@ -196,14 +173,12 @@ function DeletedLeadTableRow({
         <span className="text-sm">{item.status ? statusLabel(item.status) : "—"}</span>
       </TableCell>
       <TableCell>
-        <div className="flex max-w-44 flex-col gap-0.5 text-sm">
-          <span className="truncate" title={sdrText}>
-            {sdrText}
-          </span>
-          <span className="truncate text-muted-foreground" title={closerText}>
-            {closerText}
-          </span>
-        </div>
+        <DeletedLeadPeople
+          sdrName={item.sdrName}
+          sdrAvatarUrl={item.sdrAvatarUrl}
+          closerName={item.closerName}
+          closerAvatarUrl={item.closerAvatarUrl}
+        />
       </TableCell>
       <TableCell className="text-sm">{auditActorLabel(item.deletedByName, item.source)}</TableCell>
       <TableCell className="text-sm text-muted-foreground">{formatSaoPauloDateTime(item.deletedAt)}</TableCell>
@@ -213,94 +188,12 @@ function DeletedLeadTableRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-end gap-2">
-          <DeletedLeadRowStatus item={item} onRestoreTeam={onRestoreTeam} restoringTeamId={restoringTeamId} />
-          {item.canRestore ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="max-lg:h-11"
-              disabled={isRestoring}
-              aria-busy={isRestoring}
-              onClick={() => onRestore(item)}
-            >
-              <RotateCcw data-icon="inline-start" aria-hidden="true" />
-              Restaurar
-            </Button>
-          ) : null}
-          {onPurge ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="max-lg:size-11"
-                  aria-label={`Mais ações para ${item.name}`}
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  variant="destructive"
-                  disabled={purgeBlocked}
-                  onClick={() => onPurge(item)}
-                >
-                  <Trash2 aria-hidden="true" />
-                  Excluir definitivamente
-                </DropdownMenuItem>
-                {purgeBlocked ? (
-                  <p className="px-1.5 pt-1 text-xs text-muted-foreground">
-                    Disponível após {purgeBlockedUntil ?? "a pausa"}.
-                  </p>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+          <DeletedLeadRowStatus item={item} />
+          <DeletedLeadActionsMenu item={item} actions={actions} />
         </div>
       </TableCell>
     </TableRow>
   )
-}
-
-export type DeletedLeadRowStatusProps = {
-  item: DeletedLeadItem
-  /** Com esta ação, o time excluído ganha o botão "Restaurar time" (backoffice). */
-  onRestoreTeam?: (item: DeletedLeadItem) => void
-  restoringTeamId?: string | null
-}
-
-/** Mesclado e time excluído não podem ser restaurados: o motivo aparece no lugar do botão. */
-export function DeletedLeadRowStatus({ item, onRestoreTeam, restoringTeamId = null }: DeletedLeadRowStatusProps) {
-  if (item.merged) {
-    return (
-      <span className="text-xs text-muted-foreground">
-        Mesclado em {item.mergedIntoLeadCode ?? "outro lead"}
-      </span>
-    )
-  }
-  if (item.teamDeleted) {
-    if (onRestoreTeam && item.teamId) {
-      const isRestoringTeam = restoringTeamId === item.teamId
-      return (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-lg:h-11"
-          disabled={isRestoringTeam}
-          aria-busy={isRestoringTeam}
-          onClick={() => onRestoreTeam(item)}
-        >
-          <RotateCcw data-icon="inline-start" aria-hidden="true" />
-          Restaurar time
-        </Button>
-      )
-    }
-    return <span className="text-xs text-muted-foreground">Time excluído</span>
-  }
-  return null
 }
 
 export function DeletedLeadsTableSkeleton() {

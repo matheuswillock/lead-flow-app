@@ -38,9 +38,9 @@ export async function listDeletedLeads(query: DeletedLeadListQuery): Promise<Del
        LIMIT ${query.pageSize} OFFSET ${offset}`,
     prisma.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS total FROM (${union}) AS d ${where}`,
-    listFilterOptions(union, "deletedByProfileId", "deletedByName"),
-    listFilterOptions(union, "sdrProfileId", "sdrName"),
-    listFilterOptions(union, "closerProfileId", "closerName"),
+    listFilterOptions(union, "deletedByProfileId", "deletedByName", "deletedByAvatarUrl"),
+    listFilterOptions(union, "sdrProfileId", "sdrName", "sdrAvatarUrl"),
+    listFilterOptions(union, "closerProfileId", "closerName", "closerAvatarUrl"),
   ])
 
   const options: DeletedLeadFilterOptions = { deletedBy, sdr, closer }
@@ -52,11 +52,13 @@ async function listFilterOptions(
   union: Prisma.Sql,
   idColumn: string,
   nameColumn: string,
+  avatarColumn: string,
 ): Promise<DeletedLeadFilterOption[]> {
   const id = Prisma.raw(`d."${idColumn}"`)
   const name = Prisma.raw(`d."${nameColumn}"`)
+  const avatar = Prisma.raw(`d."${avatarColumn}"`)
   const rows = await prisma.$queryRaw<DeletedLeadFilterOption[]>`
-    SELECT ${id} AS id, COALESCE(MIN(${name}), 'Usuário') AS name
+    SELECT ${id} AS id, COALESCE(MIN(${name}), 'Usuário') AS name, MIN(${avatar}) AS "avatarUrl"
       FROM (${union}) AS d
      WHERE ${id} IS NOT NULL
      GROUP BY ${id}
@@ -130,10 +132,13 @@ function studioBranch({ teamId, masterId }: { teamId: string | null; masterId: s
            l."purgeAfter" AS "purgeAfter",
            l."deletedByProfileId"::text AS "deletedByProfileId",
            COALESCE(deleter."fullName", deleter.email) AS "deletedByName",
+           deleter."profileIconUrl" AS "deletedByAvatarUrl",
            l."assignedTo"::text AS "sdrProfileId",
            COALESCE(sdr."fullName", sdr.email) AS "sdrName",
+           sdr."profileIconUrl" AS "sdrAvatarUrl",
            l."closerId"::text AS "closerProfileId",
            COALESCE(closer."fullName", closer.email) AS "closerName",
+           closer."profileIconUrl" AS "closerAvatarUrl",
            origin.source AS source,
            COALESCE(origin.event = 'MERGE', false) AS merged,
            origin."mergedIntoLeadId" AS "mergedIntoLeadId",
@@ -168,10 +173,13 @@ function backofficeBranch(): Prisma.Sql {
            b."purgeAfter" AS "purgeAfter",
            b."deletedByProfileId"::text AS "deletedByProfileId",
            COALESCE(deleter."fullName", deleter.email) AS "deletedByName",
+           deleter."profileIconUrl" AS "deletedByAvatarUrl",
            sdrProfile.id::text AS "sdrProfileId",
            COALESCE(sdrProfile."fullName", sdrProfile.email) AS "sdrName",
+           sdrProfile."profileIconUrl" AS "sdrAvatarUrl",
            closerProfile.id::text AS "closerProfileId",
            COALESCE(closerProfile."fullName", closerProfile.email) AS "closerName",
+           closerProfile."profileIconUrl" AS "closerAvatarUrl",
            origin.source AS source,
            false AS merged,
            NULL::text AS "mergedIntoLeadId",

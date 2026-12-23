@@ -62,8 +62,16 @@ test.describe("app/backoffice/(app)/crm/leads-excluidos", () => {
     await page.goto(`/backoffice/crm/leads-excluidos?q=${token}`);
     await expect(page.getByRole("heading", { name: "Leads excluídos" })).toBeVisible({ timeout: 60_000 });
 
-    // Sem exclusão definitiva no backoffice: nenhum botão, item de menu ou menção.
-    await expect(page.getByText("Excluir definitivamente")).toHaveCount(0);
+    // O menu traz o lead completo e Restaurar; no backoffice não há exclusão definitiva.
+    await page.getByRole("button", { name: `Mais ações para ${names[0]}` }).click();
+    await expect(page.getByRole("menuitem", { name: "Restaurar", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Excluir definitivamente" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Ver lead completo" }).click();
+    const card = page.getByRole("dialog", { name: names[0] });
+    await expect(card.getByText("Nome Completo")).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
 
     for (const name of names) {
       await page.getByRole("checkbox", { name: `Selecionar ${name}` }).check();

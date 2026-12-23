@@ -6,13 +6,17 @@ import { AlertTriangle, ArrowLeft, ShieldAlert, Trash2 } from "lucide-react"
 import { Button } from "@/components/reui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/reui/empty"
 import { toast } from "@/components/smoothui/toast"
+import type { DeletedLeadActions } from "@/components/deleted-leads/DeletedLeadActionsMenu"
 import { BatchRestoreDeletedLeadsDialog } from "@/components/deleted-leads/BatchRestoreDeletedLeadsDialog"
 import { BatchSelectionBar, BatchSummaryNotice, restoreCountLabel } from "@/components/deleted-leads/DeletedLeadBatchNotices"
 import { DeletedLeadsFilters, type DeletedLeadFilterOptionList, type DeletedLeadFilterValues } from "@/components/deleted-leads/DeletedLeadsFilters"
 import { DeletedLeadsMobileList } from "@/components/deleted-leads/DeletedLeadsMobileList"
 import { DeletedLeadsPagination } from "@/components/deleted-leads/DeletedLeadsPagination"
 import { DeletedLeadsTable } from "@/components/deleted-leads/DeletedLeadsTable"
-import { DeletedLeadSidePanel, type DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadSidePanel"
+import { DeletedLeadCardDialog } from "@/components/deleted-leads/DeletedLeadCardDialog"
+import type { DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadHistory"
+import { DeletedLeadSidePanel } from "@/components/deleted-leads/DeletedLeadSidePanel"
+import { useDeletedLeadCard } from "@/components/deleted-leads/useDeletedLeadCard"
 import { RestoreDeletedLeadDialog } from "@/components/deleted-leads/RestoreDeletedLeadDialog"
 import { RestoreDeletedTeamDialog } from "@/components/deleted-leads/RestoreDeletedTeamDialog"
 import { AUDIT_SOURCE_LABELS, sidePanelIsOpen } from "@/components/deleted-leads/deletedLeadRules"
@@ -79,6 +83,7 @@ export function BackofficeDeletedLeadsContainer({
     forbidden,
     filters,
     setFilter,
+    setFilters,
     setSort,
     clearFilters,
     retry,
@@ -95,7 +100,9 @@ export function BackofficeDeletedLeadsContainer({
     batchSummary,
     clearBatchSummary,
     fetchAudit,
+    fetchCard,
   } = context
+  const { cardState, openCard, closeCard } = useDeletedLeadCard(fetchCard)
 
   const auditGateRef = useRef(createLatestRequestGate())
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -115,7 +122,7 @@ export function BackofficeDeletedLeadsContainer({
   const showEmpty = data !== null && !isLoading && !hasItems && activeCount === 0
   const showErrorOnly = error !== null && data === null
   /** Painel e diálogos são montados só quando é a vez deles (ver a montagem condicional no JSX). */
-  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, teamTarget !== null, batchConfirmOpen])
+  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, teamTarget !== null, batchConfirmOpen, cardState !== null])
   const listLoading = isLoading || data === null
   const selection = { selectedIds, onToggle: toggleLead, onToggleAll: toggleAllOnPage }
 
@@ -146,7 +153,23 @@ export function BackofficeDeletedLeadsContainer({
     focusAfterOverlayClosed(DELETED_LEADS_BATCH_TRIGGER_SELECTOR)
   }, [])
 
-  const teamRestore = showTeamColumn ? requestTeamRestore : undefined
+  const viewCard = useCallback(
+    (item: DeletedLeadItem) => {
+      lastLeadIdRef.current = item.id
+      openCard(item)
+    },
+    [openCard],
+  )
+
+  const actions: DeletedLeadActions = {
+    onViewCard: viewCard,
+    onRestore: requestRestore,
+    onRestoreTeam: showTeamColumn ? requestTeamRestore : undefined,
+    purgeBlocked: false,
+    purgeBlockedUntil: null,
+    restoringId,
+    restoringTeamId,
+  }
 
   const loadAudit = useCallback(
     (leadId: string) => {
@@ -170,11 +193,9 @@ export function BackofficeDeletedLeadsContainer({
     else auditGateRef.current.begin()
   }, [selectedId, loadAudit])
 
-  const changeFilter = useCallback(
-    <K extends keyof DeletedLeadFilterValues>(key: K, value: DeletedLeadFilterValues[K]) => {
-      setFilter(key, value as DeletedLeadsFilterState[K])
-    },
-    [setFilter],
+  const changeFilters = useCallback(
+    (patch: Partial<DeletedLeadFilterValues>) => setFilters(patch as Partial<DeletedLeadsFilterState>),
+    [setFilters],
   )
 
   const confirmRestore = useCallback(async () => {
@@ -240,10 +261,11 @@ export function BackofficeDeletedLeadsContainer({
         values={filters}
         people={data?.options ?? NO_PEOPLE}
         statusOptions={config.statusOptions}
+        stageColors={showTeamColumn}
         sourceOptions={SOURCE_OPTIONS}
         expiryOptions={EXPIRY_OPTIONS}
         activeCount={activeCount}
-        onChange={changeFilter}
+        onChange={changeFilters}
         onClearAll={clearFilters}
       />
 
@@ -315,27 +337,19 @@ export function BackofficeDeletedLeadsContainer({
             dir={filters.dir}
             onSortChange={setSort}
             onOpen={openLead}
-            onRestore={requestRestore}
-            restoringId={restoringId}
-            purgeBlocked={false}
-            purgeBlockedUntil={null}
+            actions={actions}
             isLoading={listLoading}
             statusLabel={config.statusLabel}
             selection={selection}
             showTeamColumn={showTeamColumn}
-            onRestoreTeam={teamRestore}
-            restoringTeamId={restoringTeamId}
           />
           <DeletedLeadsMobileList
             items={items}
             isLoading={listLoading}
             onOpen={openLead}
-            onRestore={requestRestore}
-            restoringId={restoringId}
+            actions={actions}
             selection={selection}
             showTeamColumn={showTeamColumn}
-            onRestoreTeam={teamRestore}
-            restoringTeamId={restoringTeamId}
           />
         </>
       ) : null}
@@ -364,11 +378,18 @@ export function BackofficeDeletedLeadsContainer({
           onRetryAudit={() => {
             if (selectedId) loadAudit(selectedId)
           }}
-          restoring={restoringId !== null && restoringId === selectedId}
-          purgeBlocked={false}
-          purgeBlockedUntil={null}
-          onRestore={requestRestore}
+          actions={actions}
           statusLabel={config.statusLabel}
+        />
+      ) : null}
+
+      {cardState ? (
+        <DeletedLeadCardDialog
+          state={cardState}
+          onClose={closeCard}
+          onRetry={() => openCard(cardState.item)}
+          statusLabel={config.statusLabel}
+          onCloseAutoFocus={returnFocusToLead}
         />
       ) : null}
 

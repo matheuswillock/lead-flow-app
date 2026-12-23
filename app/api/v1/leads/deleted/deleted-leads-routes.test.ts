@@ -35,11 +35,14 @@ const purgeExecute = mock(async (_input: unknown, _options: unknown) => new Outp
 const restoreExecute = mock(async (_input: unknown) => new Output(true, [], [], { status: "restored" }));
 const listExecute = mock(async (_input: unknown) => new Output(true, [], [], { items: [] }));
 
+const cardExecute = mock(async (_input: unknown) => new Output(true, [], [], { id: "card" }));
+
 mock.module("@/app/api/useCases/deletedLeads/deletedLeadsInstances", () => ({
   purgeDeletedLeadUseCase: { execute: purgeExecute },
   restoreDeletedLeadUseCase: { execute: restoreExecute },
   restoreDeletedLeadsBatchUseCase: { execute: mock(async () => new Output(true, [], [], {})) },
   listDeletedLeadsUseCase: { execute: listExecute },
+  getDeletedLeadCardUseCase: { execute: cardExecute },
   listDeletedLeadAuditUseCase: { execute: mock(async () => new Output(true, [], [], { items: [] })) },
 }));
 
@@ -57,6 +60,7 @@ mock.module("@/app/api/useCases/leads/leadDeletionAlerts", () => ({
 const { POST: purgePost } = await import("./[id]/purge/route");
 const { POST: restorePost } = await import("./[id]/restore/route");
 const { GET: listGet } = await import("./route");
+const { GET: detailsGet } = await import("./[id]/details/route");
 
 const LEAD_ID = "22222222-2222-4222-8222-222222222222";
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -85,6 +89,29 @@ beforeEach(() => {
   purgeExecute.mockClear();
   restoreExecute.mockClear();
   listExecute.mockClear();
+});
+
+describe("GET /api/v1/leads/deleted/{id}/details", () => {
+  const detailsRequest = () => new NextRequest(`http://localhost/api/v1/leads/deleted/${LEAD_ID}/details`);
+  beforeEach(() => cardExecute.mockClear());
+
+  it("operador recebe 403 e nada é lido", async () => {
+    grant("operator");
+    expect((await detailsGet(detailsRequest(), params(LEAD_ID))).status).toBe(403);
+    expect(cardExecute).not.toHaveBeenCalled();
+  });
+
+  it("gestor lê só no time da sessão", async () => {
+    grant("manager");
+    expect((await detailsGet(detailsRequest(), params(LEAD_ID))).status).toBe(200);
+    expect(cardExecute).toHaveBeenCalledWith({ leadId: LEAD_ID, teamId: "11111111-1111-4111-8111-111111111111" });
+  });
+
+  it("lead fora do time responde 404", async () => {
+    grant("manager");
+    cardExecute.mockImplementationOnce(async () => new Output(false, [], ["Lead excluído não encontrado."], { status: "not_found" } as never));
+    expect((await detailsGet(detailsRequest(), params(LEAD_ID))).status).toBe(404);
+  });
 });
 
 describe("POST /api/v1/leads/deleted/{id}/purge", () => {

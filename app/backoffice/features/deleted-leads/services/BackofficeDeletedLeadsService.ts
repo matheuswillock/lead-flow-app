@@ -8,12 +8,14 @@ import type {
   DeletedLeadsPage,
   RestoreLeadOutcome,
 } from "@/components/deleted-leads/deletedLeadTypes"
+import type { DeletedLeadCard } from "@/lib/leads/deleted-lead-card"
 import type { BackofficeDeletedLeadsScope } from "../context/BackofficeDeletedLeadsTypes"
 import type { IBackofficeDeletedLeadsService } from "./IBackofficeDeletedLeadsService"
 
 const BASE = `${API_CLIENT_BASE}/backoffice`
 const LIST_FALLBACK = "Não foi possível carregar os leads excluídos."
 const AUDIT_FALLBACK = "Não foi possível carregar o histórico deste lead."
+const CARD_FALLBACK = "Não foi possível carregar este lead."
 const RESTORE_FALLBACK = "Não foi possível restaurar este lead."
 const BATCH_FALLBACK = "Não foi possível restaurar os leads selecionados."
 const TEAM_FALLBACK = "Não foi possível restaurar este time."
@@ -63,6 +65,11 @@ class BackofficeDeletedLeadsService implements IBackofficeDeletedLeadsService {
     const response = await fetch(`${BASE}/deleted-leads/${leadId}/audit`, { cache: "no-store" })
     const result = await readOutput<{ items: DeletedLeadAuditEntry[] }>(response, AUDIT_FALLBACK)
     return result.items
+  }
+
+  async getCard(leadId: string): Promise<DeletedLeadCard> {
+    const response = await fetch(`${BASE}/deleted-leads/${leadId}/details`, { cache: "no-store" })
+    return readOutput<DeletedLeadCard>(response, CARD_FALLBACK)
   }
 
   async restore(item: DeletedLeadItem): Promise<RestoreLeadOutcome> {

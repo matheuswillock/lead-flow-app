@@ -1,12 +1,14 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLeadTypes"
 import { serializeDeletedLeadsFilters, type DeletedLeadsFilters } from "@/components/deleted-leads/deletedLeadUrlFilters"
+import type { DeletedLeadCard } from "@/lib/leads/deleted-lead-card"
 import type { DeletedLeadsPage, RestoreLeadOutcome } from "../context/DeletedLeadsTypes"
 import type { IDeletedLeadsService } from "./IDeletedLeadsService"
 import { buildDeletedLeadsApiError } from "@/components/deleted-leads/deletedLeadsApiErrors"
 
 const LIST_FALLBACK = "Não foi possível carregar os leads excluídos."
 const AUDIT_FALLBACK = "Não foi possível carregar o histórico deste lead."
+const CARD_FALLBACK = "Não foi possível carregar este lead."
 const RESTORE_FALLBACK = "Não foi possível restaurar este lead."
 const PURGE_FALLBACK = "Não foi possível excluir este lead definitivamente."
 
@@ -48,6 +50,14 @@ class DeletedLeadsService implements IDeletedLeadsService {
     })
     const result = await readOutput<{ items: DeletedLeadAuditEntry[] }>(response, AUDIT_FALLBACK)
     return result.items
+  }
+
+  async getCard(supabaseId: string, teamId: string, leadId: string): Promise<DeletedLeadCard> {
+    const response = await fetch(`${API_CLIENT_BASE}/leads/deleted/${leadId}/details`, {
+      headers: teamHeaders(supabaseId, teamId),
+      cache: "no-store",
+    })
+    return readOutput<DeletedLeadCard>(response, CARD_FALLBACK)
   }
 
   async restore(supabaseId: string, teamId: string, leadId: string): Promise<RestoreLeadOutcome> {

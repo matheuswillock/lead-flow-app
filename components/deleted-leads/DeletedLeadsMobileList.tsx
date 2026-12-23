@@ -1,11 +1,10 @@
 "use client"
 
-import { RotateCcw } from "lucide-react"
-import { Button } from "@/components/reui/button"
 import { Skeleton } from "@/components/reui/skeleton"
+import { DeletedLeadActionsMenu, DeletedLeadRowStatus, type DeletedLeadActions } from "./DeletedLeadActionsMenu"
 import { DeletedLeadCountdown } from "./DeletedLeadCountdown"
 import { DeletedLeadSelectBox } from "./DeletedLeadSelectBox"
-import { DeletedLeadRowStatus } from "./DeletedLeadsTable"
+import { DeletedLeadPeople } from "./DeletedLeadPerson"
 import { selectableLeadIds, type DeletedLeadSelection } from "./deletedLeadBatch"
 import { selectAllState } from "./DeletedLeadsTable"
 import { auditActorLabel } from "./deletedLeadRules"
@@ -15,27 +14,21 @@ export type DeletedLeadsMobileListProps = {
   items: DeletedLeadItem[]
   isLoading: boolean
   onOpen: (item: DeletedLeadItem) => void
-  onRestore: (item: DeletedLeadItem) => void
-  restoringId: string | null
+  actions: DeletedLeadActions
   /** Seleção para restaurar em lote (também no celular). Sem ela, não há caixas. */
   selection?: DeletedLeadSelection
   /** Nome do time em cada item (página do cliente). */
   showTeamColumn?: boolean
-  onRestoreTeam?: (item: DeletedLeadItem) => void
-  restoringTeamId?: string | null
 }
 
-/** Celular: cada lead vira um item com nome, prazo, quem excluiu e Restaurar (alvo de 44 px). */
+/** Celular: cada lead vira um item com nome, prazo, quem excluiu e o menu de ações (alvo de 44 px). */
 export function DeletedLeadsMobileList({
   items,
   isLoading,
   onOpen,
-  onRestore,
-  restoringId,
+  actions,
   selection,
   showTeamColumn = false,
-  onRestoreTeam,
-  restoringTeamId = null,
 }: DeletedLeadsMobileListProps) {
   if (isLoading && items.length === 0) {
     return (
@@ -75,13 +68,14 @@ export function DeletedLeadsMobileList({
               <button
                 type="button"
                 data-deleted-lead-trigger={item.id}
-                className="flex flex-col items-start gap-1 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 onClick={() => onOpen(item)}
               >
                 <span className="font-medium">{item.name}</span>
                 <span className="text-xs text-muted-foreground">{item.leadCode ?? "Sem código"}</span>
                 {showTeamColumn ? <span className="text-xs text-muted-foreground">{item.teamName ?? "—"}</span> : null}
               </button>
+              <DeletedLeadActionsMenu item={item} actions={actions} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <DeletedLeadCountdown days={item.daysUntilPurge} verbose />
@@ -90,20 +84,13 @@ export function DeletedLeadsMobileList({
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <DeletedLeadRowStatus item={item} onRestoreTeam={onRestoreTeam} restoringTeamId={restoringTeamId} />
-              {item.canRestore ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ml-auto h-11"
-                  disabled={restoringId === item.id}
-                  aria-busy={restoringId === item.id}
-                  onClick={() => onRestore(item)}
-                >
-                  <RotateCcw data-icon="inline-start" aria-hidden="true" />
-                  Restaurar
-                </Button>
-              ) : null}
+              <DeletedLeadPeople
+                sdrName={item.sdrName}
+                sdrAvatarUrl={item.sdrAvatarUrl}
+                closerName={item.closerName}
+                closerAvatarUrl={item.closerAvatarUrl}
+              />
+              <DeletedLeadRowStatus item={item} />
             </div>
           </li>
         ))}

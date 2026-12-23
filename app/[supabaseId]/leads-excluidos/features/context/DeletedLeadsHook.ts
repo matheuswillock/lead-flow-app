@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTeamContext } from "@/app/context/TeamContext"
 import type { DeletedLeadAuditEntry } from "@/components/deleted-leads/deletedLeadTypes"
+import type { DeletedLeadCard } from "@/lib/leads/deleted-lead-card"
 import { deletedLeadsService } from "../services/DeletedLeadsService"
 import { DeletedLeadsApiError } from "@/components/deleted-leads/deletedLeadsApiErrors"
 import {
@@ -60,7 +61,7 @@ export function useDeletedLeadsHook() {
     [pathname, router],
   )
 
-  const { filters, requestFilters, setFilter, setSort, clearFilters } = useRequestedDeletedLeadsFilters({
+  const { filters, requestFilters, setFilter, setFilters, setSort, clearFilters } = useRequestedDeletedLeadsFilters({
     urlFilters,
     urlKey,
     replaceUrl: replaceFilters,
@@ -165,6 +166,14 @@ export function useDeletedLeadsHook() {
     [supabaseId, activeTeamId],
   )
 
+  const fetchCard = useCallback(
+    (leadId: string): Promise<DeletedLeadCard> => {
+      if (!activeTeamId) return Promise.reject(new Error("Selecione um time para ver o lead."))
+      return deletedLeadsService.getCard(supabaseId, activeTeamId, leadId)
+    },
+    [supabaseId, activeTeamId],
+  )
+
   return {
     filters,
     data: listState.data,
@@ -174,11 +183,13 @@ export function useDeletedLeadsHook() {
     /** Horário de liberação enquanto a pausa vale; null depois. */
     pausedUntil,
     setFilter,
+    setFilters,
     setSort,
     clearFilters,
     retry,
     restoreLead,
     purgeLead,
     fetchAudit,
+    fetchCard,
   }
 }

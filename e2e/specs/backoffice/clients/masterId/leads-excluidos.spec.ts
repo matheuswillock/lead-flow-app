@@ -87,9 +87,11 @@ test.describe("app/backoffice/(app)/clients/[masterId]/leads-excluidos", () => {
 
     const row = page.getByRole("row", { name: new RegExp(leadName) });
     await expect(row.getByRole("cell", { name: teamName, exact: true })).toBeVisible();
-    await expect(page.getByText("Excluir definitivamente")).toHaveCount(0);
 
-    await row.getByRole("button", { name: "Restaurar time" }).click();
+    await row.getByRole("button", { name: `Mais ações para ${leadName}` }).click();
+    await expect(page.getByRole("menuitem", { name: "Ver lead completo" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Excluir definitivamente" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Restaurar time" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("Os leads continuam na lixeira até serem restaurados.");
     await expect(dialog).toContainText("A cobrança do cliente é recalculada.");

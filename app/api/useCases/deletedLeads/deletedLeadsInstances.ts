@@ -1,6 +1,7 @@
 import { leadDeletionRepository } from "@/app/api/infra/data/repositories/leadDeletion/LeadDeletionRepository"
 import { leadRepository } from "@/app/api/infra/data/repositories/lead/LeadRepository"
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository"
+import { GetDeletedLeadCardUseCase } from "./GetDeletedLeadCardUseCase"
 import { ListDeletedLeadAuditUseCase } from "./ListDeletedLeadAuditUseCase"
 import { ListDeletedLeadsUseCase } from "./ListDeletedLeadsUseCase"
 import { PurgeDeletedLeadUseCase } from "./PurgeDeletedLeadUseCase"
@@ -27,6 +28,8 @@ const restoreDeletedLead = new RestoreDeletedLeadUseCase({
 export const listDeletedLeadsUseCase = new ListDeletedLeadsUseCase({ repository: leadDeletionRepository })
 
 export const listDeletedLeadAuditUseCase = new ListDeletedLeadAuditUseCase({ repository: leadDeletionRepository })
+
+export const getDeletedLeadCardUseCase = new GetDeletedLeadCardUseCase({ repository: leadDeletionRepository })
 
 export const restoreDeletedLeadUseCase = restoreDeletedLead
 

@@ -1,3 +1,4 @@
+import type { DeletedLeadCard } from "@/lib/leads/deleted-lead-card"
 import type { LeadAuditSource } from "@/lib/leads/lead-audit-context"
 
 /** Tabela física de cada tipo de lead na lixeira. teamId nulo = backoffice. */
@@ -125,15 +126,17 @@ export type DeletedLeadRow = {
   deletedByName: string | null
   sdrProfileId: string | null
   sdrName: string | null
+  sdrAvatarUrl: string | null
   closerProfileId: string | null
   closerName: string | null
+  closerAvatarUrl: string | null
   source: string | null
   merged: boolean
   mergedIntoLeadId: string | null
   mergedIntoLeadCode: string | null
 }
 
-export type DeletedLeadFilterOption = { id: string; name: string }
+export type DeletedLeadFilterOption = { id: string; name: string; avatarUrl: string | null }
 
 /** Opções dos filtros, calculadas sobre o escopo inteiro (sem os filtros da busca). */
 export type DeletedLeadFilterOptions = {
@@ -161,6 +164,33 @@ export type LeadAuditTrailItem = {
   metadata: unknown
 }
 
+export type DeletedLeadHistorySchedule = {
+  id: string
+  date: Date
+  meetingTitle: string | null
+  meetingLink: string | null
+  meetingType: string | null
+  notes: string | null
+  extraGuests: string[]
+  createdAt: Date
+}
+
+export type DeletedLeadHistoryActivity = {
+  id: string
+  type: string
+  body: string | null
+  createdAt: Date
+  authorName: string | null
+}
+
+/** Dados do próprio lead que completam a trilha de auditoria no histórico. */
+export type DeletedLeadHistory = {
+  createdAt: Date
+  creatorName: string | null
+  schedules: DeletedLeadHistorySchedule[]
+  activities: DeletedLeadHistoryActivity[]
+}
+
 export interface ILeadDeletionRepository {
   softDelete(input: SoftDeleteInput): Promise<SoftDeleteResult>
   purgeNow(input: PurgeNowInput): Promise<PurgeNowResult>
@@ -170,4 +200,10 @@ export interface ILeadDeletionRepository {
   /** Fim da pausa de exclusões do time, só se ainda estiver valendo em `now`; senão null. */
   getDeletionPausedUntil(input: { teamId: string; now: Date }): Promise<Date | null>
   getAuditTrail(input: { leadId: string; teamId: string | null }): Promise<LeadAuditTrailItem[]>
+  /** Só para lead na lixeira do time pedido (ou de qualquer um, sem time). Senão null. */
+  getHistory(input: { leadId: string; teamId: string | null }): Promise<DeletedLeadHistory | null>
+  /** Nomes de pessoas, times e tags pelos ids citados na trilha. */
+  findReferenceNames(ids: string[]): Promise<Map<string, string>>
+  /** Card completo, só leitura. Null quando o lead não está na lixeira do time pedido. */
+  getCard(input: { leadId: string; teamId: string | null }): Promise<DeletedLeadCard | null>
 }

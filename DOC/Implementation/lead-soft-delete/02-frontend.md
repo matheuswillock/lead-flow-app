@@ -35,10 +35,34 @@ Verificação feita em 22/12/2026, contra o build de produção servido no conta
 | Caixa de seleção pequena para toque | área clicável de 44 px |
 | Rótulo do diálogo com linhas coladas | entrelinha ajustada |
 
+## Ajustes de 23/12/2026
+
+Fotos de SDR e closer, filtros RE UI, ações no menu de três pontos, lead completo só para leitura e histórico com agendamentos. Verificado contra o servidor de desenvolvimento no container de testes.
+
+| Verificação | Resultado |
+|---|---|
+| E2E `product/leads-excluidos` | 12 pass, em execuções separadas |
+| E2E `backoffice/crm` e `backoffice/clients/masterId` | 4 pass |
+| `test/lead-deletion` | 279 pass |
+| Card completo em 360, 375 e 1440 px | sem rolagem horizontal, alvos de 44 px no toque |
+| Teclado no card | foco preso no diálogo e devolvido ao lead ao fechar |
+| Contraste no card | tema escuro sem falhas; no claro, `muted-foreground` dá 4,39:1 e a etiqueta ativa da linha do tempo do CRM 2,25:1 |
+| Console | só 401 de `/api/q/realtime/auth-token`, porque o ambiente de testes não tem Supabase Auth |
+| `impeccable` | detector sem achados; auditoria manual dos critérios |
+
+| Defeito encontrado | Correção |
+|---|---|
+| O histórico devolvia o caminho interno do arquivo anexado | campo removido da resposta |
+| O menu não abria dentro do painel | o menu nasce dentro do painel |
+| Esc no menu fecharia o painel junto | Esc fecha só o menu |
+| Texto digitado logo após "Limpar filtros" se perdia | a busca é limpa na hora, sem esperar a URL |
+
+Os dois contrastes do tema claro vêm de token e componente compartilhados do app e não foram alterados aqui.
+
 ## Não verificado
 
 - `browser-harness`: não usado; a verificação renderizada foi feita com Playwright.
-- Tema escuro e leitor de tela.
+- Leitor de tela.
 - Supabase Auth e Storage reais, Google Calendar e envio pelo Resend.
 
 ## Limites conhecidos

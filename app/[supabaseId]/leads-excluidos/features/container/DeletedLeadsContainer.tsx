@@ -5,6 +5,7 @@ import { AlertTriangle, ShieldAlert, Trash2 } from "lucide-react"
 import { Button } from "@/components/reui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/reui/empty"
 import { toast } from "@/components/smoothui/toast"
+import type { DeletedLeadActions } from "@/components/deleted-leads/DeletedLeadActionsMenu"
 import {
   DeletedLeadsFilters,
   type DeletedLeadFilterOptionList,
@@ -14,13 +15,16 @@ import { DeletedLeadsMobileList } from "@/components/deleted-leads/DeletedLeadsM
 import { DeletedLeadsPagination } from "@/components/deleted-leads/DeletedLeadsPagination"
 import { DeletedLeadsPauseNotice } from "@/components/deleted-leads/DeletedLeadsPauseNotice"
 import { DeletedLeadsTable } from "@/components/deleted-leads/DeletedLeadsTable"
-import { DeletedLeadSidePanel, type DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadSidePanel"
+import { DeletedLeadCardDialog } from "@/components/deleted-leads/DeletedLeadCardDialog"
+import type { DeletedLeadAuditState } from "@/components/deleted-leads/DeletedLeadHistory"
+import { DeletedLeadSidePanel } from "@/components/deleted-leads/DeletedLeadSidePanel"
+import { useDeletedLeadCard } from "@/components/deleted-leads/useDeletedLeadCard"
 import { PurgeDeletedLeadDialog } from "@/components/deleted-leads/PurgeDeletedLeadDialog"
 import { RestoreDeletedLeadDialog } from "@/components/deleted-leads/RestoreDeletedLeadDialog"
 import { AUDIT_SOURCE_LABELS, formatSaoPauloTime, sidePanelIsOpen } from "@/components/deleted-leads/deletedLeadRules"
 import { DELETED_LEADS_TITLE_ID, focusLeadAfterOverlayClosed } from "@/components/deleted-leads/deletedLeadFocus"
 import type { DeletedLeadItem, DeletedLeadPeopleOptions } from "@/components/deleted-leads/deletedLeadTypes"
-import { leadStatusLabels } from "@/lib/lead-status"
+import { getLeadStatusLabel, leadStatusLabels } from "@/lib/lead-status"
 import { useDeletedLeadsContext } from "../context/DeletedLeadsContext"
 import { createLatestRequestGate } from "@/components/deleted-leads/latestRequestGate"
 import {
@@ -55,7 +59,8 @@ function messageOf(error: unknown, fallback: string): string {
 
 export function DeletedLeadsContainer() {
   const context = useDeletedLeadsContext()
-  const { data, isLoading, error, forbidden, pausedUntil, filters, setFilter, setSort, clearFilters, retry, restoreLead, purgeLead, fetchAudit } = context
+  const { data, isLoading, error, forbidden, pausedUntil, filters, setFilter, setFilters, setSort, clearFilters, retry, restoreLead, purgeLead, fetchAudit, fetchCard } = context
+  const { cardState, openCard, closeCard } = useDeletedLeadCard(fetchCard)
   const auditGateRef = useRef(createLatestRequestGate())
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -77,7 +82,7 @@ export function DeletedLeadsContainer() {
    * Desmontar (e não apenas fechar com animação) faz a troca acontecer num único commit: o Radix do painel
    * e o do diálogo são cópias diferentes e, se coexistirem, o pointer-events do body fica preso em "none".
    */
-  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, purgeTarget !== null])
+  const sidePanelOpen = sidePanelIsOpen(selectedItem !== null, [restoreTarget !== null, purgeTarget !== null, cardState !== null])
 
   /** Um só caminho para carregar o histórico, na abertura e em "Tentar de novo". Resposta de lead antigo não entra. */
   const loadAudit = useCallback(
@@ -113,12 +118,10 @@ export function DeletedLeadsContainer() {
     focusLeadAfterOverlayClosed(lastLeadIdRef.current)
   }, [])
 
-  /** Os campos de filtro são um subconjunto de `DeletedLeadsFilters`, com os mesmos nomes e tipos. */
-  const changeFilter = useCallback(
-    <K extends keyof DeletedLeadFilterValues>(key: K, value: DeletedLeadFilterValues[K]) => {
-      setFilter(key, value as DeletedLeadsFilterState[K])
-    },
-    [setFilter],
+  /** Os filtros são um subconjunto de `DeletedLeadsFilters`, com os mesmos nomes e tipos. */
+  const changeFilters = useCallback(
+    (patch: Partial<DeletedLeadFilterValues>) => setFilters(patch as Partial<DeletedLeadsFilterState>),
+    [setFilters],
   )
 
   const confirmRestore = useCallback(async () => {
@@ -173,6 +176,23 @@ export function DeletedLeadsContainer() {
     setRestoreTarget(item)
   }, [])
 
+  const viewCard = useCallback(
+    (item: DeletedLeadItem) => {
+      lastLeadIdRef.current = item.id
+      openCard(item)
+    },
+    [openCard],
+  )
+
+  const actions: DeletedLeadActions = {
+    onViewCard: viewCard,
+    onRestore: requestRestore,
+    onPurge: openPurge,
+    purgeBlocked: pausedUntilLabel !== null,
+    purgeBlockedUntil: pausedUntilLabel,
+    restoringId,
+  }
+
   if (forbidden) {
     return (
       <PageShell>
@@ -203,10 +223,11 @@ export function DeletedLeadsContainer() {
         values={filters}
         people={data?.options ?? NO_PEOPLE}
         statusOptions={STATUS_OPTIONS}
+        stageColors
         sourceOptions={SOURCE_OPTIONS}
         expiryOptions={EXPIRY_OPTIONS}
         activeCount={activeCount}
-        onChange={changeFilter}
+        onChange={changeFilters}
         onClearAll={clearFilters}
       />
 
@@ -270,19 +291,14 @@ export function DeletedLeadsContainer() {
             dir={filters.dir}
             onSortChange={setSort}
             onOpen={openLead}
-            onRestore={requestRestore}
-            onPurge={openPurge}
-            restoringId={restoringId}
-            purgeBlocked={pausedUntilLabel !== null}
-            purgeBlockedUntil={pausedUntilLabel}
+            actions={actions}
             isLoading={isLoading || data === null}
           />
           <DeletedLeadsMobileList
             items={items}
             isLoading={isLoading || data === null}
             onOpen={openLead}
-            onRestore={requestRestore}
-            restoringId={restoringId}
+            actions={actions}
           />
         </>
       ) : null}
@@ -311,11 +327,17 @@ export function DeletedLeadsContainer() {
           onRetryAudit={() => {
             if (selectedId) loadAudit(selectedId)
           }}
-          restoring={restoringId !== null && restoringId === selectedId}
-          purgeBlocked={pausedUntilLabel !== null}
-          purgeBlockedUntil={pausedUntilLabel}
-          onRestore={requestRestore}
-          onPurge={openPurge}
+          actions={actions}
+        />
+      ) : null}
+
+      {cardState ? (
+        <DeletedLeadCardDialog
+          state={cardState}
+          onClose={closeCard}
+          onRetry={() => openCard(cardState.item)}
+          statusLabel={getLeadStatusLabel}
+          onCloseAutoFocus={returnFocusToLead}
         />
       ) : null}
 

@@ -1,4 +1,6 @@
+import type { DeletedLeadCard } from "@/lib/leads/deleted-lead-card"
 import type {
+  DeletedLeadHistory,
   DeletedLeadListQuery,
   DeletedLeadListResult,
   ILeadDeletionRepository,
@@ -13,6 +15,8 @@ import type {
   SoftDeleteResult,
 } from "./ILeadDeletionRepository"
 import { getLeadAuditTrail } from "./leadDeletionAuditTrail"
+import { getDeletedLeadCard } from "./leadDeletionCard"
+import { findAuditReferenceNames, getDeletedLeadHistory } from "./leadDeletionHistory"
 import { listDeletedLeads } from "./leadDeletionList"
 import { readDeletionPausedUntil } from "./leadDeletionPauseStatus"
 import { purgeExpiredLeads, purgeLeadNow } from "./leadDeletionPurge"
@@ -46,6 +50,18 @@ export class LeadDeletionRepository implements ILeadDeletionRepository {
 
   getAuditTrail(input: { leadId: string; teamId: string | null }): Promise<LeadAuditTrailItem[]> {
     return getLeadAuditTrail(input)
+  }
+
+  getHistory(input: { leadId: string; teamId: string | null }): Promise<DeletedLeadHistory | null> {
+    return getDeletedLeadHistory(input)
+  }
+
+  findReferenceNames(ids: string[]): Promise<Map<string, string>> {
+    return findAuditReferenceNames(ids)
+  }
+
+  getCard(input: { leadId: string; teamId: string | null }): Promise<DeletedLeadCard | null> {
+    return getDeletedLeadCard(input)
   }
 }
 

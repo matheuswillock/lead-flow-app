@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
@@ -92,8 +92,24 @@ async function openDeletedLeads(page: Page, token?: string) {
   await page.goto(`/${E2E_MASTER_SUPABASE_ID}/leads-excluidos`);
   await expect(page.getByRole("heading", { name: "Leads excluídos" })).toBeVisible({ timeout: 30_000 });
   if (token) {
-    await page.getByRole("searchbox", { name: "Buscar" }).fill(token);
+    await page.getByRole("textbox", { name: "Buscar" }).fill(token);
   }
+}
+
+/** O funil repõe o filtro da visita anterior ao hidratar: preencher antes disso deixava o nome duplicado no campo. */
+async function filterCrmByName(page: Page, name: string) {
+  const nameFilter = page.getByPlaceholder("Filtrar por nome...");
+  await expect(async () => {
+    await nameFilter.fill(name);
+    await page.waitForTimeout(500);
+    await expect(nameFilter).toHaveValue(name, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/** Todas as ações ficam no menu de três pontos, na linha e no painel. */
+async function chooseAction(page: Page, scope: Locator, action: string) {
+  await scope.getByRole("button", { name: /Mais ações para/ }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 test.describe("app/[supabaseId]/leads-excluidos", () => {
@@ -159,7 +175,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
 
     await expect(async () => {
       await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
-      await page.getByPlaceholder("Filtrar por nome...").fill(name);
+      await filterCrmByName(page, name);
       await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
     await page.getByText(name).first().click();
@@ -223,14 +239,17 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await openDeletedLeads(page, token);
     await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(3);
 
-    await page.getByRole("combobox", { name: "Excluído por" }).click();
+    await page.getByRole("button", { name: "Filtro", exact: true }).click();
+    await page.getByRole("option", { name: "Excluído por" }).click();
     await page.getByRole("option", { name: managerName }).click();
     await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(1);
     await expect(page.getByRole("row", { name: new RegExp(`Filtro Gestor ${token}`) })).toBeVisible();
 
-    await page.getByRole("combobox", { name: "Excluído por" }).click();
-    await page.getByRole("option", { name: "Todos" }).click();
-    await page.getByRole("searchbox", { name: "Buscar" }).fill(`Filtro Master ${token} B`);
+    await expect(page).toHaveURL(new RegExp(`deletedBy=${manager.id}`));
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await page.getByRole("textbox", { name: "Buscar" }).fill(`Filtro Master ${token} B`);
     await expect(page.getByRole("row", { name: new RegExp(`Filtro Master ${token} B`) })).toHaveCount(1);
     await expect(page.getByRole("row", { name: new RegExp(token) })).toHaveCount(1);
   });
@@ -243,20 +262,21 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
 
     // Funil aberto antes da restauração: a listagem fica em cache sem o lead, como numa sessão real.
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
-    await page.getByPlaceholder("Filtrar por nome...").fill(name);
+    await filterCrmByName(page, name);
     await expect(page.getByText(name)).toHaveCount(0);
     await page.waitForLoadState("networkidle");
 
     await openDeletedLeads(page, token);
     const row = page.getByRole("row", { name: new RegExp(name) });
     await expect(row).toHaveCount(1);
-    await row.getByRole("button", { name: "Restaurar", exact: true }).click();
+    await expect(row.getByRole("button", { name: "Restaurar", exact: true })).toHaveCount(0);
+    await chooseAction(page, row, "Restaurar");
     await page.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 
     // Uma única abertura do funil: retentar a navegação escondia o defeito da primeira leitura.
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/crm`);
-    await page.getByPlaceholder("Filtrar por nome...").fill(name);
+    await filterCrmByName(page, name);
     await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
   });
 
@@ -269,8 +289,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
 
     await openDeletedLeads(page, token);
     const row = page.getByRole("row", { name: new RegExp(name) });
-    await row.getByRole("button", { name: /Mais ações para/ }).click();
-    await page.getByRole("menuitem", { name: "Excluir definitivamente" }).click();
+    await chooseAction(page, row, "Excluir definitivamente");
 
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(/não tem volta/);
@@ -304,7 +323,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
 
     const panel = page.getByRole("dialog", { name });
     await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "Restaurar", exact: true }).click();
+    await chooseAction(page, panel, "Restaurar");
 
     const restoreDialog = page.getByRole("alertdialog", { name: `Restaurar ${name}?` });
     await expect(restoreDialog).toBeVisible();
@@ -318,8 +337,8 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await expect(panel).toHaveCount(0);
     await expect(leadButton).toBeFocused();
     await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
-    await page.getByRole("searchbox", { name: "Buscar" }).click();
-    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("textbox", { name: "Buscar" })).toBeFocused();
   });
 
   test("painel → Restaurar → Cancelar devolve o painel e o foco ao lead; a página aceita clique", async ({ page }) => {
@@ -333,7 +352,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await leadButton.click();
 
     const panel = page.getByRole("dialog", { name });
-    await panel.getByRole("button", { name: "Restaurar", exact: true }).click();
+    await chooseAction(page, panel, "Restaurar");
 
     const restoreDialog = page.getByRole("alertdialog", { name: `Restaurar ${name}?` });
     await expect(restoreDialog).toBeVisible();
@@ -345,8 +364,8 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await expect(panel).toHaveCount(0);
     await expect(leadButton).toBeFocused();
     await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
-    await page.getByRole("searchbox", { name: "Buscar" }).click();
-    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("textbox", { name: "Buscar" })).toBeFocused();
     expect(await getPrisma().lead.findFirst({ where: { name, deletedAt: { not: null } } })).not.toBeNull();
   });
 
@@ -361,7 +380,7 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await leadButton.click();
 
     const panel = page.getByRole("dialog", { name });
-    await panel.getByRole("button", { name: "Excluir definitivamente", exact: true }).click();
+    await chooseAction(page, panel, "Excluir definitivamente");
 
     const purgeDialog = page.getByRole("alertdialog", { name: `Excluir ${name} definitivamente?` });
     await expect(purgeDialog).toBeVisible();
@@ -374,8 +393,112 @@ test.describe("app/[supabaseId]/leads-excluidos", () => {
     await expect(panel).toHaveCount(0);
     await expect(leadButton).toBeFocused();
     await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
-    await page.getByRole("searchbox", { name: "Buscar" }).click();
-    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Buscar" }).click();
+    await expect(page.getByRole("textbox", { name: "Buscar" })).toBeFocused();
+  });
+
+  test("SDR e closer aparecem com foto e o nome surge no foco", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Avatar E2E ${token}`;
+    const { master } = await findTeamContext();
+    const sdr = await seedTeamProfile({ label: "sdr", role: "operator", fullName: `Ana Sdr ${token}` });
+    const lead = await seedDeletedLead({ name, leadCode: `E2EAVA${token}`, deletedById: master.id });
+    await getPrisma().$executeRaw`UPDATE "corretor_studio_leads" SET "assignedTo" = ${sdr.id}::uuid WHERE id = ${lead.id}::uuid`;
+
+    await openDeletedLeads(page, token);
+    const row = page.getByRole("row", { name: new RegExp(name) });
+    const avatar = row.getByRole("button", { name: `SDR: Ana Sdr ${token}` });
+    await expect(avatar).toHaveText("AS");
+    await expect(row.getByText("Closer: sem responsável")).toHaveCount(1);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await avatar.hover();
+    await expect(page.getByRole("tooltip")).toHaveText(`SDR: Ana Sdr ${token}`);
+  });
+
+  test("lead completo abre da tabela e do painel, só para leitura, e o histórico traz o agendamento", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Card Completo E2E ${token}`;
+    const meetingTitle = `Apresentação ${token}`;
+    const prisma = getPrisma();
+    const { master, teamId } = await findTeamContext();
+    const lead = await prisma.lead.create({
+      data: {
+        id: randomUUID(),
+        leadCode: `E2ECRD${token}`,
+        managerId: master.id,
+        teamId,
+        status: "scheduled",
+        name,
+        currentTreatment: "Fisioterapia",
+        createdBy: master.id,
+        updatedBy: master.id,
+      },
+      select: { id: true },
+    });
+    createdLeadIds.push(lead.id);
+    await prisma.leadsSchedule.create({
+      data: { leadId: lead.id, date: new Date("2026-12-18T17:00:00.000Z"), meetingTitle, meetingLink: "https://meet.example.test/abc" },
+    });
+    await prisma.leadActivity.create({ data: { leadId: lead.id, type: "call", body: `Ligação ${token}`, createdBy: master.id, outcome: "answered" } });
+    const deletedAt = new Date();
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { deletedAt, deletedByProfileId: master.id, purgeAfter: new Date(deletedAt.getTime() + 30 * DAY_MS) },
+    });
+
+    await openDeletedLeads(page, token);
+    const row = page.getByRole("row", { name: new RegExp(name) });
+    await chooseAction(page, row, "Ver lead completo");
+
+    const card = page.getByRole("dialog", { name });
+    await expect(card).toContainText("Lead excluído, somente leitura.");
+    await expect(card.getByText("Fisioterapia")).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText(meetingTitle)).toBeVisible();
+    await expect(card.getByText("18/12/2026 14:00")).toBeVisible();
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /Salvar|Excluir|Mesclar|Transferir/ })).toHaveCount(0);
+    await card.getByRole("tab", { name: "Contatos" }).click();
+    await expect(card.getByRole("list", { name: "Contatos com o lead" })).toContainText("Atendeu");
+
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    const leadButton = row.getByRole("button", { name, exact: true });
+    await expect(leadButton).toBeFocused();
+
+    await leadButton.click();
+    const panel = page.getByRole("dialog", { name });
+    await expect(panel.getByText("Agendamento criado")).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByText("Data e hora: 18/12/2026 14:00")).toBeVisible();
+    await expect(panel.getByText(`Título: ${meetingTitle}`)).toBeVisible();
+    await expect(panel.getByText(`Ligação ${token}`)).toBeVisible();
+
+    await chooseAction(page, panel, "Ver lead completo");
+    await expect(page.getByRole("tab", { name: "Dados" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tab", { name: "Dados" })).toHaveCount(0);
+    await expect(panel.getByRole("heading", { name: "Histórico" })).toBeVisible();
+
+    // Por último: a checagem responsiva recarrega a página.
+    await chooseAction(page, panel, "Ver lead completo");
+    await expect(page.getByText("Fisioterapia")).toBeVisible({ timeout: 30_000 });
+    await runResponsiveChecks(page);
+  });
+
+  test("Esc no menu do painel fecha só o menu", async ({ page }) => {
+    const token = uniqueToken();
+    const name = `Menu Esc E2E ${token}`;
+    const { master } = await findTeamContext();
+    await seedDeletedLead({ name, leadCode: `E2EMES${token}`, deletedById: master.id });
+
+    await openDeletedLeads(page, token);
+    await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name, exact: true }).click();
+    const panel = page.getByRole("dialog", { name });
+    await panel.getByRole("button", { name: /Mais ações para/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Restaurar", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(panel).toBeVisible();
   });
 
   test("operador não acessa a tela nem a API de leads excluídos", async ({ context, page }) => {

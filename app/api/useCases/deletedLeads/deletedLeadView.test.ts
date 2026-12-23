@@ -22,8 +22,10 @@ function row(overrides: Partial<DeletedLeadRow> = {}): DeletedLeadRow {
     deletedByName: "Ana",
     sdrProfileId: null,
     sdrName: null,
+    sdrAvatarUrl: null,
     closerProfileId: null,
     closerName: null,
+    closerAvatarUrl: null,
     source: "app",
     merged: false,
     mergedIntoLeadId: null,
@@ -39,6 +41,12 @@ describe("toDeletedLeadView", () => {
     expect(view.purgeAfter).toBe("2027-01-19T12:00:00.000Z");
     expect(view.daysUntilPurge).toBe(28);
     expect(view.canRestore).toBe(true);
+  });
+
+  it("leva o avatar de SDR e closer", () => {
+    const view = toDeletedLeadView(row({ sdrAvatarUrl: "/sdr.png", closerAvatarUrl: "/closer.png" }), NOW);
+    expect(view.sdrAvatarUrl).toBe("/sdr.png");
+    expect(view.closerAvatarUrl).toBe("/closer.png");
   });
 
   it("lead mesclado não pode ser restaurado", () => {

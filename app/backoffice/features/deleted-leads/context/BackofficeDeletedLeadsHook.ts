@@ -69,7 +69,7 @@ export function useBackofficeDeletedLeadsHook(
     [pathname, router],
   )
 
-  const { filters, requestFilters, setFilter, setSort, clearFilters } = useRequestedDeletedLeadsFilters({
+  const { filters, requestFilters, setFilter, setFilters, setSort, clearFilters } = useRequestedDeletedLeadsFilters({
     urlFilters,
     urlKey,
     replaceUrl: replaceFilters,
@@ -202,6 +202,8 @@ export function useBackofficeDeletedLeadsHook(
     [service],
   )
 
+  const fetchCard = useCallback((leadId: string) => service.getCard(leadId), [service])
+
   const selectedItems = useMemo(
     () => (data?.items ?? []).filter((item) => selectedIds.has(item.id) && item.canRestore),
     [data, selectedIds],
@@ -214,6 +216,7 @@ export function useBackofficeDeletedLeadsHook(
     error: listState.error,
     forbidden: listState.forbidden,
     setFilter,
+    setFilters,
     setSort,
     clearFilters,
     retry,
@@ -230,6 +233,7 @@ export function useBackofficeDeletedLeadsHook(
     batchSummary,
     clearBatchSummary: () => setBatchSummary(null),
     fetchAudit,
+    fetchCard,
   }
 }
 

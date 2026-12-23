@@ -23,10 +23,10 @@ Pronto para produção: tela do app, painel lateral, dois diálogos, tabela no b
 1. Título e uma linha explicando o prazo de 30 dias.
 2. Aviso de exclusões pausadas, só enquanto a pausa durar.
 3. Busca e filtros em uma linha: período, quem excluiu, SDR, closer, status, origem e prazo. Os filtros ficam na URL.
-4. Tabela: lead (nome, código), contato, status, SDR e closer, excluído por e em, origem, "Expira em" e ações.
+4. Tabela: lead (nome, código), contato, status, SDR e closer (fotos), excluído por e em, origem, "Expira em" e o menu de três pontos.
 5. Rodapé: total, 10/25/50/100 por página e navegação.
 
-No celular cada linha vira um item com nome, prazo, quem excluiu e o botão Restaurar; os filtros abrem em um painel.
+No celular cada linha vira um item com nome, prazo, quem excluiu, fotos de SDR e closer e o menu de três pontos.
 
 ## Estados
 | Estado | O que aparece |
@@ -43,7 +43,8 @@ No celular cada linha vira um item com nome, prazo, quem excluiu e o botão Rest
 ## Interação
 - Clicar na linha abre o painel lateral com os dados e a linha do tempo (quem, quando, origem, antes e depois).
 - Restaurar pede uma confirmação simples. Se havia reunião no Google, avisa que ela precisa ser refeita.
-- Excluir definitivamente fica no menu da linha e no painel. Exige digitar o código do lead e avisa que nem o suporte recupera. Um lead por vez.
+- Todas as ações ficam no menu de três pontos, na linha e no painel: Ver lead completo, Restaurar, Restaurar time (backoffice) e Excluir definitivamente.
+- Excluir definitivamente é o último item, separado dos demais. Exige digitar o código do lead e avisa que nem o suporte recupera. Um lead por vez.
 - Teclado, foco visível, alvos de 44 px no toque e respeito a `prefers-reduced-motion`.
 
 ## Textos
@@ -52,6 +53,14 @@ No celular cada linha vira um item com nome, prazo, quem excluiu e o botão Rest
 
 ## Fora do escopo
 Restaurar ou excluir vários de uma vez no app. Exportar a lista.
+
+## Ajustes pedidos em 23/12/2026
+Pedido do usuário depois de ver os prints. Vale para o app e o backoffice.
+- **SDR e closer:** foto (ou iniciais) de cada um; o nome aparece ao passar o mouse, no foco do teclado e no painel.
+- **Filtros:** barra RE UI igual à do CRM e das Transferências (etiquetas por filtro), no lugar da grade de campos.
+- **Ações:** nenhum botão solto na linha ou no painel; tudo no menu de três pontos.
+- **Ver lead completo:** abre o card com a disposição do CRM (abas Dados, Tags, Contatos, Documentos e Cotações; atividades e formulários à direita), só para leitura. No backoffice, os leads do próprio backoffice mostram uma coluna só, porque não têm tags, contatos nem cotações. Estados: carregando, erro com Tentar de novo, seção vazia.
+- **Histórico:** inclui agendamentos (data, tipo, link, convidados, faltas, cancelamento), atividades, tarefas, tags, anexos, documentos, contratos e trocas de SDR e closer com nomes.
 
 ## Decisões adotadas
 - Menu: "Lixeira", aninhada ao CRM no grupo Comercial. Só gestor e master veem.
