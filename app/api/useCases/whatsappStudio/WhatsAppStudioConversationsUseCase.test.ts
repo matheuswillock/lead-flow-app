@@ -140,6 +140,7 @@ function makeRepositoryMock(
   return {
     getBackofficeDapiConfig: mock(async () => null),
     findTeamsByIds: mock(async () => []),
+    findTeamMasterForWhatsAppNotification: mock(async () => null),
     upsertBackofficeDapiConfig: mock(async () => ({
       apiKey: null,
       baseUrl: "https://api.d-api.cloud",

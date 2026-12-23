@@ -1,11 +1,4 @@
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-}
+import { escapeHtml, escapeHtmlAttribute } from "@/lib/email/escape-html"
 
 export interface WhatsAppDisconnectedEmailParams {
   masterName: string
@@ -20,7 +13,7 @@ export function buildWhatsAppDisconnectedEmail(
 ): string {
   const safeMasterName = escapeHtml(params.masterName)
   const safeTeamName = escapeHtml(params.teamName)
-  const safeReconnectUrl = escapeHtml(params.reconnectUrl)
+  const safeReconnectUrl = escapeHtmlAttribute(params.reconnectUrl)
   const safeReason = params.reason?.trim() ? escapeHtml(params.reason.trim()) : null
 
   return `
