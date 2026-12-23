@@ -950,6 +950,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     supabaseId: string | null
     isMaster: boolean
     managerId: string | null
+    hasPermanentSubscription: boolean
   } | null> {
     return prisma.profile.findUnique({
       where: { email },
@@ -960,6 +961,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         supabaseId: true,
         isMaster: true,
         managerId: true,
+        hasPermanentSubscription: true,
       },
     })
   }
