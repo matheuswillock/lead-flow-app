@@ -521,7 +521,11 @@ export class TeamMembersUseCase {
 
       await this.repository.deleteMember(teamId, profileId);
       // Leads sem responsável + aviso aos managers + sessão encerrada (cada etapa falha sozinha).
-      await this.memberRemovalFollowUp.handle({ teamId, removedProfileId: profileId });
+      await this.memberRemovalFollowUp.handle({
+        teamId,
+        removedProfileId: profileId,
+        audit: { actorProfileId: profile.id, source: "app" },
+      });
 
       if (memberSnapshot) {
         await auditLogService.logAudit({

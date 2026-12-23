@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 
 export default function Loading() {
   // O shell do produto já é o <main>: um segundo landmark aninhado confunde leitores de tela.

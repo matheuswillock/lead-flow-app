@@ -160,6 +160,12 @@ describe("requiresManagerRole", () => {
     expect(requiresManagerRole(`/${USER_A}/forms`)).toBe(false)
   })
 
+  it("leads excluídos é só do gestor (master ou gerente)", () => {
+    expect(requiresManagerRole(`/${USER_A}/leads-excluidos`)).toBe(true)
+    expect(isTenantAppRoute(`/${USER_A}/leads-excluidos`)).toBe(true)
+    expect(requiresAuth(`/${USER_A}/leads-excluidos`)).toBe(true)
+  })
+
 })
 
 describe("tenant associados route", () => {

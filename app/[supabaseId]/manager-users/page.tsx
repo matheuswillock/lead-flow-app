@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import { ManagerUsersContainer } from "./features/container/ManagerUsersContainer";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/reui/skeleton";
 import { SubscriptionGuard } from "@/components/subscription-guard";
 import { useUserContext } from "@/app/context/UserContext";
 

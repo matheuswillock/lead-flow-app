@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Tag } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Table,
   TableBody,
@@ -13,15 +13,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from "@/components/ui/dialog"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/dialog"
+import { Separator } from "@/components/reui/separator"
 import { HeaderFiltersBar } from "@/app/[supabaseId]/components/header-filters/HeaderFiltersBar"
 import { MULTI_ANY_OF_OPERATOR } from "@/app/[supabaseId]/components/header-filters/filterPtBrLocale"
 import {

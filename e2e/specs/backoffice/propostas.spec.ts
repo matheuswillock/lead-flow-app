@@ -14,6 +14,8 @@ test.describe("app/backoffice/(app)/propostas", () => {
   let backofficeProfileId: string | null = null
   let backofficeSupabaseId = ""
   let backofficeEmail = ""
+  let productId: string | null = null
+  const productName = `E2E Produto ${randomUUID().slice(0, 8)}`
 
   test.beforeAll(async () => {
     const prisma = getPrisma()
@@ -39,10 +41,34 @@ test.describe("app/backoffice/(app)/propostas", () => {
         isActive: true,
       },
     })
+
+    // Com a lista vazia, os botões de cada proposta não eram medidos.
+    const product = await prisma.backofficeProduct.create({
+      data: { name: productName, type: "PLAN" },
+      select: { id: true },
+    })
+    productId = product.id
+    await prisma.backofficeProposal.create({
+      data: {
+        publicCode: `E2E${randomUUID().replace(/-/g, "").slice(0, 14)}`,
+        productId: product.id,
+        title: "Proposta E2E",
+        recipients: ["Destinatário E2E"],
+        deliverablesJson: [],
+        totalCents: 100_000,
+        whatsappPhone: "5511999999999",
+        whatsappMessage: "Olá",
+        expiresAt: new Date(Date.now() + 7 * 86_400_000),
+      },
+    })
   })
 
   test.afterAll(async () => {
     const prisma = getPrisma()
+    if (productId) {
+      await prisma.backofficeProposal.deleteMany({ where: { productId } }).catch(() => null)
+      await prisma.backofficeProduct.deleteMany({ where: { id: productId } }).catch(() => null)
+    }
     if (backofficeProfileId) {
       await prisma.backofficeUser
         .deleteMany({ where: { profileId: backofficeProfileId } })
@@ -74,6 +100,9 @@ test.describe("app/backoffice/(app)/propostas", () => {
       timeout: 60_000,
     })
 
-    await runResponsiveChecks(page, "/backoffice/propostas")
+    const proposalRow = page.getByRole("row", { name: new RegExp(productName) })
+    await expect(proposalRow.getByRole("button", { name: "Copiar link" })).toBeVisible({ timeout: 60_000 })
+
+    await runResponsiveChecks(page)
   })
 })

@@ -13,6 +13,7 @@ import {
   type CustomFieldSortInput,
 } from "@/lib/leadCustomFields/customFieldQuery";
 import { findManyByInChunks } from "@/lib/prisma/chunked-in-query";
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 // Statuses terminais não geram eventos de lead time no calendário.
 const CALENDAR_TERMINAL_STATUSES: LeadStatus[] = [
@@ -40,7 +41,7 @@ const OPEN_UNIQUENESS_WHERE: Prisma.LeadWhereInput[] = [
 /**
  * Nomes de model do Prisma (DMMF) que têm FK declarada para `Lead` e que
  * `mergeLeadsInTransaction` MUST re-apontar do lead de origem pro lead alvo
- * antes do `tx.lead.delete(source)` — senão a FK apaga em silêncio
+ * antes de mandar o lead de origem para a lixeira — senão a FK apaga em silêncio
  * (`onDelete: Cascade`, a maioria) ou orfaniza (`onDelete: SetNull`:
  * `PublicFormSubmission`, `WhatsAppStudioConversation`) os dados
  * do lado de origem. `Lead` aparece na própria lista por causa da
@@ -89,6 +90,25 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
  * justificada aqui, não silenciosa.
  */
 export const MERGE_LEAD_RELATIONS_DELIBERATELY_EXCLUDED: readonly string[] = [];
+
+/**
+ * A mesclagem não passa pela trava de exclusão: o lead de origem vai para a lixeira na mesma
+ * transação, com evento MERGE e o alvo em metadata. O contexto volta ao padrão logo depois, para
+ * que as demais alterações do alvo não sejam marcadas como mesclagem.
+ */
+async function softDeleteMergedSource(tx: Prisma.TransactionClient, input: LeadMergeTransactionInput): Promise<void> {
+  const actor = { actorProfileId: input.mergedByProfileId, source: "app" as const };
+  await setLeadAuditContext(tx, {
+    ...actor,
+    event: "MERGE",
+    metadata: { mergedIntoLeadId: input.targetLead.id },
+  });
+  await tx.lead.update({
+    where: { id: input.sourceLead.id },
+    data: { deletedAt: new Date(), deletedByProfileId: input.mergedByProfileId },
+  });
+  await setLeadAuditContext(tx, actor);
+}
 
 function buildLeadSearchFilter(search: string): Prisma.LeadWhereInput {
   const searchDigits = search.replace(/\D/g, "");
@@ -207,6 +227,7 @@ const CRM_LEAD_LIST_SELECT = {
   createdBy: true,
   updatedBy: true,
   deletedAt: true,
+  purgeAfter: true,
   deletedByProfileId: true,
   createdAt: true,
   updatedAt: true,
@@ -255,7 +276,7 @@ const CRM_LEAD_LIST_SELECT = {
 } satisfies Prisma.LeadSelect;
 
 export class LeadRepository implements ILeadRepository {
-  async create(data: LeadCreateRepositoryInput): Promise<LeadRecord> {
+  async create(data: LeadCreateRepositoryInput, audit: LeadAuditContext): Promise<LeadRecord> {
     const phoneFields =
       typeof data.phone === "string" || data.phone === null
         ? phoneContactFields(
@@ -263,7 +284,7 @@ export class LeadRepository implements ILeadRepository {
             typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
           )
         : {};
-    return await prisma.lead.create({
+    return await withLeadAuditContext(audit, (tx) => tx.lead.create({
       data: { ...data, ...phoneFields } as Prisma.LeadCreateInput,
       include: {
         manager: {
@@ -295,7 +316,7 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
+    }));
   }
 
   async findAuthorizationSnapshotById(id: string): Promise<LeadAuthorizationSnapshot | null> {
@@ -426,11 +447,14 @@ export class LeadRepository implements ILeadRepository {
     displayName: string;
     masterId: string;
     conversationId: string;
+    /** Entrada do WhatsApp sem usuário autenticado: o autor é nulo e a origem é `whatsapp`. */
+    audit: LeadAuditContext;
   }): Promise<{ id: string; created: boolean }> {
     const digits = params.normalizedPhone.replace(/\D/g, "");
     const leadPhone = normalizeLeadPhoneDigits(params.normalizedPhone);
 
     return prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, params.audit);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${params.teamId} || ':' || ${params.normalizedPhone}))`;
 
       const existingLead = await tx.lead.findFirst({
@@ -538,7 +562,7 @@ export class LeadRepository implements ILeadRepository {
     return { leads, total };
   }
 
-  async update(id: string, data: LeadUpdateRepositoryInput): Promise<LeadRecord> {
+  async update(id: string, data: LeadUpdateRepositoryInput, audit: LeadAuditContext): Promise<LeadRecord> {
     const phone =
       typeof data.phone === "string" || data.phone === null
         ? data.phone
@@ -552,7 +576,7 @@ export class LeadRepository implements ILeadRepository {
             typeof data.phoneCountry === "string" ? (data.phoneCountry as Country) : "BR"
           )
         : {};
-    return await prisma.lead.update({
+    return await withLeadAuditContext(audit, (tx) => tx.lead.update({
       where: { id },
       data: { ...data, ...phoneFields } as Prisma.LeadUpdateInput,
       include: {
@@ -585,17 +609,16 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
+    }));
   }
 
-  async delete(id: string): Promise<void> {
-    await prisma.lead.delete({
-      where: { id },
-    });
-  }
-
-  async updateStatus(id: string, status: LeadStatus, extraData?: Prisma.LeadUpdateInput): Promise<Lead> {
-    return await prisma.lead.update({
+  async updateStatus(
+    id: string,
+    status: LeadStatus,
+    audit: LeadAuditContext,
+    extraData?: Prisma.LeadUpdateInput
+  ): Promise<Lead> {
+    return await withLeadAuditContext(audit, (tx) => tx.lead.update({
       where: { id },
       data: {
         status,
@@ -631,11 +654,11 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
+    }));
   }
 
-  async assignToOperator(id: string, operatorId: string): Promise<Lead> {
-    return await prisma.lead.update({
+  async assignToOperator(id: string, operatorId: string, audit: LeadAuditContext): Promise<Lead> {
+    return await withLeadAuditContext(audit, (tx) => tx.lead.update({
       where: { id },
       data: { assignedTo: operatorId },
       include: {
@@ -668,7 +691,7 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
+    }));
   }
 
   async getLeadsByStatus(managerId: string, status: LeadStatus): Promise<Lead[]> {
@@ -714,8 +737,8 @@ export class LeadRepository implements ILeadRepository {
     });
   }
 
-  async transferToManager(id: string, newManagerId: string, reason?: string): Promise<Lead> {
-    return await prisma.lead.update({
+  async transferToManager(id: string, newManagerId: string, audit: LeadAuditContext, reason?: string): Promise<Lead> {
+    return await withLeadAuditContext(audit, (tx) => tx.lead.update({
       where: { id },
       data: {
         managerId: newManagerId,
@@ -769,7 +792,7 @@ export class LeadRepository implements ILeadRepository {
           },
         },
       },
-    });
+    }));
   }
 
   async transferToTeam(
@@ -777,10 +800,12 @@ export class LeadRepository implements ILeadRepository {
     targetTeamId: string,
     closerId: string,
     sdrId: string | null,
+    audit: LeadAuditContext,
     sanitizations: TransferToTeamSanitization[] = [],
     options?: { targetManagerId?: string }
   ): Promise<Lead> {
     return await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, audit);
       for (const sanitization of sanitizations) {
         const sanitizeData: Prisma.LeadUpdateInput = {};
         if (sanitization.clearEmail) sanitizeData.email = null;
@@ -1126,33 +1151,39 @@ export class LeadRepository implements ILeadRepository {
     return { leads: leads as unknown as Lead[], total };
   }
 
-  async reassignLeadsToMaster(deletedUserId: string, masterId: string): Promise<number> {
-    // Atualizar todos os leads onde o usuário deletado é o assignedTo
-    const resultAssigned = await prisma.lead.updateMany({
-      where: {
-        assignedTo: deletedUserId,
-      },
-      data: {
-        assignedTo: masterId,
-      },
-    });
+  async reassignLeadsToMaster(deletedUserId: string, masterId: string, audit: LeadAuditContext): Promise<number> {
+    return withLeadAuditContext(
+      audit,
+      async (tx) => {
+        // Atualizar todos os leads onde o usuário deletado é o assignedTo
+        const resultAssigned = await tx.lead.updateMany({
+          where: {
+            assignedTo: deletedUserId,
+          },
+          data: {
+            assignedTo: masterId,
+          },
+        });
 
-    // Atualizar todos os leads onde o usuário deletado é o createdBy
-    // (não mudamos o createdBy, mas reatribuímos o assignedTo se estiver null ou for o próprio deletado)
-    const resultCreated = await prisma.lead.updateMany({
-      where: {
-        createdBy: deletedUserId,
-        OR: [
-          { assignedTo: null },
-          { assignedTo: deletedUserId },
-        ],
-      },
-      data: {
-        assignedTo: masterId,
-      },
-    });
+        // Atualizar todos os leads onde o usuário deletado é o createdBy
+        // (não mudamos o createdBy, mas reatribuímos o assignedTo se estiver null ou for o próprio deletado)
+        const resultCreated = await tx.lead.updateMany({
+          where: {
+            createdBy: deletedUserId,
+            OR: [
+              { assignedTo: null },
+              { assignedTo: deletedUserId },
+            ],
+          },
+          data: {
+            assignedTo: masterId,
+          },
+        });
 
-    return resultAssigned.count + resultCreated.count;
+        return resultAssigned.count + resultCreated.count;
+      },
+      { timeout: 30_000, maxWait: 10_000 },
+    );
   }
 
   async findCloserForCalendar(leadId: string): Promise<LeadCloserForCalendar | null> {
@@ -1379,6 +1410,8 @@ export class LeadRepository implements ILeadRepository {
       input;
 
     await prisma.$transaction(async (tx) => {
+      // Antes da primeira escrita: as transferências de tarefas, anexos etc. também são auditadas.
+      await setLeadAuditContext(tx, { actorProfileId: mergedByProfileId, source: "app" });
       await tx.leadActivity.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
@@ -1468,8 +1501,7 @@ export class LeadRepository implements ILeadRepository {
       // `@@unique([leadId, tagId])`: transferir a tag de origem para o alvo
       // quebraria a constraint quando o alvo já tem a mesma tag. Regra: o
       // alvo vence — só migra as tags exclusivas do lead de origem; as
-      // repetidas ficam no registro de origem e o CASCADE do
-      // `tx.lead.delete` abaixo cuida delas.
+      // repetidas ficam no registro de origem, que vai para a lixeira.
       const targetTagIds = (
         await tx.leadTagAssignment.findMany({
           where: { leadId: targetLead.id },
@@ -1560,7 +1592,9 @@ export class LeadRepository implements ILeadRepository {
         });
       }
 
-      await tx.lead.delete({ where: { id: sourceLead.id } });
+      // Antes do fillPatch: o e-mail/CNPJ do alvo pode vir da origem, e os índices únicos
+      // parciais só deixam de ver a origem depois que ela sai dos leads abertos.
+      await softDeleteMergedSource(tx, input);
 
       if (Object.keys(fillPatch).length > 0) {
         await tx.lead.update({
@@ -1631,16 +1665,6 @@ export class LeadRepository implements ILeadRepository {
     });
   }
 
-  async deleteWithSchedule(input: { leadId: string; scheduleId: string | null }): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-      if (input.scheduleId) {
-        await tx.leadsSchedule.delete({ where: { id: input.scheduleId } });
-      }
-
-      await tx.lead.delete({ where: { id: input.leadId } });
-    });
-  }
-
   async findDuplicateByManagerAndEmail(managerId: string, email: string) {
     return await prisma.lead.findFirst({
       where: { managerId, email },
@@ -1648,8 +1672,8 @@ export class LeadRepository implements ILeadRepository {
     });
   }
 
-  async clearTransferFlag(id: string): Promise<LeadRecord> {
-    return await prisma.lead.update({
+  async clearTransferFlag(id: string, audit: LeadAuditContext): Promise<LeadRecord> {
+    return await withLeadAuditContext(audit, (tx) => tx.lead.update({
       where: { id },
       data: { isTransfer: false },
       include: {
@@ -1658,7 +1682,7 @@ export class LeadRepository implements ILeadRepository {
         closer: { select: { id: true, fullName: true, email: true, profileIconUrl: true } },
         _count: { select: { attachments: true } },
       },
-    });
+    }));
   }
 }
 

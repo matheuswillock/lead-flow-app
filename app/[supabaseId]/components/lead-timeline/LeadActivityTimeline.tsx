@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type MutableRefObject } from "react"
 import type { LeadActivityReactionSummary, LeadActivityResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/reui/toggle-group"
 import { Calendar, MessageSquare } from "lucide-react"
 import {
   TimelineActivityReactions,

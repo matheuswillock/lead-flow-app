@@ -1,14 +1,14 @@
 "use client"
 
 import { AlertTriangle } from "lucide-react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import type { DispatchPreviewData } from "./AnalyticsTypes"
 
 type DispatchEmailPreviewDialogProps = {

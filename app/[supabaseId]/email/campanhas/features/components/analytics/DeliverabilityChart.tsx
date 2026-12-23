@@ -9,8 +9,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/reui/card"
+import { Skeleton } from "@/components/reui/skeleton"
 import type { AnalyticsData } from "./AnalyticsTypes"
 
 type DeliverabilityChartProps = {

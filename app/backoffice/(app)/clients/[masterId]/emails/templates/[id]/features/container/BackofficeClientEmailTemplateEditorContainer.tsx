@@ -14,27 +14,27 @@ import {
   Undo2,
   X,
 } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/dropdown-menu"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Skeleton } from "@/components/reui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@/components/reui/textarea"
 import { useTemplateEditorStudioContext } from "@/components/email/template-editor/TemplateEditorStudioContext"
 import { EmailEditorStudio, type EmailEditorStudioRef } from "@/app/[supabaseId]/email/templates/[id]/features/components/EmailEditorStudio"
 import { TemplateTestDialog } from "@/app/[supabaseId]/email/templates/[id]/features/components/TemplateTestDialog"

@@ -4,8 +4,8 @@ import * as React from "react";
 import { Search, X } from "lucide-react";
 import { Filters, type FiltersProps } from "@/components/reui/filters/filters";
 import type { FilterEditorRegistry } from "@/components/reui/filters/filters-editors";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
 import { cn } from "@/lib/utils";
 import { DateRangeFilterEditor } from "./DateRangeFilterEditor";
 import {

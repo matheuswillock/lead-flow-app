@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { randomUUID } from "node:crypto"
+import { hardDeleteLeadsByIds } from "@/test/support/lead-hard-delete"
 
 const RUN_INTEGRATION =
   process.env.CAMPAIGN_ANALYTICS_INTEGRATION_TEST === "1" && Boolean(process.env.DATABASE_URL)
@@ -319,7 +320,7 @@ describe.skipIf(!RUN_INTEGRATION)("BackofficeCampaignAnalyticsRepository (Postgr
       await prisma.publicFormSubmission.deleteMany({ where: { id: { in: scope.submissionIds } } })
     }
     if (scope.leadIds.length) {
-      await prisma.lead.deleteMany({ where: { id: { in: scope.leadIds } } })
+      await hardDeleteLeadsByIds(prisma, scope.leadIds)
     }
     if (scope.formId) {
       await prisma.publicFormMetricEvent.deleteMany({ where: { formId: scope.formId } })

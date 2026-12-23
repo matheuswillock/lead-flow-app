@@ -3,9 +3,9 @@
 import { useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { Copy, MoreHorizontal, Pencil, Plus, Upload } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/reui/button"
+import { Badge } from "@/components/reui/badge"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import {
   Table,
   TableBody,
@@ -21,7 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { useBackofficeEmailTemplates } from "../context/BackofficeEmailTemplatesHook"
 import type { CreateTemplateFormData, UpdateTemplateFormData } from "../services/IBackofficeEmailTemplatesService"
 import { CreateTemplateDialog } from "../components/CreateTemplateDialog"

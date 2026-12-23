@@ -110,7 +110,10 @@ export class BackofficeMasterTransferUseCase {
         return new Output(false, [], ["O e-mail digitado não confere com o do novo master"], null)
       }
 
-      await this.repository.transferAccount(currentMaster.id, candidate.id)
+      await this.repository.transferAccount(currentMaster.id, candidate.id, {
+        actorProfileId: input.actor.profileId,
+        source: "backoffice",
+      })
 
       const result: MasterTransferResult = {
         newMasterId: candidate.id,

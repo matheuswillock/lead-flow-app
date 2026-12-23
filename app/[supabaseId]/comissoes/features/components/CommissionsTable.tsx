@@ -1,8 +1,8 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/reui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table";
 import type { CommissionEntry } from "../context/ComissoesTypes";
 import { formatBRL, formatIsoDate, formatPercent } from "../utils/format";
 import { CommissionInstallmentRail } from "./CommissionInstallmentRail";

@@ -25,6 +25,7 @@
 import { randomUUID } from "node:crypto"
 import { expect, test } from "@playwright/test"
 import { disconnectPrisma, getPrisma } from "../../support/db"
+import { hardDeleteLeadsByTeam } from "../../support/lead-hard-delete"
 import { isGenericResourceLoadMessage, isKnownNoiseUrl } from "../../support/known-env-noise"
 import { runResponsiveChecks } from "../../support/responsive"
 
@@ -83,7 +84,7 @@ test.describe("app/lead-form/[supabaseId] (público)", () => {
     // `FIXTURE_EMAIL`, que é uma constante, nunca `undefined`.
     const prisma = getPrisma()
     if (teamId) {
-      await prisma.lead.deleteMany({ where: { teamId } })
+      await hardDeleteLeadsByTeam(prisma, teamId)
       await prisma.teamMember.deleteMany({ where: { teamId } })
       await prisma.team.deleteMany({ where: { id: teamId } })
     }
@@ -293,7 +294,7 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
     const prisma = getPrisma()
     if (quoteTeamId) {
       await prisma.planQuote.deleteMany({ where: { teamId: quoteTeamId } })
-      await prisma.lead.deleteMany({ where: { teamId: quoteTeamId } })
+      await hardDeleteLeadsByTeam(prisma, quoteTeamId)
       await prisma.teamMember.deleteMany({ where: { teamId: quoteTeamId } })
       await prisma.team.deleteMany({ where: { id: quoteTeamId } })
     }

@@ -291,7 +291,7 @@ describe("BackofficeAdhesionService.createSelfCheckout", () => {
       termsVersion: LEGAL_DOCUMENTS_VERSION,
       cnpj: "11222333000181",
       companyLegalName: "Corretora Exemplo Ltda",
-    })
+    }, { actorProfileId: null, source: "public_form" })
     expect(h.repo.createAndMoveLeadToAdhesion).toHaveBeenCalledTimes(1)
     const data = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
     expect(data).toMatchObject({
@@ -378,8 +378,9 @@ describe("achado crítico: ledger e provider do PIX", () => {
     const h = createOperatorAdhesion()
     const input = { leadId: "lead-op", fullName: "Cliente Operador", email: "op@example.com", cycle: "monthly" as const, extraTeams: 0, extraUsers: 0 }
 
-    await expect(h.service.create(input, "op-1")).rejects.toThrow("Celular é obrigatório")
-    await expect(h.service.create({ ...input, phone: "" }, "op-1")).rejects.toThrow("Celular é obrigatório")
+    const operatorAudit = { actorProfileId: "op-1", source: "backoffice" } as const
+    await expect(h.service.create(input, "op-1", operatorAudit)).rejects.toThrow("Celular é obrigatório")
+    await expect(h.service.create({ ...input, phone: "" }, "op-1", operatorAudit)).rejects.toThrow("Celular é obrigatório")
     expect(h.repo.createAndMoveLeadToAdhesion).not.toHaveBeenCalled()
   })
 
@@ -388,7 +389,8 @@ describe("achado crítico: ledger e provider do PIX", () => {
 
     await h.service.create(
       { leadId: "lead-op", fullName: "Cliente Operador", phone: "11988887777", email: "op@example.com", cycle: "monthly", extraTeams: 0, extraUsers: 0 },
-      "op-1"
+      "op-1",
+      { actorProfileId: "op-1", source: "backoffice" }
     )
 
     const created = h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]
@@ -407,7 +409,8 @@ describe("achado crítico: ledger e provider do PIX", () => {
 
     await h.service.create(
       { leadId: "lead-op", fullName: "Cliente Operador", phone: "11988887777", email: "Op@Example.com", cpfCnpj: "529.982.247-25", cycle: "monthly", extraTeams: 0, extraUsers: 0 },
-      "op-1"
+      "op-1",
+      { actorProfileId: "op-1", source: "backoffice" }
     )
 
     expect(h.repo.createAndMoveLeadToAdhesion.mock.calls[0][0]).toMatchObject({
@@ -438,7 +441,8 @@ describe("achado crítico: ledger e provider do PIX", () => {
     )
     expect(h.repo.appendLeadNote).toHaveBeenCalledWith(
       "lead-new",
-      expect.stringContaining("(versão 2026-08-27)")
+      expect.stringContaining("(versão 2026-08-27)"),
+      { actorProfileId: null, source: "public_form" }
     )
 
     expect(h.pixPayments.createPixPayment).toHaveBeenCalledTimes(1)

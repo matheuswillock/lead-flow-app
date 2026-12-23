@@ -47,6 +47,7 @@ describe.skipIf(!RUN_INTEGRATION)("createPaymentOwnerSettlement × backoffice_pa
     externalId: "tr_integration",
     amountInCents,
     paidAt,
+    audit: { actorProfileId: null, source: "webhook" as const },
   })
 
   async function statusOf(id: string) {

@@ -4,18 +4,18 @@ import { useCallback, useEffect, useState } from "react"
 import { toast } from "@/components/smoothui/toast"
 import { Link2, Loader2, Ban, FilePlus } from "lucide-react"
 import ButtonCopy from "@/components/smoothui/button-copy"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/sheet"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table"
+import { Badge } from "@/components/reui/badge"
+import { Input } from "@/components/reui/input"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeContracts } from "../context/BackofficeContractsContext"
 import type { BackofficeContractDetail } from "../context/BackofficeContractsTypes"
 import { NewVersionDialog } from "./NewVersionDialog"

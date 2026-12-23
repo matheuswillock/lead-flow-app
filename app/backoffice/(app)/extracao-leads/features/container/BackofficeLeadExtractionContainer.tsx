@@ -1,6 +1,6 @@
 "use client"
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { FilterSidebar } from "../components/FilterSidebar"
 import { ResultsList } from "../components/ResultsList"
 import { SocioFilterSidebar } from "../components/SocioFilterSidebar"

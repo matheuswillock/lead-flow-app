@@ -6,7 +6,7 @@ import { AlertTriangle, CreditCard, Loader2, QrCode } from "lucide-react"
 import { AdhesionPixPanel } from "@/app/adesao/[token]/features/components/AdhesionPixPanel"
 import { useAdhesionAutoPayment } from "@/app/adesao/[token]/features/context/AdhesionAutoPaymentHook"
 import type { PublicAdhesionCheckoutInput } from "@/app/adesao/[token]/features/context/PublicAdhesionTypes"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 function StatusPill({ tone, children }: { tone: "progress" | "error"; children: ReactNode }) {
   return (

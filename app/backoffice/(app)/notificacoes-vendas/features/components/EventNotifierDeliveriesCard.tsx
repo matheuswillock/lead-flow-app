@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { CircleAlert, MoreHorizontal, RefreshCw, RotateCcw } from "lucide-react"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { ScrollArea } from "@/components/ui/scroll-area"
+} from "@/components/reui/dropdown-menu"
+import { ScrollArea } from "@/components/reui/scroll-area"
 import {
   Table,
   TableBody,
@@ -19,7 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { cn } from "@/lib/utils"
 import type {
   BackofficeEventCatalogItemDto,

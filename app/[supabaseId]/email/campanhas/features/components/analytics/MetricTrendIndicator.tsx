@@ -1,7 +1,7 @@
 "use client"
 
 import { Minus, TrendingDown, TrendingUp } from "lucide-react"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
 import type { MetricDelta } from "./AnalyticsTypes"
 

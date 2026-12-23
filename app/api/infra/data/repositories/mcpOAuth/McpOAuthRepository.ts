@@ -457,7 +457,15 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
           select: { name: true },
         },
         profile: {
-          select: { fullName: true, email: true },
+          select: {
+            fullName: true,
+            email: true,
+            teamMemberships: {
+              where: { teamId },
+              select: { role: true, functions: true },
+              take: 1,
+            },
+          },
         },
       },
     })
@@ -477,6 +485,8 @@ export class McpOAuthRepository implements IMcpOAuthRepository {
       clientName: row.client.name,
       profileName: row.profile.fullName,
       profileEmail: row.profile.email,
+      memberRole: row.profile.teamMemberships[0]?.role ?? null,
+      memberFunctions: row.profile.teamMemberships[0]?.functions ?? [],
     }))
   }
 

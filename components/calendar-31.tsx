@@ -3,9 +3,9 @@
 import * as React from "react"
 import { PlusIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Card, CardContent, CardFooter } from "@/components/ui/card"
+import { Button } from "@/components/reui/button"
+import { Calendar } from "@/components/reui/calendar"
+import { Card, CardContent, CardFooter } from "@/components/reui/card"
 
 const events = [
   {

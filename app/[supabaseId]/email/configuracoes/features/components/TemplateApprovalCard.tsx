@@ -1,8 +1,8 @@
 "use client"
 
 import { AlertCircle, Lock, Shield } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Field,
   FieldContent,
@@ -11,9 +11,9 @@ import {
   FieldLabel,
   FieldSeparator,
   FieldTitle,
-} from "@/components/ui/field"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/reui/field"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Switch } from "@/components/reui/switch"
 import { useEmailSettingsContext } from "../context/EmailSettingsContext"
 import { EmailSettingsSectionCard } from "./EmailSettingsSectionCard"
 

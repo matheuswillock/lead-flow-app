@@ -38,12 +38,12 @@ import { getDefaultFilterOperator } from "@/components/reui/filters/filters-oper
 import type { FilterField } from "@/components/reui/filters/filters-types"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover"
+} from "@/components/reui/popover"
 import { ListFilterPlusIcon } from "lucide-react"
 
 /**

@@ -44,8 +44,9 @@ const tx = {
   lead: {
     updateMany: manyMock(),
     delete: mock(async () => ({})),
-    update: mock(async () => ({})),
+    update: mock(async (_args: { where: { id: string } }) => ({})),
   },
+  $queryRaw: mock(async (..._args: unknown[]) => [] as unknown[]),
 }
 
 mock.module("@/app/api/infra/data/prisma", () => ({
@@ -244,14 +245,51 @@ describe("LeadRepository.mergeLeadsInTransaction", () => {
       callOrder.push("leadDocumentRequest")
       return { count: 0 }
     })
-    tx.lead.delete.mockImplementationOnce(async () => {
-      callOrder.push("lead.delete")
+    tx.lead.update.mockImplementation(async (args: { where: { id: string } }) => {
+      if (args.where.id === SOURCE_LEAD_ID) callOrder.push("lead.softDelete")
       return {}
+    })
+
+    try {
+      const repo = new LeadRepository()
+      await repo.mergeLeadsInTransaction(baseInput())
+    } finally {
+      tx.lead.update.mockImplementation(async () => ({}))
+    }
+
+    expect(callOrder).toEqual(["publicFormSubmission", "leadDocumentRequest", "lead.softDelete"])
+  })
+
+  it("define o autor antes da primeira transferência, para a auditoria não ficar sem autor", async () => {
+    const callOrder: string[] = []
+    tx.$queryRaw.mockImplementationOnce(async (...args: unknown[]) => {
+      callOrder.push(args.slice(1).join("|").includes("profile-1") ? "contexto" : "outra consulta")
+      return []
+    })
+    tx.leadActivity.updateMany.mockImplementationOnce(async () => {
+      callOrder.push("leadActivity")
+      return { count: 0 }
     })
 
     const repo = new LeadRepository()
     await repo.mergeLeadsInTransaction(baseInput())
 
-    expect(callOrder).toEqual(["publicFormSubmission", "leadDocumentRequest", "lead.delete"])
+    expect(callOrder).toEqual(["contexto", "leadActivity"])
+  })
+
+  it("manda o lead de origem para a lixeira com evento MERGE e o alvo em metadata, sem apagar a linha", async () => {
+    tx.$queryRaw.mockClear()
+    tx.lead.update.mockClear()
+
+    const repo = new LeadRepository()
+    await repo.mergeLeadsInTransaction(baseInput())
+
+    expect(tx.lead.delete).not.toHaveBeenCalled()
+    expect(tx.lead.update).toHaveBeenCalledWith({
+      where: { id: SOURCE_LEAD_ID },
+      data: { deletedAt: expect.any(Date), deletedByProfileId: "profile-1" },
+    })
+    const contextCalls = tx.$queryRaw.mock.calls.map((call) => call.slice(1).join("|"))
+    expect(contextCalls.some((values) => values.includes("MERGE") && values.includes(TARGET_LEAD_ID))).toBe(true)
   })
 })

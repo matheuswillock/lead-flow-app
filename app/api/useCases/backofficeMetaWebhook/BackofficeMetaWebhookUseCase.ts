@@ -261,7 +261,7 @@ export class BackofficeMetaWebhookUseCase implements IBackofficeMetaWebhookUseCa
           qualificationLeadOrganization: leadPayload.lead.qualificationLeadOrganization,
           qualificationAvgUsers: leadPayload.lead.qualificationAvgUsers,
           qualificationProfileFit: leadPayload.lead.qualificationProfileFit,
-        })
+        }, { actorProfileId: null, source: "webhook" })
 
         await backofficeLeadSlackNotificationService.sendLeadCreatedEventBestEffort({
           lead,

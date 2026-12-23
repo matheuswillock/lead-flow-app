@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { RefreshCw, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Button } from "@/components/reui/button";
+import { Card } from "@/components/reui/card";
 import { McpConsentLeftPanel } from "../components/McpConsentLeftPanel";
 import { McpConsentRightPanel } from "../components/McpConsentRightPanel";
 import { McpConsentSkeleton } from "../components/McpConsentSkeleton";

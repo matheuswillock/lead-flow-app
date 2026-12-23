@@ -9,7 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import { useBackofficePricing } from "../context/BackofficePricingContext"
 
 export function BackofficeProductDeleteDialog() {

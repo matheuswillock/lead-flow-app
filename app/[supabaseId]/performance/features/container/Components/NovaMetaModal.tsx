@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { Calendar, Handshake, Target, TrendingUp, UserX } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@/components/reui/dialog";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Separator } from "@/components/reui/separator";
+import { Switch } from "@/components/reui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/reui/toggle-group";
 import { cn } from "@/lib/utils";
 import type { GoalAppliesTo, GoalIndicator, GoalPeriod } from "../../context/GoalsTypes";
 import { goalsService } from "../../services/GoalsService";

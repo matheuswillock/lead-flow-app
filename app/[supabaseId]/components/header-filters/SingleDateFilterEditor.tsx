@@ -2,10 +2,9 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/reui/button";
+import { DateRangeSelectorField } from "@/components/date-range-selector-field";
+import { Separator } from "@/components/reui/separator";
 import type { FilterEditorProps } from "@/components/reui/filters/filters-types";
 
 function parseIsoDate(value: unknown): Date | undefined {
@@ -33,20 +32,17 @@ export function SingleDateFilterEditor({
 
   return (
     <div className="flex flex-col gap-2 p-2">
-      <Calendar
-        mode="single"
-        selected={selected}
-        onSelect={(day) => {
+      <DateRangeSelectorField
+        label="Data"
+        allowRange={false}
+        value={selected ? { from: selected, to: selected } : undefined}
+        onChange={(range) => {
+          const day = range?.from;
           setSelected(day);
           const next = day ? format(day, "yyyy-MM-dd") : "";
           onValueChange(next);
           if (next) commit(next);
         }}
-        captionLayout="dropdown"
-        fromYear={1950}
-        toYear={new Date().getFullYear() + 10}
-        weekdayLabelFormat="short"
-        locale={ptBR}
       />
       <Separator />
       <div className="flex items-center justify-end gap-2 px-1">

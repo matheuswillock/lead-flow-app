@@ -398,7 +398,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
               },
             }
           : undefined,
-        { autoScheduleMeeting: false }
+        { autoScheduleMeeting: false, origin: { source: "public_form", actorProfileId: null } }
       );
 
       if (!leadOutput.isValid) {
@@ -432,6 +432,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
           const sdrEmail = await this.repository.findProfileEmail(data.assignedTo);
 
           const scheduleOutput = await leadScheduleService.createSchedule({
+            audit: { actorProfileId: null, source: "public_form" },
             leadId: createdLead.id,
             leadName: data.name,
             leadEmail: data.email || null,

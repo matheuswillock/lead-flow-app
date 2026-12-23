@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/reui/dialog";
+import { MEMBER_REMOVAL_LEADS_NOTICE } from "@/lib/leads/lead-deletion-copy";
 import { ManagerUser } from "../types";
 
 interface DeleteUserDialogProps {
@@ -42,8 +43,7 @@ export function DeleteUserDialog({
 
         <div className="space-y-3 py-4">
           <p className="text-sm text-muted-foreground">
-            Esta ação não pode ser desfeita. O usuário será permanentemente removido do sistema e
-            perderá acesso a todas as funcionalidades.
+            O usuário sai do time e perde acesso a todas as funcionalidades. {MEMBER_REMOVAL_LEADS_NOTICE}
           </p>
           {(user.role === "manager" || user.role === "backoffice") && (
             <p className="text-sm text-orange-600 dark:text-orange-400">

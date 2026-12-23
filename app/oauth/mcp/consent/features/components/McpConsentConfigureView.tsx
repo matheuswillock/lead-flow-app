@@ -6,14 +6,14 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldGroup } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+} from "@/components/reui/accordion";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
+import { Checkbox } from "@/components/reui/checkbox";
+import { Field, FieldGroup } from "@/components/reui/field";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Separator } from "@/components/reui/separator";
 import { cn } from "@/lib/utils";
 import {
   ALL_MCP_SCOPES,

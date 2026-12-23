@@ -1,15 +1,15 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/reui/badge"
+import { Separator } from "@/components/reui/separator"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
+} from "@/components/reui/sheet"
 import { EventsTimeline } from "@/app/[supabaseId]/email/historico/features/components/EventsTimeline"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { formatIntimezone } from "@/lib/dates"

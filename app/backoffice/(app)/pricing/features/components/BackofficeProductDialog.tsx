@@ -1,8 +1,8 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -10,9 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/dialog"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
@@ -20,11 +20,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+} from "@/components/reui/select"
+import { Separator } from "@/components/reui/separator"
+import { Switch } from "@/components/reui/switch"
+import { Textarea } from "@/components/reui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/reui/toggle-group"
 import { cn } from "@/lib/utils"
 import { Plus, Trash2 } from "lucide-react"
 import { useBackofficePricing } from "../context/BackofficePricingContext"

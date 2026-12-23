@@ -4,7 +4,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/reui/card"
 import { Spinner } from "@/components/ui/spinner"
 
 export function Pattern() {

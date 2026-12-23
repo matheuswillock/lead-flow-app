@@ -7,7 +7,7 @@ import { ArrowLeft, LogOut, Moon, ShieldCheck, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { signout } from "@/app/actions/auth"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import { getProviderBranding, type CheckoutPaymentProvider, type ProviderBranding } from "./providerBranding"
 

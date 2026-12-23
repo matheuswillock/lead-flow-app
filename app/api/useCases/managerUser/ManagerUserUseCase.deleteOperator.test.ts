@@ -80,7 +80,7 @@ describe("ManagerUserUseCase.deleteOperatorWithSubscriptionUpdate — sem falha 
     const { profileRepository, leadRepository, managerUserRepository } = buildRepos()
 
     const useCase = new ManagerUserUseCase(managerUserRepository as any, leadRepository as any, profileRepository as any)
-    const result = await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    const result = await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb")
 
     expect(result.isValid).toBe(true)
     expect(managerUserRepository.deleteOperatorHard).toHaveBeenCalledWith("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
@@ -91,7 +91,7 @@ describe("ManagerUserUseCase.deleteOperatorWithSubscriptionUpdate — sem falha 
     const { profileRepository, leadRepository, managerUserRepository } = buildRepos()
 
     const useCase = new ManagerUserUseCase(managerUserRepository as any, leadRepository as any, profileRepository as any)
-    const result = await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    const result = await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb")
 
     expect(result.isValid).toBe(true)
     expect((result.result as any).subscriptionUpdateFailed).toBe(false)
@@ -103,7 +103,7 @@ describe("ManagerUserUseCase.deleteOperatorWithSubscriptionUpdate — sem falha 
     })
 
     const useCase = new ManagerUserUseCase(managerUserRepository as any, leadRepository as any, profileRepository as any)
-    await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb")
 
     expect(getSubscriptionMock).toHaveBeenCalledWith("sub_master_1", "legacy")
     expect(updateSubscriptionMock).toHaveBeenCalledWith("sub_master_1", { value: 60.00000000000001 }, "legacy")
@@ -113,7 +113,7 @@ describe("ManagerUserUseCase.deleteOperatorWithSubscriptionUpdate — sem falha 
     const { profileRepository, leadRepository, managerUserRepository } = buildRepos()
 
     const useCase = new ManagerUserUseCase(managerUserRepository as any, leadRepository as any, profileRepository as any)
-    await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    await useCase.deleteOperatorWithSubscriptionUpdate("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb")
 
     expect(getSubscriptionMock).toHaveBeenCalledWith("sub_master_1", "primary")
     expect(updateSubscriptionMock).toHaveBeenCalledWith("sub_master_1", { value: 60.00000000000001 }, "primary")

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { MailX } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /** Venda de créditos de e-mail pausada: a página continua no ar, sem oferta nem botão de compra. */
 export function AdquirirCreditosUnavailable() {

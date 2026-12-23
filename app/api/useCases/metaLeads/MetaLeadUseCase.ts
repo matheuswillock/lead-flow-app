@@ -261,7 +261,7 @@ export class MetaLeadUseCase implements IMetaLeadUseCase {
           body: `Lead importado automaticamente do Meta Lead Ads\n\nFormulário ID: ${metaData.formId || 'N/A'}\nAnúncio ID: ${metaData.adId || 'N/A'}\nCidade: ${metaData.city || 'N/A'}\n\nDados brutos: ${JSON.stringify(metaData.rawData, null, 2)}`,
           payload: activityPayload,
         },
-        { autoScheduleMeeting: false }
+        { autoScheduleMeeting: false, origin: { source: "webhook", actorProfileId: null } }
       );
 
       if (!leadOutput.isValid) {

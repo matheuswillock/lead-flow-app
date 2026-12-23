@@ -3,6 +3,7 @@ import type {
   DayAgendaScheduleRow,
   ILeadScheduleRepository,
   CreateLeadScheduleDTO,
+  ScheduleLeadForAction,
   UpdateLeadScheduleDTO,
   UpsertTransferPreScheduleDTO,
   SaveTransferPreScheduleDTO,
@@ -16,6 +17,7 @@ import { buildLeadScheduleTeamScopeWhere } from "./leadScheduleTeamScopeWhere";
 import { DEFAULT_TZ, formatLocalDateValue, getDayRangeInTz, getMinutesInTz, resolveTimezone } from "@/lib/dates";
 import { DEFAULT_MEETING_DURATION_MINUTES, isMeetingDurationMinutes } from "@/app/api/domain/teamScheduleSettings/meetingDuration";
 import { PreScheduleSlotConflictError } from "@/app/api/domain/preSchedule/PreScheduleSlotConflictError";
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 const TRANSFER_PRE_SCHEDULE_TERMINAL_STATUSES: LeadStatus[] = [
   LeadStatus.opportunityLost,
@@ -65,7 +67,7 @@ async function assertTransferPreScheduleSlotAvailable(
 }
 
 export class LeadScheduleRepository implements ILeadScheduleRepository {
-  async upsertTransferPreSchedule(data: UpsertTransferPreScheduleDTO): Promise<void> {
+  async upsertTransferPreSchedule(data: UpsertTransferPreScheduleDTO, audit: LeadAuditContext): Promise<void> {
     const shared = {
       date: data.date,
       meetingTitle: data.meetingTitle,
@@ -77,16 +79,17 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
       publicShareExpiresAt: null,
     };
 
-    await prisma.leadsSchedule.upsert({
+    await withLeadAuditContext(audit, (tx) => tx.leadsSchedule.upsert({
       where: { leadId: data.leadId },
       create: { leadId: data.leadId, extraGuests: data.extraGuests ?? [], ...shared },
       update: shared,
-    });
+    }));
   }
 
-  async saveTransferPreSchedule(data: SaveTransferPreScheduleDTO): Promise<LeadsSchedule> {
+  async saveTransferPreSchedule(data: SaveTransferPreScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule> {
     return prisma.$transaction(async (tx) => {
-      const lead = await tx.lead.findUnique({ where: { id: data.leadId }, select: { teamId: true } });
+      await setLeadAuditContext(tx, audit);
+      const lead =await tx.lead.findUnique({ where: { id: data.leadId }, select: { teamId: true } });
       if (!lead?.teamId) throw new Error("Lead sem time para pré-agendamento.");
       await assertTransferPreScheduleSlotAvailable(tx, lead.teamId, data.date, data.leadId);
       const schedule = await tx.leadsSchedule.upsert({
@@ -131,8 +134,8 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
   /**
    * Cria um registro de agendamento
    */
-  async create(data: CreateLeadScheduleDTO): Promise<LeadsSchedule> {
-    return await prisma.leadsSchedule.create({
+  async create(data: CreateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule> {
+    return await withLeadAuditContext(audit, (tx) => tx.leadsSchedule.create({
       data: {
         id: data.id,
         leadId: data.leadId,
@@ -154,7 +157,7 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
             ? Prisma.JsonNull
             : (data.inviteDispatchLastPayload ?? undefined),
       },
-    });
+    }));
   }
 
   /**
@@ -197,7 +200,7 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
   /**
    * Atualiza um agendamento existente
    */
-  async update(id: string, data: UpdateLeadScheduleDTO): Promise<LeadsSchedule> {
+  async update(id: string, data: UpdateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule> {
     const parsedData = {
       ...data,
       inviteDispatchLastPayload:
@@ -206,16 +209,16 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
           : (data.inviteDispatchLastPayload ?? undefined),
     };
 
-    return await prisma.leadsSchedule.update({
+    return await withLeadAuditContext(audit, (tx) => tx.leadsSchedule.update({
       where: { id },
       data: parsedData,
-    });
+    }));
   }
 
   /**
    * Atualiza ou cria um agendamento usando leadId como chave única
    */
-  async upsertByLeadId(leadId: string, data: CreateLeadScheduleDTO): Promise<LeadsSchedule> {
+  async upsertByLeadId(leadId: string, data: CreateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule> {
     const parsedData = {
       date: data.date,
       meetingTitle: data.meetingTitle,
@@ -236,7 +239,7 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
           : (data.inviteDispatchLastPayload ?? undefined),
     };
 
-    return await prisma.leadsSchedule.upsert({
+    return await withLeadAuditContext(audit, (tx) => tx.leadsSchedule.upsert({
       where: { leadId },
       create: {
         id: data.id,
@@ -244,7 +247,7 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
         ...parsedData,
       },
       update: parsedData,
-    });
+    }));
   }
 
   /**
@@ -259,8 +262,11 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
   async upsertByLeadIdWithTx(
     tx: Prisma.TransactionClient,
     leadId: string,
-    data: CreateLeadScheduleDTO
+    data: CreateLeadScheduleDTO,
+    audit: LeadAuditContext
   ): Promise<LeadsSchedule> {
+    // Quem chama já abriu a transação; o autor vai antes da primeira escrita dela.
+    await setLeadAuditContext(tx, audit);
     const parsedData = {
       date: data.date,
       meetingTitle: data.meetingTitle,
@@ -309,10 +315,57 @@ export class LeadScheduleRepository implements ILeadScheduleRepository {
   /**
    * Deleta um agendamento
    */
-  async delete(id: string): Promise<void> {
-    await prisma.leadsSchedule.delete({
+  async delete(id: string, audit: LeadAuditContext): Promise<void> {
+    await withLeadAuditContext(audit, (tx) => tx.leadsSchedule.delete({
       where: { id },
+    }));
+  }
+
+  async findLeadForScheduleAction(leadId: string): Promise<ScheduleLeadForAction | null> {
+    return prisma.lead.findUnique({
+      where: { id: leadId },
+      select: {
+        id: true,
+        teamId: true,
+        status: true,
+        name: true,
+        email: true,
+        closer: {
+          select: {
+            id: true,
+            supabaseId: true,
+            timezone: true,
+            email: true,
+            fullName: true,
+            googleConnectionId: true,
+            googleConnection: { select: { refreshToken: true, revokedAt: true } },
+          },
+        },
+        assignee: { select: { email: true } },
+      },
     });
+  }
+
+  async clearLeadMeetingAfterCancel(
+    leadId: string,
+    status: Prisma.LeadUpdateInput["status"],
+    audit: LeadAuditContext
+  ): Promise<void> {
+    await withLeadAuditContext(audit, (tx) => tx.lead.update({
+      where: { id: leadId },
+      data: {
+        meetingDate: null,
+        meetingTitle: null,
+        meetingNotes: null,
+        meetingLink: null,
+        meetingHeald: null,
+        status,
+      },
+    }));
+  }
+
+  async createScheduleActivity(data: Prisma.LeadActivityUncheckedCreateInput, audit: LeadAuditContext): Promise<void> {
+    await withLeadAuditContext(audit, (tx) => tx.leadActivity.create({ data }));
   }
 
   async findDayAgendaByTeamScope(input: {

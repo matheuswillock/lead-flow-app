@@ -13,25 +13,25 @@ import {
 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/reui/button"
+import { Calendar } from "@/components/reui/calendar"
+import { Card, CardContent } from "@/components/reui/card"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/reui/dialog"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/dropdown-menu"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
+import { Skeleton } from "@/components/reui/skeleton"
 import { cn } from "@/lib/utils"
 import { formatLocalDateValue, formatLocalTimeValue, parseDateKeyAndTimeToUtc } from "@/lib/dates"
 import {
@@ -360,7 +360,7 @@ export function BackofficeCalendarContainer() {
               weekdayLabelFormat="short"
               className="bg-transparent p-0 [--cell-size:2.25rem] sm:[--cell-size:2.5rem]"
               formatters={{
-                formatMonthCaption: (date) => {
+                formatCaption: (date) => {
                   const raw = format(date, "MMM", { locale: ptBR })
                   const month = raw.endsWith(".") ? raw : `${raw}.`
                   return `${month} ${format(date, "yyyy")}`

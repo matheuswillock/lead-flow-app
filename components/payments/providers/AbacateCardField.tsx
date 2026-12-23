@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
 import { AlertTriangle, Lock } from "lucide-react"
 
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/reui/skeleton"
 import {
   describeAbacateError,
   loadAbacatePay,

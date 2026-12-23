@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { Ban, LoaderCircle, X } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
 import {
   Field,
   FieldContent,
@@ -11,9 +11,9 @@ import {
   FieldGroup,
   FieldLabel,
   FieldSeparator,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/field"
+import { Input } from "@/components/reui/input"
+import { Skeleton } from "@/components/reui/skeleton"
 import { cn } from "@/lib/utils"
 import { useEmailSettingsContext } from "../context/EmailSettingsContext"
 import type { BlockedDateRange } from "../context/EmailSettingsTypes"

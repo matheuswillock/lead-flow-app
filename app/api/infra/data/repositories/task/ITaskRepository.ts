@@ -1,5 +1,6 @@
 import type { Task, TaskAssignee, TaskAssigneeStatus } from "@prisma/client";
 import type { TeamScopeVisibility } from "@/lib/teams/teamScopeVisibility";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export type TaskWithRelations = Task & {
   lead: { id: string; name: string; leadCode: string; teamId: string | null };
@@ -46,7 +47,10 @@ export type AssigneeWithGoogleSync = TaskAssignee & {
 };
 
 export interface ITaskRepository {
-  createActivityAndTask(dto: CreateTaskDTO & { activityDto: CreateActivityDTO }): Promise<TaskWithRelations>;
+  createActivityAndTask(
+    dto: CreateTaskDTO & { activityDto: CreateActivityDTO },
+    audit: LeadAuditContext,
+  ): Promise<TaskWithRelations>;
   findByTeamScopeAndDateRange(filter: TaskTeamScopeDateFilter): Promise<TaskWithRelations[]>;
   findById(taskId: string): Promise<(Task & { lead: { teamId: string | null } }) | null>;
   updateTaskDetails(input: {
@@ -58,7 +62,7 @@ export interface ITaskRepository {
     startAt: Date | null;
     endAt: Date | null;
     assigneeProfileIds: string[];
-  }): Promise<TaskWithRelations>;
+  }, audit: LeadAuditContext): Promise<TaskWithRelations>;
   findByIdWithAssignees(taskId: string): Promise<(Task & { lead: { teamId: string | null }; assignees: TaskAssignee[] }) | null>;
   findAssignee(taskId: string, profileId: string): Promise<AssigneeWithGoogleSync | null>;
   updateAssigneeStatus(taskId: string, profileId: string, status: TaskAssigneeStatus): Promise<AssigneeWithGoogleSync>;

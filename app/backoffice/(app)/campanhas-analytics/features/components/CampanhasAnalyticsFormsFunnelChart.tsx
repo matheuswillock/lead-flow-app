@@ -2,8 +2,8 @@
 
 import { AlertCircle } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/reui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/reui/card"
 import {
   ChartConfig,
   ChartContainer,
@@ -11,8 +11,8 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-} from "@/components/ui/chart"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/reui/chart"
+import { Skeleton } from "@/components/reui/skeleton"
 import { useCampanhasAnalytics } from "../context/useCampanhasAnalyticsHook"
 import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference"
 

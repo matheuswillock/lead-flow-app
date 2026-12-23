@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { RefreshCw, Users2 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 import { getPaymentRecoveryHref } from "./accountAccessRecovery"
 

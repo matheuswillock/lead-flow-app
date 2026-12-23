@@ -14,14 +14,14 @@ import {
 } from "@/lib/dates"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { Button } from "@/components/reui/button"
+import { Calendar } from "@/components/reui/calendar"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/popover"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
@@ -29,8 +29,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Input } from "./input"
+} from "@/components/reui/select"
+import { Input } from "@/components/reui/input"
 import { Spinner } from "./spinner"
 
 /**
@@ -323,11 +323,10 @@ export function DateTimePicker({
                     ? isDateDisabled
                     : undefined
                 }
-                initialFocus
                 locale={ptBR}
                 captionLayout="dropdown"
-                fromYear={yearBounds.fromYear}
-                toYear={yearBounds.toYear}
+                startMonth={new Date(yearBounds.fromYear, 0)}
+                endMonth={new Date(yearBounds.toYear, 11)}
               />
             </PopoverContent>
           </Popover>

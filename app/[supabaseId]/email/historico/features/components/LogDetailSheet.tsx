@@ -6,10 +6,10 @@ import {
   SheetHeader,
   SheetTitle,
   SheetDescription,
-} from "@/components/ui/sheet"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Separator } from "@/components/ui/separator"
+} from "@/components/reui/sheet"
+import { Badge } from "@/components/reui/badge"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Separator } from "@/components/reui/separator"
 import { useHistoricoContext } from "../context/HistoricoContext"
 import { getEmailLogCategoryLabel } from "@/lib/email/email-log-category-labels"
 import type { EmailLogCategory } from "../context/HistoricoTypes"

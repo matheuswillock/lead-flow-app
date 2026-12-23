@@ -12,7 +12,7 @@ import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { LeadsDateFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsDateFilter"
 import { LeadsFiltersLayout } from "@/app/[supabaseId]/components/leads-filters/LeadsFiltersLayout"
 import { LeadsMultiFilter } from "@/app/[supabaseId]/components/leads-filters/LeadsMultiFilter"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/reui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,20 +22,20 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import { ManagedByCorretorStudioBadge } from "@/components/email/ManagedByCorretorStudioBadge"
 import { EmailCampaignTrackingBadge } from "@/components/public-forms/EmailCampaignTrackingBadge"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/reui/button"
+import { Checkbox } from "@/components/reui/checkbox"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/reui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import {
   Empty,
   EmptyContent,
@@ -43,16 +43,16 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/reui/empty"
+import { Input } from "@/components/reui/input"
+import { Label } from "@/components/reui/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/reui/select"
 import {
   Sheet,
   SheetContent,
@@ -60,9 +60,9 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/reui/sheet"
+import { Skeleton } from "@/components/reui/skeleton"
+import { Switch } from "@/components/reui/switch"
 import {
   Table,
   TableBody,
@@ -70,9 +70,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
+} from "@/components/reui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
+import { Textarea } from "@/components/reui/textarea"
 import { usePublicForms } from "../context/PublicFormsContext"
 import type {
   PublicFormListItem,
@@ -85,7 +85,7 @@ import { API_CLIENT_BASE } from "@/lib/route-map";
 import { metricEventMatchesQuestion } from "@/lib/public-forms/metric-event-aggregation";
 import { usePublicFormShareBaseUrl } from "@/lib/public-forms/share-base-url/usePublicFormShareBaseUrl"
 import { usePublicFormDomainStatus } from "@/lib/public-forms/share-base-url/usePublicFormDomainStatus"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import { canRequestPublicFormApproval } from "@/lib/public-forms/approval-actions"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 

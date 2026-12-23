@@ -10,7 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import { BookOpen, CircleUser, CreditCard, EllipsisVertical, LifeBuoy, LogOut } from "lucide-react"
 import { signout } from "@/app/actions/auth"
 import { useUser } from "@/app/context/UserContext"

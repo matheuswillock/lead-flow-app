@@ -731,7 +731,7 @@ export class PublicFormSubmissionUseCase {
             })
           : undefined,
         metricEvents,
-      })
+      }, { actorProfileId: null, source: "public_form" })
 
       // Enfileira o que a transação **persistiu**, não o que ela recebeu (review
       // #1058). Os dois lotes divergem quando o gate C anexa o lead no meio da
@@ -790,6 +790,7 @@ export class PublicFormSubmissionUseCase {
     const meetingType = canUseGoogleCalendar ? "online" : "call"
 
     const scheduleOutput = await leadScheduleService.createSchedule({
+      audit: { actorProfileId: null, source: "public_form" },
       leadId: lead.id,
       leadName: lead.name,
       leadEmail: lead.email,

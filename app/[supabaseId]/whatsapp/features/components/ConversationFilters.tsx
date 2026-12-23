@@ -13,7 +13,7 @@ import type {
   FilterQuery,
 } from "@/components/reui/filters/filters-types"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { cn } from "@/lib/utils"
 import {
   UNASSIGNED_FILTER_VALUE,

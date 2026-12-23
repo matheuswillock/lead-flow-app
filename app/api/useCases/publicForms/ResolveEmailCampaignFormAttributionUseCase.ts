@@ -264,7 +264,7 @@ class ResolveEmailCampaignFormAttributionUseCase {
         campaignId: input.campaignId,
         origin: input.origin,
       }),
-    })
+    }, { actorProfileId: null, source: "public_form" })
   }
 }
 

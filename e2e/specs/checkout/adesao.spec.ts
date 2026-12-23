@@ -12,6 +12,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { expect, test, type Page } from "@playwright/test"
 import { disconnectPrisma, getPrisma } from "../../support/db"
 import { runResponsiveChecks } from "../../support/responsive"
+import { hardDeleteBackofficeLeadsByIds } from "../../support/lead-hard-delete"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PrismaAny = any
@@ -177,7 +178,7 @@ test.describe("adesao — PIX Abacate no checkout público", () => {
   test.afterAll(async () => {
     const prisma: PrismaAny = getPrisma()
     if (adhesionId) await prisma.backofficeAdhesion.deleteMany({ where: { id: adhesionId } }).catch(() => null)
-    if (leadId) await prisma.backofficeLead.deleteMany({ where: { id: leadId } }).catch(() => null)
+    if (leadId) await hardDeleteBackofficeLeadsByIds(prisma, [leadId]).catch(() => null)
     await disconnectPrisma()
   })
 

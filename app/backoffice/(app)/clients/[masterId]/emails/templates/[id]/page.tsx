@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { StudioEmailHostProvider } from "@/lib/email/studio-email-host"
 import { TemplateEditorProvider } from "@/app/[supabaseId]/email/templates/[id]/features/context/TemplateEditorContext"
 import { EditorContainer } from "@/app/[supabaseId]/email/templates/[id]/features/container/EditorContainer"

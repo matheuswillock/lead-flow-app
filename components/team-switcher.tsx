@@ -3,7 +3,7 @@
 import * as React from "react"
 import { ChevronsUpDown } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import {
   Command,
   CommandEmpty,
@@ -11,14 +11,14 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+} from "@/components/reui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar"
+} from "@/components/reui/sidebar"
 import { cn } from "@/lib/utils"
 import { useSupportAccountSearch } from "@/lib/team/useSupportAccountSearch"
 

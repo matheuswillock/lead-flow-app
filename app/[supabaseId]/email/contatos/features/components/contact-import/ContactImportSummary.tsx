@@ -1,9 +1,9 @@
 "use client";
 
 import { AlertCircle, FileCheck } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
+import { Separator } from "@/components/reui/separator";
 import { ImportMappingHeader } from "@/components/import/ImportMappingHeader";
 import type { ContactImportPreview } from "@/lib/emailContactImport/buildContactImportPreview";
 import type { ContactImportBlock } from "@/lib/emailContactImport/evaluateContactImportBlocks";

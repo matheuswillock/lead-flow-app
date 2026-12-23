@@ -7,7 +7,7 @@ import flags from "react-phone-number-input/flags"
 import ptBR from "react-phone-number-input/locale/pt-BR.json"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -18,9 +18,9 @@ import {
   ComboboxSeparator,
   ComboboxTrigger,
   ComboboxValue,
-} from "@/components/ui/combobox"
-import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
+} from "@/components/reui/combobox"
+import { Input } from "@/components/reui/input"
+import { ScrollArea } from "@/components/reui/scroll-area"
 import { GlobeIcon } from "lucide-react"
 
 type PhoneInputSize = "sm" | "default" | "lg"

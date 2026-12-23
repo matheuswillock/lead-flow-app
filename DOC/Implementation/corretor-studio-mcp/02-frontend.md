@@ -30,3 +30,29 @@ O binário `impeccable` 0.1.15 não está instalado no cache deste ambiente; tod
 
 - Fluxo E2E contra cliente MCP externo real com emissão de `code` direto em Postgres (o disparo real de `GET`/`POST /api/oauth/mcp/consent` foi validado em E2E com interceptação da rota HTTP na camada de navegador e contra o caso de uso `McpOAuthUseCase` na base `develop`).
 - Login real via provedor remoto Supabase Auth (validado via cookie assinado E2E no stack em container).
+
+## Tela `integrations/mcp` (redesign, briefing `design/integrations-mcp-page.md`)
+
+Arquivo alterado: `app/[supabaseId]/integrations/features/components/McpIntegration.tsx`.
+
+Validação executada:
+
+- `bunx eslint` no arquivo: **exit 0**, sem warnings.
+- `bun run design:check`: **exit 0** (`globals.css` alinhado ao `DESIGN.md`).
+- `NODE_OPTIONS=--max-old-space-size=8192 bun run typecheck`: **exit 0**.
+- Hook de design do impeccable sobre o arquivo: sem achados determinísticos.
+
+Não executado nesta rodada:
+
+- As seis passagens `impeccable` (harden, clarify, adapt, typeset, colorize, polish) como comandos separados. O aplicado foi o briefing e o hook de design.
+- Verificação renderizada em 375 px e 1440 px, nos estados vazio, carregando e erro. `preview_start` falhou porque o stack local do Postgres (`leadflow-local-db`) já tem um container com o mesmo nome. A rota exige sessão autenticada.
+- `bun run test:compose:unit`, E2E e `governance:check*`.
+
+Decisões aplicadas (padrões recomendados no briefing, sem resposta explícita à seção 9): Claude como primeira aba; confirmação antes de revogar; ferramentas agrupadas por área com nomes técnicos recolhidos; bloco JSON e seção de desenvolvedor recolhidos. Os caminhos de menu de Claude e ChatGPT ainda precisam ser conferidos com as interfaces atuais.
+
+### Atualização: validação renderizada no stack em container
+
+- Stack `leadflow-test-mcp-screen-redesign-be103a` (`podman compose`, override de porta 3300 fora do repo) com `next build` do código atual.
+- Captura via Playwright no container `tests` (spec temporário, removido ao final): 1440×900 e 375×812. Sem rolagem horizontal em 375 px. Console com erros de `_vercel/insights`, `speed-insights` (ruído conhecido) e dois `401` não identificados, ainda não atribuídos ao componente.
+- Passagens impeccable aplicadas nesta rodada: `harden` (guarda para data inválida em "último uso", quebra de nome longo), `clarify` (rótulo "Outro cliente", "Ver página pública"), `adapt` (abas 2×2 com espaçamento no mobile, conteúdo com `mt-5`), `typeset` (`text-pretty` nos passos, `tabular-nums` na contagem), `polish` (espaçamento das abas). `colorize` sem mudança: cores já são tokens e o único primário segue no botão de ação.
+- Não verificado: estados de lista populada, erro e carregando (seed E2E sem conexões MCP), modo escuro, teste de foco por teclado.

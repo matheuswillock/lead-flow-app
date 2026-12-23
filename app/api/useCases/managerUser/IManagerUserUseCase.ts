@@ -10,6 +10,6 @@ export interface IManagerUserUseCase {
     updateManagerSupabaseId(managerId: string, supabaseId: string): Promise<Output>;
     updateOperatorSupabaseId(operatorId: string, supabaseId: string): Promise<Output>;
     deleteManager(managerId: string): Promise<Output>;
-    deleteOperator(operatorId: string): Promise<Output>;
-    deleteOperatorWithSubscriptionUpdate(operatorId: string): Promise<Output>;
+    deleteOperator(operatorId: string, actorProfileId: string): Promise<Output>;
+    deleteOperatorWithSubscriptionUpdate(operatorId: string, actorProfileId: string): Promise<Output>;
 }

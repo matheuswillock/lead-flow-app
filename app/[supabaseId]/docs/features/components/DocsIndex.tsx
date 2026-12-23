@@ -1,9 +1,9 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/reui/badge"
 import { cn } from "@/lib/utils"
 import type { DocsChapter } from "../context/DocsTypes"
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 
 interface DocsIndexProps {
   chapters: DocsChapter[]

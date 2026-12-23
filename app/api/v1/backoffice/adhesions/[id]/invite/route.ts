@@ -18,7 +18,7 @@ export async function POST(
     if (denied) return denied
 
     const { id } = await params
-    const output = await backofficeAdhesionUseCase.resendInvite(id)
+    const output = await backofficeAdhesionUseCase.resendInvite(id, { actorProfileId: access.access.profileId, source: "backoffice" })
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);

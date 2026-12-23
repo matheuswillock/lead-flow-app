@@ -82,7 +82,10 @@ export async function POST(
           targetTeamId,
         };
         after(async () => {
-          await leadUseCase.runDeferredTransferScheduleAfterTransfer(id, deferredResult);
+          await leadUseCase.runDeferredTransferScheduleAfterTransfer(id, deferredResult, {
+            actorProfileId: teamAccess.access.profileId,
+            source: "app",
+          });
           invalidateTeamCalendarCache({ teamId: teamAccess.access.teamId, leadId: id });
           invalidateTeamCalendarCache({ teamId: targetTeamId, leadId: id });
         });

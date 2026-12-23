@@ -1,7 +1,7 @@
 "use client"
 
 import { Bug } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import { useSentryExamplePageContext } from "../context/SentryExamplePageContext"
 
 export function SentryExamplePageContainer() {

@@ -6,7 +6,7 @@ import { CreditCard, Loader2, QrCode } from "lucide-react";
 import { CardTokenizationField } from "@/components/payments/CardTokenizationField";
 import type { CardTokenizerHandle } from "@/lib/payment-provider/card-tokenization";
 import { CheckoutInstallmentsSelect } from "@/components/checkout/CheckoutInstallmentsSelect";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/reui/button";
 
 /** Seção de uma fase: título e uma linha de apoio, sem número. */
 export function BillingGraceSection({

@@ -1,5 +1,5 @@
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/reui/separator";
+import { Skeleton } from "@/components/reui/skeleton";
 
 export default function NotificationsLoading() {
   return (

@@ -91,7 +91,7 @@ import type {
 import { cva } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /* -------------------------------------------------------------------------- */
 /*                                  Variants                                  */

@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { CircleAlert, FileText, Info, RefreshCcw, Save, Settings2, ShieldAlert, Webhook } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/reui/button";
+import { Input } from "@/components/reui/input";
+import { Label } from "@/components/reui/label";
+import { Alert, AlertDescription } from "@/components/reui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,19 +16,19 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+} from "@/components/reui/alert-dialog";
+import { Badge } from "@/components/reui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/reui/radio-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+} from "@/components/reui/accordion";
+import { ScrollArea } from "@/components/reui/scroll-area";
+import { Skeleton } from "@/components/reui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/reui/table";
 import { cn } from "@/lib/utils";
 import { useIntegrationsContext } from "../context/IntegrationsContext";
 import type { StudioWebhookLogItem } from "../services/IIntegrationsService";

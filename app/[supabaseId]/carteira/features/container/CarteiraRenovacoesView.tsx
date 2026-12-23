@@ -6,9 +6,9 @@ import { differenceInCalendarDays, format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/reui/badge';
+import { Card, CardContent } from '@/components/reui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/reui/tabs';
 import {
   Table,
   TableBody,
@@ -16,13 +16,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@/components/reui/table';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@/components/reui/tooltip';
 import { CarteiraRenovacaoModal } from '../components/CarteiraRenovacaoModal';
 import { useCarteiraContext } from '../context/CarteiraContext';
 import {

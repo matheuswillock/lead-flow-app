@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 
 /**
  * Voltar e Continuar da fase. No celular o Continuar fica na barra fixa do rodapé, então aqui

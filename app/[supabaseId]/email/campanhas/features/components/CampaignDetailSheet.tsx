@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { AlertCircle, BarChart3, CalendarX, Copy, Eye, GitBranch, Loader2, MoreHorizontal, Pencil, Radar, Send, ScrollText, ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/reui/button"
 import {
   Sheet,
   SheetContent,
@@ -12,9 +12,9 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Separator } from "@/components/ui/separator"
-import { Badge } from "@/components/ui/badge"
+} from "@/components/reui/sheet"
+import { Separator } from "@/components/reui/separator"
+import { Badge } from "@/components/reui/badge"
 import { formatEmailCreatorLabel } from "@/lib/email/format-email-creator"
 import {
   AlertDialog,
@@ -25,14 +25,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/reui/alert-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/reui/dropdown-menu"
 import {
   Table,
   TableBody,
@@ -40,7 +40,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/reui/table"
 import { CampaignStatusBadge } from "./CampaignStatusBadge"
 import {
   CampaignDispatchProgressLine,
@@ -62,7 +62,7 @@ import {
   isCampaignFailedRetry,
 } from "@/lib/email/campaign-dispatch-copy"
 import { cn } from "@/lib/utils"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/reui/tooltip"
 import { useStudioEmailRuntime } from "@/lib/email/use-studio-email-runtime"
 import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { buildCampaignRadarSegmentSlug } from "@/lib/radar/segment-audience"

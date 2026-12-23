@@ -49,10 +49,17 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await page.goto(`/${E2E_MASTER_SUPABASE_ID}/whatsapp`)
     await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible()
 
+    // O loading pode durar menos que o intervalo entre duas consultas do Playwright: a própria página
+    // registra se ele chegou a ser exibido.
+    await page.addInitScript(() => {
+      const recordLoading = () => {
+        const loading = document.querySelector('[role="status"][aria-label="Carregando o Corretor Studio"]')
+        if (loading?.checkVisibility()) Object.assign(window, { e2eSawLoading: true })
+      }
+      new MutationObserver(recordLoading).observe(document, { childList: true, subtree: true })
+    })
     await page.reload({ waitUntil: "commit" })
-    await expect(
-      page.getByRole("status", { name: "Carregando o Corretor Studio" }),
-    ).toBeVisible()
+    await expect.poll(() => page.evaluate(() => "e2eSawLoading" in window)).toBe(true)
     await expect(page.getByRole("heading", { name: "WhatsApp Studio" })).toBeVisible({
       timeout: 60_000,
     })

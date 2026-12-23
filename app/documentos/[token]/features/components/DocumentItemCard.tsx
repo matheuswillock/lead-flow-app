@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { Check, Loader2, Upload } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
+import { Button } from "@/components/reui/button";
 import { cn } from "@/lib/utils";
 import type { DocumentRequestItem } from "../context/DocumentRequestTypes";
 
