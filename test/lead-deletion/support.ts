@@ -1,3 +1,4 @@
+import { afterAll } from "bun:test";
 import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
@@ -24,6 +25,16 @@ type Db = typeof import("@/app/api/infra/data/prisma").prisma;
 export type Tx = Prisma.TransactionClient;
 
 let db: Db | null = null;
+
+/**
+ * Com `bun test --isolate` cada arquivo abre o próprio pool, e o processo é um só. Sem fechar, os pools
+ * se acumulam e passam do max_connections=50 do Postgres da CI.
+ */
+async function closePool(): Promise<void> {
+  await db?.$disconnect();
+}
+
+afterAll(closePool);
 
 function assertLeadDeletionGate(): void {
   const url = process.env.DATABASE_URL ?? "";
@@ -307,4 +318,6 @@ export async function cleanupLeadDeletionFixtures(): Promise<void> {
       await tx.$executeRawUnsafe("DELETE FROM corretor_studio_teams WHERE id = $1::uuid", id);
     }
   });
+  // Roda depois do afterAll deste módulo e reabre a conexão.
+  await closePool();
 }
