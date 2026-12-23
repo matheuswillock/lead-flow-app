@@ -16,6 +16,7 @@ import type {
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
   TeamLeadForWhatsApp,
+  TeamMasterWhatsAppNotificationTarget,
   TeamWhatsAppConnectionRecord,
   UpsertWebhookConversationInput,
   UpsertWebhookConversationResult,
@@ -208,6 +209,35 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  async findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null> {
+    const team = await prisma.team.findFirst({
+      where: { id: teamId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        master: {
+          select: {
+            id: true,
+            supabaseId: true,
+            email: true,
+            fullName: true,
+          },
+        },
+      },
+    })
+    if (!team?.master?.email) return null
+    return {
+      teamId: team.id,
+      teamName: team.name,
+      masterProfileId: team.master.id,
+      masterSupabaseId: team.master.supabaseId,
+      masterEmail: team.master.email,
+      masterName: team.master.fullName,
+    }
+  }
+
   async upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
@@ -310,6 +340,30 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       },
       select: connectionSelect,
     })
+  }
+
+  async claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: TeamWhatsAppConnectionRecord["status"]
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean> {
+    const claimed = await prisma.teamWhatsAppConnection.updateMany({
+      where: { sessionId, status: "connected" },
+      data: {
+        ...data,
+        ...(data.phoneNumber !== undefined
+          ? {
+              phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+              phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
+            }
+          : {}),
+      },
+    })
+    return claimed.count === 1
   }
 
   async updateConnectionBySessionId(

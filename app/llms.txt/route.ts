@@ -44,7 +44,7 @@ export async function GET() {
     "",
     "## Como conectar (Gemini / Antigravity, Claude, ChatGPT, Cursor)",
     "",
-    `Aponte seu cliente MCP remoto para ${mcpEndpoint}. O cliente descobrirá automaticamente os metadados OAuth 2.1 em ${protectedResource} e redirecionará para o consentimento por time.`,
+    `Aponte seu cliente MCP remoto para ${mcpEndpoint} (sem ponto final). O cliente descobrirá automaticamente os metadados OAuth 2.1 em ${protectedResource} e redirecionará para o consentimento por time.`,
     "",
   ].join("\n")
 
