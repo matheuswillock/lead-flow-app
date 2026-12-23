@@ -1,0 +1,204 @@
+import { describe, expect, it } from "bun:test"
+import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
+import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
+import { TranscribeAudioMessageUseCase } from "./TranscribeAudioMessageUseCase"
+
+const featureAccessAllow = {
+  hasTeamFeatureAccess: async () => true,
+} as unknown as IFeatureAccessService
+
+const baseAccess: TeamAccess = {
+  teamId: "team-1",
+  profileId: "user-1",
+  supabaseId: "supa-1",
+  email: "user@example.com",
+  isMaster: true,
+  teamMember: null,
+} as unknown as TeamAccess
+
+function createBaseRepository(overrides: Partial<IWhatsAppStudioRepository> = {}): IWhatsAppStudioRepository {
+  return {
+    findConversationById: async () =>
+      ({
+        id: "conv-1",
+        teamId: "team-1",
+        sdrProfileId: null,
+        closerProfileId: null,
+        responsibleProfileId: null,
+      }) as never,
+    getBackofficeDapiConfig: async () => ({
+      apiKey: null,
+      baseUrl: "https://api.d-api.cloud",
+      webhookSecret: null,
+      webhookSecretPrevious: null,
+      audioRecordingEnabled: false,
+      audioRecordingTeamIds: [],
+      audioTranscriptionEnabled: false,
+      audioTranscriptionTeamIds: ["team-1"],
+      audioTranscriptionUserIds: ["user-1"],
+      updatedAt: null,
+    }),
+    findMessageForTranscription: async () => ({
+      id: "msg-1",
+      conversationId: "conv-1",
+      teamId: "team-1",
+      type: "audio",
+      mediaUrl: "https://cdn.example.com/audio.ogg",
+      mediaMimeType: "audio/ogg",
+      mediaFileName: "audio.ogg",
+      deletedAt: null,
+      transcription: null,
+      transcriptionStatus: null,
+      transcriptionError: null,
+      transcribedAt: null,
+    }),
+    claimMessageTranscriptionPending: async () => true,
+    markMessageTranscriptionProcessing: async () => true,
+    saveMessageTranscriptionResult: async () => undefined,
+    ...overrides,
+  } as unknown as IWhatsAppStudioRepository
+}
+
+describe("TranscribeAudioMessageUseCase", () => {
+  it("blocks users not in audioTranscriptionUserIds with 403", async () => {
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository(),
+      featureAccessAllow,
+      { transcribe: async () => ({ ok: true, text: "hi", latencyMs: 1 }) },
+      async () => ({ messageId: "q-1" }),
+      async () => null,
+      async () => undefined,
+    )
+
+    const result = await useCase.enqueueOnDemand({
+      access: { ...baseAccess, profileId: "other-user" } as TeamAccess,
+      conversationId: "conv-1",
+      messageId: "msg-1",
+    })
+
+    expect(result.status).toBe(403)
+    expect(result.output.isValid).toBe(false)
+  })
+
+  it("returns cached transcription with 200 without enqueuing", async () => {
+    let published = false
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository({
+        findMessageForTranscription: async () => ({
+          id: "msg-1",
+          conversationId: "conv-1",
+          teamId: "team-1",
+          type: "audio",
+          mediaUrl: "https://cdn.example.com/audio.ogg",
+          mediaMimeType: "audio/ogg",
+          mediaFileName: "audio.ogg",
+          deletedAt: null,
+          transcription: "Texto já salvo",
+          transcriptionStatus: "completed",
+          transcriptionError: null,
+          transcribedAt: new Date("2026-12-23T10:00:00Z"),
+        }),
+      }),
+      featureAccessAllow,
+      { transcribe: async () => ({ ok: true, text: "hi", latencyMs: 1 }) },
+      async () => {
+        published = true
+        return { messageId: "q-1" }
+      },
+      async () => null,
+      async () => undefined,
+    )
+
+    const result = await useCase.enqueueOnDemand({
+      access: baseAccess,
+      conversationId: "conv-1",
+      messageId: "msg-1",
+    })
+
+    expect(result.status).toBe(200)
+    expect(published).toBe(false)
+    expect(result.output.result).toMatchObject({
+      transcription: "Texto já salvo",
+      transcriptionStatus: "completed",
+      cached: true,
+    })
+  })
+
+  it("enqueues pending transcription on-demand and returns 202", async () => {
+    const published: { messageId: string | null } = { messageId: null }
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository(),
+      featureAccessAllow,
+      { transcribe: async () => ({ ok: true, text: "hi", latencyMs: 1 }) },
+      async (payload) => {
+        published.messageId = payload.messageId
+        return { messageId: "q-1" }
+      },
+      async () => null,
+      async () => undefined,
+    )
+
+    const result = await useCase.enqueueOnDemand({
+      access: baseAccess,
+      conversationId: "conv-1",
+      messageId: "msg-1",
+    })
+
+    expect(result.status).toBe(202)
+    expect(published.messageId).toBe("msg-1")
+    expect(result.output.result).toMatchObject({
+      transcriptionStatus: "pending",
+      cached: false,
+    })
+  })
+
+  it("processes queued audio and persists completed transcription", async () => {
+    const saved: { status?: string; transcription?: string | null } = {}
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository({
+        findMessageForTranscription: async () => ({
+          id: "msg-1",
+          conversationId: "conv-1",
+          teamId: "team-1",
+          type: "audio",
+          mediaUrl: "https://cdn.example.com/audio.ogg",
+          mediaMimeType: "audio/ogg",
+          mediaFileName: "audio.ogg",
+          deletedAt: null,
+          transcription: null,
+          transcriptionStatus: "pending",
+          transcriptionError: null,
+          transcribedAt: null,
+        }),
+        saveMessageTranscriptionResult: async (_teamId, _messageId, data) => {
+          saved.status = data.status
+          saved.transcription = data.transcription
+        },
+      }),
+      featureAccessAllow,
+      {
+        transcribe: async () => ({
+          ok: true,
+          text: "Bom dia, tudo certo?",
+          latencyMs: 320,
+        }),
+      },
+      async () => ({ messageId: "q-1" }),
+      async () => null,
+      async () => undefined,
+      async () => new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }),
+    )
+
+    const output = await useCase.processQueued({
+      teamId: "team-1",
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      requestedByProfileId: "user-1",
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(saved.status).toBe("completed")
+    expect(saved.transcription).toBe("Bom dia, tudo certo?")
+  })
+})

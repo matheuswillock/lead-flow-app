@@ -46,6 +46,9 @@ interface WhatsAppMessageItemProps {
   contactAvatarUrl: string | null
   contactPhone: string
   canEdit: boolean
+  canTranscribeAudio?: boolean
+  canViewTranscription?: boolean
+  onTranscribeMessage?: (messageId: string) => Promise<boolean>
   showContactAvatar: boolean
   handlers: WhatsAppMessageActionHandlers
 }
@@ -184,7 +187,15 @@ function UnavailableMedia({ type }: { type: WhatsAppMessage["type"] }) {
   )
 }
 
-function renderAttachment(message: WhatsAppMessage, contactName: string) {
+function renderAttachment(
+  message: WhatsAppMessage,
+  contactName: string,
+  transcriptionOptions?: {
+    canTranscribeAudio: boolean
+    canViewTranscription: boolean
+    onTranscribeMessage?: (messageId: string) => Promise<boolean>
+  },
+) {
   if (message.type === "text") return null
   if (!isSafeMediaUrl(message.mediaUrl)) return <UnavailableMedia type={message.type} />
 
@@ -197,6 +208,16 @@ function renderAttachment(message: WhatsAppMessage, contactName: string) {
         seed={message.id}
         tone={isOutbound ? "outbound" : "inbound"}
         label={isOutbound ? "áudio enviado" : `áudio de ${contactName}`}
+        transcription={message.transcription ?? null}
+        transcriptionStatus={message.transcriptionStatus ?? null}
+        transcriptionError={message.transcriptionError ?? null}
+        canTranscribe={Boolean(transcriptionOptions?.canTranscribeAudio)}
+        canViewTranscription={Boolean(transcriptionOptions?.canViewTranscription)}
+        onTranscribe={
+          transcriptionOptions?.onTranscribeMessage
+            ? () => void transcriptionOptions.onTranscribeMessage?.(message.id)
+            : undefined
+        }
       />
     )
   }
@@ -235,13 +256,22 @@ export function WhatsAppMessageItem({
   contactAvatarUrl,
   contactPhone,
   canEdit,
+  canTranscribeAudio = false,
+  canViewTranscription = false,
+  onTranscribeMessage,
   showContactAvatar,
   handlers,
 }: WhatsAppMessageItemProps) {
   const isOutbound = message.direction === "outbound"
   const isDeleted = Boolean(message.deletedAt)
   const senderLabel = isOutbound ? (message.sentBy?.fullName ?? null) : contactName
-  const attachment = isDeleted ? null : renderAttachment(message, contactName)
+  const attachment = isDeleted
+    ? null
+    : renderAttachment(message, contactName, {
+        canTranscribeAudio,
+        canViewTranscription,
+        onTranscribeMessage,
+      })
   const hasBubble = isDeleted || hasVisibleMessageBubble(message)
 
   const bubble = hasBubble ? (

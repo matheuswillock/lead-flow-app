@@ -4,6 +4,7 @@ import type {
   WhatsAppStudioMessageDirection,
   WhatsAppStudioMessageStatus,
   WhatsAppStudioMessageType,
+  WhatsAppStudioTranscriptionStatus,
 } from "@prisma/client"
 import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
@@ -81,6 +82,9 @@ export interface BackofficeDapiConfigRecord {
   webhookSecretPrevious: string | null
   audioRecordingEnabled: boolean
   audioRecordingTeamIds: string[]
+  audioTranscriptionEnabled: boolean
+  audioTranscriptionTeamIds: string[]
+  audioTranscriptionUserIds: string[]
   updatedAt: Date | null
 }
 
@@ -180,6 +184,10 @@ export interface ConversationMessageRecord {
   mediaUrl: string | null
   mediaMimeType: string | null
   mediaFileName: string | null
+  transcription: string | null
+  transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
+  transcriptionError: string | null
+  transcribedAt: Date | null
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: Date
@@ -216,9 +224,28 @@ export interface TeamMasterWhatsAppNotificationTarget {
   masterName: string | null
 }
 
+export interface WhatsAppStudioMessageTranscriptionRecord {
+  id: string
+  conversationId: string
+  teamId: string
+  type: WhatsAppStudioMessageType
+  mediaUrl: string | null
+  mediaMimeType: string | null
+  mediaFileName: string | null
+  deletedAt: Date | null
+  transcription: string | null
+  transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
+  transcriptionError: string | null
+  transcribedAt: Date | null
+}
+
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
+  findProfilesByIds(ids: string[]): Promise<Array<{ id: string; fullName: string | null; email: string }>>
+  searchProfilesByQuery(
+    query: string,
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>>
   findTeamMasterForWhatsAppNotification(
     teamId: string,
   ): Promise<TeamMasterWhatsAppNotificationTarget | null>
@@ -228,6 +255,9 @@ export interface IWhatsAppStudioRepository {
     webhookSecretPrevious?: string | null
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>
@@ -300,6 +330,22 @@ export interface IWhatsAppStudioRepository {
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
   updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
+  findMessageForTranscription(
+    teamId: string,
+    messageId: string,
+  ): Promise<WhatsAppStudioMessageTranscriptionRecord | null>
+  claimMessageTranscriptionPending(teamId: string, messageId: string): Promise<boolean>
+  markMessageTranscriptionProcessing(teamId: string, messageId: string): Promise<boolean>
+  saveMessageTranscriptionResult(
+    teamId: string,
+    messageId: string,
+    data: {
+      status: "completed" | "failed"
+      transcription?: string | null
+      error?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<void>
   listConversations(input: {
     teamId: string
     restrictToProfileId: string | null

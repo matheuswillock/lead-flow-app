@@ -19,6 +19,13 @@ export function useBackofficeWhatsAppStudioHook() {
   const [audioRecordingTeams, setAudioRecordingTeams] = useState<
     BackofficeDapiConfig["audioRecordingTeams"]
   >([])
+  const [audioTranscriptionEnabled, setAudioTranscriptionEnabled] = useState(false)
+  const [audioTranscriptionTeams, setAudioTranscriptionTeams] = useState<
+    BackofficeDapiConfig["audioTranscriptionTeams"]
+  >([])
+  const [audioTranscriptionUsers, setAudioTranscriptionUsers] = useState<
+    BackofficeDapiConfig["audioTranscriptionUsers"]
+  >([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isEndingRotation, setIsEndingRotation] = useState(false)
@@ -32,6 +39,9 @@ export function useBackofficeWhatsAppStudioHook() {
       setBaseUrlInput(data.baseUrl)
       setAudioRecordingEnabled(data.audioRecordingEnabled ?? false)
       setAudioRecordingTeams(data.audioRecordingTeams ?? [])
+      setAudioTranscriptionEnabled(data.audioTranscriptionEnabled ?? false)
+      setAudioTranscriptionTeams(data.audioTranscriptionTeams ?? [])
+      setAudioTranscriptionUsers(data.audioTranscriptionUsers ?? [])
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao carregar configuração D-API")
     } finally {
@@ -88,6 +98,9 @@ export function useBackofficeWhatsAppStudioHook() {
           ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
           audioRecordingEnabled,
           audioRecordingTeamIds: audioRecordingTeams.map((team) => team.id),
+          audioTranscriptionEnabled,
+          audioTranscriptionTeamIds: audioTranscriptionTeams.map((team) => team.id),
+          audioTranscriptionUserIds: audioTranscriptionUsers.map((user) => user.id),
         },
         "Credenciais da D-API salvas com sucesso",
       )
@@ -96,6 +109,9 @@ export function useBackofficeWhatsAppStudioHook() {
       apiKeyInput,
       audioRecordingEnabled,
       audioRecordingTeams,
+      audioTranscriptionEnabled,
+      audioTranscriptionTeams,
+      audioTranscriptionUsers,
       baseUrlInput,
       save,
       webhookSecretInput,
@@ -124,6 +140,11 @@ export function useBackofficeWhatsAppStudioHook() {
     [],
   )
 
+  const searchUsers = useCallback(
+    (query: string) => backofficeWhatsAppStudioService.searchUsers(query),
+    [],
+  )
+
   return {
     config,
     apiKeyInput,
@@ -136,7 +157,14 @@ export function useBackofficeWhatsAppStudioHook() {
     setAudioRecordingEnabled,
     audioRecordingTeams,
     setAudioRecordingTeams,
+    audioTranscriptionEnabled,
+    setAudioTranscriptionEnabled,
+    audioTranscriptionTeams,
+    setAudioTranscriptionTeams,
+    audioTranscriptionUsers,
+    setAudioTranscriptionUsers,
     searchTeams,
+    searchUsers,
     isLoading,
     isSaving,
     isEndingRotation,

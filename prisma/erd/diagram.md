@@ -1766,6 +1766,15 @@ read read
 failed failed
         }
     
+
+
+        WhatsAppStudioTranscriptionStatus {
+            pending pending
+processing processing
+completed completed
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -5416,6 +5425,10 @@ failed failed
     String mediaUrl "❓"
     String mediaMimeType "❓"
     String mediaFileName "❓"
+    String transcription "❓"
+    WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
+    String transcriptionError "❓"
+    DateTime transcribedAt "❓"
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"
@@ -5436,6 +5449,9 @@ failed failed
     String webhookSecretPrevious "❓"
     Boolean audioRecordingEnabled 
     String audioRecordingTeamIds 
+    Boolean audioTranscriptionEnabled 
+    String audioTranscriptionTeamIds 
+    String audioTranscriptionUserIds 
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -6065,6 +6081,7 @@ failed failed
     "whatsapp_studio_conversation_leads" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
+    "whatsapp_studio_messages" |o--|o "WhatsAppStudioTranscriptionStatus" : "enum:transcriptionStatus"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
     "whatsapp_studio_messages" }o--|| whatsapp_studio_conversations : "conversation"
     "whatsapp_studio_messages" }o--|| corretor_studio_teams : "team"

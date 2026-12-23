@@ -19,6 +19,9 @@ function record(overrides: Partial<BackofficeDapiConfigRecord> = {}): Backoffice
     webhookSecretPrevious: null,
     audioRecordingEnabled: false,
     audioRecordingTeamIds: [],
+    audioTranscriptionEnabled: false,
+    audioTranscriptionTeamIds: [],
+    audioTranscriptionUserIds: [],
     updatedAt: new Date("2026-12-09T12:00:00Z"),
     ...overrides,
   }
@@ -34,6 +37,8 @@ function buildUseCase(options: {
   return new BackofficeWhatsAppStudioConfigUseCase(
     {
       getBackofficeDapiConfig: async () => stored,
+      findProfilesByIds: async () => [],
+      searchProfilesByQuery: async () => [],
       upsertBackofficeDapiConfig: async (input) => {
         options.onUpsert?.(input)
         return record({
@@ -241,6 +246,8 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
             throw new Error("db down")
           },
           findTeamsByIds: async () => [],
+          findProfilesByIds: async () => [],
+          searchProfilesByQuery: async () => [],
           upsertBackofficeDapiConfig: async () => record(),
         },
         () => NO_ENV,

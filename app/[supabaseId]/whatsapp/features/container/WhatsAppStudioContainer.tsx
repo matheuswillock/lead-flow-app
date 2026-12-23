@@ -62,6 +62,7 @@ export function WhatsAppStudioContainer() {
     searchLeads,
     handleEditMessage,
     handleDeleteMessage,
+    handleTranscribeMessage,
     listTeamLeadTags,
     handleAddLeadTag,
     handleRemoveLeadTag,
@@ -191,9 +192,12 @@ export function WhatsAppStudioContainer() {
             onUploadMedia={handleUploadMedia}
             onLoadContactProfile={handleLoadContactProfile}
             canRecordAudio={Boolean(connectionState?.features?.audioRecording)}
+            canTranscribeAudio={Boolean(connectionState?.features?.audioTranscription)}
+            canViewTranscription={Boolean(connectionState?.features?.audioTranscriptionView)}
             onAssignConversation={handleAssignConversation}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}
+            onTranscribeMessage={handleTranscribeMessage}
             onLoadTeamTags={listTeamLeadTags}
             onAddLeadTag={handleAddLeadTag}
             onRemoveLeadTag={handleRemoveLeadTag}

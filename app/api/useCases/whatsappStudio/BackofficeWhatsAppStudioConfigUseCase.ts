@@ -21,6 +21,9 @@ export interface BackofficeDapiConfigDto {
   hasPreviousWebhookSecret: boolean
   audioRecordingEnabled: boolean
   audioRecordingTeams: Array<{ id: string; name: string }>
+  audioTranscriptionEnabled: boolean
+  audioTranscriptionTeams: Array<{ id: string; name: string }>
+  audioTranscriptionUsers: Array<{ id: string; fullName: string | null; email: string }>
   updatedAt: string | null
 }
 
@@ -55,7 +58,11 @@ export class BackofficeWhatsAppStudioConfigUseCase {
   constructor(
     private readonly repository: Pick<
       IWhatsAppStudioRepository,
-       "getBackofficeDapiConfig" | "findTeamsByIds" | "upsertBackofficeDapiConfig"
+      | "getBackofficeDapiConfig"
+      | "findTeamsByIds"
+      | "findProfilesByIds"
+      | "searchProfilesByQuery"
+      | "upsertBackofficeDapiConfig"
     > = whatsAppStudioRepository,
     private readonly readEnv: () => DapiEnv = readProcessEnv,
   ) {}
@@ -63,6 +70,13 @@ export class BackofficeWhatsAppStudioConfigUseCase {
   async getConfig(): Promise<Output> {
     const record = await this.repository.getBackofficeDapiConfig()
     return new Output(true, [], [], await this.toDto(record))
+  }
+
+  async searchUsers(query: string): Promise<Output> {
+    const trimmed = query.trim()
+    const users =
+      trimmed.length >= 2 ? await this.repository.searchProfilesByQuery(trimmed) : []
+    return new Output(true, [], [], { users })
   }
 
   /**
@@ -85,6 +99,9 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     clearPreviousWebhookSecret?: boolean
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
     actorProfileId: string
   }): Promise<Output> {
     const baseUrl = (input.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "")
@@ -124,6 +141,26 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       }
     }
 
+    const audioTranscriptionTeamIds = input.audioTranscriptionTeamIds
+      ? [...new Set(input.audioTranscriptionTeamIds)]
+      : undefined
+    if (audioTranscriptionTeamIds) {
+      const teams = await this.repository.findTeamsByIds(audioTranscriptionTeamIds)
+      if (teams.length !== audioTranscriptionTeamIds.length) {
+        return new Output(false, [], ["Um ou mais times informados não existem"], null)
+      }
+    }
+
+    const audioTranscriptionUserIds = input.audioTranscriptionUserIds
+      ? [...new Set(input.audioTranscriptionUserIds)]
+      : undefined
+    if (audioTranscriptionUserIds) {
+      const profiles = await this.repository.findProfilesByIds(audioTranscriptionUserIds)
+      if (profiles.length !== audioTranscriptionUserIds.length) {
+        return new Output(false, [], ["Um ou mais usuários informados não existem"], null)
+      }
+    }
+
     const secretChange = await this.resolveWebhookSecretChange(input)
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
@@ -133,6 +170,11 @@ export class BackofficeWhatsAppStudioConfigUseCase {
         ? { audioRecordingEnabled: input.audioRecordingEnabled }
         : {}),
       ...(audioRecordingTeamIds !== undefined ? { audioRecordingTeamIds } : {}),
+      ...(input.audioTranscriptionEnabled !== undefined
+        ? { audioTranscriptionEnabled: input.audioTranscriptionEnabled }
+        : {}),
+      ...(audioTranscriptionTeamIds !== undefined ? { audioTranscriptionTeamIds } : {}),
+      ...(audioTranscriptionUserIds !== undefined ? { audioTranscriptionUserIds } : {}),
       baseUrl,
       updatedByProfileId: input.actorProfileId,
     })
@@ -166,6 +208,8 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     const dbSecret = record?.webhookSecret?.trim() || null
     const effectiveSecret = dbSecret ?? env.webhookSecret
     const audioRecordingTeamIds = record?.audioRecordingTeamIds ?? []
+    const audioTranscriptionTeamIds = record?.audioTranscriptionTeamIds ?? []
+    const audioTranscriptionUserIds = record?.audioTranscriptionUserIds ?? []
 
     return {
       hasApiKey: Boolean(effectiveKey),
@@ -180,6 +224,9 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       ),
       audioRecordingEnabled: record?.audioRecordingEnabled ?? false,
       audioRecordingTeams: await this.repository.findTeamsByIds(audioRecordingTeamIds),
+      audioTranscriptionEnabled: record?.audioTranscriptionEnabled ?? false,
+      audioTranscriptionTeams: await this.repository.findTeamsByIds(audioTranscriptionTeamIds),
+      audioTranscriptionUsers: await this.repository.findProfilesByIds(audioTranscriptionUserIds),
       updatedAt: record?.updatedAt ? record.updatedAt.toISOString() : null,
     }
   }

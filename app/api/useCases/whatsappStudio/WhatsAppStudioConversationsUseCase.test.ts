@@ -140,7 +140,13 @@ function makeRepositoryMock(
   return {
     getBackofficeDapiConfig: mock(async () => null),
     findTeamsByIds: mock(async () => []),
+    findProfilesByIds: mock(async () => []),
+    searchProfilesByQuery: mock(async () => []),
     findTeamMasterForWhatsAppNotification: mock(async () => null),
+    findMessageForTranscription: mock(async () => null),
+    claimMessageTranscriptionPending: mock(async () => false),
+    markMessageTranscriptionProcessing: mock(async () => false),
+    saveMessageTranscriptionResult: mock(async () => undefined),
     upsertBackofficeDapiConfig: mock(async () => ({
       apiKey: null,
       baseUrl: "https://api.d-api.cloud",
@@ -148,6 +154,9 @@ function makeRepositoryMock(
       webhookSecretPrevious: null,
       audioRecordingEnabled: false,
       audioRecordingTeamIds: [],
+      audioTranscriptionEnabled: false,
+      audioTranscriptionTeamIds: [],
+      audioTranscriptionUserIds: [],
       updatedAt: null,
     })),
     findActiveWhatsAppAddonProduct: mock(async () => null),
@@ -425,6 +434,9 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
         webhookSecretPrevious: null,
         audioRecordingEnabled: false,
         audioRecordingTeamIds: [],
+        audioTranscriptionEnabled: false,
+        audioTranscriptionTeamIds: [],
+        audioTranscriptionUserIds: [],
         updatedAt: null,
       })),
     })
@@ -458,6 +470,9 @@ describe("Phase 3 — WhatsApp Studio Conversations & Messages UseCases", () => 
         webhookSecretPrevious: null,
         audioRecordingEnabled: false,
         audioRecordingTeamIds: ["team-1"],
+        audioTranscriptionEnabled: false,
+        audioTranscriptionTeamIds: [],
+        audioTranscriptionUserIds: [],
         updatedAt: null,
       })),
     })

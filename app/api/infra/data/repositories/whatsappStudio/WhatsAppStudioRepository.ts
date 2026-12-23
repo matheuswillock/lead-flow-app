@@ -123,6 +123,10 @@ const messageSelect = {
   mediaUrl: true,
   mediaMimeType: true,
   mediaFileName: true,
+  transcription: true,
+  transcriptionStatus: true,
+  transcriptionError: true,
+  transcribedAt: true,
   status: true,
   sentByProfileId: true,
   timestamp: true,
@@ -189,6 +193,9 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   webhookSecretPrevious: true,
   audioRecordingEnabled: true,
   audioRecordingTeamIds: true,
+  audioTranscriptionEnabled: true,
+  audioTranscriptionTeamIds: true,
+  audioTranscriptionUserIds: true,
   updatedAt: true,
 } as const
 
@@ -206,6 +213,34 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     return prisma.team.findMany({
       where: { id: { in: ids }, deletedAt: null },
       select: { id: true, name: true },
+    })
+  }
+
+  async findProfilesByIds(
+    ids: string[],
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>> {
+    if (ids.length === 0) return []
+    return prisma.profile.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, fullName: true, email: true },
+    })
+  }
+
+  async searchProfilesByQuery(
+    query: string,
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>> {
+    const trimmed = query.trim()
+    if (trimmed.length < 2) return []
+    return prisma.profile.findMany({
+      where: {
+        OR: [
+          { fullName: { contains: trimmed, mode: "insensitive" } },
+          { email: { contains: trimmed, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true, fullName: true, email: true },
+      orderBy: [{ fullName: "asc" }, { email: "asc" }],
+      take: 15,
     })
   }
 
@@ -244,6 +279,9 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     webhookSecretPrevious?: string | null
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord> {
@@ -258,6 +296,15 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         : {}),
       ...(input.audioRecordingTeamIds !== undefined
         ? { audioRecordingTeamIds: input.audioRecordingTeamIds }
+        : {}),
+      ...(input.audioTranscriptionEnabled !== undefined
+        ? { audioTranscriptionEnabled: input.audioTranscriptionEnabled }
+        : {}),
+      ...(input.audioTranscriptionTeamIds !== undefined
+        ? { audioTranscriptionTeamIds: input.audioTranscriptionTeamIds }
+        : {}),
+      ...(input.audioTranscriptionUserIds !== undefined
+        ? { audioTranscriptionUserIds: input.audioTranscriptionUserIds }
         : {}),
     }
     return prisma.backofficeWhatsAppStudioConfig.upsert({
@@ -669,6 +716,79 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     await prisma.whatsAppStudioMessage.updateMany({
       where: { id: messageId, teamId },
       data: { mediaUrl },
+    })
+  }
+
+  async findMessageForTranscription(teamId: string, messageId: string) {
+    return prisma.whatsAppStudioMessage.findFirst({
+      where: { id: messageId, teamId },
+      select: {
+        id: true,
+        conversationId: true,
+        teamId: true,
+        type: true,
+        mediaUrl: true,
+        mediaMimeType: true,
+        mediaFileName: true,
+        deletedAt: true,
+        transcription: true,
+        transcriptionStatus: true,
+        transcriptionError: true,
+        transcribedAt: true,
+      },
+    })
+  }
+
+  async claimMessageTranscriptionPending(teamId: string, messageId: string): Promise<boolean> {
+    const updated = await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        id: messageId,
+        teamId,
+        deletedAt: null,
+        OR: [{ transcriptionStatus: null }, { transcriptionStatus: "failed" }],
+      },
+      data: {
+        transcriptionStatus: "pending",
+        transcriptionError: null,
+      },
+    })
+    return updated.count > 0
+  }
+
+  async markMessageTranscriptionProcessing(teamId: string, messageId: string): Promise<boolean> {
+    const updated = await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        id: messageId,
+        teamId,
+        deletedAt: null,
+        transcriptionStatus: "pending",
+      },
+      data: {
+        transcriptionStatus: "processing",
+        transcriptionError: null,
+      },
+    })
+    return updated.count > 0
+  }
+
+  async saveMessageTranscriptionResult(
+    teamId: string,
+    messageId: string,
+    data: {
+      status: "completed" | "failed"
+      transcription?: string | null
+      error?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId },
+      data: {
+        transcriptionStatus: data.status,
+        ...(data.transcription !== undefined ? { transcription: data.transcription } : {}),
+        ...(data.error !== undefined ? { transcriptionError: data.error } : {}),
+        ...(data.transcribedAt !== undefined ? { transcribedAt: data.transcribedAt } : {}),
+      },
     })
   }
 

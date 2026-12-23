@@ -13,6 +13,9 @@ const updateSchema = z.object({
   clearPreviousWebhookSecret: z.boolean().optional(),
   audioRecordingEnabled: z.boolean().optional(),
   audioRecordingTeamIds: z.array(z.string().uuid()).optional(),
+  audioTranscriptionEnabled: z.boolean().optional(),
+  audioTranscriptionTeamIds: z.array(z.string().uuid()).optional(),
+  audioTranscriptionUserIds: z.array(z.string().uuid()).optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -55,6 +58,9 @@ export async function PUT(request: NextRequest) {
       clearPreviousWebhookSecret: parsed.data.clearPreviousWebhookSecret,
       audioRecordingEnabled: parsed.data.audioRecordingEnabled,
       audioRecordingTeamIds: parsed.data.audioRecordingTeamIds,
+      audioTranscriptionEnabled: parsed.data.audioTranscriptionEnabled,
+      audioTranscriptionTeamIds: parsed.data.audioTranscriptionTeamIds,
+      audioTranscriptionUserIds: parsed.data.audioTranscriptionUserIds,
       actorProfileId: auth.access.profileId,
     })
 
