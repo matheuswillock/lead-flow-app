@@ -69,6 +69,9 @@ function randomPhone(): string {
 /** Submissões de formulário prendem o formulário por FK: saem antes da limpeza do time. */
 const publicFormIds: string[] = [];
 
+/** A CI roda o E2E neste mesmo banco: proposta esquecida aqui aparece na tela de Propostas. */
+const proposalProductIds: string[] = [];
+
 afterAll(async () => {
   if (publicFormIds.length > 0) {
     await prisma.$executeRawUnsafe(
@@ -80,6 +83,8 @@ afterAll(async () => {
       publicFormIds,
     );
   }
+  await prisma.backofficeProposal.deleteMany({ where: { productId: { in: proposalProductIds } } });
+  await prisma.backofficeProduct.deleteMany({ where: { id: { in: proposalProductIds } } });
   await cleanupLeadDeletionFixtures();
 });
 
@@ -367,6 +372,7 @@ describe("proposta pública: lead de backoffice na lixeira não aparece na propo
       data: { name: `Plano ${randomUUID().slice(0, 6)}`, type: "PLAN" },
       select: { id: true },
     });
+    proposalProductIds.push(product.id);
     const publicCode = `PC${randomUUID().replace(/-/g, "").slice(0, 14)}`;
     await prisma.backofficeProposal.create({
       data: {
