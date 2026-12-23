@@ -270,9 +270,8 @@ test.describe("app/backoffice/(app)/campanhas-analytics", () => {
     await expect(chart).toBeVisible({ timeout: 30_000 });
     await expect(chart.locator("svg")).toBeVisible({ timeout: 30_000 });
 
-    const box = await chart.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    // `hover` espera o gráfico parar de se mover: os cartões acima carregam depois e empurram a página.
+    await chart.hover();
     await expect(chart.locator(".recharts-tooltip-wrapper").first()).toContainText("Enviados", { timeout: 10_000 });
   });
 
