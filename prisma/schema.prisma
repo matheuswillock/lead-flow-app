@@ -8104,6 +8104,10 @@ model BackofficeWhatsAppStudioConfig {
   audioTranscriptionEnabled Boolean  @default(false)
   audioTranscriptionTeamIds String[] @default([]) @db.Uuid
   audioTranscriptionUserIds String[] @default([]) @db.Uuid
+  whisperBaseUrl            String?  @db.Text
+  whisperApiKey             String?  @db.Text
+  whisperModel              String?  @db.Text
+  whisperTimeoutMs          Int?
   updatedByProfileId        String?  @db.Uuid
   createdAt                 DateTime @default(now()) @db.Timestamptz(6)
   updatedAt                 DateTime @updatedAt @db.Timestamptz(6)

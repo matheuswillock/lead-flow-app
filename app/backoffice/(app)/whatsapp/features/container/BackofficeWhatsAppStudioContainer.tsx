@@ -37,6 +37,14 @@ export function BackofficeWhatsAppStudioContainer() {
     setAudioTranscriptionTeams,
     audioTranscriptionUsers,
     setAudioTranscriptionUsers,
+    whisperBaseUrlInput,
+    setWhisperBaseUrlInput,
+    whisperApiKeyInput,
+    setWhisperApiKeyInput,
+    whisperModelInput,
+    setWhisperModelInput,
+    whisperTimeoutMsInput,
+    setWhisperTimeoutMsInput,
     searchTeams,
     searchUsers,
     isLoading,
@@ -463,6 +471,59 @@ export function BackofficeWhatsAppStudioContainer() {
                   aria-label="Ativar transcrição de áudio globalmente"
                 />
               </label>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">Servidor Whisper (VPS)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Configure aqui a URL e o token do Whisper, sem variáveis de ambiente na Vercel.
+                  </p>
+                </div>
+                <Badge variant={config?.hasWhisperApiKey ? "default" : "secondary"}>
+                  {config?.hasWhisperApiKey ? "Token configurado" : "Token pendente"}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <FloatInput
+                  label="URL do servidor Whisper"
+                  value={whisperBaseUrlInput}
+                  onChange={setWhisperBaseUrlInput}
+                  placeholder="https://whisper.corretorstudio.com"
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label={
+                    config?.maskedWhisperApiKey
+                      ? `Token Bearer (atual: ${config.maskedWhisperApiKey})`
+                      : "Token Bearer do Whisper"
+                  }
+                  value={whisperApiKeyInput}
+                  onChange={setWhisperApiKeyInput}
+                  placeholder={
+                    config?.hasWhisperApiKey
+                      ? "Preencha apenas para substituir o token"
+                      : "Cole o WHISPER__API_KEY da VPS"
+                  }
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label="Modelo Whisper"
+                  value={whisperModelInput}
+                  onChange={setWhisperModelInput}
+                  placeholder="Systran/faster-whisper-small"
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label="Timeout (ms)"
+                  value={whisperTimeoutMsInput}
+                  onChange={setWhisperTimeoutMsInput}
+                  placeholder="45000"
+                  disabled={isLoading || isSaving}
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-3">

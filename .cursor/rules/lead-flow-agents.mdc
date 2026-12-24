@@ -43,7 +43,6 @@ This file contains only rules that must remain active for every task. Detailed i
 - MUST NOT commit or push to `main`, `develop` or `release/*`, create pipeline-managed PRs manually, or force-push without explicit authorization.
 - Before destructive filesystem or data actions, resolve the exact target and check dependencies/FKs. Never target a broad path, workspace root, home directory or unresolved variable.
 - Use Bun as package manager and script runner. Production code in `app/**` and `lib/**` runs on Node and MUST NOT use the `Bun.*` runtime global.
-- Whenever running `bun install` (especially with `--ignore-scripts`), MUST also run `bun run hooks:install` so `.githooks/pre-push` is active (and `bunx prisma generate` if `postinstall` was skipped).
 - New implementation code is TypeScript. Do not introduce JavaScript or Python product code.
 
 Detailed database and Git procedures are in `.governance/ai/database.md` and `.governance/ai/delivery.md`.
@@ -136,13 +135,3 @@ The complete coverage and limitations table is `.governance/ai/automated-enforce
 
 - Do not create implementation-summary Markdown files.
 - Report only the meaningful changes, validation status and any remaining errors or unverified visual state.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

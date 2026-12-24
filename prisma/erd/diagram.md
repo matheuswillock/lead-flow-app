@@ -5452,6 +5452,10 @@ failed failed
     Boolean audioTranscriptionEnabled 
     String audioTranscriptionTeamIds 
     String audioTranscriptionUserIds 
+    String whisperBaseUrl "❓"
+    String whisperApiKey "❓"
+    String whisperModel "❓"
+    Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 

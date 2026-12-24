@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test"
 import { WhisperAudioTranscriptionProvider } from "./WhisperAudioTranscriptionProvider"
 
 describe("WhisperAudioTranscriptionProvider", () => {
-  it("returns not_configured when WHISPER_BASE_URL is missing", async () => {
-    const provider = new WhisperAudioTranscriptionProvider(() => ({
+  it("returns not_configured when Backoffice Whisper URL or token is missing", async () => {
+    const provider = new WhisperAudioTranscriptionProvider(async () => ({
       baseUrl: null,
       apiKey: null,
       model: "Systran/faster-whisper-small",
@@ -23,10 +23,10 @@ describe("WhisperAudioTranscriptionProvider", () => {
     }
   })
 
-  it("posts multipart form-data with bearer token and returns transcribed text", async () => {
+  it("posts multipart form-data with bearer token from Backoffice config", async () => {
     const captured: { url: string; auth: string | null } = { url: "", auth: null }
     const provider = new WhisperAudioTranscriptionProvider(
-      () => ({
+      async () => ({
         baseUrl: "https://whisper.corretorstudio.com",
         apiKey: "secret-token",
         model: "Systran/faster-whisper-small",
@@ -55,9 +55,9 @@ describe("WhisperAudioTranscriptionProvider", () => {
 
   it("marks 5xx responses as retryable", async () => {
     const provider = new WhisperAudioTranscriptionProvider(
-      () => ({
+      async () => ({
         baseUrl: "https://whisper.corretorstudio.com",
-        apiKey: null,
+        apiKey: "secret-token",
         model: "Systran/faster-whisper-small",
         timeoutMs: 5000,
       }),

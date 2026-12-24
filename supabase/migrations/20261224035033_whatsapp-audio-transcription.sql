@@ -30,4 +30,8 @@ ALTER TABLE "public"."whatsapp_studio_messages"
 ALTER TABLE "public"."backoffice_whatsapp_studio_configs"
   ADD COLUMN IF NOT EXISTS "audioTranscriptionEnabled" BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS "audioTranscriptionTeamIds" UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
-  ADD COLUMN IF NOT EXISTS "audioTranscriptionUserIds" UUID[] NOT NULL DEFAULT ARRAY[]::UUID[];
+  ADD COLUMN IF NOT EXISTS "audioTranscriptionUserIds" UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+  ADD COLUMN IF NOT EXISTS "whisperBaseUrl" TEXT,
+  ADD COLUMN IF NOT EXISTS "whisperApiKey" TEXT,
+  ADD COLUMN IF NOT EXISTS "whisperModel" TEXT,
+  ADD COLUMN IF NOT EXISTS "whisperTimeoutMs" INTEGER;

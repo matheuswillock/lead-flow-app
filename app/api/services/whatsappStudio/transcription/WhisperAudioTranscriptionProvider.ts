@@ -1,3 +1,4 @@
+import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type {
   AudioTranscriptionInput,
   AudioTranscriptionResult,
@@ -8,20 +9,24 @@ const DEFAULT_MODEL = "Systran/faster-whisper-small"
 const DEFAULT_TIMEOUT_MS = 45_000
 const DEFAULT_LANGUAGE = "pt"
 
-interface WhisperEnvConfig {
+export interface WhisperServerConfig {
   baseUrl: string | null
   apiKey: string | null
   model: string
   timeoutMs: number
 }
 
-function readWhisperEnv(): WhisperEnvConfig {
-  const baseUrl = process.env.WHISPER_BASE_URL?.trim().replace(/\/+$/, "") || null
-  const apiKey = process.env.WHISPER_API_KEY?.trim() || null
-  const model = process.env.WHISPER_MODEL?.trim() || DEFAULT_MODEL
-  const rawTimeout = Number(process.env.WHISPER_TIMEOUT_MS)
-  const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : DEFAULT_TIMEOUT_MS
-  return { baseUrl, apiKey, model, timeoutMs }
+async function readWhisperConfigFromDatabase(): Promise<WhisperServerConfig> {
+  const record = await whatsAppStudioRepository.getBackofficeDapiConfig()
+  return {
+    baseUrl: record?.whisperBaseUrl?.trim().replace(/\/+$/, "") || null,
+    apiKey: record?.whisperApiKey?.trim() || null,
+    model: record?.whisperModel?.trim() || DEFAULT_MODEL,
+    timeoutMs:
+      record?.whisperTimeoutMs && record.whisperTimeoutMs > 0
+        ? record.whisperTimeoutMs
+        : DEFAULT_TIMEOUT_MS,
+  }
 }
 
 function isRetryableStatus(status: number): boolean {
@@ -32,22 +37,23 @@ type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
 /**
  * Provider HTTP compatível com a API `/v1/audio/transcriptions` (faster-whisper-server na VPS).
+ * Lê URL, Bearer token, modelo e timeout da configuração do Backoffice (sem env vars na Vercel).
  */
 export class WhisperAudioTranscriptionProvider implements IAudioTranscriptionProvider {
   constructor(
-    private readonly readEnv: () => WhisperEnvConfig = readWhisperEnv,
+    private readonly readConfig: () => Promise<WhisperServerConfig> = readWhisperConfigFromDatabase,
     private readonly fetchImpl: FetchFn = fetch,
   ) {}
 
   async transcribe(input: AudioTranscriptionInput): Promise<AudioTranscriptionResult> {
     const startedAt = Date.now()
-    const env = this.readEnv()
+    const config = await this.readConfig()
 
-    if (!env.baseUrl) {
+    if (!config.baseUrl || !config.apiKey) {
       return {
         ok: false,
         errorCode: "not_configured",
-        message: "Serviço de transcrição Whisper não configurado (WHISPER_BASE_URL ausente).",
+        message: "Servidor Whisper não configurado no Backoffice (URL ou token ausente).",
         retryable: false,
         latencyMs: Date.now() - startedAt,
       }
@@ -64,25 +70,22 @@ export class WhisperAudioTranscriptionProvider implements IAudioTranscriptionPro
     }
 
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), env.timeoutMs)
+    const timer = setTimeout(() => controller.abort(), config.timeoutMs)
 
     try {
       const formData = new FormData()
       const arrayBuffer = new Uint8Array(input.audioBuffer).buffer
       const blob = new Blob([arrayBuffer], { type: input.mimeType || "audio/ogg" })
       formData.append("file", blob, input.fileName || "audio.ogg")
-      formData.append("model", env.model)
+      formData.append("model", config.model)
       formData.append("language", input.language ?? DEFAULT_LANGUAGE)
       formData.append("response_format", "json")
 
-      const headers: Record<string, string> = {}
-      if (env.apiKey) {
-        headers.Authorization = `Bearer ${env.apiKey}`
-      }
-
-      const response = await this.fetchImpl(`${env.baseUrl}/v1/audio/transcriptions`, {
+      const response = await this.fetchImpl(`${config.baseUrl}/v1/audio/transcriptions`, {
         method: "POST",
-        headers,
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+        },
         body: formData,
         signal: controller.signal,
       })

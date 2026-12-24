@@ -22,6 +22,10 @@ function record(overrides: Partial<BackofficeDapiConfigRecord> = {}): Backoffice
     audioTranscriptionEnabled: false,
     audioTranscriptionTeamIds: [],
     audioTranscriptionUserIds: [],
+    whisperBaseUrl: null,
+    whisperApiKey: null,
+    whisperModel: null,
+    whisperTimeoutMs: null,
     updatedAt: new Date("2026-12-09T12:00:00Z"),
     ...overrides,
   }

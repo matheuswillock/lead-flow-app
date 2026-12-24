@@ -196,6 +196,10 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   audioTranscriptionEnabled: true,
   audioTranscriptionTeamIds: true,
   audioTranscriptionUserIds: true,
+  whisperBaseUrl: true,
+  whisperApiKey: true,
+  whisperModel: true,
+  whisperTimeoutMs: true,
   updatedAt: true,
 } as const
 
@@ -282,6 +286,10 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     audioTranscriptionEnabled?: boolean
     audioTranscriptionTeamIds?: string[]
     audioTranscriptionUserIds?: string[]
+    whisperBaseUrl?: string | null
+    whisperApiKey?: string | null
+    whisperModel?: string | null
+    whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord> {
@@ -305,6 +313,12 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         : {}),
       ...(input.audioTranscriptionUserIds !== undefined
         ? { audioTranscriptionUserIds: input.audioTranscriptionUserIds }
+        : {}),
+      ...(input.whisperBaseUrl !== undefined ? { whisperBaseUrl: input.whisperBaseUrl } : {}),
+      ...(input.whisperApiKey !== undefined ? { whisperApiKey: input.whisperApiKey } : {}),
+      ...(input.whisperModel !== undefined ? { whisperModel: input.whisperModel } : {}),
+      ...(input.whisperTimeoutMs !== undefined
+        ? { whisperTimeoutMs: input.whisperTimeoutMs }
         : {}),
     }
     return prisma.backofficeWhatsAppStudioConfig.upsert({

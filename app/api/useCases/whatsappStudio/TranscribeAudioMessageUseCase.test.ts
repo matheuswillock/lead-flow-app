@@ -37,6 +37,10 @@ function createBaseRepository(overrides: Partial<IWhatsAppStudioRepository> = {}
       audioTranscriptionEnabled: false,
       audioTranscriptionTeamIds: ["team-1"],
       audioTranscriptionUserIds: ["user-1"],
+      whisperBaseUrl: "https://whisper.corretorstudio.com",
+      whisperApiKey: "secret",
+      whisperModel: "Systran/faster-whisper-small",
+      whisperTimeoutMs: 45000,
       updatedAt: null,
     }),
     findMessageForTranscription: async () => ({
