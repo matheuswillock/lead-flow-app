@@ -29,9 +29,11 @@ test("public meeting page respects the server join gate and fits mobile", async 
 
   await page.goto(`/meet/${token}/ana-souza`);
 
-  await expect(page.getByText("Olá, Ana Souza")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Conversa inicial" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Entrar na reunião" })).toBeDisabled();
+  await expect(page.getByText("Ana Souza, seu diagnóstico com nosso Especialista").first()).toBeVisible();
+  await expect(page.getByText("Conversa inicial")).toBeVisible();
+  await expect(
+    page.locator("#meeting-calendar-card").getByRole("button", { name: "Participar da reunião" }),
+  ).toBeDisabled();
   await expect(page.getByRole("link", { name: "Ver evento no Google Calendar" })).toHaveAttribute(
     "href",
     meeting.calendarEventUrl,
@@ -89,7 +91,9 @@ test("public meeting page enables entry only when backend authorizes it", async 
   );
 
   await page.goto(`/meet/${token}/ana-souza`);
-  await expect(page.getByRole("link", { name: "Entrar na reunião" })).toHaveAttribute(
+  await expect(
+    page.locator("#meeting-calendar-card").getByRole("link", { name: "Participar da reunião" }),
+  ).toHaveAttribute(
     "href",
     meeting.meetingLink,
   );
