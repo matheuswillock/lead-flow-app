@@ -79,9 +79,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
-    env_file:
-      - path: .env.whisper
-        required: false
+    env_file: .env.whisper
     environment:
       WHISPER__MODEL: "Systran/faster-whisper-small"
       WHISPER__INFERENCE_DEVICE: "cpu"

@@ -291,7 +291,7 @@ export class TranscribeAudioMessageUseCase {
     }
 
     await this.repository.saveMessageTranscriptionResult(payload.teamId, payload.messageId, {
-      status: "failed",
+      status: result.retryable ? "pending" : "failed",
       error: result.message,
     })
     await this.broadcastEvent(payload.teamId, {

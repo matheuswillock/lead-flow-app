@@ -340,7 +340,7 @@ export interface IWhatsAppStudioRepository {
     teamId: string,
     messageId: string,
     data: {
-      status: "completed" | "failed"
+      status: "pending" | "completed" | "failed"
       transcription?: string | null
       error?: string | null
       transcribedAt?: Date | null

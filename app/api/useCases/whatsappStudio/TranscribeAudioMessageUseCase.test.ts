@@ -201,4 +201,55 @@ describe("TranscribeAudioMessageUseCase", () => {
     expect(saved.status).toBe("completed")
     expect(saved.transcription).toBe("Bom dia, tudo certo?")
   })
+
+  it("keeps status pending on retryable provider failure so queue redelivery can reclaim it", async () => {
+    const saved: { status?: string; error?: string | null } = {}
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository({
+        findMessageForTranscription: async () => ({
+          id: "msg-1",
+          conversationId: "conv-1",
+          teamId: "team-1",
+          type: "audio",
+          mediaUrl: "https://cdn.example.com/audio.ogg",
+          mediaMimeType: "audio/ogg",
+          mediaFileName: "audio.ogg",
+          deletedAt: null,
+          transcription: null,
+          transcriptionStatus: "pending",
+          transcriptionError: null,
+          transcribedAt: null,
+        }),
+        saveMessageTranscriptionResult: async (_teamId, _messageId, data) => {
+          saved.status = data.status
+          saved.error = data.error
+        },
+      }),
+      featureAccessAllow,
+      {
+        transcribe: async () => ({
+          ok: false,
+          errorCode: "timeout",
+          message: "Tempo limite excedido",
+          retryable: true,
+          latencyMs: 45000,
+        }),
+      },
+      async () => ({ messageId: "q-1" }),
+      async () => null,
+      async () => undefined,
+      async () => new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }),
+    )
+
+    const output = await useCase.processQueued({
+      teamId: "team-1",
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      requestedByProfileId: "user-1",
+    })
+
+    expect(output.isValid).toBe(false)
+    expect(saved.status).toBe("pending")
+    expect(saved.error).toBe("Tempo limite excedido")
+  })
 })

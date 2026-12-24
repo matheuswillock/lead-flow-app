@@ -2,6 +2,10 @@
 <!-- Source: agents.md -->
 <!-- Regenerate with: bun run governance:sync -->
 
+<!-- GENERATED FILE - DO NOT EDIT DIRECTLY -->
+<!-- Source: agents.md -->
+<!-- Regenerate with: bun run governance:sync -->
+
 <!-- CANONICAL AI GOVERNANCE FILE: agents.md -->
 # Lead Flow — AI Implementation Governance
 
@@ -34,6 +38,7 @@ This file contains only rules that must remain active for every task. Detailed i
 - MUST NOT commit or push to `main`, `develop` or `release/*`, create pipeline-managed PRs manually, or force-push without explicit authorization.
 - Before destructive filesystem or data actions, resolve the exact target and check dependencies/FKs. Never target a broad path, workspace root, home directory or unresolved variable.
 - Use Bun as package manager and script runner. Production code in `app/**` and `lib/**` runs on Node and MUST NOT use the `Bun.*` runtime global.
+- Whenever running `bun install` (especially with `--ignore-scripts`), MUST also run `bun run hooks:install` so `.githooks/pre-push` is active (and `bunx prisma generate` if `postinstall` was skipped).
 - New implementation code is TypeScript. Do not introduce JavaScript or Python product code.
 
 Detailed database and Git procedures are in `.governance/ai/database.md` and `.governance/ai/delivery.md`.
