@@ -8064,6 +8064,10 @@ model WhatsAppStudioMessage {
   mediaUrl          String?                        @db.Text
   mediaMimeType     String?                        @db.Text
   mediaFileName     String?                        @db.Text
+  transcription     String?                        @db.Text
+  transcriptionStatus WhatsAppStudioTranscriptionStatus?
+  transcriptionError String?                       @db.Text
+  transcribedAt     DateTime?                      @db.Timestamptz(6)
   status            WhatsAppStudioMessageStatus    @default(sent)
   sentByProfileId   String?                        @db.Uuid
   deletedByProfileId String?                      @db.Uuid
@@ -8095,11 +8099,25 @@ model BackofficeWhatsAppStudioConfig {
   baseUrl               String   @default("https://api.d-api.cloud") @db.Text
   webhookSecret         String?  @db.Text
   webhookSecretPrevious String?  @db.Text
-  audioRecordingEnabled Boolean  @default(false)
-  audioRecordingTeamIds String[] @default([]) @db.Uuid
-  updatedByProfileId    String?  @db.Uuid
-  createdAt             DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt             DateTime @updatedAt @db.Timestamptz(6)
+  audioRecordingEnabled     Boolean  @default(false)
+  audioRecordingTeamIds     String[] @default([]) @db.Uuid
+  audioTranscriptionEnabled Boolean  @default(false)
+  audioTranscriptionTeamIds String[] @default([]) @db.Uuid
+  audioTranscriptionUserIds String[] @default([]) @db.Uuid
+  whisperBaseUrl            String?  @db.Text
+  whisperApiKey             String?  @db.Text
+  whisperModel              String?  @db.Text
+  whisperTimeoutMs          Int?
+  updatedByProfileId        String?  @db.Uuid
+  createdAt                 DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("backoffice_whatsapp_studio_configs")
+}
+
+enum WhatsAppStudioTranscriptionStatus {
+  pending
+  processing
+  completed
+  failed
 }

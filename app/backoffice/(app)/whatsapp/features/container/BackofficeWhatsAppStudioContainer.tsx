@@ -31,7 +31,22 @@ export function BackofficeWhatsAppStudioContainer() {
     setAudioRecordingEnabled,
     audioRecordingTeams,
     setAudioRecordingTeams,
+    audioTranscriptionEnabled,
+    setAudioTranscriptionEnabled,
+    audioTranscriptionTeams,
+    setAudioTranscriptionTeams,
+    audioTranscriptionUsers,
+    setAudioTranscriptionUsers,
+    whisperBaseUrlInput,
+    setWhisperBaseUrlInput,
+    whisperApiKeyInput,
+    setWhisperApiKeyInput,
+    whisperModelInput,
+    setWhisperModelInput,
+    whisperTimeoutMsInput,
+    setWhisperTimeoutMsInput,
     searchTeams,
+    searchUsers,
     isLoading,
     isSaving,
     isEndingRotation,
@@ -47,8 +62,25 @@ export function BackofficeWhatsAppStudioContainer() {
   const [teamSearch, setTeamSearch] = useState("")
   const [teamOptions, setTeamOptions] = useState<Array<{ id: string; name: string }>>([])
   const [isSearchingTeams, setIsSearchingTeams] = useState(false)
+  const [transcriptionTeamSearch, setTranscriptionTeamSearch] = useState("")
+  const [transcriptionTeamOptions, setTranscriptionTeamOptions] = useState<
+    Array<{ id: string; name: string }>
+  >([])
+  const [isSearchingTranscriptionTeams, setIsSearchingTranscriptionTeams] = useState(false)
+  const [transcriptionUserSearch, setTranscriptionUserSearch] = useState("")
+  const [transcriptionUserOptions, setTranscriptionUserOptions] = useState<
+    Array<{ id: string; fullName: string | null; email: string }>
+  >([])
+  const [isSearchingTranscriptionUsers, setIsSearchingTranscriptionUsers] = useState(false)
+
   const availableTeams = teamOptions.filter(
     (team) => !audioRecordingTeams.some((selected) => selected.id === team.id),
+  )
+  const availableTranscriptionTeams = transcriptionTeamOptions.filter(
+    (team) => !audioTranscriptionTeams.some((selected) => selected.id === team.id),
+  )
+  const availableTranscriptionUsers = transcriptionUserOptions.filter(
+    (user) => !audioTranscriptionUsers.some((selected) => selected.id === user.id),
   )
 
   useEffect(() => {
@@ -82,6 +114,66 @@ export function BackofficeWhatsAppStudioContainer() {
       window.clearTimeout(timeoutId)
     }
   }, [searchTeams, teamSearch])
+
+  useEffect(() => {
+    const query = transcriptionTeamSearch.trim()
+    setTranscriptionTeamOptions([])
+    if (query.length < 2) {
+      setIsSearchingTranscriptionTeams(false)
+      return
+    }
+    let active = true
+    setIsSearchingTranscriptionTeams(true)
+    const timeoutId = window.setTimeout(() => {
+      void searchTeams(query)
+        .then((teams) => {
+          if (active) setTranscriptionTeamOptions(teams)
+        })
+        .catch(() => {
+          if (active) {
+            setTranscriptionTeamOptions([])
+            toast.error("Não foi possível buscar os times")
+          }
+        })
+        .finally(() => {
+          if (active) setIsSearchingTranscriptionTeams(false)
+        })
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timeoutId)
+    }
+  }, [searchTeams, transcriptionTeamSearch])
+
+  useEffect(() => {
+    const query = transcriptionUserSearch.trim()
+    setTranscriptionUserOptions([])
+    if (query.length < 2) {
+      setIsSearchingTranscriptionUsers(false)
+      return
+    }
+    let active = true
+    setIsSearchingTranscriptionUsers(true)
+    const timeoutId = window.setTimeout(() => {
+      void searchUsers(query)
+        .then((users) => {
+          if (active) setTranscriptionUserOptions(users)
+        })
+        .catch(() => {
+          if (active) {
+            setTranscriptionUserOptions([])
+            toast.error("Não foi possível buscar os usuários")
+          }
+        })
+        .finally(() => {
+          if (active) setIsSearchingTranscriptionUsers(false)
+        })
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timeoutId)
+    }
+  }, [searchUsers, transcriptionUserSearch])
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
@@ -350,6 +442,234 @@ export function BackofficeWhatsAppStudioContainer() {
                       ))
                     ) : (
                       <p className="py-2 text-sm text-muted-foreground">Nenhum time encontrado.</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          <section
+            className="flex flex-col gap-4 border-t pt-5"
+            aria-labelledby="audio-transcription-title"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 id="audio-transcription-title" className="text-base font-semibold">
+                  Transcrição de áudio (Beta)
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Liberação do Master para todo o time e controle de usuários autorizados a gerar.
+                </p>
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <span className="text-sm font-medium">Ativar globalmente</span>
+                <Switch
+                  checked={audioTranscriptionEnabled}
+                  onCheckedChange={setAudioTranscriptionEnabled}
+                  disabled={isLoading || isSaving}
+                  aria-label="Ativar transcrição de áudio globalmente"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">Servidor Whisper (VPS)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Configure aqui a URL e o token do Whisper, sem variáveis de ambiente na Vercel.
+                  </p>
+                </div>
+                <Badge variant={config?.hasWhisperApiKey ? "default" : "secondary"}>
+                  {config?.hasWhisperApiKey ? "Token configurado" : "Token pendente"}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <FloatInput
+                  label="URL do servidor Whisper"
+                  value={whisperBaseUrlInput}
+                  onChange={setWhisperBaseUrlInput}
+                  placeholder="https://whisper.corretorstudio.com"
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label={
+                    config?.maskedWhisperApiKey
+                      ? `Token Bearer (atual: ${config.maskedWhisperApiKey})`
+                      : "Token Bearer do Whisper"
+                  }
+                  value={whisperApiKeyInput}
+                  onChange={setWhisperApiKeyInput}
+                  placeholder={
+                    config?.hasWhisperApiKey
+                      ? "Preencha apenas para substituir o token"
+                      : "Cole o WHISPER__API_KEY da VPS"
+                  }
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label="Modelo Whisper"
+                  value={whisperModelInput}
+                  onChange={setWhisperModelInput}
+                  placeholder="Systran/faster-whisper-small"
+                  disabled={isLoading || isSaving}
+                />
+                <FloatInput
+                  label="Timeout (ms)"
+                  value={whisperTimeoutMsInput}
+                  onChange={setWhisperTimeoutMsInput}
+                  placeholder="45000"
+                  disabled={isLoading || isSaving}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-medium">Grupo Beta (Master / Times)</p>
+              {audioTranscriptionTeams.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {audioTranscriptionTeams.map((team) => (
+                    <li key={team.id}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 items-center gap-2 rounded-full border bg-muted px-3 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Remover time ${team.name} da transcrição`}
+                        disabled={isLoading || isSaving}
+                        onClick={() =>
+                          setAudioTranscriptionTeams((teams) =>
+                            teams.filter((item) => item.id !== team.id),
+                          )
+                        }
+                      >
+                        {team.name}
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Nenhum time no grupo Beta.</p>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="audio-transcription-team-search"
+                  className="text-sm text-muted-foreground"
+                >
+                  Buscar time para o grupo Beta
+                </label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="audio-transcription-team-search"
+                    value={transcriptionTeamSearch}
+                    onChange={(event) => setTranscriptionTeamSearch(event.target.value)}
+                    placeholder="Digite o nome do time"
+                    className="min-h-11 pl-9"
+                    disabled={isLoading || isSaving}
+                    autoComplete="off"
+                  />
+                </div>
+                {transcriptionTeamSearch.trim().length >= 2 ? (
+                  <div className="flex flex-col gap-1" aria-live="polite">
+                    {isSearchingTranscriptionTeams ? (
+                      <p className="py-2 text-sm text-muted-foreground">Buscando times...</p>
+                    ) : availableTranscriptionTeams.length ? (
+                      availableTranscriptionTeams.map((team) => (
+                        <button
+                          key={team.id}
+                          type="button"
+                          className="min-h-11 rounded-md px-3 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => {
+                            setAudioTranscriptionTeams((teams) => [...teams, team])
+                            setTranscriptionTeamSearch("")
+                            setTranscriptionTeamOptions([])
+                          }}
+                        >
+                          {team.name}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="py-2 text-sm text-muted-foreground">Nenhum time encontrado.</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-medium">Usuários autorizados a gerar transcrição</p>
+              {audioTranscriptionUsers.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {audioTranscriptionUsers.map((user) => (
+                    <li key={user.id}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 items-center gap-2 rounded-full border bg-muted px-3 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Remover usuário ${user.fullName || user.email}`}
+                        disabled={isLoading || isSaving}
+                        onClick={() =>
+                          setAudioTranscriptionUsers((users) =>
+                            users.filter((item) => item.id !== user.id),
+                          )
+                        }
+                      >
+                        {user.fullName ? `${user.fullName} (${user.email})` : user.email}
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum usuário autorizado a gerar transcrições.
+                </p>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="audio-transcription-user-search"
+                  className="text-sm text-muted-foreground"
+                >
+                  Buscar usuário por nome ou e-mail
+                </label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="audio-transcription-user-search"
+                    value={transcriptionUserSearch}
+                    onChange={(event) => setTranscriptionUserSearch(event.target.value)}
+                    placeholder="Digite o nome ou e-mail do usuário"
+                    className="min-h-11 pl-9"
+                    disabled={isLoading || isSaving}
+                    autoComplete="off"
+                  />
+                </div>
+                {transcriptionUserSearch.trim().length >= 2 ? (
+                  <div className="flex flex-col gap-1" aria-live="polite">
+                    {isSearchingTranscriptionUsers ? (
+                      <p className="py-2 text-sm text-muted-foreground">Buscando usuários...</p>
+                    ) : availableTranscriptionUsers.length ? (
+                      availableTranscriptionUsers.map((user) => (
+                        <button
+                          key={user.id}
+                          type="button"
+                          className="min-h-11 rounded-md px-3 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => {
+                            setAudioTranscriptionUsers((users) => [...users, user])
+                            setTranscriptionUserSearch("")
+                            setTranscriptionUserOptions([])
+                          }}
+                        >
+                          {user.fullName ? `${user.fullName} (${user.email})` : user.email}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="py-2 text-sm text-muted-foreground">
+                        Nenhum usuário encontrado.
+                      </p>
                     )}
                   </div>
                 ) : null}

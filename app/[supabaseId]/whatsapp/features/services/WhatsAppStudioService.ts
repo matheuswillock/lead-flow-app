@@ -13,6 +13,7 @@ import type {
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppMessagePatch,
+  WhatsAppMessageTranscriptionResult,
   WhatsAppTeamLeadOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
@@ -298,6 +299,21 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       { method: "DELETE" },
     )
     return parseOutput<WhatsAppMessagePatch>(response, "Não foi possível apagar a mensagem")
+  }
+
+  async transcribeMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<WhatsAppMessageTranscriptionResult> {
+    const response = await fetch(
+      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/transcribe`,
+      { method: "POST" },
+    )
+    return parseOutput<WhatsAppMessageTranscriptionResult>(
+      response,
+      "Não foi possível iniciar a transcrição do áudio",
+    )
   }
 
   async listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]> {

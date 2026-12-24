@@ -8,6 +8,7 @@ export type WhatsAppConnectionStatus =
 export type WhatsAppMessageDirection = "inbound" | "outbound"
 export type WhatsAppMessageType = "text" | "image" | "audio" | "video" | "document"
 export type WhatsAppMessageStatus = "pending" | "sent" | "delivered" | "read" | "failed"
+export type WhatsAppTranscriptionStatus = "pending" | "processing" | "completed" | "failed"
 
 export interface TeamWhatsAppConnection {
   id: string
@@ -25,7 +26,11 @@ export interface TeamWhatsAppConnection {
 export interface WhatsAppConnectionStateResponse {
   hasAddonAccess: boolean
   /** Liberações do backoffice para este time. */
-  features?: { audioRecording: boolean }
+  features?: {
+    audioRecording: boolean
+    audioTranscription?: boolean
+    audioTranscriptionView?: boolean
+  }
   canManage: boolean
   connection: TeamWhatsAppConnection | null
 }
@@ -102,6 +107,10 @@ export interface WhatsAppMessage {
   mediaUrl: string | null
   mediaMimeType: string | null
   mediaFileName: string | null
+  transcription?: string | null
+  transcriptionStatus?: WhatsAppTranscriptionStatus | null
+  transcriptionError?: string | null
+  transcribedAt?: string | null
   status: WhatsAppMessageStatus
   sentByProfileId: string | null
   timestamp: string
@@ -111,6 +120,14 @@ export interface WhatsAppMessage {
   readAt: string | null
   sentBy: WhatsAppConversationAssignee | null
   quoted: WhatsAppQuotedMessage | null
+}
+
+export interface WhatsAppMessageTranscriptionResult {
+  transcription: string | null
+  transcriptionStatus: WhatsAppTranscriptionStatus
+  transcriptionError: string | null
+  transcribedAt: string | null
+  cached: boolean
 }
 
 export interface WhatsAppQuotedMessage {
