@@ -4,6 +4,7 @@ import type {
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppMessagePatch,
+  WhatsAppMessageTranscriptionResult,
   WhatsAppMessageType,
   WhatsAppTeamLeadOption,
   WhatsAppTeamTag,
@@ -104,6 +105,11 @@ export interface IWhatsAppStudioService {
     content: string,
   ): Promise<WhatsAppMessagePatch>
   deleteMessage(teamId: string, conversationId: string, messageId: string): Promise<WhatsAppMessagePatch>
+  transcribeMessage(
+    teamId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<WhatsAppMessageTranscriptionResult>
   listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]>
   addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
   removeLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>

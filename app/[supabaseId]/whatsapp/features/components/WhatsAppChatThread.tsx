@@ -58,8 +58,11 @@ interface WhatsAppChatThreadProps {
   onLoadContactProfile: (conversationId: string) => Promise<WhatsAppContactProfile>
   /** Flag do backoffice: mostra o botão de gravar áudio no composer. */
   canRecordAudio: boolean
+  canTranscribeAudio: boolean
+  canViewTranscription: boolean
   onEditMessage: (messageId: string, content: string) => Promise<boolean>
   onDeleteMessage: (messageId: string) => Promise<boolean>
+  onTranscribeMessage: (messageId: string) => Promise<boolean>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>
   onRemoveLeadTag: (tagId: string) => Promise<boolean>
@@ -74,6 +77,8 @@ export function WhatsAppChatThread({
   isUploadingMedia,
   isConnectedAndEnabled,
   canRecordAudio,
+  canTranscribeAudio,
+  canViewTranscription,
   onBackMobile,
   onOpenLinkLead,
   onUnlinkLead,
@@ -84,6 +89,7 @@ export function WhatsAppChatThread({
   onLoadContactProfile,
   onEditMessage,
   onDeleteMessage,
+  onTranscribeMessage,
   onLoadTeamTags,
   onAddLeadTag,
   onRemoveLeadTag,
@@ -334,6 +340,9 @@ export function WhatsAppChatThread({
                 contactAvatarUrl={conversation.contactAvatarUrl}
                 contactPhone={conversation.contactPhone}
                 canEdit={canEditMessage(message, now)}
+                canTranscribeAudio={canTranscribeAudio}
+                canViewTranscription={canViewTranscription}
+                onTranscribeMessage={onTranscribeMessage}
                 showContactAvatar={
                   message.direction === "outbound"
                     ? index === 0 ||

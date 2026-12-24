@@ -11,6 +11,14 @@ export interface BackofficeDapiConfig {
   hasPreviousWebhookSecret: boolean
   audioRecordingEnabled: boolean
   audioRecordingTeams: Array<{ id: string; name: string }>
+  audioTranscriptionEnabled: boolean
+  audioTranscriptionTeams: Array<{ id: string; name: string }>
+  audioTranscriptionUsers: Array<{ id: string; fullName: string | null; email: string }>
+  whisperBaseUrl: string
+  hasWhisperApiKey: boolean
+  maskedWhisperApiKey: string | null
+  whisperModel: string
+  whisperTimeoutMs: number
   updatedAt: string | null
 }
 
@@ -21,4 +29,11 @@ export interface SaveBackofficeDapiConfigInput {
   clearPreviousWebhookSecret?: boolean
   audioRecordingEnabled?: boolean
   audioRecordingTeamIds?: string[]
+  audioTranscriptionEnabled?: boolean
+  audioTranscriptionTeamIds?: string[]
+  audioTranscriptionUserIds?: string[]
+  whisperBaseUrl?: string
+  whisperApiKey?: string
+  whisperModel?: string
+  whisperTimeoutMs?: number
 }
