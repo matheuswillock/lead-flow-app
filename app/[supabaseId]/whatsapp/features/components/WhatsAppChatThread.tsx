@@ -125,8 +125,10 @@ export function WhatsAppChatThread({
   }
 
   const voiceRecorder = useVoiceRecorder({
+    devices: audioDevices.devices,
     selectedDeviceId: audioDevices.selectedDeviceId,
-    onPermissionGranted: audioDevices.refreshDevices,
+    onPermissionGranted: audioDevices.markPermissionGranted,
+    onPermissionDenied: audioDevices.markPermissionDenied,
     onSendAudio: handleSendRecordedAudio,
   })
   const cancelVoiceRecording = voiceRecorder.cancel
@@ -444,7 +446,10 @@ export function WhatsAppChatThread({
                   status={voiceRecorder.status}
                   devices={audioDevices.devices}
                   selectedDeviceId={audioDevices.selectedDeviceId}
+                  permissionState={audioDevices.permissionState}
+                  isRequestingPermission={audioDevices.isRequestingPermission}
                   onSelectDevice={audioDevices.selectDevice}
+                  onRequestPermission={() => void audioDevices.requestPermission()}
                   onOpenDeviceMenu={() => void audioDevices.refreshDevices()}
                   onStart={() => void voiceRecorder.start()}
                 />

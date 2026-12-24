@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import type Recorder from "opus-recorder"
 import { toast } from "@/components/smoothui/toast"
-import { DEFAULT_AUDIO_DEVICE_ID } from "./audioInputDevices"
+import {
+  buildAudioTrackConstraints,
+  type AudioInputDeviceOption,
+} from "./audioInputDevices"
 import {
   MAX_RECORDING_MS,
   buildRecordingFile,
@@ -27,15 +30,19 @@ export interface RecordedAudioPreview {
 }
 
 interface UseVoiceRecorderOptions {
+  devices?: AudioInputDeviceOption[]
   selectedDeviceId?: string | null
   onPermissionGranted?: () => void
+  onPermissionDenied?: () => void
   /** Envia o áudio gravado diretamente; retorna true se enviado com sucesso. */
   onSendAudio: (file: File) => Promise<boolean>
 }
 
 export function useVoiceRecorder({
+  devices = [],
   selectedDeviceId,
   onPermissionGranted,
+  onPermissionDenied,
   onSendAudio,
 }: UseVoiceRecorderOptions) {
   const [state, dispatch] = useReducer(voiceRecorderReducer, initialVoiceRecorderState)
@@ -51,9 +58,13 @@ export function useVoiceRecorder({
   const previewRef = useRef<RecordedAudioPreview | null>(null)
   const onSendAudioRef = useRef(onSendAudio)
   const onPermissionGrantedRef = useRef(onPermissionGranted)
+  const onPermissionDeniedRef = useRef(onPermissionDenied)
+  const devicesRef = useRef(devices)
 
   onSendAudioRef.current = onSendAudio
   onPermissionGrantedRef.current = onPermissionGranted
+  onPermissionDeniedRef.current = onPermissionDenied
+  devicesRef.current = devices
   previewRef.current = preview
 
   const clearPreview = useCallback(() => {
@@ -93,17 +104,17 @@ export function useVoiceRecorder({
       )
       if (!OpusRecorder) return
 
-      const useSpecificDevice =
-        Boolean(selectedDeviceId) && selectedDeviceId !== DEFAULT_AUDIO_DEVICE_ID
+      const mediaTrackConstraints = buildAudioTrackConstraints(
+        selectedDeviceId,
+        devicesRef.current,
+      )
       const recorder = new OpusRecorder({
         encoderPath: ENCODER_PATH,
         encoderApplication: 2048,
         encoderSampleRate: 48000,
         numberOfChannels: 1,
         streamPages: false,
-        mediaTrackConstraints: useSpecificDevice
-          ? { deviceId: { exact: selectedDeviceId as string } }
-          : true,
+        mediaTrackConstraints,
       })
 
       recorder.ondataavailable = (data) => {
@@ -155,6 +166,10 @@ export function useVoiceRecorder({
       if (!startGuardRef.current.isCurrent(request)) return
       release()
       dispatch({ type: "failed" })
+      const name = error instanceof Error ? error.name : ""
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        onPermissionDeniedRef.current?.()
+      }
       toast.error(describeRecorderError(error))
     }
   }, [clearPreview, release, selectedDeviceId])
