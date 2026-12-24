@@ -18,6 +18,17 @@ function capitalizeFirst(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function getMeetingLocationLabel(data: PublicScheduleShareData): string {
+  if (data.meetingType !== "online") {
+    return "Reunião presencial";
+  }
+  const link = data.meetingLink ?? "";
+  if (link.includes("meet.google.com")) {
+    return "Pelo Google Meet";
+  }
+  return "Reunião online";
+}
+
 export function PublicMeetingCalendarCard({
   id,
   data,
@@ -58,7 +69,7 @@ export function PublicMeetingCalendarCard({
             {timeFormatted}
           </p>
           <p className="text-xs text-muted-foreground">
-            Pelo Google Meet · {data.timezone}
+            {getMeetingLocationLabel(data)} · {data.timezone}
           </p>
         </div>
       </div>
