@@ -1,7 +1,7 @@
 import { scheduleShareRepository } from "@/app/api/infra/data/repositories/scheduleShare/ScheduleShareRepository";
 import type { GoogleOAuthConnection } from "@prisma/client";
 import { DEFAULT_TZ } from "@/lib/dates";
-import { buildGoogleCalendarEventUrl } from "@/lib/google/calendar-event-url";
+import { resolveGoogleCalendarEventUrl } from "@/lib/google/calendar-event-url";
 import {
   generateOpaqueScheduleShareToken,
   getPublicMeetingJoinAvailableAt,
@@ -188,7 +188,12 @@ export class ScheduleShareService implements IScheduleShareService {
       meetingType: resolvedMeetingType,
       expiresAt: schedule.publicShareExpiresAt!.toISOString(),
       availableAt: availableAt.toISOString(),
-      calendarEventUrl: buildGoogleCalendarEventUrl(schedule.googleEventId, schedule.googleCalendarId),
+      calendarEventUrl: resolveGoogleCalendarEventUrl({
+        htmlLink: schedule.googleHtmlLink,
+        eventId: schedule.googleEventId,
+        calendarId: schedule.googleCalendarId,
+        organizerEmail: schedule.closerGoogleEmail,
+      }),
       timezone: schedule.closerTimezone ?? DEFAULT_TZ,
       joinAllowed,
       meetingLink: joinAllowed ? resolvedMeetingLink : null,

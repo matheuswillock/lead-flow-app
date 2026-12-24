@@ -73,6 +73,7 @@ import { useHealthPlans } from "@/hooks/useHealthPlans";
 import { useTeamSdrs } from "@/hooks/useTeamMembersByFunction";
 import { isManagerLikeRole } from "@/lib/roles";
 import { isMeetingOverdue, canConfirmMeetingPresence, canMarkMeetingHeld } from "@/lib/lead-meeting";
+import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { LeadAdministratorInterviewSection } from "@/app/[supabaseId]/components/lead-interview/LeadAdministratorInterviewSection";
 import { MeetingNurtureSection } from "@/app/[supabaseId]/components/lead-nurture/MeetingNurtureSection";
@@ -2352,6 +2353,51 @@ export default function LeadDialog({
     }
   };
 
+  useEffect(() => {
+    const leadId = currentLead?.id;
+    const hasOnlineMeeting =
+      open &&
+      !!leadId &&
+      !!currentLead?.meetingDate &&
+      currentLead?.isTransfer !== true &&
+      currentLead?.meetingType !== "presencial" &&
+      !!supabaseId &&
+      !!activeTeamId;
+
+    if (!hasOnlineMeeting) {
+      setScheduleShareUrl("");
+      return;
+    }
+
+    let cancelled = false;
+    setScheduleShareUrl("");
+    void getLeadMeetingPublicUrl({
+      leadId,
+      supabaseId,
+      teamId: activeTeamId,
+    })
+      .then((publicUrl) => {
+        if (!cancelled) {
+          setScheduleShareUrl(publicUrl);
+        }
+      })
+      .catch(() => {
+        // Mantém fallback silencioso para meetingLink se a geração do link público falhar.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    open,
+    currentLead?.id,
+    currentLead?.meetingDate,
+    currentLead?.isTransfer,
+    currentLead?.meetingType,
+    supabaseId,
+    activeTeamId,
+  ]);
+
   const handleSalesInfoRequirementSave = async (payload: SalesInfoPayload) => {
     if (!currentLead || !supabaseId || !pendingSalesInfoGate) return;
 
@@ -2968,7 +3014,7 @@ export default function LeadDialog({
                                 closerName: scheduleCloserName,
                                 meetingTitle: currentLead.meetingTitle,
                                 meetingNotes: currentLead.meetingNotes,
-                                meetingLink: currentLead.meetingLink,
+                                meetingLink: scheduleShareUrl || currentLead.meetingLink,
                                 meetingHeald: currentLead.meetingHeald,
                                 meetingPresenceConfirmed: currentLead.meetingPresenceConfirmed === true,
                                 isPreSchedule: currentLead.isTransfer === true,
