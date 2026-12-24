@@ -42,6 +42,8 @@ export type PublicScheduleShareRecord = {
   publicShareExpiresAt: Date | null;
   googleEventId: string | null;
   googleCalendarId: string | null;
+  googleHtmlLink: string | null;
+  closerGoogleEmail: string | null;
   leadName: string;
   leadMeetingDate: Date | null;
   leadMeetingTitle: string | null;
