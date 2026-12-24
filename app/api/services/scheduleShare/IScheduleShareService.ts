@@ -26,6 +26,13 @@ export type PublicScheduleShareResult = {
 };
 
 export interface IScheduleShareService {
+  getExistingPublicShare(input: {
+    leadId: string;
+    teamId: string;
+  }): Promise<{
+    publicUrl: string | null;
+    expiresAt: string | null;
+  }>;
   createPublicShare(input: {
     leadId: string;
     teamId: string;
