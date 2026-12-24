@@ -73,7 +73,7 @@ import { useHealthPlans } from "@/hooks/useHealthPlans";
 import { useTeamSdrs } from "@/hooks/useTeamMembersByFunction";
 import { isManagerLikeRole } from "@/lib/roles";
 import { isMeetingOverdue, canConfirmMeetingPresence, canMarkMeetingHeld } from "@/lib/lead-meeting";
-import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
+import { getExistingLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { LeadAdministratorInterviewSection } from "@/app/[supabaseId]/components/lead-interview/LeadAdministratorInterviewSection";
 import { MeetingNurtureSection } from "@/app/[supabaseId]/components/lead-nurture/MeetingNurtureSection";
@@ -2371,18 +2371,18 @@ export default function LeadDialog({
 
     let cancelled = false;
     setScheduleShareUrl("");
-    void getLeadMeetingPublicUrl({
+    void getExistingLeadMeetingPublicUrl({
       leadId,
       supabaseId,
       teamId: activeTeamId,
     })
       .then((publicUrl) => {
-        if (!cancelled) {
+        if (!cancelled && publicUrl) {
           setScheduleShareUrl(publicUrl);
         }
       })
       .catch(() => {
-        // Mantém fallback silencioso para meetingLink se a geração do link público falhar.
+        // Mantém fallback silencioso para meetingLink se a consulta falhar.
       });
 
     return () => {

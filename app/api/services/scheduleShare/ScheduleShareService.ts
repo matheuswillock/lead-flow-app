@@ -67,6 +67,42 @@ type ScheduleShareDependencies = {
 export class ScheduleShareService implements IScheduleShareService {
   constructor(private readonly dependencies: ScheduleShareDependencies) {}
 
+  async getExistingPublicShare(input: {
+    leadId: string;
+    teamId: string;
+  }): Promise<{
+    publicUrl: string | null;
+    expiresAt: string | null;
+  }> {
+    const lead = await scheduleShareRepository.findLeadForShare(input.leadId);
+    if (!lead || lead.teamId !== input.teamId) {
+      throw new Error("Lead não encontrado ou sem permissão no seu time.");
+    }
+    if (lead.isTransfer === true) {
+      return { publicUrl: null, expiresAt: null };
+    }
+
+    const schedule = await scheduleShareRepository.findScheduleByLeadId(input.leadId);
+    if (!schedule || !schedule.publicShareTokenHash || isScheduleShareExpired(schedule.publicShareExpiresAt)) {
+      return { publicUrl: null, expiresAt: null };
+    }
+
+    const resolvedMeetingType = schedule.meetingType ?? lead.meetingType ?? ONLINE_MEETING_TYPE;
+    if (resolvedMeetingType !== ONLINE_MEETING_TYPE) {
+      return { publicUrl: null, expiresAt: null };
+    }
+
+    const shareToken = generateOpaqueScheduleShareToken(schedule.id);
+    if (hashScheduleShareToken(shareToken) !== schedule.publicShareTokenHash) {
+      return { publicUrl: null, expiresAt: null };
+    }
+
+    return {
+      publicUrl: getFullUrl(`/meet/${shareToken}/${slugifyLeadName(lead.name)}`),
+      expiresAt: schedule.publicShareExpiresAt ? schedule.publicShareExpiresAt.toISOString() : null,
+    };
+  }
+
   async createPublicShare(input: {
     leadId: string;
     teamId: string;
