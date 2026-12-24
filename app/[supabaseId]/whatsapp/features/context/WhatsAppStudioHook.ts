@@ -435,7 +435,17 @@ export function useWhatsAppStudioHook() {
 
   const handleLoadContactProfile = useCallback(async (conversationId: string) => {
     if (!activeTeamId) throw new Error("Selecione um time para consultar o perfil")
-    return whatsAppStudioService.getContactProfile(activeTeamId, conversationId)
+    const profile = await whatsAppStudioService.getContactProfile(activeTeamId, conversationId)
+    if (profile.avatar) {
+      setConversations((prev) =>
+        prev.map((item) =>
+          item.id === conversationId && item.contactAvatarUrl !== profile.avatar
+            ? { ...item, contactAvatarUrl: profile.avatar }
+            : item,
+        ),
+      )
+    }
+    return profile
   }, [activeTeamId])
 
   const handleLinkLead = useCallback(

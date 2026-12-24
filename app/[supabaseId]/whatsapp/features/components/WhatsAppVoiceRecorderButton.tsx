@@ -1,81 +1,100 @@
 "use client"
 
-import { Loader2, Mic, Square, Trash2 } from "lucide-react"
+import { ChevronDown, Loader2, Mic } from "lucide-react"
 import { Button } from "@/components/reui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/reui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
-import { useVoiceRecorder } from "../hooks/useVoiceRecorder"
-import { formatRecordingTime } from "../hooks/voiceRecorderState"
+import type { AudioInputDeviceOption } from "../hooks/audioInputDevices"
+import type { VoiceRecorderStatus } from "../hooks/voiceRecorderState"
 
 // Mesmo alvo de toque do clipe do composer.
 const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
 
 interface WhatsAppVoiceRecorderButtonProps {
   disabled: boolean
-  onRecorded: (file: File) => void
+  status: VoiceRecorderStatus
+  devices: AudioInputDeviceOption[]
+  selectedDeviceId: string
+  onSelectDevice: (deviceId: string) => void
+  onOpenDeviceMenu?: () => void
+  onStart: () => void
 }
 
-export function WhatsAppVoiceRecorderButton({ disabled, onRecorded }: WhatsAppVoiceRecorderButtonProps) {
-  const { status, elapsedMs, start, stop, cancel } = useVoiceRecorder({ onRecorded })
-  const isRecording = status === "recording"
-  const isBusy = status === "requesting" || status === "processing"
-  const label = isRecording ? "Parar gravação" : "Gravar áudio"
+export function WhatsAppVoiceRecorderButton({
+  disabled,
+  status,
+  devices,
+  selectedDeviceId,
+  onSelectDevice,
+  onOpenDeviceMenu,
+  onStart,
+}: WhatsAppVoiceRecorderButtonProps) {
+  const isBusy = status === "requesting" || status === "processing" || status === "sending"
+  const activeMicLabel =
+    devices.find((device) => device.deviceId === selectedDeviceId)?.label ?? "Microfone padrão"
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="inline-flex items-center">
       <TooltipProvider delayDuration={200}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               type="button"
               size="icon-sm"
-              variant={isRecording ? "destructive" : "ghost"}
-              aria-label={label}
-              aria-pressed={isRecording}
-              disabled={isBusy || (disabled && !isRecording)}
-              onClick={() => (isRecording ? stop() : void start())}
-              className={cn("relative rounded-full", !isRecording && "text-muted-foreground", COARSE_TARGET)}
+              variant="ghost"
+              aria-label="Gravar áudio"
+              disabled={disabled || isBusy}
+              onClick={onStart}
+              className={cn("rounded-full text-muted-foreground", COARSE_TARGET)}
             >
-              {isRecording ? (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 animate-ping rounded-full ring-2 ring-destructive/40 motion-reduce:animate-none motion-reduce:ring-0"
-                />
-              ) : null}
               {isBusy ? (
                 <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              ) : isRecording ? (
-                <Square aria-hidden="true" className="size-3 fill-current" />
               ) : (
                 <Mic aria-hidden="true" />
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
+          <TooltipContent>Gravar áudio ({activeMicLabel})</TooltipContent>
         </Tooltip>
       </TooltipProvider>
 
-      <span className="sr-only" aria-live="polite">
-        {isRecording ? "Gravando áudio" : ""}
-      </span>
-
-      {isRecording ? (
-        <>
-          <span role="timer" className="min-w-9 text-xs font-medium tabular-nums text-destructive">
-            {formatRecordingTime(elapsedMs)}
-          </span>
+      <DropdownMenu onOpenChange={(open) => { if (open) onOpenDeviceMenu?.() }}>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost"
-            aria-label="Descartar gravação"
-            onClick={cancel}
-            className={cn("rounded-full text-muted-foreground", COARSE_TARGET)}
+            aria-label="Selecionar microfone"
+            disabled={disabled || isBusy}
+            className={cn(
+              "-ml-0.5 rounded-full text-muted-foreground hover:text-foreground",
+              "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-8",
+            )}
           >
-            <Trash2 aria-hidden="true" />
+            <ChevronDown aria-hidden="true" className="size-3.5" />
           </Button>
-        </>
-      ) : null}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" side="top" className="w-64">
+          <DropdownMenuLabel>Microfone</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup value={selectedDeviceId} onValueChange={onSelectDevice}>
+            {devices.map((device) => (
+              <DropdownMenuRadioItem key={device.deviceId} value={device.deviceId}>
+                <span className="truncate">{device.label}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

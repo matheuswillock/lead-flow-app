@@ -1,6 +1,6 @@
 {
   "name": "corretor-studio-app",
-  "version": "0.401.4",
+  "version": "0.402.0",
   "private": true,
   "packageManager": "bun@1.3.14",
   "engines": {
@@ -49,7 +49,7 @@
     "design:check": "bun scripts/design/sync-tokens.ts --check",
     "skills:sync": "bun scripts/skills-sync.ts",
     "scaffold:feature": "bun scripts/scaffold-feature.ts",
-    "typecheck": "bun run prisma:generate && tsc --noEmit",
+    "typecheck": "bun run prisma:generate && node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint .",
     "eslint:fix": "eslint . --fix",
     "lint:check": "prettier --check .",
