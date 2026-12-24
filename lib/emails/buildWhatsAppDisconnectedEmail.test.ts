@@ -14,6 +14,7 @@ describe("buildWhatsAppDisconnectedEmail", () => {
     expect(html).toContain("Backstage &amp; Seguros")
     expect(html).toContain("https://www.corretorstudio.com/supa-1/whatsapp/configuracoes")
     expect(html).toContain("Reconectar WhatsApp")
-    expect(html).toContain("401: logged out from another device")
+    expect(html).toContain("O WhatsApp foi desconectado no celular ou em outro aparelho conectado.")
+    expect(html).not.toContain("401")
   })
 })

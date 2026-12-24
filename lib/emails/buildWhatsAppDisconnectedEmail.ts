@@ -1,4 +1,5 @@
 import { escapeHtml, escapeHtmlAttribute } from "@/lib/email/escape-html"
+import { resolveWhatsAppDisconnectReason } from "@/lib/whatsapp-studio/disconnect-reason"
 
 export interface WhatsAppDisconnectedEmailParams {
   masterName: string
@@ -14,7 +15,8 @@ export function buildWhatsAppDisconnectedEmail(
   const safeMasterName = escapeHtml(params.masterName)
   const safeTeamName = escapeHtml(params.teamName)
   const safeReconnectUrl = escapeHtmlAttribute(params.reconnectUrl)
-  const safeReason = params.reason?.trim() ? escapeHtml(params.reason.trim()) : null
+  const translatedReason = resolveWhatsAppDisconnectReason(params.reason, "disconnected")
+  const safeReason = translatedReason ? escapeHtml(translatedReason) : null
 
   return `
     <!DOCTYPE html>

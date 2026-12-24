@@ -11,6 +11,7 @@ import {
   type WhatsAppStudioMediaArchivePayload,
 } from "@/lib/queues/whatsapp-studio-media-archive"
 import { isArchivedMediaRef } from "@/lib/whatsapp-studio/media-archive"
+import { isWhatsAppAvatarUrlExpired } from "@/lib/whatsapp-studio/avatar-url"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
@@ -358,7 +359,7 @@ export class ProcessDApiWebhookUseCase {
         })
       }
 
-      if (!conversation.contactAvatarUrl) {
+      if (isWhatsAppAvatarUrlExpired(conversation.contactAvatarUrl)) {
         const avatarUrl = await this.provider
           .getContactAvatar({ sessionId: connection.sessionId, phone: contactPhone })
           .catch(() => null)

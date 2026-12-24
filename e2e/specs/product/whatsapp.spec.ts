@@ -216,12 +216,12 @@ test.describe("app/[supabaseId]/whatsapp", () => {
     await expect(page.getByRole("button", { name: "Contato A" })).toBeVisible()
     await page.getByRole("button", { name: "Contato A" }).click()
     await page.getByRole("button", { name: "Gravar áudio" }).click()
-    await expect(page.getByRole("button", { name: "Parar gravação" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Pausar gravação para ouvir prévia" })).toBeVisible()
     await expect(page.getByRole("timer")).toHaveText("0:01")
 
     await page.getByRole("button", { name: "Contato B" }).click()
     await expect(page.getByRole("heading", { name: "Contato B" })).toBeVisible()
-    const stopRecording = page.getByRole("button", { name: "Parar gravação" })
+    const stopRecording = page.getByRole("button", { name: "Pausar gravação para ouvir prévia" })
     if (await stopRecording.count()) {
       await stopRecording.click()
     }

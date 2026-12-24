@@ -13,7 +13,10 @@ import {
 import AIConversation from "@/components/smoothui/ai-conversation"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
 import { WhatsAppAudioBubble } from "./WhatsAppAudioBubble"
+import { WhatsAppVoiceComposerBar } from "./WhatsAppVoiceComposerBar"
 import { WhatsAppVoiceRecorderButton } from "./WhatsAppVoiceRecorderButton"
+import { useAudioInputDevices } from "../hooks/useAudioInputDevices"
+import { useVoiceRecorder } from "../hooks/useVoiceRecorder"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { toast } from "@/components/smoothui/toast"
@@ -97,12 +100,38 @@ export function WhatsAppChatThread({
   const composerRef = useRef<HTMLDivElement | null>(null)
   const dragDepthRef = useRef(0)
 
+  const audioDevices = useAudioInputDevices()
+  const handleSendRecordedAudio = async (file: File): Promise<boolean> => {
+    if (!isConnectedAndEnabled || isUploadingMedia || isSending) return false
+    const uploaded = await onUploadMedia(file, "voice_recording")
+    if (!uploaded) return false
+    const sent = await onSendMessage({
+      type: uploaded.type,
+      mediaUrl: uploaded.mediaUrl,
+      fileName: uploaded.fileName,
+      mimeType: uploaded.mimeType,
+      replyToMessageId: replyTo?.id ?? null,
+    })
+    if (sent) {
+      setReplyTo(null)
+    }
+    return Boolean(sent)
+  }
+
+  const voiceRecorder = useVoiceRecorder({
+    selectedDeviceId: audioDevices.selectedDeviceId,
+    onPermissionGranted: audioDevices.refreshDevices,
+    onSendAudio: handleSendRecordedAudio,
+  })
+  const cancelVoiceRecording = voiceRecorder.cancel
+
   useEffect(() => {
     setPendingAttachment(null)
     setIsDraggingFile(false)
     setReplyTo(null)
     dragDepthRef.current = 0
-  }, [conversation?.id])
+    cancelVoiceRecording()
+  }, [conversation?.id, cancelVoiceRecording])
 
   // Reavalia a janela de 15 minutos da edição sem depender de novo render dos dados.
   useEffect(() => {
@@ -304,8 +333,11 @@ export function WhatsAppChatThread({
                 contactPhone={conversation.contactPhone}
                 canEdit={canEditMessage(message, now)}
                 showContactAvatar={
-                  message.direction !== "outbound" &&
-                  (index === 0 || messages[index - 1]?.direction === "outbound")
+                  message.direction === "outbound"
+                    ? index === 0 ||
+                      messages[index - 1]?.direction !== "outbound" ||
+                      messages[index - 1]?.sentByProfileId !== message.sentByProfileId
+                    : index === 0 || messages[index - 1]?.direction === "outbound"
                 }
                 handlers={handlersFor(message)}
               />
@@ -357,36 +389,59 @@ export function WhatsAppChatThread({
         ) : null}
 
         <div ref={composerRef}>
-          <AIPromptInput
-            aria-label="Digite uma mensagem"
-            value={draft}
-            onValueChange={setDraft}
-            onSubmit={handleSubmit}
-            attachments={
-              pendingAttachment
-                ? [
-                    {
-                      id: pendingAttachment.mediaUrl,
-                      name: pendingAttachment.fileName,
-                      size: pendingAttachment.size,
-                    },
-                  ]
-                : []
-            }
-            onRemoveAttachment={() => setPendingAttachment(null)}
-            onAttach={() => fileInputRef.current?.click()}
-            attachLabel="Anexar arquivo"
-            disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
-            placeholder="Digite uma mensagem ou arraste um arquivo..."
-          >
-            {canRecordAudio ? (
-              <WhatsAppVoiceRecorderButton
-                key={conversation.id}
-                disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
-                onRecorded={(file) => void handleFileSelection(file, "voice_recording")}
-              />
-            ) : null}
-          </AIPromptInput>
+          {canRecordAudio &&
+          (voiceRecorder.status === "recording" ||
+            voiceRecorder.status === "processing" ||
+            voiceRecorder.status === "preview" ||
+            voiceRecorder.status === "sending") ? (
+            <WhatsAppVoiceComposerBar
+              status={voiceRecorder.status}
+              elapsedMs={voiceRecorder.elapsedMs}
+              liveBars={voiceRecorder.liveBars}
+              preview={voiceRecorder.preview}
+              onDiscard={voiceRecorder.cancel}
+              onPauseToPreview={voiceRecorder.stopToPreview}
+              onSendDirect={voiceRecorder.stopAndSend}
+              onSendPreview={() => void voiceRecorder.sendPreview()}
+              onReRecord={() => void voiceRecorder.start()}
+            />
+          ) : (
+            <AIPromptInput
+              aria-label="Digite uma mensagem"
+              value={draft}
+              onValueChange={setDraft}
+              onSubmit={handleSubmit}
+              attachments={
+                pendingAttachment
+                  ? [
+                      {
+                        id: pendingAttachment.mediaUrl,
+                        name: pendingAttachment.fileName,
+                        size: pendingAttachment.size,
+                      },
+                    ]
+                  : []
+              }
+              onRemoveAttachment={() => setPendingAttachment(null)}
+              onAttach={() => fileInputRef.current?.click()}
+              attachLabel="Anexar arquivo"
+              disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+              placeholder="Digite uma mensagem ou arraste um arquivo..."
+            >
+              {canRecordAudio ? (
+                <WhatsAppVoiceRecorderButton
+                  key={conversation.id}
+                  disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+                  status={voiceRecorder.status}
+                  devices={audioDevices.devices}
+                  selectedDeviceId={audioDevices.selectedDeviceId}
+                  onSelectDevice={audioDevices.selectDevice}
+                  onOpenDeviceMenu={() => void audioDevices.refreshDevices()}
+                  onStart={() => void voiceRecorder.start()}
+                />
+              ) : null}
+            </AIPromptInput>
+          )}
         </div>
       </div>
 
