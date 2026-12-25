@@ -1,15 +1,19 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { BadgeCheck, CalendarClock, Loader2, MessageCircle, Pencil, Trash2 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 
+import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import { Button } from "@/components/reui/button"
 import { parseLocalToUtc } from "@/lib/dates"
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { availableOffsets, INTERVIEW_REMINDER_OFFSETS } from "@/lib/lead-follow-up/reminder-plan"
-import { buildInterviewMessage, buildWhatsAppLink, formatInterviewLocal } from "@/lib/lead-interview/interview-whatsapp"
+import { buildInterviewMessage, formatInterviewLocal, normalizeWhatsAppPhone } from "@/lib/lead-interview/interview-whatsapp"
+import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { InterviewForm, type InterviewDraft } from "./InterviewForm"
 import { InterviewNoticeDialog } from "./InterviewNoticeDialog"
@@ -41,6 +45,8 @@ function draftOf(interview: LeadInterview): InterviewDraft {
  */
 export function LeadAdministratorInterviewSection({ clientName, clientPhone, brokerName, canManage, ...scope }: Props) {
   const { tz } = useTimezone()
+  const featureAccess = useOptionalFeatureAccess()
+  const useWhatsAppStudio = featureAccess?.hasAccess(FEATURE_SLUGS.WHATSAPP) ?? false
   const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
   const [interview, setInterview] = useState<LeadInterview | null>(null)
   const [draft, setDraft] = useState<InterviewDraft>(EMPTY_DRAFT)
@@ -65,8 +71,10 @@ export function LeadAdministratorInterviewSection({ clientName, clientPhone, bro
     void load()
   }, [load])
 
-  const whatsAppLink = useMemo(() => {
+  const whatsAppDestination = useMemo(() => {
     if (!interview) return null
+    const normalizedPhone = normalizeWhatsAppPhone(clientPhone)
+    if (!normalizedPhone) return null
     const message = buildInterviewMessage({
       clientName,
       scheduledLocal: interview.scheduledLocal,
@@ -74,8 +82,16 @@ export function LeadAdministratorInterviewSection({ clientName, clientPhone, bro
       notes: interview.notes,
       brokerName,
     })
-    return buildWhatsAppLink(clientPhone, message)
-  }, [interview, clientName, clientPhone, brokerName])
+    return resolveWhatsAppDestinationUrl({
+      useWhatsAppStudio,
+      supabaseId,
+      leadId,
+      phone: normalizedPhone,
+      message,
+    })
+  }, [interview, clientName, clientPhone, brokerName, useWhatsAppStudio, supabaseId, leadId])
+  const whatsAppLink = whatsAppDestination?.href ?? null
+  const isInternalWhatsApp = whatsAppDestination?.isInternal ?? false
 
   const offsetsForDraft = useMemo(() => {
     if (!draft.scheduledLocal) return INTERVIEW_REMINDER_OFFSETS
@@ -158,6 +174,7 @@ export function LeadAdministratorInterviewSection({ clientName, clientPhone, bro
         open={askToNotify}
         clientName={clientName.split(" ")[0] ?? ""}
         whatsAppLink={whatsAppLink}
+        isInternalWhatsApp={isInternalWhatsApp}
         onSend={() => void markNotified()}
         onPostpone={() => void postpone()}
       />
@@ -188,6 +205,7 @@ export function LeadAdministratorInterviewSection({ clientName, clientPhone, bro
         <InterviewSummary
           interview={interview}
           whatsAppLink={whatsAppLink}
+          isInternalWhatsApp={isInternalWhatsApp}
           canManage={canManage}
           disabled={isSaving}
           onSend={() => void markNotified()}
@@ -226,6 +244,7 @@ export function LeadAdministratorInterviewSection({ clientName, clientPhone, bro
 function InterviewSummary({
   interview,
   whatsAppLink,
+  isInternalWhatsApp = false,
   canManage,
   disabled,
   onSend,
@@ -234,6 +253,7 @@ function InterviewSummary({
 }: {
   interview: LeadInterview
   whatsAppLink: string | null
+  isInternalWhatsApp?: boolean
   canManage: boolean
   disabled: boolean
   onSend: () => void
@@ -261,10 +281,17 @@ function InterviewSummary({
         <div className="flex flex-wrap items-center gap-2">
           {whatsAppLink ? (
             <Button asChild size="sm" className="max-lg:min-h-11">
-              <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" onClick={onSend}>
-                <MessageCircle data-icon="inline-start" aria-hidden />
-                Avisar cliente no WhatsApp
-              </a>
+              {isInternalWhatsApp ? (
+                <Link href={whatsAppLink} onClick={onSend}>
+                  <MessageCircle data-icon="inline-start" aria-hidden />
+                  Avisar cliente no WhatsApp
+                </Link>
+              ) : (
+                <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" onClick={onSend}>
+                  <MessageCircle data-icon="inline-start" aria-hidden />
+                  Avisar cliente no WhatsApp
+                </a>
+              )}
             </Button>
           ) : (
             <p className="text-xs text-muted-foreground">Cadastre o telefone do cliente para avisar pelo WhatsApp.</p>

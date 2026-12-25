@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { BadgeCheck, Lightbulb, MessageCircle, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
@@ -13,6 +14,7 @@ export function NurtureContactCard({
   dueLabel,
   message,
   whatsAppLink,
+  isInternalWhatsApp = false,
   canEdit,
   onRemove,
 }: {
@@ -20,6 +22,7 @@ export function NurtureContactCard({
   dueLabel: string
   message: string
   whatsAppLink: string | null
+  isInternalWhatsApp?: boolean
   canEdit: boolean
   onRemove: () => void
 }) {
@@ -54,10 +57,17 @@ export function NurtureContactCard({
       <div className="flex flex-wrap items-center gap-2">
         {whatsAppLink ? (
           <Button asChild size="sm" variant="outline" className="max-lg:min-h-11">
-            <a href={whatsAppLink} target="_blank" rel="noopener noreferrer">
-              <MessageCircle data-icon="inline-start" aria-hidden />
-              Enviar no WhatsApp
-            </a>
+            {isInternalWhatsApp ? (
+              <Link href={whatsAppLink}>
+                <MessageCircle data-icon="inline-start" aria-hidden />
+                Enviar no WhatsApp
+              </Link>
+            ) : (
+              <a href={whatsAppLink} target="_blank" rel="noopener noreferrer">
+                <MessageCircle data-icon="inline-start" aria-hidden />
+                Enviar no WhatsApp
+              </a>
+            )}
           </Button>
         ) : (
           <p className="text-xs text-muted-foreground">Cadastre o telefone do lead para enviar pelo WhatsApp.</p>

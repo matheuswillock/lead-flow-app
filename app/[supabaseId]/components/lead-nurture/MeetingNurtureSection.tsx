@@ -4,14 +4,17 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2, Plus, Sprout } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 
+import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext"
 import { useTimezone } from "@/app/context/TimezoneContext"
 import { useConfirmDelete } from "@/components/confirm-delete-dialog"
 import { Button } from "@/components/reui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/reui/field"
 import { Input } from "@/components/reui/input"
 import { parseLocalToUtc } from "@/lib/dates"
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { MEETING_NURTURE_PLAYBOOK } from "@/lib/lead-follow-up/meeting-nurture-playbook"
-import { buildWhatsAppLink } from "@/lib/lead-interview/interview-whatsapp"
+import { normalizeWhatsAppPhone } from "@/lib/lead-interview/interview-whatsapp"
+import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 import { NurtureContactCard } from "./NurtureContactCard"
 import { meetingNurtureService, type NurturePlan, type NurtureScope } from "./meetingNurtureService"
@@ -43,6 +46,8 @@ function formatWhen(iso: string, tz: string, withWeekday = false): string {
  */
 export function MeetingNurtureSection({ leadName, leadPhone, sdrName, canEdit, ...scope }: Props) {
   const { tz } = useTimezone()
+  const featureAccess = useOptionalFeatureAccess()
+  const useWhatsAppStudio = featureAccess?.hasAccess(FEATURE_SLUGS.WHATSAPP) ?? false
   const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
   const [plan, setPlan] = useState<NurturePlan | null>(null)
   const [isAdding, setIsAdding] = useState(false)
@@ -159,13 +164,24 @@ export function MeetingNurtureSection({ leadName, leadPhone, sdrName, canEdit, .
               meetingLabel,
               sdrName: sdrName ?? "",
             })
+            const normalizedPhone = normalizeWhatsAppPhone(leadPhone)
+            const destination = normalizedPhone
+              ? resolveWhatsAppDestinationUrl({
+                  useWhatsAppStudio,
+                  supabaseId: scope.supabaseId,
+                  leadId: scope.leadId,
+                  phone: normalizedPhone,
+                  message,
+                })
+              : null
             return (
               <NurtureContactCard
                 key={contact.id}
                 contact={contact}
                 dueLabel={formatWhen(contact.dueAt, tz)}
                 message={message}
-                whatsAppLink={buildWhatsAppLink(leadPhone, message)}
+                whatsAppLink={destination?.href ?? null}
+                isInternalWhatsApp={destination?.isInternal ?? false}
                 canEdit={canEdit}
                 onRemove={() =>
                   confirmDelete({
