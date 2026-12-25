@@ -1126,7 +1126,29 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.meetingTitle !== undefined) updateData.meetingTitle = data.meetingTitle || null;
       if (data.meetingNotes !== undefined) updateData.meetingNotes = data.meetingNotes || null;
       if (data.meetingLink !== undefined) updateData.meetingLink = data.meetingLink || null;
-      if (data.meetingHeald !== undefined) updateData.meetingHeald = data.meetingHeald || null;
+      if (data.meetingHeald !== undefined) {
+        if (data.meetingHeald === "yes") {
+          const effectiveMeetingDate =
+            data.meetingDate !== undefined
+              ? data.meetingDate
+                ? new Date(data.meetingDate)
+                : null
+              : existingLead?.meetingDate ?? null;
+          if (
+            !effectiveMeetingDate ||
+            Number.isNaN(effectiveMeetingDate.getTime()) ||
+            effectiveMeetingDate.getTime() > Date.now()
+          ) {
+            return new Output(
+              false,
+              [],
+              ["Só é possível marcar reunião realizada a partir do horário da reunião."],
+              null
+            );
+          }
+        }
+        updateData.meetingHeald = data.meetingHeald || null;
+      }
       if (data.meetingPresenceConfirmed !== undefined) {
         if (data.meetingPresenceConfirmed === true) {
           const effectiveStatus = data.status ?? existingLead?.status;
@@ -1145,8 +1167,8 @@ export class LeadUseCase implements ILeadUseCase {
           if (effectiveIsTransfer) {
             return new Output(false, [], ["Pré-agendamento de transferência não pode ser confirmado como agenda."], null);
           }
-          if (!effectiveMeetingDate || effectiveMeetingDate.getTime() <= Date.now()) {
-            return new Output(false, [], ["Só é possível confirmar agenda antes do horário da reunião."], null);
+          if (!effectiveMeetingDate || effectiveMeetingDate.getTime() > Date.now()) {
+            return new Output(false, [], ["Só é possível confirmar agenda a partir do horário da reunião."], null);
           }
 
           updateData.meetingPresenceConfirmed = true;

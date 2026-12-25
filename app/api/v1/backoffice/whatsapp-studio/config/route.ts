@@ -13,6 +13,13 @@ const updateSchema = z.object({
   clearPreviousWebhookSecret: z.boolean().optional(),
   audioRecordingEnabled: z.boolean().optional(),
   audioRecordingTeamIds: z.array(z.string().uuid()).optional(),
+  audioTranscriptionEnabled: z.boolean().optional(),
+  audioTranscriptionTeamIds: z.array(z.string().uuid()).optional(),
+  audioTranscriptionUserIds: z.array(z.string().uuid()).optional(),
+  whisperBaseUrl: z.string().url("URL do servidor Whisper inválida").optional(),
+  whisperApiKey: z.string().optional(),
+  whisperModel: z.string().max(120).optional(),
+  whisperTimeoutMs: z.number().int().min(5000).max(180000).optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -55,6 +62,13 @@ export async function PUT(request: NextRequest) {
       clearPreviousWebhookSecret: parsed.data.clearPreviousWebhookSecret,
       audioRecordingEnabled: parsed.data.audioRecordingEnabled,
       audioRecordingTeamIds: parsed.data.audioRecordingTeamIds,
+      audioTranscriptionEnabled: parsed.data.audioTranscriptionEnabled,
+      audioTranscriptionTeamIds: parsed.data.audioTranscriptionTeamIds,
+      audioTranscriptionUserIds: parsed.data.audioTranscriptionUserIds,
+      whisperBaseUrl: parsed.data.whisperBaseUrl,
+      whisperApiKey: parsed.data.whisperApiKey,
+      whisperModel: parsed.data.whisperModel,
+      whisperTimeoutMs: parsed.data.whisperTimeoutMs,
       actorProfileId: auth.access.profileId,
     })
 

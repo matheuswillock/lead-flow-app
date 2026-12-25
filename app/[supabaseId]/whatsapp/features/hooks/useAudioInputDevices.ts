@@ -1,12 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { toast } from "@/components/smoothui/toast"
 import {
   AUDIO_INPUT_STORAGE_KEY,
   DEFAULT_AUDIO_DEVICE_ID,
   buildAudioInputOptions,
+  hasExposedAudioLabels,
   resolveSelectedAudioDeviceId,
   type AudioInputDeviceOption,
+  type MicrophonePermissionState,
 } from "./audioInputDevices"
 
 function readStoredDeviceId(): string | null {
@@ -34,6 +37,8 @@ export function useAudioInputDevices() {
   const [selectedDeviceId, setSelectedDeviceIdState] = useState<string>(
     () => readStoredDeviceId() ?? DEFAULT_AUDIO_DEVICE_ID,
   )
+  const [permissionState, setPermissionState] = useState<MicrophonePermissionState>("unknown")
+  const [isRequestingPermission, setIsRequestingPermission] = useState(false)
 
   const refreshDevices = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) {
@@ -46,9 +51,54 @@ export function useAudioInputDevices() {
       setSelectedDeviceIdState((current) =>
         resolveSelectedAudioDeviceId(options, readStoredDeviceId() ?? current),
       )
+      if (hasExposedAudioLabels(list)) {
+        setPermissionState("granted")
+      }
     } catch {
       // Mantém a opção padrão caso o navegador bloqueie enumerateDevices.
     }
+  }, [])
+
+  const requestPermission = useCallback(async (): Promise<boolean> => {
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      toast.error("Gravação de áudio exige conexão segura (HTTPS) e um navegador com microfone.")
+      return false
+    }
+
+    setIsRequestingPermission(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream.getTracks().forEach((track) => track.stop())
+      setPermissionState("granted")
+      await refreshDevices()
+      return true
+    } catch (error) {
+      const name = error instanceof Error ? error.name : ""
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        setPermissionState("denied")
+        toast.error("Permita o acesso ao microfone no navegador para listar e gravar áudio.")
+      } else if (name === "NotFoundError" || name === "OverconstrainedError") {
+        toast.error("Nenhum microfone encontrado neste dispositivo.")
+      } else {
+        toast.error("Não foi possível acessar o microfone.")
+      }
+      return false
+    } finally {
+      setIsRequestingPermission(false)
+    }
+  }, [refreshDevices])
+
+  const markPermissionGranted = useCallback(() => {
+    setPermissionState("granted")
+    void refreshDevices()
+  }, [refreshDevices])
+
+  const markPermissionDenied = useCallback(() => {
+    setPermissionState("denied")
   }, [])
 
   const selectDevice = useCallback((deviceId: string) => {
@@ -58,22 +108,57 @@ export function useAudioInputDevices() {
 
   useEffect(() => {
     void refreshDevices()
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.addEventListener) {
-      return
+
+    let permissionStatus: PermissionStatus | null = null
+    let cancelled = false
+
+    const syncPermission = async () => {
+      if (typeof navigator === "undefined" || !navigator.permissions?.query) return
+      try {
+        const status = await navigator.permissions.query({ name: "microphone" as PermissionName })
+        if (cancelled) return
+        permissionStatus = status
+        setPermissionState(status.state)
+        if (status.state === "granted") {
+          void refreshDevices()
+        }
+        status.onchange = () => {
+          setPermissionState(status.state)
+          if (status.state === "granted") {
+            void refreshDevices()
+          }
+        }
+      } catch {
+        // Alguns navegadores (ex.: Safari) não suportam query("microphone").
+      }
     }
+
+    void syncPermission()
+
+    const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined
     const handleChange = () => {
       void refreshDevices()
     }
-    navigator.mediaDevices.addEventListener("devicechange", handleChange)
+    mediaDevices?.addEventListener?.("devicechange", handleChange)
+
     return () => {
-      navigator.mediaDevices.removeEventListener("devicechange", handleChange)
+      cancelled = true
+      if (permissionStatus) {
+        permissionStatus.onchange = null
+      }
+      mediaDevices?.removeEventListener?.("devicechange", handleChange)
     }
   }, [refreshDevices])
 
   return {
     devices,
     selectedDeviceId,
+    permissionState,
+    isRequestingPermission,
     selectDevice,
     refreshDevices,
+    requestPermission,
+    markPermissionGranted,
+    markPermissionDenied,
   }
 }

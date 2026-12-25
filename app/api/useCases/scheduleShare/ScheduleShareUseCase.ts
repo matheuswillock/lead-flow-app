@@ -5,6 +5,23 @@ import type { IScheduleShareUseCase } from "./IScheduleShareUseCase";
 export class ScheduleShareUseCase implements IScheduleShareUseCase {
   constructor(private readonly scheduleShareService: IScheduleShareService) {}
 
+  async getExistingPublicShare(input: {
+    leadId: string;
+    teamId: string;
+  }): Promise<Output> {
+    try {
+      const result = await this.scheduleShareService.getExistingPublicShare(input);
+      return new Output(true, [], [], result);
+    } catch (error) {
+      return new Output(
+        false,
+        [],
+        [error instanceof Error ? error.message : "Erro ao consultar link público do agendamento."],
+        null
+      );
+    }
+  }
+
   async createPublicShare(input: {
     leadId: string;
     teamId: string;

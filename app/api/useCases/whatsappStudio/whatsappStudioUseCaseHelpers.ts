@@ -3,6 +3,7 @@ import type {
   WhatsAppStudioMessageDirection,
   WhatsAppStudioMessageStatus,
   WhatsAppStudioMessageType,
+  WhatsAppStudioTranscriptionStatus,
 } from "@prisma/client"
 import { Output } from "@/lib/output"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
@@ -72,6 +73,10 @@ export interface WhatsAppMessageDto {
   mediaUrl: string | null
   mediaMimeType: string | null
   mediaFileName: string | null
+  transcription: string | null
+  transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
+  transcriptionError: string | null
+  transcribedAt: string | null
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: string
@@ -146,6 +151,10 @@ export function toMessageDto(record: ConversationMessageRecord): WhatsAppMessage
     mediaUrl: record.mediaUrl,
     mediaMimeType: record.mediaMimeType,
     mediaFileName: record.mediaFileName,
+    transcription: record.transcription,
+    transcriptionStatus: record.transcriptionStatus,
+    transcriptionError: record.transcriptionError,
+    transcribedAt: record.transcribedAt ? record.transcribedAt.toISOString() : null,
     status: record.status,
     sentByProfileId: record.sentByProfileId,
     timestamp: record.timestamp.toISOString(),

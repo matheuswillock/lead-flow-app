@@ -19,13 +19,20 @@ const meeting = {
 };
 
 describe("PublicMeetingView", () => {
-  it("does not enable join before backend authorization", () => {
+  it("does not enable join before backend authorization and renders LP sections", () => {
     const html = renderToStaticMarkup(
       <PublicMeetingView status="ready" data={meeting} error={null} onRetry={async () => {}} />,
     );
 
     expect(html).toContain("disabled");
-    expect(html).toContain("Sua reunião está agendada");
+    expect(html).toContain("Plano de saúde de empresário");
+    expect(html).toContain("Ana Souza");
+    expect(html).toContain("Participar da reunião");
+    expect(html).toContain("Dois caminhos.");
+    expect(html).toContain("Como ");
+    expect(html).toContain("O que fazemos ");
+    expect(html).toContain("O primeiro passo é ");
+    expect(html).toContain("/operadoras/sulamerica.svg");
     expect(html).toContain("Para aceitar ou recusar, use o convite da reunião recebido por e-mail.");
     expect(html).not.toContain("Ver evento no Google Calendar");
   });
@@ -40,8 +47,8 @@ describe("PublicMeetingView", () => {
       />,
     );
 
-    expect(html).toContain("href=\"https://meet.example.com/room\"");
-    expect(html).toContain("href=\"https://calendar.google.com/event\"");
+    expect(html).toContain('href="https://meet.example.com/room"');
+    expect(html).toContain('href="https://calendar.google.com/event"');
     expect(html).toContain("Ver evento no Google Calendar");
   });
 });
