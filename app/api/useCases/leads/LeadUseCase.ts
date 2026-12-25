@@ -1134,7 +1134,11 @@ export class LeadUseCase implements ILeadUseCase {
                 ? new Date(data.meetingDate)
                 : null
               : existingLead?.meetingDate ?? null;
-          if (effectiveMeetingDate && effectiveMeetingDate.getTime() > Date.now()) {
+          if (
+            !effectiveMeetingDate ||
+            Number.isNaN(effectiveMeetingDate.getTime()) ||
+            effectiveMeetingDate.getTime() > Date.now()
+          ) {
             return new Output(
               false,
               [],
