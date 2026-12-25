@@ -571,6 +571,53 @@ export function useWhatsAppStudioHook() {
     [activeTeamId, selectedConversationId],
   )
 
+  const handleTranscribeMessage = useCallback(
+    async (messageId: string) => {
+      if (!activeTeamId || !selectedConversationId) return false
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === messageId && item.transcriptionStatus !== "completed"
+            ? { ...item, transcriptionStatus: "pending", transcriptionError: null }
+            : item,
+        ),
+      )
+      try {
+        const result = await whatsAppStudioService.transcribeMessage(
+          activeTeamId,
+          selectedConversationId,
+          messageId,
+        )
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId
+              ? {
+                  ...item,
+                  transcription: result.transcription ?? item.transcription ?? null,
+                  transcriptionStatus: result.transcriptionStatus,
+                  transcriptionError: result.transcriptionError,
+                  transcribedAt: result.transcribedAt ?? item.transcribedAt ?? null,
+                }
+              : item,
+          ),
+        )
+        return true
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Não foi possível iniciar a transcrição"
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === messageId && item.transcriptionStatus === "pending"
+              ? { ...item, transcriptionStatus: "failed", transcriptionError: message }
+              : item,
+          ),
+        )
+        toast.error(message)
+        return false
+      }
+    },
+    [activeTeamId, selectedConversationId],
+  )
+
   const listTeamLeadTags = useCallback(async (): Promise<WhatsAppTeamTag[]> => {
     if (!activeTeamId) return []
     try {
@@ -711,6 +758,7 @@ export function useWhatsAppStudioHook() {
     searchLeads,
     handleEditMessage,
     handleDeleteMessage,
+    handleTranscribeMessage,
     listTeamLeadTags,
     handleAddLeadTag,
     handleRemoveLeadTag,

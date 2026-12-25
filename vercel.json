@@ -109,6 +109,17 @@
         }
       ]
     },
+    "app/api/queues/whatsapp-studio-audio-transcription/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "whatsapp-studio-audio-transcription",
+          "retryAfterSeconds": 30,
+          "initialDelaySeconds": 0,
+          "maxConcurrency": 1
+        }
+      ]
+    },
     "app/api/queues/radar-profile-sync/route.ts": {
       "experimentalTriggers": [
         {

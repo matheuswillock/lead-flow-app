@@ -153,6 +153,11 @@ export async function PUT(
         return NextResponse.json(output, { status: 400 });
       }
 
+      if (body.meetingHeald === "yes" && lead.meetingDate && lead.meetingDate.getTime() > Date.now()) {
+        const output = new Output(false, [], ["Só é possível marcar reunião realizada a partir do horário da reunião."], null);
+        return NextResponse.json(output, { status: 400 });
+      }
+
       if (!canMarkMeetingHeald) {
         const output = new Output(false, [], ["Acesso negado: somente o closer do lead, o manager ou o master pode marcar reunião como realizada."], null);
         return NextResponse.json(output, { status: 403 });
@@ -182,8 +187,8 @@ export async function PUT(
         return NextResponse.json(output, { status: 400 });
       }
 
-      if (!lead.meetingDate || lead.meetingDate.getTime() <= Date.now()) {
-        const output = new Output(false, [], ["Só é possível confirmar agenda antes do horário da reunião."], null);
+      if (!lead.meetingDate || lead.meetingDate.getTime() > Date.now()) {
+        const output = new Output(false, [], ["Só é possível confirmar agenda a partir do horário da reunião."], null);
         return NextResponse.json(output, { status: 400 });
       }
 

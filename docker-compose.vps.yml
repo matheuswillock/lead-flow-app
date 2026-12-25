@@ -73,8 +73,37 @@ services:
       timeout: 10s
       retries: 3
 
+  whisper-asr:
+    image: fedirz/faster-whisper-server:latest-cpu
+    container_name: whisper_asr
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file: .env.whisper
+    environment:
+      WHISPER__MODEL: "Systran/faster-whisper-small"
+      WHISPER__INFERENCE_DEVICE: "cpu"
+      WHISPER__COMPUTE_TYPE: "int8"
+      WHISPER__CPU_THREADS: "2"
+      WHISPER__NUM_WORKERS: "1"
+    volumes:
+      - whisper_models:/root/.cache/huggingface
+    networks:
+      - studio-bot-net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   openwa_sessions_tmp:
+  whisper_models:
 
 networks:
   studio-bot-net:

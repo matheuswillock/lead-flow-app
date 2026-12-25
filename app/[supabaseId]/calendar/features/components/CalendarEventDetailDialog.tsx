@@ -43,6 +43,7 @@ import type { CalendarDisplayItem } from "../context/CalendarTypes"
 import type { AttendeeRole, ScheduleAttendee } from "../services/ICalendarService"
 import { getCloserLabel } from "../utils/calendarHelpers"
 import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url"
+import { hasMeetingStarted } from "@/lib/lead-meeting"
 import { toastUserError } from "@/lib/ui/to-user-toast-message"
 
 const RSVP_LABEL: Record<ScheduleAttendee["responseStatus"], string> = {
@@ -348,7 +349,9 @@ export function CalendarEventDetailDialog({
                               : undefined
                           }
                           meetingHeld={
-                            lead.status === "scheduled" && canToggleMeetingHeald
+                            lead.status === "scheduled" &&
+                            canToggleMeetingHeald &&
+                            hasMeetingStarted(lead.meetingDate)
                               ? {
                                   held: lead.meetingHeald === "yes",
                                   saving: meetingHealdSavingId === lead.id,
