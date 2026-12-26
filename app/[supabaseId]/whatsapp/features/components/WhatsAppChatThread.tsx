@@ -326,11 +326,20 @@ export function WhatsAppChatThread({
           contentKey={messages.length}
           className="relative flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-6"
         >
-          {isLoadingMessages && messages.length === 0 ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((item) => (
-                <ContentSkeleton key={item} loading className="h-14 w-2/3 rounded-xl" />
-              ))}
+          {isLoadingMessages ? (
+            <div role="status" aria-label="Carregando mensagens" className="space-y-3">
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-12 w-56 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-14 w-64 rounded-2xl" />
+              </div>
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-16 w-72 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-12 w-48 rounded-2xl" />
+              </div>
             </div>
           ) : messages.length === 0 ? (
             <Empty className="min-h-[220px]">

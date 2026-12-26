@@ -50,6 +50,8 @@ export function useWhatsAppStudioHook() {
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
   const [conversationsError, setConversationsError] = useState<string | null>(null)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
+  const selectedConversationIdRef = useRef<string | null>(selectedConversationId)
+  selectedConversationIdRef.current = selectedConversationId
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
   const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
   const [isSendingMessage, setIsSendingMessage] = useState(false)
@@ -158,6 +160,7 @@ export function useWhatsAppStudioHook() {
         const result = await whatsAppStudioService.listMessages(activeTeamId, conversationId, {
           limit: 60,
         })
+        if (selectedConversationIdRef.current !== conversationId) return
         setMessages(result.messages)
         await whatsAppStudioService.markAsRead(activeTeamId, conversationId).catch(() => null)
         setConversations((prev) =>
@@ -167,11 +170,13 @@ export function useWhatsAppStudioHook() {
           window.dispatchEvent(new CustomEvent("whatsapp-studio:unread-changed"))
         }
       } catch (error) {
-        if (!options?.silent) {
+        if (!options?.silent && selectedConversationIdRef.current === conversationId) {
           toast.error(error instanceof Error ? error.message : "Erro ao carregar mensagens")
         }
       } finally {
-        if (!options?.silent) setIsLoadingMessages(false)
+        if (!options?.silent && selectedConversationIdRef.current === conversationId) {
+          setIsLoadingMessages(false)
+        }
       }
     },
     [activeTeamId],
@@ -191,9 +196,12 @@ export function useWhatsAppStudioHook() {
 
   useEffect(() => {
     if (selectedConversationId) {
+      setMessages([])
+      setIsLoadingMessages(true)
       void loadMessages(selectedConversationId)
     } else {
       setMessages([])
+      setIsLoadingMessages(false)
     }
   }, [selectedConversationId, loadMessages])
 
