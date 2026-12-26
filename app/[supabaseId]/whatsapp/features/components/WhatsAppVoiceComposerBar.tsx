@@ -146,7 +146,7 @@ export function WhatsAppVoiceComposerBar({
           </Button>
         </div>
       ) : preview ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full bg-muted/60 px-2.5 py-1">
+        <div className="ml-auto flex min-w-0 max-w-sm flex-1 items-center gap-2.5 rounded-full bg-muted/60 px-2.5 py-1">
           <audio
             ref={audioRef}
             preload="metadata"
