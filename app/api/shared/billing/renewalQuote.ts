@@ -95,9 +95,22 @@ export function addMonths(date: Date, months: number): Date {
 }
 
 /**
+ * Período comprado: começa no vencimento antigo, para quem paga atrasado não ganhar dias. Se esse
+ * período já terminou na data do pagamento (atraso maior que o prazo pago), ou se não há vencimento,
+ * começa no pagamento: ninguém paga por um período que já acabou.
+ */
+function resolvePaidPeriod(currentDueDate: Date | null, months: number, paidAt: Date): { start: Date; end: Date } {
+  if (currentDueDate) {
+    const end = addMonths(currentDueDate, months)
+    if (end > paidAt) return { start: currentDueDate, end }
+  }
+  return { start: paidAt, end: addMonths(paidAt, months) }
+}
+
+/**
  * Cotação da renovação para um prazo: mesmos preços do checkout (plano + usuários adicionais pelo
  * valor mensal x meses + times com preço único pelo período). O anual e o ilimitado concedido pelo time interno não cobram usuários.
- * O novo período começa no vencimento antigo, para quem paga atrasado não ganhar dias.
+ * O novo período segue `resolvePaidPeriod`, a mesma regra aplicada na confirmação do pagamento.
  */
 export function quoteRenewalCycle(
   option: SelfCheckoutCycleOption,
@@ -133,15 +146,15 @@ export function quoteRenewalCycle(
   const extraUsersTotal = roundMoney(billedUsers.length * extraUserPrice * option.months)
   const extraTeamsTotal = roundMoney(billedTeams.length * extraTeamPrice)
   const extras = roundMoney(extraUsersTotal + extraTeamsTotal)
-  const periodStart = account.currentDueDate ?? now
+  const period = resolvePaidPeriod(account.currentDueDate, option.months, now)
   const planCardTotal = option.creditCardTotal ?? null
 
   return {
     cycle: option.cycle,
     label: option.label,
     months: option.months,
-    periodStart: periodStart.toISOString(),
-    periodEnd: addMonths(periodStart, option.months).toISOString(),
+    periodStart: period.start.toISOString(),
+    periodEnd: period.end.toISOString(),
     planPixTotal: option.pixTotal,
     planCardTotal,
     maxInstallments: Math.max(1, Math.min(option.maxInstallments ?? 1, option.months)),
@@ -214,7 +227,7 @@ function isRenewalCycle(cycle: string): cycle is SelfCheckoutCycle {
 }
 
 /**
- * Vencimento depois do pagamento: o prazo escolhido somado ao vencimento antigo. Regularizações
+ * Vencimento depois do pagamento: fim do período comprado (`resolvePaidPeriod`). Regularizações
  * antigas, sem prazo gravado ("one-time"), mantêm a regra anterior de 30 dias a partir do pagamento.
  */
 export function resolveRenewedPeriod(input: { cycle: string; currentDueDate: Date | null; now: Date }): {
@@ -225,7 +238,7 @@ export function resolveRenewedPeriod(input: { cycle: string; currentDueDate: Dat
     return { nextDueDate: new Date(input.now.getTime() + 30 * 24 * 60 * 60 * 1000), cycle: null }
   }
   return {
-    nextDueDate: addMonths(input.currentDueDate ?? input.now, CYCLE_MONTHS[input.cycle]),
+    nextDueDate: resolvePaidPeriod(input.currentDueDate, CYCLE_MONTHS[input.cycle], input.now).end,
     cycle: input.cycle,
   }
 }

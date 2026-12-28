@@ -319,6 +319,23 @@ describe("BillingGracePaymentRepository.completeAndRestoreAccess", () => {
       expect(profileSubscriptionCreate).not.toHaveBeenCalled()
     })
 
+    it("atraso maior que o ciclo: conta da data do pagamento, mesmo com o evento processado depois", async () => {
+      billingGracePaymentFindFirst.mockReset()
+      profileFindUnique.mockReset()
+      billingGracePaymentFindFirst.mockResolvedValueOnce({ ...confirmedPayment, confirmedAt: new Date("2026-12-14T10:00:00.000Z") })
+      profileFindUnique.mockResolvedValueOnce({ ...overdueAccount, subscriptionNextDueDate: new Date("2026-09-13T00:00:00.000Z") })
+
+      await complete()
+
+      expect(profileSubscriptionUpdateMany).toHaveBeenLastCalledWith({
+        where: { profileId: "master-1" },
+        data: expect.objectContaining({
+          subscriptionStatus: "active",
+          subscriptionNextDueDate: new Date("2027-01-14T10:00:00.000Z"),
+        }),
+      })
+    })
+
     it("registra no histórico o que foi resolvido, com antes e depois", async () => {
       await complete()
 

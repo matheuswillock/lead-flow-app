@@ -239,7 +239,8 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       })
       const currentCycle = account?.subscription?.subscriptionCycle ?? account?.subscriptionCycle ?? null
       const currentDueDate = account?.subscriptionNextDueDate ?? account?.subscription?.subscriptionNextDueDate ?? null
-      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate, now })
+      // Conta da data do pagamento, não do processamento: o evento pode chegar ou ser refeito depois.
+      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate, now: payment.confirmedAt ?? now })
       const isMemberPro = account?.userTypeAssignment?.userType.slug === "member_pro"
       const hadCycleOrPackageUnlimited = isMemberPro || isAnnualRenewalCycle(currentCycle)
       const nextHasUnlimitedUsers =

@@ -219,7 +219,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 ## D24. Renovação na baixa de fatura recorrente
 
 - **Decisão (2026-11-30):** o dono confirmou a regra atual. A baixa externa de fatura recorrente usa `resolveRenewedPeriod` com dois travamentos: recusa ciclo cancelado e ciclo já coberto, para não estender um período que já foi pago ou encerrado.
-- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código.
+- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código. A regra de período foi complementada pela D31.
 
 ## D25. E-mail de inadimplência só na carência, para o master
 
@@ -270,6 +270,14 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Dados:** a migration `20261130214933_encerra-concessoes-acesso-temporario.sql` encerra todas as concessões `billing_access_graces` ativas (marca como resolvidas, sem apagar). Autorizada pelo dono no chat em 2026-11-30 ("a partir daqui vamos passar a cobrar corretamente"). As migrations rodam no merge do PR (integração do Supabase), então as concessões acabam junto com a entrada do código. Reversível por concessão (ver o comentário da migration).
 - **Limites:** o cron de aviso continua sem consultar a decisão de acesso (conta anual, Member PRO ativo ou assinatura permanente em `past_due` ainda pode receber o aviso); o e-mail não cobre o Member PRO perdido (não é `past_due`); a faixa do app diz "Assinatura vencida" também para o Member PRO perdido.
 - **Status:** decidido e implementado em 2026-11-30 na branch `feature/carencia-vencidos-inicio-em-2026-11-30`; testes de unidade com relógio congelado dentro e fora da janela.
+
+## D31. Atraso maior que o prazo pago conta da data do pagamento
+
+- **Decisão (dono, 2026-12-28):** o período pago continua somado ao vencimento antigo. Só quando esse período já teria terminado na data do pagamento, ele conta a partir do pagamento.
+- **Por quê:** quem pagava com mais de um ciclo de atraso recebia um vencimento já passado e continuava bloqueado mesmo tendo pago.
+- **Onde vale:** `resolvePaidPeriod` (`app/api/shared/billing/renewalQuote.ts`) é a fonte única da cotação mostrada na página de pagamento, da confirmação do pagamento e da baixa externa de fatura recorrente (D19, D24). Na baixa externa conta a data em que ela é registrada.
+- **Limite:** o corte é o fim do período, sem mínimo de dias. Quem paga pouco antes dele segue pela regra normal e recebe só os dias que restam.
+- **Status:** decidido e implementado em 2026-12-28.
 
 ## Pontos abertos sem decisão do dono
 
