@@ -113,7 +113,8 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Decisão:** `PAYMENT_PROVIDER_RENEWAL_ENABLED` (`lib/payment-provider/renewal-kill-switch.ts`) é o ponto único que liga o corte do D10. Só o valor `true` liga. Desligado (padrão), o pagamento da renovação pelo roteador continua funcionando normalmente e o Asaas não é tocado.
 - **Por quê:** o corte cancela uma assinatura em produção com base numa premissa ainda não verificada no sandbox (D10). Quem liga é o dono, depois de verificar.
 - **Divergência do pedido original:** o pedido original falava em desligar "só a renovação do AbacatePay". A renovação reativa já roda em produção e não passa por esta chave, para não derrubar um fluxo que funciona. A chave ficou restrita ao único comportamento novo e irreversível: cancelar o Asaas.
-- **Status:** decidido em 2026-11-25.
+- **Revisão (dono, 2026-12-28):** "Todo novo pagamento será responsável por migrar, não existe migração manual dos pagamentos." O corte do D10 deixa de depender da chave e roda em todo pagamento confirmado. A chave passa a ligar só o cron que repassa a carteira no vencimento, sem pagamento. O risco que motivou a chave fica coberto pela conferência do próprio corte, que relê as cobranças e falha se alguma seguir em aberto.
+- **Status:** decidido em 2026-11-25, revisto em 2026-12-28.
 
 ## D12. E-mail da carência: dois avisos, com link para a página de pagamento
 
