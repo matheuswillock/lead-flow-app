@@ -39,6 +39,7 @@ const transaction = {
   billingGracePayment: { findFirst: paymentFindFirst, update: paymentUpdate },
   profile: { findUnique: profileFindUnique, findMany: profileFindMany, update: profileUpdate },
   profileSubscription: { updateMany: profileSubscriptionUpdateMany },
+  subscriptionChangeLog: { create: mock(async () => ({})) },
   team: { findMany: teamFindMany },
   teamMember: { deleteMany: teamMemberDeleteMany },
   lead: { findMany: leadFindMany, updateMany: leadUpdateMany },

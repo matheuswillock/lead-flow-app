@@ -47,7 +47,9 @@ export function BillingGraceCycleChoice({ cycles, value, disabled, onChange }: {
     <section aria-labelledby="renewal-cycle-title" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id="renewal-cycle-title" className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-foreground">Período do plano</h2>
-        <p className="text-sm text-muted-foreground">O novo período começa no seu último vencimento.</p>
+        <p className="text-sm text-muted-foreground">
+          O novo período começa no seu último vencimento. Com atraso maior que o período escolhido, começa no dia do pagamento.
+        </p>
       </div>
       <RadioGroup
         aria-labelledby="renewal-cycle-title"

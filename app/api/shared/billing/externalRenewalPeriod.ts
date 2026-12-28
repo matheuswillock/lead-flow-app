@@ -5,7 +5,8 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
 /**
  * Efeito, na assinatura, da baixa externa de uma renovação recorrente. Aplica a mesma regra da
- * regularização paga (`resolveRenewedPeriod`): um ciclo somado ao vencimento anterior. Devolve
+ * regularização paga (`resolveRenewedPeriod`): um ciclo somado ao vencimento anterior ou, com
+ * atraso maior que o ciclo, à data da baixa. Devolve
  * `null` quando a baixa não deve mexer na assinatura: cancelada, ou fatura mais antiga que o
  * vencimento atual (o ciclo dela já foi coberto).
  */

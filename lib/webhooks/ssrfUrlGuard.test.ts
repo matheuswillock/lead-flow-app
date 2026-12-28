@@ -1,9 +1,12 @@
-import { describe, expect, test } from "bun:test";
-import {
-  assertSafeWebhookTargetUrl,
-  assertSafeWebhookTargetUrlResolved,
-  isPrivateIpAddress,
-} from "./ssrfUrlGuard";
+import { describe, expect, mock, test } from "bun:test";
+
+// DNS simulado: o resultado não pode depender da rede de quem roda a suíte.
+const lookupMock = mock(async () => [{ address: "93.184.215.14", family: 4 }]);
+mock.module("node:dns/promises", () => ({ lookup: lookupMock }));
+
+const { assertSafeWebhookTargetUrl, assertSafeWebhookTargetUrlResolved, isPrivateIpAddress } = await import(
+  "./ssrfUrlGuard"
+);
 
 describe("assertSafeWebhookTargetUrl", () => {
   test("aceita HTTPS público", () => {
@@ -56,8 +59,14 @@ describe("assertSafeWebhookTargetUrlResolved", () => {
     const result = await assertSafeWebhookTargetUrlResolved("https://example.com/hook");
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.pinnedAddress).toBeTruthy();
-      expect(result.pinnedFamily === 4 || result.pinnedFamily === 6).toBe(true);
+      expect(result.pinnedAddress).toBe("93.184.215.14");
+      expect(result.pinnedFamily).toBe(4);
     }
+  });
+
+  test("rejeita host público que resolve para IP privado", async () => {
+    lookupMock.mockResolvedValueOnce([{ address: "10.0.0.5", family: 4 }]);
+    const result = await assertSafeWebhookTargetUrlResolved("https://example.com/hook");
+    expect(result.ok).toBe(false);
   });
 });
