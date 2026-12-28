@@ -123,7 +123,8 @@ export class PaymentValidationUseCase implements IPaymentValidationUseCase {
       if (await this.shouldPreserveLocalStatus(dto)) {
         const message = 'Conta segue por outro provedor: status local preservado';
         console.info(`[PaymentValidationUseCase] ${message}`, { event: dto.event });
-        return new Output(true, [message], [], { success: true, isPaid: false, message });
+        const result: PaymentValidationResult = { success: true, isPaid: false, message, localStatusPreserved: true };
+        return new Output(true, [message], [], result);
       }
 
       const result = await this.paymentValidationService.processWebhook(

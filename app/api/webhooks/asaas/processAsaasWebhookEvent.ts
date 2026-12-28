@@ -1,11 +1,12 @@
-import { PaymentRepository } from "@/app/api/infra/data/repositories/payment/PaymentRepository";
-import type { PaymentValidationResult } from "@/app/api/services/PaymentValidation/IPaymentValidationService";
+import {
+  asaasWebhookAccountRepository,
+  type LegacySubscriptionSnapshot,
+} from "@/app/api/infra/data/repositories/asaasWebhook/AsaasWebhookAccountRepository";
 import type {
-  AsaasPayment,
-  AsaasSubscription,
-} from "@/app/api/services/PaymentValidation/AsaasWebhookTypes";
-import { PaymentValidationService } from "@/app/api/services/PaymentValidation/PaymentValidationService";
-import { PaymentValidationUseCase } from "@/app/api/useCases/payments/PaymentValidationUseCase";
+  PaymentValidationResult,
+  ProcessWebhookDTO,
+} from "@/app/api/useCases/payments/IPaymentValidationUseCase";
+import { createPaymentValidationUseCase } from "@/app/api/useCases/payments/paymentValidationComposition";
 import { getFullUrl } from "@/lib/utils/app-url";
 import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted";
 import { invalidateAccountAccessStatusCache } from "@/lib/cache/invalidation";
@@ -98,19 +99,15 @@ export async function processAsaasWebhookEvent(
     return;
   }
 
-  const paymentRepository = new PaymentRepository();
-  const paymentValidationService = new PaymentValidationService(paymentRepository);
-  const paymentValidationUseCase = new PaymentValidationUseCase(paymentValidationService);
-
   const webhookPayload = (hasPayment ? body.payment : body.subscription) as
-    | AsaasPayment
-    | AsaasSubscription
+    | ProcessWebhookDTO["payment"]
     | undefined;
 
   let isPaid = false;
+  let canSyncSubscription = false;
 
   if (webhookPayload) {
-    const paymentValidationOutput = await paymentValidationUseCase.processWebhook({
+    const paymentValidationOutput = await createPaymentValidationUseCase().processWebhook({
       event: body.event ?? "",
       payment: webhookPayload,
       // Achado P1 (thread PRRT_...YP_y): a conta já está resolvida aqui e
@@ -123,6 +120,9 @@ export async function processAsaasWebhookEvent(
     const result =
       (paymentValidationOutput.result as PaymentValidationResult | null) ?? null;
     isPaid = result?.isPaid === true;
+    // Sem resultado, a validação falhou antes de saber se a conta já paga por
+    // outro provedor: não sincroniza, para não derrubar um período pago.
+    canSyncSubscription = result !== null && !result.localStatusPreserved;
 
     console.info("[AsaasWebhookRoute][process] payment validation", {
       eventId,
@@ -166,7 +166,6 @@ export async function processAsaasWebhookEvent(
 
     if (checkoutSessionId) {
       try {
-        const { prisma } = await import("@/app/api/infra/data/prisma");
         // Achado cursor[bot] (PR #1137, round 10): checkoutSessionId
         // colide entre contas (C33) igual paymentId — sem o filtro por
         // account aqui, o gate podia marcar isOperatorPayment=true com a
@@ -176,19 +175,17 @@ export async function processAsaasWebhookEvent(
         // conhecido (allowlist), e o fallback por externalReference nunca
         // rodava porque isOperatorPayment já estava true — cliente pagou,
         // não recebeu, sem retry.
-        const pendingOperator = await prisma.pendingOperator.findFirst({
-          where: { paymentId: checkoutSessionId, asaasAccount: account },
-        });
-
-        isOperatorPayment = !!pendingOperator;
+        isOperatorPayment = await asaasWebhookAccountRepository.hasPendingOperator(
+          checkoutSessionId,
+          account
+        );
 
         // Mesmo achado para PendingAction — filtra por account antes de
         // suprimir o fallback por externalReference.
-        const pendingAction = await prisma.pendingAction.findFirst({
-          where: { checkoutId: checkoutSessionId, status: "pending", asaasAccount: account },
-        });
-
-        isPendingActionPayment = !!pendingAction;
+        isPendingActionPayment = await asaasWebhookAccountRepository.hasPendingAction(
+          checkoutSessionId,
+          account
+        );
       } catch (error) {
         rethrowIfPrerenderInterrupted(error);
         console.error("[AsaasWebhookRoute][process] pendingOperator lookup failed", {
@@ -510,30 +507,24 @@ export async function processAsaasWebhookEvent(
     }
   }
 
-  if (body.event === "SUBSCRIPTION_CREATED" || body.event === "SUBSCRIPTION_UPDATED") {
+  if (
+    canSyncSubscription &&
+    (body.event === "SUBSCRIPTION_CREATED" || body.event === "SUBSCRIPTION_UPDATED")
+  ) {
     const subscription = body.subscription;
 
     if (subscription?.id && subscription?.customer) {
       try {
-        const { prisma } = await import("@/app/api/infra/data/prisma");
         // C33 (E4): filtra pela conta do evento — sem isso um cus_ colidindo
         // entre as duas contas aplicaria a assinatura no profile errado.
-        const manager = await prisma.profile.findFirst({
-          where: {
-            asaasCustomerId: subscription.customer,
-            asaasCustomerAccount: account,
-            role: "manager",
-          },
-        });
+        const managerId = await asaasWebhookAccountRepository.findManagerId(
+          subscription.customer,
+          account
+        );
 
-        if (manager) {
+        if (managerId) {
           const nextDueDate = parseBrazilianDate(subscription.nextDueDate ?? "");
-          const updateData: {
-            asaasSubscriptionId: string;
-            asaasSubscriptionAccount: AsaasAccountId;
-            subscriptionCycle: string;
-            subscriptionNextDueDate?: Date;
-          } = {
+          const updateData: LegacySubscriptionSnapshot = {
             asaasSubscriptionId: subscription.id,
             asaasSubscriptionAccount: account,
             subscriptionCycle: subscription.cycle || "MONTHLY",
@@ -543,12 +534,9 @@ export async function processAsaasWebhookEvent(
             updateData.subscriptionNextDueDate = nextDueDate;
           }
 
-          await prisma.profile.update({
-            where: { id: manager.id },
-            data: updateData,
-          });
+          await asaasWebhookAccountRepository.syncSubscription(managerId, updateData);
 
-          invalidateAccountAccessStatusCache({ accountMasterId: manager.id });
+          invalidateAccountAccessStatusCache({ accountMasterId: managerId });
         } else {
           console.warn("[AsaasWebhookRoute][process] manager not found", {
             eventId,
@@ -571,18 +559,14 @@ export async function processAsaasWebhookEvent(
 
   if (subscriptionStatusChangeEvents.includes(body.event ?? "") && body.subscription?.customer) {
     try {
-      const { prisma } = await import("@/app/api/infra/data/prisma");
       // C33 (E4): mesma razão do lookup acima — filtra pela conta do evento.
-      const manager = await prisma.profile.findFirst({
-        where: {
-          asaasCustomerId: body.subscription.customer,
-          asaasCustomerAccount: account,
-          role: "manager",
-        },
-      });
+      const managerId = await asaasWebhookAccountRepository.findManagerId(
+        body.subscription.customer,
+        account
+      );
 
-      if (manager) {
-        invalidateAccountAccessStatusCache({ accountMasterId: manager.id });
+      if (managerId) {
+        invalidateAccountAccessStatusCache({ accountMasterId: managerId });
       } else {
         console.warn("[AsaasWebhookRoute][process] manager not found for status invalidation", {
           eventId,
