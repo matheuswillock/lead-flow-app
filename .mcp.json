@@ -25,6 +25,10 @@
     "d-api-docs": {
       "type": "http",
       "url": "https://docs.d-api.cloud/mcp"
+    },
+    "abacatepay": {
+      "type": "http",
+      "url": "https://mcp.abacatepay.com/mcp"
     }
   }
 }
