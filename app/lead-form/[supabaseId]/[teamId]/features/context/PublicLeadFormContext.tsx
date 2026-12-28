@@ -1,34 +1,21 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext } from "react";
 import { usePublicLeadForm } from "./PublicLeadFormHook";
 import type { PublicLeadFormState, PublicLeadFormActions } from "./PublicLeadFormTypes";
 
-type PublicLeadFormContextValue = PublicLeadFormState &
-  PublicLeadFormActions & {
-    hasWhatsAppStudioAccess: boolean;
-  };
+type PublicLeadFormContextValue = PublicLeadFormState & PublicLeadFormActions;
 
 const PublicLeadFormContext = createContext<PublicLeadFormContextValue | null>(null);
 
 interface PublicLeadFormProviderProps {
   teamId: string;
   legacySupabaseId?: string;
-  hasWhatsAppStudioAccess?: boolean;
   children: React.ReactNode;
 }
 
-export function PublicLeadFormProvider({
-  teamId,
-  legacySupabaseId,
-  hasWhatsAppStudioAccess = false,
-  children,
-}: PublicLeadFormProviderProps) {
-  const formValue = usePublicLeadForm(teamId, legacySupabaseId);
-  const value = useMemo(
-    () => ({ ...formValue, hasWhatsAppStudioAccess }),
-    [formValue, hasWhatsAppStudioAccess],
-  );
+export function PublicLeadFormProvider({ teamId, legacySupabaseId, children }: PublicLeadFormProviderProps) {
+  const value = usePublicLeadForm(teamId, legacySupabaseId);
 
   return (
     <PublicLeadFormContext.Provider value={value}>

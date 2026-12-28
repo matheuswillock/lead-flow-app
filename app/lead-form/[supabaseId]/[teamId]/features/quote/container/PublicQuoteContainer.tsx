@@ -14,7 +14,7 @@ import { QuoteLinkDialog } from "../components/QuoteLinkDialog";
 
 /** Aba Cotação: perguntas, análise e laudo, no visual do simulador. */
 export function PublicQuoteContainer() {
-  const { hasWhatsAppStudioAccess } = usePublicLeadFormContext();
+  const { whatsAppStudioEnabled } = usePublicLeadFormContext();
   const quote = usePublicQuote();
   const { answers, view, diagnosis } = quote;
 
@@ -120,7 +120,7 @@ export function PublicQuoteContainer() {
         link={quote.clientLink}
         clientName={answers.name}
         clientPhone={answers.phone}
-        useWhatsAppStudio={hasWhatsAppStudioAccess}
+        useWhatsAppStudio={whatsAppStudioEnabled}
       />
     </PlanSimulatorShell>
   );
