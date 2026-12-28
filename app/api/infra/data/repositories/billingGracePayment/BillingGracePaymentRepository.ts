@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BillingGracePayment, Prisma } from "@prisma/client"
+import { markAccountOnRouter } from "@/app/api/infra/data/repositories/providerRenewal/markAccountOnRouter"
 import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import {
   isAnnualRenewalCycle,
@@ -224,12 +225,15 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       const account = await transaction.profile.findUnique({
         where: { id: payment.accountId },
         select: {
+          subscriptionStatus: true,
           subscriptionNextDueDate: true,
           subscriptionCycle: true,
           hasUnlimitedUsers: true,
           functions: true,
           activeTeamId: true,
-          subscription: { select: { subscriptionCycle: true, subscriptionNextDueDate: true } },
+          subscription: {
+            select: { subscriptionStatus: true, subscriptionCycle: true, subscriptionNextDueDate: true, provider: true },
+          },
           userTypeAssignment: { select: { userType: { select: { slug: true } } } },
         },
       })
@@ -256,7 +260,42 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
           ...(nextHasUnlimitedUsers !== undefined ? { hasUnlimitedUsers: nextHasUnlimitedUsers } : {}),
         },
       })
-      await transaction.profileSubscription.updateMany({ where: { profileId: payment.accountId }, data })
+      // A assinatura passa a ser de quem recebeu: aviso de provedor antigo deixa de valer para ela.
+      const subscriptionRows = await transaction.profileSubscription.updateMany({
+        where: { profileId: payment.accountId },
+        data: { ...data, provider: payment.provider },
+      })
+      if (subscriptionRows.count === 0) {
+        await markAccountOnRouter(transaction, payment.accountId, payment.provider)
+      }
+      await transaction.subscriptionChangeLog.create({
+        data: {
+          profileId: payment.accountId,
+          source: "billing_renewal_payment",
+          actorProfileId: audit.actorProfileId,
+          changeType: "renewal_payment_applied",
+          eventType: "renewed",
+          before: {
+            profileStatus: account?.subscriptionStatus ?? null,
+            profileSubscriptionStatus: account?.subscription?.subscriptionStatus ?? null,
+            subscriptionNextDueDate: currentDueDate?.toISOString() ?? null,
+            subscriptionCycle: currentCycle,
+            provider: account?.subscription?.provider ?? null,
+          },
+          after: {
+            profileStatus: "active",
+            profileSubscriptionStatus: "active",
+            subscriptionNextDueDate: renewal.nextDueDate.toISOString(),
+            subscriptionCycle: renewal.cycle ?? currentCycle,
+            provider: payment.provider,
+          },
+          metadata: {
+            resolution: `Pagamento da renovação aplicado: assinatura ativa até ${renewal.nextDueDate.toISOString().slice(0, 10)} (ciclo ${payment.cycle}).`,
+            paymentId: payment.id,
+            amountCents: payment.amountCents,
+          },
+        },
+      })
       if (payment.revokedTeamIds.length > 0) {
         await deactivateAccountTeams(transaction, payment.accountId, payment.revokedTeamIds, now)
       }
