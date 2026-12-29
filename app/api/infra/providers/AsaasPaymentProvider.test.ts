@@ -283,6 +283,7 @@ describe("AsaasPaymentProvider — histórico de cobranças", () => {
       PENDING: "OPEN",
       OVERDUE: "OVERDUE",
       CONFIRMED: "PAID",
+      REFUSED: "REFUSED",
       REFUNDED: "REFUNDED",
       CHARGEBACK_DISPUTE: "IN_REVIEW",
       STATUS_NOVO: "UNKNOWN",

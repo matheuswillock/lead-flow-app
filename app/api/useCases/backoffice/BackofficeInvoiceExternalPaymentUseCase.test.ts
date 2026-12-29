@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test"
 import { listProofUrls, readExternalPaymentRecord, type ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import { Output } from "@/lib/output"
-import { BackofficeInvoiceExternalPaymentUseCase } from "./BackofficeInvoiceExternalPaymentUseCase"
+
+// A CI não carrega .env: sem isto, montar a URL do app falha antes do que se quer testar.
+mock.module("@/lib/utils/app-url", () => ({ getFullUrl: (path: string) => `https://app.example.com${path}` }))
+
+const { BackofficeInvoiceExternalPaymentUseCase } = await import("./BackofficeInvoiceExternalPaymentUseCase")
 
 const NOW = new Date("2026-06-15T15:00:00.000Z")
 const actor = { profileId: "op-1", backofficeUserId: "bo-1", backofficeEmail: "op@example.com" }

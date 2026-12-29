@@ -21,6 +21,9 @@ import { RenewalInvoiceSource } from "@/app/api/services/backofficeInvoices/Rene
 import type { ProviderCharge } from "@/lib/payment-provider/contracts"
 import { BackofficeClientInvoicesUseCase } from "./BackofficeClientInvoicesUseCase"
 
+// A CI não carrega .env: sem isto, montar a URL do app falha antes do que se quer testar.
+mock.module("@/lib/utils/app-url", () => ({ getFullUrl: (path: string) => `https://app.example.com${path}` }))
+
 const NOW = new Date("2026-06-15T15:00:00.000Z")
 const MASTER_ID = "master-1"
 const PROVIDER = "OUTRO_PSP"
@@ -391,6 +394,25 @@ describe("BackofficeClientInvoicesUseCase.getById", () => {
 
     expect(missing.errorMessages).toEqual(["Fatura não encontrada"])
     expect(down.errorMessages).toEqual(["Erro ao carregar detalhes da fatura"])
+  })
+})
+
+describe("BackofficeClientInvoicesUseCase.list — período", () => {
+  it("não mistura vencimentos futuros nos últimos dias nem outro mês no mês atual", async () => {
+    const accounts = [
+      ["2026-05-31", "2026-06-10", "2026-06-15", "2026-06-16", "2026-06-30", "2026-07-01"].map((dueOn) =>
+        charge({ externalId: dueOn, dueOn })
+      ),
+    ]
+
+    expect(ids(await list({ accounts }, { period: "7d" })).sort()).toEqual(["2026-06-10", "2026-06-15"])
+    expect(ids(await list({ accounts }, { period: "this_month" })).sort()).toEqual([
+      "2026-06-10",
+      "2026-06-15",
+      "2026-06-16",
+      "2026-06-30",
+    ])
+    expect(ids(await list({ accounts }))).toHaveLength(6)
   })
 })
 

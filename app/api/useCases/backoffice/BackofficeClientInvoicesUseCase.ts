@@ -1,6 +1,8 @@
 import { Output } from "@/lib/output"
 import {
   addDaysInTz,
+  endOfDayInTz,
+  endOfMonthInTz,
   DEFAULT_TZ,
   parseDateKeyToUtc,
   resolveTimezone,
@@ -202,11 +204,12 @@ function matchesPeriod(
 ): boolean {
   if (period === "all") return true
   if (!dueDate) return false
-  const start =
+  const [start, end] =
     period === "this_month"
-      ? startOfMonthInTz(now, timezone)
-      : startOfDayInTz(addDaysInTz(now, -PERIOD_DAYS[period], timezone), timezone)
-  return parseDateKeyToUtc(dueDate, timezone) >= start
+      ? [startOfMonthInTz(now, timezone), endOfMonthInTz(now, timezone)]
+      : [startOfDayInTz(addDaysInTz(now, -PERIOD_DAYS[period], timezone), timezone), endOfDayInTz(now, timezone)]
+  const due = parseDateKeyToUtc(dueDate, timezone)
+  return due >= start && due <= end
 }
 
 function paginate(records: readonly InvoiceRecord[], options: ListClientInvoicesOptions) {
