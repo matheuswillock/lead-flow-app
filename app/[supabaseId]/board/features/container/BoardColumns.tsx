@@ -1,8 +1,15 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FilePen, Mail, Phone } from "lucide-react";
 import { Badge } from "@/components/reui/badge";
+import {
+  Kanban,
+  KanbanBoard,
+  KanbanColumn,
+  KanbanColumnContent,
+  KanbanOverlay,
+  type KanbanCommitMeta,
+} from "@/components/reui/kanban";
 import { getLeadStatusStageColor } from "@/lib/lead-status";
-import { div as MotionDiv } from "framer-motion/client";
 import { COLUMNS, formatDate } from "../context/BoardContext";
 import useBoardContext from "../context/BoardHook";
 import { useTimezone } from "@/app/context/TimezoneContext";
@@ -12,10 +19,7 @@ import { NoLeadsEmpty } from "@/app/[supabaseId]/components/NoLeadsEmpty";
 import { LeadsLoader } from "./LeadsLoader";
 import { LeadsError } from "./LeadsError";
 import { LeadCard } from "./LeadCard";
-import { Lead } from "../context/BoardTypes";
-
-const EDGE_AUTOSCROLL_THRESHOLD_PX = 96;
-const EDGE_AUTOSCROLL_MAX_SPEED_PX = 24;
+import { ColumnKey, Lead } from "../context/BoardTypes";
 
 interface BoardColumnsProps {
     onFinalizeContract: (lead: Lead) => void;
@@ -43,96 +47,85 @@ export default function BoardColumns({
         onlyDraft,
         isLoading,
         errors,
-        handleCardMouseDown,
-        handleCardDragStart,
         handleCardClick,
-        onDrop,
-        onDragOver
+        moveLeadToColumn,
     } = useBoardContext();
     const { tz } = useTimezone();
     const isReadOnlyAccess = useIsReadOnlyAccess();
 
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const [previewColumns, setPreviewColumns] = useState<Record<string, Lead[]> | null>(null);
+    const isDraggingRef = useRef(false);
 
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container) return;
+    const columnsMap = useMemo(() => {
+        const map: Record<string, Lead[]> = {};
+        for (const { key } of COLUMNS) {
+            map[key] = filtered[key] ?? [];
+        }
+        return map;
+    }, [filtered]);
 
-        let rafId: number | null = null;
-        let speed = 0;
+    const activeColumns = previewColumns ?? columnsMap;
 
-        const step = () => {
-            if (speed === 0) {
-                rafId = null;
-                return;
+    const leadById = useMemo(() => {
+        const map = new Map<string, Lead>();
+        for (const items of Object.values(activeColumns)) {
+            for (const item of items) {
+                map.set(item.id, item);
             }
-            container.scrollLeft += speed;
-            rafId = requestAnimationFrame(step);
-        };
+        }
+        return map;
+    }, [activeColumns]);
 
-        const ensureLoop = () => {
-            if (rafId === null) {
-                rafId = requestAnimationFrame(step);
-            }
-        };
+    const handleCardOpen = useCallback(
+        (lead: Lead) => {
+            if (isDraggingRef.current) return;
+            handleCardClick(lead);
+        },
+        [handleCardClick],
+    );
 
-        const stopLoop = () => {
-            if (rafId !== null) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-            }
-            speed = 0;
-        };
-
-        const handleDragOver = (event: DragEvent) => {
-            const rect = container.getBoundingClientRect();
-            const distanceFromLeft = event.clientX - rect.left;
-            const distanceFromRight = rect.right - event.clientX;
-
-            if (distanceFromLeft < EDGE_AUTOSCROLL_THRESHOLD_PX) {
-                const ratio = Math.max(0, 1 - distanceFromLeft / EDGE_AUTOSCROLL_THRESHOLD_PX);
-                speed = -Math.ceil(ratio * EDGE_AUTOSCROLL_MAX_SPEED_PX);
-                ensureLoop();
-            } else if (distanceFromRight < EDGE_AUTOSCROLL_THRESHOLD_PX) {
-                const ratio = Math.max(0, 1 - distanceFromRight / EDGE_AUTOSCROLL_THRESHOLD_PX);
-                speed = Math.ceil(ratio * EDGE_AUTOSCROLL_MAX_SPEED_PX);
-                ensureLoop();
-            } else {
-                stopLoop();
-            }
-        };
-
-        const handleDragLeave = (event: DragEvent) => {
-            const nextTarget = event.relatedTarget as Node | null;
-            if (!nextTarget || !container.contains(nextTarget)) {
-                stopLoop();
-            }
-        };
-
-        container.addEventListener("dragover", handleDragOver);
-        container.addEventListener("dragleave", handleDragLeave);
-        container.addEventListener("drop", stopLoop);
-        window.addEventListener("dragend", stopLoop);
-
-        return () => {
-            stopLoop();
-            container.removeEventListener("dragover", handleDragOver);
-            container.removeEventListener("dragleave", handleDragLeave);
-            container.removeEventListener("drop", stopLoop);
-            window.removeEventListener("dragend", stopLoop);
-        };
+    const handleDragStart = useCallback(() => {
+        isDraggingRef.current = true;
     }, []);
 
+    const handleDragCancel = useCallback(() => {
+        setPreviewColumns(null);
+        window.setTimeout(() => {
+            isDraggingRef.current = false;
+        }, 0);
+    }, []);
+
+    const handleValueCommit = useCallback(
+        (_nextValue: Record<string, Lead[]>, meta: KanbanCommitMeta<Lead>) => {
+            window.setTimeout(() => {
+                isDraggingRef.current = false;
+            }, 0);
+
+            if (
+                meta.kind !== "item" ||
+                meta.activeContainer === meta.overContainer
+            ) {
+                setPreviewColumns(null);
+                return;
+            }
+
+            const leadId = String(meta.event.active.id);
+            const fromColumn = meta.activeContainer as ColumnKey;
+            const toColumn = meta.overContainer as ColumnKey;
+
+            void moveLeadToColumn(leadId, fromColumn, toColumn).finally(() => {
+                setPreviewColumns(null);
+            });
+        },
+        [moveLeadToColumn],
+    );
+
     if (isLoading) {
-        return (
-            <LeadsLoader />
-        );
+        return <LeadsLoader />;
     }
 
     if (errors.api) {
-        return (
-            <LeadsError error={errors.api} />
-        );
+        return <LeadsError error={errors.api} />;
     }
 
     const teamHasNoLeads =
@@ -215,64 +208,92 @@ export default function BoardColumns({
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">
-            <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent pointer-events-none" />
-            <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none" />
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
 
-            <div
-                ref={scrollContainerRef}
-                className="kanban-scrollbar grid auto-cols-[minmax(18rem,20rem)] grid-flow-col gap-4 overflow-x-auto pb-2 pr-2 flex-1 min-h-0 h-full items-stretch"
+            <Kanban
+                value={activeColumns}
+                onValueChange={setPreviewColumns}
+                onValueCommit={handleValueCommit}
+                onDragStart={handleDragStart}
+                onDragCancel={handleDragCancel}
+                getItemValue={(lead) => lead.id}
+                restoreOnCancel
+                className="flex min-h-0 flex-1 flex-col"
             >
-                {COLUMNS.map(({ key, title }) => {
-                    const items = filtered[key] || [];
-                    return (
-                        <MotionDiv
-                            key={key}
-                            className="group col-span-1 flex h-full min-h-0 flex-col rounded-2xl border bg-card p-3 shadow-sm"
-                            drag={false}
-                            onDrop={(e) => onDrop(e, key)}
-                            onDragOver={onDragOver}
-                        >
-                            {/* Column Header */}
-                            <div
-                                className="board-column-head mb-2 flex h-12 items-center justify-between rounded-md px-2 py-1"
-                                style={{ "--stage-color": getLeadStatusStageColor(key) } as CSSProperties}
+                <KanbanBoard className="kanban-scrollbar flex min-h-0 flex-1 items-stretch gap-4 overflow-x-auto pb-2 pr-2">
+                    {COLUMNS.map(({ key, title }) => {
+                        const items = activeColumns[key] ?? [];
+                        return (
+                            <KanbanColumn
+                                key={key}
+                                value={key}
+                                disabled
+                                className="flex h-full min-h-0 w-[19rem] shrink-0 flex-col rounded-2xl border bg-card p-3 opacity-100 shadow-sm"
                             >
-                                <h2 className="text-base font-semibold">{title}</h2>
-                                <Badge variant="secondary" className="rounded-full">
-                                    {items.length}
-                                </Badge>
-                            </div>
+                                <div
+                                    className="board-column-head mb-2.5 flex h-11 shrink-0 items-center justify-between rounded-lg px-3 py-1.5"
+                                    style={{ "--stage-color": getLeadStatusStageColor(key) } as CSSProperties}
+                                >
+                                    <h2 className="truncate text-sm font-semibold">{title}</h2>
+                                    <Badge variant="secondary" className="rounded-full tabular-nums">
+                                        {items.length}
+                                    </Badge>
+                                </div>
 
-                            {/* Cards Zone */}
-                            <div className="kanban-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pr-3">
-                                {items.length === 0 && (
-                                    <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
-                                        {isReadOnlyAccess ? "Nenhum lead" : "Solte aqui"}
-                                    </div>
-                                )}
+                                <KanbanColumnContent
+                                    value={key}
+                                    className="kanban-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-0.5 pr-1.5"
+                                >
+                                    {items.length === 0 ? (
+                                        <div className="flex min-h-24 flex-1 items-center justify-center rounded-xl border border-dashed border-border/70 text-sm text-muted-foreground">
+                                            {isReadOnlyAccess ? "Nenhum lead" : "Solte aqui"}
+                                        </div>
+                                    ) : (
+                                        items.map((lead) => (
+                                            <LeadCard
+                                                key={lead.id}
+                                                lead={lead}
+                                                columnKey={key}
+                                                handleCardClick={handleCardOpen}
+                                                onFinalizeContract={onFinalizeContract}
+                                                onScheduleMeeting={onScheduleMeeting}
+                                                onNoShow={onNoShow}
+                                                onResendScheduleInvite={onResendScheduleInvite}
+                                                onConfirmMeetingPresence={onConfirmMeetingPresence}
+                                                isConfirmingMeetingPresence={confirmingPresenceLeadId === lead.id}
+                                                attachmentCount={lead.attachmentCount || 0}
+                                            />
+                                        ))
+                                    )}
+                                </KanbanColumnContent>
+                            </KanbanColumn>
+                        );
+                    })}
+                </KanbanBoard>
 
-                                {items.map((lead) => (
-                                    <LeadCard
-                                        key={lead.id}
-                                        lead={lead}
-                                        columnKey={key}
-                                        handleCardMouseDown={handleCardMouseDown}
-                                        handleCardDragStart={handleCardDragStart}
-                                        handleCardClick={handleCardClick}
-                                        onFinalizeContract={onFinalizeContract}
-                                        onScheduleMeeting={onScheduleMeeting}
-                                        onNoShow={onNoShow}
-                                        onResendScheduleInvite={onResendScheduleInvite}
-                                        onConfirmMeetingPresence={onConfirmMeetingPresence}
-                                        isConfirmingMeetingPresence={confirmingPresenceLeadId === lead.id}
-                                        attachmentCount={lead.attachmentCount || 0}
-                                    />
-                                ))}
+                <KanbanOverlay>
+                    {({ value }) => {
+                        const draggedLead = leadById.get(String(value));
+                        if (!draggedLead) {
+                            return (
+                                <div className="h-24 w-[18rem] rounded-xl border-2 border-dashed border-primary/50 bg-card/85 shadow-lg" />
+                            );
+                        }
+                        return (
+                            <div className="w-[18rem] rotate-1 opacity-95 shadow-xl">
+                                <LeadCard
+                                    lead={draggedLead}
+                                    columnKey={(draggedLead.status as ColumnKey) ?? "new_opportunity"}
+                                    handleCardClick={() => undefined}
+                                    isOverlay
+                                    attachmentCount={draggedLead.attachmentCount || 0}
+                                />
                             </div>
-                        </MotionDiv>
-                    );
-                })}
-            </div>
-      </div>
+                        );
+                    }}
+                </KanbanOverlay>
+            </Kanban>
+        </div>
     );
 }

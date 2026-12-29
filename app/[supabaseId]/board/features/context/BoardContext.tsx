@@ -182,6 +182,7 @@ interface IBoardContextState {
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent, to: ColumnKey) => void;
   onDragStart: (e: React.DragEvent, leadId: string, from: ColumnKey) => void;
+  moveLeadToColumn: (leadId: string, from: ColumnKey, to: ColumnKey) => Promise<boolean>;
   refreshLeads: () => Promise<void>;
   patchLead: (leadId: string, patch: Partial<Lead>) => void;
   pendingScheduledDrop: PendingScheduledDrop | null;
@@ -1233,32 +1234,38 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
     [activeTeamId, pendingStatusTriggerDrop, supabaseId]
   );
 
+  const moveLeadToColumn = useCallback(
+    async (leadId: string, from: ColumnKey, to: ColumnKey): Promise<boolean> => {
+      if (from === to) return false;
+
+      if (!isAllowedStatusTransitionFromProductGates(transitionGates, from, to)) {
+        toast.error("Esta transição de status não é permitida pelas regras configuradas.");
+        return false;
+      }
+
+      const result = await updateLeadStatusInAPI(leadId, to, undefined, { from, to });
+      if (!result?.isValid) return false;
+
+      const payload =
+        result.result && typeof result.result === "object"
+          ? (result.result as Partial<Lead>)
+          : {};
+
+      moveLeadBetweenColumns(leadId, from, to, payload);
+      return true;
+    },
+    [moveLeadBetweenColumns, updateLeadStatusInAPI, transitionGates]
+  );
+
   const onDrop = useCallback(
     (e: React.DragEvent, to: ColumnKey) => {
       e.preventDefault();
       const raw = e.dataTransfer.getData("text/plain");
       if (!raw) return;
       const { leadId, from } = JSON.parse(raw) as { leadId: string; from: ColumnKey };
-      if (from === to) return;
-
-      if (!isAllowedStatusTransitionFromProductGates(transitionGates, from, to)) {
-        toast.error("Esta transição de status não é permitida pelas regras configuradas.");
-        return;
-      }
-
-      void (async () => {
-        const result = await updateLeadStatusInAPI(leadId, to, undefined, { from, to });
-        if (!result?.isValid) return;
-
-        const payload =
-          result.result && typeof result.result === "object"
-            ? (result.result as Partial<Lead>)
-            : {};
-
-        moveLeadBetweenColumns(leadId, from, to, payload);
-      })();
+      void moveLeadToColumn(leadId, from, to);
     },
-    [moveLeadBetweenColumns, updateLeadStatusInAPI, transitionGates]
+    [moveLeadToColumn]
   );
 
   const finalizeContract = useCallback(
@@ -1785,6 +1792,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
       openNewLeadDialog,
       onDrop,
       onDragStart,
+      moveLeadToColumn,
       refreshLeads,
       patchLead,
       pendingScheduledDrop,
@@ -1846,6 +1854,7 @@ export const BoardProvider: React.FC<IBoardProviderProps> = ({
       openNewLeadDialog,
       onDrop,
       onDragStart,
+      moveLeadToColumn,
       refreshLeads,
       patchLead,
       pendingScheduledDrop,
