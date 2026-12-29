@@ -1,5 +1,6 @@
 import type { BillingGracePayment, Prisma } from "@prisma/client"
 import type { RenewalAccount, RenewalAddedUserInput } from "@/app/api/shared/billing/renewalQuote"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 /** Lead que perdeu o responsável porque o usuário foi revogado na renovação. */
@@ -71,6 +72,11 @@ export interface IBillingGracePaymentRepository {
     providerExternalId: string
     confirmedAt: Date
   }): Promise<BillingGracePayment | null>
+  /**
+   * Grava a baixa externa e reabre a renovação para ser liquidada. `null` quando ela já foi concluída:
+   * é a escrita condicional que impede duas baixas simultâneas de renovar duas vezes.
+   */
+  recordExternalPayment(id: string, externalPayment: ExternalPaymentRecord): Promise<BillingGracePayment | null>
   markFailed(id: string, reason: string): Promise<BillingGracePayment | null>
   /** `audit` é quem confirmou a renovação (usuário autenticado, webhook, cron ou backoffice): vai para a auditoria dos leads soltos. */
   completeAndRestoreAccess(id: string, audit: LeadAuditContext, now?: Date): Promise<CompletedBillingGracePayment | null>

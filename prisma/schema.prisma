@@ -1840,6 +1840,8 @@ model InvoiceExternalPayment {
   asaasAccount        AsaasAccount @default(primary) @map("asaas_account")
   reference           String       @db.Text
   proofUrl            String?      @map("proof_url") @db.Text
+  /// Comprovantes além do primeiro (`proofUrl`).
+  additionalProofUrls String[]     @default([]) @map("additional_proof_urls") @db.Text
   operatorId          String       @map("operator_id") @db.Text
   paidAt              DateTime     @map("paid_at") @db.Timestamptz(6)
   /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).
@@ -1890,6 +1892,8 @@ model BillingGracePayment {
   addedTeamNames      String[]  @default([]) @map("added_team_names") @db.Text
   /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
   addedUsers          Json      @default("[]") @map("added_users")
+  /// Baixa externa registrada pelo backoffice (referência, comprovante, operador e data).
+  externalPayment     Json?     @map("external_payment")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

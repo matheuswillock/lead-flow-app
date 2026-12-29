@@ -202,6 +202,7 @@ export class PendingActionRepository implements IPendingActionRepository {
       actionType: row.actionType,
       status: row.status,
       paymentId: row.paymentId,
+      provider: row.provider,
       teamId: row.teamId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

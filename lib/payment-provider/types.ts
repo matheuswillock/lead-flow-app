@@ -13,6 +13,7 @@ export type PaymentCapability =
   | "FULL_REFUND"
   | "WEBHOOK"
   | "CHARGE_CANCELLATION"
+  | "CHARGE_HISTORY"
 
 export type PaymentAttemptStatus =
   | "CREATED"
@@ -44,6 +45,7 @@ export const PAYMENT_CAPABILITIES = Object.freeze({
   STATUS_QUERY: "STATUS_QUERY",
   FULL_REFUND: "FULL_REFUND",
   CHARGE_CANCELLATION: "CHARGE_CANCELLATION",
+  CHARGE_HISTORY: "CHARGE_HISTORY",
   WEBHOOK: "WEBHOOK",
 } as const satisfies Record<PaymentCapability, PaymentCapability>)
 

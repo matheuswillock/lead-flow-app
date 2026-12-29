@@ -21,6 +21,7 @@ import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRene
 export type ExternalPaymentMetadata = {
   reference: string;
   proofUrl: string | null;
+  additionalProofUrls?: string[];
   operatorId: string;
   paidAt: string;
 };

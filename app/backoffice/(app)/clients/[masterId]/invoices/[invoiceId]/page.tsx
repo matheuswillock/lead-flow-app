@@ -10,7 +10,8 @@ const service = new BackofficeClientInvoiceDetailsService()
 export default function BackofficeClientInvoiceDetailsPage() {
   const params = useParams()
   const masterId = params.masterId as string
-  const invoiceId = params.invoiceId as string
+  // Os ids têm `:`, que chega codificado do segmento da URL.
+  const invoiceId = decodeURIComponent(params.invoiceId as string)
 
   return (
     <BackofficeClientInvoiceDetailsProvider
