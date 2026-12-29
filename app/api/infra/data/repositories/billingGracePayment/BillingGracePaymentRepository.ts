@@ -1,5 +1,6 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BillingGracePayment, Prisma } from "@prisma/client"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import { markAccountOnRouter } from "@/app/api/infra/data/repositories/providerRenewal/markAccountOnRouter"
 import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import {
@@ -197,6 +198,17 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       if (result.count === 0) return null
       return prisma.billingGracePayment.findUnique({ where: { id: input.id } })
     })
+  }
+
+  async recordExternalPayment(
+    id: string,
+    externalPayment: ExternalPaymentRecord
+  ): Promise<BillingGracePayment | null> {
+    const recorded = await prisma.billingGracePayment.updateMany({
+      where: { id, status: { in: ["pending", "failed", "confirmed"] } },
+      data: { status: "pending", externalPayment },
+    })
+    return recorded.count === 0 ? null : prisma.billingGracePayment.findUnique({ where: { id } })
   }
 
   markFailed(id: string, reason: string): Promise<BillingGracePayment | null> {
