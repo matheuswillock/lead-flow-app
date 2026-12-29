@@ -28,10 +28,8 @@ mock.module("@/app/api/v1/backoffice/utils/requireManagerAccess", () => ({
   requireManagerAccess: requireManagerAccessMock,
 }))
 
-mock.module("@/app/api/useCases/backoffice/BackofficePlatformUsersUseCase", () => ({
-  backofficePlatformUsersUseCase: {
-    markMasterUserInvoicePaidExternally: markPaidExternallyMock,
-  },
+mock.module("@/app/api/useCases/backoffice/backofficeInvoiceExternalPaymentComposition", () => ({
+  backofficeInvoiceExternalPaymentUseCase: { markPaid: markPaidExternallyMock },
 }))
 
 const { POST } = await import("./route")
@@ -95,7 +93,7 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     expect(markPaidExternallyMock).toHaveBeenCalledWith(
       "master-1",
       "pay_asaas_123",
-      { reference: "PIX-01", proofUrl: null, paidAt: null },
+      { reference: "PIX-01", proofFile: null, proofUrl: null, paidAt: null },
       expect.objectContaining({ profileId: "op-1" })
     )
   })
@@ -112,12 +110,34 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     expect(markPaidExternallyMock).toHaveBeenCalledWith(
       "master-1",
       "pending-action-pa-1",
-      { reference: "PIX-01", proofUrl: "https://example.com/recibo.png", paidAt: null },
+      { reference: "PIX-01", proofFile: null, proofUrl: "https://example.com/recibo.png", paidAt: null },
       {
         profileId: "op-1",
         backofficeUserId: "bo-1",
         backofficeEmail: "ops@corretorstudio.com",
       }
     )
+  })
+
+  it("recebe o comprovante em multipart e o entrega ao caso de uso", async () => {
+    const form = new FormData()
+    form.set("reference", " PIX-02 ")
+    form.set("proof", new File(["%PDF-1.7"], "recibo.pdf", { type: "application/pdf" }))
+    const request = new Request("http://localhost:3000/external-payment", { method: "POST", body: form })
+
+    const res = await POST(request as unknown as NextRequest, {
+      params: Promise.resolve({ id: "master-1", invoiceId: "renewal:r-1" }),
+    })
+
+    expect(res.status).toBe(200)
+    const [, invoiceId, input] = markPaidExternallyMock.mock.calls[0] as unknown as [
+      string,
+      string,
+      { reference: string; proofFile: File },
+    ]
+    expect(invoiceId).toBe("renewal:r-1")
+    expect(input.reference).toBe("PIX-02")
+    expect(input.proofFile.type).toBe("application/pdf")
+    expect(input.proofFile.size).toBe(8)
   })
 })

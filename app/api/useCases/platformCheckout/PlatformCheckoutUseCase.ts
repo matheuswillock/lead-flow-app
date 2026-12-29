@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { Output } from "@/lib/output"
 import type { PlatformPurchase, PlatformPurchaseType, Prisma } from "@prisma/client"
 import {
+  EXTERNAL_PAYMENT_MAY_BE_RECORDED,
   readExternalPaymentRecord,
   withExternalPayment,
   type ExternalPaymentRecord,
@@ -192,13 +193,15 @@ export class PlatformCheckoutUseCase {
   }
 
   // Baixa externa feita pelo backoffice: grava `metadata.externalPayment` e aplica a compra como
-  // paga (e os créditos de e-mail, como o webhook do Asaas faz). A cobrança já foi cancelada no Asaas.
+  // paga (e os créditos de e-mail, como o webhook faz). Com `asaasPaymentId`, a cobrança já foi
+  // cancelada lá; sem ele, a compra nunca teve cobrança nesse provedor.
   async applyExternalPayment(input: {
     purchaseId: string
-    asaasPaymentId: string
-    account: AsaasAccountId
+    asaasPaymentId: string | null
+    account?: AsaasAccountId
     externalPayment: ExternalPaymentRecord
   }): Promise<Output> {
+    const account = input.account ?? "primary"
     try {
       const purchase = await this.purchaseRepo.findById(input.purchaseId)
       if (!purchase) return new Output(false, [], ["Compra não encontrada"], null)
@@ -228,11 +231,13 @@ export class PlatformCheckoutUseCase {
         await this.purchaseRepo.update(purchase.id, {
           metadata: withExternalPayment(purchase.metadata, input.externalPayment) as Prisma.InputJsonValue,
         })
-        applied = await this.applyPaidPurchase({
-          externalReference: purchase.externalReference,
-          asaasPaymentId: input.asaasPaymentId,
-          account: input.account,
-        })
+        applied = input.asaasPaymentId
+          ? await this.applyPaidPurchase({
+              externalReference: purchase.externalReference,
+              asaasPaymentId: input.asaasPaymentId,
+              account,
+            })
+          : await this.markPaidWithoutCharge(purchase.id, input.externalPayment)
         if (!applied.isValid) return applied
       }
 
@@ -241,18 +246,18 @@ export class PlatformCheckoutUseCase {
           "@/app/api/useCases/email/ApplyEmailCreditsPaidPurchaseUseCase"
         )
         const credits = await applyEmailCreditsPaidPurchaseUseCase.apply({
-          paymentId: input.asaasPaymentId,
+          paymentId: input.asaasPaymentId ?? `external-payment-${purchase.id}`,
           externalReference: purchase.externalReference,
           checkoutId: purchase.id,
           productSlug: purchase.productSlug,
-          account: input.account,
+          account,
         })
         if (!credits.applied && !credits.alreadyApplied) {
           return new Output(
             false,
             [],
             ["Compra marcada como paga, mas os créditos de e-mail não foram aplicados"],
-            null
+            EXTERNAL_PAYMENT_MAY_BE_RECORDED
           )
         }
       }
@@ -260,8 +265,23 @@ export class PlatformCheckoutUseCase {
       return new Output(true, ["Compra aplicada com sucesso"], [], applied?.result ?? null)
     } catch (error) {
       console.error("[PlatformCheckoutUseCase][applyExternalPayment]", error)
-      return new Output(false, [], ["Erro ao aplicar a baixa externa da compra"], null)
+      return new Output(false, [], ["Erro ao aplicar a baixa externa da compra"], EXTERNAL_PAYMENT_MAY_BE_RECORDED)
     }
+  }
+
+  private async markPaidWithoutCharge(
+    purchaseId: string,
+    externalPayment: ExternalPaymentRecord
+  ): Promise<Output> {
+    const marked = await this.purchaseRepo.markPaidOnceForProvider({
+      id: purchaseId,
+      provider: "EXTERNAL",
+      externalId: externalPayment.reference,
+      paidAt: new Date(externalPayment.paidAt),
+    })
+    return marked
+      ? new Output(true, ["Compra aplicada com sucesso"], [], toDetails(marked))
+      : new Output(false, [], ["Esta fatura já foi paga ou aplicada"], null)
   }
 
   // account: E4 (C33 "5º ponto") — o mesmo asaasPaymentId pode existir nas

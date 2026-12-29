@@ -1,6 +1,5 @@
 import type { AsaasAccountId } from "@/lib/asaas"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
-import { paymentMethodFromFingerprint } from "@/lib/payment-provider/attempt-method"
 import { Output } from "@/lib/output"
 import {
   buildPendingActionInvoiceId,
@@ -18,6 +17,7 @@ import type {
   RegisterInvoiceExternalPaymentInput,
   RegisterInvoiceExternalPaymentResult,
 } from "@/app/api/infra/data/repositories/invoiceExternalPayment/IInvoiceExternalPaymentRepository"
+import { billingTypeOf } from "@/app/api/services/backofficeInvoices/localPayment"
 import { buildPendingActionSale } from "./externalPaymentSaleNotification"
 import {
   parseExternalPaymentInvoiceId,
@@ -77,8 +77,9 @@ export interface ExternalPaymentUseCaseDeps {
     environment: PaymentProviderEnvironment
     externalAccountContext: string
     externalId: string | null
-    requestFingerprint: string
     status: string
+    /** Instruções gravadas com a cobrança; dizem se ela é de PIX ou cartão. */
+    paymentInstructions: unknown
   } | null>
   queryProviderStatus: (input: {
     provider: string
@@ -266,22 +267,23 @@ async function checkProviderChargeAllowsExternalPayment(
   return checkProviderAttemptAllowsExternalPayment(attempt, deps.queryProviderStatus)
 }
 
-export type ProviderAttemptForExternalPayment = NonNullable<
-  Awaited<ReturnType<ExternalPaymentUseCaseDeps["findProviderAttemptById"]>>
+type ChargeAttempt = Pick<
+  NonNullable<Awaited<ReturnType<ExternalPaymentUseCaseDeps["findProviderAttemptById"]>>>,
+  "provider" | "environment" | "externalAccountContext" | "externalId" | "status" | "paymentInstructions"
 >
 
 /**
- * Regra do provedor (AbacatePay): cobrança paga ou ainda aberta bloqueia a baixa, porque o provedor
- * não cancela. Sem tentativa ou sem id no provedor não há cobrança a conferir.
+ * Regra do provedor sem cancelamento: cobrança paga ou ainda aberta bloqueia a baixa, porque o provedor
+ * não cancela. Sem tentativa, sem id no provedor ou já recusada, não há cobrança a conferir.
  */
 export async function checkProviderAttemptAllowsExternalPayment(
-  attempt: ProviderAttemptForExternalPayment | null,
+  attempt: ChargeAttempt | null,
   queryProviderStatus: ExternalPaymentUseCaseDeps["queryProviderStatus"]
 ): Promise<Output | null> {
   if (attempt?.status === "CONFIRMED") {
     return new Output(false, [], ["Esta fatura já está paga no provedor"], null)
   }
-  if (!attempt?.externalId) return null
+  if (!attempt?.externalId || attempt.status === "FAILED") return null
 
   let remote: { status: string }
   try {
@@ -290,7 +292,7 @@ export async function checkProviderAttemptAllowsExternalPayment(
       environment: attempt.environment,
       externalAccountContext: attempt.externalAccountContext,
       externalId: attempt.externalId,
-      method: paymentMethodFromFingerprint(attempt.requestFingerprint) ?? "PIX",
+      method: billingTypeOf(attempt.paymentInstructions) === "CREDIT_CARD" ? "CARD" : "PIX",
     })
   } catch (queryError) {
     console.warn(

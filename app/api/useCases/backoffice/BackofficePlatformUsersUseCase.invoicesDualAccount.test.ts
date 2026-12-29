@@ -4,7 +4,6 @@ mock.module("server-only", () => ({}))
 
 const {
   resolveKnownAsaasAccounts,
-  fetchPaymentsAcrossAccounts,
   findPaymentAcrossAccounts,
   guardLegacyInvoiceWrite,
 } = await import("./BackofficePlatformUsersUseCase")
@@ -47,33 +46,6 @@ describe("resolveKnownAsaasAccounts — T-50.6 (fan-out de leitura)", () => {
   it("profile sem asaasCustomerId nenhum → array vazio", () => {
     const accounts = resolveKnownAsaasAccounts({ asaasCustomerId: null, asaasCustomerAccount: "primary" }, [])
     expect(accounts).toEqual([])
-  })
-})
-
-describe("fetchPaymentsAcrossAccounts — T-50.6 (merge ordenado, account anotado)", () => {
-  it("mescla payments das duas contas ordenados por dueDate, cada um com account correto", async () => {
-    const clientFactory = (account: "primary" | "legacy") => ({
-      endpoints: { payments: `https://asaas.test/${account}/payments` },
-      request: mock(async () => ({
-        data:
-          account === "primary"
-            ? [{ id: "pay_new_1", dueDate: "2026-09-10" }]
-            : [{ id: "pay_old_1", dueDate: "2026-08-01" }],
-        totalCount: 1,
-      })),
-    })
-
-    const payments = await fetchPaymentsAcrossAccounts(
-      [
-        { account: "primary", customerId: "cus_primary_1" },
-        { account: "legacy", customerId: "cus_legacy_1" },
-      ],
-      clientFactory as never
-    )
-
-    expect(payments.map((p) => p.id)).toEqual(["pay_old_1", "pay_new_1"])
-    expect(payments.find((p) => p.id === "pay_old_1")?.account).toBe("legacy")
-    expect(payments.find((p) => p.id === "pay_new_1")?.account).toBe("primary")
   })
 })
 

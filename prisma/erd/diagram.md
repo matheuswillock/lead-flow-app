@@ -2106,6 +2106,7 @@ failed failed
     String revoked_team_ids 
     String added_team_names 
     Json added_users 
+    Json external_payment "❓"
     DateTime created_at 
     DateTime updated_at 
     }

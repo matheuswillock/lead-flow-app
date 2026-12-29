@@ -75,35 +75,52 @@ export interface BackofficeClientDetails {
   lastSignInAt: string | null
 }
 
-/** Registro local que recebe a baixa externa de uma fatura (espelha o backend). */
-export type ExternalPaymentOrigin =
-  | "pending_action"
-  | "platform_purchase"
-  | "change_order"
-  | "adhesion_installment"
-  | "asaas_unlinked"
+/** Dados da baixa externa: o comprovante chega como arquivo ou, onde não há upload, como URL. */
+export type ExternalPaymentInput = {
+  reference: string
+  proofUrl?: string | null
+  proofFile?: File | null
+}
 
 export interface BackofficeClientInvoice {
   id: string
   invoiceIdDisplay: string
   invoiceName: string
   invoiceKind: "subscription" | "addon_user" | "addon_team" | "other"
-  source: "asaas" | "pending_action" | "adhesion_external" | "external_payment"
-  status: string
-  statusGroup: "paid" | "overdue" | "upcoming" | "other"
+  source: "provider" | "adhesion" | "renewal" | "purchase" | "pending_action" | "external_payment"
+  /** Chave do provedor que cobrou; `null` enquanto nenhuma cobrança foi emitida. */
+  provider: string | null
+  status:
+    | "PAID"
+    | "PAID_EXTERNALLY"
+    | "UPCOMING"
+    | "OVERDUE"
+    | "EXPIRED"
+    | "REFUSED"
+    | "CANCELED"
+    | "REFUNDED"
+    | "IN_REVIEW"
+    | "WAIVED"
+    | "UNKNOWN"
+  statusGroup: "paid" | "overdue" | "upcoming" | "closed"
   value: number
   dateCreated: string | null
   dueDate: string | null
   paymentDate: string | null
   description: string
-  billingType: string
+  billingType: "PIX" | "BOLETO" | "CREDIT_CARD" | "EXTERNAL" | "UNDEFINED"
   invoiceUrl: string | null
   bankSlipUrl: string | null
   invoiceNumber: string | null
   checkoutUrl: string | null
   pendingActionId: string | null
-  /** Registro local que recebe a baixa externa; ausente/`null` quando a fatura não tem onde gravá-la. */
-  externalPaymentOrigin?: ExternalPaymentOrigin | null
+  /** O servidor decide o que é possível em cada fatura; a tela só obedece. */
+  actions: {
+    canEdit: boolean
+    canCancel: boolean
+    canMarkPaidExternally: boolean
+    canNotify: boolean
+  }
 }
 
 export interface BackofficeClientInvoicesResult {
@@ -113,12 +130,15 @@ export interface BackofficeClientInvoicesResult {
     charged: number
     upcoming: number
     overdue: number
+    closed: number
   }
   filters: BackofficeClientInvoiceFilters
+  /** Origens que não responderam; vazio quando a lista está completa. */
+  incompleteSources: string[]
 }
 
 export interface BackofficeClientInvoiceFilters {
-  status: "all" | "paid" | "overdue" | "upcoming"
+  status: "all" | "paid" | "overdue" | "upcoming" | "closed"
   period: "all" | "7d" | "30d" | "90d" | "this_month"
 }
 

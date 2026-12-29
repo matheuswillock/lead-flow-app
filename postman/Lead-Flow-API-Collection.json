@@ -11252,6 +11252,226 @@
               }
             },
             {
+              "name": "GET Platform User Invoices",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices?page=1&pageSize=10&status=all&period=all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "10"
+                    },
+                    {
+                      "key": "status",
+                      "value": "all"
+                    },
+                    {
+                      "key": "period",
+                      "value": "all"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Lista todas as faturas do cliente, de qualquer provedor: pagas, a vencer, vencidas e canceladas ou não concluídas (status=closed). Cada fatura traz provider e actions (o que o operador pode fazer). incompleteSources lista as origens que não responderam."
+              }
+            },
+            {
+              "name": "GET Platform User Invoice",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Detalhe da fatura. Aceita o id de qualquer tentativa agrupada nela (ex.: renewal:{uuid}, adhesion:{uuid}, purchase:{uuid}, pending-action-{uuid} ou id da cobrança no provedor)."
+              }
+            },
+            {
+              "name": "GET Platform User Invoice History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId",
+                    "history"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Linha do tempo da fatura: tentativas de pagamento, avisos por canal e baixa externa. incompleteChannels lista os canais que não puderam ser consultados."
+              }
+            },
+            {
+              "name": "POST Platform User Invoice External Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId/external-payment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId",
+                    "external-payment"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Registra a baixa externa. reference é obrigatória; proof é o arquivo do comprovante (PDF, JPG, PNG ou WebP, até 4 MB) e é opcional. Recusa quando há cobrança aberta que o provedor não permite cancelar ou já paga. Também aceita JSON com reference e proofUrl.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "reference",
+                      "value": "TED-2026-001",
+                      "type": "text"
+                    },
+                    {
+                      "key": "proof",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "GET Platform User Payment Proof",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/payment-proofs/:fileName",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "payment-proofs",
+                    ":fileName"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "fileName",
+                      "value": "comprovante.pdf"
+                    }
+                  ]
+                },
+                "description": "Redireciona (302) para um link temporário do comprovante enviado na baixa externa."
+              }
+            },
+            {
               "name": "GET Platform User Pending Actions",
               "request": {
                 "method": "GET",

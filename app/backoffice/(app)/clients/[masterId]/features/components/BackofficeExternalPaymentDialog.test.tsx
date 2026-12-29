@@ -61,4 +61,43 @@ describe("BackofficeExternalPaymentDialog", () => {
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ reference: "PIX-1", proofUrl: null }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fatura baixada."))
   })
+
+  describe("com envio de arquivo", () => {
+    function renderWithFile() {
+      const onConfirm = mock(async () => "Fatura baixada.")
+      render(
+        <BackofficeExternalPaymentDialog
+          open
+          acceptsProofFile
+          invoiceLabel="#42"
+          isSubmitting={false}
+          onOpenChange={() => undefined}
+          onConfirm={onConfirm}
+        />,
+      )
+      fireEvent.change(screen.getByLabelText(/Referência/), { target: { value: "TED-1" } })
+      return onConfirm
+    }
+
+    test("envia o arquivo escolhido junto da referência", async () => {
+      const onConfirm = renderWithFile()
+      const proofFile = new File(["%PDF"], "recibo.pdf", { type: "application/pdf" })
+
+      fireEvent.change(screen.getByLabelText(/Comprovante/), { target: { files: [proofFile] } })
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+
+      await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ reference: "TED-1", proofUrl: null, proofFile }))
+    })
+
+    test("arquivo de tipo não aceito mostra o erro no campo e não confirma", async () => {
+      const onConfirm = renderWithFile()
+      const proofFile = new File(["x"], "recibo.txt", { type: "text/plain" })
+
+      fireEvent.change(screen.getByLabelText(/Comprovante/), { target: { files: [proofFile] } })
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("PDF, JPG, PNG ou WebP"))
+      expect(onConfirm).not.toHaveBeenCalled()
+    })
+  })
 })

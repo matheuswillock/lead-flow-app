@@ -195,7 +195,7 @@ describe("payment provider boundary", () => {
   it("keeps Asaas on the common provider seam, only closing charges it still holds", () => {
     const provider = new AsaasPaymentProvider({} as never)
     expect(provider).toBeInstanceOf(PaymentProviderBase)
-    expect(provider.metadata.capabilities).toEqual(["CHARGE_CANCELLATION"])
+    expect(provider.metadata.capabilities).toEqual(["CHARGE_CANCELLATION", "CHARGE_HISTORY"])
   })
 
   it("declares only the one-time Abacate capabilities on the seam", () => {

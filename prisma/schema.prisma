@@ -1890,6 +1890,8 @@ model BillingGracePayment {
   addedTeamNames      String[]  @default([]) @map("added_team_names") @db.Text
   /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
   addedUsers          Json      @default("[]") @map("added_users")
+  /// Baixa externa registrada pelo backoffice (referência, comprovante, operador e data).
+  externalPayment     Json?     @map("external_payment")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

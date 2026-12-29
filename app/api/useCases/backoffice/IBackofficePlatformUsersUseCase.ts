@@ -25,17 +25,6 @@ export interface IBackofficePlatformUsersUseCase {
 
   listMasterUserTeams(masterProfileId: string): Promise<Output>
 
-  getMasterUserInvoices(
-    masterProfileId: string,
-    options: {
-      page: number
-      pageSize: number
-      status?: string
-      period?: string
-      timezone?: string
-    }
-  ): Promise<Output>
-
   listMasterUserPendingActions(masterProfileId: string): Promise<Output>
 
   cancelMasterUserPendingAction(
@@ -46,11 +35,6 @@ export interface IBackofficePlatformUsersUseCase {
       backofficeUserId: string | null
       backofficeEmail: string
     }
-  ): Promise<Output>
-
-  getMasterUserInvoiceById(
-    masterProfileId: string,
-    invoiceId: string
   ): Promise<Output>
 
   updateMasterUserInvoice(

@@ -30,3 +30,17 @@ export function withExternalPayment(
   const base = json && typeof json === "object" && !Array.isArray(json) ? json : {}
   return { ...(base as Record<string, unknown>), externalPayment }
 }
+
+/**
+ * `result` de uma falha ocorrida depois que a baixa pode ter sido gravada. O comprovante enviado não
+ * pode ser apagado nesse caso: o registro já aponta para ele.
+ */
+export const EXTERNAL_PAYMENT_MAY_BE_RECORDED = Object.freeze({ externalPaymentMayBeRecorded: true as const })
+
+export function mayHaveRecordedExternalPayment(result: unknown): boolean {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    (result as { externalPaymentMayBeRecorded?: unknown }).externalPaymentMayBeRecorded === true
+  )
+}

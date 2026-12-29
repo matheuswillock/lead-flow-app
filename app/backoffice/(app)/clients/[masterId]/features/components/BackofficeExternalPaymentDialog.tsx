@@ -11,12 +11,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/reui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
 import { Input } from "@/components/reui/input"
+import { PAYMENT_PROOF_ACCEPT, validatePaymentProof } from "@/lib/billing/payment-proof"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
 
 const REFERENCE_FIELD_ID = "external-payment-reference"
 const PROOF_URL_FIELD_ID = "external-payment-proof-url"
+const PROOF_FILE_FIELD_ID = "external-payment-proof-file"
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -31,14 +33,17 @@ interface BackofficeExternalPaymentDialogProps {
   open: boolean
   invoiceLabel: string | null
   isSubmitting: boolean
+  /** Troca o campo de URL pelo envio do arquivo do comprovante. */
+  acceptsProofFile?: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (input: { reference: string; proofUrl: string | null }) => Promise<string>
+  onConfirm: (input: { reference: string; proofUrl: string | null; proofFile?: File | null }) => Promise<string>
 }
 
 export function BackofficeExternalPaymentDialog({
   open,
   invoiceLabel,
   isSubmitting,
+  acceptsProofFile = false,
   onOpenChange,
   onConfirm,
 }: BackofficeExternalPaymentDialogProps) {
@@ -46,6 +51,8 @@ export function BackofficeExternalPaymentDialog({
   const [proofUrl, setProofUrl] = useState("")
   const [referenceError, setReferenceError] = useState<string | null>(null)
   const [proofUrlError, setProofUrlError] = useState<string | null>(null)
+  const [proofFile, setProofFile] = useState<File | null>(null)
+  const [proofFileError, setProofFileError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -53,6 +60,8 @@ export function BackofficeExternalPaymentDialog({
       setProofUrl("")
       setReferenceError(null)
       setProofUrlError(null)
+      setProofFile(null)
+      setProofFileError(null)
     }
   }, [open])
 
@@ -73,10 +82,18 @@ export function BackofficeExternalPaymentDialog({
       return
     }
 
+    const fileError = proofFile ? validatePaymentProof(proofFile) : null
+    if (fileError) {
+      setProofFileError(fileError)
+      document.getElementById(PROOF_FILE_FIELD_ID)?.focus()
+      return
+    }
+
     try {
       const message = await onConfirm({
         reference: trimmedReference,
         proofUrl: trimmedProofUrl,
+        ...(acceptsProofFile ? { proofFile } : {}),
       })
       toast.success(message)
       onOpenChange(false)
@@ -98,7 +115,8 @@ export function BackofficeExternalPaymentDialog({
           <DialogTitle className="pr-6">Marcar como paga externamente</DialogTitle>
           <DialogDescription>
             Registre a baixa manual da fatura{invoiceLabel ? ` ${invoiceLabel}` : ""} paga fora do
-            sistema. A cobrança aberta no provedor, quando aplicável, será cancelada antes da baixa.
+            sistema. A cobrança aberta no provedor é cancelada antes; quando ele não permite cancelar, a baixa é
+            recusada para o cliente não pagar duas vezes.
           </DialogDescription>
         </DialogHeader>
 
@@ -130,24 +148,48 @@ export function BackofficeExternalPaymentDialog({
                 />
                 <FieldError id={`${REFERENCE_FIELD_ID}-error`}>{referenceError}</FieldError>
               </Field>
-              <Field data-invalid={proofUrlError ? true : undefined}>
-                <FieldLabel htmlFor={PROOF_URL_FIELD_ID}>Comprovante (URL opcional)</FieldLabel>
-                <Input
-                  id={PROOF_URL_FIELD_ID}
-                  type="url"
-                  placeholder="https://..."
-                  value={proofUrl}
-                  onChange={(event) => {
-                    setProofUrl(event.target.value)
-                    setProofUrlError(null)
-                  }}
-                  disabled={isSubmitting}
-                  aria-invalid={proofUrlError ? true : undefined}
-                  aria-describedby={proofUrlError ? `${PROOF_URL_FIELD_ID}-error` : undefined}
-                  className="max-lg:min-h-11"
-                />
-                <FieldError id={`${PROOF_URL_FIELD_ID}-error`}>{proofUrlError}</FieldError>
-              </Field>
+              {acceptsProofFile ? (
+                <Field data-invalid={proofFileError ? true : undefined}>
+                  <FieldLabel htmlFor={PROOF_FILE_FIELD_ID}>Comprovante (opcional)</FieldLabel>
+                  <Input
+                    id={PROOF_FILE_FIELD_ID}
+                    type="file"
+                    accept={PAYMENT_PROOF_ACCEPT}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null
+                      setProofFile(file)
+                      setProofFileError(file ? validatePaymentProof(file) : null)
+                    }}
+                    disabled={isSubmitting}
+                    aria-invalid={proofFileError ? true : undefined}
+                    aria-describedby={`${PROOF_FILE_FIELD_ID}-hint ${PROOF_FILE_FIELD_ID}-error`}
+                    className="cursor-pointer max-lg:h-11 file:mr-3 file:cursor-pointer"
+                  />
+                  <FieldDescription id={`${PROOF_FILE_FIELD_ID}-hint`}>
+                    PDF, JPG, PNG ou WebP, com até 4 MB.
+                  </FieldDescription>
+                  <FieldError id={`${PROOF_FILE_FIELD_ID}-error`}>{proofFileError}</FieldError>
+                </Field>
+              ) : (
+                <Field data-invalid={proofUrlError ? true : undefined}>
+                  <FieldLabel htmlFor={PROOF_URL_FIELD_ID}>Comprovante (URL opcional)</FieldLabel>
+                  <Input
+                    id={PROOF_URL_FIELD_ID}
+                    type="url"
+                    placeholder="https://..."
+                    value={proofUrl}
+                    onChange={(event) => {
+                      setProofUrl(event.target.value)
+                      setProofUrlError(null)
+                    }}
+                    disabled={isSubmitting}
+                    aria-invalid={proofUrlError ? true : undefined}
+                    aria-describedby={proofUrlError ? `${PROOF_URL_FIELD_ID}-error` : undefined}
+                    className="max-lg:min-h-11"
+                  />
+                  <FieldError id={`${PROOF_URL_FIELD_ID}-error`}>{proofUrlError}</FieldError>
+                </Field>
+              )}
             </FieldGroup>
           </div>
 

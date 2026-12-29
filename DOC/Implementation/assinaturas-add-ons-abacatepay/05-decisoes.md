@@ -279,6 +279,18 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Limite:** o corte é o fim do período, sem mínimo de dias. Quem paga pouco antes dele segue pela regra normal e recebe só os dias que restam.
 - **Status:** decidido e implementado em 2026-12-28.
 
+## D32. Aba Faturas do backoffice mostra toda cobrança, de qualquer provedor
+
+- **Decisão (dono, 2026-12-29):** o backoffice vê todas as faturas do cliente (pagas, pendentes e canceladas), com histórico de tentativas e avisos por fatura, consulta por provedor agnóstico e envio do comprovante na baixa externa.
+- **Causa da aba vazia:** a leitura só consultava o provedor antigo, as ações pendentes e as baixas. Adesões (`BackofficeAdhesionPayment`) e renovações (`BillingGracePayment`) pagas pelo provedor atual nunca entravam.
+- **Como funciona:** cada origem implementa `InvoiceSource` (`app/api/services/backofficeInvoices/`). Cobrança que só existe no provedor é lida pela capacidade neutra `CHARGE_HISTORY`. Uma origem que falha não derruba a lista: a resposta traz `incompleteSources` e a tela avisa.
+- **Histórico:** canal novo de aviso é uma implementação de `InvoiceNotificationSource` registrada na composição, sem mudar rota nem tela.
+- **Baixa externa:** toda fatura pendente aceita baixa. Todas as tentativas da fatura são conferidas no provedor; cobrança aberta ou já paga lá recusa a baixa, para o cliente não pagar duas vezes.
+- **Comprovante:** arquivo em bucket privado (`payment-proofs`), lido por link temporário gerado depois da checagem de acesso.
+- **Banco:** `20261229134734_billing-grace-payments-external-payment.sql` e `20261229134735_create-payment-proofs-bucket.sql`. Não aplicadas em nenhum banco remoto.
+- **Limites:** cancelar cobrança do provedor atual continua fora. E-mails antigos sem `sourceId` e a confirmação de assinatura não aparecem no histórico. Tentativa de adesão sem conta criada continua só na tela de Adesões.
+- **Status:** implementado em 2026-12-29; briefing em [design/faturas-backoffice.md](design/faturas-backoffice.md).
+
 ## Pontos abertos sem decisão do dono
 
 - **Redirecionamento automático sem cancelar (WCAG 2.2.1).** A tela de confirmação leva ao app em 5 segundos e só tem "Ir agora". O critério 2.2.1 do WCAG pede que limites de tempo possam ser desligados ou ajustados; quem lê devagar ou usa leitor de tela pode ser levado antes de terminar. O dono retirou o "Cancelar" de propósito (D17) e, em 2026-11-29, disse não conhecer o critério. Segue como decidido; revisitar se a acessibilidade for requisito.

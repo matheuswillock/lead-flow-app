@@ -18,7 +18,6 @@ import {
 import { useParams, useRouter } from "next/navigation"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
-import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import {
   DropdownMenu,
@@ -52,59 +51,15 @@ import { Separator } from "@/components/reui/separator"
 import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeClientInvoiceDetails } from "../context/BackofficeClientInvoiceDetailsContext"
 import { useTimezone } from "@/app/context/TimezoneContext"
-import { formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
 import { BackofficeExternalPaymentDialog } from "../../../../features/components/BackofficeExternalPaymentDialog"
-import { canMarkInvoicePaidExternally } from "../../../../features/utils/invoiceActions"
-
-const STATUS_BADGES: Record<
-  "paid" | "overdue" | "upcoming" | "other",
-  {
-    label: string
-    variant: "default" | "secondary" | "destructive" | "outline"
-    className?: string
-  }
-> = {
-  paid: {
-    label: "Paga",
-    variant: "outline",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  },
-  overdue: {
-    label: "Vencida",
-    variant: "outline",
-    className: "border-red-500/40 bg-red-500/15 text-red-300",
-  },
-  upcoming: {
-    label: "A vencer",
-    variant: "outline",
-    className: "border-orange-500/40 bg-orange-500/20 text-orange-200",
-  },
-  other: { label: "Em processamento", variant: "secondary" },
-}
-
-const BILLING_LABELS: Record<string, string> = {
-  PIX: "Pix",
-  BOLETO: "Boleto",
-  CREDIT_CARD: "Cartão de crédito",
-  EXTERNAL: "Pago externamente",
-  UNDEFINED: "Não definido",
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(value)
-}
-
-function formatDate(value: string | null, tz: string) {
-  if (!value) return "—"
-  const parsed =
-    /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? parseDateKeyToUtc(value, tz)
-      : new Date(value)
-  return formatIntimezone(parsed, "dd/MM/yyyy", tz)
-}
+import { InvoiceStatusBadge } from "../../../../features/components/InvoiceStatusBadge"
+import {
+  BILLING_TYPE_LABELS,
+  formatInvoiceCurrency,
+  formatInvoiceDate,
+  formatProviderName,
+} from "../../../../features/utils/invoicePresentation"
+import { InvoiceHistorySection } from "../components/InvoiceHistorySection"
 
 export function BackofficeClientInvoiceDetailsContainer() {
   const { tz } = useTimezone()
@@ -117,7 +72,11 @@ export function BackofficeClientInvoiceDetailsContainer() {
     isDeletingInvoice,
     isMarkingPaidExternally,
     error,
+    history,
+    isHistoryLoading,
+    historyError,
     reload,
+    reloadHistory,
     sendStatusNotification,
     updateInvoice,
     deleteInvoice,
@@ -146,7 +105,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
   if (error || !invoice) {
     return (
       <div className="flex flex-1 flex-col gap-4 p-4">
-        <Button asChild variant="outline" size="sm" className="w-fit">
+        <Button asChild variant="outline" size="sm" className="w-fit max-lg:h-11">
           <Link href={backHref}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar para faturas
@@ -155,7 +114,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
         <Card>
           <CardContent className="py-6 text-sm text-muted-foreground flex items-center justify-between">
             <span>{error || "Não foi possível carregar a fatura."}</span>
-            <Button variant="outline" size="sm" onClick={() => void reload()}>
+            <Button variant="outline" size="sm" className="max-lg:h-11" onClick={() => void reload()}>
               Recarregar
             </Button>
           </CardContent>
@@ -165,30 +124,10 @@ export function BackofficeClientInvoiceDetailsContainer() {
   }
 
   const currentInvoice = invoice
-  const isExternalAdhesionInvoice =
-    currentInvoice.source === "adhesion_external" || currentInvoice.source === "external_payment"
-  const statusBadge = STATUS_BADGES[currentInvoice.statusGroup]
-  const isPaidInvoice = currentInvoice.statusGroup === "paid"
-  const canMarkPaidExternally = canMarkInvoicePaidExternally(currentInvoice)
-  const canEditInvoice =
-    !isExternalAdhesionInvoice &&
-    !currentInvoice.deleted &&
-    currentInvoice.source === "asaas" &&
-    (currentInvoice.statusGroup === "upcoming" || currentInvoice.statusGroup === "overdue")
-  const canRemoveCharge =
-    !isExternalAdhesionInvoice &&
-    !currentInvoice.deleted &&
-    !isPaidInvoice &&
-    currentInvoice.status !== "WAIVED" &&
-    (currentInvoice.statusGroup === "upcoming" ||
-      currentInvoice.statusGroup === "overdue" ||
-      currentInvoice.source === "pending_action")
+  const { canEdit, canCancel, canMarkPaidExternally, canNotify } = currentInvoice.actions
   const hasReceipt = Boolean(currentInvoice.transactionReceiptUrl)
   const shareUrl = currentInvoice.checkoutUrl ?? currentInvoice.invoiceUrl
   const canShareInvoice = Boolean(shareUrl)
-  const canSendNotification =
-    !isExternalAdhesionInvoice &&
-    (currentInvoice.statusGroup === "upcoming" || currentInvoice.statusGroup === "overdue")
   const notificationLabel =
     currentInvoice.statusGroup === "overdue"
       ? "Disparar e-mail de assinatura vencida"
@@ -273,7 +212,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm" className="w-fit">
+        <Button asChild variant="outline" size="sm" className="w-fit max-lg:h-11">
           <Link href={backHref}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar para faturas
@@ -289,23 +228,16 @@ export function BackofficeClientInvoiceDetailsContainer() {
               <span>
                 {invoice.invoiceName} · {invoice.invoiceIdDisplay}
               </span>
-              <Badge variant={statusBadge.variant} className={statusBadge.className}>
-                {isExternalAdhesionInvoice || invoice.status === "EXTERNAL"
-                  ? "Pago externamente"
-                  : invoice.status === "WAIVED"
-                    ? "Dispensada"
-                    : statusBadge.label}
-              </Badge>
+              <InvoiceStatusBadge status={invoice.status} />
             </CardTitle>
 
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              {!isExternalAdhesionInvoice ? (
-                <>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!canEditInvoice || isUpdatingInvoice}
+                className="max-lg:h-11"
+                disabled={!canEdit || isUpdatingInvoice}
                 onClick={handleOpenEditDialog}
               >
                 <Edit3 data-icon="inline-start" />
@@ -316,6 +248,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="max-lg:h-11"
                 disabled={!canShareInvoice}
                 onClick={() => {
                   void handleShareInvoice()
@@ -327,7 +260,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm">
+                  <Button type="button" variant="outline" size="sm" className="max-lg:h-11">
                     <MoreVertical className="mr-2 h-4 w-4" />
                     Mais ações
                   </Button>
@@ -369,10 +302,10 @@ export function BackofficeClientInvoiceDetailsContainer() {
                   ) : null}
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    disabled={!canRemoveCharge || isDeletingInvoice}
+                    disabled={!canCancel || isDeletingInvoice}
                     onSelect={(event) => {
                       event.preventDefault()
-                      if (!canRemoveCharge || isDeletingInvoice) return
+                      if (!canCancel || isDeletingInvoice) return
                       setIsRemoveChargeOpen(true)
                     }}
                   >
@@ -380,8 +313,6 @@ export function BackofficeClientInvoiceDetailsContainer() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-                </>
-              ) : null}
             </div>
           </div>
 
@@ -399,19 +330,23 @@ export function BackofficeClientInvoiceDetailsContainer() {
               <div className="space-y-2">
                 <p>
                   <span className="text-muted-foreground">Valor: </span>
-                  <span className="font-medium">{formatCurrency(invoice.value)}</span>
+                  <span className="font-medium">{formatInvoiceCurrency(invoice.value)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Valor líquido: </span>
-                  <span className="font-medium">{formatCurrency(invoice.netValue)}</span>
+                  <span className="font-medium">{formatInvoiceCurrency(invoice.netValue)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Valor original: </span>
-                  <span className="font-medium">{formatCurrency(invoice.originalValue)}</span>
+                  <span className="font-medium">{formatInvoiceCurrency(invoice.originalValue)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Juros: </span>
-                  <span className="font-medium">{formatCurrency(invoice.interestValue)}</span>
+                  <span className="font-medium">{formatInvoiceCurrency(invoice.interestValue)}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Provedor: </span>
+                  <span className="font-medium">{formatProviderName(invoice.provider)}</span>
                 </p>
                 <p>
                   <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -419,7 +354,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
                     Método de pagamento:
                   </span>{" "}
                   <span className="font-medium">
-                    {BILLING_LABELS[invoice.billingType] ?? invoice.billingType}
+                    {BILLING_TYPE_LABELS[invoice.billingType]}
                   </span>
                 </p>
               </div>
@@ -430,19 +365,19 @@ export function BackofficeClientInvoiceDetailsContainer() {
                     <CalendarDays className="h-3.5 w-3.5" />
                     Data da fatura:
                   </span>{" "}
-                  <span className="font-medium">{formatDate(invoice.dateCreated, tz)}</span>
+                  <span className="font-medium">{formatInvoiceDate(invoice.dateCreated, tz)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Vencimento: </span>
-                  <span className="font-medium">{formatDate(invoice.dueDate, tz)}</span>
+                  <span className="font-medium">{formatInvoiceDate(invoice.dueDate, tz)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Pagamento: </span>
-                  <span className="font-medium">{formatDate(invoice.paymentDate, tz)}</span>
+                  <span className="font-medium">{formatInvoiceDate(invoice.paymentDate, tz)}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Confirmação: </span>
-                  <span className="font-medium">{formatDate(invoice.confirmedDate, tz)}</span>
+                  <span className="font-medium">{formatInvoiceDate(invoice.confirmedDate, tz)}</span>
                 </p>
               </div>
             </div>
@@ -472,10 +407,6 @@ export function BackofficeClientInvoiceDetailsContainer() {
                 <span className="text-muted-foreground">Parcela: </span>
                 <span className="font-medium">{invoice.installmentNumber ?? "—"}</span>
               </p>
-              <p>
-                <span className="text-muted-foreground">Linha excluída no Asaas: </span>
-                <span className="font-medium">{invoice.deleted ? "Sim" : "Não"}</span>
-              </p>
               {invoice.externalPayment ? (
                 <>
                   <p>
@@ -484,7 +415,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
                   </p>
                   <p>
                     <span className="text-muted-foreground">Data da baixa externa: </span>
-                    <span className="font-medium">{formatDate(invoice.externalPayment.paidAt, tz)}</span>
+                    <span className="font-medium">{formatInvoiceDate(invoice.externalPayment.paidAt, tz)}</span>
                   </p>
                   {invoice.externalPayment.proofUrl ? (
                     <p>
@@ -517,12 +448,23 @@ export function BackofficeClientInvoiceDetailsContainer() {
             </div>
           </section>
 
-          {canSendNotification ? (
+          <Separator />
+
+          <InvoiceHistorySection
+            history={history}
+            isLoading={isHistoryLoading}
+            error={historyError}
+            tz={tz}
+            onRetry={() => void reloadHistory()}
+          />
+
+          {canNotify ? (
             <>
               <Separator />
               <div className="flex justify-end">
                 <Button
                   type="button"
+                  className="max-lg:h-11"
                   onClick={() => {
                     void handleSendStatusNotification()
                   }}
@@ -573,7 +515,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
           <DialogHeader>
             <DialogTitle>Editar cobrança</DialogTitle>
             <DialogDescription>
-              Altere o valor e o vencimento da fatura pendente no Asaas.
+              Altere o valor e o vencimento da fatura pendente no provedor de pagamento.
             </DialogDescription>
           </DialogHeader>
 
@@ -638,7 +580,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remover esta cobrança?</AlertDialogTitle>
             <AlertDialogDescription>
-              A cobrança será cancelada no Asaas (se existir) e qualquer ação pendente vinculada
+              A cobrança será cancelada no provedor de pagamento (se existir) e qualquer ação pendente vinculada
               (criação de time, usuário adicional ou add-on) também será cancelada. Essa ação não
               pode ser desfeita.
             </AlertDialogDescription>
@@ -661,6 +603,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
 
       <BackofficeExternalPaymentDialog
         open={isExternalPaymentOpen}
+        acceptsProofFile
         invoiceLabel={invoice.invoiceIdDisplay}
         isSubmitting={isMarkingPaidExternally}
         onOpenChange={setIsExternalPaymentOpen}
