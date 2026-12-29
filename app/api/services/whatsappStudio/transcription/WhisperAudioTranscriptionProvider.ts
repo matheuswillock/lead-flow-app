@@ -79,6 +79,8 @@ export class WhisperAudioTranscriptionProvider implements IAudioTranscriptionPro
       formData.append("file", blob, input.fileName || "audio.ogg")
       formData.append("model", config.model)
       formData.append("language", input.language ?? DEFAULT_LANGUAGE)
+      formData.append("temperature", "0")
+      formData.append("vad_filter", "true")
       formData.append("response_format", "json")
 
       const response = await this.fetchImpl(`${config.baseUrl}/v1/audio/transcriptions`, {
