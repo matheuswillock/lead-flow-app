@@ -60,6 +60,8 @@ interface WhatsAppChatThreadProps {
   canRecordAudio: boolean
   canTranscribeAudio: boolean
   canViewTranscription: boolean
+  initialDraft?: string | null
+  onConsumeInitialDraft?: () => void
   onEditMessage: (messageId: string, content: string) => Promise<boolean>
   onDeleteMessage: (messageId: string) => Promise<boolean>
   onTranscribeMessage: (messageId: string) => Promise<boolean>
@@ -79,6 +81,8 @@ export function WhatsAppChatThread({
   canRecordAudio,
   canTranscribeAudio,
   canViewTranscription,
+  initialDraft,
+  onConsumeInitialDraft,
   onBackMobile,
   onOpenLinkLead,
   onUnlinkLead,
@@ -132,6 +136,13 @@ export function WhatsAppChatThread({
     onSendAudio: handleSendRecordedAudio,
   })
   const cancelVoiceRecording = voiceRecorder.cancel
+
+  useEffect(() => {
+    if (conversation?.id && initialDraft) {
+      setDraft(initialDraft)
+      onConsumeInitialDraft?.()
+    }
+  }, [conversation?.id, initialDraft, onConsumeInitialDraft])
 
   useEffect(() => {
     setPendingAttachment(null)

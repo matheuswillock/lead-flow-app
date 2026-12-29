@@ -23,6 +23,8 @@ export interface PublicLeadFormState {
   customFieldDefinitions: LeadCustomFieldDefinitionDTO[];
   /** Mostra as abas "Formulário de lead" e "Cotação". */
   quoteEnabled: boolean;
+  /** O envio pelo WhatsApp abre o WhatsApp Studio, em vez do wa.me. */
+  whatsAppStudioEnabled: boolean;
   availableTimes: string[];
   availabilityLoading: boolean;
   preScheduleOccupiedSlots: number[];
