@@ -22,7 +22,6 @@ import {
   readPayloadCharge,
   resolvePendingActionTarget,
 } from "@/app/api/shared/billing/pendingActionBilling"
-import { EXTERNAL_PAYMENT_MAY_BE_RECORDED } from "@/lib/billing/external-payment"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
 import { DEFAULT_TZ, formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
@@ -1299,7 +1298,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         actorProfileId: actor.profileId,
         error,
       })
-      return new Output(false, [], ["Erro ao marcar a fatura como paga externamente"], EXTERNAL_PAYMENT_MAY_BE_RECORDED)
+      return new Output(false, [], ["Erro ao marcar a fatura como paga externamente"], null)
     }
   }
 

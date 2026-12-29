@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { injectE2eAuthCookie } from "../../../../fixtures/auth";
 import { disconnectPrisma, getPrisma } from "../../../../support/db";
 import { hardDeleteBackofficeLeadsByIds } from "../../../../support/lead-hard-delete";
-import { runResponsiveChecks } from "../../../../support/responsive";
+import { assertTouchTargets, runResponsiveChecks } from "../../../../support/responsive";
 
 /**
  * Aba Faturas do cliente e detalhe da fatura: cobranças do provedor atual, histórico e baixa externa.
@@ -183,31 +183,43 @@ test.describe("app/backoffice/(app)/clients/[masterId]/invoices", () => {
     await runResponsiveChecks(page);
   });
 
-  test("envia o comprovante como arquivo na baixa externa", async ({ page }) => {
-    let body = "";
+  test("envia vários comprovantes na baixa externa", async ({ page }) => {
+    const uploads: string[] = [];
+    let settlement: unknown = null;
     let requestedPath = "";
+    await page.route("**/payment-proofs", async (route) => {
+      uploads.push(route.request().postDataBuffer()?.toString("latin1") ?? "");
+      await route.fulfill({ json: { isValid: true, result: { fileName: `comprovante-${uploads.length}.pdf` } } });
+    });
     await page.route("**/external-payment", async (route) => {
-      body = route.request().postDataBuffer()?.toString("latin1") ?? "";
+      settlement = route.request().postDataJSON();
       requestedPath = decodeURIComponent(new URL(route.request().url()).pathname);
       await route.fulfill({ json: { isValid: true, successMessages: ["Baixa simulada"], errorMessages: [], result: {} } });
     });
+    await page.setViewportSize({ width: 375, height: 812 });
     await openInvoices(page);
-    await tableRows(page).filter({ hasText: "Recusada" }).getByRole("button").click();
+    await page.getByRole("button", { name: "Ações da fatura Assinatura" }).filter({ visible: true }).click();
     await page.getByRole("menuitem", { name: "Marcar como paga externamente" }).click();
 
+    const file = (name: string, mimeType = "application/pdf") => ({ name, mimeType, buffer: Buffer.from(`%PDF ${name}`) });
     const dialog = page.getByRole("dialog");
+    const input = dialog.getByLabel("Comprovantes (opcional)");
     await dialog.getByLabel(/Referência/).fill("TED-ARQUIVO");
-    await dialog.getByLabel(/Comprovante/).setInputFiles({ name: "nota.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+    await input.setInputFiles(file("nota.txt", "text/plain"));
     await expect(dialog.getByRole("alert")).toContainText("PDF, JPG, PNG ou WebP");
-    await dialog
-      .getByLabel(/Comprovante/)
-      .setInputFiles({ name: "recibo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 e2e") });
+    await input.setInputFiles([1, 2, 3, 4, 5, 6].map((n) => file(`recibo-${n}.pdf`)));
+    await expect(dialog.getByText("5 de 5 anexos")).toBeVisible();
+    await expect(dialog.getByRole("alert")).toContainText("recibo-6.pdf ficou de fora");
+    await assertTouchTargets(page, { selector: '[role="dialog"] form button' });
+    for (const n of [2, 4]) await dialog.getByRole("button", { name: `Remover recibo-${n}.pdf` }).click();
     await dialog.getByRole("button", { name: "Confirmar pagamento" }).click();
 
     await expect(page.getByText("Baixa simulada")).toBeVisible();
     expect(requestedPath).toContain(`/invoices/renewal:${renewal.lastAttempt}/external-payment`);
-    expect(body).toContain('name="proof"; filename="recibo.pdf"');
-    expect(body).toContain("%PDF-1.7 e2e");
+    expect(uploads).toHaveLength(3);
+    for (const n of [1, 3, 5]) expect(uploads.some((body) => body.includes(`%PDF recibo-${n}.pdf`))).toBe(true);
+    expect(settlement).toMatchObject({ reference: "TED-ARQUIVO" });
+    expect((settlement as { proofFileNames: string[] }).proofFileNames.sort()).toEqual([1, 2, 3].map((n) => `comprovante-${n}.pdf`));
   });
 
   test("baixa externa quita a renovação e aparece no histórico", async ({ page }) => {
@@ -220,6 +232,8 @@ test.describe("app/backoffice/(app)/clients/[masterId]/invoices", () => {
 
     await expect(page.getByTestId("invoice-history")).toContainText("Baixa externa registrada", { timeout: 60_000 });
     await expect(page.getByTestId("invoice-history")).toContainText("Referência: TED-E2E-1");
+    await expect(page.getByTestId("invoice-history")).toContainText("Motivo: Saldo insuficiente");
+    await expect(page.getByTestId("invoice-history").getByText("Paga", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Pago externamente", { exact: true })).toBeVisible();
 
     const prisma = getPrisma();

@@ -11,6 +11,7 @@ import {
   INVOICE_PRECEDENCE,
   NO_ACTIONS,
   type InvoiceRecord,
+  type KnownAttempt,
 } from "./clientInvoice"
 import type { InvoiceSource, InvoiceSourceContext, InvoiceSourceResult } from "./InvoiceSource"
 import {
@@ -69,6 +70,13 @@ export class RenewalInvoiceSource implements InvoiceSource {
   }
 }
 
+/** Na baixa externa o registro local fica pago, mas a tentativa no provedor não foi: ela falhou ou caducou. */
+function renewalAttempt(payment: RenewalPaymentRow, now: Date): KnownAttempt {
+  const attempt = toKnownAttempt(payment, now)
+  if (!isPaid(payment) || !readExternalPaymentRecord(payment.externalPayment)) return attempt
+  return { ...attempt, status: payment.failureReason ? "REFUSED" : "CANCELED" }
+}
+
 function renewalRecord(
   attempts: readonly RenewalPaymentRow[],
   { timezone, now }: InvoiceSourceContext
@@ -107,7 +115,7 @@ function renewalRecord(
     aliases: attempts.slice(0, -1).map((attempt) => buildRenewalInvoiceId(attempt.id)),
     claims: uniqueTexts(attempts.map((attempt) => attempt.providerExternalId)).map(chargeClaim),
     precedence: externalPayment ? INVOICE_PRECEDENCE.SETTLED_EXTERNALLY : INVOICE_PRECEDENCE.LOCAL_RECORD,
-    attempts: attempts.map((attempt) => toKnownAttempt(attempt, now)),
+    attempts: attempts.map((attempt) => renewalAttempt(attempt, now)),
     attemptOwners: attempts.map(renewalAttemptOwner),
     notificationSourceIds: attempts.map((attempt) => attempt.id),
   }

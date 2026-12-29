@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test"
-import { EXTERNAL_PAYMENT_MAY_BE_RECORDED } from "@/lib/billing/external-payment"
+import { listProofUrls, readExternalPaymentRecord, type ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import { Output } from "@/lib/output"
 import { BackofficeInvoiceExternalPaymentUseCase } from "./BackofficeInvoiceExternalPaymentUseCase"
 
@@ -45,13 +45,12 @@ function makeSetup(over: Record<string, unknown> = {}) {
     applyPurchase: mock(async () => ok({ checkoutId: "pur-1", amount: 40 })),
     notifySale: mock(async () => {}),
     upload: mock(async () => ({ success: true as const, fileName: "comprovante-1.pdf" }) as unknown),
-    delete: mock(async () => {}),
     createDownloadUrl: mock(async () => "https://storage.example.com/signed" as string | null),
     markRemote: mock(async () => ok({ id: "remote" })),
     ...over,
   }
   const useCase = new BackofficeInvoiceExternalPaymentUseCase({
-    proofs: { upload: deps.upload, delete: deps.delete, createDownloadUrl: deps.createDownloadUrl } as never,
+    proofs: { upload: deps.upload, createDownloadUrl: deps.createDownloadUrl } as never,
     platformUsers: { markMasterUserInvoicePaidExternally: deps.markRemote },
     localInvoices: {
       invoices: deps as never,
@@ -77,10 +76,10 @@ beforeEach(() => {
 })
 
 describe("baixa externa de renovação", () => {
-  it("guarda o comprovante, registra a baixa e liquida pelo mesmo caminho do webhook", async () => {
+  it("aponta o comprovante, registra a baixa e liquida pelo mesmo caminho do webhook", async () => {
     const { deps, markPaid } = makeSetup()
 
-    const output = await markPaid("renewal:ren-1", { proofFile: pdf() })
+    const output = await markPaid("renewal:ren-1", { proofFileNames: ["comprovante-1.pdf"] })
 
     expect(output.isValid).toBe(true)
     expect(deps.recordExternalPayment.mock.calls[0] as unknown[]).toEqual([
@@ -103,22 +102,20 @@ describe("baixa externa de renovação", () => {
         audit: { actorProfileId: "op-1", source: "backoffice" },
       },
     ])
-    expect(deps.delete).not.toHaveBeenCalled()
   })
 
-  it("não dá baixa com cobrança aberta ou paga no provedor e descarta o comprovante", async () => {
+  it("não dá baixa com cobrança aberta ou paga no provedor", async () => {
     for (const status of ["PENDING", "UNKNOWN", "CONFIRMED"]) {
       const { deps, markPaid } = makeSetup({
         listProviderAttempts: mock(async () => [attempt()]),
         queryProviderStatus: mock(async () => ({ status })),
       })
 
-      const output = await markPaid("renewal:ren-1", { proofFile: pdf() })
+      const output = await markPaid("renewal:ren-1", { proofFileNames: ["comprovante-1.pdf"] })
 
       expect(output.isValid).toBe(false)
       expect(deps.recordExternalPayment).not.toHaveBeenCalled()
       expect(deps.settleRenewal).not.toHaveBeenCalled()
-      expect(deps.delete).toHaveBeenCalledWith("master-1", "comprovante-1.pdf")
     }
   })
 
@@ -158,20 +155,6 @@ describe("baixa externa de renovação", () => {
     expect((await paid.markPaid("renewal:de-outro")).errorMessages).toEqual(["Fatura não encontrada"])
     expect((await race.markPaid("renewal:ren-1")).errorMessages).toEqual(["Esta fatura já foi paga ou aplicada"])
     expect(race.deps.settleRenewal).not.toHaveBeenCalled()
-  })
-
-  it("preserva o comprovante quando a falha vem depois de a baixa ser gravada", async () => {
-    const { deps, markPaid } = makeSetup({
-      settleRenewal: mock(async () => {
-        throw new Error("banco indisponível")
-      }),
-    })
-
-    const output = await markPaid("renewal:ren-1", { proofFile: pdf() })
-
-    expect(output.isValid).toBe(false)
-    expect(output.result).toEqual(EXTERNAL_PAYMENT_MAY_BE_RECORDED)
-    expect(deps.delete).not.toHaveBeenCalled()
   })
 })
 
@@ -233,37 +216,55 @@ describe("baixa externa de compra e de cobrança remota", () => {
   it("leva o comprovante enviado também às cobranças do fluxo antigo", async () => {
     const { deps, markPaid } = makeSetup()
 
-    await markPaid("pay_123", { proofFile: pdf() })
+    await markPaid("pay_123", { proofFileNames: ["comprovante-1.pdf"] })
 
     const [, invoiceId, input] = deps.markRemote.mock.calls[0] as unknown as [string, string, Record<string, unknown>]
     expect(invoiceId).toBe("pay_123")
     expect(input.proofUrl).toContain("/payment-proofs/comprovante-1.pdf")
-    expect(input).not.toHaveProperty("proofFile")
-  })
-
-  it("descarta o comprovante quando o fluxo antigo recusa", async () => {
-    const { deps, markPaid } = makeSetup({ markRemote: mock(async () => refused("Esta fatura já está paga")) })
-    await markPaid("pay_123", { proofFile: pdf() })
-    expect(deps.delete).toHaveBeenCalledTimes(1)
+    expect(input).not.toHaveProperty("proofFileNames")
   })
 })
 
 describe("comprovante", () => {
-  it("recusa arquivo vazio, grande demais ou de outro tipo antes de guardar", async () => {
-    const { deps, markPaid } = makeSetup()
-    const files = [pdf(0), pdf(4 * 1024 * 1024 + 1), new File(["x"], "a.svg", { type: "image/svg+xml" })]
+  it("grava até cinco, na ordem, e recusa o sexto sem dar baixa", async () => {
+    const names = [1, 2, 3, 4, 5, 6].map((n) => `comprovante-${n}.pdf`)
+    const five = makeSetup()
+    const six = makeSetup()
 
-    for (const proofFile of files) {
-      expect((await markPaid("renewal:ren-1", { proofFile })).isValid).toBe(false)
-    }
-    expect(deps.upload).not.toHaveBeenCalled()
-    expect(deps.settleRenewal).not.toHaveBeenCalled()
+    expect((await five.markPaid("renewal:ren-1", { proofFileNames: names.slice(0, 5) })).isValid).toBe(true)
+    const [, record] = five.deps.recordExternalPayment.mock.calls[0] as unknown as [string, ExternalPaymentRecord]
+    expect(listProofUrls(record).map((url) => url.split("/").at(-1))).toEqual(names.slice(0, 5))
+    expect(listProofUrls(readExternalPaymentRecord(JSON.parse(JSON.stringify(record)))!)).toHaveLength(5)
+
+    expect((await six.markPaid("renewal:ren-1", { proofFileNames: names })).errorMessages).toEqual([
+      "Anexe no máximo 5 comprovantes",
+    ])
+    expect(six.deps.settleRenewal).not.toHaveBeenCalled()
   })
 
-  it("não dá baixa se o arquivo não pôde ser guardado", async () => {
-    const { deps, markPaid } = makeSetup({ upload: mock(async () => ({ success: false, error: "Falha no envio" })) })
-    expect((await markPaid("renewal:ren-1", { proofFile: pdf() })).errorMessages).toEqual(["Falha no envio"])
-    expect(deps.settleRenewal).not.toHaveBeenCalled()
+  it("não dá baixa apontando para arquivo que não foi recebido ou de outra pasta", async () => {
+    const missing = makeSetup({ createDownloadUrl: mock(async () => null) })
+    const outside = makeSetup()
+
+    expect((await missing.markPaid("renewal:ren-1", { proofFileNames: ["comprovante-9.pdf"] })).isValid).toBe(false)
+    expect((await outside.markPaid("renewal:ren-1", { proofFileNames: ["../m-2/a.pdf"] })).isValid).toBe(false)
+    expect(missing.deps.settleRenewal).not.toHaveBeenCalled()
+    expect(outside.deps.settleRenewal).not.toHaveBeenCalled()
+  })
+
+  it("no envio, recusa arquivo vazio, grande demais ou de outro tipo antes de guardar", async () => {
+    const { deps, useCase } = makeSetup()
+    const files = [pdf(0), pdf(4 * 1024 * 1024 + 1), new File(["x"], "a.svg", { type: "image/svg+xml" })]
+
+    for (const file of files) expect((await useCase.uploadProof("master-1", file)).isValid).toBe(false)
+    expect((await useCase.uploadProof("../master-2", pdf())).isValid).toBe(false)
+    expect(deps.upload).not.toHaveBeenCalled()
+    expect((await useCase.uploadProof("master-1", pdf())).result).toEqual({ fileName: "comprovante-1.pdf" })
+  })
+
+  it("repassa a falha do armazenamento", async () => {
+    const { useCase } = makeSetup({ upload: mock(async () => ({ success: false, error: "Falha no envio" })) })
+    expect((await useCase.uploadProof("master-1", pdf())).errorMessages).toEqual(["Falha no envio"])
   })
 
   it("só gera link para nome de arquivo simples, sem sair da pasta do cliente", async () => {

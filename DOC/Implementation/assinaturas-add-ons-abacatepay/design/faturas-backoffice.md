@@ -21,7 +21,7 @@ Backoffice, detalhe do cliente. O operador responde "este cliente pagou, tentou,
 
 ## Baixa externa
 
-- Disponível em toda fatura pendente. Referência obrigatória e comprovante opcional, em PDF, JPG, PNG ou WebP de até 4 MB.
+- Disponível em toda fatura pendente. Referência obrigatória e até cinco comprovantes opcionais (pedido do dono em 2026-12-29), em PDF, JPG, PNG ou WebP de até 4 MB cada. Cada anexo aparece na lista com nome, tamanho e botão de remover.
 - Erro do arquivo aparece no próprio campo, antes do envio.
 
 ## Estados

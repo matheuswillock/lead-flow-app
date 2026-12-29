@@ -68,7 +68,7 @@ describe("BackofficeExternalPaymentDialog", () => {
       render(
         <BackofficeExternalPaymentDialog
           open
-          acceptsProofFile
+          acceptsProofFiles
           invoiceLabel="#42"
           isSubmitting={false}
           onOpenChange={() => undefined}
@@ -79,25 +79,40 @@ describe("BackofficeExternalPaymentDialog", () => {
       return onConfirm
     }
 
-    test("envia o arquivo escolhido junto da referência", async () => {
-      const onConfirm = renderWithFile()
-      const proofFile = new File(["%PDF"], "recibo.pdf", { type: "application/pdf" })
+    const pdf = (name: string) => new File(["%PDF"], name, { type: "application/pdf", lastModified: 1 })
+    const choose = (...files: File[]) =>
+      fireEvent.change(screen.getByLabelText(/Comprovantes/), { target: { files } })
 
-      fireEvent.change(screen.getByLabelText(/Comprovante/), { target: { files: [proofFile] } })
+    test("soma os arquivos de cada escolha, permite remover e envia os que ficaram", async () => {
+      const onConfirm = renderWithFile()
+      const [first, second, third] = [pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")]
+
+      choose(first, second)
+      choose(third, first)
+      expect(screen.getByText(/3 de 5 anexos/)).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: "Remover b.pdf" }))
       fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
 
-      await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ reference: "TED-1", proofUrl: null, proofFile }))
+      await waitFor(() =>
+        expect(onConfirm).toHaveBeenCalledWith({ reference: "TED-1", proofUrl: null, proofFiles: [first, third] }),
+      )
     })
 
-    test("arquivo de tipo não aceito mostra o erro no campo e não confirma", async () => {
-      const onConfirm = renderWithFile()
-      const proofFile = new File(["x"], "recibo.txt", { type: "text/plain" })
+    test("aceita no máximo cinco e avisa qual ficou de fora", () => {
+      renderWithFile()
+      choose(...[1, 2, 3, 4, 5, 6].map((n) => pdf(`${n}.pdf`)))
 
-      fireEvent.change(screen.getByLabelText(/Comprovante/), { target: { files: [proofFile] } })
-      fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+      expect(screen.getByText(/5 de 5 anexos/)).toBeTruthy()
+      expect(screen.getByRole("alert").textContent).toContain("6.pdf ficou de fora")
+      expect(screen.getByRole("button", { name: "Adicionar mais" }).hasAttribute("disabled")).toBe(true)
+    })
 
-      await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("PDF, JPG, PNG ou WebP"))
-      expect(onConfirm).not.toHaveBeenCalled()
+    test("arquivo de tipo não aceito não entra na lista e mostra o motivo", () => {
+      renderWithFile()
+      choose(pdf("a.pdf"), new File(["x"], "recibo.txt", { type: "text/plain" }))
+
+      expect(screen.getByRole("alert").textContent).toContain("recibo.txt: Envie o comprovante em PDF")
+      expect(screen.getByText(/1 de 5 anexos/)).toBeTruthy()
     })
   })
 })

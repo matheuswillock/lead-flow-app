@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto"
 import { Output } from "@/lib/output"
 import type { PlatformPurchase, PlatformPurchaseType, Prisma } from "@prisma/client"
 import {
-  EXTERNAL_PAYMENT_MAY_BE_RECORDED,
   readExternalPaymentRecord,
   withExternalPayment,
   type ExternalPaymentRecord,
@@ -257,7 +256,7 @@ export class PlatformCheckoutUseCase {
             false,
             [],
             ["Compra marcada como paga, mas os créditos de e-mail não foram aplicados"],
-            EXTERNAL_PAYMENT_MAY_BE_RECORDED
+            null
           )
         }
       }
@@ -265,7 +264,7 @@ export class PlatformCheckoutUseCase {
       return new Output(true, ["Compra aplicada com sucesso"], [], applied?.result ?? null)
     } catch (error) {
       console.error("[PlatformCheckoutUseCase][applyExternalPayment]", error)
-      return new Output(false, [], ["Erro ao aplicar a baixa externa da compra"], EXTERNAL_PAYMENT_MAY_BE_RECORDED)
+      return new Output(false, [], ["Erro ao aplicar a baixa externa da compra"], null)
     }
   }
 

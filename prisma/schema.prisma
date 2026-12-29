@@ -1840,6 +1840,8 @@ model InvoiceExternalPayment {
   asaasAccount        AsaasAccount @default(primary) @map("asaas_account")
   reference           String       @db.Text
   proofUrl            String?      @map("proof_url") @db.Text
+  /// Comprovantes além do primeiro (`proofUrl`).
+  additionalProofUrls String[]     @default([]) @map("additional_proof_urls") @db.Text
   operatorId          String       @map("operator_id") @db.Text
   paidAt              DateTime     @map("paid_at") @db.Timestamptz(6)
   /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).

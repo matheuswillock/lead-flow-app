@@ -12,6 +12,7 @@ export interface BackofficeClientInvoiceDetails extends BackofficeClientInvoice 
   externalPayment: {
     reference: string
     proofUrl: string | null
+    additionalProofUrls?: string[]
     operatorId: string
     paidAt: string
   } | null
@@ -45,7 +46,7 @@ export interface InvoiceExternalPaymentEvent {
   kind: "external_payment"
   id: string
   reference: string
-  proofUrl: string | null
+  proofUrls: string[]
   occurredAt: string
 }
 

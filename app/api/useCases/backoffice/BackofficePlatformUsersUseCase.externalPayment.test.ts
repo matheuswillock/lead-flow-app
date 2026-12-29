@@ -360,6 +360,7 @@ describe("baixa externa de cobrança Asaas sem registro local", () => {
       description: "Assinatura Corretor Studio",
       reference: "REC-OUTRAS",
       proofUrl: null,
+      additionalProofUrls: [],
       operatorId: "op-1",
       paidAt: new Date("2026-11-27T16:00:00.000Z"),
       renewSubscription: true,

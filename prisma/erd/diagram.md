@@ -2070,6 +2070,7 @@ failed failed
     AsaasAccount asaas_account 
     String reference 
     String proof_url "❓"
+    String additional_proof_urls 
     String operator_id 
     DateTime paid_at 
     Decimal amount 

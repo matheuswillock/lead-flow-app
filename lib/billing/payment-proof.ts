@@ -1,7 +1,10 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
 
-/** Arquivo do comprovante de baixa externa. Cabe com folga no limite de corpo das funções (4,5 MB). */
+/** Arquivo do comprovante de baixa externa. Um arquivo por requisição cabe no limite de corpo das funções (4,5 MB). */
 export const PAYMENT_PROOF_MAX_BYTES = 4 * 1024 * 1024
+
+/** Quantos comprovantes uma baixa externa aceita. */
+export const PAYMENT_PROOF_MAX_FILES = 5
 
 export const PAYMENT_PROOF_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const
 

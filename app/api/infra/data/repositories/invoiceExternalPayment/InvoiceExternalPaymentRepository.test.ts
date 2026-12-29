@@ -59,6 +59,7 @@ const baseInput = (
   description: "Assinatura",
   reference: "PIX-1",
   proofUrl: null,
+  additionalProofUrls: [],
   operatorId: "op-1",
   paidAt: new Date("2026-11-29T12:00:00.000Z"),
   renewSubscription: true,

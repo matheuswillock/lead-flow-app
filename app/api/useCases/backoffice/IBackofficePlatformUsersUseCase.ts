@@ -3,6 +3,8 @@ import type { Output } from "@/lib/output"
 export interface BackofficeExternalPaymentInput {
   reference: string
   proofUrl?: string | null
+  /** Comprovantes além do primeiro. */
+  additionalProofUrls?: string[]
   paidAt?: string | null
 }
 

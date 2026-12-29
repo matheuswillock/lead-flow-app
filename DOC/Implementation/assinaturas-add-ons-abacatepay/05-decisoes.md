@@ -286,8 +286,8 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Como funciona:** cada origem implementa `InvoiceSource` (`app/api/services/backofficeInvoices/`). Cobrança que só existe no provedor é lida pela capacidade neutra `CHARGE_HISTORY`. Uma origem que falha não derruba a lista: a resposta traz `incompleteSources` e a tela avisa.
 - **Histórico:** canal novo de aviso é uma implementação de `InvoiceNotificationSource` registrada na composição, sem mudar rota nem tela.
 - **Baixa externa:** toda fatura pendente aceita baixa. Todas as tentativas da fatura são conferidas no provedor; cobrança aberta ou já paga lá recusa a baixa, para o cliente não pagar duas vezes.
-- **Comprovante:** arquivo em bucket privado (`payment-proofs`), lido por link temporário gerado depois da checagem de acesso.
-- **Banco:** `20261229134734_billing-grace-payments-external-payment.sql` e `20261229134735_create-payment-proofs-bucket.sql`. Não aplicadas em nenhum banco remoto.
+- **Comprovantes:** até cinco por baixa, em bucket privado (`payment-proofs`), lidos por link temporário gerado depois da checagem de acesso. Sobem um por requisição, antes da baixa, por causa do limite de corpo das funções (4,5 MB). Se a baixa for recusada, os arquivos ficam no bucket: apagá-los pelo nome recebido poderia remover o comprovante de uma baixa já gravada.
+- **Banco:** `20261229134734_billing-grace-payments-external-payment.sql` `20261229134735_create-payment-proofs-bucket.sql` e a de `invoice_external_payments.additional_proof_urls`. Não aplicadas em nenhum banco remoto.
 - **Limites:** cancelar cobrança do provedor atual continua fora. E-mails antigos sem `sourceId` e a confirmação de assinatura não aparecem no histórico. Tentativa de adesão sem conta criada continua só na tela de Adesões.
 - **Status:** implementado em 2026-12-29; briefing em [design/faturas-backoffice.md](design/faturas-backoffice.md).
 

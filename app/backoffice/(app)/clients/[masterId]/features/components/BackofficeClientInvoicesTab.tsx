@@ -411,7 +411,7 @@ export function BackofficeClientInvoicesTab({ planSlot }: { planSlot?: ReactNode
 
       <BackofficeExternalPaymentDialog
         open={invoiceToSettle !== null}
-        acceptsProofFile
+        acceptsProofFiles
         invoiceLabel={invoiceToSettle?.invoiceIdDisplay ?? null}
         isSubmitting={isMarkingInvoicePaidExternally}
         onOpenChange={(open) => {

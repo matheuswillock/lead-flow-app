@@ -17,6 +17,7 @@ import type {
   RegisterInvoiceExternalPaymentInput,
   RegisterInvoiceExternalPaymentResult,
 } from "@/app/api/infra/data/repositories/invoiceExternalPayment/IInvoiceExternalPaymentRepository"
+import { listProofUrls } from "@/lib/billing/external-payment"
 import { billingTypeOf } from "@/app/api/services/backofficeInvoices/localPayment"
 import { buildPendingActionSale } from "./externalPaymentSaleNotification"
 import {
@@ -196,7 +197,9 @@ export function parseExternalPaymentInput(
 
   const proofUrl =
     typeof input.proofUrl === "string" && input.proofUrl.trim() ? input.proofUrl.trim() : null
-  if (proofUrl && !isValidExternalProofUrl(proofUrl)) {
+  const additionalProofUrls = input.additionalProofUrls ?? []
+  const proofUrls = listProofUrls({ proofUrl, additionalProofUrls })
+  if (!proofUrls.every(isValidExternalProofUrl)) {
     return new Output(
       false,
       [],
@@ -207,7 +210,13 @@ export function parseExternalPaymentInput(
 
   const paidAtDate = input.paidAt ? new Date(input.paidAt) : now
   const paidAt = Number.isNaN(paidAtDate.getTime()) ? now.toISOString() : paidAtDate.toISOString()
-  return { reference, proofUrl, operatorId: actor.profileId, paidAt }
+  return {
+    reference,
+    proofUrl,
+    ...(additionalProofUrls.length > 0 ? { additionalProofUrls } : {}),
+    operatorId: actor.profileId,
+    paidAt,
+  }
 }
 
 type TargetPendingAction = NonNullable<

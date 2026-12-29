@@ -75,11 +75,11 @@ export interface BackofficeClientDetails {
   lastSignInAt: string | null
 }
 
-/** Dados da baixa externa: o comprovante chega como arquivo ou, onde não há upload, como URL. */
+/** Dados da baixa externa: os comprovantes chegam como arquivos ou, onde não há upload, como URL. */
 export type ExternalPaymentInput = {
   reference: string
   proofUrl?: string | null
-  proofFile?: File | null
+  proofFiles?: File[]
 }
 
 export interface BackofficeClientInvoice {

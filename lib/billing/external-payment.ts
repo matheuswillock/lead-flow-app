@@ -2,6 +2,8 @@
 export type ExternalPaymentRecord = {
   reference: string
   proofUrl: string | null
+  /** Comprovantes além do primeiro; ausente quando há no máximo um. */
+  additionalProofUrls?: string[]
   operatorId: string
   paidAt: string
 }
@@ -14,12 +16,21 @@ export function readExternalPaymentRecord(value: unknown): ExternalPaymentRecord
   const reference = text(record.reference)
   const paidAt = text(record.paidAt)
   if (!reference || !paidAt) return null
+  const additionalProofUrls = Array.isArray(record.additionalProofUrls)
+    ? record.additionalProofUrls.map(text).filter(Boolean)
+    : []
   return {
     reference,
     proofUrl: text(record.proofUrl) || null,
+    ...(additionalProofUrls.length > 0 ? { additionalProofUrls } : {}),
     operatorId: text(record.operatorId),
     paidAt,
   }
+}
+
+/** Todos os comprovantes da baixa, na ordem em que foram anexados. */
+export function listProofUrls(record: Pick<ExternalPaymentRecord, "proofUrl" | "additionalProofUrls">): string[] {
+  return [...(record.proofUrl ? [record.proofUrl] : []), ...(record.additionalProofUrls ?? [])]
 }
 
 /** Mescla `externalPayment` ao JSON existente sem perder as demais chaves. */
@@ -29,18 +40,4 @@ export function withExternalPayment(
 ): Record<string, unknown> {
   const base = json && typeof json === "object" && !Array.isArray(json) ? json : {}
   return { ...(base as Record<string, unknown>), externalPayment }
-}
-
-/**
- * `result` de uma falha ocorrida depois que a baixa pode ter sido gravada. O comprovante enviado não
- * pode ser apagado nesse caso: o registro já aponta para ele.
- */
-export const EXTERNAL_PAYMENT_MAY_BE_RECORDED = Object.freeze({ externalPaymentMayBeRecorded: true as const })
-
-export function mayHaveRecordedExternalPayment(result: unknown): boolean {
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    (result as { externalPaymentMayBeRecorded?: unknown }).externalPaymentMayBeRecorded === true
-  )
 }

@@ -11380,6 +11380,49 @@
               }
             },
             {
+              "name": "POST Platform User Payment Proof",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/payment-proofs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "payment-proofs"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Guarda um comprovante (PDF, JPG, PNG ou WebP, até 4 MB) e devolve result.fileName, usado em proofFileNames na baixa externa.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "proof",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              }
+            },
+            {
               "name": "POST Platform User Invoice External Payment",
               "request": {
                 "method": "POST",
@@ -11387,6 +11430,10 @@
                   {
                     "key": "x-supabase-user-id",
                     "value": "{{backofficeSupabaseId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
                   }
                 ],
                 "url": {
@@ -11415,21 +11462,10 @@
                     }
                   ]
                 },
-                "description": "Registra a baixa externa. reference é obrigatória; proof é o arquivo do comprovante (PDF, JPG, PNG ou WebP, até 4 MB) e é opcional. Recusa quando há cobrança aberta que o provedor não permite cancelar ou já paga. Também aceita JSON com reference e proofUrl.",
+                "description": "Registra a baixa externa. reference é obrigatória; proofFileNames traz de 0 a 5 nomes devolvidos por POST payment-proofs. Recusa quando há cobrança aberta que o provedor não permite cancelar ou já paga.",
                 "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "reference",
-                      "value": "TED-2026-001",
-                      "type": "text"
-                    },
-                    {
-                      "key": "proof",
-                      "type": "file",
-                      "src": []
-                    }
-                  ]
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"TED-2026-001\",\n  \"proofFileNames\": [\n    \"comprovante.pdf\"\n  ]\n}"
                 }
               }
             },

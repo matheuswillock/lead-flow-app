@@ -14,6 +14,7 @@ import {
   formatNotificationStatus,
   formatProviderName,
 } from "../../../../features/utils/invoicePresentation"
+import { PaymentProofLinks } from "./PaymentProofLinks"
 import type {
   InvoiceAttemptEvent,
   InvoiceExternalPaymentEvent,
@@ -89,16 +90,7 @@ function ExternalPaymentDetails({ event, tz }: { event: InvoiceExternalPaymentEv
     <>
       <p className="font-medium">Baixa externa registrada</p>
       <p className="break-words text-muted-foreground">Referência: {event.reference}</p>
-      {event.proofUrl ? (
-        <a
-          href={event.proofUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex w-fit items-center text-primary underline-offset-4 hover:underline max-lg:min-h-11"
-        >
-          Abrir comprovante
-        </a>
-      ) : null}
+      <PaymentProofLinks proofUrls={event.proofUrls} />
       <EventTime occurredAt={event.occurredAt} tz={tz} />
     </>
   )

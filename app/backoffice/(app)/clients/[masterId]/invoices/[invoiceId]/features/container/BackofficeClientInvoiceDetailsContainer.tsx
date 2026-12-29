@@ -51,6 +51,8 @@ import { Separator } from "@/components/reui/separator"
 import { Skeleton } from "@/components/reui/skeleton"
 import { useBackofficeClientInvoiceDetails } from "../context/BackofficeClientInvoiceDetailsContext"
 import { useTimezone } from "@/app/context/TimezoneContext"
+import { listProofUrls } from "@/lib/billing/external-payment"
+import { PaymentProofLinks } from "../components/PaymentProofLinks"
 import { BackofficeExternalPaymentDialog } from "../../../../features/components/BackofficeExternalPaymentDialog"
 import { InvoiceStatusBadge } from "../../../../features/components/InvoiceStatusBadge"
 import {
@@ -417,19 +419,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
                     <span className="text-muted-foreground">Data da baixa externa: </span>
                     <span className="font-medium">{formatInvoiceDate(invoice.externalPayment.paidAt, tz)}</span>
                   </p>
-                  {invoice.externalPayment.proofUrl ? (
-                    <p>
-                      <span className="text-muted-foreground">Comprovante externo: </span>
-                      <a
-                        href={invoice.externalPayment.proofUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        Abrir comprovante
-                      </a>
-                    </p>
-                  ) : null}
+                  <PaymentProofLinks proofUrls={listProofUrls(invoice.externalPayment)} />
                 </>
               ) : null}
               {invoice.bankSlipUrl ? (
@@ -603,7 +593,7 @@ export function BackofficeClientInvoiceDetailsContainer() {
 
       <BackofficeExternalPaymentDialog
         open={isExternalPaymentOpen}
-        acceptsProofFile
+        acceptsProofFiles
         invoiceLabel={invoice.invoiceIdDisplay}
         isSubmitting={isMarkingPaidExternally}
         onOpenChange={setIsExternalPaymentOpen}

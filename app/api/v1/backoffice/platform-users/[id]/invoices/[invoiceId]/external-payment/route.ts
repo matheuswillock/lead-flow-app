@@ -8,22 +8,12 @@ import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-i
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
-/** Aceita `multipart/form-data` (com o arquivo do comprovante) ou JSON (com um link). */
 async function readInput(request: NextRequest): Promise<InvoiceExternalPaymentInput> {
-  if (request.headers.get("content-type")?.includes("multipart/form-data")) {
-    const form = await request.formData()
-    const proof = form.get("proof")
-    return {
-      reference: text(form.get("reference")),
-      proofFile: proof instanceof File ? proof : null,
-      proofUrl: null,
-      paidAt: text(form.get("paidAt")) || null,
-    }
-  }
   const body = await request.json().catch(() => null)
+  const fileNames: unknown[] = Array.isArray(body?.proofFileNames) ? body.proofFileNames : []
   return {
     reference: text(body?.reference),
-    proofFile: null,
+    proofFileNames: fileNames.map(text).filter(Boolean),
     proofUrl: text(body?.proofUrl) || null,
     paidAt: text(body?.paidAt) || null,
   }

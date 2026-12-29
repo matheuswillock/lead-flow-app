@@ -18,7 +18,7 @@ import {
   parseAdhesionExternalInvoiceId,
   readInstallmentLedger,
 } from "@/lib/backoffice-adhesions/installment-ledger"
-import { EXTERNAL_PAYMENT_MAY_BE_RECORDED, type ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
 import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { Output } from "@/lib/output"
 import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
@@ -123,7 +123,7 @@ export async function executeMarkLocalInvoicePaidExternally(
         false,
         [],
         ["Erro ao marcar a fatura como paga externamente"],
-        EXTERNAL_PAYMENT_MAY_BE_RECORDED
+        null
       ),
     }
   }

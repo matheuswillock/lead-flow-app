@@ -206,7 +206,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
   ): Promise<BillingGracePayment | null> {
     const recorded = await prisma.billingGracePayment.updateMany({
       where: { id, status: { in: ["pending", "failed", "confirmed"] } },
-      data: { status: "pending", externalPayment, failureReason: null },
+      data: { status: "pending", externalPayment },
     })
     return recorded.count === 0 ? null : prisma.billingGracePayment.findUnique({ where: { id } })
   }

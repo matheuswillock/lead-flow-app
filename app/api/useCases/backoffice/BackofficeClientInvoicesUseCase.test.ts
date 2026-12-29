@@ -413,6 +413,7 @@ describe("BackofficeClientInvoicesUseCase.getHistory", () => {
         renewal({
           id: "ren-2",
           status: "completed",
+          failureReason: "Saldo insuficiente",
           createdAt: new Date("2026-06-05T12:00:00Z"),
           externalPayment: {
             reference: "TED-9",
@@ -433,6 +434,8 @@ describe("BackofficeClientInvoicesUseCase.getHistory", () => {
       ["notification", "mail-1"],
       ["attempt", "ren-1"],
     ])
+    // Quem quitou foi a baixa: a tentativa no provedor continua recusada.
+    expect(output.result.events[1]).toMatchObject({ status: "REFUSED", failureReason: "Saldo insuficiente" })
     expect(output.result.events.at(-1)).toMatchObject({ status: "REFUSED", failureReason: "Cartão recusado" })
     expect(listEmails).toHaveBeenCalledWith({ profileId: MASTER_ID, sourceIds: ["ren-1", "ren-2"], limit: 100 })
     expect(listProviderAttempts.mock.calls[0]).toEqual([

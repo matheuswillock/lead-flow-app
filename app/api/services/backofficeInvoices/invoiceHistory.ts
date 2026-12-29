@@ -1,5 +1,5 @@
 import type { ProviderAttemptRow } from "@/app/api/infra/data/repositories/backoffice/ClientInvoicesRepository/IBackofficeClientInvoicesRepository"
-import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import { listProofUrls } from "@/lib/billing/external-payment"
 import type { ClientInvoiceStatus, InvoiceRecord, KnownAttempt } from "./clientInvoice"
 import type { InvoiceNotification } from "./InvoiceNotificationSource"
 import { billingTypeOf, expirationOf } from "./localPayment"
@@ -7,10 +7,13 @@ import { billingTypeOf, expirationOf } from "./localPayment"
 export type InvoiceHistoryEvent =
   | ({ readonly kind: "attempt" } & Omit<KnownAttempt, "ownerId">)
   | ({ readonly kind: "notification" } & InvoiceNotification)
-  | ({ readonly kind: "external_payment"; readonly id: string; readonly occurredAt: string } & Pick<
-      ExternalPaymentRecord,
-      "reference" | "proofUrl"
-    >)
+  | {
+      readonly kind: "external_payment"
+      readonly id: string
+      readonly occurredAt: string
+      readonly reference: string
+      readonly proofUrls: readonly string[]
+    }
 
 const ATTEMPT_STATUS: Record<string, ClientInvoiceStatus> = {
   CREATED: "UPCOMING",
@@ -85,7 +88,7 @@ export function buildInvoiceHistory(input: {
       id: `external-payment:${input.record.invoice.id}`,
       occurredAt: externalPayment.paidAt,
       reference: externalPayment.reference,
-      proofUrl: externalPayment.proofUrl,
+      proofUrls: listProofUrls(externalPayment),
     })
   }
   return events.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())

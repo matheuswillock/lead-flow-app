@@ -11,14 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/reui/dialog"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/reui/field"
 import { Input } from "@/components/reui/input"
-import { PAYMENT_PROOF_ACCEPT, validatePaymentProof } from "@/lib/billing/payment-proof"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
+import { PaymentProofField } from "./PaymentProofField"
 
 const REFERENCE_FIELD_ID = "external-payment-reference"
 const PROOF_URL_FIELD_ID = "external-payment-proof-url"
-const PROOF_FILE_FIELD_ID = "external-payment-proof-file"
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -33,17 +32,17 @@ interface BackofficeExternalPaymentDialogProps {
   open: boolean
   invoiceLabel: string | null
   isSubmitting: boolean
-  /** Troca o campo de URL pelo envio do arquivo do comprovante. */
-  acceptsProofFile?: boolean
+  /** Troca o campo de URL pelo envio dos arquivos de comprovante. */
+  acceptsProofFiles?: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (input: { reference: string; proofUrl: string | null; proofFile?: File | null }) => Promise<string>
+  onConfirm: (input: { reference: string; proofUrl: string | null; proofFiles?: File[] }) => Promise<string>
 }
 
 export function BackofficeExternalPaymentDialog({
   open,
   invoiceLabel,
   isSubmitting,
-  acceptsProofFile = false,
+  acceptsProofFiles = false,
   onOpenChange,
   onConfirm,
 }: BackofficeExternalPaymentDialogProps) {
@@ -51,8 +50,7 @@ export function BackofficeExternalPaymentDialog({
   const [proofUrl, setProofUrl] = useState("")
   const [referenceError, setReferenceError] = useState<string | null>(null)
   const [proofUrlError, setProofUrlError] = useState<string | null>(null)
-  const [proofFile, setProofFile] = useState<File | null>(null)
-  const [proofFileError, setProofFileError] = useState<string | null>(null)
+  const [proofFiles, setProofFiles] = useState<File[]>([])
 
   useEffect(() => {
     if (open) {
@@ -60,8 +58,7 @@ export function BackofficeExternalPaymentDialog({
       setProofUrl("")
       setReferenceError(null)
       setProofUrlError(null)
-      setProofFile(null)
-      setProofFileError(null)
+      setProofFiles([])
     }
   }, [open])
 
@@ -82,18 +79,11 @@ export function BackofficeExternalPaymentDialog({
       return
     }
 
-    const fileError = proofFile ? validatePaymentProof(proofFile) : null
-    if (fileError) {
-      setProofFileError(fileError)
-      document.getElementById(PROOF_FILE_FIELD_ID)?.focus()
-      return
-    }
-
     try {
       const message = await onConfirm({
         reference: trimmedReference,
         proofUrl: trimmedProofUrl,
-        ...(acceptsProofFile ? { proofFile } : {}),
+        ...(acceptsProofFiles ? { proofFiles } : {}),
       })
       toast.success(message)
       onOpenChange(false)
@@ -148,28 +138,8 @@ export function BackofficeExternalPaymentDialog({
                 />
                 <FieldError id={`${REFERENCE_FIELD_ID}-error`}>{referenceError}</FieldError>
               </Field>
-              {acceptsProofFile ? (
-                <Field data-invalid={proofFileError ? true : undefined}>
-                  <FieldLabel htmlFor={PROOF_FILE_FIELD_ID}>Comprovante (opcional)</FieldLabel>
-                  <Input
-                    id={PROOF_FILE_FIELD_ID}
-                    type="file"
-                    accept={PAYMENT_PROOF_ACCEPT}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null
-                      setProofFile(file)
-                      setProofFileError(file ? validatePaymentProof(file) : null)
-                    }}
-                    disabled={isSubmitting}
-                    aria-invalid={proofFileError ? true : undefined}
-                    aria-describedby={`${PROOF_FILE_FIELD_ID}-hint ${PROOF_FILE_FIELD_ID}-error`}
-                    className="cursor-pointer max-lg:h-11 file:mr-3 file:cursor-pointer"
-                  />
-                  <FieldDescription id={`${PROOF_FILE_FIELD_ID}-hint`}>
-                    PDF, JPG, PNG ou WebP, com até 4 MB.
-                  </FieldDescription>
-                  <FieldError id={`${PROOF_FILE_FIELD_ID}-error`}>{proofFileError}</FieldError>
-                </Field>
+              {acceptsProofFiles ? (
+                <PaymentProofField files={proofFiles} disabled={isSubmitting} onChange={setProofFiles} />
               ) : (
                 <Field data-invalid={proofUrlError ? true : undefined}>
                   <FieldLabel htmlFor={PROOF_URL_FIELD_ID}>Comprovante (URL opcional)</FieldLabel>

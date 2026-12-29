@@ -93,7 +93,7 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     expect(markPaidExternallyMock).toHaveBeenCalledWith(
       "master-1",
       "pay_asaas_123",
-      { reference: "PIX-01", proofFile: null, proofUrl: null, paidAt: null },
+      { reference: "PIX-01", proofFileNames: [], proofUrl: null, paidAt: null },
       expect.objectContaining({ profileId: "op-1" })
     )
   })
@@ -110,7 +110,7 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     expect(markPaidExternallyMock).toHaveBeenCalledWith(
       "master-1",
       "pending-action-pa-1",
-      { reference: "PIX-01", proofFile: null, proofUrl: "https://example.com/recibo.png", paidAt: null },
+      { reference: "PIX-01", proofFileNames: [], proofUrl: "https://example.com/recibo.png", paidAt: null },
       {
         profileId: "op-1",
         backofficeUserId: "bo-1",
@@ -119,25 +119,16 @@ describe("POST /api/v1/backoffice/platform-users/[id]/invoices/[invoiceId]/exter
     )
   })
 
-  it("recebe o comprovante em multipart e o entrega ao caso de uso", async () => {
-    const form = new FormData()
-    form.set("reference", " PIX-02 ")
-    form.set("proof", new File(["%PDF-1.7"], "recibo.pdf", { type: "application/pdf" }))
-    const request = new Request("http://localhost:3000/external-payment", { method: "POST", body: form })
-
-    const res = await POST(request as unknown as NextRequest, {
+  it("repassa os nomes dos comprovantes já enviados e ignora o que não é texto", async () => {
+    await POST(makeRequest({ reference: " PIX-02 ", proofFileNames: ["a.pdf", 7, " b.png "] }), {
       params: Promise.resolve({ id: "master-1", invoiceId: "renewal:r-1" }),
     })
 
-    expect(res.status).toBe(200)
-    const [, invoiceId, input] = markPaidExternallyMock.mock.calls[0] as unknown as [
-      string,
-      string,
-      { reference: string; proofFile: File },
-    ]
-    expect(invoiceId).toBe("renewal:r-1")
-    expect(input.reference).toBe("PIX-02")
-    expect(input.proofFile.type).toBe("application/pdf")
-    expect(input.proofFile.size).toBe(8)
+    expect(markPaidExternallyMock).toHaveBeenCalledWith(
+      "master-1",
+      "renewal:r-1",
+      { reference: "PIX-02", proofFileNames: ["a.pdf", "b.png"], proofUrl: null, paidAt: null },
+      expect.objectContaining({ profileId: "op-1" })
+    )
   })
 })
