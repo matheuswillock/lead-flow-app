@@ -245,6 +245,18 @@ export function useWhatsAppStudioHook() {
     return () => clearInterval(interval)
   }, [activeTeamId, selectedConversationId, connectionState?.connection?.status, loadMessages])
 
+  const hasPendingTranscription = messages.some(
+    (item) => item.transcriptionStatus === "pending" || item.transcriptionStatus === "processing",
+  )
+
+  useEffect(() => {
+    if (!activeTeamId || !selectedConversationId || !hasPendingTranscription) return
+    const interval = setInterval(() => {
+      void loadMessages(selectedConversationId, { silent: true })
+    }, 2500)
+    return () => clearInterval(interval)
+  }, [activeTeamId, selectedConversationId, hasPendingTranscription, loadMessages])
+
   const handleRealtimeEvent = useCallback(
     (event: WhatsAppStudioRealtimeEvent) => {
       if (event.type === "connection") {

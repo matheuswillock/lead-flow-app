@@ -473,7 +473,7 @@ export function BackofficeWhatsAppStudioContainer() {
               </label>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
+            <div className="flex flex-col gap-4 rounded-lg border bg-muted/30 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-medium">Servidor Whisper (VPS)</p>
@@ -486,7 +486,7 @@ export function BackofficeWhatsAppStudioContainer() {
                 </Badge>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="mt-2 grid gap-4 md:grid-cols-2">
                 <FloatInput
                   label="URL do servidor Whisper"
                   value={whisperBaseUrlInput}
