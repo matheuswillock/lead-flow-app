@@ -106,7 +106,7 @@ function installmentRecord(
       status,
       value: entry.amount,
       billingType: isExternal ? "EXTERNAL" : billingTypeOf(latestPayment?.paymentInstructions),
-      description: `Adesão ${productName}: parcela ${entry.index + 1}`,
+      description: `${describeAdhesion(adhesion.productName)}: parcela ${entry.index + 1}`,
       dateCreated: dateKey(adhesion.createdAt, timezone),
       dueDate,
       paymentDate: paidAt,
@@ -151,7 +151,7 @@ function wholeAdhesionRecord(
       status,
       value: payment ? payment.amountCents / 100 : adhesion.totalAmount,
       billingType: billingTypeOf(payment?.paymentInstructions),
-      description: `Adesão ${productName}`,
+      description: describeAdhesion(adhesion.productName),
       dateCreated: createdOn,
       dueDate: payment ? dateKey(payment.createdAt, timezone) : createdOn,
       paymentDate: paidAt,
@@ -175,4 +175,8 @@ function wholeAdhesionStatus(
   if (adhesion.status === "paid") return "PAID"
   if (adhesion.status === "canceled") return "CANCELED"
   return adhesion.status === "overdue" ? "OVERDUE" : "UPCOMING"
+}
+
+function describeAdhesion(productName: string | null | undefined): string {
+  return ["Adesão", productName?.trim()].filter(Boolean).join(" ")
 }
