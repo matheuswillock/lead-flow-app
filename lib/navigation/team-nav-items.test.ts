@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { buildTeamNavItems, canShowTeamNavItem, type TeamNavPermissions } from "./team-nav-items"
 
 function permissions(overrides: Partial<TeamNavPermissions> = {}): TeamNavPermissions {
@@ -12,39 +13,31 @@ function permissions(overrides: Partial<TeamNavPermissions> = {}): TeamNavPermis
   }
 }
 
-const [users, teams] = buildTeamNavItems("abc")
+const items = buildTeamNavItems("abc")
+const canShow = (overrides: Partial<TeamNavPermissions>) => canShowTeamNavItem(items[0], permissions(overrides))
 
 describe("canShowTeamNavItem", () => {
-  it("master vê Usuários e Times", () => {
-    expect(canShowTeamNavItem(users, permissions({ isTeamMaster: true }))).toBe(true)
-    expect(canShowTeamNavItem(teams, permissions({ isTeamMaster: true }))).toBe(true)
+  it("usuários e times são um item só, na conta certa", () => {
+    expect(items.map(({ title, url }) => ({ title, url }))).toEqual([
+      { title: "Usuários e times", url: "/abc/manager-users" },
+    ])
   })
 
-  it("manager só vê o item da delegação que recebeu", () => {
-    const manager = { isManager: true }
-    expect(canShowTeamNavItem(users, permissions({ ...manager, canCreateAccountUsers: true }))).toBe(true)
-    expect(canShowTeamNavItem(teams, permissions({ ...manager, canCreateAccountUsers: true }))).toBe(false)
-    expect(canShowTeamNavItem(teams, permissions({ ...manager, canManageAccountTeams: true }))).toBe(true)
-    expect(canShowTeamNavItem(users, permissions({ ...manager, canManageAccountTeams: true }))).toBe(false)
-  })
-
-  it("manager sem delegação não vê nada", () => {
-    expect(canShowTeamNavItem(users, permissions({ isManager: true }))).toBe(false)
-    expect(canShowTeamNavItem(teams, permissions({ isManager: true }))).toBe(false)
+  it("master vê; manager vê com qualquer uma das delegações", () => {
+    expect(canShow({ isTeamMaster: true })).toBe(true)
+    expect(canShow({ isManager: true, canCreateAccountUsers: true })).toBe(true)
+    expect(canShow({ isManager: true, canManageAccountTeams: true })).toBe(true)
+    expect(canShow({ isManager: true })).toBe(false)
   })
 
   it("operator não vê, mesmo com a delegação marcada", () => {
-    const operator = permissions({ canCreateAccountUsers: true, canManageAccountTeams: true })
-    expect(canShowTeamNavItem(users, operator)).toBe(false)
-    expect(canShowTeamNavItem(teams, operator)).toBe(false)
+    expect(canShow({ canCreateAccountUsers: true, canManageAccountTeams: true })).toBe(false)
   })
 
-  it("esconde o item quando a feature não está liberada", () => {
-    expect(canShowTeamNavItem(users, permissions({ isTeamMaster: true, hasAccess: () => false }))).toBe(false)
-  })
-
-  it("monta as URLs com o supabaseId da conta", () => {
-    expect(users.url).toBe("/abc/manager-users")
-    expect(teams.url).toBe("/abc/teams")
+  it("a delegação só vale com a funcionalidade correspondente liberada", () => {
+    const onlyTeams = (slug: string) => slug === FEATURE_SLUGS.CRM_TIME_MANAGE_TEAMS
+    expect(canShow({ isTeamMaster: true, hasAccess: () => false })).toBe(false)
+    expect(canShow({ isManager: true, canCreateAccountUsers: true, hasAccess: onlyTeams })).toBe(false)
+    expect(canShow({ isManager: true, canManageAccountTeams: true, hasAccess: onlyTeams })).toBe(true)
   })
 })

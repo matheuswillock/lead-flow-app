@@ -1,0 +1,315 @@
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
+import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal";
+import type { DirectoryAccessSummary, DirectoryUser, TeamDirectory } from "../../../lib/teams/team-directory";
+import { injectE2eAuthCookie } from "../../fixtures/auth";
+import { disconnectPrisma, findE2eMasterProfile } from "../../support/db";
+import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
+import { runResponsiveChecks } from "../../support/responsive";
+
+// O cliente fala com `/api/q/...` (proxy de consulta) e a API é `/api/v1/...`: cobre os dois.
+const DIRECTORY_API = `**/api/*/manager/${E2E_MASTER_SUPABASE_ID}/team-directory`;
+const SALES = "11111111-1111-4111-8111-111111111111";
+const RENEWALS = "22222222-2222-4222-8222-222222222222";
+const HOUR_MS = 3_600_000;
+
+type RecordedCall = { method: string; path: string; body: unknown };
+
+function user(id: string, name: string, overrides: Partial<DirectoryUser> = {}): DirectoryUser {
+  return {
+    id,
+    name,
+    email: `${id}@horizonte.example`,
+    phone: "11988880001",
+    avatarUrl: null,
+    isMaster: false,
+    isSelf: false,
+    isLocked: false,
+    canEditPerson: true,
+    memberships: [{ teamId: SALES, role: "operator", functions: ["SDR"], permissions: [] }],
+    hiddenTeamsCount: 0,
+    ...overrides,
+  };
+}
+
+function buildDirectory(): TeamDirectory {
+  const createdAt = new Date(Date.now() - 2 * HOUR_MS).toISOString();
+  const team = { memberCount: 2, sdrCount: 1, closerCount: 0, canManageUsers: true, canEdit: true };
+  return {
+    accountName: "Corretora Horizonte",
+    viewer: { profileId: "master", isMaster: true, canManageUsers: true, canManageTeams: true },
+    seats: { used: 3, total: 5, free: 2, hasFreeTeam: false, userMonthlyPrice: 19.9, teamMonthlyPrice: 29.9 },
+    teams: [
+      { ...team, id: SALES, name: "Comercial SP", color: "blue", icon: "target" },
+      { ...team, id: RENEWALS, name: "Renovações", color: "violet", icon: "calendar" },
+    ],
+    users: [
+      user("master", "Helena Duarte", { isMaster: true, isSelf: true, isLocked: true, memberships: [] }),
+      user("larissa", "Larissa Prado"),
+      user("tiago", "Tiago Lemos", {
+        memberships: [{ teamId: RENEWALS, role: "backoffice", functions: [], permissions: [] }],
+      }),
+    ],
+    requests: [
+      { id: "r-aline", teamId: SALES, name: "Aline Barros", email: "aline@horizonte.example", phone: "11977770001", createdAt, conflict: null },
+      { id: "r-tiago", teamId: SALES, name: "Tiago Lemos", email: "tiago@horizonte.example", phone: "11977770002", createdAt, conflict: "member" },
+    ],
+    links: [],
+    payments: [
+      { id: "p-1", kind: "user", name: "Rodrigo Leal", hasFailed: false, createdAt, monthlyPrice: 19.9, checkoutPath: "/pagar", canCancel: true },
+    ],
+  };
+}
+
+const ACCESS: DirectoryAccessSummary[] = [
+  { profileId: "master", lastSignInAt: new Date().toISOString(), lastEmail: null },
+  { profileId: "larissa", lastSignInAt: new Date().toISOString(), lastEmail: null },
+  { profileId: "tiago", lastSignInAt: null, lastEmail: { status: "bounced", createdAt: new Date().toISOString() } },
+];
+
+function fulfill(route: Route, result: unknown, status = 200, message = "") {
+  const isValid = status < 400;
+  return route.fulfill({
+    status,
+    contentType: "application/json",
+    body: JSON.stringify({
+      isValid,
+      successMessages: isValid && message ? [message] : [],
+      errorMessages: isValid ? [] : [message],
+      result,
+    }),
+  });
+}
+
+/** Nada é gravado: a API é simulada e as ações ficam registradas para conferência. */
+async function mockDirectory(page: Page, directory = buildDirectory()): Promise<RecordedCall[]> {
+  const calls: RecordedCall[] = [];
+  const record = (request: Request) => {
+    const path = new URL(request.url()).pathname.split("/team-directory")[1];
+    calls.push({ method: request.method(), path, body: request.postDataJSON() });
+    return path;
+  };
+  await page.route(DIRECTORY_API, (route) => fulfill(route, directory));
+  await page.route(`${DIRECTORY_API}/**`, (route) => {
+    const request = route.request();
+    if (request.url().endsWith("/access-summary")) return fulfill(route, ACCESS);
+    const path = record(request);
+    if (path === "/registration-links") {
+      return fulfill(route, {
+        id: "l-1",
+        teamId: SALES,
+        path: "/cadastro/token-simulado",
+        receivedCount: 0,
+        expiresAt: new Date(Date.now() + 7 * 24 * HOUR_MS).toISOString(),
+      });
+    }
+    return fulfill(route, { status: "created", checkoutPath: null });
+  });
+  return calls;
+}
+
+async function openDirectory(page: Page) {
+  await page.goto(`/${E2E_MASTER_SUPABASE_ID}/manager-users`);
+  await expect(page.getByRole("heading", { level: 1, name: "Usuários e times" })).toBeVisible({ timeout: 60_000 });
+}
+
+test.describe("Usuários e times", () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  test.beforeEach(async ({ context }) => {
+    await injectE2eAuthCookie(context);
+    expect(await findE2eMasterProfile()).not.toBeNull();
+    await context.addInitScript(
+      ({ supabaseId, version }: { supabaseId: string; version: string }) => {
+        window.localStorage.setItem(`whats-new:seen:${version}:${supabaseId}`, "true");
+      },
+      { supabaseId: E2E_MASTER_SUPABASE_ID, version: WHATS_NEW_VERSION },
+    );
+  });
+
+  test.afterAll(async () => {
+    await disconnectPrisma();
+  });
+
+  test("lista a equipe, busca, filtra e não deixa editar o master", async ({ page }) => {
+    await mockDirectory(page);
+    await openDirectory(page);
+    const table = page.getByRole("table");
+    await expect(table.getByRole("row", { name: /Larissa Prado/ })).toContainText("Ativo");
+    await expect(table.getByRole("row", { name: /Tiago Lemos/ })).toContainText("E-mail não entregue");
+    await expect(page.getByRole("button", { name: "Editar Helena Duarte" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Filtrar por situação" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "E-mail não entregue" }).click();
+    await page.keyboard.press("Escape");
+    await expect(table.getByRole("row", { name: /Larissa Prado/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Limpar filtros (1)" }).click();
+
+    await page.getByRole("searchbox", { name: "Buscar usuário" }).fill("ninguém com esse nome");
+    await expect(page.getByText("Nenhum usuário encontrado. Ajuste a busca ou os filtros.")).toBeVisible();
+  });
+
+  test("cadastro manual exige os três dados e o time, e mostra e-mail repetido no campo", async ({ page }) => {
+    const calls = await mockDirectory(page);
+    await openDirectory(page);
+    await page.getByRole("button", { name: "Adicionar usuário" }).click();
+    await page.getByRole("menuitem", { name: /Preencher manualmente/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Preencher manualmente" });
+    const save = dialog.getByRole("button", { name: "Criar usuário" });
+
+    await dialog.getByLabel("Nome completo").fill("Maria Nova");
+    await dialog.getByLabel("E-mail").fill("maria@horizonte.example");
+    await save.click();
+    await expect(dialog.getByText("Informe o telefone com DDD.")).toBeVisible();
+    await expect(dialog.getByText("Selecione o time.")).toBeVisible();
+    expect(calls).toHaveLength(0);
+
+    const phone = dialog.getByLabel("Telefone");
+    await phone.fill("11999998888");
+    await expect(phone).toHaveValue("(11) 99999-8888");
+    // O telefone é de outra pessoa: o navegador não pode sugerir o de quem está logado.
+    await expect(phone).toHaveAttribute("autocomplete", "off");
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Renovações" }).click();
+
+    await page.route(`${DIRECTORY_API}/users`, (route) => fulfill(route, null, 409, "Este e-mail já está em uso."), { times: 1 });
+    await save.click();
+    await expect(dialog.getByText("Este e-mail já está em uso.")).toBeVisible();
+    await expect(dialog.getByLabel("E-mail")).toBeFocused();
+
+    await save.click();
+    await expect(dialog).toBeHidden();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/users",
+      body: {
+        person: { name: "Maria Nova", email: "maria@horizonte.example" },
+        access: { teamId: RENEWALS, role: "operator" },
+      },
+    });
+  });
+
+  test("editar passa pela revisão e só então salva", async ({ page }) => {
+    const calls = await mockDirectory(page);
+    await openDirectory(page);
+    await page.getByRole("button", { name: "Editar Larissa Prado" }).click();
+    const form = page.getByRole("dialog", { name: "Editar usuário" });
+    await form.getByRole("button", { name: /Comercial SP/ }).first().click();
+    await form.getByRole("radio", { name: "Manager" }).click();
+    await form.getByRole("button", { name: "Revisar e salvar" }).click();
+
+    const review = page.getByRole("dialog", { name: "Confirmar alterações" });
+    await expect(review.getByText(/Comercial SP: nível Operator → Manager/)).toBeVisible();
+    expect(calls).toHaveLength(0);
+    await review.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(review).toBeHidden();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      method: "PUT",
+      path: "/users/larissa",
+      body: { memberships: [{ teamId: SALES, role: "manager" }] },
+    });
+    // Só o acesso mudou: os dados da pessoa não são reenviados.
+    expect(calls[0].body).not.toHaveProperty("person");
+  });
+
+  test("gera o link do time e entrega pronto para o WhatsApp", async ({ page }) => {
+    const calls = await mockDirectory(page);
+    await openDirectory(page);
+    await page.getByRole("button", { name: "Adicionar usuário" }).click();
+    await page.getByRole("menuitem", { name: /Enviar link de cadastro/ }).click();
+    await page.getByRole("button", { name: "Gerar link" }).click();
+    await expect(page.getByLabel("Link do time Comercial SP")).toHaveValue(/^https?:\/\/.+\/cadastro\/token-simulado$/);
+    await expect(page.getByRole("link", { name: "Enviar pelo WhatsApp" })).toHaveAttribute(
+      "href",
+      /^https:\/\/wa\.me\/\?text=.*cadastro%2Ftoken-simulado$/,
+    );
+    expect(calls).toEqual([{ method: "POST", path: "/registration-links", body: { teamId: SALES } }]);
+  });
+
+  test("pendências: aprova definindo o acesso, descarta repetido e cancela pagamento", async ({ page }) => {
+    const calls = await mockDirectory(page);
+    await openDirectory(page);
+    await page.getByRole("button", { name: /Para aprovar/ }).click();
+    // Quem já está na equipe não pode ser aprovado de novo.
+    await expect(page.getByText("Já está na equipe")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Conferir o cadastro de Tiago Lemos" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Conferir o cadastro de Aline Barros" }).click();
+    const dialog = page.getByRole("dialog", { name: "Aprovar cadastro" });
+    await expect(dialog.getByText("(11) 97777-0001")).toBeVisible();
+    await dialog.getByRole("switch", { name: /Closer/ }).click();
+    await dialog.getByRole("button", { name: "Aprovar" }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole("button", { name: "Descartar o cadastro de Tiago Lemos" }).click();
+    await expect.poll(() => calls.length).toBe(2);
+    await page.getByRole("button", { name: "Cancelar Rodrigo Leal" }).click();
+    await page.getByRole("button", { name: "Cancelar pendência" }).click();
+    await expect.poll(() => calls.length).toBe(3);
+
+    expect(calls[0]).toMatchObject({
+      path: "/registration-requests/r-aline/approve",
+      body: { access: { teamId: SALES, role: "operator", functions: ["CLOSER"], permissions: [] } },
+    });
+    expect(calls[1]).toMatchObject({ method: "POST", path: "/registration-requests/r-tiago/reject" });
+    expect(calls[2]).toMatchObject({ method: "DELETE", path: "/payments/p-1" });
+  });
+
+  test("editar time troca cor, ícone e membros", async ({ page }) => {
+    const calls = await mockDirectory(page);
+    await openDirectory(page);
+    await page.getByRole("tab", { name: /Times/ }).click();
+    await page.getByRole("button", { name: "Editar o time Comercial SP" }).click();
+    const dialog = page.getByRole("dialog", { name: "Editar time" });
+    await dialog.getByRole("radio", { name: "Verde" }).click();
+    await dialog.getByRole("radio", { name: "Troféu" }).click();
+    await dialog.getByRole("checkbox", { name: "Tiago Lemos" }).click();
+    await dialog.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(dialog).toBeHidden();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      method: "PUT",
+      path: `/teams/${SALES}`,
+      body: {
+        name: "Comercial SP",
+        color: "green",
+        icon: "trophy",
+        members: [
+          { profileId: "larissa", role: "operator" },
+          { profileId: "tiago", role: "operator" },
+        ],
+      },
+    });
+  });
+
+  test("falha ao carregar explica e permite tentar de novo", async ({ page }) => {
+    await mockDirectory(page);
+    await page.route(DIRECTORY_API, (route) => fulfill(route, null, 403, "Você não tem permissão."));
+    await page.goto(`/${E2E_MASTER_SUPABASE_ID}/manager-users`);
+    await expect(page.getByText("Não foi possível abrir Usuários e times")).toBeVisible({ timeout: 60_000 });
+    await page.unroute(DIRECTORY_API);
+    await page.route(DIRECTORY_API, (route) => fulfill(route, buildDirectory()));
+    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Usuários e times" })).toBeVisible();
+  });
+
+  test("responsivo: lista, pendências e formulário no celular", async ({ page }) => {
+    await mockDirectory(page);
+    await openDirectory(page);
+    const checks = { touchTargets: { selector: '[data-page="usuarios-e-times"] :is(a[href], button)' } };
+    await runResponsiveChecks(page, checks);
+    await page.getByRole("tab", { name: /Pendências/ }).click();
+    await runResponsiveChecks(page, checks);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("tab", { name: /Usuários/ }).click();
+    await page.getByRole("button", { name: /Larissa Prado/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Editar usuário" });
+    await expect(dialog.getByRole("button", { name: "Revisar e salvar" })).toBeInViewport();
+    const phone = dialog.getByLabel("Telefone");
+    expect((await phone.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // Abaixo de 16px o Safari do iPhone dá zoom ao focar o campo e quebra o layout do diálogo.
+    expect(await phone.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  });
+});

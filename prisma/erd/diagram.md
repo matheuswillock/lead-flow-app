@@ -1218,6 +1218,14 @@ received received
     
 
 
+        team_registration_request_status {
+            pending pending
+approved approved
+rejected rejected
+        }
+    
+
+
         LeadCustomFieldType {
             text text
 number number
@@ -3036,9 +3044,38 @@ failed failed
     Boolean isDefault 
     Int meeting_duration_minutes 
     Boolean lead_form_quote_enabled 
+    String color "❓"
+    String icon "❓"
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "team_registration_links" {
+    String id "🗝️"
+    String token 
+    String account_id 
+    String team_id 
+    String created_by_profile_id "❓"
+    DateTime expires_at 
+    DateTime canceled_at "❓"
+    DateTime created_at 
+    }
+  
+
+  "team_registration_requests" {
+    String id "🗝️"
+    String link_id 
+    String account_id 
+    String team_id 
+    String full_name 
+    String email 
+    String phone 
+    TeamRegistrationRequestStatus status 
+    String reviewed_by_profile_id "❓"
+    DateTime reviewed_at "❓"
+    DateTime created_at 
     }
   
 
@@ -5669,6 +5706,10 @@ failed failed
     "corretor_studio_pending_operators" }o--|o corretor_studio_teams : "team"
     "corretor_studio_teams" }o--|| corretor_studio_profiles : "master"
     "corretor_studio_teams" }o--|o corretor_studio_profiles : "deletedBy"
+    "team_registration_links" }o--|| corretor_studio_teams : "team"
+    "team_registration_requests" |o--|| "TeamRegistrationRequestStatus" : "enum:status"
+    "team_registration_requests" }o--|| team_registration_links : "link"
+    "team_registration_requests" }o--|| corretor_studio_teams : "team"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetScope" : "enum:scope"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetVisibility" : "enum:visibility"
     "corretor_studio_team_filter_presets" }o--|| corretor_studio_teams : "team"
