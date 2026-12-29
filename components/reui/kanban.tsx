@@ -715,7 +715,11 @@ function KanbanColumn({
     isDragging: isSortableDragging,
   } = useSortable({
     id: value,
-    disabled: disabled || isOverlay,
+    disabled: isOverlay
+      ? true
+      : disabled
+        ? { draggable: true, droppable: false }
+        : false,
     animateLayoutChanges,
   })
 
@@ -840,7 +844,11 @@ function KanbanItem({
     isDragging: isSortableDragging,
   } = useSortable({
     id: value,
-    disabled: disabled || isOverlay,
+    disabled: isOverlay
+      ? true
+      : disabled
+        ? { draggable: true, droppable: false }
+        : false,
     animateLayoutChanges,
   })
 
