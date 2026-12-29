@@ -4,6 +4,16 @@ import type { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
 
 mock.module("next/navigation", () => ({
   useParams: () => ({ supabaseId: "sup-1" }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/sup-1/crm",
+  useRouter: () => ({
+    push: () => {},
+    replace: () => {},
+    prefetch: () => {},
+    back: () => {},
+    forward: () => {},
+    refresh: () => {},
+  }),
 }));
 
 mock.module("../context/BoardHook", () => ({
