@@ -1,3 +1,6 @@
+import { featureAccessUseCase } from "@/app/api/useCases/featureAccess/FeatureAccessUseCase";
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { buildStudioMeetPath, isStudioMeetUrl } from "@/lib/studio-meet/room-rules";
 import { scheduleShareRepository } from "@/app/api/infra/data/repositories/scheduleShare/ScheduleShareRepository";
 import type { GoogleOAuthConnection } from "@prisma/client";
 import { DEFAULT_TZ } from "@/lib/dates";
@@ -209,7 +212,33 @@ export class ScheduleShareService implements IScheduleShareService {
     }
 
     const resolvedMeetingDate = schedule.date;
-    const resolvedMeetingLink = schedule.meetingLink?.trim() || schedule.leadMeetingLink?.trim() || null;
+    const rawMeetingLink = schedule.meetingLink?.trim() || schedule.leadMeetingLink?.trim() || null;
+    const calendarEventUrl = resolveGoogleCalendarEventUrl({
+      htmlLink: schedule.googleHtmlLink,
+      eventId: schedule.googleEventId,
+      calendarId: schedule.googleCalendarId,
+      organizerEmail: schedule.closerGoogleEmail,
+    });
+
+    let hasStudioMeetAccess = false;
+    if (schedule.leadTeamId && (schedule.studioMeetRoomCode || isStudioMeetUrl(rawMeetingLink))) {
+      const featureOut = await featureAccessUseCase.execute({
+        profileId: schedule.closerProfileId ?? schedule.leadManagerId,
+        managerId: schedule.leadManagerId,
+        activeTeamId: schedule.leadTeamId,
+      });
+      const slugs = (featureOut.result as { slugs?: string[] } | null)?.slugs ?? [];
+      hasStudioMeetAccess = featureOut.isValid && slugs.includes(FEATURE_SLUGS.STUDIO_MEET);
+    }
+
+    let resolvedMeetingLink: string | null = rawMeetingLink;
+    if (hasStudioMeetAccess) {
+      if (schedule.studioMeetRoomCode) {
+        resolvedMeetingLink = buildStudioMeetPath(schedule.studioMeetRoomCode);
+      }
+    } else if (isStudioMeetUrl(rawMeetingLink)) {
+      resolvedMeetingLink = calendarEventUrl;
+    }
 
     const availableAt = getPublicMeetingJoinAvailableAt(resolvedMeetingDate);
     const joinAllowed = !!resolvedMeetingLink && new Date().getTime() >= availableAt.getTime();
@@ -224,12 +253,7 @@ export class ScheduleShareService implements IScheduleShareService {
       meetingType: resolvedMeetingType,
       expiresAt: schedule.publicShareExpiresAt!.toISOString(),
       availableAt: availableAt.toISOString(),
-      calendarEventUrl: resolveGoogleCalendarEventUrl({
-        htmlLink: schedule.googleHtmlLink,
-        eventId: schedule.googleEventId,
-        calendarId: schedule.googleCalendarId,
-        organizerEmail: schedule.closerGoogleEmail,
-      }),
+      calendarEventUrl,
       timezone: schedule.closerTimezone ?? DEFAULT_TZ,
       joinAllowed,
       meetingLink: joinAllowed ? resolvedMeetingLink : null,
