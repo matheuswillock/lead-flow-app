@@ -201,6 +201,7 @@ jobs:
         with:
           include-slow: "true"
           asaas-sandbox-api-key: ${{ secrets.ASAAS_SANDBOX_API_KEY }}
+          abacate-pay-dev-api-key: ${{ secrets.ABACATE_PAY_DEV_API_KEY }}
           skip-integration: ${{ matrix.shard != 1 }}
           playwright-shard: ${{ matrix.shard }}/4
 
