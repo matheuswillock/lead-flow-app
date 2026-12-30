@@ -99,6 +99,7 @@ export interface IStudioMeetRepository {
   ): Promise<{ id: string; title: string; startsAt: Date } | null>
   isProfileMemberOrMasterOfTeam(teamId: string, profileId: string): Promise<boolean>
   getProfileAvatarUrl?(profileId: string): Promise<string | null>
+  hasProcessedGuestJoinWebhookEvent?(roomCode: string, eventId: string): Promise<boolean>
   createModerationLog(input: {
     roomId: string
     actorProfileId: string

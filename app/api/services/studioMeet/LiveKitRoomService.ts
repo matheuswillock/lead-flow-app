@@ -129,7 +129,17 @@ export class LiveKitRoomService implements ILiveKitRoomProvider {
   async deleteRoom(roomName: string): Promise<void> {
     const creds = await this.requireCredentials()
     const client = new RoomServiceClient(toHttpUrl(creds.livekitUrl), creds.apiKey, creds.apiSecret)
-    await client.deleteRoom(roomName).catch(() => undefined)
+    try {
+      await client.deleteRoom(roomName)
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status
+      const code = (error as { code?: string } | null)?.code
+      const message = error instanceof Error ? error.message : String(error ?? "")
+      if (status === 404 || code === "not_found" || /not found|does not exist/i.test(message)) {
+        return
+      }
+      throw error
+    }
   }
 
   async verifyWebhook(
@@ -141,6 +151,7 @@ export class LiveKitRoomService implements ILiveKitRoomProvider {
     const receiver = new WebhookReceiver(creds.apiKey, creds.apiSecret)
     const event = await receiver.receive(rawBody, authHeader)
     return {
+      eventId: event.id ?? null,
       event: event.event,
       roomName: event.room?.name ?? null,
       participantIdentity: event.participant?.identity ?? null,

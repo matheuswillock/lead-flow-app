@@ -7,6 +7,7 @@ export interface LiveKitParticipantSummary {
 }
 
 export interface LiveKitWebhookEventPayload {
+  eventId?: string | null
   event: string
   roomName: string | null
   participantIdentity: string | null

@@ -91,7 +91,8 @@ export class StudioMeetRoomsUseCase {
     try {
       await this.liveKit.deleteRoom(room.code)
     } catch (error) {
-      console.warn("[StudioMeetRoomsUseCase] Falha ao remover sala no LiveKit:", error)
+      console.error("[StudioMeetRoomsUseCase] Falha ao remover sala no LiveKit:", error)
+      return new Output(false, [], ["Falha ao encerrar a sala no servidor de vídeo. Tente novamente."], null)
     }
 
     const updated = await this.repository.updateRoomStatus(room.id, "ended", new Date())
@@ -108,7 +109,8 @@ export class StudioMeetRoomsUseCase {
       try {
         await this.liveKit.deleteRoom(room.code)
       } catch (error) {
-        console.warn(`[StudioMeetRoomsUseCase] Falha ao encerrar sala ${room.code} no LiveKit:`, error)
+        console.error(`[StudioMeetRoomsUseCase] Falha ao encerrar sala ${room.code} no LiveKit:`, error)
+        continue
       }
 
       await this.repository.updateRoomStatus(room.id, "ended", now)

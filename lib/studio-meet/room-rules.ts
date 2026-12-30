@@ -7,8 +7,8 @@ export const STUDIO_MEET_EXTENSION_STEP_MINUTES = 15
 export const STUDIO_MEET_MAX_EXTENSION_MINUTES = 45
 
 export function buildStudioMeetRoomCode(): string {
-  const raw = randomBytes(4).toString("hex")
-  return `cs-${raw.slice(0, 4)}-${raw.slice(4, 8)}`
+  const raw = randomBytes(16).toString("hex")
+  return `cs-${raw.slice(0, 8)}-${raw.slice(8, 16)}-${raw.slice(16, 24)}-${raw.slice(24, 32)}`
 }
 
 export function buildStudioMeetPath(code: string): string {

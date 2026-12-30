@@ -206,6 +206,20 @@ export class StudioMeetRepository implements IStudioMeetRepository {
     return profile?.profileIconUrl ?? null
   }
 
+  async hasProcessedGuestJoinWebhookEvent(roomCode: string, eventId: string): Promise<boolean> {
+    const existing = await prisma.notification.findFirst({
+      where: {
+        type: "MEETING_REMINDER",
+        AND: [
+          { metadata: { path: ["roomCode"], equals: roomCode } },
+          { metadata: { path: ["livekitEventId"], equals: eventId } },
+        ],
+      },
+      select: { id: true },
+    })
+    return Boolean(existing)
+  }
+
   async createModerationLog(input: {
     roomId: string
     actorProfileId: string
@@ -241,7 +255,7 @@ export class StudioMeetRepository implements IStudioMeetRepository {
   async getMonitoringSummary(now: Date = new Date()): Promise<StudioMeetMonitoringSummary> {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
-    const [liveRooms, scheduledRooms, recentEndedRooms, agg, recentSamples] = await Promise.all([
+    const [liveRooms, scheduledRooms, recentEndedRooms, endedDurationAgg, agg, recentSamples] = await Promise.all([
       prisma.studioMeetRoom.findMany({
         where: { status: "live" },
         orderBy: { startsAt: "asc" },
@@ -259,6 +273,10 @@ export class StudioMeetRepository implements IStudioMeetRepository {
         orderBy: { endedAt: "desc" },
         take: 30,
         select: ROOM_SELECT,
+      }),
+      prisma.studioMeetRoom.aggregate({
+        where: { status: "ended", endedAt: { gte: thirtyDaysAgo } },
+        _sum: { durationMinutes: true, extendedMinutes: true },
       }),
       prisma.studioMeetQualitySample.aggregate({
         where: { createdAt: { gte: thirtyDaysAgo } },
@@ -283,10 +301,8 @@ export class StudioMeetRepository implements IStudioMeetRepository {
       }),
     ])
 
-    const totalMinutesLast30Days = recentEndedRooms.reduce(
-      (sum, room) => sum + room.durationMinutes + room.extendedMinutes,
-      0,
-    )
+    const totalMinutesLast30Days =
+      (endedDurationAgg._sum.durationMinutes ?? 0) + (endedDurationAgg._sum.extendedMinutes ?? 0)
 
     return {
       liveRooms,

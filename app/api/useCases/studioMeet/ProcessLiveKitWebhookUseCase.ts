@@ -36,6 +36,18 @@ export class ProcessLiveKitWebhookUseCase {
         eventPayload.event === "participant_joined" &&
         eventPayload.participantIdentity?.startsWith("guest:")
       ) {
+        if (
+          eventPayload.eventId &&
+          (await this.repository.hasProcessedGuestJoinWebhookEvent?.(room.code, eventPayload.eventId))
+        ) {
+          return new Output(true, [], [], {
+            processed: true,
+            deduplicated: true,
+            event: eventPayload.event,
+            roomCode: room.code,
+          })
+        }
+
         const guestName = eventPayload.participantName?.trim() || "Convidado"
         await this.notifications.createSystemNotification({
           recipientProfileId: room.organizerProfileId,
@@ -45,6 +57,7 @@ export class ProcessLiveKitWebhookUseCase {
           metadata: {
             roomCode: room.code,
             meetingLink: buildStudioMeetPath(room.code),
+            livekitEventId: eventPayload.eventId ?? null,
           },
         })
       }

@@ -7,9 +7,9 @@ import {
 } from "./room-rules"
 
 describe("studio-meet room-rules", () => {
-  it("generates friendly cs-xxxx-xxxx room codes", () => {
+  it("generates 128-bit entropy cs-xxxxxxxx-... room codes", () => {
     const code = buildStudioMeetRoomCode()
-    expect(code).toMatch(/^cs-[0-9a-f]{4}-[0-9a-f]{4}$/)
+    expect(code).toMatch(/^cs-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}$/)
   })
 
   it("detects Studio Meet URLs vs Google Meet URLs", () => {
