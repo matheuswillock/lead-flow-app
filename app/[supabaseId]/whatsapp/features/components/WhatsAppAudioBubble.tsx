@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import { FileText, Loader2, Pause, Play, RotateCcw } from "lucide-react"
 import { Button } from "@/components/reui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
+import ButtonCopy from "@/components/smoothui/button-copy"
 import { cn } from "@/lib/utils"
 import type { WhatsAppTranscriptionStatus } from "../context/WhatsAppStudioTypes"
 import { formatRecordingTime } from "../hooks/voiceRecorderState"
@@ -43,11 +45,14 @@ interface WhatsAppAudioBubbleProps {
   transcription?: string | null
   transcriptionStatus?: WhatsAppTranscriptionStatus | null
   transcriptionError?: string | null
+  transcriptionAttempts?: number
   canTranscribe?: boolean
   canViewTranscription?: boolean
-  onTranscribe?: () => void
+  onTranscribe?: (options?: { regenerate?: boolean }) => void
   className?: string
 }
+
+const MAX_TRANSCRIPTION_ATTEMPTS = 3
 
 export function WhatsAppAudioBubble({
   src,
@@ -57,6 +62,7 @@ export function WhatsAppAudioBubble({
   transcription = null,
   transcriptionStatus = null,
   transcriptionError = null,
+  transcriptionAttempts = 0,
   canTranscribe = false,
   canViewTranscription = false,
   onTranscribe,
@@ -214,7 +220,47 @@ export function WhatsAppAudioBubble({
               </span>
             </div>
           ) : transcriptionStatus === "completed" && transcription ? (
-            <p className="whitespace-pre-wrap break-words leading-relaxed">{transcription}</p>
+            <div className="flex flex-col gap-1.5">
+              <p className="whitespace-pre-wrap break-words leading-relaxed">{transcription}</p>
+              <div className="flex items-center justify-end gap-1">
+                <ButtonCopy
+                  size="compact"
+                  label="Copiar transcrição"
+                  onCopy={() => navigator.clipboard.writeText(transcription)}
+                />
+                {canTranscribe && onTranscribe ? (
+                  (() => {
+                    const effectiveAttempts = Math.max(1, transcriptionAttempts)
+                    const reachedLimit = effectiveAttempts >= MAX_TRANSCRIPTION_ATTEMPTS
+                    const tooltipText = reachedLimit
+                      ? "Limite de 3 transcrições atingido"
+                      : `Regenerar transcrição (${effectiveAttempts}/${MAX_TRANSCRIPTION_ATTEMPTS})`
+                    return (
+                      <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={tooltipText}
+                                disabled={reachedLimit}
+                                onClick={() => onTranscribe({ regenerate: true })}
+                                className="size-6 text-muted-foreground hover:text-foreground disabled:opacity-40"
+                              >
+                                <RotateCcw className="size-3" aria-hidden="true" />
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{tooltipText}</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    )
+                  })()
+                ) : null}
+              </div>
+            </div>
           ) : transcriptionStatus === "failed" ? (
             <div className="flex items-center justify-between gap-2 text-destructive">
               <span className="truncate">
@@ -225,7 +271,8 @@ export function WhatsAppAudioBubble({
                   type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={onTranscribe}
+                  disabled={transcriptionAttempts >= MAX_TRANSCRIPTION_ATTEMPTS}
+                  onClick={() => onTranscribe()}
                   className="h-6 shrink-0 gap-1 px-1.5 text-xs"
                 >
                   <RotateCcw className="size-3" aria-hidden="true" />
@@ -238,7 +285,8 @@ export function WhatsAppAudioBubble({
               type="button"
               variant="ghost"
               size="xs"
-              onClick={onTranscribe}
+              disabled={transcriptionAttempts >= MAX_TRANSCRIPTION_ATTEMPTS}
+              onClick={() => onTranscribe()}
               className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <FileText className="size-3" aria-hidden="true" />

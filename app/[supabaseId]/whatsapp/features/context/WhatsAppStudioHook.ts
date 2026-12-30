@@ -614,11 +614,12 @@ export function useWhatsAppStudioHook() {
   )
 
   const handleTranscribeMessage = useCallback(
-    async (messageId: string) => {
+    async (messageId: string, options?: { regenerate?: boolean }) => {
       if (!activeTeamId || !selectedConversationId) return false
+      const regenerate = Boolean(options?.regenerate)
       setMessages((prev) =>
         prev.map((item) =>
-          item.id === messageId && item.transcriptionStatus !== "completed"
+          item.id === messageId && (regenerate || item.transcriptionStatus !== "completed")
             ? { ...item, transcriptionStatus: "pending", transcriptionError: null }
             : item,
         ),
@@ -628,6 +629,7 @@ export function useWhatsAppStudioHook() {
           activeTeamId,
           selectedConversationId,
           messageId,
+          { regenerate },
         )
         setMessages((prev) =>
           prev.map((item) =>
@@ -638,6 +640,8 @@ export function useWhatsAppStudioHook() {
                   transcriptionStatus: result.transcriptionStatus,
                   transcriptionError: result.transcriptionError,
                   transcribedAt: result.transcribedAt ?? item.transcribedAt ?? null,
+                  transcriptionAttempts:
+                    result.transcriptionAttempts ?? item.transcriptionAttempts ?? 0,
                 }
               : item,
           ),
@@ -649,7 +653,11 @@ export function useWhatsAppStudioHook() {
         setMessages((prev) =>
           prev.map((item) =>
             item.id === messageId && item.transcriptionStatus === "pending"
-              ? { ...item, transcriptionStatus: "failed", transcriptionError: message }
+              ? {
+                  ...item,
+                  transcriptionStatus: item.transcription ? "completed" : "failed",
+                  transcriptionError: item.transcription ? null : message,
+                }
               : item,
           ),
         )

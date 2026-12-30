@@ -8,6 +8,7 @@ import { whisperAudioTranscriptionProvider } from "@/app/api/services/whatsappSt
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import { Output } from "@/lib/output"
 import {
+  buildWhatsAppStudioAudioTranscriptionIdempotencyKey,
   publishWhatsAppStudioAudioTranscription,
   type WhatsAppStudioAudioTranscriptionPayload,
 } from "@/lib/queues/whatsapp-studio-audio-transcription"
@@ -21,6 +22,7 @@ import {
 
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024
 const AUDIO_FETCH_TIMEOUT_MS = 20_000
+export const MAX_TRANSCRIPTION_ATTEMPTS = 3
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -59,6 +61,7 @@ export class TranscribeAudioMessageUseCase {
     access: TeamAccess
     conversationId: string
     messageId: string
+    regenerate?: boolean
   }): Promise<{ output: Output; status: number }> {
     const addonError = await ensureWhatsAppAddonAccess(input.access, this.featureAccessService)
     if (addonError) return addonError
@@ -112,13 +115,20 @@ export class TranscribeAudioMessageUseCase {
       }
     }
 
-    if (message.transcriptionStatus === "completed" && message.transcription) {
+    const regenerate = input.regenerate === true
+    const currentAttempts =
+      message.transcriptionAttempts === 0 && message.transcriptionStatus === "completed"
+        ? 1
+        : (message.transcriptionAttempts ?? 0)
+
+    if (!regenerate && message.transcriptionStatus === "completed" && message.transcription) {
       return {
         output: new Output(true, [], [], {
           transcription: message.transcription,
           transcriptionStatus: "completed",
           transcriptionError: null,
           transcribedAt: message.transcribedAt ? message.transcribedAt.toISOString() : null,
+          transcriptionAttempts: currentAttempts,
           cached: true,
         }),
         status: 200,
@@ -135,40 +145,76 @@ export class TranscribeAudioMessageUseCase {
           transcriptionStatus: message.transcriptionStatus,
           transcriptionError: null,
           transcribedAt: null,
+          transcriptionAttempts: currentAttempts,
           cached: false,
         }),
         status: 202,
       }
     }
 
+    if (currentAttempts >= MAX_TRANSCRIPTION_ATTEMPTS) {
+      return {
+        output: new Output(
+          false,
+          [],
+          [`Limite de ${MAX_TRANSCRIPTION_ATTEMPTS} transcrições atingido para este áudio.`],
+          null,
+        ),
+        status: 409,
+      }
+    }
+
     const claimed = await this.repository.claimMessageTranscriptionPending(
       input.access.teamId,
       input.messageId,
+      { regenerate, maxAttempts: MAX_TRANSCRIPTION_ATTEMPTS },
     )
     if (!claimed) {
       const latest = await this.repository.findMessageForTranscription(
         input.access.teamId,
         input.messageId,
       )
-      const isDone = latest?.transcriptionStatus === "completed" && Boolean(latest.transcription)
+      const latestAttempts =
+        latest?.transcriptionAttempts === 0 && latest?.transcriptionStatus === "completed"
+          ? 1
+          : (latest?.transcriptionAttempts ?? currentAttempts)
+      if (latestAttempts >= MAX_TRANSCRIPTION_ATTEMPTS) {
+        return {
+          output: new Output(
+            false,
+            [],
+            [`Limite de ${MAX_TRANSCRIPTION_ATTEMPTS} transcrições atingido para este áudio.`],
+            null,
+          ),
+          status: 409,
+        }
+      }
+      const isDone = !regenerate && latest?.transcriptionStatus === "completed" && Boolean(latest.transcription)
       return {
         output: new Output(true, [], [], {
           transcription: latest?.transcription ?? null,
           transcriptionStatus: latest?.transcriptionStatus ?? "pending",
           transcriptionError: latest?.transcriptionError ?? null,
           transcribedAt: latest?.transcribedAt ? latest.transcribedAt.toISOString() : null,
+          transcriptionAttempts: latestAttempts,
           cached: isDone,
         }),
         status: isDone ? 200 : 202,
       }
     }
 
+    const nextAttempt = currentAttempts + 1
+
     try {
-      await this.publishTranscription({
+      const payload: WhatsAppStudioAudioTranscriptionPayload = {
         teamId: input.access.teamId,
         conversationId: input.conversationId,
         messageId: input.messageId,
         requestedByProfileId: input.access.profileId,
+        attempt: nextAttempt,
+      }
+      await this.publishTranscription(payload, {
+        idempotencyKey: buildWhatsAppStudioAudioTranscriptionIdempotencyKey(payload),
       })
     } catch (error) {
       console.error("[TranscribeAudioMessageUseCase.enqueueOnDemand] publish failed", error)
@@ -197,6 +243,7 @@ export class TranscribeAudioMessageUseCase {
         transcriptionStatus: "pending",
         transcriptionError: null,
         transcribedAt: null,
+        transcriptionAttempts: currentAttempts + 1,
         cached: false,
       }),
       status: 202,

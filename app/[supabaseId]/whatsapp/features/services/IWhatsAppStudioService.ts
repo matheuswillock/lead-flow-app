@@ -1,3 +1,4 @@
+import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
 import type {
   WhatsAppConnectionStateResponse,
   WhatsAppContactProfile,
@@ -109,7 +110,9 @@ export interface IWhatsAppStudioService {
     teamId: string,
     conversationId: string,
     messageId: string,
+    options?: { regenerate?: boolean },
   ): Promise<WhatsAppMessageTranscriptionResult>
+  getLeadById(supabaseId: string, teamId: string, leadId: string): Promise<Lead | null>
   listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]>
   addLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>
   removeLeadTag(supabaseId: string, teamId: string, leadId: string, tagId: string): Promise<void>

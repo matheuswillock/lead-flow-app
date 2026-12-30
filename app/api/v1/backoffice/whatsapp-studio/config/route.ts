@@ -19,6 +19,7 @@ const updateSchema = z.object({
   whisperBaseUrl: z.string().url("URL do servidor Whisper inválida").optional(),
   whisperApiKey: z.string().optional(),
   whisperModel: z.string().max(120).optional(),
+  whisperEffort: z.enum(["low", "medium", "high", "max"]).optional(),
   whisperTimeoutMs: z.number().int().min(5000).max(180000).optional(),
 })
 
@@ -68,6 +69,7 @@ export async function PUT(request: NextRequest) {
       whisperBaseUrl: parsed.data.whisperBaseUrl,
       whisperApiKey: parsed.data.whisperApiKey,
       whisperModel: parsed.data.whisperModel,
+      whisperEffort: parsed.data.whisperEffort,
       whisperTimeoutMs: parsed.data.whisperTimeoutMs,
       actorProfileId: auth.access.profileId,
     })

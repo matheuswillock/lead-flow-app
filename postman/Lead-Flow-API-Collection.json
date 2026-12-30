@@ -7135,7 +7135,7 @@
                     "description": "Auto-generated from app/api/v1/teams/payments/create/route.ts",
                     "body": {
                       "mode": "raw",
-                      "raw": "{}"
+                      "raw": "{\"name\":\"Comercial SP\",\"color\":\"blue\",\"icon\":\"target\"}"
                     }
                   },
                   "response": []
@@ -24320,6 +24320,477 @@
             },
             "description": "Inscreve Master ou Manager na lista de espera de uma funcionalidade Em breve e dispara webhook waitlist_joined na primeira inscrição."
           }
+        }
+      ]
+    },
+    {
+      "name": "Usuários e times",
+      "item": [
+        {
+          "name": "Listar usuários, times, vagas, links e pendências",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Situação e último acesso dos usuários",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/access-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "access-summary"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Criar usuário",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"person\": {\n    \"name\": \"Aline Barros\",\n    \"phone\": \"11977770001\",\n    \"email\": \"aline@example.com\"\n  },\n  \"access\": {\n    \"teamId\": \"{{teamId}}\",\n    \"role\": \"operator\",\n    \"functions\": [\n      \"SDR\"\n    ],\n    \"permissions\": []\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Editar usuário",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"person\": {\n    \"name\": \"Aline Barros\",\n    \"phone\": \"11977770001\",\n    \"email\": \"aline@example.com\"\n  },\n  \"memberships\": [\n    {\n      \"teamId\": \"{{teamId}}\",\n      \"role\": \"operator\",\n      \"functions\": [\n        \"SDR\"\n      ],\n      \"permissions\": []\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remover usuário dos times gerenciados",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Editar time",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Comercial SP\",\n  \"color\": \"blue\",\n  \"icon\": \"target\",\n  \"members\": [\n    {\n      \"profileId\": \"{{userId}}\",\n      \"role\": \"operator\"\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gerar link de cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-links",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-links"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar link",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-links/{{registrationLinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-links",
+                "{{registrationLinkId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Aprovar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-requests/{{registrationRequestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-requests",
+                "{{registrationRequestId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"access\": {\n    \"teamId\": \"{{teamId}}\",\n    \"role\": \"operator\",\n    \"functions\": [\n      \"SDR\"\n    ],\n    \"permissions\": []\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Recusar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-requests/{{registrationRequestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-requests",
+                "{{registrationRequestId}}",
+                "reject"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar pagamento pendente",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/payments/{{pendingPaymentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "payments",
+                "{{pendingPaymentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Público: abrir link de cadastro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/team-registration/{{registrationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "team-registration",
+                "{{registrationToken}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Público: enviar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/team-registration/{{registrationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "team-registration",
+                "{{registrationToken}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aline Barros\",\n  \"phone\": \"11977770001\",\n  \"email\": \"aline@example.com\"\n}"
+            }
+          },
+          "response": []
         }
       ]
     }

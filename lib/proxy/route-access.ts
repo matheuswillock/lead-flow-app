@@ -36,6 +36,7 @@ const PUBLIC_PAGE_ROUTE_PREFIXES = [
   "/proposta/",
   "/adesao/",
   "/cotacao/",
+  "/cadastro/",
   "/documentos/",
 ] as const
 
@@ -79,7 +80,11 @@ export const TENANT_ROUTE_PREFIXES = [
   "/subscription",
 ] as const
 
-export const MANAGER_ONLY_ROUTE_PREFIXES = ["/manager-users", "/integrations", "/comissoes", "/leads-excluidos"] as const
+/**
+ * `/manager-users` não entra aqui: o nível agora é por time e este filtro só conhece o papel do
+ * cadastro. Quem barra é a API da tela, pelo vínculo de cada time.
+ */
+export const MANAGER_ONLY_ROUTE_PREFIXES = ["/integrations", "/comissoes", "/leads-excluidos"] as const
 
 export const AUTH_REDIRECT_ROUTES = ["/sign-in"] as const
 

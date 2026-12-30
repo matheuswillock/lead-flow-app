@@ -102,6 +102,7 @@ describe("TranscribeAudioMessageUseCase", () => {
           transcriptionStatus: "completed",
           transcriptionError: null,
           transcribedAt: new Date("2026-12-23T10:00:00Z"),
+          transcriptionAttempts: 1,
         }),
       }),
       featureAccessAllow,
@@ -174,6 +175,7 @@ describe("TranscribeAudioMessageUseCase", () => {
           transcriptionStatus: "pending",
           transcriptionError: null,
           transcribedAt: null,
+          transcriptionAttempts: 1,
         }),
         saveMessageTranscriptionResult: async (_teamId, _messageId, data) => {
           saved.status = data.status
@@ -223,6 +225,7 @@ describe("TranscribeAudioMessageUseCase", () => {
           transcriptionStatus: "pending",
           transcriptionError: null,
           transcribedAt: null,
+          transcriptionAttempts: 1,
         }),
         saveMessageTranscriptionResult: async (_teamId, _messageId, data) => {
           saved.status = data.status
@@ -255,5 +258,109 @@ describe("TranscribeAudioMessageUseCase", () => {
     expect(output.isValid).toBe(false)
     expect(saved.status).toBe("pending")
     expect(saved.error).toBe("Tempo limite excedido")
+  })
+
+  it("allows regenerating a completed transcription when attempts are below 3 with a fresh idempotency key", async () => {
+    const claimedCalls: Array<unknown> = []
+    const publishedCalls: Array<{
+      payload: unknown
+      options?: { idempotencyKey?: string }
+    }> = []
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository({
+        findMessageForTranscription: async () => ({
+          id: "msg-1",
+          conversationId: "conv-1",
+          teamId: "team-1",
+          type: "audio",
+          mediaUrl: "https://cdn.example.com/audio.ogg",
+          mediaMimeType: "audio/ogg",
+          mediaFileName: "audio.ogg",
+          deletedAt: null,
+          transcription: "no Outdoor Test.",
+          transcriptionStatus: "completed",
+          transcriptionError: null,
+          transcribedAt: new Date("2026-12-29T16:00:00Z"),
+          transcriptionAttempts: 1,
+        }),
+        claimMessageTranscriptionPending: async (_teamId, _messageId, options) => {
+          claimedCalls.push(options)
+          return true
+        },
+      }),
+      featureAccessAllow,
+      { transcribe: async () => ({ ok: true, text: "novo", latencyMs: 100 }) },
+      async (payload, options) => {
+        publishedCalls.push({ payload, options })
+        return { messageId: "q-2" }
+      },
+      async () => null,
+      async () => undefined,
+    )
+
+    const result = await useCase.enqueueOnDemand({
+      access: baseAccess,
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      regenerate: true,
+    })
+
+    expect(result.status).toBe(202)
+    expect(claimedCalls).toEqual([{ regenerate: true, maxAttempts: 3 }])
+    expect(publishedCalls).toEqual([
+      {
+        payload: {
+          teamId: "team-1",
+          conversationId: "conv-1",
+          messageId: "msg-1",
+          requestedByProfileId: "user-1",
+          attempt: 2,
+        },
+        options: { idempotencyKey: "team-1:msg-1:attempt:2" },
+      },
+    ])
+    expect(result.output.result).toMatchObject({
+      transcriptionStatus: "pending",
+      transcriptionAttempts: 2,
+      cached: false,
+    })
+  })
+
+  it("blocks transcription regeneration after 3 total attempts with 409", async () => {
+    const useCase = new TranscribeAudioMessageUseCase(
+      createBaseRepository({
+        findMessageForTranscription: async () => ({
+          id: "msg-1",
+          conversationId: "conv-1",
+          teamId: "team-1",
+          type: "audio",
+          mediaUrl: "https://cdn.example.com/audio.ogg",
+          mediaMimeType: "audio/ogg",
+          mediaFileName: "audio.ogg",
+          deletedAt: null,
+          transcription: "texto antigo",
+          transcriptionStatus: "completed",
+          transcriptionError: null,
+          transcribedAt: new Date("2026-12-29T16:00:00Z"),
+          transcriptionAttempts: 3,
+        }),
+      }),
+      featureAccessAllow,
+      { transcribe: async () => ({ ok: true, text: "x", latencyMs: 10 }) },
+      async () => ({ messageId: "q-3" }),
+      async () => null,
+      async () => undefined,
+    )
+
+    const result = await useCase.enqueueOnDemand({
+      access: baseAccess,
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      regenerate: true,
+    })
+
+    expect(result.status).toBe(409)
+    expect(result.output.isValid).toBe(false)
+    expect(result.output.errorMessages[0]).toContain("3")
   })
 })

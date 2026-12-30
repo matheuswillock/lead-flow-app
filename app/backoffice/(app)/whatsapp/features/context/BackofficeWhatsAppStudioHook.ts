@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
+import {
+  DEFAULT_WHISPER_EFFORT,
+  resolveWhisperEffortLevel,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 import { backofficeWhatsAppStudioService } from "../services/BackofficeWhatsAppStudioService"
 import type {
   BackofficeDapiConfig,
@@ -32,6 +37,9 @@ export function useBackofficeWhatsAppStudioHook() {
   const [whisperBaseUrlInput, setWhisperBaseUrlInput] = useState(DEFAULT_WHISPER_BASE_URL)
   const [whisperApiKeyInput, setWhisperApiKeyInput] = useState("")
   const [whisperModelInput, setWhisperModelInput] = useState(DEFAULT_WHISPER_MODEL)
+  const [whisperEffortInput, setWhisperEffortInput] = useState<WhisperEffortLevel>(
+    DEFAULT_WHISPER_EFFORT,
+  )
   const [whisperTimeoutMsInput, setWhisperTimeoutMsInput] = useState(
     String(DEFAULT_WHISPER_TIMEOUT_MS),
   )
@@ -53,6 +61,7 @@ export function useBackofficeWhatsAppStudioHook() {
       setAudioTranscriptionUsers(data.audioTranscriptionUsers ?? [])
       setWhisperBaseUrlInput(data.whisperBaseUrl || DEFAULT_WHISPER_BASE_URL)
       setWhisperModelInput(data.whisperModel || DEFAULT_WHISPER_MODEL)
+      setWhisperEffortInput(resolveWhisperEffortLevel(data.whisperEffort))
       setWhisperTimeoutMsInput(String(data.whisperTimeoutMs || DEFAULT_WHISPER_TIMEOUT_MS))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao carregar configuração D-API")
@@ -126,6 +135,7 @@ export function useBackofficeWhatsAppStudioHook() {
           whisperBaseUrl: whisperBaseUrlInput.trim() || DEFAULT_WHISPER_BASE_URL,
           ...(trimmedWhisperKey ? { whisperApiKey: trimmedWhisperKey } : {}),
           whisperModel: whisperModelInput.trim() || DEFAULT_WHISPER_MODEL,
+          whisperEffort: whisperEffortInput,
           whisperTimeoutMs,
         },
         "Credenciais da D-API salvas com sucesso",
@@ -143,6 +153,7 @@ export function useBackofficeWhatsAppStudioHook() {
       webhookSecretInput,
       whisperApiKeyInput,
       whisperBaseUrlInput,
+      whisperEffortInput,
       whisperModelInput,
       whisperTimeoutMsInput,
     ],
@@ -199,6 +210,8 @@ export function useBackofficeWhatsAppStudioHook() {
     setWhisperApiKeyInput,
     whisperModelInput,
     setWhisperModelInput,
+    whisperEffortInput,
+    setWhisperEffortInput,
     whisperTimeoutMsInput,
     setWhisperTimeoutMsInput,
     searchTeams,
