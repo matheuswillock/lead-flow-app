@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { IconX } from "@/components/plan-simulator/Icons";
-import { whatsappHref } from "@/components/plan-simulator/whatsappHref";
+import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext";
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link";
 import { usePlanSimulatorContext } from "../context/PlanSimulatorContext";
 import type { QuoteLeadSummary } from "../context/PlanSimulatorTypes";
 
 /** Envio ao cliente: gera o link (snapshot imutável), copia com ButtonCopy, vincula lead opcional ou abre no WhatsApp. */
 export function SendDialog() {
   const ctx = usePlanSimulatorContext();
+  const params = useParams<{ supabaseId?: string }>();
+  const featureAccess = useOptionalFeatureAccess();
+  const useWhatsAppStudio = featureAccess?.hasAccess(FEATURE_SLUGS.WHATSAPP) ?? false;
   const [leadQuery, setLeadQuery] = useState("");
   const [leadResults, setLeadResults] = useState<QuoteLeadSummary[]>([]);
   const [searchingLead, setSearchingLead] = useState(false);
@@ -162,7 +169,30 @@ export function SendDialog() {
               />
             </div>
             <div className="dacts">
-              <a className="btn" href={whatsappHref(ctx.lead?.phone, message)} target="_blank" rel="noopener noreferrer" aria-disabled={!ctx.shareUrl}>Enviar pelo WhatsApp</a>
+              {(() => {
+                const destination = resolveWhatsAppDestinationUrl({
+                  useWhatsAppStudio,
+                  supabaseId: params?.supabaseId,
+                  leadId: ctx.lead?.id,
+                  phone: ctx.lead?.phone,
+                  message,
+                });
+                return destination.isInternal ? (
+                  <Link className="btn" href={destination.href} aria-disabled={!ctx.shareUrl}>
+                    Enviar pelo WhatsApp
+                  </Link>
+                ) : (
+                  <a
+                    className="btn"
+                    href={destination.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!ctx.shareUrl}
+                  >
+                    Enviar pelo WhatsApp
+                  </a>
+                );
+              })()}
               <button type="button" className="btn" disabled={!ctx.shareUrl} onClick={() => ctx.shareUrl && window.open(ctx.shareUrl, "_blank", "noopener")}>Ver como o cliente</button>
             </div>
             <p className="dnote">O link guarda a cotação como está agora. Se mudar vidas ou filtros depois, gere um link novo.</p>

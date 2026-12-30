@@ -2087,6 +2087,7 @@ kick kick
     AsaasAccount asaas_account 
     String reference 
     String proof_url "❓"
+    String additional_proof_urls 
     String operator_id 
     DateTime paid_at 
     Decimal amount 
@@ -2123,6 +2124,7 @@ kick kick
     String revoked_team_ids 
     String added_team_names 
     Json added_users 
+    Json external_payment "❓"
     DateTime created_at 
     DateTime updated_at 
     }

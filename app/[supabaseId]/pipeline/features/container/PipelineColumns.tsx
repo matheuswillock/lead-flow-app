@@ -1,5 +1,7 @@
 'use client';
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table-v8";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/reui/button";
@@ -16,6 +18,52 @@ import { CSS } from "@dnd-kit/utilities";
 import { maskPhone, normalizeLeadPhoneDigits } from "@/lib/masks";
 import { getHealthPlanLabel } from "@/lib/healthPlanLabels";
 import { formatIntimezone } from "@/lib/dates"
+import { useOptionalFeatureAccess } from "@/app/context/FeatureAccessContext";
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link";
+
+function PipelinePhoneWhatsAppLink({ leadId, phone }: { leadId: string; phone: string }) {
+  const params = useParams<{ supabaseId?: string }>();
+  const featureAccess = useOptionalFeatureAccess();
+  const useWhatsAppStudio = featureAccess?.hasAccess(FEATURE_SLUGS.WHATSAPP) ?? false;
+  const normalized = normalizeLeadPhoneDigits(phone);
+  if (!normalized) return null;
+
+  const destination = resolveWhatsAppDestinationUrl({
+    useWhatsAppStudio,
+    supabaseId: params?.supabaseId,
+    leadId,
+    phone: normalized,
+  });
+  const className =
+    "flex shrink-0 items-center justify-center max-lg:size-11 text-green-600 hover:text-green-700";
+
+  if (destination.isInternal) {
+    return (
+      <Link
+        href={destination.href}
+        onClick={(e) => e.stopPropagation()}
+        className={className}
+        aria-label="Abrir no WhatsApp"
+      >
+        <MessageCircle className="h-3.5 w-3.5" />
+      </Link>
+    );
+  }
+
+  return (
+    <a
+      href={destination.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      className={className}
+      aria-label="Abrir no WhatsApp"
+    >
+      <MessageCircle className="h-3.5 w-3.5" />
+    </a>
+  );
+}
 
 const headerButtonClass = "h-8 max-lg:h-11 px-2 hover:bg-accent w-full justify-center";
 const formatCurrency = (value: number | null | undefined) => {
@@ -202,9 +250,6 @@ export const createColumns = ({
       const phone = row.getValue("phone") as string
       if (!phone) return <div className="text-muted-foreground">-</div>
 
-      const normalized = normalizeLeadPhoneDigits(phone)
-      const waHref = normalized ? `https://wa.me/55${normalized}` : null
-
       return (
         <div className="flex items-center gap-1.5">
           <span
@@ -213,18 +258,7 @@ export const createColumns = ({
           >
             {maskPhone(phone)}
           </span>
-          {waHref ? (
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="flex shrink-0 items-center justify-center max-lg:size-11 text-green-600 hover:text-green-700"
-              aria-label="Abrir no WhatsApp"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-            </a>
-          ) : null}
+          <PipelinePhoneWhatsAppLink leadId={row.original.id} phone={phone} />
         </div>
       )
     },

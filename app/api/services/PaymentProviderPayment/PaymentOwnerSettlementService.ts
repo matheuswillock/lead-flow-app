@@ -55,6 +55,8 @@ export type PaymentOwnerSettlementDependencies = {
       readonly amountCents: number
       readonly provider: string
       readonly confirmedAt: Date
+      /** Paga fora da plataforma (baixa do backoffice), e não pelo provedor. */
+      readonly paidExternally: boolean
     }): Promise<void>
   }
   readonly pendingActions: {
@@ -167,6 +169,7 @@ export class PaymentOwnerSettlementService implements PaymentOwnerSettlement {
         amountCents: payment.amountCents,
         provider: payment.provider,
         confirmedAt: input.paidAt,
+        paidExternally: Boolean(payment.externalPayment),
       })
     } catch (error) {
       console.error("[PaymentOwnerSettlementService][renewalNotifier]", { paymentId: payment.id, error })

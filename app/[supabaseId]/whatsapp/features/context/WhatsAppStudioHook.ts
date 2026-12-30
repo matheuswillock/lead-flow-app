@@ -50,6 +50,8 @@ export function useWhatsAppStudioHook() {
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
   const [conversationsError, setConversationsError] = useState<string | null>(null)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
+  const selectedConversationIdRef = useRef<string | null>(selectedConversationId)
+  selectedConversationIdRef.current = selectedConversationId
   const [isMutatingConnection, setIsMutatingConnection] = useState(false)
   const [pendingConnectionAction, setPendingConnectionAction] = useState<"connect" | "disconnect" | "toggle" | null>(null)
   const [isSendingMessage, setIsSendingMessage] = useState(false)
@@ -60,6 +62,8 @@ export function useWhatsAppStudioHook() {
   const [isLinkLeadOpen, setIsLinkLeadOpen] = useState(false)
   const [isCreateLeadOpen, setIsCreateLeadOpen] = useState(false)
   const [isCreatingLead, setIsCreatingLead] = useState(false)
+  const [pendingShareDraft, setPendingShareDraft] = useState<string | null>(null)
+  const consumePendingShareDraft = useCallback(() => setPendingShareDraft(null), [])
 
   const deepLinkHandledRef = useRef(false)
   const connectionMutationRef = useRef(false)
@@ -156,6 +160,7 @@ export function useWhatsAppStudioHook() {
         const result = await whatsAppStudioService.listMessages(activeTeamId, conversationId, {
           limit: 60,
         })
+        if (selectedConversationIdRef.current !== conversationId) return
         setMessages(result.messages)
         await whatsAppStudioService.markAsRead(activeTeamId, conversationId).catch(() => null)
         setConversations((prev) =>
@@ -165,11 +170,13 @@ export function useWhatsAppStudioHook() {
           window.dispatchEvent(new CustomEvent("whatsapp-studio:unread-changed"))
         }
       } catch (error) {
-        if (!options?.silent) {
+        if (!options?.silent && selectedConversationIdRef.current === conversationId) {
           toast.error(error instanceof Error ? error.message : "Erro ao carregar mensagens")
         }
       } finally {
-        if (!options?.silent) setIsLoadingMessages(false)
+        if (!options?.silent && selectedConversationIdRef.current === conversationId) {
+          setIsLoadingMessages(false)
+        }
       }
     },
     [activeTeamId],
@@ -189,9 +196,12 @@ export function useWhatsAppStudioHook() {
 
   useEffect(() => {
     if (selectedConversationId) {
+      setMessages([])
+      setIsLoadingMessages(true)
       void loadMessages(selectedConversationId)
     } else {
       setMessages([])
+      setIsLoadingMessages(false)
     }
   }, [selectedConversationId, loadMessages])
 
@@ -235,6 +245,18 @@ export function useWhatsAppStudioHook() {
     return () => clearInterval(interval)
   }, [activeTeamId, selectedConversationId, connectionState?.connection?.status, loadMessages])
 
+  const hasPendingTranscription = messages.some(
+    (item) => item.transcriptionStatus === "pending" || item.transcriptionStatus === "processing",
+  )
+
+  useEffect(() => {
+    if (!activeTeamId || !selectedConversationId || !hasPendingTranscription) return
+    const interval = setInterval(() => {
+      void loadMessages(selectedConversationId, { silent: true })
+    }, 2500)
+    return () => clearInterval(interval)
+  }, [activeTeamId, selectedConversationId, hasPendingTranscription, loadMessages])
+
   const handleRealtimeEvent = useCallback(
     (event: WhatsAppStudioRealtimeEvent) => {
       if (event.type === "connection") {
@@ -265,6 +287,13 @@ export function useWhatsAppStudioHook() {
     if (deepLinkHandledRef.current || !activeTeamId || !connectionState?.hasAddonAccess) return
     const leadId = searchParams?.get("leadId")
     const conversationId = searchParams?.get("conversationId")
+    const phone = searchParams?.get("phone")
+    const text = searchParams?.get("text")
+
+    if (text && text.trim().length > 0) {
+      setPendingShareDraft(text)
+    }
+
     if (conversationId) {
       deepLinkHandledRef.current = true
       setSelectedConversationId(conversationId)
@@ -284,6 +313,27 @@ export function useWhatsAppStudioHook() {
         .catch((error) => {
           toast.error(error instanceof Error ? error.message : "Não foi possível abrir conversa do lead")
         })
+      return
+    }
+    if (phone) {
+      deepLinkHandledRef.current = true
+      void whatsAppStudioService
+        .startOrGetConversation(activeTeamId, { phone })
+        .then(({ conversation }) => {
+          setConversations((prev) => {
+            const exists = prev.some((c) => c.id === conversation.id)
+            return exists ? prev : [conversation, ...prev]
+          })
+          setSelectedConversationId(conversation.id)
+        })
+        .catch((error) => {
+          toast.error(error instanceof Error ? error.message : "Não foi possível abrir conversa pelo telefone")
+        })
+      return
+    }
+    if (text && text.trim().length > 0) {
+      deepLinkHandledRef.current = true
+      toast.info("Selecione uma conversa para enviar a mensagem compartilhada.")
     }
   }, [activeTeamId, connectionState?.hasAddonAccess, searchParams])
 
@@ -713,6 +763,8 @@ export function useWhatsAppStudioHook() {
     selectedConversation,
     selectedConversationId,
     setSelectedConversationId,
+    pendingShareDraft,
+    consumePendingShareDraft,
     messages,
     totalUnreadCount,
     searchQuery,

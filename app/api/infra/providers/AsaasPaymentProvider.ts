@@ -4,7 +4,11 @@ import type { IAsaasMigrationGateway } from "@/app/api/infra/gateways/asaasMigra
 import type {
   ChargeCancellationCapability,
   ChargeCancellationResult,
+  ChargeHistoryCapability,
   PaymentProviderMetadata,
+  ProviderCharge,
+  ProviderChargeMethod,
+  ProviderChargeStatus,
   RecurrenceSnapshot,
   RecurringBillingCapability,
   RecurringCharge,
@@ -63,6 +67,31 @@ const OPEN_PAYMENT_STATUSES = new Set(["PENDING", "OVERDUE", "AWAITING_RISK_ANAL
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["INACTIVE", "EXPIRED", "CANCELED", "CANCELLED"])
 const CHARGES_PAGE_SIZE = 100
 const MAX_CHARGE_PAGES = 20
+const MAX_CUSTOMER_CHARGE_PAGES = 30
+
+const CHARGE_HISTORY_STATUS: Readonly<Record<string, ProviderChargeStatus>> = {
+  PENDING: "OPEN",
+  AWAITING_RISK_ANALYSIS: "OPEN",
+  OVERDUE: "OVERDUE",
+  DUNNING_REQUESTED: "OVERDUE",
+  RECEIVED: "PAID",
+  CONFIRMED: "PAID",
+  RECEIVED_IN_CASH: "PAID",
+  DUNNING_RECEIVED: "PAID",
+  REFUSED: "REFUSED",
+  REFUNDED: "REFUNDED",
+  REFUND_REQUESTED: "IN_REVIEW",
+  REFUND_IN_PROGRESS: "IN_REVIEW",
+  CHARGEBACK_REQUESTED: "IN_REVIEW",
+  CHARGEBACK_DISPUTE: "IN_REVIEW",
+  AWAITING_CHARGEBACK_REVERSAL: "IN_REVIEW",
+}
+
+const CHARGE_HISTORY_METHOD: Readonly<Record<string, ProviderChargeMethod>> = {
+  PIX: "PIX",
+  CREDIT_CARD: "CARD",
+  BOLETO: "BOLETO",
+}
 
 function statusCodeOf(error: unknown): number | undefined {
   return (error as { statusCode?: number } | null)?.statusCode
@@ -73,6 +102,37 @@ function chargeStatus(raw: unknown): RecurringChargeStatus {
   if (PAID_PAYMENT_STATUSES.has(status)) return "PAID"
   if (OPEN_PAYMENT_STATUSES.has(status)) return "OPEN"
   return "CLOSED"
+}
+
+function toCents(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null
+  const amount = Number(value)
+  return Number.isFinite(amount) ? Math.round(amount * 100) : null
+}
+
+function toProviderCharge(payment: Record<string, any>): ProviderCharge {
+  return {
+    externalId: String(payment.id),
+    displayNumber: textOrNull(payment.invoiceNumber),
+    status: payment.deleted ? "CANCELED" : (CHARGE_HISTORY_STATUS[String(payment.status ?? "PENDING")] ?? "UNKNOWN"),
+    method: CHARGE_HISTORY_METHOD[String(payment.billingType)] ?? "UNDEFINED",
+    amountInCents: toCents(payment.value) ?? 0,
+    netAmountInCents: toCents(payment.netValue),
+    originalAmountInCents: toCents(payment.originalValue),
+    interestInCents: toCents(payment.interestValue),
+    description: textOrNull(payment.description),
+    createdOn: textOrNull(payment.dateCreated),
+    dueOn: textOrNull(payment.dueDate),
+    paidOn: textOrNull(payment.clientPaymentDate) ?? textOrNull(payment.paymentDate),
+    confirmedOn: textOrNull(payment.confirmedDate),
+    installmentNumber: typeof payment.installmentNumber === "number" ? payment.installmentNumber : null,
+    reference: textOrNull(payment.externalReference),
+    recurrenceId: textOrNull(payment.subscription),
+    paymentUrl: textOrNull(payment.invoiceUrl),
+    bankSlipUrl: textOrNull(payment.bankSlipUrl),
+    receiptUrl:
+      textOrNull(payment.transactionReceiptUrl) ?? textOrNull(payment.pixTransaction?.transactionReceiptUrl),
+  }
 }
 
 function recurrenceStatus(raw: unknown): RecurrenceSnapshot["status"] {
@@ -171,7 +231,7 @@ function resolveRuntimeConfig(config: AsaasProviderRuntimeConfig): AsaasProvider
  */
 export class AsaasPaymentProvider
   extends PaymentProviderBase<AsaasProviderRuntimeConfig>
-  implements ChargeCancellationCapability, RecurringBillingCapability
+  implements ChargeCancellationCapability, ChargeHistoryCapability, RecurringBillingCapability
 {
   readonly metadata: PaymentProviderMetadata
   readonly account: AsaasAccountId
@@ -190,7 +250,7 @@ export class AsaasPaymentProvider
     this.metadata = Object.freeze({
       key: "ASAAS",
       environment: config.environment,
-      capabilities: Object.freeze(["CHARGE_CANCELLATION"] as const),
+      capabilities: Object.freeze(["CHARGE_CANCELLATION", "CHARGE_HISTORY"] as const),
     })
   }
 
@@ -282,6 +342,42 @@ export class AsaasPaymentProvider
       if (items.length < CHARGES_PAGE_SIZE || response?.hasMore === false) return charges
     }
     throw new Error("Recorrência com cobranças demais para listar com segurança")
+  }
+
+  async listCustomerCharges(customerId: string): Promise<readonly ProviderCharge[]> {
+    const client = this.client()
+    const charges: ProviderCharge[] = []
+    for (let page = 0; page < MAX_CUSTOMER_CHARGE_PAGES; page += 1) {
+      const query = new URLSearchParams({
+        customer: customerId,
+        offset: String(page * CHARGES_PAGE_SIZE),
+        limit: String(CHARGES_PAGE_SIZE),
+      })
+      const response = await client.request(`${client.endpoints.payments}?${query.toString()}`, { method: "GET" })
+      const items: Array<Record<string, any>> = Array.isArray(response?.data) ? response.data : []
+      charges.push(...items.filter((item) => typeof item?.id === "string").map(toProviderCharge))
+      const total = Number(response?.totalCount)
+      const reachedTotal = Number.isFinite(total) && (page + 1) * CHARGES_PAGE_SIZE >= total
+      if (items.length < CHARGES_PAGE_SIZE || reachedTotal) return charges
+    }
+    throw new Error("Cliente com cobranças demais para listar por completo")
+  }
+
+  async getCustomerCharge(input: {
+    readonly externalId: string
+    readonly customerId: string
+  }): Promise<ProviderCharge | null> {
+    const client = this.client()
+    try {
+      const payment = await client.request(`${client.endpoints.payments}/${encodeURIComponent(input.externalId)}`, {
+        method: "GET",
+      })
+      if (!payment?.id || (payment.customer && payment.customer !== input.customerId)) return null
+      return toProviderCharge(payment)
+    } catch (error) {
+      if (statusCodeOf(error) === 404) return null
+      throw error
+    }
   }
 
   async stopRecurrence(recurrenceId: string): Promise<void> {

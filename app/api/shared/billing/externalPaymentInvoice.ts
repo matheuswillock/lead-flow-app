@@ -185,6 +185,7 @@ export function buildAsaasChargeExternalPaymentRow(charge: {
   description: string | null
   reference: string
   proofUrl: string | null
+  additionalProofUrls: string[]
   operatorId: string
   paidAt: Date
   createdAt: Date
@@ -192,6 +193,7 @@ export function buildAsaasChargeExternalPaymentRow(charge: {
   const externalPayment = readExternalPaymentRecord({
     reference: charge.reference,
     proofUrl: charge.proofUrl,
+    additionalProofUrls: charge.additionalProofUrls,
     operatorId: charge.operatorId,
     paidAt: charge.paidAt.toISOString(),
   })

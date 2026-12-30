@@ -42,7 +42,7 @@ const providerAttempt = {
   environment: "PRODUCTION" as const,
   externalAccountContext: "default",
   externalId: "bill_1",
-  requestFingerprint: "PIX:fp",
+  paymentInstructions: { method: "PIX" },
   status: "PENDING",
 }
 

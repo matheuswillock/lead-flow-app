@@ -147,8 +147,8 @@ describe("AsaasPaymentProvider.closeIssuedCharge", () => {
     return { provider: new AsaasPaymentProvider({} as never, { config, dependencies: { http } }), calls }
   }
 
-  it("declares the cancellation capability only", () => {
-    expect(new AsaasPaymentProvider({} as never, { config }).metadata.capabilities).toEqual(["CHARGE_CANCELLATION"])
+  it("declares cancellation and history, never charge creation", () => {
+    expect(new AsaasPaymentProvider({} as never, { config }).metadata.capabilities).toEqual(["CHARGE_CANCELLATION", "CHARGE_HISTORY"])
   })
 
   it("cancels a pending charge and only reports CANCELED after the provider confirms the removal", async () => {
@@ -218,5 +218,96 @@ describe("AsaasPaymentProvider.closeIssuedCharge", () => {
       { status: 200, body: { id: "pay_1", status: "PENDING", value: 10 } },
     ])
     await expect(stillPending.provider.closeIssuedCharge({ externalId: "pay_1" })).rejects.toBeInstanceOf(PaymentProviderError)
+  })
+})
+
+describe("AsaasPaymentProvider — histórico de cobranças", () => {
+  const config: AsaasProviderRuntimeConfig = {
+    baseUrl: "https://sandbox.asaas.com",
+    account: "primary",
+    environment: "DEV",
+    apiKey: "key_test",
+  }
+
+  function providerWith(respond: (url: URL) => { status: number; body: unknown }) {
+    const urls: URL[] = []
+    const client = {
+      endpoints: { payments: "https://sandbox.asaas.com/api/v3/payments" },
+      async request(endpoint: string) {
+        const url = new URL(endpoint)
+        urls.push(url)
+        const { status, body } = respond(url)
+        if (status >= 400) throw Object.assign(new Error("falha"), { statusCode: status })
+        return body
+      },
+    }
+    return { provider: new AsaasPaymentProvider({} as never, { config, client: client as never }), urls }
+  }
+
+  it("lista todas as páginas do cliente em termos neutros, com valores em centavos", async () => {
+    const { provider, urls } = providerWith((url) => {
+      const offset = Number(url.searchParams.get("offset"))
+      const count = offset === 0 ? 100 : 1
+      return {
+        status: 200,
+        body: {
+          totalCount: 101,
+          data: Array.from({ length: count }, (_, index) => ({
+            id: `pay_${offset + index}`,
+            status: "RECEIVED",
+            billingType: "CREDIT_CARD",
+            value: 99.9,
+            dueDate: "2026-09-10",
+            externalReference: "pending-action-1",
+          })),
+        },
+      }
+    })
+
+    const charges = await provider.listCustomerCharges("cus_1")
+
+    expect(charges).toHaveLength(101)
+    expect(charges[0]).toMatchObject({
+      externalId: "pay_0",
+      status: "PAID",
+      method: "CARD",
+      amountInCents: 9990,
+      dueOn: "2026-09-10",
+      reference: "pending-action-1",
+    })
+    expect(urls.map((url) => url.searchParams.get("customer"))).toEqual(["cus_1", "cus_1"])
+  })
+
+  it("traduz cada situação sem deixar vazar o código do provedor", async () => {
+    const cases = {
+      PENDING: "OPEN",
+      OVERDUE: "OVERDUE",
+      CONFIRMED: "PAID",
+      REFUSED: "REFUSED",
+      REFUNDED: "REFUNDED",
+      CHARGEBACK_DISPUTE: "IN_REVIEW",
+      STATUS_NOVO: "UNKNOWN",
+    }
+    for (const [status, expected] of Object.entries(cases)) {
+      const { provider } = providerWith(() => ({ status: 200, body: { id: "pay_1", status, value: 1 } }))
+      const charge = await provider.getCustomerCharge({ externalId: "pay_1", customerId: "cus_1" })
+      expect(charge?.status).toBe(expected as never)
+    }
+    const { provider } = providerWith(() => ({
+      status: 200,
+      body: { id: "pay_1", status: "PENDING", deleted: true, value: 1 },
+    }))
+    expect((await provider.getCustomerCharge({ externalId: "pay_1", customerId: "cus_1" }))?.status).toBe("CANCELED")
+  })
+
+  it("não devolve cobrança inexistente nem de outro cliente, e propaga outras falhas", async () => {
+    const missing = providerWith(() => ({ status: 404, body: {} })).provider
+    const foreign = providerWith(() => ({ status: 200, body: { id: "pay_1", customer: "cus_2" } })).provider
+    const down = providerWith(() => ({ status: 503, body: {} })).provider
+    const query = { externalId: "pay_1", customerId: "cus_1" }
+
+    expect(await missing.getCustomerCharge(query)).toBeNull()
+    expect(await foreign.getCustomerCharge(query)).toBeNull()
+    await expect(down.getCustomerCharge(query)).rejects.toThrow()
   })
 })

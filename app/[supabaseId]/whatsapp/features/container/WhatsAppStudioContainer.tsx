@@ -25,6 +25,8 @@ export function WhatsAppStudioContainer() {
     selectedConversation,
     selectedConversationId,
     setSelectedConversationId,
+    pendingShareDraft,
+    consumePendingShareDraft,
     messages,
     members,
     tags,
@@ -194,6 +196,8 @@ export function WhatsAppStudioContainer() {
             canRecordAudio={Boolean(connectionState?.features?.audioRecording)}
             canTranscribeAudio={Boolean(connectionState?.features?.audioTranscription)}
             canViewTranscription={Boolean(connectionState?.features?.audioTranscriptionView)}
+            initialDraft={pendingShareDraft}
+            onConsumeInitialDraft={consumePendingShareDraft}
             onAssignConversation={handleAssignConversation}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}

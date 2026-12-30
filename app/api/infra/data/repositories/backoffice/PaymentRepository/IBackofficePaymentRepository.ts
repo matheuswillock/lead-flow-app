@@ -35,8 +35,8 @@ export interface BackofficePaymentProviderAttempt {
   environment: PaymentProviderEnvironment
   externalAccountContext: string
   externalId: string | null
-  requestFingerprint: string
   status: string
+  paymentInstructions: unknown
 }
 
 export interface IBackofficePaymentRepository {

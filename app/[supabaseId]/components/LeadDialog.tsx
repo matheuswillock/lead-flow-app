@@ -104,8 +104,10 @@ import {
   type LeadStatusTransitionTrigger,
 } from "@/lib/services/leadStatusTransitionClient";
 import { mapLeadInfoPayloadForUpdate } from "@/lib/leadStatusTransitionFields";
+import Link from "next/link";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link";
 import { shouldShowLeadFormsTab } from "@/lib/public-forms/lead-forms-tab-visibility";
 import { LeadWhatsAppCard } from "@/app/[supabaseId]/components/LeadWhatsAppCard";
 import { LeadRadarTemperatureCard } from "@/app/[supabaseId]/components/LeadRadarTemperatureCard";
@@ -583,9 +585,13 @@ export default function LeadDialog({
   }, [currentLead, displayShareUrl]);
 
   const whatsappShare = useMemo(() => {
-    if (!displayShareUrl) return "#";
-    return `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
-  }, [shareMessage, displayShareUrl]);
+    if (!displayShareUrl) return { href: "#", isInternal: false };
+    return resolveWhatsAppDestinationUrl({
+      useWhatsAppStudio: hasAccess(FEATURE_SLUGS.WHATSAPP),
+      supabaseId,
+      message: shareMessage,
+    });
+  }, [shareMessage, displayShareUrl, hasAccess, supabaseId]);
 
   const messengerShare = useMemo(() => {
     if (!displayShareUrl) return "#";
@@ -3621,12 +3627,21 @@ export default function LeadDialog({
                 className="h-auto flex-col gap-2 py-3"
                 disabled={!displayShareUrl}
               >
-                <a href={whatsappShare} target="_blank" rel="noreferrer">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                    <MessageCircle className="h-5 w-5" />
-                  </div>
-                  <span className="text-xs">WhatsApp</span>
-                </a>
+                {whatsappShare.isInternal ? (
+                  <Link href={whatsappShare.href}>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+                      <MessageCircle className="h-5 w-5" />
+                    </div>
+                    <span className="text-xs">WhatsApp</span>
+                  </Link>
+                ) : (
+                  <a href={whatsappShare.href} target="_blank" rel="noreferrer">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+                      <MessageCircle className="h-5 w-5" />
+                    </div>
+                    <span className="text-xs">WhatsApp</span>
+                  </a>
+                )}
               </Button>
               <Button
                 asChild
