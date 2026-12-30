@@ -77,6 +77,7 @@ export interface WhatsAppMessageDto {
   transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
   transcriptionError: string | null
   transcribedAt: string | null
+  transcriptionAttempts: number
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: string
@@ -155,6 +156,7 @@ export function toMessageDto(record: ConversationMessageRecord): WhatsAppMessage
     transcriptionStatus: record.transcriptionStatus,
     transcriptionError: record.transcriptionError,
     transcribedAt: record.transcribedAt ? record.transcribedAt.toISOString() : null,
+    transcriptionAttempts: record.transcriptionAttempts,
     status: record.status,
     sentByProfileId: record.sentByProfileId,
     timestamp: record.timestamp.toISOString(),

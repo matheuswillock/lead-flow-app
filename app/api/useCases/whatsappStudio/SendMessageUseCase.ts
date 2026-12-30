@@ -5,6 +5,7 @@ import { isArchivedMediaRef, resolveMediaUrl } from "@/lib/whatsapp-studio/media
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
+import { formatOutboundOperatorText } from "@/lib/whatsapp-studio/outbound-message-format"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -259,12 +260,15 @@ export class SendMessageUseCase {
       quoted = resolved
     }
 
+    const operatorName = await this.repository.findProfileNameById?.(input.access.profileId)
+
     let sendResult: DApiSendMessageResult
     try {
       sendResult = await this.dispatchToProvider({
         sessionId: connection.sessionId,
         to: visible.conversation.contactPhone,
         input,
+        operatorName: operatorName ?? null,
         quoted,
       })
     } catch (error) {
@@ -414,10 +418,12 @@ export class SendMessageUseCase {
     sessionId: string
     to: string
     input: SendMessageInput
+    operatorName?: string | null
     quoted?: DApiQuotedMessage
   }): Promise<DApiSendMessageResult> {
-    const { sessionId, to, input, quoted } = params
-    const caption = input.content?.trim() || undefined
+    const { sessionId, to, input, operatorName, quoted } = params
+    const rawCaption = input.content?.trim()
+    const caption = rawCaption ? formatOutboundOperatorText(rawCaption, operatorName) : undefined
     const mediaUrl = input.mediaUrl?.trim() ?? ""
 
     switch (input.type) {
@@ -425,7 +431,7 @@ export class SendMessageUseCase {
         return this.provider.sendText({
           sessionId,
           to,
-          text: input.content?.trim() ?? "",
+          text: formatOutboundOperatorText(input.content, operatorName),
           quoted,
         })
       case "image":

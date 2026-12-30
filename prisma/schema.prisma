@@ -8072,6 +8072,7 @@ model WhatsAppStudioMessage {
   transcriptionStatus WhatsAppStudioTranscriptionStatus?
   transcriptionError String?                       @db.Text
   transcribedAt     DateTime?                      @db.Timestamptz(6)
+  transcriptionAttempts Int                        @default(0)
   status            WhatsAppStudioMessageStatus    @default(sent)
   sentByProfileId   String?                        @db.Uuid
   deletedByProfileId String?                      @db.Uuid

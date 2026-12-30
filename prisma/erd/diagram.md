@@ -5431,6 +5431,7 @@ failed failed
     WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
     String transcriptionError "❓"
     DateTime transcribedAt "❓"
+    Int transcriptionAttempts 
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"

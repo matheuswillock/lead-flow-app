@@ -192,6 +192,7 @@ export interface ConversationMessageRecord {
   transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
   transcriptionError: string | null
   transcribedAt: Date | null
+  transcriptionAttempts: number
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: Date
@@ -241,6 +242,7 @@ export interface WhatsAppStudioMessageTranscriptionRecord {
   transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
   transcriptionError: string | null
   transcribedAt: Date | null
+  transcriptionAttempts: number
 }
 
 export interface IWhatsAppStudioRepository {
@@ -338,11 +340,16 @@ export interface IWhatsAppStudioRepository {
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
   updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
+  findProfileNameById?(profileId: string): Promise<string | null>
   findMessageForTranscription(
     teamId: string,
     messageId: string,
   ): Promise<WhatsAppStudioMessageTranscriptionRecord | null>
-  claimMessageTranscriptionPending(teamId: string, messageId: string): Promise<boolean>
+  claimMessageTranscriptionPending(
+    teamId: string,
+    messageId: string,
+    options?: { regenerate?: boolean; maxAttempts?: number },
+  ): Promise<boolean>
   markMessageTranscriptionProcessing(teamId: string, messageId: string): Promise<boolean>
   saveMessageTranscriptionResult(
     teamId: string,
