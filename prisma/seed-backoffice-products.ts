@@ -176,6 +176,7 @@ const FEATURES: Array<{
   // ── WhatsApp guarda-chuva ─────────────────────────────────────────────────
   { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
   { slug: "whatsapp-settings",       name: "Configurações WhatsApp", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 175, parentSlug: "whatsapp", productSlug: "whatsapp" },
+  { slug: "studio-meet",             name: "Studio Meet",            accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 178, productSlug: null },
 
   // ── Radar guarda-chuva ────────────────────────────────────────────────────
   { slug: "radar", name: "Radar", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true, inheritParentSettings: false, sortOrder: 180, productSlug: "radar" },
@@ -427,6 +428,14 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
   "whatsapp-settings": completeRuleSet([
     { principal: "MASTER",  accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
+  ]),
+  "studio-meet": completeRuleSet([
+    { principal: "MASTER",     accessLevel: "FULL" },
+    { principal: "MANAGER",    accessLevel: "FULL" },
+    { principal: "BACKOFFICE", accessLevel: "FULL" },
+    { principal: "OPERATOR",   accessLevel: "FULL" },
+    { principal: "SDR",        accessLevel: "FULL" },
+    { principal: "CLOSER",     accessLevel: "FULL" },
   ]),
   radar: completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },

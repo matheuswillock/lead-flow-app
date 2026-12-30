@@ -1,3 +1,4 @@
+import type { StudioMeetRoomStatus } from "@prisma/client";
 import { prisma } from "../../prisma";
 import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type {
@@ -20,14 +21,24 @@ const PUBLIC_SCHEDULE_SELECT = {
   inviteDispatchLastPayload: true,
   lead: {
     select: {
+      id: true,
+      teamId: true,
+      managerId: true,
       name: true,
       meetingDate: true,
       meetingTitle: true,
       meetingLink: true,
       meetingType: true,
       isTransfer: true,
+      studioMeetRooms: {
+        where: { status: { in: ["scheduled", "live"] as StudioMeetRoomStatus[] } },
+        orderBy: { startsAt: "desc" },
+        take: 1,
+        select: { code: true },
+      },
       closer: {
         select: {
+          id: true,
           timezone: true,
           googleConnection: {
             select: {
@@ -58,13 +69,21 @@ function mapPublicScheduleRecord(schedule: {
   googleCalendarId: string | null;
   inviteDispatchLastPayload: unknown;
   lead: {
+    id: string;
+    teamId: string | null;
+    managerId: string;
     name: string;
     meetingDate: Date | null;
     meetingTitle: string | null;
     meetingLink: string | null;
     meetingType: string | null;
     isTransfer: boolean;
-    closer: { timezone: string | null; googleConnection: { googleEmail: string } | null } | null;
+    studioMeetRooms: Array<{ code: string }>;
+    closer: {
+      id: string;
+      timezone: string | null;
+      googleConnection: { googleEmail: string } | null;
+    } | null;
   };
 }): PublicScheduleShareRecord {
   return {
@@ -79,6 +98,11 @@ function mapPublicScheduleRecord(schedule: {
     googleCalendarId: schedule.googleCalendarId,
     googleHtmlLink: extractGoogleHtmlLink(schedule.inviteDispatchLastPayload),
     closerGoogleEmail: schedule.lead.closer?.googleConnection?.googleEmail ?? null,
+    leadId: schedule.lead.id,
+    leadTeamId: schedule.lead.teamId,
+    leadManagerId: schedule.lead.managerId,
+    closerProfileId: schedule.lead.closer?.id ?? null,
+    studioMeetRoomCode: schedule.lead.studioMeetRooms[0]?.code ?? null,
     leadName: schedule.lead.name,
     leadMeetingDate: schedule.lead.meetingDate,
     leadMeetingTitle: schedule.lead.meetingTitle,

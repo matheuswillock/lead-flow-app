@@ -98,7 +98,14 @@ export class WhatsAppStudioConnectionUseCase {
       teamId,
     ) => {
       const config = await whatsAppStudioRepository.getBackofficeDapiConfig()
-      return config ? isAudioRecordingEnabled(config, teamId) : false
+      if (!config) return false
+      const hasWhatsAppBetaAccess = await new FeatureAccessService(
+        new FeatureAccessRepository(),
+      ).hasTeamBetaFeatureAccess({
+        teamId,
+        featureSlug: FEATURE_SLUGS.WHATSAPP,
+      })
+      return isAudioRecordingEnabled(config, teamId, { hasWhatsAppBetaAccess })
     },
     private readonly audioTranscriptionFeaturesForAccess: (
       teamId: string,

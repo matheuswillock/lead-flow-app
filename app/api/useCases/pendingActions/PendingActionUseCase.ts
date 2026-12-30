@@ -15,6 +15,7 @@ import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
 import { CYCLE_UPGRADE_QUOTE_TTL_MS, isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle";
+import { resolveTeamColor, resolveTeamIcon } from "@/lib/teams/team-appearance";
 import { addMonths } from "@/app/api/shared/billing/renewalQuote";
 import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
 
@@ -493,6 +494,8 @@ export class PendingActionUseCase {
       name: teamName,
       masterId: action.masterId,
       isDefault: false,
+      color: resolveTeamColor(payload.color),
+      icon: resolveTeamIcon(payload.icon),
     });
 
     await pendingActionRepository.upsertTeamManagerMembership(tx, {

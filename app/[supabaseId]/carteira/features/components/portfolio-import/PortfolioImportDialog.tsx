@@ -5,8 +5,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/reui/button";
-import { Dialog, DialogContent, DialogFooter } from "@/components/reui/dialog";
+import { Dialog } from "@/components/reui/dialog";
 import { ImportDialogHeader } from "@/components/import/ImportDialogHeader";
+import { ImportDialogBody, ImportDialogContent, ImportDialogFooter } from "@/components/import/ImportDialogLayout";
 import { ImportProgressSummary } from "@/components/import/ImportProgressSummary";
 import { ImportRequiredFooterHint } from "@/components/import/ImportRequiredFooterHint";
 import { useTeamClosers } from "@/hooks/useTeamMembersByFunction";
@@ -220,7 +221,7 @@ export function PortfolioImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] flex flex-col sm:max-w-2xl">
+      <ImportDialogContent>
         <ImportDialogHeader
           title="Importar clientes"
           stepIndex={stepIndex}
@@ -234,10 +235,11 @@ export function PortfolioImportDialog({
             mapped={mappedFieldCount}
             total={PORTFOLIO_IMPORT_FIELDS.length}
             label="campos mapeados"
+            fullBleed
           />
         )}
 
-        <div className="overflow-y-auto flex-1 pr-1">
+        <ImportDialogBody>
           {step === "upload" && (
             <LeadFileDropzone
               onFileSelected={handleFileSelected}
@@ -271,9 +273,9 @@ export function PortfolioImportDialog({
               result={result}
             />
           )}
-        </div>
+        </ImportDialogBody>
 
-        <DialogFooter>
+        <ImportDialogFooter>
           {step === "upload" && (
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={isParsing}>
               Cancelar
@@ -314,8 +316,8 @@ export function PortfolioImportDialog({
           {step === "summary" && result && (
             <Button onClick={() => handleOpenChange(false)}>Fechar</Button>
           )}
-        </DialogFooter>
-      </DialogContent>
+        </ImportDialogFooter>
+      </ImportDialogContent>
     </Dialog>
   );
 }

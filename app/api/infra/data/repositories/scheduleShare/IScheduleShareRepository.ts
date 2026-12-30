@@ -44,6 +44,11 @@ export type PublicScheduleShareRecord = {
   googleCalendarId: string | null;
   googleHtmlLink: string | null;
   closerGoogleEmail: string | null;
+  leadId: string;
+  leadTeamId: string | null;
+  leadManagerId: string;
+  closerProfileId: string | null;
+  studioMeetRoomCode: string | null;
   leadName: string;
   leadMeetingDate: Date | null;
   leadMeetingTitle: string | null;
