@@ -8112,6 +8112,7 @@ model BackofficeWhatsAppStudioConfig {
   whisperBaseUrl            String?  @db.Text
   whisperApiKey             String?  @db.Text
   whisperModel              String?  @db.Text
+  whisperEffort             String?  @db.Text
   whisperTimeoutMs          Int?
   updatedByProfileId        String?  @db.Uuid
   createdAt                 DateTime @default(now()) @db.Timestamptz(6)

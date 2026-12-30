@@ -7,6 +7,11 @@ import type {
 } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import { resolveDApiWebhookSecrets } from "@/lib/whatsapp-studio/webhook-signature"
+import {
+  isWhisperEffortLevel,
+  resolveWhisperEffortLevel,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 
 const DEFAULT_BASE_URL = "https://api.d-api.cloud"
 const DEFAULT_WHISPER_BASE_URL = "https://whisper.corretorstudio.com"
@@ -33,6 +38,7 @@ export interface BackofficeDapiConfigDto {
   hasWhisperApiKey: boolean
   maskedWhisperApiKey: string | null
   whisperModel: string
+  whisperEffort: WhisperEffortLevel
   whisperTimeoutMs: number
   updatedAt: string | null
 }
@@ -141,6 +147,7 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     whisperBaseUrl?: string | null
     whisperApiKey?: string | null
     whisperModel?: string | null
+    whisperEffort?: string | null
     whisperTimeoutMs?: number | null
     actorProfileId: string
   }): Promise<Output> {
@@ -210,6 +217,15 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       typeof input.whisperApiKey === "string" ? input.whisperApiKey.trim() : undefined
     const trimmedWhisperModel =
       typeof input.whisperModel === "string" ? input.whisperModel.trim() || null : input.whisperModel
+    const whisperEffort =
+      input.whisperEffort !== undefined
+        ? isWhisperEffortLevel(input.whisperEffort)
+          ? input.whisperEffort
+          : undefined
+        : undefined
+    if (input.whisperEffort !== undefined && !whisperEffort) {
+      return new Output(false, [], ["Nível de esforço do Whisper inválido"], null)
+    }
 
     if (trimmedWhisperKey) {
       const currentConfig = await this.repository.getBackofficeDapiConfig()
@@ -236,6 +252,7 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       ...(trimmedWhisperBaseUrl !== undefined ? { whisperBaseUrl: trimmedWhisperBaseUrl } : {}),
       ...(trimmedWhisperKey !== undefined ? { whisperApiKey: trimmedWhisperKey || null } : {}),
       ...(trimmedWhisperModel !== undefined ? { whisperModel: trimmedWhisperModel } : {}),
+      ...(whisperEffort !== undefined ? { whisperEffort } : {}),
       ...(input.whisperTimeoutMs !== undefined
         ? { whisperTimeoutMs: input.whisperTimeoutMs }
         : {}),
@@ -297,6 +314,7 @@ export class BackofficeWhatsAppStudioConfigUseCase {
         ? maskToken(record.whisperApiKey)
         : null,
       whisperModel: record?.whisperModel?.trim() || DEFAULT_WHISPER_MODEL,
+      whisperEffort: resolveWhisperEffortLevel(record?.whisperEffort),
       whisperTimeoutMs:
         record?.whisperTimeoutMs && record.whisperTimeoutMs > 0
           ? record.whisperTimeoutMs

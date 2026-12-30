@@ -88,6 +88,7 @@ export interface BackofficeDapiConfigRecord {
   whisperBaseUrl: string | null
   whisperApiKey: string | null
   whisperModel: string | null
+  whisperEffort?: string | null
   whisperTimeoutMs: number | null
   updatedAt: Date | null
 }
@@ -267,6 +268,7 @@ export interface IWhatsAppStudioRepository {
     whisperBaseUrl?: string | null
     whisperApiKey?: string | null
     whisperModel?: string | null
+    whisperEffort?: string | null
     whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string

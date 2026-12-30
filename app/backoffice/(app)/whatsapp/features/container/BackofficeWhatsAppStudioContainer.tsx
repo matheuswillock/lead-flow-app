@@ -16,9 +16,21 @@ import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import { Input } from "@/components/reui/input"
 import { Label } from "@/components/reui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/reui/select"
 import { Switch } from "@/components/reui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs"
 import { toast } from "sonner"
+import {
+  WHISPER_EFFORT_OPTIONS,
+  WHISPER_MODEL_OPTIONS,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 import { useBackofficeWhatsAppStudioContext } from "../context/BackofficeWhatsAppStudioContext"
 import type { BackofficeConfigSource } from "../context/BackofficeWhatsAppStudioTypes"
 
@@ -211,6 +223,8 @@ export function BackofficeWhatsAppStudioContainer() {
     setWhisperApiKeyInput,
     whisperModelInput,
     setWhisperModelInput,
+    whisperEffortInput,
+    setWhisperEffortInput,
     whisperTimeoutMsInput,
     setWhisperTimeoutMsInput,
     searchTeams,
@@ -579,14 +593,45 @@ export function BackofficeWhatsAppStudioContainer() {
 
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="whisper-model">Modelo Whisper</Label>
-                    <Input
-                      id="whisper-model"
+                    <Select
                       value={whisperModelInput}
-                      onChange={(event) => setWhisperModelInput(event.target.value)}
-                      placeholder="Systran/faster-whisper-small"
-                      className="min-h-11"
+                      onValueChange={setWhisperModelInput}
                       disabled={isLoading || isSaving}
-                    />
+                    >
+                      <SelectTrigger id="whisper-model" className="min-h-11 w-full">
+                        <SelectValue placeholder="Selecione o modelo Whisper" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {WHISPER_MODEL_OPTIONS.some((item) => item.value === whisperModelInput) ? null : (
+                          <SelectItem value={whisperModelInput}>{whisperModelInput}</SelectItem>
+                        )}
+                        {WHISPER_MODEL_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="whisper-effort">Esforço do modelo</Label>
+                    <Select
+                      value={whisperEffortInput}
+                      onValueChange={(value) => setWhisperEffortInput(value as WhisperEffortLevel)}
+                      disabled={isLoading || isSaving}
+                    >
+                      <SelectTrigger id="whisper-effort" className="min-h-11 w-full">
+                        <SelectValue placeholder="Selecione o esforço" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {WHISPER_EFFORT_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label} — {option.description}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
@@ -604,6 +649,9 @@ export function BackofficeWhatsAppStudioContainer() {
                     />
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Alterações de modelo e esforço passam a valer imediatamente nas próximas transcrições.
+                </p>
               </div>
 
               <div className="grid gap-6 md:grid-cols-2">

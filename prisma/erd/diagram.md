@@ -5458,6 +5458,7 @@ failed failed
     String whisperBaseUrl "❓"
     String whisperApiKey "❓"
     String whisperModel "❓"
+    String whisperEffort "❓"
     Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 

@@ -200,6 +200,7 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   whisperBaseUrl: true,
   whisperApiKey: true,
   whisperModel: true,
+  whisperEffort: true,
   whisperTimeoutMs: true,
   updatedAt: true,
 } as const
@@ -290,6 +291,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     whisperBaseUrl?: string | null
     whisperApiKey?: string | null
     whisperModel?: string | null
+    whisperEffort?: string | null
     whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string
@@ -318,6 +320,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       ...(input.whisperBaseUrl !== undefined ? { whisperBaseUrl: input.whisperBaseUrl } : {}),
       ...(input.whisperApiKey !== undefined ? { whisperApiKey: input.whisperApiKey } : {}),
       ...(input.whisperModel !== undefined ? { whisperModel: input.whisperModel } : {}),
+      ...(input.whisperEffort !== undefined ? { whisperEffort: input.whisperEffort } : {}),
       ...(input.whisperTimeoutMs !== undefined
         ? { whisperTimeoutMs: input.whisperTimeoutMs }
         : {}),
