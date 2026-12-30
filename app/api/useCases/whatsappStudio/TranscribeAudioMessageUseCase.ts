@@ -8,6 +8,7 @@ import { whisperAudioTranscriptionProvider } from "@/app/api/services/whatsappSt
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import { Output } from "@/lib/output"
 import {
+  buildWhatsAppStudioAudioTranscriptionIdempotencyKey,
   publishWhatsAppStudioAudioTranscription,
   type WhatsAppStudioAudioTranscriptionPayload,
 } from "@/lib/queues/whatsapp-studio-audio-transcription"
@@ -202,12 +203,18 @@ export class TranscribeAudioMessageUseCase {
       }
     }
 
+    const nextAttempt = currentAttempts + 1
+
     try {
-      await this.publishTranscription({
+      const payload: WhatsAppStudioAudioTranscriptionPayload = {
         teamId: input.access.teamId,
         conversationId: input.conversationId,
         messageId: input.messageId,
         requestedByProfileId: input.access.profileId,
+        attempt: nextAttempt,
+      }
+      await this.publishTranscription(payload, {
+        idempotencyKey: buildWhatsAppStudioAudioTranscriptionIdempotencyKey(payload),
       })
     } catch (error) {
       console.error("[TranscribeAudioMessageUseCase.enqueueOnDemand] publish failed", error)

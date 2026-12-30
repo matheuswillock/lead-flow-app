@@ -260,8 +260,12 @@ describe("TranscribeAudioMessageUseCase", () => {
     expect(saved.error).toBe("Tempo limite excedido")
   })
 
-  it("allows regenerating a completed transcription when attempts are below 3", async () => {
+  it("allows regenerating a completed transcription when attempts are below 3 with a fresh idempotency key", async () => {
     const claimedCalls: Array<unknown> = []
+    const publishedCalls: Array<{
+      payload: unknown
+      options?: { idempotencyKey?: string }
+    }> = []
     const useCase = new TranscribeAudioMessageUseCase(
       createBaseRepository({
         findMessageForTranscription: async () => ({
@@ -286,7 +290,10 @@ describe("TranscribeAudioMessageUseCase", () => {
       }),
       featureAccessAllow,
       { transcribe: async () => ({ ok: true, text: "novo", latencyMs: 100 }) },
-      async () => ({ messageId: "q-2" }),
+      async (payload, options) => {
+        publishedCalls.push({ payload, options })
+        return { messageId: "q-2" }
+      },
       async () => null,
       async () => undefined,
     )
@@ -300,6 +307,18 @@ describe("TranscribeAudioMessageUseCase", () => {
 
     expect(result.status).toBe(202)
     expect(claimedCalls).toEqual([{ regenerate: true, maxAttempts: 3 }])
+    expect(publishedCalls).toEqual([
+      {
+        payload: {
+          teamId: "team-1",
+          conversationId: "conv-1",
+          messageId: "msg-1",
+          requestedByProfileId: "user-1",
+          attempt: 2,
+        },
+        options: { idempotencyKey: "team-1:msg-1:attempt:2" },
+      },
+    ])
     expect(result.output.result).toMatchObject({
       transcriptionStatus: "pending",
       transcriptionAttempts: 2,
