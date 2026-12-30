@@ -461,7 +461,8 @@ export function BackofficeWhatsAppStudioContainer() {
                     Gravação de áudio no composer
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Controle global de disponibilidade e exceções liberadas por time.
+                    Controle global, exceções por time e liberação automática para times no grupo
+                    Beta do WhatsApp Studio.
                   </p>
                 </div>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3.5">
@@ -563,13 +564,17 @@ export function BackofficeWhatsAppStudioContainer() {
                       onChange={(event) => setWhisperApiKeyInput(event.target.value)}
                       placeholder={
                         config?.hasWhisperApiKey
-                          ? "Preencha apenas para substituir o token"
+                          ? "Preencha apenas para rotacionar o token"
                           : "Cole o WHISPER__API_KEY da VPS"
                       }
                       className="min-h-11"
                       disabled={isLoading || isSaving}
                       autoComplete="off"
                     />
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Ao informar um novo token, a rotação é aplicada no Backoffice (Vercel) e no
+                      container Whisper da VPS via agente ops.
+                    </p>
                   </div>
 
                   <div className="flex flex-col gap-1.5">

@@ -3,6 +3,7 @@ import { Output } from "@/lib/output"
 import { STORAGE_BUCKETS, SupabaseStorageService } from "@/lib/supabase/storage"
 import { isArchivedMediaRef, resolveMediaUrl } from "@/lib/whatsapp-studio/media-archive"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
+import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import { formatOutboundOperatorText } from "@/lib/whatsapp-studio/outbound-message-format"
@@ -110,7 +111,12 @@ export class SendMessageUseCase {
 
     if (input.origin === "voice_recording") {
       const config = await this.repository.getBackofficeDapiConfig()
-      if (!config || !isAudioRecordingEnabled(config, input.access.teamId)) {
+      const hasWhatsAppBetaAccess =
+        (await this.featureAccessService.hasTeamBetaFeatureAccess?.({
+          teamId: input.access.teamId,
+          featureSlug: FEATURE_SLUGS.WHATSAPP,
+        })) ?? false
+      if (!config || !isAudioRecordingEnabled(config, input.access.teamId, { hasWhatsAppBetaAccess })) {
         return {
           output: new Output(false, [], ["Gravação de áudio desativada"], null),
           status: 403,

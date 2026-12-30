@@ -1,4 +1,6 @@
 import { Output } from "@/lib/output"
+import { backofficeBotHostRepository } from "@/app/api/infra/data/repositories/backofficeBot/BackofficeBotHostRepository"
+import { studioBotHostAgentClient } from "@/app/api/services/backofficeBot/StudioBotHostAgentClient"
 import type {
   BackofficeDapiConfigRecord,
   IWhatsAppStudioRepository,
@@ -62,6 +64,29 @@ function resolveSource(dbValue: string | null, envValue: string | null): ConfigS
   return envValue ? "env" : "none"
 }
 
+async function defaultRotateVpsWhisperToken(
+  newApiKey: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const settings = await backofficeBotHostRepository.getOrCreateSettings()
+  const baseUrl = settings.agentBaseUrl?.trim()
+  const opsToken = process.env.BACKOFFICE_STUDIO_BOT_OPS_AGENT_TOKEN?.trim()
+  if (!baseUrl || !opsToken) {
+    return {
+      ok: false,
+      error:
+        "Configure a URL do agente da VPS (Studio Bot → Ops) e BACKOFFICE_STUDIO_BOT_OPS_AGENT_TOKEN para rotacionar o token do Whisper na VPS.",
+    }
+  }
+  const result = await studioBotHostAgentClient.rotateWhisperToken(baseUrl, opsToken, newApiKey)
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: `Falha ao rotacionar o token Bearer do Whisper na VPS: ${result.error || "erro desconhecido"}`,
+    }
+  }
+  return { ok: true }
+}
+
 export class BackofficeWhatsAppStudioConfigUseCase {
   constructor(
     private readonly repository: Pick<
@@ -73,6 +98,9 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       | "upsertBackofficeDapiConfig"
     > = whatsAppStudioRepository,
     private readonly readEnv: () => DapiEnv = readProcessEnv,
+    private readonly rotateVpsWhisperToken: (
+      newApiKey: string,
+    ) => Promise<{ ok: true } | { ok: false; error: string }> = defaultRotateVpsWhisperToken,
   ) {}
 
   async getConfig(): Promise<Output> {
@@ -182,6 +210,16 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       typeof input.whisperApiKey === "string" ? input.whisperApiKey.trim() : undefined
     const trimmedWhisperModel =
       typeof input.whisperModel === "string" ? input.whisperModel.trim() || null : input.whisperModel
+
+    if (trimmedWhisperKey) {
+      const currentConfig = await this.repository.getBackofficeDapiConfig()
+      if (currentConfig?.whisperApiKey?.trim() !== trimmedWhisperKey) {
+        const rotation = await this.rotateVpsWhisperToken(trimmedWhisperKey)
+        if (!rotation.ok) {
+          return new Output(false, [], [rotation.error], null)
+        }
+      }
+    }
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
       ...(trimmedKey !== undefined ? { apiKey: trimmedKey || null } : {}),

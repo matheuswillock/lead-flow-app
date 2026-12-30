@@ -16,4 +16,14 @@ describe("isAudioRecordingEnabled", () => {
     expect(isAudioRecordingEnabled({ audioRecordingEnabled: false, audioRecordingTeamIds: ["team-2"] }, "team-1"))
       .toBe(false)
   })
+
+  it("permite gravação para times liberados no grupo beta do WhatsApp Studio", () => {
+    expect(
+      isAudioRecordingEnabled(
+        { audioRecordingEnabled: false, audioRecordingTeamIds: [] },
+        "team-1",
+        { hasWhatsAppBetaAccess: true },
+      ),
+    ).toBe(true)
+  })
 })
