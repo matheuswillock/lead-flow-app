@@ -1293,6 +1293,8 @@ model Profile {
   updatedRadarPixelConfigs                 TeamRadarPixelConfig[]                       @relation("RadarPixelConfigUpdater")
   updatedTeamWebhooks                      TeamWebhook[]                                @relation("TeamWebhookUpdater")
   createdTeamFilterPresets                 TeamFilterPreset[]                           @relation("TeamFilterPresetCreator")
+  organizedStudioMeetRooms                 StudioMeetRoom[]                             @relation("StudioMeetOrganizer")
+  studioMeetModerationLogs                 StudioMeetModerationLog[]                    @relation("StudioMeetModerationActor")
   createdTeamStatusRules                   TeamStatusRule[]                             @relation("TeamStatusRuleCreator")
   createdTeamAutomationRules               TeamAutomationRule[]                         @relation("TeamAutomationRuleCreator")
   createdTeamRadarSegments                 TeamRadarSegment[]                           @relation("TeamRadarSegmentCreator")
@@ -2877,6 +2879,7 @@ model Lead {
   rescheduleAlerts            LeadRescheduleAlert[]
   whatsappStudioConversations WhatsAppStudioConversation[]
   whatsappStudioConversationLeads WhatsAppStudioConversationLead[]
+  studioMeetRooms             StudioMeetRoom[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3583,6 +3586,7 @@ model Team {
   whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
+  studioMeetRooms             StudioMeetRoom[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
   emailCampaignLimitGrant     TeamEmailCampaignLimitGrant?
   meetingFollowUpDigestLogs   MeetingFollowUpDigestLog[]
@@ -8120,4 +8124,93 @@ enum WhatsAppStudioTranscriptionStatus {
   processing
   completed
   failed
+}
+
+enum StudioMeetRoomStatus {
+  scheduled
+  live
+  ended
+  cancelled
+}
+
+enum StudioMeetModerationAction {
+  mute_audio
+  mute_video
+  kick
+}
+
+model StudioMeetRoom {
+  id                 String               @id @default(uuid()) @db.Uuid
+  teamId             String               @db.Uuid
+  leadId             String?              @db.Uuid
+  organizerProfileId String               @db.Uuid
+  code               String               @unique @db.Text
+  title              String               @db.Text
+  status             StudioMeetRoomStatus @default(scheduled)
+  startsAt           DateTime             @db.Timestamptz(6)
+  endsAt             DateTime             @db.Timestamptz(6)
+  durationMinutes    Int
+  extendedMinutes    Int                  @default(0)
+  maxParticipants    Int                  @default(15)
+  endedAt            DateTime?            @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+
+  team           Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lead           Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  organizer      Profile                   @relation("StudioMeetOrganizer", fields: [organizerProfileId], references: [id], onDelete: Cascade)
+  moderationLogs StudioMeetModerationLog[]
+  qualitySamples StudioMeetQualitySample[]
+
+  @@index([teamId, startsAt(sort: Desc)])
+  @@index([status, endsAt])
+  @@index([leadId])
+  @@map("studio_meet_rooms")
+}
+
+model StudioMeetModerationLog {
+  id             String                     @id @default(uuid()) @db.Uuid
+  roomId         String                     @db.Uuid
+  actorProfileId String                     @db.Uuid
+  targetIdentity String                     @db.Text
+  action         StudioMeetModerationAction
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+
+  room  StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  actor Profile        @relation("StudioMeetModerationActor", fields: [actorProfileId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@map("studio_meet_moderation_logs")
+}
+
+model BackofficeStudioMeetConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  key                String   @unique @default("default") @db.Text
+  livekitUrl         String?  @db.Text
+  apiKey             String?  @db.Text
+  apiSecret          String?  @db.Text
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("backoffice_studio_meet_configs")
+}
+
+model StudioMeetQualitySample {
+  id                      String   @id @default(uuid()) @db.Uuid
+  roomId                  String   @db.Uuid
+  participantIdentity     String   @db.Text
+  resolutionHeight        Int?
+  fps                     Float?
+  bitrateKbps             Int?
+  packetLossPercent       Float?
+  rttMs                   Int?
+  qualityLimitationReason String?  @db.Text
+  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+
+  room StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("studio_meet_quality_samples")
 }

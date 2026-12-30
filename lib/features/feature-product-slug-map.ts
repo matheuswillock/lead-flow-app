@@ -25,4 +25,5 @@ export const FEATURE_PRODUCT_SLUG_MAP: Record<string, string> = {
   [FEATURE_SLUGS.WHATSAPP]: "whatsapp",
   [FEATURE_SLUGS.WHATSAPP_SETTINGS]: "whatsapp",
   [FEATURE_SLUGS.RADAR]: "radar",
+  [FEATURE_SLUGS.STUDIO_MEET]: "studio-meet",
 }

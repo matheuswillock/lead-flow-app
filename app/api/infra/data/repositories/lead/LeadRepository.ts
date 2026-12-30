@@ -80,6 +80,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "TeamMeetingSlotReservation",
   "LeadRescheduleAlert",
   "PlanQuote",
+  "StudioMeetRoom",
 ] as const;
 
 /**
@@ -1441,6 +1442,10 @@ export class LeadRepository implements ILeadRepository {
         data: { leadId: targetLead.id },
       });
       await tx.whatsAppStudioConversation.updateMany({
+        where: { leadId: sourceLead.id },
+        data: { leadId: targetLead.id },
+      });
+      await tx.studioMeetRoom.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
       });
