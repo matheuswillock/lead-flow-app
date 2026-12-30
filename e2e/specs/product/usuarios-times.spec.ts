@@ -308,7 +308,9 @@ test.describe("Usuários e times", () => {
     const dialog = page.getByRole("dialog", { name: "Editar usuário" });
     await expect(dialog.getByRole("button", { name: "Revisar e salvar" })).toBeInViewport();
     const phone = dialog.getByLabel("Telefone");
-    expect((await phone.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // offsetHeight é a altura de layout: não sofre a escala da animação de abertura do diálogo
+    // (boundingBox mediu 42–43px na CI enquanto o campo tinha min-h-11 = 44px).
+    expect(await phone.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     // Abaixo de 16px o Safari do iPhone dá zoom ao focar o campo e quebra o layout do diálogo.
     expect(await phone.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   });
