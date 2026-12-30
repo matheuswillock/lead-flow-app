@@ -54,7 +54,7 @@ export function ImportSelect({
     >
       <SelectTrigger
         className={cn(
-          "w-full sm:w-58",
+          "w-full gap-2 @md/field-group:w-58! @md/field-group:shrink-0 [&>span]:flex-1 [&>span]:text-left",
           isMapped && "border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15"
         )}
       >
