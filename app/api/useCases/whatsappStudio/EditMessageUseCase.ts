@@ -4,6 +4,7 @@ import {
   type WhatsAppMessageActionDenial,
 } from "@/lib/whatsapp-studio/message-actions"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
+import { formatOutboundOperatorText } from "@/lib/whatsapp-studio/outbound-message-format"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
@@ -87,12 +88,15 @@ export class EditMessageUseCase {
       }
     }
 
+    const operatorName = await this.repository.findProfileNameById?.(input.access.profileId)
+    const providerText = formatOutboundOperatorText(text, operatorName)
+
     try {
       await this.provider.editMessage({
         sessionId: connection.sessionId,
         to: message.conversation.contactPhone,
         externalMessageId: message.externalMessageId,
-        text,
+        text: providerText,
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Erro desconhecido"

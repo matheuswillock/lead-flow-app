@@ -48,7 +48,7 @@ interface WhatsAppMessageItemProps {
   canEdit: boolean
   canTranscribeAudio?: boolean
   canViewTranscription?: boolean
-  onTranscribeMessage?: (messageId: string) => Promise<boolean>
+  onTranscribeMessage?: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
   showContactAvatar: boolean
   handlers: WhatsAppMessageActionHandlers
 }
@@ -193,7 +193,7 @@ function renderAttachment(
   transcriptionOptions?: {
     canTranscribeAudio: boolean
     canViewTranscription: boolean
-    onTranscribeMessage?: (messageId: string) => Promise<boolean>
+    onTranscribeMessage?: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
   },
 ) {
   if (message.type === "text") return null
@@ -211,11 +211,12 @@ function renderAttachment(
         transcription={message.transcription ?? null}
         transcriptionStatus={message.transcriptionStatus ?? null}
         transcriptionError={message.transcriptionError ?? null}
+        transcriptionAttempts={message.transcriptionAttempts ?? 0}
         canTranscribe={Boolean(transcriptionOptions?.canTranscribeAudio)}
         canViewTranscription={Boolean(transcriptionOptions?.canViewTranscription)}
         onTranscribe={
           transcriptionOptions?.onTranscribeMessage
-            ? () => void transcriptionOptions.onTranscribeMessage?.(message.id)
+            ? (options) => void transcriptionOptions.onTranscribeMessage?.(message.id, options)
             : undefined
         }
       />
@@ -338,7 +339,12 @@ export function WhatsAppMessageItem({
           </MessageHeader>
         ) : null}
 
-        <WhatsAppMessageContextMenu message={message} canEdit={canEdit} handlers={handlers}>
+        <WhatsAppMessageContextMenu
+          message={message}
+          canEdit={canEdit}
+          canTranscribe={canTranscribeAudio}
+          handlers={handlers}
+        >
           <div className="flex min-w-0 max-w-full flex-col gap-1.5">
             {attachment}
             {bubble}
@@ -352,7 +358,12 @@ export function WhatsAppMessageItem({
               <Dot />
             </>
           ) : null}
-          <WhatsAppMessageMoreMenu message={message} canEdit={canEdit} handlers={handlers} />
+          <WhatsAppMessageMoreMenu
+            message={message}
+            canEdit={canEdit}
+            canTranscribe={canTranscribeAudio}
+            handlers={handlers}
+          />
         </MessageFooter>
       </MessageContent>
     </Message>

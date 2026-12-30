@@ -5485,6 +5485,7 @@ kick kick
     WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
     String transcriptionError "❓"
     DateTime transcribedAt "❓"
+    Int transcriptionAttempts 
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"
@@ -5511,6 +5512,7 @@ kick kick
     String whisperBaseUrl "❓"
     String whisperApiKey "❓"
     String whisperModel "❓"
+    String whisperEffort "❓"
     Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
