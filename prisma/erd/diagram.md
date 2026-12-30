@@ -1775,6 +1775,23 @@ completed completed
 failed failed
         }
     
+
+
+        StudioMeetRoomStatus {
+            scheduled scheduled
+live live
+ended ended
+cancelled cancelled
+        }
+    
+
+
+        StudioMeetModerationAction {
+            mute_audio mute_audio
+mute_video mute_video
+kick kick
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -5465,6 +5482,55 @@ failed failed
     DateTime updatedAt 
     }
   
+
+  "studio_meet_rooms" {
+    String id "🗝️"
+    String code 
+    String title 
+    StudioMeetRoomStatus status 
+    DateTime startsAt 
+    DateTime endsAt 
+    Int durationMinutes 
+    Int extendedMinutes 
+    Int maxParticipants 
+    DateTime endedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "studio_meet_moderation_logs" {
+    String id "🗝️"
+    String targetIdentity 
+    StudioMeetModerationAction action 
+    DateTime createdAt 
+    }
+  
+
+  "backoffice_studio_meet_configs" {
+    String id "🗝️"
+    String key 
+    String livekitUrl "❓"
+    String apiKey "❓"
+    String apiSecret "❓"
+    String updatedByProfileId "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "studio_meet_quality_samples" {
+    String id "🗝️"
+    String participantIdentity 
+    Int resolutionHeight "❓"
+    Float fps "❓"
+    Int bitrateKbps "❓"
+    Float packetLossPercent "❓"
+    Int rttMs "❓"
+    String qualityLimitationReason "❓"
+    DateTime createdAt 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -6096,4 +6162,12 @@ failed failed
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
     "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
+    "studio_meet_rooms" |o--|| "StudioMeetRoomStatus" : "enum:status"
+    "studio_meet_rooms" }o--|| corretor_studio_teams : "team"
+    "studio_meet_rooms" }o--|o corretor_studio_leads : "lead"
+    "studio_meet_rooms" }o--|| corretor_studio_profiles : "organizer"
+    "studio_meet_moderation_logs" |o--|| "StudioMeetModerationAction" : "enum:action"
+    "studio_meet_moderation_logs" }o--|| studio_meet_rooms : "room"
+    "studio_meet_moderation_logs" }o--|| corretor_studio_profiles : "actor"
+    "studio_meet_quality_samples" }o--|| studio_meet_rooms : "room"
 ```

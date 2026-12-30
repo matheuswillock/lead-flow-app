@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/reui/button";
 import { formatIntimezone } from "@/lib/dates";
+import { isStudioMeetUrl } from "@/lib/studio-meet/room-rules";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import type { PublicScheduleShareData } from "../services/IPublicScheduleShareService";
 
@@ -23,6 +24,9 @@ function getMeetingLocationLabel(data: PublicScheduleShareData): string {
     return "Reunião presencial";
   }
   const link = data.meetingLink ?? "";
+  if (isStudioMeetUrl(link)) {
+    return "Pelo Corretor Studio Meet";
+  }
   if (link.includes("meet.google.com")) {
     return "Pelo Google Meet";
   }
