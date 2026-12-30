@@ -5,6 +5,7 @@ import {
   hasDelegatedTeamManagementAccess,
 } from "@/app/api/v1/utils/teamAccess";
 import { createTeamCheckoutUseCase } from "@/app/api/useCases/teamCheckout/CreateTeamCheckoutUseCase";
+import { resolveTeamColor, resolveTeamIcon } from "@/lib/teams/team-appearance";
 import { getClientIpFromRequest } from "@/lib/http/get-client-ip";
 import { failedOutputStatus } from "@/lib/payment-methods/route-guard";
 import { BILLING_RATE_LIMIT_DEFAULTS, consumeBillingRateLimit } from "@/lib/billing/billing-rate-limit";
@@ -70,6 +71,8 @@ export async function POST(request: NextRequest) {
       requesterProfileId: profileId,
       masterProfileId: managerId,
       teamName,
+      color: resolveTeamColor(body?.color),
+      icon: resolveTeamIcon(body?.icon),
       billingType,
       requesterRole: teamMember.role,
       requesterFunctions: teamMember.functions ?? [],
