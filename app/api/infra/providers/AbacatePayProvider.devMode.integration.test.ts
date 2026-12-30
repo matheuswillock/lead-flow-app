@@ -47,7 +47,7 @@ async function simulatePixPayment(externalId: string): Promise<Response> {
 
 describeLive("AbacatePayProvider com a API DEV real", () => {
   it(
-    "cria um PIX DEV, simula o pagamento e consulta o status PAID",
+    "cria um PIX DEV, simula o pagamento e consulta o status CONFIRMED",
     async () => {
       if (!provider) throw new Error("provider indisponível")
 
@@ -67,14 +67,15 @@ describeLive("AbacatePayProvider com a API DEV real", () => {
       expect(simulatedBody.success).toBe(true)
       expect(simulatedBody.error).toBeNull()
 
-      // A confirmação é feita pela consulta do provedor. Tenta algumas vezes para absorver atraso.
+      // A API responde PAID e o provider normaliza para CONFIRMED (mapProviderStatus).
+      // Tenta algumas vezes para absorver atraso entre a simulação e a consulta.
       let status = "UNKNOWN"
-      for (let attempt = 0; attempt < 5 && status !== "PAID"; attempt += 1) {
+      for (let attempt = 0; attempt < 5 && status !== "CONFIRMED"; attempt += 1) {
         const result = await provider.getStatus({ externalId: pixCharge.externalId, method: "PIX" })
         status = result.status
-        if (status !== "PAID") await new Promise((resolve) => setTimeout(resolve, 1_000))
+        if (status !== "CONFIRMED") await new Promise((resolve) => setTimeout(resolve, 1_000))
       }
-      expect(status).toBe("PAID")
+      expect(status).toBe("CONFIRMED")
     },
     NETWORK_TIMEOUT_MS,
   )
