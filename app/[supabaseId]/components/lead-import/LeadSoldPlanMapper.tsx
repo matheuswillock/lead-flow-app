@@ -2,8 +2,9 @@
 
 import { ArrowRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/reui/alert";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/reui/field";
+import { FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/reui/field";
 import { ImportMappingHeader } from "@/components/import/ImportMappingHeader";
+import { ImportMappingRow } from "@/components/import/ImportMappingRow";
 import { ImportSelect } from "@/components/import/ImportSelect";
 
 export interface LeadSoldPlanValueCount {
@@ -42,11 +43,7 @@ export function LeadSoldPlanMapper({
 
       <FieldGroup className="gap-0">
         {distinctValues.map(({ value, count }) => (
-          <Field
-            key={value}
-            orientation="responsive"
-            className="border-l-2 border-l-primary border-b border-b-border py-4 pl-3"
-          >
+          <ImportMappingRow key={value} isMapped>
             <ImportSelect
               value={planMapping[value] || undefined}
               options={planOptions.map((plan) => ({ value: plan, label: plan }))}
@@ -61,7 +58,7 @@ export function LeadSoldPlanMapper({
                 arquivo.
               </FieldDescription>
             </FieldContent>
-          </Field>
+          </ImportMappingRow>
         ))}
       </FieldGroup>
     </div>
