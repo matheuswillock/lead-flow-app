@@ -266,15 +266,15 @@ export function BackofficeWhatsAppStudioContainer() {
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-5">
           <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-muted/40 p-1 sm:w-fit">
-            <TabsTrigger value="dapi" className="min-h-10 gap-2 px-4">
+            <TabsTrigger value="dapi" className="min-h-11 gap-2 px-4">
               <Server className="size-4" aria-hidden="true" />
               D-API & Webhooks
             </TabsTrigger>
-            <TabsTrigger value="recording" className="min-h-10 gap-2 px-4">
+            <TabsTrigger value="recording" className="min-h-11 gap-2 px-4">
               <Mic className="size-4" aria-hidden="true" />
               Gravação de áudio
             </TabsTrigger>
-            <TabsTrigger value="transcription" className="min-h-10 gap-2 px-4">
+            <TabsTrigger value="transcription" className="min-h-11 gap-2 px-4">
               <Sparkles className="size-4" aria-hidden="true" />
               Transcrição Whisper
             </TabsTrigger>
