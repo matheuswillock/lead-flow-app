@@ -9,6 +9,7 @@ import { LEAD_CUSTOM_FIELD_TYPE_LABELS, type LeadCustomFieldDefinitionDTO } from
 import { useTeamActions, useTeamResource } from "../../context/useTeamSettings"
 import type { DirectorySession } from "../../services/ITeamDirectoryService"
 import type { ITeamSettingsService } from "../../services/ITeamSettingsService"
+import { nextFieldPosition, planFieldMove } from "../../utils/customFieldOrder"
 import { ConfirmDialog } from "../DirectoryDialog"
 import { CustomFieldDialog } from "./CustomFieldDialog"
 import { ResourceState, SettingsSection } from "./SettingsSection"
@@ -28,16 +29,13 @@ export function CustomFieldsSection({ teamId }: { teamId: string }) {
   )
   if (!resource.data) return <ResourceState resource={resource} label="Carregando campos personalizados" />
 
-  const swap = async (field: Definition, neighbor: Definition) => {
-    const first = await run((service, session) =>
-      service.updateCustomField(session, field.id, { displayOrder: neighbor.displayOrder })
-    )
-    if (first?.ok) {
-      await run((service, session) =>
-        service.updateCustomField(session, neighbor.id, { displayOrder: field.displayOrder })
-      )
+  const move = async (from: number, to: number) => {
+    for (const { id, displayOrder } of planFieldMove(fields, from, to)) {
+      const response = await run((service, session) => service.updateCustomField(session, id, { displayOrder }))
+      if (!response) return
+      if (!response.ok) break
     }
-    if (first) await resource.reload()
+    await resource.reload()
   }
   const remove = async (field: Definition) => {
     const response = await run((service, session) => service.removeCustomField(session, field.id), "Campo removido.")
@@ -66,10 +64,10 @@ export function CustomFieldsSection({ teamId }: { teamId: string }) {
               <FieldRow
                 key={field.id}
                 field={field}
-                previous={fields[index - 1]}
-                next={fields[index + 1]}
+                isFirst={index === 0}
+                isLast={index === fields.length - 1}
                 isBusy={isBusy}
-                onSwap={(neighbor) => void swap(field, neighbor)}
+                onMove={(step) => void move(index, index + step)}
                 onEdit={() => setDialog({ kind: "form", field })}
                 onRemove={() => setDialog({ kind: "remove", field })}
               />
@@ -94,7 +92,13 @@ export function CustomFieldsSection({ teamId }: { teamId: string }) {
         )}
       </SettingsSection>
       {dialog?.kind === "form" && (
-        <CustomFieldDialog teamId={teamId} field={dialog.field} onClose={() => setDialog(null)} onSaved={resource.reload} />
+        <CustomFieldDialog
+          teamId={teamId}
+          field={dialog.field}
+          newFieldPosition={nextFieldPosition(fields)}
+          onClose={() => setDialog(null)}
+          onSaved={resource.reload}
+        />
       )}
       {dialog?.kind === "remove" && (
         <ConfirmDialog
@@ -113,15 +117,15 @@ export function CustomFieldsSection({ teamId }: { teamId: string }) {
 
 type FieldRowProps = {
   field: Definition
-  previous?: Definition
-  next?: Definition
+  isFirst: boolean
+  isLast: boolean
   isBusy: boolean
-  onSwap: (neighbor: Definition) => void
+  onMove: (step: -1 | 1) => void
   onEdit: () => void
   onRemove: () => void
 }
 
-function FieldRow({ field, previous, next, isBusy, onSwap, onEdit, onRemove }: FieldRowProps) {
+function FieldRow({ field, isFirst, isLast, isBusy, onMove, onEdit, onRemove }: FieldRowProps) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
       <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1.5 text-sm">
@@ -146,10 +150,10 @@ function FieldRow({ field, previous, next, isBusy, onSwap, onEdit, onRemove }: F
         </span>
       </div>
       <div className="flex">
-        <RowAction label={`Subir ${field.label}`} disabled={!previous || isBusy} onClick={() => previous && onSwap(previous)}>
+        <RowAction label={`Subir ${field.label}`} disabled={isFirst || isBusy} onClick={() => onMove(-1)}>
           <ArrowUp />
         </RowAction>
-        <RowAction label={`Descer ${field.label}`} disabled={!next || isBusy} onClick={() => next && onSwap(next)}>
+        <RowAction label={`Descer ${field.label}`} disabled={isLast || isBusy} onClick={() => onMove(1)}>
           <ArrowDown />
         </RowAction>
         <RowAction label={`Editar ${field.label}`} disabled={isBusy} onClick={onEdit}>

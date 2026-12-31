@@ -420,6 +420,37 @@ test.describe("Usuários e times", () => {
     });
   });
 
+  test("reordena campos com posição repetida e se recupera de uma gravação que falhou", async ({ page }) => {
+    await mockDirectory(page);
+    await mockTeamSettings(page);
+    const base = { teamId: SALES, type: "text", options: null, isRequired: false, showOnPublicForm: false, isActive: true };
+    const fields = ["Alfa", "Beta", "Gama"].map((label) => ({ ...base, id: label, key: label, label, displayOrder: 0 }));
+    let writes = 0;
+    await page.route(`${TEAM_API}/${SALES}/lead-custom-fields{,/**,?*}`, (route) => {
+      const request = route.request();
+      if (request.method() === "GET") return fulfill(route, fields);
+      writes += 1;
+      if (writes === 2) return fulfill(route, null, 500, "Falha simulada.");
+      const field = fields.find(({ id }) => request.url().endsWith(`/${id}`));
+      Object.assign(field ?? {}, request.postDataJSON());
+      return fulfill(route, field);
+    });
+    await openDirectory(page, "?aba=times");
+    await page.getByRole("button", { name: "Editar o time Comercial SP" }).click();
+    const dialog = page.getByRole("dialog", { name: "Comercial SP" });
+    await dialog.getByRole("tab", { name: "Campos" }).click();
+    const order = () =>
+      dialog.getByRole("button", { name: /^Editar (Alfa|Beta|Gama)$/ }).evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
+
+    await dialog.getByRole("button", { name: "Descer Alfa" }).click();
+    await expect(page.getByText("Falha simulada.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Subir Gama" })).toBeEnabled();
+
+    await dialog.getByRole("button", { name: "Subir Gama" }).click();
+    await expect.poll(async () => (await order()).indexOf("Editar Gama")).toBe(1);
+    await expect.poll(() => new Set(fields.map((field) => field.displayOrder)).size).toBe(3);
+  });
+
   test("falha ao carregar explica e permite tentar de novo", async ({ page }) => {
     await mockDirectory(page);
     await page.route(DIRECTORY_API, (route) => fulfill(route, null, 500, "Não foi possível carregar a equipe."));

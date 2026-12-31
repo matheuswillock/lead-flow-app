@@ -27,11 +27,12 @@ type CustomFieldDialogProps = {
   teamId: string
   /** Ausente ao criar. */
   field?: LeadCustomFieldDefinitionDTO
+  newFieldPosition: number
   onClose: () => void
   onSaved: () => Promise<void>
 }
 
-export function CustomFieldDialog({ teamId, field, onClose, onSaved }: CustomFieldDialogProps) {
+export function CustomFieldDialog({ teamId, field, newFieldPosition, onClose, onSaved }: CustomFieldDialogProps) {
   const id = useId()
   const { isBusy, run } = useTeamActions(teamId)
   const [draft, setDraft] = useState(() => toCustomFieldDraft(field))
@@ -45,7 +46,9 @@ export function CustomFieldDialog({ teamId, field, onClose, onSaved }: CustomFie
     const input = toCustomFieldInput(draft, !field)
     const response = await run(
       (service, session) =>
-        field ? service.updateCustomField(session, field.id, input) : service.createCustomField(session, input),
+        field
+          ? service.updateCustomField(session, field.id, input)
+          : service.createCustomField(session, { ...input, displayOrder: newFieldPosition }),
       field ? "Campo atualizado." : "Campo criado."
     )
     if (!response?.ok) return
