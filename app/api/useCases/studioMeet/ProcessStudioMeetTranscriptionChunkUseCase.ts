@@ -107,6 +107,12 @@ export class ProcessStudioMeetTranscriptionChunkUseCase {
         transcriptionStatus: result.retryable ? "pending" : "failed",
         transcriptionError: result.message,
       })
+      if (!result.retryable) {
+        await this.repository.updateRoomTranscription?.(envelope.roomId, {
+          transcriptionStatus: "failed",
+          transcriptionError: result.message,
+        })
+      }
       return new Output(false, [], [result.message], {
         retryable: result.retryable,
         position: envelope.position,

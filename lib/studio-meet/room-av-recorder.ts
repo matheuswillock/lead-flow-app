@@ -70,6 +70,7 @@ export class StudioMeetAvRecorder {
   private currentPosition = 0
   private sliceStartedAt = Date.now()
   private uploadedChunks = 0
+  private highestUploadedPosition = -1
   private isStopped = false
   private pendingUploads: Promise<void>[] = []
 
@@ -282,14 +283,14 @@ export class StudioMeetAvRecorder {
         audio: { signedUrl: string; storagePath: string }
       }
 
-      await Promise.all([
+      const [videoUploadRes, audioUploadRes] = await Promise.all([
         videoBlob.size > 0
           ? fetch(video.signedUrl, {
               method: "PUT",
               headers: { "Content-Type": this.videoMimeType },
               body: videoBlob,
             })
-          : Promise.resolve(),
+          : Promise.resolve(null),
         fetch(audio.signedUrl, {
           method: "PUT",
           headers: { "Content-Type": this.audioMimeType },
@@ -297,7 +298,13 @@ export class StudioMeetAvRecorder {
         }),
       ])
 
-      await fetch(
+      if ((videoUploadRes && !videoUploadRes.ok) || !audioUploadRes.ok) {
+        throw new Error(
+          `Falha no upload para o Storage (video=${videoUploadRes?.status ?? "skip"}, audio=${audioUploadRes.status})`,
+        )
+      }
+
+      const registerRes = await fetch(
         `${API_CLIENT_BASE}/teams/${this.options.teamId}/studio-meet/rooms/${this.options.roomCode}/recordings/chunks`,
         {
           method: "POST",
@@ -315,7 +322,13 @@ export class StudioMeetAvRecorder {
         },
       )
 
+      const registerJson = await registerRes.json().catch(() => null)
+      if (!registerRes.ok || registerJson?.isValid === false) {
+        throw new Error(`Falha ao registrar chunk ${position} (${registerRes.status})`)
+      }
+
       this.uploadedChunks += 1
+      this.highestUploadedPosition = Math.max(this.highestUploadedPosition, position)
       this.options.onStateChange?.({
         isRecording: !this.isStopped,
         uploadedChunks: this.uploadedChunks,
@@ -342,7 +355,7 @@ export class StudioMeetAvRecorder {
     await this.audioContext?.close().catch(() => undefined)
     this.options.onStateChange?.({ isRecording: false, uploadedChunks: this.uploadedChunks })
 
-    if (this.uploadedChunks === 0) return
+    if (this.highestUploadedPosition < 0) return
 
     await fetch(
       `${API_CLIENT_BASE}/teams/${this.options.teamId}/studio-meet/rooms/${this.options.roomCode}/recordings/finalize`,
@@ -355,7 +368,7 @@ export class StudioMeetAvRecorder {
         },
         body: JSON.stringify({
           recordingSessionId: this.recordingSessionId,
-          totalChunks: this.uploadedChunks,
+          totalChunks: this.highestUploadedPosition + 1,
         }),
       },
     ).catch((error) => {
