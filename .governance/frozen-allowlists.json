@@ -165,7 +165,6 @@
     "app/[supabaseId]/carteira/features/components/AddPortfolioClientDialog.tsx",
     "app/[supabaseId]/carteira/features/components/CarteiraActivityFeed.tsx",
     "app/[supabaseId]/carteira/features/components/CarteiraDetailModal.tsx",
-    "app/[supabaseId]/components/lead-contacts/LeadContactsTab.tsx",
     "app/[supabaseId]/components/lead-timeline/TimelineItemShell.tsx",
     "app/[supabaseId]/whatsapp/features/components/ConversationItem.tsx",
     "components/task-card.tsx",

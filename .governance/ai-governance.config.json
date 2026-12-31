@@ -381,7 +381,6 @@
       "app/[supabaseId]/board/features/container/FinalizeContractDialog.tsx",
       "app/[supabaseId]/carteira/features/components/AddPortfolioClientDialog.tsx",
       "app/[supabaseId]/carteira/features/components/CarteiraDetailModal.tsx",
-      "app/[supabaseId]/components/lead-contacts/LeadContactsTab.tsx",
       "components/task-card.tsx",
       "components/task-form-dialog.tsx"
     ],
