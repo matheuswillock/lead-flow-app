@@ -16,7 +16,7 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/reui/button";
 import { Input } from "@/components/reui/input";
@@ -33,9 +33,8 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatActivityAuthorName } from "@/lib/lead-activities/formatActivityAuthorName";
+import { OUTCOMES_BY_TYPE, outcomeLabel, type ContactType } from "@/lib/lead-activities/contactOutcomes";
 import { API_CLIENT_BASE } from "@/lib/route-map";
-
-type ContactType = "call" | "whatsapp" | "email" | "meeting" | "visit" | "missed";
 
 type ContactDTO = {
   id: string;
@@ -58,36 +57,6 @@ type ContactsStats = {
   total: number;
   lastContactDate: string | null;
   effectivenessRate: number;
-};
-
-const OUTCOMES_BY_TYPE: Record<ContactType, { value: string; label: string }[]> = {
-  call: [
-    { value: "answered", label: "Atendeu" },
-    { value: "no_answer", label: "Não atendeu" },
-    { value: "voicemail", label: "Caixa postal" },
-    { value: "callback", label: "Ligará de volta" },
-  ],
-  whatsapp: [
-    { value: "replied", label: "Respondeu" },
-    { value: "seen_no_reply", label: "Viu sem responder" },
-    { value: "not_delivered", label: "Não entregue" },
-  ],
-  email: [
-    { value: "opened", label: "Abriu" },
-    { value: "not_opened", label: "Não abriu" },
-    { value: "replied", label: "Respondeu" },
-  ],
-  meeting: [
-    { value: "attended", label: "Compareceu" },
-    { value: "no_show", label: "Faltou" },
-    { value: "rescheduled", label: "Remarcou" },
-  ],
-  visit: [
-    { value: "attended", label: "Compareceu" },
-    { value: "no_show", label: "Faltou" },
-    { value: "rescheduled", label: "Remarcou" },
-  ],
-  missed: [],
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -116,12 +85,6 @@ function TypeIcon({ type }: { type: string }) {
     default:
       return <Phone className="size-4" />;
   }
-}
-
-function outcomeLabel(type: string, outcome: string | null): string | null {
-  if (!outcome) return null;
-  const options = OUTCOMES_BY_TYPE[type as ContactType] ?? [];
-  return options.find((o) => o.value === outcome)?.label ?? outcome;
 }
 
 function formatRelativeDate(iso: string | null): string {
@@ -458,7 +421,7 @@ export function LeadContactsTab({ leadId, teamId, supabaseId }: LeadContactsTabP
                           <TooltipTrigger asChild>
                             <Avatar className="size-6">
                               <AvatarImage src={contact.author?.avatarUrl ?? undefined} alt={authorLabel} />
-                              <AvatarFallback className="text-[10px]">
+                              <AvatarFallback className="text-[11px]">
                                 {authorLabel.slice(0, 2).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>

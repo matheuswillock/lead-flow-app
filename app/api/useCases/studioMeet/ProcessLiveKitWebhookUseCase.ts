@@ -2,6 +2,7 @@ import { NotificationType } from "@prisma/client"
 import type { IStudioMeetRepository } from "@/app/api/infra/data/repositories/studioMeet/IStudioMeetRepository"
 import type { ILiveKitRoomProvider } from "@/app/api/services/studioMeet/ILiveKitRoomProvider"
 import type { NotificationService } from "@/app/api/services/notifications/NotificationService"
+import type { StudioMeetRecordingsUseCase } from "./StudioMeetRecordingsUseCase"
 import { Output } from "@/lib/output"
 import { buildStudioMeetPath } from "@/lib/studio-meet/room-rules"
 
@@ -10,6 +11,7 @@ export class ProcessLiveKitWebhookUseCase {
     private readonly repository: IStudioMeetRepository,
     private readonly liveKit: ILiveKitRoomProvider,
     private readonly notifications: Pick<NotificationService, "createSystemNotification">,
+    private readonly recordings?: Pick<StudioMeetRecordingsUseCase, "finalizeRoomIfPendingChunks">,
   ) {}
 
   async execute(rawBody: string, authHeader: string | null): Promise<Output> {
@@ -65,6 +67,9 @@ export class ProcessLiveKitWebhookUseCase {
       if (room.status !== "ended") {
         await this.repository.updateRoomStatus(room.id, "ended", new Date())
       }
+      await this.recordings?.finalizeRoomIfPendingChunks(room.id).catch((error) => {
+        console.error("[ProcessLiveKitWebhookUseCase] Falha ao finalizar gravação:", error)
+      })
     }
 
     return new Output(true, [], [], {

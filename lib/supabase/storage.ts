@@ -30,6 +30,8 @@ export const STORAGE_BUCKETS = {
     process.env.SUPABASE_SUPPORT_ATTACHMENTS_BUCKET || "support-request-attachments",
   PAYMENT_PROOFS: process.env.SUPABASE_PAYMENT_PROOFS_BUCKET || "payment-proofs",
   WHATSAPP_MEDIA: process.env.SUPABASE_WHATSAPP_MEDIA_BUCKET || "whatsapp-media",
+  STUDIO_MEET_RECORDINGS:
+    process.env.SUPABASE_STUDIO_MEET_RECORDINGS_BUCKET || "studio-meet-recordings",
 } as const;
 
 export type BucketName = typeof STORAGE_BUCKETS[keyof typeof STORAGE_BUCKETS];
@@ -126,6 +128,17 @@ const BUCKET_CONFIGS: Record<BucketName, BucketConfig> = {
       "video/webm",
     ],
     description: "Mídia do inbox WhatsApp (bucket privado)",
+  },
+  [STORAGE_BUCKETS.STUDIO_MEET_RECORDINGS]: {
+    maxFileSize: 50 * 1024 * 1024, // 50MB por chunk
+    allowedTypes: [
+      "video/webm",
+      "video/mp4",
+      "audio/webm",
+      "audio/ogg",
+      "audio/mp4",
+    ],
+    description: "Gravações em chunks (vídeo+áudio e áudio) do Studio Meet (bucket privado)",
   },
 };
 
@@ -478,6 +491,40 @@ export class SupabaseStorageService {
       return { success: true, signedUrl: data.signedUrl };
     } catch (error) {
       console.error("[SupabaseStorage] Unexpected error creating signed URL:", error);
+      return { success: false, error: StorageErrorMapper.mapError(error) };
+    }
+  }
+
+  /**
+   * Cria URL assinada para upload direto no Storage (evita limite de body em serverless)
+   */
+  static async createSignedUploadUrl(
+    filePath: string,
+    bucketName: BucketName
+  ): Promise<{ success: boolean; signedUrl?: string; token?: string; path?: string; error?: string }> {
+    try {
+      const supabase = createSupabaseAdmin();
+      if (!supabase) {
+        return { success: false, error: "Failed to initialize Supabase client" };
+      }
+
+      const { data, error } = await supabase.storage
+        .from(bucketName)
+        .createSignedUploadUrl(filePath, { upsert: true });
+
+      if (error || !data?.signedUrl) {
+        console.error("[SupabaseStorage] Signed upload URL error:", error);
+        return { success: false, error: error?.message || "Failed to create signed upload URL" };
+      }
+
+      return {
+        success: true,
+        signedUrl: data.signedUrl,
+        token: data.token,
+        path: data.path,
+      };
+    } catch (error) {
+      console.error("[SupabaseStorage] Unexpected error creating signed upload URL:", error);
       return { success: false, error: StorageErrorMapper.mapError(error) };
     }
   }

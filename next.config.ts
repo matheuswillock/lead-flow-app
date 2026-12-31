@@ -54,6 +54,16 @@ const nextConfig: NextConfig = {
       '@aws-sdk/client-s3': { browser: './empty-module.js', default: './empty-module.js' },
     },
   },
+  async redirects() {
+    return [
+      // As configurações dos times passaram para Usuários e times; links salvos continuam funcionando.
+      {
+        source: "/:supabaseId([0-9a-fA-F-]{36})/teams",
+        destination: "/:supabaseId/manager-users?aba=times",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       // LiveFrame: allowlist externa só em rotas públicas embutíveis (matchers exclusivos).

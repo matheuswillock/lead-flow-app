@@ -4,6 +4,7 @@ import type {
 } from "@/app/api/infra/data/repositories/studioMeet/IStudioMeetRepository"
 import type { ILiveKitRoomProvider } from "@/app/api/services/studioMeet/ILiveKitRoomProvider"
 import type { IStudioMeetScheduler } from "@/app/api/services/studioMeet/IStudioMeetScheduler"
+import type { StudioMeetRecordingsUseCase } from "./StudioMeetRecordingsUseCase"
 import { Output } from "@/lib/output"
 import {
   STUDIO_MEET_MAX_PARTICIPANTS,
@@ -25,6 +26,10 @@ export class StudioMeetRoomsUseCase {
     private readonly repository: IStudioMeetRepository,
     private readonly liveKit: ILiveKitRoomProvider,
     private readonly scheduler: IStudioMeetScheduler,
+    private readonly recordings?: Pick<
+      StudioMeetRecordingsUseCase,
+      "finalizeRoomIfPendingChunks" | "cleanupExpiredRecordings"
+    >,
   ) {}
 
   async listRooms(teamId: string): Promise<Output> {
@@ -97,6 +102,9 @@ export class StudioMeetRoomsUseCase {
 
     const updated = await this.repository.updateRoomStatus(room.id, "ended", new Date())
     await this.scheduler.unscheduleCloseRoom(room.id)
+    await this.recordings?.finalizeRoomIfPendingChunks(room.id).catch((error) => {
+      console.error("[StudioMeetRoomsUseCase] Falha ao finalizar chunks pendentes:", error)
+    })
 
     return new Output(true, ["Sala encerrada com sucesso."], [], { room: updated })
   }
@@ -115,8 +123,15 @@ export class StudioMeetRoomsUseCase {
 
       await this.repository.updateRoomStatus(room.id, "ended", now)
       await this.scheduler.unscheduleCloseRoom(room.id)
+      await this.recordings?.finalizeRoomIfPendingChunks(room.id).catch((error) => {
+        console.error(`[StudioMeetRoomsUseCase] Falha ao finalizar chunks da sala ${room.code}:`, error)
+      })
       closedCount += 1
     }
+
+    await this.recordings?.cleanupExpiredRecordings(now).catch((error) => {
+      console.error("[StudioMeetRoomsUseCase] Falha ao limpar gravações expiradas:", error)
+    })
 
     return new Output(true, [], [], { closedCount })
   }

@@ -48,3 +48,7 @@ export function initialsOf(name: string): string {
   const last = words.length > 1 ? words[words.length - 1] : ""
   return `${words[0]?.charAt(0) ?? ""}${last.charAt(0)}`.toUpperCase()
 }
+
+export function formatDay(iso: string): string {
+  return DATE.format(new Date(iso))
+}

@@ -7,6 +7,9 @@ export interface BackofficeStudioMeetConfigDto {
   apiKey: string
   hasApiSecret: boolean
   apiSecretPreview: string | null
+  recordingChunkDurationMinutes: number
+  recordingRetentionDays: number
+  recordingQualityPreset: "480p" | "720p"
   updatedAt: string | null
 }
 
@@ -61,6 +64,9 @@ export async function saveBackofficeStudioMeetConfig(input: {
   livekitUrl: string
   apiKey: string
   apiSecret?: string
+  recordingChunkDurationMinutes: number
+  recordingRetentionDays: number
+  recordingQualityPreset: "480p" | "720p"
 }): Promise<BackofficeStudioMeetConfigDto> {
   const res = await fetch(`${API_CLIENT_BASE}/backoffice/studio-meet/config`, {
     method: "PUT",

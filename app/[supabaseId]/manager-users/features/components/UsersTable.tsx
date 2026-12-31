@@ -5,21 +5,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import type { DirectoryTeam, DirectoryUser } from "@/lib/teams/team-directory"
 import { PERMISSION_LABELS } from "../utils/accessLabels"
-import { unique, type UserFilters } from "../utils/directoryUsers"
-import { AccessBadges, PersonAvatar, SituationBadge } from "./UserBadges"
+import { unique } from "../utils/directoryUsers"
+import { AccessBadges, PersonAvatar, SituationLabel } from "./UserBadges"
 import { useUserAccess } from "./useUserAccess"
-import { ColumnFilter, type FilterGroup, type ToggleFilter } from "./UserFilterMenu"
 
 type UsersTableProps = {
   users: DirectoryUser[]
   teams: DirectoryTeam[]
-  groups: Record<keyof UserFilters, FilterGroup>
-  filters: UserFilters
-  onToggleFilter: ToggleFilter
   onEdit: (user: DirectoryUser) => void
 }
 
-const FILTER_COLUMNS = ["teams", "levels", "permissions", "situations"] as const
+const COLUMNS = ["Times", "Acesso", "Permissões", "Situação"]
 
 function describeTeams(user: DirectoryUser, teams: DirectoryTeam[]): string {
   if (user.isMaster) return "Todos"
@@ -77,7 +73,7 @@ function UserRow({ user, teams, onEdit }: Pick<UsersTableProps, "teams" | "onEdi
         <PermissionsCell user={user} />
       </TableCell>
       <TableCell className="py-3 whitespace-nowrap">
-        <SituationBadge situation={situation} />
+        <SituationLabel situation={situation} />
       </TableCell>
       <TableCell className="py-3 pr-4 whitespace-nowrap text-muted-foreground">
         {lastAccess === null ? <Skeleton className="h-4 w-20" /> : (lastAccess ?? "—")}
@@ -87,7 +83,7 @@ function UserRow({ user, teams, onEdit }: Pick<UsersTableProps, "teams" | "onEdi
 }
 
 /** A partir de `lg`. Abaixo disso a mesma lista vira cartões. */
-export function UsersTable({ users, teams, groups, filters, onToggleFilter, onEdit }: UsersTableProps) {
+export function UsersTable({ users, teams, onEdit }: UsersTableProps) {
   return (
     <div className="hidden lg:block">
       <Table>
@@ -96,12 +92,9 @@ export function UsersTable({ users, teams, groups, filters, onToggleFilter, onEd
             <TableHead scope="col" className="pl-4">
               Usuário
             </TableHead>
-            {FILTER_COLUMNS.map((key) => (
-              <TableHead key={key} scope="col">
-                <span className="flex items-center gap-1">
-                  {groups[key].label}
-                  <ColumnFilter filterKey={key} group={groups[key]} selected={filters[key]} onToggle={onToggleFilter} />
-                </span>
+            {COLUMNS.map((label) => (
+              <TableHead key={label} scope="col">
+                {label}
               </TableHead>
             ))}
             <TableHead scope="col" className="pr-4 whitespace-nowrap">
