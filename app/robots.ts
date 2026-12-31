@@ -12,6 +12,7 @@ const disallowedPaths = [
   "/pix-confirmed",
   "/lead-form/",
   "/proposta/",
+  "/cadastro/",
   "/backoffice-lead-form",
   "/dashboard",
   "/account",

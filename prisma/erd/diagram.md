@@ -1227,6 +1227,14 @@ received received
     
 
 
+        team_registration_request_status {
+            pending pending
+approved approved
+rejected rejected
+        }
+    
+
+
         LeadCustomFieldType {
             text text
 number number
@@ -1784,6 +1792,23 @@ completed completed
 failed failed
         }
     
+
+
+        StudioMeetRoomStatus {
+            scheduled scheduled
+live live
+ended ended
+cancelled cancelled
+        }
+    
+
+
+        StudioMeetModerationAction {
+            mute_audio mute_audio
+mute_video mute_video
+kick kick
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -2079,6 +2104,7 @@ failed failed
     AsaasAccount asaas_account 
     String reference 
     String proof_url "❓"
+    String additional_proof_urls 
     String operator_id 
     DateTime paid_at 
     Decimal amount 
@@ -2115,6 +2141,7 @@ failed failed
     String revoked_team_ids 
     String added_team_names 
     Json added_users 
+    Json external_payment "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -3043,9 +3070,38 @@ failed failed
     Boolean isDefault 
     Int meeting_duration_minutes 
     Boolean lead_form_quote_enabled 
+    String color "❓"
+    String icon "❓"
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "team_registration_links" {
+    String id "🗝️"
+    String token 
+    String account_id 
+    String team_id 
+    String created_by_profile_id "❓"
+    DateTime expires_at 
+    DateTime canceled_at "❓"
+    DateTime created_at 
+    }
+  
+
+  "team_registration_requests" {
+    String id "🗝️"
+    String link_id 
+    String account_id 
+    String team_id 
+    String full_name 
+    String email 
+    String phone 
+    TeamRegistrationRequestStatus status 
+    String reviewed_by_profile_id "❓"
+    DateTime reviewed_at "❓"
+    DateTime created_at 
     }
   
 
@@ -5455,6 +5511,7 @@ failed failed
     WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
     String transcriptionError "❓"
     DateTime transcribedAt "❓"
+    Int transcriptionAttempts 
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"
@@ -5481,10 +5538,60 @@ failed failed
     String whisperBaseUrl "❓"
     String whisperApiKey "❓"
     String whisperModel "❓"
+    String whisperEffort "❓"
     Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "studio_meet_rooms" {
+    String id "🗝️"
+    String code 
+    String title 
+    StudioMeetRoomStatus status 
+    DateTime startsAt 
+    DateTime endsAt 
+    Int durationMinutes 
+    Int extendedMinutes 
+    Int maxParticipants 
+    DateTime endedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "studio_meet_moderation_logs" {
+    String id "🗝️"
+    String targetIdentity 
+    StudioMeetModerationAction action 
+    DateTime createdAt 
+    }
+  
+
+  "backoffice_studio_meet_configs" {
+    String id "🗝️"
+    String key 
+    String livekitUrl "❓"
+    String apiKey "❓"
+    String apiSecret "❓"
+    String updatedByProfileId "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "studio_meet_quality_samples" {
+    String id "🗝️"
+    String participantIdentity 
+    Int resolutionHeight "❓"
+    Float fps "❓"
+    Int bitrateKbps "❓"
+    Float packetLossPercent "❓"
+    Int rttMs "❓"
+    String qualityLimitationReason "❓"
+    DateTime createdAt 
     }
   
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
@@ -5693,6 +5800,10 @@ failed failed
     "corretor_studio_pending_operators" }o--|o corretor_studio_teams : "team"
     "corretor_studio_teams" }o--|| corretor_studio_profiles : "master"
     "corretor_studio_teams" }o--|o corretor_studio_profiles : "deletedBy"
+    "team_registration_links" }o--|| corretor_studio_teams : "team"
+    "team_registration_requests" |o--|| "TeamRegistrationRequestStatus" : "enum:status"
+    "team_registration_requests" }o--|| team_registration_links : "link"
+    "team_registration_requests" }o--|| corretor_studio_teams : "team"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetScope" : "enum:scope"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetVisibility" : "enum:visibility"
     "corretor_studio_team_filter_presets" }o--|| corretor_studio_teams : "team"
@@ -6122,4 +6233,12 @@ failed failed
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
     "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
+    "studio_meet_rooms" |o--|| "StudioMeetRoomStatus" : "enum:status"
+    "studio_meet_rooms" }o--|| corretor_studio_teams : "team"
+    "studio_meet_rooms" }o--|o corretor_studio_leads : "lead"
+    "studio_meet_rooms" }o--|| corretor_studio_profiles : "organizer"
+    "studio_meet_moderation_logs" |o--|| "StudioMeetModerationAction" : "enum:action"
+    "studio_meet_moderation_logs" }o--|| studio_meet_rooms : "room"
+    "studio_meet_moderation_logs" }o--|| corretor_studio_profiles : "actor"
+    "studio_meet_quality_samples" }o--|| studio_meet_rooms : "room"
 ```

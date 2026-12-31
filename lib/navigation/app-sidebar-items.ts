@@ -22,6 +22,7 @@ import {
   Settings,
   Trash2,
   Users,
+  Video,
   Webhook,
   Zap,
 } from "lucide-react"
@@ -221,6 +222,14 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
       icon: MessageCircle,
       featureSlug: FEATURE_SLUGS.WHATSAPP,
       unreadCount: snapshot.unreadMessages,
+    },
+    {
+      title: "Studio Meet",
+      url: `${basePath}/studio-meet`,
+      icon: Video,
+      featureSlug: FEATURE_SLUGS.STUDIO_MEET,
+      status: "beta",
+      forceStatusBadge: true,
     },
     {
       title: "Simulador de Planos",

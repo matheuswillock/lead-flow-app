@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
 import { Output } from "@/lib/output"
 import { getBackofficeAccess } from "@/app/api/v1/backoffice/utils/getBackofficeAccess"
-import { BackofficePlatformUsersUseCase } from "@/app/api/useCases/backoffice/BackofficePlatformUsersUseCase"
-import { BackofficePlatformUsersRepository } from "@/app/api/infra/data/repositories/backoffice/PlatformUsersRepository/BackofficePlatformUsersRepository"
+import { backofficeClientInvoicesUseCase } from "@/app/api/useCases/backoffice/backofficeClientInvoicesComposition"
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
 
 function parsePositiveInt(value: string | null, fallback: number): number {
@@ -26,7 +25,6 @@ export async function GET(
     }
 
     const { id } = await params
-    const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
 
     const { searchParams } = new URL(request.url)
     const page = parsePositiveInt(searchParams.get("page"), 1)
@@ -35,7 +33,7 @@ export async function GET(
     const period = searchParams.get("period") ?? undefined
     const timezone = searchParams.get("timezone") ?? undefined
 
-    const output = await useCase.getMasterUserInvoices(id, {
+    const output = await backofficeClientInvoicesUseCase.list(id, {
       page,
       pageSize,
       status,

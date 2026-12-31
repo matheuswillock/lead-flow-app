@@ -85,6 +85,10 @@ export const envSchema = z.object({
     .string()
     .optional()
     .describe('Supabase bucket name for support request image attachments'),
+  SUPABASE_PAYMENT_PROOFS_BUCKET: z
+    .string()
+    .optional()
+    .describe('Supabase private bucket name for external payment proofs'),
 
   // Database PostgreSQL
   SUPABASE_LANDING_PAGE_ASSETS_BUCKET: nonEmptyString

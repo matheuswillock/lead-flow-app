@@ -24,6 +24,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
     import("@/lib/leadCustomFields/types").LeadCustomFieldDefinitionDTO[]
   >([]);
   const [quoteEnabled, setQuoteEnabled] = useState(false);
+  const [whatsAppStudioEnabled, setWhatsAppStudioEnabled] = useState(false);
   const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus>("loading");
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [availableTimes, setAvailableTimes] = useState<string[]>([]);
@@ -75,6 +76,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
         setHasTransferTargets(bootstrapData.hasTransferTargets);
         setCustomFieldDefinitions(bootstrapData.customFieldDefinitions);
         setQuoteEnabled(bootstrapData.quoteEnabled);
+        setWhatsAppStudioEnabled(bootstrapData.whatsAppStudioEnabled);
         setBootstrapStatus("ready");
       } catch (error) {
         if (bootstrapInFlightKeyRef.current !== requestKey) {
@@ -89,6 +91,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
         setHasTransferTargets(false);
         setCustomFieldDefinitions([]);
         setQuoteEnabled(false);
+        setWhatsAppStudioEnabled(false);
         setBootstrapStatus("error");
         setBootstrapError(
           toUserToastMessage(error)
@@ -243,6 +246,7 @@ export function usePublicLeadForm(teamId: string, legacySupabaseId?: string): Pu
     hasTransferTargets,
     customFieldDefinitions,
     quoteEnabled,
+    whatsAppStudioEnabled,
     availableTimes,
     availabilityLoading,
     preScheduleOccupiedSlots,

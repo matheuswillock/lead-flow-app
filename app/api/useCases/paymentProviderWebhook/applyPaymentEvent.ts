@@ -261,23 +261,25 @@ async function settleConfirmed(
       provider: "ABACATE_PAY",
       confirmedAt,
     })
-    const { emitAddonPurchasedNotification } = await import(
-      "@/app/api/useCases/backofficeEventNotifier/notifyAddonPurchasedSafe"
-    )
-    await emitAddonPurchasedNotification({
-      saleOrigin: "platform_purchase",
-      saleId: attempt.ownerId,
-      paymentId: externalId,
-      buyerName: "Cliente Corretor Studio",
-      buyerEmail: "",
-      addonName: addonResult.handled ? "WhatsApp Studio" : "Add-on / Compra na plataforma",
-      productSlug: addonResult.featureSlug ?? "whatsapp",
-      billingCycle: addonResult.billingCycle ?? null,
-      amountCents: verified.amountInCents,
-      paymentMethod: method === "CARD" ? "CREDIT_CARD" : (method ?? "PIX"),
-      provider: "ABACATE_PAY",
-      confirmedAt,
-    })
+    if (addonResult.handled || markedRecord?.purchaseType === "email_credits") {
+      const { emitAddonPurchasedNotification } = await import(
+        "@/app/api/useCases/backofficeEventNotifier/notifyAddonPurchasedSafe"
+      )
+      await emitAddonPurchasedNotification({
+        saleOrigin: "platform_purchase",
+        saleId: attempt.ownerId,
+        paymentId: externalId,
+        buyerName: "Cliente Corretor Studio",
+        buyerEmail: "",
+        addonName: addonResult.handled ? "WhatsApp Studio" : "Créditos de e-mail",
+        productSlug: addonResult.featureSlug ?? markedRecord?.productSlug ?? "addon",
+        billingCycle: addonResult.billingCycle ?? null,
+        amountCents: verified.amountInCents,
+        paymentMethod: method === "CARD" ? "CREDIT_CARD" : (method ?? "PIX"),
+        provider: "ABACATE_PAY",
+        confirmedAt,
+      })
+    }
     return
   }
   const settled = await deps.settlement.settleConfirmed({

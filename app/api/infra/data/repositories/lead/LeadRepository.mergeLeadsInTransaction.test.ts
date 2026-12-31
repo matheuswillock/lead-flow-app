@@ -16,6 +16,7 @@ const tx = {
   leadAttachment: { updateMany: manyMock() },
   leadRequiredDocument: { updateMany: manyMock() },
   whatsAppStudioConversation: { updateMany: manyMock() },
+  studioMeetRoom: { updateMany: manyMock() },
   whatsAppStudioConversationLead: {
     findMany: mock(async () => [] as Array<{ conversationId: string; teamId: string }>),
     createMany: mock(async () => ({ count: 0 })),

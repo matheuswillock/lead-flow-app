@@ -127,6 +127,7 @@ const messageSelect = {
   transcriptionStatus: true,
   transcriptionError: true,
   transcribedAt: true,
+  transcriptionAttempts: true,
   status: true,
   sentByProfileId: true,
   timestamp: true,
@@ -199,6 +200,7 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   whisperBaseUrl: true,
   whisperApiKey: true,
   whisperModel: true,
+  whisperEffort: true,
   whisperTimeoutMs: true,
   updatedAt: true,
 } as const
@@ -289,6 +291,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     whisperBaseUrl?: string | null
     whisperApiKey?: string | null
     whisperModel?: string | null
+    whisperEffort?: string | null
     whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string
@@ -317,6 +320,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       ...(input.whisperBaseUrl !== undefined ? { whisperBaseUrl: input.whisperBaseUrl } : {}),
       ...(input.whisperApiKey !== undefined ? { whisperApiKey: input.whisperApiKey } : {}),
       ...(input.whisperModel !== undefined ? { whisperModel: input.whisperModel } : {}),
+      ...(input.whisperEffort !== undefined ? { whisperEffort: input.whisperEffort } : {}),
       ...(input.whisperTimeoutMs !== undefined
         ? { whisperTimeoutMs: input.whisperTimeoutMs }
         : {}),
@@ -753,6 +757,14 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  async findProfileNameById(profileId: string): Promise<string | null> {
+    const profile = await prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { fullName: true },
+    })
+    return profile?.fullName ?? null
+  }
+
   async findMessageForTranscription(teamId: string, messageId: string) {
     return prisma.whatsAppStudioMessage.findFirst({
       where: { id: messageId, teamId },
@@ -769,21 +781,54 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         transcriptionStatus: true,
         transcriptionError: true,
         transcribedAt: true,
+        transcriptionAttempts: true,
       },
     })
   }
 
-  async claimMessageTranscriptionPending(teamId: string, messageId: string): Promise<boolean> {
+  async claimMessageTranscriptionPending(
+    teamId: string,
+    messageId: string,
+    options?: { regenerate?: boolean; maxAttempts?: number },
+  ): Promise<boolean> {
+    const maxAttempts = options?.maxAttempts ?? 3
+    const regenerate = options?.regenerate === true
+
+    if (regenerate) {
+      // Mensagens legadas já transcritas antes do contador contam 1 tentativa prévia.
+      const legacyUpdated = await prisma.whatsAppStudioMessage.updateMany({
+        where: {
+          id: messageId,
+          teamId,
+          deletedAt: null,
+          transcriptionStatus: "completed",
+          transcriptionAttempts: 0,
+        },
+        data: {
+          transcriptionStatus: "pending",
+          transcriptionError: null,
+          transcriptionAttempts: 2,
+        },
+      })
+      if (legacyUpdated.count > 0) return true
+    }
+
+    const allowedStatuses = regenerate
+      ? [{ transcriptionStatus: null }, { transcriptionStatus: "failed" as const }, { transcriptionStatus: "completed" as const }]
+      : [{ transcriptionStatus: null }, { transcriptionStatus: "failed" as const }]
+
     const updated = await prisma.whatsAppStudioMessage.updateMany({
       where: {
         id: messageId,
         teamId,
         deletedAt: null,
-        OR: [{ transcriptionStatus: null }, { transcriptionStatus: "failed" }],
+        transcriptionAttempts: { lt: maxAttempts },
+        OR: allowedStatuses,
       },
       data: {
         transcriptionStatus: "pending",
         transcriptionError: null,
+        transcriptionAttempts: { increment: 1 },
       },
     })
     return updated.count > 0

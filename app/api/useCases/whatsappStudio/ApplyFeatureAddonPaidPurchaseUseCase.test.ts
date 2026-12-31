@@ -85,6 +85,31 @@ describe("ApplyFeatureAddonPaidPurchaseUseCase", () => {
     expect(second.alreadyApplied).toBe(true)
   })
 
+  it("limita o vencimento ao último dia do mês alvo quando pago no fim do mês (ex.: 31/01 + 1 mês -> 28/02)", async () => {
+    let savedPeriodEnd: Date | null = null
+    const useCase = new ApplyFeatureAddonPaidPurchaseUseCase(
+      {
+        findById: async () =>
+          makePurchase({
+            paidAt: new Date("2026-01-31T12:00:00.000Z"),
+          }),
+        update: async () => makePurchase(),
+      } as never,
+      {
+        findByPlatformPurchaseId: async () => null,
+        findByTeamAndFeature: async () => null,
+        upsertActiveAddon: async (input) => {
+          savedPeriodEnd = input.currentPeriodEnd
+          return {} as TeamFeatureAddon
+        },
+      } as never
+    )
+
+    const result = await useCase.apply({ checkoutId: "purchase-1" })
+    expect(result.applied).toBe(true)
+    expect(savedPeriodEnd?.toISOString()).toBe("2026-02-28T12:00:00.000Z")
+  })
+
   it("ignora compras que não são feature_addon", async () => {
     const useCase = new ApplyFeatureAddonPaidPurchaseUseCase(
       {

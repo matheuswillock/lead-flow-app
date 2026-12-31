@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest, connection } from "next/server";
 import { Output } from "@/lib/output"
 import { getBackofficeAccess } from "@/app/api/v1/backoffice/utils/getBackofficeAccess"
 import { requireManagerAccess } from "@/app/api/v1/backoffice/utils/requireManagerAccess"
-import { BackofficePlatformUsersUseCase } from "@/app/api/useCases/backoffice/BackofficePlatformUsersUseCase"
-import { BackofficePlatformUsersRepository } from "@/app/api/infra/data/repositories/backoffice/PlatformUsersRepository/BackofficePlatformUsersRepository"
+import { backofficeClientInvoicesUseCase } from "@/app/api/useCases/backoffice/backofficeClientInvoicesComposition"
+import { backofficePlatformUsersUseCase } from "@/app/api/useCases/backoffice/BackofficePlatformUsersUseCase"
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
 
 export async function GET(
@@ -23,8 +23,7 @@ export async function GET(
     }
 
     const { id, invoiceId } = await params
-    const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
-    const output = await useCase.getMasterUserInvoiceById(id, invoiceId)
+    const output = await backofficeClientInvoicesUseCase.getById(id, invoiceId)
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 404 })
   } catch (error) {
@@ -70,8 +69,7 @@ export async function PATCH(
     }
 
     const { id, invoiceId } = await params
-    const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
-    const output = await useCase.updateMasterUserInvoice(id, invoiceId, { value, dueDate })
+    const output = await backofficePlatformUsersUseCase.updateMasterUserInvoice(id, invoiceId, { value, dueDate })
 
     if (output.isValid) {
       return NextResponse.json(output, { status: 200 })
@@ -122,8 +120,7 @@ export async function DELETE(
       actorEmail: actor.backofficeEmail,
     })
 
-    const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
-    const output = await useCase.deleteMasterUserInvoice(id, invoiceId, actor)
+    const output = await backofficePlatformUsersUseCase.deleteMasterUserInvoice(id, invoiceId, actor)
 
     if (output.isValid) {
       console.info("[BackofficePlatformUserInvoiceByIdRoute][DELETE] Fatura removida com sucesso", {
@@ -183,8 +180,7 @@ export async function POST(
     }
 
     const { id, invoiceId } = await params
-    const useCase = new BackofficePlatformUsersUseCase(new BackofficePlatformUsersRepository())
-    const output = await useCase.notifyMasterUserInvoiceStatusEmail(id, invoiceId)
+    const output = await backofficePlatformUsersUseCase.notifyMasterUserInvoiceStatusEmail(id, invoiceId)
 
     if (output.isValid) {
       return NextResponse.json(output, { status: 200 })

@@ -1303,6 +1303,8 @@ model Profile {
   updatedRadarPixelConfigs                 TeamRadarPixelConfig[]                       @relation("RadarPixelConfigUpdater")
   updatedTeamWebhooks                      TeamWebhook[]                                @relation("TeamWebhookUpdater")
   createdTeamFilterPresets                 TeamFilterPreset[]                           @relation("TeamFilterPresetCreator")
+  organizedStudioMeetRooms                 StudioMeetRoom[]                             @relation("StudioMeetOrganizer")
+  studioMeetModerationLogs                 StudioMeetModerationLog[]                    @relation("StudioMeetModerationActor")
   createdTeamStatusRules                   TeamStatusRule[]                             @relation("TeamStatusRuleCreator")
   createdTeamAutomationRules               TeamAutomationRule[]                         @relation("TeamAutomationRuleCreator")
   createdTeamRadarSegments                 TeamRadarSegment[]                           @relation("TeamRadarSegmentCreator")
@@ -1850,6 +1852,8 @@ model InvoiceExternalPayment {
   asaasAccount        AsaasAccount @default(primary) @map("asaas_account")
   reference           String       @db.Text
   proofUrl            String?      @map("proof_url") @db.Text
+  /// Comprovantes além do primeiro (`proofUrl`).
+  additionalProofUrls String[]     @default([]) @map("additional_proof_urls") @db.Text
   operatorId          String       @map("operator_id") @db.Text
   paidAt              DateTime     @map("paid_at") @db.Timestamptz(6)
   /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).
@@ -1900,6 +1904,8 @@ model BillingGracePayment {
   addedTeamNames      String[]  @default([]) @map("added_team_names") @db.Text
   /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
   addedUsers          Json      @default("[]") @map("added_users")
+  /// Baixa externa registrada pelo backoffice (referência, comprovante, operador e data).
+  externalPayment     Json?     @map("external_payment")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2887,6 +2893,7 @@ model Lead {
   rescheduleAlerts            LeadRescheduleAlert[]
   whatsappStudioConversations WhatsAppStudioConversation[]
   whatsappStudioConversationLeads WhatsAppStudioConversationLead[]
+  studioMeetRooms             StudioMeetRoom[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
@@ -3511,6 +3518,9 @@ model Team {
   meetingDurationMinutes Int         @default(30) @map("meeting_duration_minutes")
   /// Liga a aba Cotação (diagnóstico com o simulador) no formulário público de captação.
   leadFormQuoteEnabled   Boolean     @default(false) @map("lead_form_quote_enabled")
+  /// Identificação visual do time (chaves de `lib/teams/team-appearance.ts`). Nulo = visual padrão.
+  color                  String?     @db.Text
+  icon                   String?     @db.Text
   deletedAt              DateTime?   @db.Timestamptz(6)
   deletedByProfileId     String?     @db.Uuid
   createdAt              DateTime    @default(now()) @db.Timestamptz(6)
@@ -3594,6 +3604,7 @@ model Team {
   whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
+  studioMeetRooms             StudioMeetRoom[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
   emailCampaignLimitGrant     TeamEmailCampaignLimitGrant?
   meetingFollowUpDigestLogs   MeetingFollowUpDigestLog[]
@@ -3606,9 +3617,63 @@ model Team {
   leadDeletionBursts        LeadDeletionBurst[]
   leadDeletionAlertDeliveries LeadDeletionAlertDelivery[]
 
+  // Autocadastro de funcionários
+  registrationLinks    TeamRegistrationLink[]
+  registrationRequests TeamRegistrationRequest[]
+
   @@index([masterId])
   @@index([deletedAt])
   @@map("corretor_studio_teams")
+}
+
+enum TeamRegistrationRequestStatus {
+  pending
+  approved
+  rejected
+
+  @@map("team_registration_request_status")
+}
+
+/// Link que o master ou o manager envia para a pessoa preencher os próprios dados.
+/// Preencher não libera acesso nem gera cobrança: só cria um pedido para aprovação.
+model TeamRegistrationLink {
+  id                 String    @id @default(uuid()) @db.Uuid
+  token              String    @unique @db.Text
+  accountId          String    @map("account_id") @db.Uuid
+  teamId             String    @map("team_id") @db.Uuid
+  createdByProfileId String?   @map("created_by_profile_id") @db.Uuid
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
+  canceledAt         DateTime? @map("canceled_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team     Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  requests TeamRegistrationRequest[]
+
+  @@index([accountId, expiresAt], map: "team_registration_links_account_expires_idx")
+  @@index([teamId], map: "team_registration_links_team_idx")
+  @@map("team_registration_links")
+}
+
+model TeamRegistrationRequest {
+  id                  String                        @id @default(uuid()) @db.Uuid
+  linkId              String                        @map("link_id") @db.Uuid
+  accountId           String                        @map("account_id") @db.Uuid
+  teamId              String                        @map("team_id") @db.Uuid
+  fullName            String                        @map("full_name") @db.Text
+  email               String                        @db.Text
+  phone               String                        @db.Text
+  status              TeamRegistrationRequestStatus @default(pending)
+  reviewedByProfileId String?                       @map("reviewed_by_profile_id") @db.Uuid
+  reviewedAt          DateTime?                     @map("reviewed_at") @db.Timestamptz(6)
+  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  link TeamRegistrationLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  team Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, status, createdAt], map: "team_registration_requests_account_status_idx")
+  @@index([linkId], map: "team_registration_requests_link_idx")
+  @@index([teamId], map: "team_registration_requests_team_idx")
+  @@map("team_registration_requests")
 }
 
 model TeamFilterPreset {
@@ -8105,6 +8170,7 @@ model WhatsAppStudioMessage {
   transcriptionStatus WhatsAppStudioTranscriptionStatus?
   transcriptionError String?                       @db.Text
   transcribedAt     DateTime?                      @db.Timestamptz(6)
+  transcriptionAttempts Int                        @default(0)
   status            WhatsAppStudioMessageStatus    @default(sent)
   sentByProfileId   String?                        @db.Uuid
   deletedByProfileId String?                      @db.Uuid
@@ -8144,6 +8210,7 @@ model BackofficeWhatsAppStudioConfig {
   whisperBaseUrl            String?  @db.Text
   whisperApiKey             String?  @db.Text
   whisperModel              String?  @db.Text
+  whisperEffort             String?  @db.Text
   whisperTimeoutMs          Int?
   updatedByProfileId        String?  @db.Uuid
   createdAt                 DateTime @default(now()) @db.Timestamptz(6)
@@ -8157,4 +8224,93 @@ enum WhatsAppStudioTranscriptionStatus {
   processing
   completed
   failed
+}
+
+enum StudioMeetRoomStatus {
+  scheduled
+  live
+  ended
+  cancelled
+}
+
+enum StudioMeetModerationAction {
+  mute_audio
+  mute_video
+  kick
+}
+
+model StudioMeetRoom {
+  id                 String               @id @default(uuid()) @db.Uuid
+  teamId             String               @db.Uuid
+  leadId             String?              @db.Uuid
+  organizerProfileId String               @db.Uuid
+  code               String               @unique @db.Text
+  title              String               @db.Text
+  status             StudioMeetRoomStatus @default(scheduled)
+  startsAt           DateTime             @db.Timestamptz(6)
+  endsAt             DateTime             @db.Timestamptz(6)
+  durationMinutes    Int
+  extendedMinutes    Int                  @default(0)
+  maxParticipants    Int                  @default(15)
+  endedAt            DateTime?            @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+
+  team           Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lead           Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  organizer      Profile                   @relation("StudioMeetOrganizer", fields: [organizerProfileId], references: [id], onDelete: Cascade)
+  moderationLogs StudioMeetModerationLog[]
+  qualitySamples StudioMeetQualitySample[]
+
+  @@index([teamId, startsAt(sort: Desc)])
+  @@index([status, endsAt])
+  @@index([leadId])
+  @@map("studio_meet_rooms")
+}
+
+model StudioMeetModerationLog {
+  id             String                     @id @default(uuid()) @db.Uuid
+  roomId         String                     @db.Uuid
+  actorProfileId String                     @db.Uuid
+  targetIdentity String                     @db.Text
+  action         StudioMeetModerationAction
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+
+  room  StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  actor Profile        @relation("StudioMeetModerationActor", fields: [actorProfileId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@map("studio_meet_moderation_logs")
+}
+
+model BackofficeStudioMeetConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  key                String   @unique @default("default") @db.Text
+  livekitUrl         String?  @db.Text
+  apiKey             String?  @db.Text
+  apiSecret          String?  @db.Text
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("backoffice_studio_meet_configs")
+}
+
+model StudioMeetQualitySample {
+  id                      String   @id @default(uuid()) @db.Uuid
+  roomId                  String   @db.Uuid
+  participantIdentity     String   @db.Text
+  resolutionHeight        Int?
+  fps                     Float?
+  bitrateKbps             Int?
+  packetLossPercent       Float?
+  rttMs                   Int?
+  qualityLimitationReason String?  @db.Text
+  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+
+  room StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("studio_meet_quality_samples")
 }

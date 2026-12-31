@@ -119,6 +119,7 @@ export interface WhatsAppMessage {
   transcriptionStatus?: WhatsAppTranscriptionStatus | null
   transcriptionError?: string | null
   transcribedAt?: string | null
+  transcriptionAttempts?: number
   status: WhatsAppMessageStatus
   sentByProfileId: string | null
   timestamp: string
@@ -135,6 +136,7 @@ export interface WhatsAppMessageTranscriptionResult {
   transcriptionStatus: WhatsAppTranscriptionStatus
   transcriptionError: string | null
   transcribedAt: string | null
+  transcriptionAttempts?: number
   cached: boolean
 }
 

@@ -7135,7 +7135,7 @@
                     "description": "Auto-generated from app/api/v1/teams/payments/create/route.ts",
                     "body": {
                       "mode": "raw",
-                      "raw": "{}"
+                      "raw": "{\"name\":\"Comercial SP\",\"color\":\"blue\",\"icon\":\"target\"}"
                     }
                   },
                   "response": []
@@ -11249,6 +11249,262 @@
                   ]
                 },
                 "description": "Remove/cancela uma cobrança pendente do usuário master. Aceita IDs Asaas ou pending-action-{uuid}. Sempre cancela a pending action vinculada (add_user/add_member/create_team e add-ons): via ID virtual pending-action-{uuid}, via externalReference pending-action-{uuid} na cobrança Asaas, ou via paymentId da pending action igual ao id Asaas. Soft-cancel: status=canceled e limpa paymentId (sem hard DELETE). Registra em log (Vercel) o ator (email/profileId/backofficeUserId), master, invoiceId, pendingActionId e actionType."
+              }
+            },
+            {
+              "name": "GET Platform User Invoices",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices?page=1&pageSize=10&status=all&period=all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "10"
+                    },
+                    {
+                      "key": "status",
+                      "value": "all"
+                    },
+                    {
+                      "key": "period",
+                      "value": "all"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Lista todas as faturas do cliente, de qualquer provedor: pagas, a vencer, vencidas e canceladas ou não concluídas (status=closed). Cada fatura traz provider e actions (o que o operador pode fazer). incompleteSources lista as origens que não responderam."
+              }
+            },
+            {
+              "name": "GET Platform User Invoice",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Detalhe da fatura. Aceita o id de qualquer tentativa agrupada nela (ex.: renewal:{uuid}, adhesion:{uuid}, purchase:{uuid}, pending-action-{uuid} ou id da cobrança no provedor)."
+              }
+            },
+            {
+              "name": "GET Platform User Invoice History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId",
+                    "history"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Linha do tempo da fatura: tentativas de pagamento, avisos por canal e baixa externa. incompleteChannels lista os canais que não puderam ser consultados."
+              }
+            },
+            {
+              "name": "POST Platform User Payment Proof",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/payment-proofs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "payment-proofs"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    }
+                  ]
+                },
+                "description": "Guarda um comprovante (PDF, JPG, PNG ou WebP, até 4 MB) e devolve result.fileName, usado em proofFileNames na baixa externa.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "proof",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "POST Platform User Invoice External Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/invoices/:invoiceId/external-payment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "invoices",
+                    ":invoiceId",
+                    "external-payment"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "invoiceId",
+                      "value": "{{invoiceId}}"
+                    }
+                  ]
+                },
+                "description": "Registra a baixa externa. reference é obrigatória; proofFileNames traz de 0 a 5 nomes devolvidos por POST payment-proofs. Recusa quando há cobrança aberta que o provedor não permite cancelar ou já paga.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"TED-2026-001\",\n  \"proofFileNames\": [\n    \"comprovante.pdf\"\n  ]\n}"
+                }
+              }
+            },
+            {
+              "name": "GET Platform User Payment Proof",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-supabase-user-id",
+                    "value": "{{backofficeSupabaseId}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/backoffice/platform-users/:masterId/payment-proofs/:fileName",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "backoffice",
+                    "platform-users",
+                    ":masterId",
+                    "payment-proofs",
+                    ":fileName"
+                  ],
+                  "variable": [
+                    {
+                      "key": "masterId",
+                      "value": "{{masterProfileId}}"
+                    },
+                    {
+                      "key": "fileName",
+                      "value": "comprovante.pdf"
+                    }
+                  ]
+                },
+                "description": "Redireciona (302) para um link temporário do comprovante enviado na baixa externa."
               }
             },
             {
@@ -24064,6 +24320,477 @@
             },
             "description": "Inscreve Master ou Manager na lista de espera de uma funcionalidade Em breve e dispara webhook waitlist_joined na primeira inscrição."
           }
+        }
+      ]
+    },
+    {
+      "name": "Usuários e times",
+      "item": [
+        {
+          "name": "Listar usuários, times, vagas, links e pendências",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Situação e último acesso dos usuários",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/access-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "access-summary"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Criar usuário",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"person\": {\n    \"name\": \"Aline Barros\",\n    \"phone\": \"11977770001\",\n    \"email\": \"aline@example.com\"\n  },\n  \"access\": {\n    \"teamId\": \"{{teamId}}\",\n    \"role\": \"operator\",\n    \"functions\": [\n      \"SDR\"\n    ],\n    \"permissions\": []\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Editar usuário",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"person\": {\n    \"name\": \"Aline Barros\",\n    \"phone\": \"11977770001\",\n    \"email\": \"aline@example.com\"\n  },\n  \"memberships\": [\n    {\n      \"teamId\": \"{{teamId}}\",\n      \"role\": \"operator\",\n      \"functions\": [\n        \"SDR\"\n      ],\n      \"permissions\": []\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remover usuário dos times gerenciados",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Editar time",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Comercial SP\",\n  \"color\": \"blue\",\n  \"icon\": \"target\",\n  \"members\": [\n    {\n      \"profileId\": \"{{userId}}\",\n      \"role\": \"operator\"\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gerar link de cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-links",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-links"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar link",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-links/{{registrationLinkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-links",
+                "{{registrationLinkId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Aprovar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-requests/{{registrationRequestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-requests",
+                "{{registrationRequestId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"access\": {\n    \"teamId\": \"{{teamId}}\",\n    \"role\": \"operator\",\n    \"functions\": [\n      \"SDR\"\n    ],\n    \"permissions\": []\n  }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Recusar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/registration-requests/{{registrationRequestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "registration-requests",
+                "{{registrationRequestId}}",
+                "reject"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar pagamento pendente",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-supabase-user-id",
+                "value": "{{supabaseId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-team-id",
+                "value": "{{teamId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manager/{{supabaseId}}/team-directory/payments/{{pendingPaymentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manager",
+                "{{supabaseId}}",
+                "team-directory",
+                "payments",
+                "{{pendingPaymentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Público: abrir link de cadastro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/team-registration/{{registrationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "team-registration",
+                "{{registrationToken}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Público: enviar cadastro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/team-registration/{{registrationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "team-registration",
+                "{{registrationToken}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aline Barros\",\n  \"phone\": \"11977770001\",\n  \"email\": \"aline@example.com\"\n}"
+            }
+          },
+          "response": []
         }
       ]
     }

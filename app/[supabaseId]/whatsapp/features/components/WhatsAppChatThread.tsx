@@ -38,10 +38,13 @@ import type { WhatsAppMessageActionHandlers } from "./WhatsAppMessageContextMenu
 import { DeleteMessageDialog, EditMessageDialog, MessageDetailsDialog } from "./WhatsAppMessageDialogs"
 import { WhatsAppReplyBar } from "./WhatsAppReplyBar"
 import { WhatsAppChatThreadHeader } from "./WhatsAppChatThreadHeader"
-import { canEditMessage } from "./whatsAppMessageRules"
+import {
+  canEditMessage,
+  formatMessageDayLabel,
+  getMessageDayKey,
+} from "./whatsAppMessageRules"
 
 interface WhatsAppChatThreadProps {
-  supabaseId: string
   conversation: WhatsAppConversation | null
   messages: WhatsAppMessage[]
   isLoadingMessages: boolean
@@ -49,6 +52,7 @@ interface WhatsAppChatThreadProps {
   isUploadingMedia: boolean
   isConnectedAndEnabled: boolean
   onBackMobile: () => void
+  onOpenLead: (leadId: string) => void
   onOpenLinkLead: () => void
   onUnlinkLead: (leadId: string) => Promise<void>
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
@@ -64,14 +68,13 @@ interface WhatsAppChatThreadProps {
   onConsumeInitialDraft?: () => void
   onEditMessage: (messageId: string, content: string) => Promise<boolean>
   onDeleteMessage: (messageId: string) => Promise<boolean>
-  onTranscribeMessage: (messageId: string) => Promise<boolean>
+  onTranscribeMessage: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>
   onRemoveLeadTag: (tagId: string) => Promise<boolean>
 }
 
 export function WhatsAppChatThread({
-  supabaseId,
   conversation,
   messages,
   isLoadingMessages,
@@ -84,6 +87,7 @@ export function WhatsAppChatThread({
   initialDraft,
   onConsumeInitialDraft,
   onBackMobile,
+  onOpenLead,
   onOpenLinkLead,
   onUnlinkLead,
   onAssignConversation,
@@ -201,6 +205,10 @@ export function WhatsAppChatThread({
       void navigator.clipboard.writeText(message.content)
       toast.success("Mensagem copiada")
     },
+    onTranscribe: () =>
+      void onTranscribeMessage(message.id, {
+        regenerate: message.transcriptionStatus === "completed",
+      }),
     onEdit: () => setEditingMessage(message),
     onDelete: () => setDeletingMessage(message),
   })
@@ -306,12 +314,12 @@ export function WhatsAppChatThread({
       ) : null}
 
       <WhatsAppChatThreadHeader
-        supabaseId={supabaseId}
         conversation={conversation}
         onLoadContactProfile={onLoadContactProfile}
         title={title}
         statusMeta={statusMeta}
         onBackMobile={onBackMobile}
+        onOpenLead={onOpenLead}
         onOpenLinkLead={onOpenLinkLead}
         onUnlinkLead={onUnlinkLead}
         onAssignConversation={onAssignConversation}
@@ -326,11 +334,20 @@ export function WhatsAppChatThread({
           contentKey={messages.length}
           className="relative flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-6"
         >
-          {isLoadingMessages && messages.length === 0 ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((item) => (
-                <ContentSkeleton key={item} loading className="h-14 w-2/3 rounded-xl" />
-              ))}
+          {isLoadingMessages ? (
+            <div role="status" aria-label="Carregando mensagens" className="space-y-3">
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-12 w-56 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-14 w-64 rounded-2xl" />
+              </div>
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-16 w-72 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-12 w-48 rounded-2xl" />
+              </div>
             </div>
           ) : messages.length === 0 ? (
             <Empty className="min-h-[220px]">
@@ -343,27 +360,44 @@ export function WhatsAppChatThread({
               </EmptyHeader>
             </Empty>
           ) : (
-            messages.map((message, index) => (
-              <WhatsAppMessageItem
-                key={message.id}
-                message={message}
-                contactName={title}
-                contactAvatarUrl={conversation.contactAvatarUrl}
-                contactPhone={conversation.contactPhone}
-                canEdit={canEditMessage(message, now)}
-                canTranscribeAudio={canTranscribeAudio}
-                canViewTranscription={canViewTranscription}
-                onTranscribeMessage={onTranscribeMessage}
-                showContactAvatar={
-                  message.direction === "outbound"
-                    ? index === 0 ||
-                      messages[index - 1]?.direction !== "outbound" ||
-                      messages[index - 1]?.sentByProfileId !== message.sentByProfileId
-                    : index === 0 || messages[index - 1]?.direction === "outbound"
-                }
-                handlers={handlersFor(message)}
-              />
-            ))
+            messages.map((message, index) => {
+              const currentDayKey = getMessageDayKey(message.timestamp)
+              const prevDayKey = index > 0 ? getMessageDayKey(messages[index - 1].timestamp) : ""
+              const showDateDivider = currentDayKey !== "" && (index === 0 || currentDayKey !== prevDayKey)
+
+              return (
+                <div key={message.id} className="space-y-3">
+                  {showDateDivider ? (
+                    <div className="my-2 flex justify-center">
+                      <span className="rounded-full border bg-card/95 px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-2xs">
+                        {formatMessageDayLabel(message.timestamp)}
+                      </span>
+                    </div>
+                  ) : null}
+                  <WhatsAppMessageItem
+                    message={message}
+                    contactName={title}
+                    contactAvatarUrl={conversation.contactAvatarUrl}
+                    contactPhone={conversation.contactPhone}
+                    canEdit={canEditMessage(message, now)}
+                    canTranscribeAudio={canTranscribeAudio}
+                    canViewTranscription={canViewTranscription}
+                    onTranscribeMessage={onTranscribeMessage}
+                    showContactAvatar={
+                      message.direction === "outbound"
+                        ? index === 0 ||
+                          showDateDivider ||
+                          messages[index - 1]?.direction !== "outbound" ||
+                          messages[index - 1]?.sentByProfileId !== message.sentByProfileId
+                        : index === 0 ||
+                          showDateDivider ||
+                          messages[index - 1]?.direction === "outbound"
+                    }
+                    handlers={handlersFor(message)}
+                  />
+                </div>
+              )
+            })
           )}
         </AIConversation>
       </div>

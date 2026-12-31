@@ -35,6 +35,7 @@ export const FEATURE_SLUGS = {
   STUDIO_BOT: "studio-bot",
   STUDIO_BOT_OPS: "studio-bot-ops",
   STUDIO_BOT_AI: "studio-bot-ai",
+  STUDIO_MEET: "studio-meet",
 } as const
 
 export type FeatureSlug = (typeof FEATURE_SLUGS)[keyof typeof FEATURE_SLUGS]

@@ -7,6 +7,7 @@ import {
   resolveCycleMonths,
   type AddonBillingCycle,
 } from "@/lib/whatsapp-studio/addon-cycles"
+import { addMonths } from "@/app/api/shared/billing/renewalQuote"
 import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
 import type { IPlatformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/IPlatformPurchaseRepository"
 import { teamFeatureAddonRepository } from "@/app/api/infra/data/repositories/teamFeatureAddon/TeamFeatureAddonRepository"
@@ -62,12 +63,6 @@ function readAddonMetadata(metadata: unknown): {
       ? raw.monthlyPrice
       : null
   return { teamId, featureSlug, billingCycle, monthlyPrice }
-}
-
-function addCalendarMonths(baseDate: Date, months: number): Date {
-  const next = new Date(baseDate)
-  next.setUTCMonth(next.getUTCMonth() + months)
-  return next
 }
 
 /**
@@ -161,7 +156,7 @@ export class ApplyFeatureAddonPaidPurchaseUseCase {
       existing && existing.status === "active" && existing.currentPeriodEnd > now
         ? existing.currentPeriodEnd
         : now
-    const periodEnd = addCalendarMonths(baseStart, resolveCycleMonths(billingCycle))
+    const periodEnd = addMonths(baseStart, resolveCycleMonths(billingCycle))
 
     const saved = await this.addonRepository.upsertActiveAddon({
       teamId,

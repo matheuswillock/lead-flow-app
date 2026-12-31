@@ -165,7 +165,7 @@ export function OperatorConfirmedContainer() {
           {step === "ready" && operatorData && (
             <div className="flex flex-col gap-3 pt-4 sm:flex-row">
               <Button onClick={goToDashboard} className="min-h-11 flex-1" size="lg">
-                {operatorData.operatorCreated ? "Ir para Gerenciar Usuários" : "Voltar ao Dashboard"}
+                {operatorData.operatorCreated ? "Ir para Usuários e times" : "Voltar ao Dashboard"}
               </Button>
 
               {outcome === "failed" && (

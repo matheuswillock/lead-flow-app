@@ -1,4 +1,10 @@
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
+import {
+  DEFAULT_WHISPER_EFFORT,
+  resolveWhisperEffortLevel,
+  resolveWhisperEffortParams,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 import type {
   AudioTranscriptionInput,
   AudioTranscriptionResult,
@@ -13,6 +19,7 @@ export interface WhisperServerConfig {
   baseUrl: string | null
   apiKey: string | null
   model: string
+  effort?: WhisperEffortLevel
   timeoutMs: number
 }
 
@@ -22,6 +29,7 @@ async function readWhisperConfigFromDatabase(): Promise<WhisperServerConfig> {
     baseUrl: record?.whisperBaseUrl?.trim().replace(/\/+$/, "") || null,
     apiKey: record?.whisperApiKey?.trim() || null,
     model: record?.whisperModel?.trim() || DEFAULT_MODEL,
+    effort: resolveWhisperEffortLevel(record?.whisperEffort),
     timeoutMs:
       record?.whisperTimeoutMs && record.whisperTimeoutMs > 0
         ? record.whisperTimeoutMs
@@ -73,12 +81,16 @@ export class WhisperAudioTranscriptionProvider implements IAudioTranscriptionPro
     const timer = setTimeout(() => controller.abort(), config.timeoutMs)
 
     try {
+      const effortParams = resolveWhisperEffortParams(config.effort ?? DEFAULT_WHISPER_EFFORT)
       const formData = new FormData()
       const arrayBuffer = new Uint8Array(input.audioBuffer).buffer
       const blob = new Blob([arrayBuffer], { type: input.mimeType || "audio/ogg" })
       formData.append("file", blob, input.fileName || "audio.ogg")
       formData.append("model", config.model)
       formData.append("language", input.language ?? DEFAULT_LANGUAGE)
+      formData.append("temperature", effortParams.temperature)
+      formData.append("vad_filter", effortParams.vadFilter)
+      formData.append("beam_size", String(effortParams.beamSize))
       formData.append("response_format", "json")
 
       const response = await this.fetchImpl(`${config.baseUrl}/v1/audio/transcriptions`, {
