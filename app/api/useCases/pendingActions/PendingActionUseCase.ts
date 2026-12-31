@@ -401,10 +401,33 @@ export class PendingActionUseCase {
 
       if (appliedResult.createdUser) {
         await this.sendInviteForCreatedUser(action, appliedResult.createdUser);
+        const { autoProvisionDialerSeatSafe } = await import(
+          "@/app/api/useCases/dialer/autoProvisionDialerSeatSafe"
+        );
+        await autoProvisionDialerSeatSafe({
+          teamId: appliedResult.teamId,
+          profileId: appliedResult.createdUser.profileId,
+          reason: action.actionType,
+          actorProfileId: action.masterId,
+        });
       }
 
       if (action.actionType === "add_member") {
         await this.sendAddedToTeamEmailForMember(action);
+        const memberProfileId = (action.payload as PendingActionPayload)?.profileId as
+          | string
+          | undefined;
+        if (memberProfileId) {
+          const { autoProvisionDialerSeatSafe } = await import(
+            "@/app/api/useCases/dialer/autoProvisionDialerSeatSafe"
+          );
+          await autoProvisionDialerSeatSafe({
+            teamId: appliedResult.teamId,
+            profileId: memberProfileId,
+            reason: action.actionType,
+            actorProfileId: action.masterId,
+          });
+        }
       }
 
       const targetRecurringTotal = Number((action.payload as PendingActionPayload)?.targetRecurringTotal ?? 0);

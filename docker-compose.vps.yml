@@ -73,6 +73,31 @@ services:
       timeout: 10s
       retries: 3
 
+  dialer-realtime-bridge:
+    profiles: ["dialer"]
+    container_name: dialer_realtime_bridge
+    build:
+      context: ./deploy/dialer-realtime-bridge
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3340:3340"
+    env_file:
+      - path: .env.dialer-bridge
+        required: false
+    networks:
+      - studio-bot-net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3340/healthz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+
 volumes:
   openwa_sessions_tmp:
 

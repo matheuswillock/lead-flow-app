@@ -259,6 +259,23 @@ export const envSchema = z.object({
     .string()
     .optional()
     .describe('Fallback do segredo HMAC anterior, aceito só durante a rotação; ignorado se houver segredo no Backoffice'),
+
+  // Dialer (discadora agnóstica)
+  DIALER_ENABLED: optionalWhenBlank(booleanStringSchema).describe(
+    'Kill switch global da discadora (true por padrão; false desativa rapidamente)'
+  ),
+  DIALER_PROVIDER_ENCRYPTION_KEY: optionalWhenBlank(hexKeySchema).describe(
+    'Chave hexadecimal de 64 caracteres (AES-256-GCM) para credenciais da discadora'
+  ),
+  DIALER_WEBHOOK_SECRET: optionalWhenBlank(nonEmptyString).describe(
+    'Fallback de segredo para validação do webhook da discadora na borda'
+  ),
+  DIALER_BRIDGE_API_TOKEN: optionalWhenBlank(nonEmptyString).describe(
+    'Token Bearer compartilhado com a ponte Socket.IO da discadora na VPS'
+  ),
+  DIALER_RATE_LIMIT_PER_MIN: optionalWhenBlank(
+    z.string().regex(/^\d+$/, { message: 'Must be a positive integer' })
+  ).describe('Orçamento máximo de requisições por minuto para a discadora (default: 8500)'),
 });
 
 // Infer the type from the schema

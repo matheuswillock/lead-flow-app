@@ -1,6 +1,9 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import { productHasFeatureSlug } from "@/lib/backoffice-products/product-feature-slugs"
 
+/** Features com custo unitário externo que exigem contratação/grant explícito mesmo em conta permanente. */
+const PERMANENT_SUBSCRIPTION_EXCLUDED_FEATURES = new Set<string>(["discador"])
+
 export async function teamHasProductFeature(
   teamId: string,
   productFeatureSlug: string,
@@ -44,9 +47,13 @@ export async function teamHasProductFeature(
 
   if (owner.backofficeFeatureGrants.length > 0) return true
 
+  const isExcludedFromPermanent =
+    PERMANENT_SUBSCRIPTION_EXCLUDED_FEATURES.has(productFeatureSlug) ||
+    PERMANENT_SUBSCRIPTION_EXCLUDED_FEATURES.has(betaFeatureSlug)
+
   if (
-    owner.hasPermanentSubscription ||
-    owner.subscription?.hasPermanentSubscription === true
+    !isExcludedFromPermanent &&
+    (owner.hasPermanentSubscription || owner.subscription?.hasPermanentSubscription === true)
   ) {
     return true
   }

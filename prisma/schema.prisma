@@ -1308,6 +1308,14 @@ model Profile {
   taskAssignments                          TaskAssignee[]                               @relation("TaskAssigneeProfile")
   backofficeEmailDispatches                BackofficeEmailDispatch[]                    @relation("ProfileBackofficeEmailDispatches")
   updatedPaymentProviderCredentials        PaymentProviderCredential[]                  @relation("PaymentProviderCredentialUpdater")
+  dialerAssignedSeats                      DialerLicenseSeat[]                          @relation("DialerSeatAssignee")
+  dialerUpdatedRadarRuleSets               DialerRadarRuleSet[]                         @relation("DialerRadarRuleUpdater")
+  dialerEvaluatedCallMonitorings           DialerCallMonitoring[]                       @relation("DialerMonitoringEvaluated")
+  dialerCreatedCallMonitorings             DialerCallMonitoring[]                       @relation("DialerMonitoringEvaluator")
+  dialerActorAuditLogs                     DialerAuditLog[]                             @relation("DialerAuditActor")
+  dialerTargetAuditLogs                    DialerAuditLog[]                             @relation("DialerAuditTarget")
+  dialerCallLogs                           DialerCallLog[]                              @relation("DialerCallLogProfile")
+  dialerDailyAgentSnapshots                DialerDailyAgentSnapshot[]                   @relation("DialerSnapshotProfile")
 
   // Email campaigns relations
   emailTemplatesCreated            EmailTemplate[]         @relation("EmailTemplateCreator")
@@ -2872,6 +2880,7 @@ model Lead {
   tagAssignments   LeadTagAssignment[]
   documentRequests LeadDocumentRequest[]
   planQuotes       PlanQuote[]
+  dialerCallLogs   DialerCallLog[]
 
   // Unicidade por tenant (e-mail e CNPJ) NÃO é modelada aqui: vive em índices únicos
   // PARCIAIS escritos à mão (supabase/migrations/*_lead-partial-unique-email-cnpj.sql),
@@ -3488,6 +3497,13 @@ model Team {
   billingAccessGraces         BillingAccessGrace[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
   emailCampaignLimitGrant     TeamEmailCampaignLimitGrant?
+  dialerConfig                DialerTeamConfig?
+  dialerAssignedSeats         DialerLicenseSeat[]
+  dialerRadarRuleSet          DialerRadarRuleSet?
+  dialerCallMonitorings       DialerCallMonitoring[]
+  dialerAuditLogs             DialerAuditLog[]
+  dialerCallLogs              DialerCallLog[]
+  dialerDailyAgentSnapshots   DialerDailyAgentSnapshot[]
   meetingFollowUpDigestLogs   MeetingFollowUpDigestLog[]
 
   // Lead Tags
@@ -8000,4 +8016,233 @@ model BackofficeWhatsAppStudioConfig {
   updatedAt             DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("backoffice_whatsapp_studio_configs")
+}
+
+// ==============================
+// DISCADORA (AGNÓSTICA)
+// ==============================
+
+enum DialerLicenseSeatStatus {
+  AVAILABLE
+  ASSIGNED
+  SUSPENDED
+  REVOKED
+
+  @@map("dialer_license_seat_status")
+}
+
+enum DialerCallDirection {
+  OUTBOUND
+  INBOUND
+  MANUAL
+
+  @@map("dialer_call_direction")
+}
+
+model DialerProviderAccount {
+  id                   String   @id @default(uuid()) @db.Uuid
+  providerKey          String   @db.Text
+  accountLabel         String   @db.Text
+  subdomain            String   @db.Text
+  sipDomain            String   @db.Text
+  sipWssUrl            String?  @db.Text
+  encryptedMasterToken String   @db.Text
+  encryptionKeyId      String   @default("primary") @db.Text
+  webhookSecretHash    String?  @db.Text
+  isActive             Boolean  @default(true)
+  maxSeats             Int      @default(0)
+  maxCampaigns         Int      @default(0)
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  seats       DialerLicenseSeat[]
+  teamConfigs DialerTeamConfig[]
+  auditLogs   DialerAuditLog[]
+
+  @@unique([providerKey, subdomain])
+  @@index([isActive])
+  @@map("dialer_provider_accounts")
+}
+
+model DialerLicenseSeat {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  providerAccountId          String                  @db.Uuid
+  externalAgentId            Int
+  telephonyId                String?                 @db.Text
+  extensionNumber            String?                 @db.Text
+  encryptedExtensionPassword String?                 @db.Text
+  encryptionKeyId            String                  @default("primary") @db.Text
+  status                     DialerLicenseSeatStatus @default(AVAILABLE)
+  assignedTeamId             String?                 @db.Uuid
+  assignedProfileId          String?                 @db.Uuid
+  assignedAt                 DateTime?               @db.Timestamptz(6)
+  revokedAt                  DateTime?               @db.Timestamptz(6)
+  createdAt                  DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime                @updatedAt @db.Timestamptz(6)
+
+  providerAccount DialerProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Cascade)
+  assignedTeam    Team?                 @relation(fields: [assignedTeamId], references: [id], onDelete: SetNull)
+  assignedProfile Profile?              @relation("DialerSeatAssignee", fields: [assignedProfileId], references: [id], onDelete: SetNull)
+  auditLogs       DialerAuditLog[]
+
+  @@unique([providerAccountId, externalAgentId])
+  @@index([assignedTeamId, status])
+  @@index([assignedProfileId, status])
+  @@map("dialer_license_seats")
+}
+
+model DialerTeamConfig {
+  id                         String   @id @default(uuid()) @db.Uuid
+  teamId                     String   @unique @db.Uuid
+  providerAccountId          String   @db.Uuid
+  externalTeamId             Int
+  encryptedSupervisorToken   String   @db.Text
+  encryptedAgentServiceToken String   @db.Text
+  encryptionKeyId            String   @default("primary") @db.Text
+  externalCampaignIds        Int[]    @default([])
+  displayName                String?  @db.Text
+  isEnabled                  Boolean  @default(true)
+  createdAt                  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @db.Timestamptz(6)
+
+  team            Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  providerAccount DialerProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
+
+  @@index([providerAccountId, isEnabled])
+  @@map("dialer_team_configs")
+}
+
+model DialerRadarRuleSet {
+  id                 String   @id @default(uuid()) @db.Uuid
+  teamId             String   @unique @db.Uuid
+  rulesJson          Json
+  updatedByProfileId String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  updatedBy Profile? @relation("DialerRadarRuleUpdater", fields: [updatedByProfileId], references: [id], onDelete: SetNull)
+
+  @@map("dialer_radar_rule_sets")
+}
+
+model DialerCallMonitoring {
+  id                 String   @id @default(uuid()) @db.Uuid
+  teamId             String   @db.Uuid
+  callLogId          String?  @db.Uuid
+  externalCallSid    String   @db.Text
+  evaluatedProfileId String?  @db.Uuid
+  evaluatorProfileId String   @db.Uuid
+  criteriaScoresJson Json
+  overallScore       Decimal  @db.Decimal(5, 2)
+  strengthNote       String?  @db.Text
+  improvementNote    String?  @db.Text
+  agreedAction       String?  @db.Text
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  team             Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  callLog          DialerCallLog? @relation(fields: [callLogId], references: [id], onDelete: SetNull)
+  evaluatedProfile Profile?       @relation("DialerMonitoringEvaluated", fields: [evaluatedProfileId], references: [id], onDelete: SetNull)
+  evaluatorProfile Profile        @relation("DialerMonitoringEvaluator", fields: [evaluatorProfileId], references: [id], onDelete: Restrict)
+
+  @@index([teamId, createdAt])
+  @@index([externalCallSid])
+  @@map("dialer_call_monitorings")
+}
+
+model DialerAuditLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  providerAccountId String?  @db.Uuid
+  teamId            String?  @db.Uuid
+  actorProfileId    String?  @db.Uuid
+  targetProfileId   String?  @db.Uuid
+  seatId            String?  @db.Uuid
+  action            String   @db.Text
+  metadata          Json?
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  providerAccount DialerProviderAccount? @relation(fields: [providerAccountId], references: [id], onDelete: SetNull)
+  team            Team?                  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  actorProfile    Profile?               @relation("DialerAuditActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
+  targetProfile   Profile?               @relation("DialerAuditTarget", fields: [targetProfileId], references: [id], onDelete: SetNull)
+  seat            DialerLicenseSeat?     @relation(fields: [seatId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, createdAt])
+  @@index([providerAccountId, createdAt])
+  @@index([action, createdAt])
+  @@map("dialer_audit_logs")
+}
+
+model DialerCallLog {
+  id                 String              @id @default(uuid()) @db.Uuid
+  teamId             String              @db.Uuid
+  leadId             String?             @db.Uuid
+  profileId          String?             @db.Uuid
+  externalCallId     String?             @db.Text
+  externalCallSid    String              @db.Text
+  externalCampaignId Int?
+  externalAgentId    Int?
+  phone              String              @db.Text
+  direction          DialerCallDirection @default(OUTBOUND)
+  status             String              @db.Text
+  qualificationId    Int?
+  qualificationName  String?             @db.Text
+  isDmc              Boolean             @default(false)
+  isConversion       Boolean             @default(false)
+  speakingSeconds    Int                 @default(0)
+  startedAt          DateTime            @db.Timestamptz(6)
+  endedAt            DateTime?           @db.Timestamptz(6)
+  leadActivityId     String?             @db.Uuid
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
+
+  team        Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lead        Lead?                  @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  profile     Profile?               @relation("DialerCallLogProfile", fields: [profileId], references: [id], onDelete: SetNull)
+  monitorings DialerCallMonitoring[]
+
+  @@unique([teamId, externalCallSid])
+  @@index([teamId, startedAt])
+  @@index([teamId, profileId, startedAt])
+  @@index([leadId])
+  @@map("dialer_call_logs")
+}
+
+model DialerDailyAgentSnapshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  teamId          String   @db.Uuid
+  profileId       String?  @db.Uuid
+  externalAgentId Int
+  snapshotDate    DateTime @db.Date
+  loggedSeconds   Int      @default(0)
+  speakingSeconds Int      @default(0)
+  idleSeconds     Int      @default(0)
+  acwSeconds      Int      @default(0)
+  breakSeconds    Int      @default(0)
+  totalCalls      Int      @default(0)
+  connectedCalls  Int      @default(0)
+  dmcCount        Int      @default(0)
+  conversionCount Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  team    Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  profile Profile? @relation("DialerSnapshotProfile", fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, externalAgentId, snapshotDate])
+  @@index([teamId, snapshotDate])
+  @@map("dialer_daily_agent_snapshots")
+}
+
+model DialerRateLimitWindow {
+  key         String   @db.Text
+  windowStart DateTime @db.Timestamptz(6)
+  count       Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("dialer_rate_limit_windows")
 }

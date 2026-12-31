@@ -206,6 +206,7 @@
     "framer-motion": "^12.38.0",
     "googleapis": "^173.0.0",
     "jose": "^6.2.19",
+    "jssip": "^3.15.1",
     "jszip": "^3.10.1",
     "juice": "^12.1.1",
     "libphonenumber-js": "1.13.18",

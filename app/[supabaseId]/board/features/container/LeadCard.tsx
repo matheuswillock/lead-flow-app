@@ -1,13 +1,13 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/reui/card";
 import { Button } from "@/components/reui/button";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
-import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2 } from "lucide-react";
+import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2, PhoneCall } from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/reui/badge";
 import ButtonCopy from "@/components/smoothui/button-copy";
@@ -27,12 +27,13 @@ import {
 import { useTimezone } from "@/app/context/TimezoneContext";
 import { formatIntimezone } from "@/lib/dates"
 import { getInitials } from "@/lib/initials"
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
 import { toastUserError } from "@/lib/ui/to-user-toast-message";
 import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { startDialerLeadCall } from "@/app/[supabaseId]/discador/operador/features/services/dialerClickToCallClient";
 
 interface LeadCardProps {
     lead: LeadResponseDTO;
@@ -67,9 +68,11 @@ function LeadCardComponent({
     const isReadOnlyAccess = useIsReadOnlyAccess();
     const { tz } = useTimezone();
     const params = useParams();
+    const router = useRouter();
     const supabaseId = params.supabaseId as string;
     const { activeTeamId } = useTeamContext();
     const { hasAccess } = useFeatureAccess();
+    const [isDialingLead, setIsDialingLead] = useState(false);
     const showName = leadCardDisplay.name;
     const showId = leadCardDisplay.id;
     const showEntryDate = leadCardDisplay.entryDate;
@@ -168,6 +171,28 @@ function LeadCardComponent({
             meetingWindow.close();
             toastUserError(error);
         });
+    };
+
+    const canDialLead =
+        canWrite &&
+        hasAccess(FEATURE_SLUGS.DIALER) &&
+        Boolean((lead.phoneE164 ?? lead.phone)?.trim());
+
+    const handleDialLeadClick = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!activeTeamId || isDialingLead) return;
+        setIsDialingLead(true);
+        try {
+            await startDialerLeadCall({ leadId: lead.id, teamId: activeTeamId });
+            toast.success("Ligação iniciada pela discadora.");
+            if (supabaseId) {
+                router.push(`/${supabaseId}/discador/operador?origem=lead-card`);
+            }
+        } catch (error) {
+            toastUserError(error);
+        } finally {
+            setIsDialingLead(false);
+        }
     };
 
     const handleAttachmentClick = (e: React.MouseEvent) => {
@@ -359,6 +384,28 @@ function LeadCardComponent({
                             </Button>
                         )}
                     </div>
+                )}
+                {canDialLead && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full max-lg:h-11 cursor-pointer"
+                        disabled={isDialingLead}
+                        onClick={handleDialLeadClick}
+                        aria-label={`Ligar para ${lead.name}`}
+                    >
+                        {isDialingLead ? (
+                            <>
+                                <Loader2 data-icon="inline-start" className="animate-spin" />
+                                Ligando...
+                            </>
+                        ) : (
+                            <>
+                                <PhoneCall data-icon="inline-start" />
+                                Ligar
+                            </>
+                        )}
+                    </Button>
                 )}
                 {canFinalizeContract && (
                     <Button

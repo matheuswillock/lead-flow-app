@@ -114,6 +114,20 @@ const PRODUCTS = [
     isActive: true,
     isDefault: true,
   },
+  {
+    featureSlugs: ["discador"],
+    name: "Discador",
+    description: "Discador nativo integrado ao CRM com gestão de ramais, monitoria e painel em tempo real.",
+    type: BackofficeProductType.ADDON,
+    billingMode: BackofficeProductBillingMode.RECURRING,
+    priceMonthly: 99.9,
+    priceQuarterly: 89.9,
+    priceSemiannual: 79.9,
+    priceAnnual: 79.9,
+    priceLifetime: null,
+    isActive: true,
+    isDefault: true,
+  },
 ]
 
 // Features sem parentSlug são guarda-chuvas. Features com parentSlug herdam acesso do pai por padrão.
@@ -150,7 +164,7 @@ const FEATURES: Array<{
 }> = [
   // ── CRM guarda-chuva ──────────────────────────────────────────────────────
   { slug: "crm", name: "CRM", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 10, productSlug: "crm" },
-  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, waitlistEnabled: true, comingSoonEnabled: true, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "crm" },
+  { slug: "discador",             name: "Discador",           description: "Discador nativo integrado ao CRM para acelerar ligações, registrar histórico automático e priorizar atendimentos.", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true, waitlistEnabled: false, comingSoonEnabled: false, inheritParentSettings: false, sortOrder: 15, parentSlug: "crm", productSlug: "discador" },
   { slug: "crm-dashboard",        name: "Dashboard",          accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 20, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-lead-transfers",   name: "Transferências",     accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 35, parentSlug: "crm", productSlug: "crm" },
   { slug: "crm-calendar",         name: "Calendário",         accessMode: BackofficeFeatureAccessMode.PAID, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 40, parentSlug: "crm", productSlug: "crm" },
@@ -313,6 +327,10 @@ const ACCESS_RULES_BY_SLUG: Record<string, AccessRuleSeed[]> = {
   discador: completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },
     { principal: "MANAGER", accessLevel: "FULL" },
+    { principal: "BACKOFFICE", accessLevel: "FULL" },
+    { principal: "OPERATOR", accessLevel: "FULL" },
+    { principal: "SDR", accessLevel: "FULL" },
+    { principal: "CLOSER", accessLevel: "FULL" },
   ]),
   "crm-dashboard": completeRuleSet([
     { principal: "MASTER", accessLevel: "FULL" },

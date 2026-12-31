@@ -63,4 +63,8 @@ export const cacheTags = {
   operationalAccess: (profileId: string, teamId?: string | null) =>
     `operational-access:${profileId}:${teamId ?? "none"}`,
   subscriptionCheck: (identifier: string) => `subscription-check:${identifier}`,
+  dialerTeamConfig: (teamId: string) => `dialer-team-config:${teamId}`,
+  dialerCampaigns: (teamId: string) => `dialer-campaigns:${teamId}`,
+  dialerLists: (teamId: string) => `dialer-lists:${teamId}`,
+  dialerQualifications: (teamId: string) => `dialer-qualifications:${teamId}`,
 } as const;

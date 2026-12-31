@@ -24066,6 +24066,402 @@
           }
         }
       ]
+    },
+    {
+      "name": "Dialer (Backoffice & Webhooks)",
+      "item": [
+        {
+          "name": "Overview (Backoffice)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-supabase-user-id", "value": "{{supabaseId}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "overview"]
+            },
+            "description": "Retorna contas configuradas, contagem do pool de licenças, times vinculados e status dos webhooks (alerta de inativos)."
+          }
+        },
+        {
+          "name": "Upsert Provider Account (Backoffice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "accounts"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"providerKey\": \"threecplus\",\n  \"accountLabel\": \"Conta Master Studio\",\n  \"subdomain\": \"minhaempresa\",\n  \"sipDomain\": \"minhaempresa.3c.plus\",\n  \"masterToken\": \"3cs_SEU_TOKEN_GESTOR\",\n  \"webhookSecret\": \"segredo-longo-do-webhook\"\n}"
+            },
+            "description": "Valida a conta no provedor, cifra credenciais e salva o hash do segredo de webhook."
+          }
+        },
+        {
+          "name": "Sync Seat Pool (Backoffice)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-supabase-user-id", "value": "{{supabaseId}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/accounts/:id/sync-pool",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "accounts", ":id", "sync-pool"]
+            },
+            "description": "Sincroniza usuários com ramal/telephonyId e senha cifrada para o pool local."
+          }
+        },
+        {
+          "name": "Upsert Team Config (Backoffice)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/teams",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "teams"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"providerAccountId\": \"{{dialerAccountId}}\",\n  \"externalTeamId\": 100,\n  \"supervisorToken\": \"3cs_SEU_TOKEN_SUPERVISOR\",\n  \"agentServiceToken\": \"3cs_SEU_TOKEN_AGENTE\",\n  \"externalCampaignIds\": [501],\n  \"displayName\": \"Time Comercial\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Toggle Team Dialer Kill Switch (Backoffice)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/teams/:teamId/toggle",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "teams", ":teamId", "toggle"]
+            },
+            "body": { "mode": "raw", "raw": "{\n  \"isEnabled\": false\n}" }
+          }
+        },
+        {
+          "name": "Assign Seat (Backoffice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/seats/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "seats", "assign"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": \"{{seatId}}\",\n  \"teamId\": \"{{teamId}}\",\n  \"profileId\": \"{{profileId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Revoke Seat (Backoffice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backoffice/dialer/seats/:seatId/revoke",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "backoffice", "dialer", "seats", ":seatId", "revoke"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnToPool\": true,\n  \"reason\": \"Troca de operador\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Dialer Webhook Ingress",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/webhooks/dialer/{{dialerWebhookSecret}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "webhooks", "dialer", "{{dialerWebhookSecret}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"call-history-was-created\": {\n    \"callHistory\": {\n      \"sid\": \"call-sid-123\",\n      \"campaign_id\": 501,\n      \"agent_id\": 77,\n      \"phone\": \"5511999998888\",\n      \"speaking_time\": 90\n    }\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Bridge Active Targets (Internal)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dialerBridgeToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/internal/dialer-bridge/targets",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "internal", "dialer-bridge", "targets"]
+            }
+          }
+        },
+        {
+          "name": "Operator Session (Produto)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/operator/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "operator", "session"]
+            }
+          }
+        },
+        {
+          "name": "Operator Status (Produto)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/operator/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "operator", "status"]
+            }
+          }
+        },
+        {
+          "name": "Operator Proxy Action (Produto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/operator/proxy",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "operator", "proxy"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"POST\",\n  \"path\": \"agent/manual_call/dial\",\n  \"body\": { \"phone\": \"5511999998888\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Operator Click-to-Call Lead (Produto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/operator/calls",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "operator", "calls"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leadId\": \"{{leadId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Operator Lead Match / Upsert (Produto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/operator/lead",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "operator", "lead"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Lead Exemplo\",\n  \"phone\": \"5511999998888\",\n  \"notes\": \"Contato inicial realizado pela discadora.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "SGS - Visão Geral (GET /api/v1/discador/sgs/overview)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "overview"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Ao Vivo (GET /api/v1/discador/sgs/live)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/live",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "live"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Radar Operacional (GET /api/v1/discador/sgs/radar)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/radar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "radar"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Atualizar Regras do Radar (PUT /api/v1/discador/sgs/radar/rules)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/radar/rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "radar", "rules"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rules\": {\n    \"minDailyHours\": 4,\n    \"dailyConversionTarget\": 2,\n    \"minDailyCalls\": 20\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "SGS - Ligações (GET /api/v1/discador/sgs/calls)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/calls?page=1&pageSize=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "calls"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "25" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SGS - Campanhas (GET /api/v1/discador/sgs/campaigns)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "campaigns"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Criar Campanha (POST /api/v1/discador/sgs/campaigns)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Plano Saúde PME\",\n  \"callMode\": \"manual\",\n  \"allowsManual\": true,\n  \"acwTimeout\": 30\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "campaigns"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Atualizar Campanha (PATCH /api/v1/discador/sgs/campaigns/:campaignId)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Plano Saúde PME Atualizada\",\n  \"paused\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "campaigns", "{{campaignId}}"]
+            }
+          }
+        },
+        {
+          "name": "SGS - Gravação da Ligação (GET /api/v1/discador/sgs/recordings/:callId)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-supabase-user-id", "value": "{{supabaseId}}" },
+              { "key": "x-team-id", "value": "{{teamId}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discador/sgs/recordings/{{callLogId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "discador", "sgs", "recordings", "{{callLogId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -1756,6 +1756,23 @@ read read
 failed failed
         }
     
+
+
+        dialer_license_seat_status {
+            AVAILABLE AVAILABLE
+ASSIGNED ASSIGNED
+SUSPENDED SUSPENDED
+REVOKED REVOKED
+        }
+    
+
+
+        dialer_call_direction {
+            OUTBOUND OUTBOUND
+INBOUND INBOUND
+MANUAL MANUAL
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -5380,6 +5397,131 @@ failed failed
     DateTime updatedAt 
     }
   
+
+  "dialer_provider_accounts" {
+    String id "🗝️"
+    String providerKey 
+    String accountLabel 
+    String subdomain 
+    String sipDomain 
+    String sipWssUrl "❓"
+    String encryptedMasterToken 
+    String encryptionKeyId 
+    String webhookSecretHash "❓"
+    Boolean isActive 
+    Int maxSeats 
+    Int maxCampaigns 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_license_seats" {
+    String id "🗝️"
+    Int externalAgentId 
+    String telephonyId "❓"
+    String extensionNumber "❓"
+    String encryptedExtensionPassword "❓"
+    String encryptionKeyId 
+    DialerLicenseSeatStatus status 
+    DateTime assignedAt "❓"
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_team_configs" {
+    String id "🗝️"
+    Int externalTeamId 
+    String encryptedSupervisorToken 
+    String encryptedAgentServiceToken 
+    String encryptionKeyId 
+    Int externalCampaignIds 
+    String displayName "❓"
+    Boolean isEnabled 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_radar_rule_sets" {
+    String id "🗝️"
+    Json rulesJson 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_call_monitorings" {
+    String id "🗝️"
+    String externalCallSid 
+    Json criteriaScoresJson 
+    Decimal overallScore 
+    String strengthNote "❓"
+    String improvementNote "❓"
+    String agreedAction "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_audit_logs" {
+    String id "🗝️"
+    String action 
+    Json metadata "❓"
+    DateTime createdAt 
+    }
+  
+
+  "dialer_call_logs" {
+    String id "🗝️"
+    String externalCallId "❓"
+    String externalCallSid 
+    Int externalCampaignId "❓"
+    Int externalAgentId "❓"
+    String phone 
+    DialerCallDirection direction 
+    String status 
+    Int qualificationId "❓"
+    String qualificationName "❓"
+    Boolean isDmc 
+    Boolean isConversion 
+    Int speakingSeconds 
+    DateTime startedAt 
+    DateTime endedAt "❓"
+    String leadActivityId "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_daily_agent_snapshots" {
+    String id "🗝️"
+    Int externalAgentId 
+    DateTime snapshotDate 
+    Int loggedSeconds 
+    Int speakingSeconds 
+    Int idleSeconds 
+    Int acwSeconds 
+    Int breakSeconds 
+    Int totalCalls 
+    Int connectedCalls 
+    Int dmcCount 
+    Int conversionCount 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_rate_limit_windows" {
+    String key "🗝️"
+    DateTime windowStart "🗝️"
+    Int count 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
     "corretor_studio_profiles" |o--}o "UserFunction" : "enum:functions"
     "corretor_studio_profiles" |o--|| "AsaasAccount" : "enum:asaasCustomerAccount"
@@ -6003,4 +6145,27 @@ failed failed
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
     "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
+    "dialer_license_seats" |o--|| "DialerLicenseSeatStatus" : "enum:status"
+    "dialer_license_seats" }o--|| dialer_provider_accounts : "providerAccount"
+    "dialer_license_seats" }o--|o corretor_studio_teams : "assignedTeam"
+    "dialer_license_seats" }o--|o corretor_studio_profiles : "assignedProfile"
+    "dialer_team_configs" |o--|| corretor_studio_teams : "team"
+    "dialer_team_configs" }o--|| dialer_provider_accounts : "providerAccount"
+    "dialer_radar_rule_sets" |o--|| corretor_studio_teams : "team"
+    "dialer_radar_rule_sets" }o--|o corretor_studio_profiles : "updatedBy"
+    "dialer_call_monitorings" }o--|| corretor_studio_teams : "team"
+    "dialer_call_monitorings" }o--|o dialer_call_logs : "callLog"
+    "dialer_call_monitorings" }o--|o corretor_studio_profiles : "evaluatedProfile"
+    "dialer_call_monitorings" }o--|| corretor_studio_profiles : "evaluatorProfile"
+    "dialer_audit_logs" }o--|o dialer_provider_accounts : "providerAccount"
+    "dialer_audit_logs" }o--|o corretor_studio_teams : "team"
+    "dialer_audit_logs" }o--|o corretor_studio_profiles : "actorProfile"
+    "dialer_audit_logs" }o--|o corretor_studio_profiles : "targetProfile"
+    "dialer_audit_logs" }o--|o dialer_license_seats : "seat"
+    "dialer_call_logs" |o--|| "DialerCallDirection" : "enum:direction"
+    "dialer_call_logs" }o--|| corretor_studio_teams : "team"
+    "dialer_call_logs" }o--|o corretor_studio_leads : "lead"
+    "dialer_call_logs" }o--|o corretor_studio_profiles : "profile"
+    "dialer_daily_agent_snapshots" }o--|| corretor_studio_teams : "team"
+    "dialer_daily_agent_snapshots" }o--|o corretor_studio_profiles : "profile"
 ```

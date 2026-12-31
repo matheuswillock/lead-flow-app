@@ -4,6 +4,7 @@ export const MCP_SCOPES = [
   "meetings:read",
   "meetings:write",
   "simulator:read",
+  "dialer:read",
 ] as const
 
 export type McpScope = (typeof MCP_SCOPES)[number]
@@ -30,6 +31,10 @@ export const MCP_SCOPE_DESCRIPTIONS: Record<McpScope, { title: string; descripti
   "simulator:read": {
     title: "Simular planos de saúde",
     description: "Consultar operadoras, tabelas e simular cotações de planos.",
+  },
+  "dialer:read": {
+    title: "Consultar indicadores da discadora",
+    description: "Consultar visão geral, operadores ao vivo, radar, ranking e ligações da discadora do time.",
   },
 }
 

@@ -154,4 +154,24 @@ describe("app-sidebar-items", () => {
     expect(dialer).toBeDefined()
     expect(resolveSidebarItemState(dialer!, snapshot).badge).toBeNull()
   })
+
+  it("exibe submenu de 4 rotas e badge Beta no Discador quando liberado", () => {
+    const snapshot = makeSnapshot({
+      hasAccess: () => true,
+      isWaitlist: () => false,
+      showsBetaLabel: (slug) => slug === FEATURE_SLUGS.DIALER,
+    })
+    const dialer = buildAppSidebarGroups(snapshot)[0]?.items.find(
+      (item) => item.featureSlug === FEATURE_SLUGS.DIALER
+    )
+
+    expect(dialer).toBeDefined()
+    expect(dialer?.children?.map((c) => c.title)).toEqual([
+      "Operador",
+      "Painel ao vivo",
+      "Desempenho",
+      "Operação e Base",
+    ])
+    expect(resolveSidebarItemState(dialer!, snapshot).badge?.label).toBe("Beta")
+  })
 })

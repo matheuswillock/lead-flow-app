@@ -206,7 +206,18 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
 
   const comercialCandidates: SidebarItem[] = [
     { title: "CRM", url: `${basePath}/crm`, icon: Users, featureSlug: FEATURE_SLUGS.CRM },
-    { title: "Discador", url: `${basePath}/discador`, icon: PhoneCall, featureSlug: FEATURE_SLUGS.DIALER },
+    {
+      title: "Discador",
+      url: `${basePath}/discador`,
+      icon: PhoneCall,
+      featureSlug: FEATURE_SLUGS.DIALER,
+      children: [
+        { title: "Operador", url: `${basePath}/discador/operador`, icon: PhoneCall },
+        { title: "Painel ao vivo", url: `${basePath}/discador/ao-vivo`, icon: Radio, managerOnly: true },
+        { title: "Desempenho", url: `${basePath}/discador/desempenho`, icon: BarChart3, managerOnly: true },
+        { title: "Operação e Base", url: `${basePath}/discador/operacao`, icon: Database, managerOnly: true },
+      ],
+    },
     {
       title: "WhatsApp",
       url: `${basePath}/whatsapp`,

@@ -171,6 +171,7 @@ const navigationItems: NavItem[] = [
     ],
   },
   { title: "Integrações", url: "/backoffice/integracoes", icon: Plug },
+  { title: "Discadora", url: "/backoffice/discador", icon: BarChart3 },
   { title: "Central de notificações", url: "/backoffice/notificacoes-vendas", icon: BellRing },
   { title: "WhatsApp Studio", url: "/backoffice/whatsapp", icon: MessageCircle },
   { title: "Bethânia", url: "/backoffice/studio-bot", icon: Bot },
