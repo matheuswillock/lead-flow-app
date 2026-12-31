@@ -105,6 +105,13 @@ describe("ActivityCard: a mesma estrutura para qualquer atividade", () => {
     expect(part(card, "content")!.textContent).toBe("Duração: 4 min")
   })
 
+  it("a etiqueta Urgente usa texto legível, e não o branco do Badge, sobre o fundo claro", () => {
+    renderCard({ type: "task", payload: { title: "Cobrar documentos", isUrgent: true } })
+    const classes = screen.getByText("Urgente").className.split(" ")
+    expect(classes).toContain("text-foreground")
+    expect(classes).not.toContain("text-destructive-foreground")
+  })
+
   it("sem conta aberta não oferece o link da conversa", () => {
     renderCard({ type: "whatsapp", payload: { conversationId: "c-1" } }, "")
     expect(screen.queryByRole("link")).toBeNull()

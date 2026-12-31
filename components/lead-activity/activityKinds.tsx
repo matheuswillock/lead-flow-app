@@ -60,6 +60,9 @@ function present<T>(items: Array<T | null | undefined | false>): T[] {
   return items.filter((item): item is T => Boolean(item))
 }
 
+// As variantes claras do Badge não chegam a 4,5:1 sobre o próprio fundo (a "destructive-light" usa texto branco).
+const READABLE_ON_TINT = "text-foreground dark:text-foreground"
+
 function describeText({ body }: LeadActivityResponseDTO): ActivityParts {
   return { description: body }
 }
@@ -105,7 +108,7 @@ function describeStatusChange(activity: LeadActivityResponseDTO): ActivityParts 
         <span className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{from ?? "—"}</Badge>
           <ArrowRight className="size-3.5" aria-label="para" />
-          <Badge variant="primary-light">{to ?? "—"}</Badge>
+          <Badge variant="primary-light" className={READABLE_ON_TINT}>{to ?? "—"}</Badge>
         </span>
       ),
     ]),
@@ -128,7 +131,7 @@ function describeTask(activity: LeadActivityResponseDTO): ActivityParts {
     description: activity.body,
     content: present([
       payload.kind === "task_status_update" ? statusText : assignedText,
-      payload.isUrgent === true && <Badge variant="destructive-light">Urgente</Badge>,
+      payload.isUrgent === true && <Badge variant="destructive-light" className={READABLE_ON_TINT}>Urgente</Badge>,
     ]),
   }
 }

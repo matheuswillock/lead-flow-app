@@ -62,7 +62,7 @@ export function LeadActivityTimeline({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
-            className="shrink-0 whitespace-nowrap text-xs data-[state=on]:border-primary/40 data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
+            className="shrink-0 whitespace-nowrap text-xs data-[state=on]:border-primary/40 data-[state=on]:bg-primary/15 data-[state=on]:text-foreground"
           >
             {option.label}
           </ToggleGroupItem>
