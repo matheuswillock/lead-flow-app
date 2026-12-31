@@ -36,7 +36,6 @@ function makeUnitOfWork(rows: RadarIdentityRow[]) {
   const del = mock(async () => ({}) as RadarIdentityRow)
   const transaction = {
     $executeRaw: mock(async () => 1),
-    $queryRaw: mock(async () => []),
     radarIdentity: { findFirst, create, delete: del },
   }
   const database = {

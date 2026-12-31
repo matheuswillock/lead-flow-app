@@ -1,8 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
 import type { BillingGracePayment, Prisma } from "@prisma/client"
-import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
-import { markAccountOnRouter } from "@/app/api/infra/data/repositories/providerRenewal/markAccountOnRouter"
-import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import {
   isAnnualRenewalCycle,
   resolveActiveTeamAfterRevoke,
@@ -200,17 +197,6 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     })
   }
 
-  async recordExternalPayment(
-    id: string,
-    externalPayment: ExternalPaymentRecord
-  ): Promise<BillingGracePayment | null> {
-    const recorded = await prisma.billingGracePayment.updateMany({
-      where: { id, status: { in: ["pending", "failed", "confirmed"] } },
-      data: { status: "pending", externalPayment },
-    })
-    return recorded.count === 0 ? null : prisma.billingGracePayment.findUnique({ where: { id } })
-  }
-
   markFailed(id: string, reason: string): Promise<BillingGracePayment | null> {
     return prisma.billingGracePayment.updateMany({
       where: { id, status: { in: ["pending", "confirmed"] } },
@@ -221,14 +207,8 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     })
   }
 
-  async completeAndRestoreAccess(
-    id: string,
-    audit: LeadAuditContext,
-    now = new Date(),
-  ): Promise<CompletedBillingGracePayment | null> {
+  async completeAndRestoreAccess(id: string, now = new Date()): Promise<CompletedBillingGracePayment | null> {
     return prisma.$transaction(async (transaction) => {
-      // Primeira instrução: a liberação em massa de leads abaixo grava a auditoria com este autor.
-      await setLeadAuditContext(transaction, audit)
       const payment = await transaction.billingGracePayment.findFirst({
         where: { id, status: "confirmed" },
       })
@@ -237,22 +217,18 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       const account = await transaction.profile.findUnique({
         where: { id: payment.accountId },
         select: {
-          subscriptionStatus: true,
           subscriptionNextDueDate: true,
           subscriptionCycle: true,
           hasUnlimitedUsers: true,
           functions: true,
           activeTeamId: true,
-          subscription: {
-            select: { subscriptionStatus: true, subscriptionCycle: true, subscriptionNextDueDate: true, provider: true },
-          },
+          subscription: { select: { subscriptionCycle: true, subscriptionNextDueDate: true } },
           userTypeAssignment: { select: { userType: { select: { slug: true } } } },
         },
       })
       const currentCycle = account?.subscription?.subscriptionCycle ?? account?.subscriptionCycle ?? null
       const currentDueDate = account?.subscriptionNextDueDate ?? account?.subscription?.subscriptionNextDueDate ?? null
-      // Conta da data do pagamento, não do processamento: o evento pode chegar ou ser refeito depois.
-      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate, now: payment.confirmedAt ?? now })
+      const renewal = resolveRenewedPeriod({ cycle: payment.cycle, currentDueDate, now })
       const isMemberPro = account?.userTypeAssignment?.userType.slug === "member_pro"
       const hadCycleOrPackageUnlimited = isMemberPro || isAnnualRenewalCycle(currentCycle)
       const nextHasUnlimitedUsers =
@@ -273,42 +249,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
           ...(nextHasUnlimitedUsers !== undefined ? { hasUnlimitedUsers: nextHasUnlimitedUsers } : {}),
         },
       })
-      // A assinatura passa a ser de quem recebeu: aviso de provedor antigo deixa de valer para ela.
-      const subscriptionRows = await transaction.profileSubscription.updateMany({
-        where: { profileId: payment.accountId },
-        data: { ...data, provider: payment.provider },
-      })
-      if (subscriptionRows.count === 0) {
-        await markAccountOnRouter(transaction, payment.accountId, payment.provider)
-      }
-      await transaction.subscriptionChangeLog.create({
-        data: {
-          profileId: payment.accountId,
-          source: "billing_renewal_payment",
-          actorProfileId: audit.actorProfileId,
-          changeType: "renewal_payment_applied",
-          eventType: "renewed",
-          before: {
-            profileStatus: account?.subscriptionStatus ?? null,
-            profileSubscriptionStatus: account?.subscription?.subscriptionStatus ?? null,
-            subscriptionNextDueDate: currentDueDate?.toISOString() ?? null,
-            subscriptionCycle: currentCycle,
-            provider: account?.subscription?.provider ?? null,
-          },
-          after: {
-            profileStatus: "active",
-            profileSubscriptionStatus: "active",
-            subscriptionNextDueDate: renewal.nextDueDate.toISOString(),
-            subscriptionCycle: renewal.cycle ?? currentCycle,
-            provider: payment.provider,
-          },
-          metadata: {
-            resolution: `Pagamento da renovação aplicado: assinatura ativa até ${renewal.nextDueDate.toISOString().slice(0, 10)} (ciclo ${payment.cycle}).`,
-            paymentId: payment.id,
-            amountCents: payment.amountCents,
-          },
-        },
-      })
+      await transaction.profileSubscription.updateMany({ where: { profileId: payment.accountId }, data })
       if (payment.revokedTeamIds.length > 0) {
         await deactivateAccountTeams(transaction, payment.accountId, payment.revokedTeamIds, now)
       }
@@ -337,7 +278,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
         data: { status: "completed", completedAt: now },
       })
       return { ...completed, releasedLeads }
-    }, { timeout: 30_000, maxWait: 10_000 })
+    })
   }
 
   async findPendingRenewalInvites(paymentId: string): Promise<{

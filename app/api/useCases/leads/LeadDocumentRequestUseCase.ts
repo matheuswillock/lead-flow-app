@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NotificationType } from "@prisma/client";
 import { Output } from "@/lib/output";
+import { prisma } from "@/app/api/infra/data/prisma";
 import { notificationService } from "@/app/api/services/notifications/NotificationService";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage";
@@ -11,10 +12,6 @@ import type {
   UploadItemFile,
 } from "./ILeadDocumentRequestUseCase";
 import type { ILeadDocumentRequestService } from "@/app/api/services/leadDocumentRequest/ILeadDocumentRequestService";
-import {
-  leadDocumentRequestRepository,
-  type ILeadDocumentRequestRepository,
-} from "@/app/api/infra/data/repositories/leadDocumentRequest/LeadDocumentRequestRepository";
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -27,24 +24,49 @@ function isRequestExpired(expiresAt: Date): boolean {
   return expiresAt < new Date();
 }
 
-/** Upload público (o lead envia pelo link, sem usuário autenticado) e lembretes do cron: autor nulo. */
-const PUBLIC_UPLOAD_AUDIT = { actorProfileId: null, source: "public_form" as const };
-const CRON_AUDIT = { actorProfileId: null, source: "cron" as const };
+const itemSelectFields = {
+  id: true,
+  name: true,
+  description: true,
+  isRequired: true,
+  uploadedAt: true,
+  attachmentId: true,
+  createdAt: true,
+  updatedAt: true,
+};
 
 export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
-  constructor(
-    private readonly service: ILeadDocumentRequestService,
-    private readonly repository: ILeadDocumentRequestRepository = leadDocumentRequestRepository,
-  ) {}
+  constructor(private readonly service: ILeadDocumentRequestService) {}
 
   async listRequests(leadId: string, teamId: string): Promise<Output> {
-    const lead = await this.repository.findLeadTeamRef(leadId);
+    const lead = await prisma.lead.findUnique({
+      where: { id: leadId },
+      select: { id: true, teamId: true },
+    });
 
     if (!lead || lead.teamId !== teamId) {
       return new Output(false, [], ["Lead não encontrado ou sem permissão no seu time."], null);
     }
 
-    const requests = await this.repository.listRequestsByLead(leadId);
+    const requests = await prisma.leadDocumentRequest.findMany({
+      where: { leadId },
+      select: {
+        id: true,
+        leadId: true,
+        teamId: true,
+        createdByProfileId: true,
+        publicToken: true,
+        message: true,
+        status: true,
+        lastEmailSentAt: true,
+        expiresAt: true,
+        completedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        items: { select: itemSelectFields },
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
     return new Output(true, [], [], requests);
   }
@@ -52,7 +74,10 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
   async createRequest(input: CreateRequestInput): Promise<Output> {
     const { leadId, teamId, profileId, documents, message } = input;
 
-    const lead = await this.repository.findLeadForRequest(leadId);
+    const lead = await prisma.lead.findUnique({
+      where: { id: leadId },
+      select: { id: true, teamId: true, name: true, email: true },
+    });
 
     if (!lead || lead.teamId !== teamId) {
       return new Output(false, [], ["Lead não encontrado ou sem permissão no seu time."], null);
@@ -67,16 +92,45 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
       );
     }
 
-    const creator = await this.repository.findProfileFullName(profileId);
+    const creator = await prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { fullName: true },
+    });
 
     const publicToken = randomUUID();
     const expiresAt = addThirtyDays();
 
-    const audit = { actorProfileId: profileId, source: "app" as const };
-    const request = await this.repository.createRequestWithItems(
-      { leadId, teamId, profileId, publicToken, message: message ?? null, expiresAt, documents },
-      audit,
-    );
+    const request = await prisma.$transaction(async (tx) => {
+      const created = await tx.leadDocumentRequest.create({
+        data: {
+          leadId,
+          teamId,
+          createdByProfileId: profileId,
+          publicToken,
+          message: message ?? null,
+          expiresAt,
+          items: {
+            create: documents.map((name) => ({
+              name,
+              isRequired: true,
+            })),
+          },
+        },
+        select: {
+          id: true,
+          leadId: true,
+          teamId: true,
+          publicToken: true,
+          message: true,
+          status: true,
+          expiresAt: true,
+          createdAt: true,
+          updatedAt: true,
+          items: { select: itemSelectFields },
+        },
+      });
+      return created;
+    });
 
     const appUrl = getAppUrl();
     const publicUrl = `${appUrl}/documentos/${publicToken}`;
@@ -93,7 +147,10 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
         message,
       });
 
-      await this.repository.updateRequest(request.id, { lastEmailSentAt: new Date() }, audit);
+      await prisma.leadDocumentRequest.update({
+        where: { id: request.id },
+        data: { lastEmailSentAt: new Date() },
+      });
     } catch (emailError) {
       console.error(
         "[LeadDocumentRequestUseCase][createRequest] Erro ao enviar e-mail:",
@@ -104,8 +161,19 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
     return new Output(true, ["Solicitação de documentos criada com sucesso."], [], request);
   }
 
-  async resendEmail(requestId: string, teamId: string, actorProfileId: string): Promise<Output> {
-    const request = await this.repository.findRequestForResend(requestId);
+  async resendEmail(requestId: string, teamId: string): Promise<Output> {
+    const request = await prisma.leadDocumentRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        teamId: true,
+        publicToken: true,
+        message: true,
+        items: { select: { name: true } },
+        lead: { select: { name: true, email: true } },
+        createdBy: { select: { fullName: true } },
+      },
+    });
 
     if (!request) {
       return new Output(false, [], ["Solicitação não encontrada."], null);
@@ -133,17 +201,41 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
       message: request.message ?? undefined,
     });
 
-    await this.repository.updateRequest(
-      requestId,
-      { lastEmailSentAt: new Date(), expiresAt: addThirtyDays() },
-      { actorProfileId, source: "app" },
-    );
+    await prisma.leadDocumentRequest.update({
+      where: { id: requestId },
+      data: {
+        lastEmailSentAt: new Date(),
+        expiresAt: addThirtyDays(),
+      },
+    });
 
     return new Output(true, ["E-mail reenviado com sucesso."], [], null);
   }
 
   async getPublicRequest(publicToken: string): Promise<Output> {
-    const request = await this.repository.findRequestByPublicToken(publicToken);
+    const request = await prisma.leadDocumentRequest.findUnique({
+      where: { publicToken },
+      select: {
+        id: true,
+        publicToken: true,
+        message: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
+        items: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            isRequired: true,
+            uploadedAt: true,
+            attachmentId: true,
+          },
+        },
+        lead: { select: { name: true } },
+        createdBy: { select: { fullName: true } },
+      },
+    });
 
     if (!request) {
       return new Output(false, [], ["Solicitação não encontrada ou link inválido."], null);
@@ -166,7 +258,25 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
     publicToken: string,
     file: UploadItemFile
   ): Promise<Output> {
-    const item = await this.repository.findItemForUpload(itemId);
+    const item = await prisma.leadDocumentRequestItem.findUnique({
+      where: { id: itemId },
+      select: {
+        id: true,
+        uploadedAt: true,
+        request: {
+          select: {
+            id: true,
+            publicToken: true,
+            teamId: true,
+            leadId: true,
+            createdByProfileId: true,
+            status: true,
+            expiresAt: true,
+            items: { select: { id: true, attachmentId: true } },
+          },
+        },
+      },
+    });
 
     if (!item || item.request.publicToken !== publicToken) {
       return new Output(false, [], ["Item não encontrado ou link inválido."], null);
@@ -210,8 +320,8 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
 
     const now = new Date();
 
-    const attachment = await this.repository.createAttachment(
-      {
+    const attachment = await prisma.leadAttachment.create({
+      data: {
         leadId: item.request.leadId,
         fileName: file.fileName,
         fileUrl: urlData.publicUrl,
@@ -221,10 +331,12 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
         uploadedBy: item.request.createdByProfileId,
         uploadedAt: now,
       },
-      PUBLIC_UPLOAD_AUDIT,
-    );
+    });
 
-    await this.repository.updateItem(itemId, { attachmentId: attachment.id, uploadedAt: now }, PUBLIC_UPLOAD_AUDIT);
+    await prisma.leadDocumentRequestItem.update({
+      where: { id: itemId },
+      data: { attachmentId: attachment.id, uploadedAt: now },
+    });
 
     const allItems = item.request.items.map((i) =>
       i.id === itemId ? { ...i, attachmentId: attachment.id } : i
@@ -233,7 +345,10 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
     const newStatus: "completed" | "partially_filled" =
       uploadedCount === allItems.length ? "completed" : "partially_filled";
 
-    await this.repository.updateRequest(item.request.id, { status: newStatus }, PUBLIC_UPLOAD_AUDIT);
+    await prisma.leadDocumentRequest.update({
+      where: { id: item.request.id },
+      data: { status: newStatus },
+    });
 
     try {
       await notificationService.createSystemNotification({
@@ -251,8 +366,14 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
 
     try {
       const [closer, lead] = await Promise.all([
-        this.repository.findProfileContact(item.request.createdByProfileId),
-        this.repository.findLeadNameAndCode(item.request.leadId),
+        prisma.profile.findUnique({
+          where: { id: item.request.createdByProfileId },
+          select: { email: true, fullName: true, supabaseId: true },
+        }),
+        prisma.lead.findUnique({
+          where: { id: item.request.leadId },
+          select: { name: true, leadCode: true },
+        }),
       ]);
 
       if (closer?.email && closer.supabaseId && lead?.leadCode) {
@@ -282,7 +403,22 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
     const cutoffDate = new Date(Date.now() - TWO_DAYS_MS);
     const now = new Date();
 
-    const pendingRequests = await this.repository.findPendingForReminders(now, cutoffDate);
+    const pendingRequests = await prisma.leadDocumentRequest.findMany({
+      where: {
+        status: { in: ["pending", "partially_filled"] },
+        expiresAt: { gt: now },
+        OR: [{ lastEmailSentAt: null }, { lastEmailSentAt: { lt: cutoffDate } }],
+      },
+      select: {
+        id: true,
+        teamId: true,
+        publicToken: true,
+        message: true,
+        lead: { select: { email: true, name: true } },
+        createdBy: { select: { fullName: true } },
+        items: { select: { name: true } },
+      },
+    });
 
     console.info(
       `[LeadDocumentRequestUseCase][processReminders] Processando ${pendingRequests.length} solicitações`
@@ -311,7 +447,10 @@ export class LeadDocumentRequestUseCase implements ILeadDocumentRequestUseCase {
           message: req.message ?? undefined,
         });
 
-        await this.repository.updateRequest(req.id, { lastEmailSentAt: new Date() }, CRON_AUDIT);
+        await prisma.leadDocumentRequest.update({
+          where: { id: req.id },
+          data: { lastEmailSentAt: new Date() },
+        });
 
         successCount += 1;
       } catch (emailError) {

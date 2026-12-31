@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../support/db";
-import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal";
 import { runResponsiveChecks } from "../../support/responsive";
 
@@ -24,7 +23,7 @@ async function seedCrmSale() {
   const teamId = profile.activeTeamId;
 
   await prisma.commissionEntry.deleteMany({ where: { teamId, clientName: SALE_CLIENT } });
-  await hardDeleteLeadsByIds(prisma, [SALE_LEAD_ID]);
+  await prisma.lead.deleteMany({ where: { id: SALE_LEAD_ID } });
   await prisma.lead.create({
     data: {
       id: SALE_LEAD_ID,
@@ -74,7 +73,7 @@ test.describe("app/[supabaseId]/comissoes", () => {
   test.afterAll(async () => {
     const prisma = getPrisma();
     await prisma.commissionEntry.deleteMany({ where: { clientName: SALE_CLIENT } });
-    await hardDeleteLeadsByIds(prisma, [SALE_LEAD_ID]);
+    await prisma.lead.deleteMany({ where: { id: SALE_LEAD_ID } });
     await disconnectPrisma();
   });
 

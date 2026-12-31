@@ -9,8 +9,7 @@ import {
   useState,
 } from "react"
 import type { ReactNode } from "react"
-import type { ExternalPaymentInput } from "../../../../features/context/BackofficeClientDetailsTypes"
-import type { BackofficeClientInvoiceDetails, InvoiceHistory } from "./BackofficeClientInvoiceDetailsTypes"
+import type { BackofficeClientInvoiceDetails } from "./BackofficeClientInvoiceDetailsTypes"
 import type { IBackofficeClientInvoiceDetailsService } from "../services/IBackofficeClientInvoiceDetailsService"
 
 interface BackofficeClientInvoiceDetailsContextValue {
@@ -21,15 +20,11 @@ interface BackofficeClientInvoiceDetailsContextValue {
   isDeletingInvoice: boolean
   isMarkingPaidExternally: boolean
   error: string | null
-  history: InvoiceHistory | null
-  isHistoryLoading: boolean
-  historyError: string | null
   reload: () => Promise<void>
-  reloadHistory: () => Promise<void>
   sendStatusNotification: () => Promise<string>
   updateInvoice: (data: { value: number; dueDate: string }) => Promise<void>
   deleteInvoice: () => Promise<string>
-  markPaidExternally: (input: ExternalPaymentInput) => Promise<string>
+  markPaidExternally: (input: { reference: string; proofUrl?: string | null }) => Promise<string>
 }
 
 const BackofficeClientInvoiceDetailsContext = createContext<
@@ -56,9 +51,6 @@ export function BackofficeClientInvoiceDetailsProvider({
   const [isDeletingInvoice, setIsDeletingInvoice] = useState(false)
   const [isMarkingPaidExternally, setIsMarkingPaidExternally] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [history, setHistory] = useState<InvoiceHistory | null>(null)
-  const [isHistoryLoading, setIsHistoryLoading] = useState(true)
-  const [historyError, setHistoryError] = useState<string | null>(null)
   const inFlight = useRef(false)
 
   const loadInvoice = useCallback(async () => {
@@ -81,23 +73,9 @@ export function BackofficeClientInvoiceDetailsProvider({
     }
   }, [invoiceId, masterId, service])
 
-  const loadHistory = useCallback(async () => {
-    setIsHistoryLoading(true)
-    setHistoryError(null)
-    try {
-      setHistory(await service.getHistory(masterId, invoiceId))
-    } catch (err) {
-      console.error("[BackofficeClientInvoiceDetailsContext][history]", err)
-      setHistoryError("Não foi possível carregar o histórico")
-    } finally {
-      setIsHistoryLoading(false)
-    }
-  }, [invoiceId, masterId, service])
-
   useEffect(() => {
     void loadInvoice()
-    void loadHistory()
-  }, [loadHistory, loadInvoice])
+  }, [loadInvoice])
 
   const sendStatusNotification = useCallback(async () => {
     if (isSendingNotification) {
@@ -108,12 +86,11 @@ export function BackofficeClientInvoiceDetailsProvider({
 
     try {
       const result = await service.notifyStatusEmail(masterId, invoiceId)
-      void loadHistory()
       return result.message
     } finally {
       setIsSendingNotification(false)
     }
-  }, [invoiceId, isSendingNotification, loadHistory, masterId, service])
+  }, [invoiceId, isSendingNotification, masterId, service])
 
   const updateInvoice = useCallback(
     async (data: { value: number; dueDate: string }) => {
@@ -121,13 +98,13 @@ export function BackofficeClientInvoiceDetailsProvider({
 
       setIsUpdatingInvoice(true)
       try {
-        await service.updateInvoice(masterId, invoiceId, data)
-        await loadInvoice()
+        const updated = await service.updateInvoice(masterId, invoiceId, data)
+        setInvoice(updated)
       } finally {
         setIsUpdatingInvoice(false)
       }
     },
-    [invoiceId, isUpdatingInvoice, loadInvoice, masterId, service]
+    [invoiceId, isUpdatingInvoice, masterId, service]
   )
 
   const deleteInvoice = useCallback(async () => {
@@ -145,7 +122,7 @@ export function BackofficeClientInvoiceDetailsProvider({
   }, [invoiceId, isDeletingInvoice, masterId, service])
 
   const markPaidExternally = useCallback(
-    async (input: ExternalPaymentInput) => {
+    async (input: { reference: string; proofUrl?: string | null }) => {
       if (isMarkingPaidExternally) {
         return "Baixa externa já em andamento"
       }
@@ -153,13 +130,13 @@ export function BackofficeClientInvoiceDetailsProvider({
       setIsMarkingPaidExternally(true)
       try {
         const result = await service.markPaidExternally(masterId, invoiceId, input)
-        await Promise.all([loadInvoice(), loadHistory()])
+        await loadInvoice()
         return result.message
       } finally {
         setIsMarkingPaidExternally(false)
       }
     },
-    [invoiceId, isMarkingPaidExternally, loadHistory, loadInvoice, masterId, service]
+    [invoiceId, isMarkingPaidExternally, loadInvoice, masterId, service]
   )
 
   return (
@@ -172,11 +149,7 @@ export function BackofficeClientInvoiceDetailsProvider({
         isDeletingInvoice,
         isMarkingPaidExternally,
         error,
-        history,
-        isHistoryLoading,
-        historyError,
         reload: loadInvoice,
-        reloadHistory: loadHistory,
         sendStatusNotification,
         updateInvoice,
         deleteInvoice,

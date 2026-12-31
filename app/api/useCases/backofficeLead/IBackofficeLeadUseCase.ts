@@ -57,12 +57,11 @@ export interface IBackofficeLeadUseCase {
   listLeads(params?: { status?: BackofficeLeadStatus }): Promise<Output>
   getLeadById(id: string): Promise<Output>
   createLead(data: CreateBackofficeLeadDTO, createdByProfileId: string): Promise<Output>
-  updateLead(id: string, data: UpdateBackofficeLeadDTO, actorProfileId: string): Promise<Output>
+  updateLead(id: string, data: UpdateBackofficeLeadDTO): Promise<Output>
   updateLeadStatus(
     id: string,
     status: BackofficeLeadStatus,
-    data: UpdateBackofficeLeadStatusDTO | undefined,
-    actorProfileId: string
+    data?: UpdateBackofficeLeadStatusDTO
   ): Promise<Output>
-  deleteLead(id: string, actorProfileId: string): Promise<Output>
+  deleteLead(id: string): Promise<Output>
 }

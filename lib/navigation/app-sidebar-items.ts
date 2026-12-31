@@ -20,9 +20,7 @@ import {
   ReceiptText,
   Send,
   Settings,
-  Trash2,
   Users,
-  Video,
   Webhook,
   Zap,
 } from "lucide-react"
@@ -150,11 +148,6 @@ export function canShowSidebarItem(item: SidebarItem, snapshot: SidebarAccessSna
   return true
 }
 
-function withVisibleChildren(item: SidebarItem, snapshot: SidebarAccessSnapshot): SidebarItem {
-  if (!item.children) return item
-  return { ...item, children: item.children.filter((child) => canShowSidebarItem(child, snapshot)) }
-}
-
 export function resolveSidebarItemState(
   item: SidebarItem,
   snapshot: SidebarAccessSnapshot
@@ -212,14 +205,19 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
   const isCloser = snapshot.activeFunctions.includes("CLOSER")
 
   const comercialCandidates: SidebarItem[] = [
+    { title: "CRM", url: `${basePath}/crm`, icon: Users, featureSlug: FEATURE_SLUGS.CRM },
     {
-      title: "CRM",
-      url: `${basePath}/crm`,
-      icon: Users,
-      featureSlug: FEATURE_SLUGS.CRM,
-      children: [{ title: "Lixeira", url: `${basePath}/leads-excluidos`, icon: Trash2, managerOnly: true }],
+      title: "Discador",
+      url: `${basePath}/discador`,
+      icon: PhoneCall,
+      featureSlug: FEATURE_SLUGS.DIALER,
+      children: [
+        { title: "Operador", url: `${basePath}/discador/operador`, icon: PhoneCall },
+        { title: "Painel ao vivo", url: `${basePath}/discador/ao-vivo`, icon: Radio, managerOnly: true },
+        { title: "Desempenho", url: `${basePath}/discador/desempenho`, icon: BarChart3, managerOnly: true },
+        { title: "Operação e Base", url: `${basePath}/discador/operacao`, icon: Database, managerOnly: true },
+      ],
     },
-    { title: "Discador", url: `${basePath}/discador`, icon: PhoneCall, featureSlug: FEATURE_SLUGS.DIALER },
     {
       title: "WhatsApp",
       url: `${basePath}/whatsapp`,
@@ -228,14 +226,6 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
       status: "beta",
       forceStatusBadge: true,
       unreadCount: snapshot.unreadMessages,
-    },
-    {
-      title: "Studio Meet",
-      url: `${basePath}/studio-meet`,
-      icon: Video,
-      featureSlug: FEATURE_SLUGS.STUDIO_MEET,
-      status: "beta",
-      forceStatusBadge: true,
     },
     {
       title: "Simulador de Planos",
@@ -362,9 +352,7 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
     },
   ]
 
-  const visibleComercial = comercialCandidates
-    .filter((item) => canShowSidebarItem(item, snapshot))
-    .map((item) => withVisibleChildren(item, snapshot))
+  const visibleComercial = comercialCandidates.filter((item) => canShowSidebarItem(item, snapshot))
   const visibleGestao = gestaoCandidates.filter((item) => canShowSidebarItem(item, snapshot))
   const visibleBackoffice = snapshot.isAssociateOwnAccount
     ? []

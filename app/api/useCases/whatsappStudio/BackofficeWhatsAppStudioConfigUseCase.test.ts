@@ -19,13 +19,6 @@ function record(overrides: Partial<BackofficeDapiConfigRecord> = {}): Backoffice
     webhookSecretPrevious: null,
     audioRecordingEnabled: false,
     audioRecordingTeamIds: [],
-    audioTranscriptionEnabled: false,
-    audioTranscriptionTeamIds: [],
-    audioTranscriptionUserIds: [],
-    whisperBaseUrl: null,
-    whisperApiKey: null,
-    whisperModel: null,
-    whisperTimeoutMs: null,
     updatedAt: new Date("2026-12-09T12:00:00Z"),
     ...overrides,
   }
@@ -41,8 +34,6 @@ function buildUseCase(options: {
   return new BackofficeWhatsAppStudioConfigUseCase(
     {
       getBackofficeDapiConfig: async () => stored,
-      findProfilesByIds: async () => [],
-      searchProfilesByQuery: async () => [],
       upsertBackofficeDapiConfig: async (input) => {
         options.onUpsert?.(input)
         return record({
@@ -250,73 +241,11 @@ describe("BackofficeWhatsAppStudioConfigUseCase", () => {
             throw new Error("db down")
           },
           findTeamsByIds: async () => [],
-          findProfilesByIds: async () => [],
-          searchProfilesByQuery: async () => [],
           upsertBackofficeDapiConfig: async () => record(),
         },
         () => NO_ENV,
       )
       await expect(useCase.resolveWebhookSecrets()).rejects.toThrow("db down")
-    })
-  })
-
-  describe("whisper bearer token rotation", () => {
-    it("rotates token on VPS before persisting new whisperApiKey in Backoffice", async () => {
-      const rotatedTokens: string[] = []
-      let upserted: Record<string, unknown> = {}
-      const useCase = new BackofficeWhatsAppStudioConfigUseCase(
-        {
-          getBackofficeDapiConfig: async () => record({ whisperApiKey: "old-whisper-token" }),
-          findTeamsByIds: async () => [],
-          findProfilesByIds: async () => [],
-          searchProfilesByQuery: async () => [],
-          upsertBackofficeDapiConfig: async (input) => {
-            upserted = input
-            return record({ whisperApiKey: input.whisperApiKey ?? null })
-          },
-        },
-        () => NO_ENV,
-        async (newApiKey) => {
-          rotatedTokens.push(newApiKey)
-          return { ok: true }
-        },
-      )
-
-      const output = await useCase.updateConfig({
-        whisperApiKey: "new-whisper-token-123456",
-        actorProfileId: "bo-1",
-      })
-
-      expect(output.isValid).toBe(true)
-      expect(rotatedTokens).toEqual(["new-whisper-token-123456"])
-      expect(upserted.whisperApiKey).toBe("new-whisper-token-123456")
-    })
-
-    it("fails without updating DB when VPS rotation fails", async () => {
-      let upsertCalled = false
-      const useCase = new BackofficeWhatsAppStudioConfigUseCase(
-        {
-          getBackofficeDapiConfig: async () => record({ whisperApiKey: "old-whisper-token" }),
-          findTeamsByIds: async () => [],
-          findProfilesByIds: async () => [],
-          searchProfilesByQuery: async () => [],
-          upsertBackofficeDapiConfig: async () => {
-            upsertCalled = true
-            return record()
-          },
-        },
-        () => NO_ENV,
-        async () => ({ ok: false, error: "VPS indisponível" }),
-      )
-
-      const output = await useCase.updateConfig({
-        whisperApiKey: "new-whisper-token-123456",
-        actorProfileId: "bo-1",
-      })
-
-      expect(output.isValid).toBe(false)
-      expect(output.errorMessages[0]).toContain("VPS indisponível")
-      expect(upsertCalled).toBe(false)
     })
   })
 })

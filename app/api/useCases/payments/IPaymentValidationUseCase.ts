@@ -3,8 +3,6 @@ import type { AsaasAccountId } from "@/lib/asaas";
 import type { AsaasPayment, AsaasSubscription } from '../../services/PaymentValidation/AsaasWebhookTypes';
 // app/api/useCases/payments/IPaymentValidationUseCase.ts
 
-export type { PaymentValidationResult } from '../../services/PaymentValidation/IPaymentValidationService';
-
 export interface ValidatePaymentDTO {
   paymentId: string;
 }

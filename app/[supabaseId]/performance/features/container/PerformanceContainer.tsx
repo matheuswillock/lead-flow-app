@@ -12,6 +12,7 @@ import { useUserContext } from "@/app/context/UserContext";
 import { usePerformanceContext } from "../context/PerformanceContext";
 import { PerfFiltersBar } from "./Components/PerfFiltersBar";
 import { PerfKpis } from "./Components/PerfKpis";
+import { PerfDialerEnrichmentCard } from "./Components/PerfDialerEnrichmentCard";
 import { PerfTopHighlights } from "./Components/PerfTopHighlights";
 import { PerfRankings } from "./Components/PerfRankings";
 import { ExportarRelatorioModal } from "./Components/ExportarRelatorioModal";
@@ -141,6 +142,7 @@ export function PerformanceContainer() {
           )}
 
           <PerfKpis />
+          <PerfDialerEnrichmentCard />
           {!isSelfView && <PerfTopHighlights />}
           <PerfRankings />
           <div className="pb-6 pt-2 text-center text-xs text-muted-foreground">

@@ -789,7 +789,6 @@ export class BackofficeAllUsersRepository implements IBackofficeAllUsersReposito
       where: {
         status: { in: ["submitted", "criticized", "pending"] },
         lead: {
-          deletedAt: null,
           team: {
             masterId: profileId,
           },

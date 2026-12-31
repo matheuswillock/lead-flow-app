@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
 import { Button } from "@/components/reui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/reui/dialog";
 import { Input } from "@/components/reui/input";
 import { toast } from "@/components/smoothui/toast";
-import { resolveWhatsAppDestinationUrl } from "@/lib/whatsapp-studio/share-link";
+import { whatsappHref } from "@/components/plan-simulator/whatsappHref";
 
 /** Depois de criar o lead: o link que o cliente abre, para copiar ou mandar no WhatsApp. */
 export function QuoteLinkDialog({
@@ -17,24 +15,15 @@ export function QuoteLinkDialog({
   link,
   clientName,
   clientPhone,
-  useWhatsAppStudio = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   link: string | null;
   clientName: string;
   clientPhone: string;
-  useWhatsAppStudio?: boolean;
 }) {
-  const params = useParams<{ supabaseId?: string }>();
   const firstName = clientName.trim().split(/\s+/)[0] ?? "";
   const message = `Olá, ${firstName}! Segue o diagnóstico do seu plano de saúde: ${link ?? ""}`;
-  const destination = resolveWhatsAppDestinationUrl({
-    useWhatsAppStudio,
-    supabaseId: params?.supabaseId,
-    phone: clientPhone,
-    message,
-  });
 
   const copy = async () => {
     if (!link) return;
@@ -64,17 +53,10 @@ export function QuoteLinkDialog({
             Fechar
           </Button>
           <Button asChild className="min-h-11">
-            {destination.isInternal ? (
-              <Link href={destination.href}>
-                <MessageCircle data-icon="inline-start" />
-                Enviar no WhatsApp
-              </Link>
-            ) : (
-              <a href={destination.href} target="_blank" rel="noopener noreferrer">
-                <MessageCircle data-icon="inline-start" />
-                Enviar no WhatsApp
-              </a>
-            )}
+            <a href={whatsappHref(clientPhone, message)} target="_blank" rel="noopener noreferrer">
+              <MessageCircle data-icon="inline-start" />
+              Enviar no WhatsApp
+            </a>
           </Button>
         </DialogFooter>
       </DialogContent>

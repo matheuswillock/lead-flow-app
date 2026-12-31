@@ -1,4 +1,5 @@
-import { leadAutomationRepository } from "@/app/api/infra/data/repositories/leadAutomation/LeadAutomationRepository";
+import { ActivityType } from "@prisma/client";
+import { prisma } from "@/app/api/infra/data/prisma";
 import type {
   AutomationExecutionContext,
   AutomationExecutionResult,
@@ -12,7 +13,11 @@ export class AssignOperatorExecutor implements IAutomationActionExecutor {
     const strategy = ctx.actionConfig.assignStrategy ?? "round_robin";
     let targetProfileId = ctx.actionConfig.operatorProfileId ?? null;
 
-    const activeMembers = await leadAutomationRepository.listAssignableMembers(ctx.lead.teamId);
+    const activeMembers = await prisma.teamMember.findMany({
+      where: { teamId: ctx.lead.teamId },
+      select: { profileId: true, role: true },
+      orderBy: { createdAt: "asc" },
+    });
 
     const eligible = activeMembers.filter((m) =>
       ["operator", "sdr", "closer", "manager"].includes(m.role)
@@ -36,17 +41,22 @@ export class AssignOperatorExecutor implements IAutomationActionExecutor {
     }
 
     try {
-      // Automação: sem usuário autenticado, então o autor é nulo.
-      await leadAutomationRepository.assignOperator(ctx.lead.id, targetProfileId, {
-        actorProfileId: null,
-        source: "automation",
+      await prisma.lead.update({
+        where: { id: ctx.lead.id },
+        data: { assignedTo: targetProfileId },
       });
 
-      await leadAutomationRepository.createAutomationAssignActivity({
-        leadId: ctx.lead.id,
-        ruleId: ctx.rule.id,
-        ruleName: ctx.rule.name,
-        assignedTo: targetProfileId,
+      await prisma.leadActivity.create({
+        data: {
+          leadId: ctx.lead.id,
+          type: ActivityType.note,
+          body: `Atribuição automática via regra "${ctx.rule.name}"`,
+          payload: {
+            kind: "automation_assign",
+            ruleId: ctx.rule.id,
+            assignedTo: targetProfileId,
+          },
+        },
       });
 
       return {

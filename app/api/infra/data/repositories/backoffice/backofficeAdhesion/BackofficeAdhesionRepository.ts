@@ -4,7 +4,6 @@ import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern"
 import { buildTermsAcceptanceNote } from "@/lib/legal/terms-acceptance"
 import { phoneContactFields } from "@/lib/phone-contact"
 import { readInstallmentLedger } from "@/lib/backoffice-adhesions/installment-ledger"
-import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { AsaasAccountId } from "@/lib/asaas"
 import type {
   BackofficeAdhesionLeadRelation,
@@ -138,11 +137,9 @@ function buildAdhesionUpdateData(data: UpdateBackofficeAdhesionInput): Prisma.Ba
 
 export class BackofficeAdhesionRepository implements IBackofficeAdhesionRepository {
   async createAndMoveLeadToAdhesion(
-    data: CreateBackofficeAdhesionInput,
-    audit: LeadAuditContext
+    data: CreateBackofficeAdhesionInput
   ): Promise<BackofficeAdhesionWithRelations> {
     return prisma.$transaction(async (tx) => {
-      await setLeadAuditContext(tx, audit)
       const adhesion = await tx.backofficeAdhesion.create({
         data: {
           leadId: data.leadId,
@@ -474,56 +471,44 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     return profile?.id ?? null
   }
 
-  async createSelfCheckoutLead(
-    input: SelfCheckoutLeadContact,
-    audit: LeadAuditContext
-  ): Promise<BackofficeAdhesionLeadRelation> {
-    return withLeadAuditContext(audit, (tx) =>
-      tx.backofficeLead.create({
-        data: {
-          name: input.name,
-          email: input.email,
-          phone: input.phone,
-          ...phoneContactFields(input.phone, "BR"),
-          origin: "landing_page",
-          cpfCnpj: input.cnpj ?? null,
-          // Preferência: nome fantasia; sem ele, a razão social. Vira o nome do time da conta.
-          qualificationLeadOrganization:
-            input.companyTradeName?.trim() || input.companyLegalName?.trim() || null,
-          notes: [
-            SELF_CHECKOUT_LEAD_NOTES,
-            input.companyLegalName ? `Razão social: ${input.companyLegalName}` : null,
-            input.companyTradeName ? `Nome fantasia: ${input.companyTradeName}` : null,
-            input.cnpj ? `CNPJ: ${input.cnpj}` : null,
-            input.termsAcceptedAt
-              ? buildTermsAcceptanceNote(input.termsAcceptedAt, input.termsVersion ?? "não informada")
-              : null,
-          ]
-            .filter((line): line is string => Boolean(line))
-            .join("\n"),
-          createdByProfileId: null,
-        },
-        select: backofficeAdhesionLeadSelect,
-      })
-    )
+  async createSelfCheckoutLead(input: SelfCheckoutLeadContact): Promise<BackofficeAdhesionLeadRelation> {
+    return prisma.backofficeLead.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        ...phoneContactFields(input.phone, "BR"),
+        origin: "landing_page",
+        cpfCnpj: input.cnpj ?? null,
+        // Preferência: nome fantasia; sem ele, a razão social. Vira o nome do time da conta.
+        qualificationLeadOrganization:
+          input.companyTradeName?.trim() || input.companyLegalName?.trim() || null,
+        notes: [
+          SELF_CHECKOUT_LEAD_NOTES,
+          input.companyLegalName ? `Razão social: ${input.companyLegalName}` : null,
+          input.companyTradeName ? `Nome fantasia: ${input.companyTradeName}` : null,
+          input.cnpj ? `CNPJ: ${input.cnpj}` : null,
+          input.termsAcceptedAt
+            ? buildTermsAcceptanceNote(input.termsAcceptedAt, input.termsVersion ?? "não informada")
+            : null,
+        ]
+          .filter((line): line is string => Boolean(line))
+          .join("\n"),
+        createdByProfileId: null,
+      },
+      select: backofficeAdhesionLeadSelect,
+    })
   }
 
-  /**
-   * Nota de aceite no lead. Lead na lixeira não falha a liquidação: o pagamento já foi registrado
-   * na adesão, e a nota só é gravada num lead ativo.
-   */
-  async appendLeadNote(leadId: string, note: string, audit: LeadAuditContext): Promise<void> {
+  async appendLeadNote(leadId: string, note: string): Promise<void> {
     // shortcut: leitura e escrita separadas; duas tentativas simultâneas podem perder uma linha de aceite. Upgrade: concatenar no SQL.
-    await withLeadAuditContext(audit, async (tx) => {
-      const lead = await tx.backofficeLead.findUnique({
-        where: { id: leadId },
-        select: { notes: true },
-      })
-      if (!lead) return
-      await tx.backofficeLead.updateMany({
-        where: { id: leadId },
-        data: { notes: [lead.notes, note].filter(Boolean).join("\n") },
-      })
+    const lead = await prisma.backofficeLead.findUniqueOrThrow({
+      where: { id: leadId },
+      select: { notes: true },
+    })
+    await prisma.backofficeLead.update({
+      where: { id: leadId },
+      data: { notes: [lead.notes, note].filter(Boolean).join("\n") },
     })
   }
 
@@ -718,8 +703,7 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
 
   async cancelAdhesionAndRestoreLead(
     adhesionId: string,
-    previousLeadStatus: import("@prisma/client").BackofficeLeadStatus,
-    audit: LeadAuditContext
+    previousLeadStatus: import("@prisma/client").BackofficeLeadStatus
   ): Promise<void> {
     const adhesion = await prisma.backofficeAdhesion.findUnique({
       where: { id: adhesionId },
@@ -727,24 +711,20 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     })
     if (!adhesion) return
 
-    await prisma.$transaction(async (tx) => {
-      await setLeadAuditContext(tx, audit)
-      await tx.backofficeAdhesion.delete({ where: { id: adhesionId } })
-      // updateMany: lead na lixeira não faz a cancelação falhar; o status só volta num lead ativo.
-      await tx.backofficeLead.updateMany({
+    await prisma.$transaction([
+      prisma.backofficeAdhesion.delete({ where: { id: adhesionId } }),
+      prisma.backofficeLead.update({
         where: { id: adhesion.leadId },
         data: { status: previousLeadStatus },
-      })
-    })
+      }),
+    ])
   }
 
-  async updateLeadEmail(leadId: string, email: string, audit: LeadAuditContext): Promise<void> {
-    await withLeadAuditContext(audit, (tx) =>
-      tx.backofficeLead.update({
-        where: { id: leadId },
-        data: { email },
-      })
-    )
+  async updateLeadEmail(leadId: string, email: string): Promise<void> {
+    await prisma.backofficeLead.update({
+      where: { id: leadId },
+      data: { email },
+    })
   }
 
   async findProfileEmailById(profileId: string): Promise<string | null> {
@@ -762,16 +742,12 @@ export class BackofficeAdhesionRepository implements IBackofficeAdhesionReposito
     })
   }
 
-  async syncLeadAndProfileEmails(
-    input: {
-      leadId: string
-      profileId: string | null
-      email: string
-    },
-    audit: LeadAuditContext
-  ): Promise<void> {
+  async syncLeadAndProfileEmails(input: {
+    leadId: string
+    profileId: string | null
+    email: string
+  }): Promise<void> {
     await prisma.$transaction(async (tx) => {
-      await setLeadAuditContext(tx, audit)
       await tx.backofficeLead.update({
         where: { id: input.leadId },
         data: { email: input.email },

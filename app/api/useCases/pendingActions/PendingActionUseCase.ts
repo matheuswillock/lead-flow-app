@@ -15,14 +15,12 @@ import { buildAddedToTeamEmail } from "@/lib/emails/buildAddedToTeamEmail";
 import { getAppUrl } from "@/lib/utils/app-url";
 import { CYCLE_UPGRADE_QUOTE_TTL_MS, isCycleUpgrade, isKnownCycle } from "@/app/api/shared/billing/cycleUpgrade";
 import { normalizeRenewalCycle } from "@/lib/payment-provider/renewal-cycle";
-import { resolveTeamColor, resolveTeamIcon } from "@/lib/teams/team-appearance";
 import { addMonths } from "@/app/api/shared/billing/renewalQuote";
 import { createLegacyAsaasRenewalCutover } from "@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition";
 
 export type ExternalPaymentMetadata = {
   reference: string;
   proofUrl: string | null;
-  additionalProofUrls?: string[];
   operatorId: string;
   paidAt: string;
 };
@@ -403,10 +401,33 @@ export class PendingActionUseCase {
 
       if (appliedResult.createdUser) {
         await this.sendInviteForCreatedUser(action, appliedResult.createdUser);
+        const { autoProvisionDialerSeatSafe } = await import(
+          "@/app/api/useCases/dialer/autoProvisionDialerSeatSafe"
+        );
+        await autoProvisionDialerSeatSafe({
+          teamId: appliedResult.teamId,
+          profileId: appliedResult.createdUser.profileId,
+          reason: action.actionType,
+          actorProfileId: action.masterId,
+        });
       }
 
       if (action.actionType === "add_member") {
         await this.sendAddedToTeamEmailForMember(action);
+        const memberProfileId = (action.payload as PendingActionPayload)?.profileId as
+          | string
+          | undefined;
+        if (memberProfileId) {
+          const { autoProvisionDialerSeatSafe } = await import(
+            "@/app/api/useCases/dialer/autoProvisionDialerSeatSafe"
+          );
+          await autoProvisionDialerSeatSafe({
+            teamId: appliedResult.teamId,
+            profileId: memberProfileId,
+            reason: action.actionType,
+            actorProfileId: action.masterId,
+          });
+        }
       }
 
       const targetRecurringTotal = Number((action.payload as PendingActionPayload)?.targetRecurringTotal ?? 0);
@@ -494,8 +515,6 @@ export class PendingActionUseCase {
       name: teamName,
       masterId: action.masterId,
       isDefault: false,
-      color: resolveTeamColor(payload.color),
-      icon: resolveTeamIcon(payload.icon),
     });
 
     await pendingActionRepository.upsertTeamManagerMembership(tx, {

@@ -10,7 +10,7 @@ interface ImportStepperProps {
 
 function ImportStepper({ stepIndex, totalSteps }: ImportStepperProps) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-muted-foreground">
+    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-muted-foreground">
       <span className="flex items-center gap-1">
         {Array.from({ length: totalSteps }).map((_, index) => {
           const position = index + 1;
@@ -50,8 +50,8 @@ export function ImportDialogHeader({
   stepDescription,
 }: ImportDialogHeaderProps) {
   return (
-    <DialogHeader className="shrink-0 border-b border-border px-6 pb-4 pt-6">
-      <DialogTitle className="flex flex-wrap items-center gap-2.5 pr-6 text-left">
+    <DialogHeader>
+      <DialogTitle className="flex items-center gap-2.5">
         {title}
         <ImportStepper stepIndex={stepIndex} totalSteps={totalSteps} />
       </DialogTitle>

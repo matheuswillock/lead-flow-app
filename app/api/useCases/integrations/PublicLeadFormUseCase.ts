@@ -15,9 +15,7 @@ import type {
   PublicLeadFormCreateOptions,
   PublicLeadFormOriginContext,
 } from "./IPublicLeadFormUseCase";
-import { teamLeadFormSettingsUseCase, type TeamFeatureChecker } from "../teamLeadFormSettings/TeamLeadFormSettingsUseCase";
-import { featureAccessService } from "@/app/api/services/featureAccess/FeatureAccessService";
-import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
+import { teamLeadFormSettingsUseCase } from "../teamLeadFormSettings/TeamLeadFormSettingsUseCase";
 import { DEFAULT_TZ, resolveTimezone } from "@/lib/dates";
 import { calendarAvailabilityService } from "@/app/api/services/calendarAvailability/CalendarAvailabilityService";
 import { getPreScheduleSlotsPayload } from "../../services/preSchedule/PreScheduleSlotService";
@@ -74,24 +72,7 @@ type PublicIntegrationAccess = {
 type TeamMemberSnapshot = PublicLeadFormMemberRecord;
 
 export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
-  constructor(
-    private readonly repository: IPublicLeadFormRepository = publicLeadFormRepository,
-    private readonly features: TeamFeatureChecker = featureAccessService,
-  ) {}
-
-  /**
-   * O destino interno `/{supabaseId}/whatsapp` só existe quando o link identifica o usuário; no link
-   * só com o time, o envio segue pelo wa.me. Falha na consulta também mantém o wa.me.
-   */
-  private async resolveWhatsAppStudioEnabled(teamId: string, legacySupabaseId?: string): Promise<boolean> {
-    if (!legacySupabaseId) return false;
-    try {
-      return await this.features.hasTeamFeatureAccess({ teamId, featureSlug: FEATURE_SLUGS.WHATSAPP });
-    } catch (error) {
-      console.error("[PublicLeadFormUseCase] Erro ao consultar o WhatsApp Studio do time:", error);
-      return false;
-    }
-  }
+  constructor(private readonly repository: IPublicLeadFormRepository = publicLeadFormRepository) {}
 
   private async canCreateTransferLead(teamId: string): Promise<boolean> {
     return this.repository.hasTransferRoutes(teamId);
@@ -417,7 +398,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
               },
             }
           : undefined,
-        { autoScheduleMeeting: false, origin: { source: "public_form", actorProfileId: null } }
+        { autoScheduleMeeting: false }
       );
 
       if (!leadOutput.isValid) {
@@ -451,7 +432,6 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
           const sdrEmail = await this.repository.findProfileEmail(data.assignedTo);
 
           const scheduleOutput = await leadScheduleService.createSchedule({
-            audit: { actorProfileId: null, source: "public_form" },
             leadId: createdLead.id,
             leadName: data.name,
             leadEmail: data.email || null,
@@ -533,7 +513,7 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
       }
 
       const access = accessResult.access as PublicIntegrationAccess;
-      const [healthPlanOptions, teamMembers, transferRoutesCount, publicCustomFieldDefinitions, leadFormSettings, whatsAppStudioEnabled] =
+      const [healthPlanOptions, teamMembers, transferRoutesCount, publicCustomFieldDefinitions, leadFormSettings] =
         await Promise.all([
         healthPlanService.listOptions(),
         this.listTeamMembersSnapshot(access.teamId),
@@ -544,7 +524,6 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
           console.error("[PublicLeadFormUseCase] Erro ao ler a configuração de cotação do formulário:", error);
           return null;
         }),
-        this.resolveWhatsAppStudioEnabled(access.teamId, legacySupabaseId),
       ]);
 
       const healthPlans = healthPlanOptions.map((option) => ({
@@ -567,7 +546,6 @@ export class PublicLeadFormUseCase implements IPublicLeadFormUseCase {
         hasTransferTargets: transferRoutesCount,
         customFieldDefinitions: publicCustomFieldDefinitions.map(mapLeadCustomFieldDefinitionToDTO),
         quoteEnabled: leadFormSettings?.quoteEnabled ?? false,
-        whatsAppStudioEnabled,
       });
     } catch (error) {
       console.error("[PublicLeadFormUseCase] Erro ao carregar bootstrap do formulário público:", error);

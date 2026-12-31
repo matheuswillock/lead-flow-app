@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Copy, FileText, Info, MoreHorizontal, Pencil, Reply, RotateCcw, Trash2 } from "lucide-react"
+import { Copy, Info, MoreHorizontal, Pencil, Reply, Trash2 } from "lucide-react"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -21,13 +21,12 @@ import type { WhatsAppMessage } from "../context/WhatsAppStudioTypes"
 import { cn } from "@/lib/utils"
 import { EDIT_WINDOW_HINT } from "./whatsAppMessageRules"
 
-export type WhatsAppMessageActionKey = "details" | "reply" | "copy" | "transcribe" | "edit" | "delete"
+export type WhatsAppMessageActionKey = "details" | "reply" | "copy" | "edit" | "delete"
 
 export interface WhatsAppMessageActionHandlers {
   onDetails: () => void
   onReply: () => void
   onCopy: () => void
-  onTranscribe?: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -42,55 +41,22 @@ interface MessageAction {
   separatorBefore?: boolean
 }
 
-function buildAudioTranscribeAction(
-  message: WhatsAppMessage,
-  canTranscribe: boolean,
-): MessageAction | null {
-  if (!canTranscribe || message.type !== "audio" || message.deletedAt) return null
-  if (message.transcriptionStatus === "pending" || message.transcriptionStatus === "processing") {
-    return null
-  }
-  const isCompleted = message.transcriptionStatus === "completed"
-  const attempts =
-    message.transcriptionAttempts && message.transcriptionAttempts > 0
-      ? message.transcriptionAttempts
-      : isCompleted
-        ? 1
-        : 0
-  const reachedLimit = attempts >= 3
-  return {
-    key: "transcribe",
-    label: isCompleted ? "Regenerar transcrição" : "Transcrever",
-    icon: isCompleted ? RotateCcw : FileText,
-    disabled: reachedLimit,
-    hint: reachedLimit ? "Limite de 3 transcrições atingido" : undefined,
-  }
-}
-
 // Regras do menu: recebida só responde e copia; apagada só mostra os dados.
-export function getMessageActions(
-  message: WhatsAppMessage,
-  canEdit: boolean,
-  canTranscribe = false,
-): MessageAction[] {
+export function getMessageActions(message: WhatsAppMessage, canEdit: boolean): MessageAction[] {
   if (message.deletedAt) {
     return [{ key: "details", label: "Dados da mensagem", icon: Info }]
   }
-  const transcribeAction = buildAudioTranscribeAction(message, canTranscribe)
   if (message.direction !== "outbound") {
-    const inboundActions: MessageAction[] = [
+    return [
       { key: "reply", label: "Responder", icon: Reply },
       { key: "copy", label: "Copiar", icon: Copy },
     ]
-    if (transcribeAction) inboundActions.push(transcribeAction)
-    return inboundActions
   }
   const actions: MessageAction[] = [
     { key: "details", label: "Dados da mensagem", icon: Info },
     { key: "reply", label: "Responder", icon: Reply },
     { key: "copy", label: "Copiar", icon: Copy },
   ]
-  if (transcribeAction) actions.push(transcribeAction)
   if (message.type === "text") {
     actions.push({
       key: "edit",
@@ -111,7 +77,6 @@ function useActionDispatch(handlers: WhatsAppMessageActionHandlers) {
       details: handlers.onDetails,
       reply: handlers.onReply,
       copy: handlers.onCopy,
-      transcribe: () => handlers.onTranscribe?.(),
       edit: handlers.onEdit,
       delete: handlers.onDelete,
     }
@@ -122,7 +87,6 @@ function useActionDispatch(handlers: WhatsAppMessageActionHandlers) {
 interface WhatsAppMessageContextMenuProps {
   message: WhatsAppMessage
   canEdit: boolean
-  canTranscribe?: boolean
   handlers: WhatsAppMessageActionHandlers
   children: ReactNode
 }
@@ -131,12 +95,11 @@ interface WhatsAppMessageContextMenuProps {
 export function WhatsAppMessageContextMenu({
   message,
   canEdit,
-  canTranscribe = false,
   handlers,
   children,
 }: WhatsAppMessageContextMenuProps) {
   const dispatch = useActionDispatch(handlers)
-  const actions = getMessageActions(message, canEdit, canTranscribe)
+  const actions = getMessageActions(message, canEdit)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
@@ -170,19 +133,13 @@ export function WhatsAppMessageContextMenu({
 interface WhatsAppMessageMoreMenuProps {
   message: WhatsAppMessage
   canEdit: boolean
-  canTranscribe?: boolean
   handlers: WhatsAppMessageActionHandlers
 }
 
 // Alternativa ao clique direito: botão visível no foco e no toque.
-export function WhatsAppMessageMoreMenu({
-  message,
-  canEdit,
-  canTranscribe = false,
-  handlers,
-}: WhatsAppMessageMoreMenuProps) {
+export function WhatsAppMessageMoreMenu({ message, canEdit, handlers }: WhatsAppMessageMoreMenuProps) {
   const dispatch = useActionDispatch(handlers)
-  const actions = getMessageActions(message, canEdit, canTranscribe)
+  const actions = getMessageActions(message, canEdit)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

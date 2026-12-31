@@ -148,7 +148,6 @@ export class LinkConversationLeadUseCase {
             leadId: lead.id,
             assignedTo: conversation.sdrProfileId,
             closerId: conversation.closerProfileId,
-            audit: { actorProfileId: input.access.profileId, source: "app" as const },
           }
         : undefined
 

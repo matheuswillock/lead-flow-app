@@ -16,7 +16,6 @@ function makeSnapshot(overrides: Partial<SidebarAccessSnapshot> = {}): SidebarAc
     FEATURE_SLUGS.CRM_WALLET,
     FEATURE_SLUGS.CRM_LEAD_TRANSFERS,
     FEATURE_SLUGS.WHATSAPP,
-    FEATURE_SLUGS.STUDIO_MEET,
     FEATURE_SLUGS.EMAIL,
     FEATURE_SLUGS.EMAIL_TEMPLATES,
     FEATURE_SLUGS.EMAIL_CONTACTS,
@@ -58,19 +57,6 @@ function makeSnapshot(overrides: Partial<SidebarAccessSnapshot> = {}): SidebarAc
 }
 
 describe("app-sidebar-items", () => {
-  it("Lixeira fica aninhada ao CRM e só aparece para gestor e master", () => {
-    const crmChildren = (overrides: Partial<SidebarAccessSnapshot> = {}) =>
-      buildAppSidebarGroups(makeSnapshot(overrides))
-        .flatMap((group) => group.items)
-        .find((item) => item.title === "CRM")
-        ?.children?.map((child) => [child.title, child.url])
-    const notManager = { isTeamMaster: false, canCreateAccountUsers: false, canManageAccountTeams: false }
-
-    expect(crmChildren()).toEqual([["Lixeira", "/sup-1/leads-excluidos"]])
-    expect(crmChildren({ ...notManager, activeRole: "manager" })).toEqual([["Lixeira", "/sup-1/leads-excluidos"]])
-    expect(crmChildren({ ...notManager, activeRole: "operator" })).toEqual([])
-  })
-
   it("organiza o menu nos 5 novos grupos e oculta Automações inativa e o bloco de Time", () => {
     const snapshot = makeSnapshot()
     const groups = buildAppSidebarGroups(snapshot)
@@ -88,7 +74,6 @@ describe("app-sidebar-items", () => {
       "CRM",
       "Discador",
       "WhatsApp",
-      "Studio Meet",
       "Simulador de Planos",
       "Calendário",
       "Transferências",
@@ -168,5 +153,25 @@ describe("app-sidebar-items", () => {
 
     expect(dialer).toBeDefined()
     expect(resolveSidebarItemState(dialer!, snapshot).badge).toBeNull()
+  })
+
+  it("exibe submenu de 4 rotas e badge Beta no Discador quando liberado", () => {
+    const snapshot = makeSnapshot({
+      hasAccess: () => true,
+      isWaitlist: () => false,
+      showsBetaLabel: (slug) => slug === FEATURE_SLUGS.DIALER,
+    })
+    const dialer = buildAppSidebarGroups(snapshot)[0]?.items.find(
+      (item) => item.featureSlug === FEATURE_SLUGS.DIALER
+    )
+
+    expect(dialer).toBeDefined()
+    expect(dialer?.children?.map((c) => c.title)).toEqual([
+      "Operador",
+      "Painel ao vivo",
+      "Desempenho",
+      "Operação e Base",
+    ])
+    expect(resolveSidebarItemState(dialer!, snapshot).badge?.label).toBe("Beta")
   })
 })

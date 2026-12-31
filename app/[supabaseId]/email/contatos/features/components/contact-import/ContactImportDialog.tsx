@@ -5,9 +5,8 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/reui/button";
-import { Dialog } from "@/components/reui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/reui/dialog";
 import { ImportDialogHeader } from "@/components/import/ImportDialogHeader";
-import { ImportDialogBody, ImportDialogContent, ImportDialogFooter } from "@/components/import/ImportDialogLayout";
 import { ImportProgressSummary } from "@/components/import/ImportProgressSummary";
 import { ImportRequiredFooterHint } from "@/components/import/ImportRequiredFooterHint";
 import { buildContactImportPreview } from "@/lib/emailContactImport/buildContactImportPreview";
@@ -219,7 +218,7 @@ export function ContactImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <ImportDialogContent>
+      <DialogContent className="max-h-[90vh] flex flex-col sm:max-w-2xl">
         <ImportDialogHeader
           title="Importar contatos"
           stepIndex={stepIndex}
@@ -229,26 +228,25 @@ export function ContactImportDialog({
         />
 
         {step === "mapping" && (
-          <ImportProgressSummary
-            mapped={mappedFieldCount}
-            total={EMAIL_CONTACT_IMPORT_FIELDS.length}
-            label="campos mapeados"
-            fullBleed
-          />
+          <div className="flex flex-col gap-3">
+            <ImportProgressSummary
+              mapped={mappedFieldCount}
+              total={EMAIL_CONTACT_IMPORT_FIELDS.length}
+              label="campos mapeados"
+            />
+            {showImportPreview ? (
+              <ContactImportPreviewCard preview={importPreview} variant="detailed" />
+            ) : null}
+          </div>
         )}
 
-        <ImportDialogBody>
+        <div className="overflow-y-auto flex-1 pr-4">
           {step === "upload" && (
             <LeadFileDropzone
               onFileSelected={handleFileSelected}
               onError={(message) => toast.error(toUserToastMessage(message))}
               disabled={isParsing}
             />
-          )}
-          {step === "mapping" && showImportPreview && (
-            <div className="-mx-6 mb-4 border-b border-border px-6 pb-4">
-              <ContactImportPreviewCard preview={importPreview} variant="detailed" />
-            </div>
           )}
           {step === "mapping" && (
             <ContactFieldMapper
@@ -285,9 +283,9 @@ export function ContactImportDialog({
               )}
             </div>
           )}
-        </ImportDialogBody>
+        </div>
 
-        <ImportDialogFooter>
+        <DialogFooter>
           {step === "upload" && (
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={isParsing}>
               Cancelar
@@ -330,8 +328,8 @@ export function ContactImportDialog({
               )}
             </>
           )}
-        </ImportDialogFooter>
-      </ImportDialogContent>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

@@ -124,12 +124,6 @@ describe("isPublicPageRoute", () => {
     expect(isPublicPageRoute("/documentos/some-token")).toBe(true)
   })
 
-  it("abre o autocadastro do funcionário sem login, mas não a raiz", () => {
-    expect(isPublicPageRoute("/cadastro/some-token")).toBe(true)
-    expect(requiresAuth("/cadastro/some-token")).toBe(false)
-    expect(isPublicPageRoute("/cadastro")).toBe(false)
-  })
-
   it("allows public adhesion share paths", () => {
     expect(isPublicPageRoute("/adesao/some-token")).toBe(true)
   })
@@ -149,9 +143,8 @@ describe("isAuthRedirectRoute", () => {
 })
 
 describe("requiresManagerRole", () => {
-  it("usuários e times exige login, e o nível de cada time é conferido pela API", () => {
-    expect(requiresManagerRole(`/${USER_A}/manager-users`)).toBe(false)
-    expect(requiresAuth(`/${USER_A}/manager-users`)).toBe(true)
+  it("requires manager for tenant manager-users route", () => {
+    expect(requiresManagerRole(`/${USER_A}/manager-users`)).toBe(true)
   })
 
   it("requires manager for legacy integrations route", () => {
@@ -165,12 +158,6 @@ describe("requiresManagerRole", () => {
 
   it("delega formulários às permissões dinâmicas de edição e aprovação", () => {
     expect(requiresManagerRole(`/${USER_A}/forms`)).toBe(false)
-  })
-
-  it("leads excluídos é só do gestor (master ou gerente)", () => {
-    expect(requiresManagerRole(`/${USER_A}/leads-excluidos`)).toBe(true)
-    expect(isTenantAppRoute(`/${USER_A}/leads-excluidos`)).toBe(true)
-    expect(requiresAuth(`/${USER_A}/leads-excluidos`)).toBe(true)
   })
 
 })

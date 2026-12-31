@@ -147,7 +147,6 @@ test.describe("regularização da assinatura", () => {
     await page.goto(`/pagamento/${E2E_MASTER_SUPABASE_ID}`)
     await expect(page.getByRole("heading", { name: "Renove sua assinatura" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Período do plano" })).toBeVisible()
-    await expect(page.getByText("Com atraso maior que o período escolhido, começa no dia do pagamento.")).toBeVisible()
     await expect(page.getByText("R$ 59,90").first()).toBeAttached()
 
     // Fase "Plano e itens": não há envio nem aviso de termos; Continuar leva aos dados do pagador.

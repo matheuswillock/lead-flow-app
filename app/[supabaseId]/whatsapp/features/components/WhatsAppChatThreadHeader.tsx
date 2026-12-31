@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { ArrowLeft, ChevronDown, ExternalLink, MoreHorizontal, UserPlus } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/reui/avatar"
 import { Badge } from "@/components/reui/badge"
@@ -46,38 +47,27 @@ function toOwnerOption(assignee: WhatsAppConversationAssignee | null): WhatsAppO
   return { profileId: assignee.id, fullName: assignee.fullName, profileIconUrl: assignee.profileIconUrl }
 }
 
-// Lista todos os leads vinculados (id e status de cada um); abre o dialog do Lead na própria tela.
+function boardLeadHref(supabaseId: string, leadId: string): string {
+  return `/${supabaseId}/board?leadId=${leadId}`
+}
+
+// Lista todos os leads vinculados (id e status de cada um); o principal fica marcado.
 function OpenLeadControl({
+  supabaseId,
   leads,
   primaryLeadId,
-  onOpenLead,
 }: {
+  supabaseId: string
   leads: WhatsAppConversationLinkedLead[]
   primaryLeadId: string | null
-  onOpenLead: (leadId: string) => void
 }) {
-  if (leads.length === 1) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="min-h-11 gap-1.5"
-        onClick={() => onOpenLead(leads[0].id)}
-      >
-        <ExternalLink className="h-3.5 w-3.5" />
-        Abrir lead
-      </Button>
-    )
-  }
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5">
           <ExternalLink className="h-3.5 w-3.5" />
           Abrir lead
-          <span className="tabular-nums">({leads.length})</span>
+          {leads.length > 1 ? <span className="tabular-nums">({leads.length})</span> : null}
           <ChevronDown className="h-3.5 w-3.5" />
         </Button>
       </DropdownMenuTrigger>
@@ -85,19 +75,17 @@ function OpenLeadControl({
         {leads.map((lead) => {
           const statusMeta = getLeadStatusBadgeMeta(lead.status)
           return (
-            <DropdownMenuItem
-              key={lead.id}
-              onSelect={() => onOpenLead(lead.id)}
-              className="flex items-center gap-2"
-            >
-              <span className="min-w-0 flex-1 truncate">{lead.name}</span>
-              {lead.id === primaryLeadId ? (
-                <span className="text-xs text-muted-foreground">Principal</span>
-              ) : null}
-              <Badge variant="outline" className={cn("h-5 text-[11px]", statusMeta.className)}>
-                {statusMeta.label}
-              </Badge>
-              <span className="font-mono text-[11px] text-muted-foreground">#{lead.id.slice(0, 8)}</span>
+            <DropdownMenuItem key={lead.id} asChild>
+              <Link href={boardLeadHref(supabaseId, lead.id)} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">{lead.name}</span>
+                {lead.id === primaryLeadId ? (
+                  <span className="text-xs text-muted-foreground">Principal</span>
+                ) : null}
+                <Badge variant="outline" className={cn("h-5 text-[11px]", statusMeta.className)}>
+                  {statusMeta.label}
+                </Badge>
+                <span className="font-mono text-[11px] text-muted-foreground">#{lead.id.slice(0, 8)}</span>
+              </Link>
             </DropdownMenuItem>
           )
         })}
@@ -107,11 +95,11 @@ function OpenLeadControl({
 }
 
 interface WhatsAppChatThreadHeaderProps {
+  supabaseId: string
   conversation: WhatsAppConversation
   title: string
   statusMeta: LeadStatusBadgeMeta | null
   onBackMobile: () => void
-  onOpenLead: (leadId: string) => void
   onOpenLinkLead: () => void
   onUnlinkLead: (leadId: string) => Promise<void>
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
@@ -122,11 +110,11 @@ interface WhatsAppChatThreadHeaderProps {
 }
 
 export function WhatsAppChatThreadHeader({
+  supabaseId,
   conversation,
   title,
   statusMeta,
   onBackMobile,
-  onOpenLead,
   onOpenLinkLead,
   onUnlinkLead,
   onAssignConversation,
@@ -211,9 +199,9 @@ export function WhatsAppChatThreadHeader({
           {linkedLeads.length > 0 ? (
             <>
               <OpenLeadControl
+                supabaseId={supabaseId}
                 leads={linkedLeads}
                 primaryLeadId={conversation.leadId}
-                onOpenLead={onOpenLead}
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

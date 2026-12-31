@@ -855,11 +855,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
     }
 
     await this.repository.deleteTeamMember(teamId, validatedData.profileId);
-    await this.memberRemovalFollowUp.handle({
-      teamId,
-      removedProfileId: validatedData.profileId,
-      audit: { actorProfileId: profileId, source: "app" },
-    });
+    await this.memberRemovalFollowUp.handle({ teamId, removedProfileId: validatedData.profileId });
 
     return {
       output: new Output(true, ["Usuário removido do time com sucesso"], [], null),
@@ -1106,11 +1102,7 @@ export class ManagerAccountUsersUseCase implements IManagerAccountUsersUseCase {
 
     await this.repository.deleteTeamMember(teamId, userId);
     // Leads sem responsável + aviso aos managers + sessão encerrada (cada etapa falha sozinha).
-    await this.memberRemovalFollowUp.handle({
-      teamId,
-      removedProfileId: userId,
-      audit: { actorProfileId: profileId, source: "app" },
-    });
+    await this.memberRemovalFollowUp.handle({ teamId, removedProfileId: userId });
 
     await this.memberProBilling.syncBillingAfterUsageChange(managerId, "remove_user");
 

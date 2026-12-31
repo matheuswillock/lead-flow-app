@@ -118,7 +118,7 @@ export class CrossAccountMembersUseCase implements ICrossAccountMembersUseCase {
         return new Output(
           false,
           [],
-          ["Usuário não encontrado. Crie o usuário em Usuários e times antes de convidar externamente."],
+          ["Usuário não encontrado. Crie o usuário em Gerenciar Usuários antes de convidar externamente."],
           null
         );
       }

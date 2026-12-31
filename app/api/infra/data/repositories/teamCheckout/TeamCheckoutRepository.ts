@@ -53,8 +53,6 @@ export class TeamCheckoutRepository implements ITeamCheckoutRepository {
         data: {
           masterId: input.masterId,
           name: input.teamName,
-          color: input.color,
-          icon: input.icon,
         },
       })
 

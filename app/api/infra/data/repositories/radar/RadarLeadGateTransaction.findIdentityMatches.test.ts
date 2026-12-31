@@ -49,7 +49,6 @@ function makeGate(rows: LeadRow[]) {
   })
   const transaction = {
     $executeRaw: mock(async () => 1),
-    $queryRaw: mock(async () => []),
     lead: { findFirst },
   }
   const database = {

@@ -391,6 +391,7 @@ export function AppSidebar({
                                 <SidebarMenuSubItem key={child.title}>
                                   <SidebarMenuSubButton asChild isActive={isItemActive(child.url)}>
                                     <Link href={child.url}>
+                                      {child.icon ? <child.icon className="size-4 shrink-0" /> : null}
                                       <span>{child.title}</span>
                                     </Link>
                                   </SidebarMenuSubButton>

@@ -12,9 +12,18 @@ export interface MemberProAccessWindow {
   accessExpiresAt: Date;
 }
 
-/** Janela Member PRO é sempre `start + 100 dias`; nunca preserva janelas legadas maiores. */
-export function resolveMemberProAccessWindow(input: { start: Date }): MemberProAccessWindow {
+export function resolveMemberProAccessWindow(input: {
+  start: Date;
+  currentExpiresAt?: Date | null;
+}): MemberProAccessWindow {
   const accessExpiresAt = new Date(input.start.getTime() + MEMBER_PRO_ACCESS_DAYS * DAY_MS);
+  if (input.currentExpiresAt && input.currentExpiresAt.getTime() > accessExpiresAt.getTime()) {
+    return {
+      accessStartsAt: input.start,
+      accessExpiresAt: input.currentExpiresAt,
+    };
+  }
+
   return { accessStartsAt: input.start, accessExpiresAt };
 }
 

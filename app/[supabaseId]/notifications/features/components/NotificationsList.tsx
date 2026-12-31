@@ -23,10 +23,6 @@ import {
   hasStudioDomainDnsLink,
 } from "@/lib/notifications/build-notification-url";
 import { formatIntimezone } from "@/lib/dates";
-import {
-  LEAD_DELETION_BURST_BADGE_LABEL,
-  LEAD_DELETION_BURST_LINK_LABEL,
-} from "@/lib/leads/lead-deletion-copy";
 import type { NotificationItem } from "../context/NotificationsTypes";
 
 type NotificationsListProps = {
@@ -96,7 +92,6 @@ function resolveNotificationTargets(notification: NotificationItem, supabaseId: 
   const canFixDns = hasStudioDomainDnsLink(notification.type, notification.metadata);
   const isMeetingDigestFallback =
     notification.type === "MEETING_FOLLOW_UP_DIGEST" && !canOpenLead && !leadHref.startsWith("http");
-  const isDeletedLeadsBurst = notification.type === "LEAD_DELETION_BURST";
 
   return {
     leadHref,
@@ -104,7 +99,6 @@ function resolveNotificationTargets(notification: NotificationItem, supabaseId: 
     canOpenLead,
     canFixDns,
     isMeetingDigestFallback,
-    isDeletedLeadsBurst,
   };
 }
 
@@ -115,31 +109,15 @@ function NotificationDestinationLinks({
   notification: NotificationItem;
   supabaseId: string;
 }) {
-  const {
-    leadHref,
-    scheduleShareUrl,
-    canOpenLead,
-    canFixDns,
-    isMeetingDigestFallback,
-    isDeletedLeadsBurst,
-  } = resolveNotificationTargets(notification, supabaseId);
+  const { leadHref, scheduleShareUrl, canOpenLead, canFixDns, isMeetingDigestFallback } =
+    resolveNotificationTargets(notification, supabaseId);
 
-  if (!canFixDns && !canOpenLead && !scheduleShareUrl && !isMeetingDigestFallback && !isDeletedLeadsBurst) {
+  if (!canFixDns && !canOpenLead && !scheduleShareUrl && !isMeetingDigestFallback) {
     return <span className="text-xs text-muted-foreground">—</span>;
   }
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {isDeletedLeadsBurst ? (
-        <Link
-          href={leadHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11"
-        >
-          {LEAD_DELETION_BURST_LINK_LABEL}
-          <ExternalLink className="size-3.5" aria-hidden />
-        </Link>
-      ) : null}
-
       {canFixDns ? (
         <Link
           href={leadHref}
@@ -187,7 +165,6 @@ function NotificationDestinationLinks({
 
 function NotificationBadges({ notification }: { notification: NotificationItem }) {
   const isProposalPending = notification.type === "LEAD_PROPOSAL_PENDING";
-  const isDeletedLeadsBurst = notification.type === "LEAD_DELETION_BURST";
   const googleBadge = getGoogleNotificationBadge(notification);
 
   return (
@@ -198,12 +175,6 @@ function NotificationBadges({ notification }: { notification: NotificationItem }
           title="Não vista"
           aria-label="Não vista"
         />
-      ) : null}
-      {isDeletedLeadsBurst ? (
-        <Badge variant="outline" className="gap-1 text-foreground">
-          <Trash2 className="size-3.5" aria-hidden />
-          {LEAD_DELETION_BURST_BADGE_LABEL}
-        </Badge>
       ) : null}
       {isProposalPending ? (
         <Badge

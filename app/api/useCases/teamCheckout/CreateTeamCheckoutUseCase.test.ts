@@ -61,8 +61,6 @@ const INPUT = {
   requesterProfileId: "profile-1",
   masterProfileId: "master-1",
   teamName: "Novo Time",
-  color: "green" as const,
-  icon: "target" as const,
   billingType: "PIX" as const,
   requesterRole: "manager" as const,
   requesterFunctions: [] as never[],
@@ -124,8 +122,6 @@ describe("CreateTeamCheckoutUseCase — regressão pós-refactor (achado codex[b
     expect(repository.createTeamWithMember).toHaveBeenCalledWith({
       masterId: "master-1",
       teamName: "Novo Time",
-      color: "green",
-      icon: "target",
       memberProfileId: "profile-1",
       memberRole: "manager",
       memberFunctions: [],
@@ -204,7 +200,7 @@ describe("CreateTeamCheckoutUseCase — regressão pós-refactor (achado codex[b
     expect(output.isValid).toBe(true)
     expect(repository.createPendingAction).toHaveBeenCalledWith(
       "master-1",
-      expect.objectContaining({ billingDelta: 50, totalCharge: 50, teamName: "Novo Time", color: "green", icon: "target" })
+      expect.objectContaining({ billingDelta: 50, totalCharge: 50, teamName: "Novo Time" })
     )
     expect(sendAddOnPendingPaymentEmailMock).toHaveBeenCalledTimes(1)
     expect(output.result).toEqual({

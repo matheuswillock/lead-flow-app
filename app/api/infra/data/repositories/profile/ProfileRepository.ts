@@ -1,5 +1,4 @@
 import { prisma, withPrismaRetry } from "@/app/api/infra/data/prisma";
-import { removeProfileRecord } from "@/app/api/infra/data/repositories/accountDeletion/profileRecordRemoval";
 import { normalizePhone } from "@/lib/whatsapp/normalize-phone";
 import { phoneContactFields } from "@/lib/phone-contact";
 import type { Country } from "react-phone-number-input";
@@ -35,7 +34,7 @@ class PrismaProfileRepository implements IProfileRepository {
         }
 
         const existingDefaultTeam = await tx.team.findFirst({
-            where: { masterId: profile.id, isDefault: true, deletedAt: null },
+            where: { masterId: profile.id, isDefault: true },
             orderBy: { createdAt: "asc" }
         });
 
@@ -1000,12 +999,10 @@ class PrismaProfileRepository implements IProfileRepository {
         }
     }
 
-    /** Rollback de cadastro: apaga de fato só perfil sem leads; com leads, vira exclusão lógica. */
     async deleteProfile(supabaseId: string): Promise<Profile | null> {
         try {
-            const found = await prisma.profile.findUnique({ where: { supabaseId }, select: { id: true } });
-            if (!found) return null;
-            return await removeProfileRecord(found.id);
+            const profile = await prisma.profile.delete({ where: { supabaseId } });
+            return profile;
         } catch (error) {
             console.error("Error deleting profile:", error);
             return null;

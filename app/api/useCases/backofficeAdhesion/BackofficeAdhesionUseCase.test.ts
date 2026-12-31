@@ -43,8 +43,7 @@ describe("BackofficeAdhesionUseCase.create", () => {
         extraUsers: 0,
         extraTeams: 0,
       },
-      "bo-user-1",
-      { actorProfileId: "op-1", source: "backoffice" }
+      "bo-user-1"
     )
 
     expect(output.isValid).toBe(false)
@@ -73,7 +72,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.update("adh-1", {}, { actorProfileId: "op-1", source: "backoffice" })
+    const output = await useCase.update("adh-1", {})
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual(["Erro ao atualizar adesão"])
@@ -88,7 +87,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.update("adh-1", {}, { actorProfileId: "op-1", source: "backoffice" })
+    const output = await useCase.update("adh-1", {})
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual(["Adesões pagas não podem ser editadas"])
@@ -171,8 +170,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     // não reproduzir a regra de negócio completa de conta convidado.
     const output = await useCase.create(
       { leadId: "lead-1", userType: "common", cycle: "monthly", extraTeams: 0, extraUsers: 0, fullName: "Guest" },
-      null,
-      { actorProfileId: "op-1", source: "backoffice" }
+      null
     )
 
     expect(output.isValid).toBe(false)
@@ -187,7 +185,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.update("adh-1", {}, { actorProfileId: "op-1", source: "backoffice" })
+    const output = await useCase.update("adh-1", {})
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual(["CPF/CNPJ inválido para pagamento por fora"])
@@ -203,8 +201,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     const useCase = new BackofficeAdhesionUseCase(service)
     const output = await useCase.create(
       { leadId: "lead-1", cycle: "monthly", extraTeams: 0, extraUsers: 0, fullName: "Lead" },
-      null,
-      { actorProfileId: "op-1", source: "backoffice" }
+      null
     )
 
     expect(output.isValid).toBe(false)
@@ -219,7 +216,7 @@ describe("BackofficeAdhesionUseCase — sanitiza erro inesperado antes de expor 
     } as unknown as IBackofficeAdhesionService
 
     const useCase = new BackofficeAdhesionUseCase(service)
-    const output = await useCase.update("adh-1", {}, { actorProfileId: "op-1", source: "backoffice" })
+    const output = await useCase.update("adh-1", {})
 
     expect(output.isValid).toBe(false)
     expect(output.errorMessages).toEqual([

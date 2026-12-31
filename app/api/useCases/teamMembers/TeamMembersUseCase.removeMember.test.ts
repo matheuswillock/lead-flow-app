@@ -44,11 +44,7 @@ describe("TeamMembersUseCase.removeMember — depois de remover", () => {
     const output = await useCase.removeMember("sb-master", "team-1", "member-1")
 
     expect(output.isValid).toBe(true)
-    expect(followUp.handle).toHaveBeenCalledWith({
-      teamId: "team-1",
-      removedProfileId: "member-1",
-      audit: { actorProfileId: "master-1", source: "app" },
-    })
+    expect(followUp.handle).toHaveBeenCalledWith({ teamId: "team-1", removedProfileId: "member-1" })
     expect(order).toEqual(["deleteMember", "followUp"])
   })
 

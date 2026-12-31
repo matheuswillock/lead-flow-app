@@ -196,7 +196,7 @@ async function main(): Promise<void> {
       request,
       GPS_TEAM_ID,
       undefined,
-      { autoScheduleMeeting: false, origin: { source: "script", actorProfileId: null } },
+      { autoScheduleMeeting: false },
     )
 
     if (output.isValid) {

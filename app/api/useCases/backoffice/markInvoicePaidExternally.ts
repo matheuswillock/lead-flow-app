@@ -1,5 +1,6 @@
 import type { AsaasAccountId } from "@/lib/asaas"
 import type { PaymentProviderEnvironment } from "@/lib/payment-provider/types"
+import { paymentMethodFromFingerprint } from "@/lib/payment-provider/attempt-method"
 import { Output } from "@/lib/output"
 import {
   buildPendingActionInvoiceId,
@@ -17,8 +18,6 @@ import type {
   RegisterInvoiceExternalPaymentInput,
   RegisterInvoiceExternalPaymentResult,
 } from "@/app/api/infra/data/repositories/invoiceExternalPayment/IInvoiceExternalPaymentRepository"
-import { listProofUrls } from "@/lib/billing/external-payment"
-import { billingTypeOf } from "@/app/api/services/backofficeInvoices/localPayment"
 import { buildPendingActionSale } from "./externalPaymentSaleNotification"
 import {
   parseExternalPaymentInvoiceId,
@@ -78,9 +77,8 @@ export interface ExternalPaymentUseCaseDeps {
     environment: PaymentProviderEnvironment
     externalAccountContext: string
     externalId: string | null
+    requestFingerprint: string
     status: string
-    /** Instruções gravadas com a cobrança; dizem se ela é de PIX ou cartão. */
-    paymentInstructions: unknown
   } | null>
   queryProviderStatus: (input: {
     provider: string
@@ -197,9 +195,7 @@ export function parseExternalPaymentInput(
 
   const proofUrl =
     typeof input.proofUrl === "string" && input.proofUrl.trim() ? input.proofUrl.trim() : null
-  const additionalProofUrls = input.additionalProofUrls ?? []
-  const proofUrls = listProofUrls({ proofUrl, additionalProofUrls })
-  if (!proofUrls.every(isValidExternalProofUrl)) {
+  if (proofUrl && !isValidExternalProofUrl(proofUrl)) {
     return new Output(
       false,
       [],
@@ -210,13 +206,7 @@ export function parseExternalPaymentInput(
 
   const paidAtDate = input.paidAt ? new Date(input.paidAt) : now
   const paidAt = Number.isNaN(paidAtDate.getTime()) ? now.toISOString() : paidAtDate.toISOString()
-  return {
-    reference,
-    proofUrl,
-    ...(additionalProofUrls.length > 0 ? { additionalProofUrls } : {}),
-    operatorId: actor.profileId,
-    paidAt,
-  }
+  return { reference, proofUrl, operatorId: actor.profileId, paidAt }
 }
 
 type TargetPendingAction = NonNullable<
@@ -276,23 +266,22 @@ async function checkProviderChargeAllowsExternalPayment(
   return checkProviderAttemptAllowsExternalPayment(attempt, deps.queryProviderStatus)
 }
 
-type ChargeAttempt = Pick<
-  NonNullable<Awaited<ReturnType<ExternalPaymentUseCaseDeps["findProviderAttemptById"]>>>,
-  "provider" | "environment" | "externalAccountContext" | "externalId" | "status" | "paymentInstructions"
+export type ProviderAttemptForExternalPayment = NonNullable<
+  Awaited<ReturnType<ExternalPaymentUseCaseDeps["findProviderAttemptById"]>>
 >
 
 /**
- * Regra do provedor sem cancelamento: cobrança paga ou ainda aberta bloqueia a baixa, porque o provedor
- * não cancela. Sem tentativa, sem id no provedor ou já recusada, não há cobrança a conferir.
+ * Regra do provedor (AbacatePay): cobrança paga ou ainda aberta bloqueia a baixa, porque o provedor
+ * não cancela. Sem tentativa ou sem id no provedor não há cobrança a conferir.
  */
 export async function checkProviderAttemptAllowsExternalPayment(
-  attempt: ChargeAttempt | null,
+  attempt: ProviderAttemptForExternalPayment | null,
   queryProviderStatus: ExternalPaymentUseCaseDeps["queryProviderStatus"]
 ): Promise<Output | null> {
   if (attempt?.status === "CONFIRMED") {
     return new Output(false, [], ["Esta fatura já está paga no provedor"], null)
   }
-  if (!attempt?.externalId || attempt.status === "FAILED") return null
+  if (!attempt?.externalId) return null
 
   let remote: { status: string }
   try {
@@ -301,7 +290,7 @@ export async function checkProviderAttemptAllowsExternalPayment(
       environment: attempt.environment,
       externalAccountContext: attempt.externalAccountContext,
       externalId: attempt.externalId,
-      method: billingTypeOf(attempt.paymentInstructions) === "CREDIT_CARD" ? "CARD" : "PIX",
+      method: paymentMethodFromFingerprint(attempt.requestFingerprint) ?? "PIX",
     })
   } catch (queryError) {
     console.warn(

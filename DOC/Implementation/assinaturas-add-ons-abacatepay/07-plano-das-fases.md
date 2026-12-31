@@ -136,9 +136,7 @@ Complementa as fases A e C: o que o master vê e faz quando a conta está em car
 | Cobrança Asaas sem vínculo local e renovação recorrente | Sim (`asaas_unlinked`) | novo model `InvoiceExternalPayment`; avança a vigência (ver D19) |
 | Cobrança avulsa do backoffice (`BackofficePayment`) | Sim | nova coluna `BackofficePayment.externalPayment` |
 | Parcela de adesão já externa (`adhesion_external`) | "Paga externamente" por definição | mesmo ledger |
-| Renovação (`BillingGracePayment`) | Sim (D32) | nova coluna `BillingGracePayment.externalPayment` |
-| Parcela de adesão ainda sem cobrança | Sim (D32) | `installmentLedger` da adesão (`paymentSource=EXTERNAL`) |
-| Compra por provedor (`PlatformPurchase` sem cobrança antiga) | Sim (D32) | `PlatformPurchase.metadata.externalPayment` |
+| Compras por provedor, `BillingGracePayment`, `BackofficeAdhesionPayment` | Não aparecem na aba Faturas | sem baixa; listá-los é pré-requisito |
 
 Regras comuns: referência obrigatória, só pendente ou vencida, recusa paga ou cancelada, idempotente, cobrança Asaas aberta cancelada antes, cobrança de provedor aberta ou paga bloqueia. A baixa emite a notificação de venda (D20). Uma migration (`20261130005300_baixa-externa-cobranca-avulsa-e-renovacao.sql`) cria a coluna e a tabela e **não foi aplicada em nenhum banco**.
 

@@ -19,8 +19,6 @@ export class TaskOverdueReminderRepository {
         status: "PENDING",
         task: {
           OR: [{ endAt: { lt: now } }, { endAt: null, startAt: { lt: now } }],
-          // Tarefa de lead na lixeira não gera lembrete: o lead some junto com as tarefas.
-          lead: { deletedAt: null },
         },
       },
       select: {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime } from "bun:test"
+import { beforeEach, describe, expect, it, mock } from "bun:test"
 import type { RenewalAccount } from "@/app/api/shared/billing/renewalQuote"
 import type { SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
 
@@ -202,10 +202,6 @@ describe("BillingGracePaymentService.createPixPayment — escopo da chave de ide
 })
 
 describe("BillingGracePaymentService — prazo escolhido", () => {
-  afterEach(() => {
-    setSystemTime()
-  })
-
   it("cobra a renovação no cartão pelo valor de cartão e associa a tentativa", async () => {
     const service = new BillingGracePaymentService(async () => CYCLE_OPTIONS.map((option) => ({
       ...option,
@@ -269,22 +265,11 @@ describe("BillingGracePaymentService — prazo escolhido", () => {
   })
 
   it("a cotação lista cada prazo com quem está sendo cobrado", async () => {
-    setSystemTime(new Date("2026-11-07T12:00:00.000Z"))
     const quote = await newService().getQuote("sb-a")
 
     expect(quote.cycles.map((cycle) => cycle.cycle)).toEqual(["monthly", "quarterly", "annual"])
     expect(quote.cycles[0].billedUsers.map((user) => user.id)).toEqual(["u-ana", "u-bia"])
     expect(quote.cycles[0].periodStart).toBe("2026-11-01T03:00:00.000Z")
-  })
-
-  it("com atraso maior que o prazo, a cotação mostra o período a partir de hoje", async () => {
-    setSystemTime(new Date("2026-12-28T12:00:00.000Z"))
-
-    const quote = await newService().getQuote("sb-a")
-
-    expect(quote.cycles[0].periodStart).toBe("2026-12-28T12:00:00.000Z")
-    expect(quote.cycles[0].periodEnd).toBe("2027-01-28T12:00:00.000Z")
-    expect(quote.cycles[1].periodStart).toBe("2026-11-01T03:00:00.000Z")
   })
 
   it("devolve o ciclo anterior no vocabulário do checkout para conta legada", async () => {

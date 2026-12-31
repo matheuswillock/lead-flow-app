@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { AlertTriangle, Mail, Shield, User } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message"
-import { BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE } from "@/lib/leads/lead-deletion-copy"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import {
@@ -132,7 +131,7 @@ export function BackofficeClientDeleteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" />
-            Atenção: a conta e o acesso não podem ser restaurados pelo app
+            Atenção: Esta ação é irreversível
           </DialogTitle>
         </DialogHeader>
 
@@ -144,7 +143,7 @@ export function BackofficeClientDeleteDialog({
           <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 space-y-2">
             <div className="flex items-start gap-2 text-sm text-destructive">
               <span className="mt-0.5">•</span>
-              <span>{BACKOFFICE_CLIENT_DELETION_LEADS_NOTICE}</span>
+              <span>Todos os times e dados do cliente serão deletados permanentemente</span>
             </div>
             <div className="flex items-start gap-2 text-sm text-destructive">
               <span className="mt-0.5">•</span>
@@ -202,7 +201,7 @@ export function BackofficeClientDeleteDialog({
             onClick={handleDelete}
             disabled={isDeleting}
           >
-            {isDeleting ? "Excluindo..." : "Excluir conta"}
+            {isDeleting ? "Excluindo..." : "Excluir conta permanentemente"}
           </Button>
         </DialogFooter>
       </DialogContent>

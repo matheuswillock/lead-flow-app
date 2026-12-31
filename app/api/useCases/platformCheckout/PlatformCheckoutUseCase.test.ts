@@ -330,18 +330,6 @@ describe("PlatformCheckoutUseCase.applyExternalPayment (baixa externa do backoff
     expect(saved.metadata).toEqual({ teamName: "Time A", externalPayment })
   })
 
-  it("quita compra que nunca virou cobrança remota, uma vez só", async () => {
-    const { repo, useCase, checkoutId } = await seedPurchase()
-    const input = { purchaseId: checkoutId, asaasPaymentId: null, externalPayment }
-
-    const first = await useCase.applyExternalPayment(input)
-    const second = await useCase.applyExternalPayment(input)
-
-    expect(first.isValid).toBe(true)
-    expect(second.errorMessages[0]).toContain("já foi paga")
-    expect(repo.items.get(checkoutId)).toMatchObject({ status: "paid", metadata: { externalPayment } })
-  })
-
   it("recusa compra já paga e não reaplica (idempotente)", async () => {
     const { repo, useCase, checkoutId } = await seedPurchase()
     const input = { purchaseId: checkoutId, asaasPaymentId: "pay_1", account: "primary" as const, externalPayment }

@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { TransferToTeamSanitization } from "@/app/api/infra/data/repositories/lead/ILeadRepository";
 import type {
   ListMultiskillTransferTargetsResult,
@@ -39,7 +38,7 @@ export interface IMultiskillTransferRepository {
     role: string;
     canTransferAccountLeads: boolean;
   } | null>;
-  clearLeadTransferFlag(leadId: string, audit: LeadAuditContext): Promise<{ id: string }>;
+  clearLeadTransferFlag(leadId: string): Promise<{ id: string }>;
   createMultiskillLeadTransfer(data: {
     leadId: string;
     fromTeamId: string;
@@ -50,7 +49,7 @@ export interface IMultiskillTransferRepository {
     toManagerId: string;
     transferTagUsed: boolean;
     preScheduledAt: Date | null;
-  }, audit: LeadAuditContext): Promise<unknown>;
+  }): Promise<unknown>;
 }
 
 export type MultiskillTransferSearchFilter = Prisma.ProfileWhereInput;

@@ -39,11 +39,9 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/reui/dropdown-menu";
-import { Loader2, Mail, Share2, Video, X } from "lucide-react";
+import { Loader2, Mail, Share2, X } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
-import { useFeatureAccess } from "@/app/context/FeatureAccessContext";
 import { useTeamContext } from "@/app/context/TeamContext";
-import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import {
@@ -172,42 +170,6 @@ export function ScheduleMeetingDialog({
     [availableClosers, closerId]
   );
   const isOnlineMeeting = meetingType === "online";
-  const { hasAccess } = useFeatureAccess();
-  const hasStudioMeet = hasAccess(FEATURE_SLUGS.STUDIO_MEET);
-  const [isGeneratingStudioMeet, setIsGeneratingStudioMeet] = useState(false);
-
-  const handleGenerateStudioMeetLink = async () => {
-    if (!activeTeamId || !supabaseId) return;
-    setIsGeneratingStudioMeet(true);
-    try {
-      const startsAt = isValidDate(meetingDate) ? meetingDate : new Date();
-      const response = await fetch(`${API_CLIENT_BASE}/teams/${activeTeamId}/studio-meet/rooms`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-supabase-user-id": supabaseId,
-          "x-team-id": activeTeamId,
-        },
-        body: JSON.stringify({
-          title: meetingTitle.trim() || `Reunião com ${lead.name}`,
-          startsAt: startsAt.toISOString(),
-          durationMinutes: 30,
-          leadId: lead.id,
-        }),
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data?.isValid || !data?.result?.path) {
-        throw new Error(data?.errorMessages?.join(", ") || "Não foi possível gerar a sala Studio Meet.");
-      }
-      const absoluteUrl = `${window.location.origin}${data.result.path}`;
-      setMeetingLink(absoluteUrl);
-      toast.success("Sala Studio Meet gerada e vinculada ao agendamento.");
-    } catch (error) {
-      toastUserError(error);
-    } finally {
-      setIsGeneratingStudioMeet(false);
-    }
-  };
   const requiresManualMeetingLink = !!selectedCloser && !selectedCloser.googleCalendarConnected;
   const meetingLinkValidation = useMemo(
     () =>
@@ -959,28 +921,9 @@ export function ScheduleMeetingDialog({
             {/* Link da reunião — só para agendamento Online */}
             {!isPreSchedule && isOnlineMeeting && (
               <div className="grid gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="meetingLink">
-                    Link da reunião {isOnlineMeeting && requiresManualMeetingLink ? "(obrigatório para este closer)" : ""}
-                  </Label>
-                  {hasStudioMeet && activeTeamId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isGeneratingStudioMeet}
-                      onClick={() => void handleGenerateStudioMeetLink()}
-                      className="h-7 gap-1.5 text-xs"
-                    >
-                      {isGeneratingStudioMeet ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Video className="size-3.5" />
-                      )}
-                      Gerar sala Studio Meet
-                    </Button>
-                  )}
-                </div>
+                <Label htmlFor="meetingLink">
+                  Link da reunião {isOnlineMeeting && requiresManualMeetingLink ? "(obrigatório para este closer)" : ""}
+                </Label>
                 <Input
                   id="meetingLink"
                   type="url"

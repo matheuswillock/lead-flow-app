@@ -1,10 +1,4 @@
 import { prisma } from "@/app/api/infra/data/prisma"
-import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
-import {
-  TEAM_CASCADE_TX_OPTIONS,
-  softDeleteProfileTx,
-  softDeleteTeamTx,
-} from "@/app/api/infra/data/repositories/accountDeletion/softDeleteCascade"
 import { phoneContactFields } from "@/lib/phone-contact"
 import type { Prisma, UserRole, UserFunction } from "@prisma/client"
 import { subscriptionCreditRepository } from "@/app/api/infra/data/repositories/billing/SubscriptionCreditRepository"
@@ -420,7 +414,6 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     const normalizedQuery = options.query?.trim()
     const teamsWhere: Prisma.TeamWhereInput = {
       masterId: master.id,
-      deletedAt: null,
       ...(normalizedQuery
         ? {
             OR: [
@@ -516,7 +509,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       }),
       prisma.team.count({ where: teamsWhere }),
       prisma.team.findMany({
-        where: { masterId: master.id, deletedAt: null },
+        where: { masterId: master.id },
         select: {
           id: true,
           name: true,
@@ -839,8 +832,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     }
   }
 
-  /** Exclusão lógica do master e dos membros dos times dele. O autor é o operador do backoffice. */
-  async deleteMasterUserWithAllMembers(masterProfileId: string, actorProfileId: string): Promise<{
+  async deleteMasterUserWithAllMembers(masterProfileId: string): Promise<{
     masterSupabaseId: string | null
     memberSupabaseIds: string[]
   }> {
@@ -856,9 +848,6 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
       })
 
       if (!master) return
-
-      // Primeira escrita da transação: o trigger de auditoria precisa do autor já definido.
-      await setLeadAuditContext(tx, { actorProfileId, source: "backoffice" })
 
       result.masterSupabaseId = master.supabaseId
 
@@ -886,26 +875,35 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         data: { managerId: null },
       })
 
-      // Membros primeiro: o master por último, porque a cascata dele manda os times e leads para a lixeira.
-      const now = new Date()
-      for (const memberProfileId of memberProfileIds) {
-        await softDeleteProfileTx(tx, { profileId: memberProfileId, actorProfileId, now })
+      await tx.teamMember.deleteMany({
+        where: { team: { masterId: masterProfileId } },
+      })
+
+      if (memberProfileIds.length > 0) {
+        await tx.profile.deleteMany({
+          where: { id: { in: memberProfileIds } },
+        })
       }
-      await softDeleteProfileTx(tx, { profileId: masterProfileId, actorProfileId, now })
-    }, TEAM_CASCADE_TX_OPTIONS)
+
+      if (master.supabaseId) {
+        await tx.profile.delete({ where: { supabaseId: master.supabaseId } })
+      } else {
+        await tx.profile.delete({ where: { id: masterProfileId } })
+      }
+    })
 
     return result
   }
 
   async findDefaultTeamByMasterId(masterProfileId: string): Promise<{ id: string; name: string } | null> {
     const team = await prisma.team.findFirst({
-      where: { masterId: masterProfileId, isDefault: true, deletedAt: null },
+      where: { masterId: masterProfileId, isDefault: true },
       select: { id: true, name: true },
     })
     if (team) return team
 
     return prisma.team.findFirst({
-      where: { masterId: masterProfileId, deletedAt: null },
+      where: { masterId: masterProfileId },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true },
     })
@@ -925,7 +923,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     if (!master) return null
 
     return prisma.team.findMany({
-      where: { masterId: masterProfileId, deletedAt: null },
+      where: { masterId: masterProfileId },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     })
@@ -940,7 +938,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
 
   async findTeamByIdAndMasterId(teamId: string, masterId: string): Promise<{ id: string } | null> {
     return prisma.team.findFirst({
-      where: { id: teamId, masterId, deletedAt: null },
+      where: { id: teamId, masterId },
       select: { id: true },
     })
   }
@@ -952,7 +950,6 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     supabaseId: string | null
     isMaster: boolean
     managerId: string | null
-    hasPermanentSubscription: boolean
   } | null> {
     return prisma.profile.findUnique({
       where: { email },
@@ -963,7 +960,6 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
         supabaseId: true,
         isMaster: true,
         managerId: true,
-        hasPermanentSubscription: true,
       },
     })
   }
@@ -1048,7 +1044,7 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
   async createTeamForMaster(masterProfileId: string, name: string): Promise<{ id: string; name: string }> {
     return prisma.$transaction(async (tx) => {
       const existingTeamsCount = await tx.team.count({
-        where: { masterId: masterProfileId, deletedAt: null },
+        where: { masterId: masterProfileId },
       })
       const team = await tx.team.create({
         data: {
@@ -1109,20 +1105,11 @@ export class BackofficePlatformUsersRepository implements IBackofficePlatformUse
     })
   }
 
-  /** Exclusão lógica pelo backoffice: o autor é o operador autenticado, nunca o master da conta. */
-  async deleteTeam(teamId: string, masterId: string, actorProfileId: string): Promise<void> {
+  async deleteTeam(teamId: string, masterId: string): Promise<void> {
     await prisma.$transaction(async (tx) => {
-      // Primeira escrita da transação: o trigger de auditoria precisa do autor já definido.
-      await setLeadAuditContext(tx, { actorProfileId, source: "backoffice" })
-      const owned = await tx.team.findFirst({
-        where: { id: teamId, masterId, deletedAt: null },
-        select: { id: true },
-      })
-      if (!owned) {
-        throw new Error("Time não encontrado ou já excluído")
-      }
-      await softDeleteTeamTx(tx, { teamId, actorProfileId, now: new Date() })
-    }, TEAM_CASCADE_TX_OPTIONS)
+      await tx.teamMember.deleteMany({ where: { teamId } })
+      await tx.team.delete({ where: { id: teamId, masterId } })
+    })
   }
 
   async updateSupabaseIdForProfile(profileId: string, supabaseId: string): Promise<void> {

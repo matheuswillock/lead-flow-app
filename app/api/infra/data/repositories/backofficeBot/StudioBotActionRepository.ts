@@ -4,7 +4,6 @@ import { leadRepository } from "@/app/api/infra/data/repositories/lead/LeadRepos
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository";
 import { escapeLikePattern } from "@/lib/prisma/escape-like-pattern";
 import { statusAfterScheduleCancel } from "@/lib/lead-meeting";
-import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { isManagerLikeRole } from "@/lib/roles";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { buildStudioBotActivityPayload } from "@/lib/studio-bot/activity-payload";
@@ -187,13 +186,11 @@ class StudioBotActionRepository {
     fileType: string;
     fileSize: number;
     uploadedBy: string;
-  }, audit: LeadAuditContext) {
-    return withLeadAuditContext(audit, (tx) =>
-      tx.leadAttachment.create({
-        data: input,
-        select: { id: true, fileName: true, fileUrl: true },
-      }),
-    );
+  }) {
+    return prisma.leadAttachment.create({
+      data: input,
+      select: { id: true, fileName: true, fileUrl: true },
+    });
   }
 
   async findLeadForSchedule(leadId: string, teamId: string) {
@@ -220,28 +217,26 @@ class StudioBotActionRepository {
     });
   }
 
-  async cancelLatestSchedule(leadId: string, audit: LeadAuditContext) {
+  async cancelLatestSchedule(leadId: string) {
     const schedule = await leadScheduleRepository.findLatestByLeadId(leadId);
     if (!schedule) {
       return null;
     }
-    await leadScheduleRepository.delete(schedule.id, audit);
+    await leadScheduleRepository.delete(schedule.id);
 
     // Mesmo efeito do cancelamento pela agenda: sem agendamento, o lead não fica em Agendado/No Show.
     const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { status: true } });
-    await withLeadAuditContext(audit, (tx) =>
-      tx.lead.update({
-        where: { id: leadId },
-        data: {
-          meetingDate: null,
-          meetingTitle: null,
-          meetingNotes: null,
-          meetingLink: null,
-          meetingHeald: null,
-          status: statusAfterScheduleCancel(lead?.status),
-        },
-      }),
-    );
+    await prisma.lead.update({
+      where: { id: leadId },
+      data: {
+        meetingDate: null,
+        meetingTitle: null,
+        meetingNotes: null,
+        meetingLink: null,
+        meetingHeald: null,
+        status: statusAfterScheduleCancel(lead?.status),
+      },
+    });
     return schedule;
   }
 }

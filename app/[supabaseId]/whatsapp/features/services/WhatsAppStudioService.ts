@@ -1,5 +1,4 @@
 import { API_CLIENT_BASE } from "@/lib/route-map"
-import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
 import type {
   AssignConversationPayload,
   IWhatsAppStudioService,
@@ -14,7 +13,6 @@ import type {
   WhatsAppConversation,
   WhatsAppMessage,
   WhatsAppMessagePatch,
-  WhatsAppMessageTranscriptionResult,
   WhatsAppTeamLeadOption,
   WhatsAppTeamTag,
 } from "../context/WhatsAppStudioTypes"
@@ -300,34 +298,6 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
       { method: "DELETE" },
     )
     return parseOutput<WhatsAppMessagePatch>(response, "Não foi possível apagar a mensagem")
-  }
-
-  async transcribeMessage(
-    teamId: string,
-    conversationId: string,
-    messageId: string,
-    options?: { regenerate?: boolean },
-  ): Promise<WhatsAppMessageTranscriptionResult> {
-    const response = await fetch(
-      `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/transcribe`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ regenerate: Boolean(options?.regenerate) }),
-      },
-    )
-    return parseOutput<WhatsAppMessageTranscriptionResult>(
-      response,
-      "Não foi possível iniciar a transcrição do áudio",
-    )
-  }
-
-  async getLeadById(supabaseId: string, teamId: string, leadId: string): Promise<Lead | null> {
-    const response = await fetch(`${API_CLIENT_BASE}/leads/${encodeURIComponent(leadId)}`, {
-      headers: { "x-supabase-user-id": supabaseId, "x-team-id": teamId },
-      cache: "no-store",
-    })
-    return parseOutput<Lead | null>(response, "Não foi possível carregar os dados do lead")
   }
 
   async listTeamLeadTags(supabaseId: string, teamId: string): Promise<WhatsAppTeamTag[]> {

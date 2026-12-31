@@ -1,5 +1,3 @@
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
-
 export type BackofficeScheduleShareSummary = {
   leadId: string
   leadName: string
@@ -25,7 +23,7 @@ export type BackofficePublicScheduleShareResult = {
 }
 
 export interface IBackofficeScheduleShareService {
-  createPublicShare(input: { leadId: string; audit: LeadAuditContext }): Promise<{
+  createPublicShare(input: { leadId: string }): Promise<{
     publicUrl: string
     expiresAt: string
     summary: BackofficeScheduleShareSummary

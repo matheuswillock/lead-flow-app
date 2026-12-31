@@ -2,9 +2,8 @@
 
 import { ArrowRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/reui/alert";
-import { FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/reui/field";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@/components/reui/field";
 import { ImportMappingHeader } from "@/components/import/ImportMappingHeader";
-import { ImportMappingRow } from "@/components/import/ImportMappingRow";
 import { ImportSelect } from "@/components/import/ImportSelect";
 import {
   LEAD_IMPORT_STATUS_OPTIONS,
@@ -45,7 +44,11 @@ export function LeadStatusMapper({
 
       <FieldGroup className="gap-0">
         {distinctValues.map(({ value, count }) => (
-          <ImportMappingRow key={value} isMapped>
+          <Field
+            key={value}
+            orientation="responsive"
+            className="border-l-2 border-l-primary border-b border-b-border py-4 pl-3"
+          >
             <ImportSelect
               value={statusMapping[value] ?? "new_opportunity"}
               options={LEAD_IMPORT_STATUS_OPTIONS.map((option) => ({
@@ -63,7 +66,7 @@ export function LeadStatusMapper({
                 arquivo.
               </FieldDescription>
             </FieldContent>
-          </ImportMappingRow>
+          </Field>
         ))}
       </FieldGroup>
     </div>

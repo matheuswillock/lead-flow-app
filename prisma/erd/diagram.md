@@ -874,7 +874,6 @@ LEAD_FOLLOW_UP_REMINDER LEAD_FOLLOW_UP_REMINDER
 LEAD_ORPHANED LEAD_ORPHANED
 TEAM_EXPORT_READY TEAM_EXPORT_READY
 TEAM_EXPORT_FAILED TEAM_EXPORT_FAILED
-LEAD_DELETION_BURST LEAD_DELETION_BURST
         }
     
 
@@ -1167,15 +1166,6 @@ revoked revoked
     
 
 
-        LeadDeletionAlertStatus {
-            pending pending
-sending sending
-sent sent
-failed failed
-        }
-    
-
-
         AuditEntityType {
             PROFILE PROFILE
 TEAM TEAM
@@ -1214,14 +1204,6 @@ BACKOFFICE BACKOFFICE
         CommissionInstallmentStatus {
             pending pending
 received received
-        }
-    
-
-
-        team_registration_request_status {
-            pending pending
-approved approved
-rejected rejected
         }
     
 
@@ -1776,28 +1758,19 @@ failed failed
     
 
 
-        WhatsAppStudioTranscriptionStatus {
-            pending pending
-processing processing
-completed completed
-failed failed
+        dialer_license_seat_status {
+            AVAILABLE AVAILABLE
+ASSIGNED ASSIGNED
+SUSPENDED SUSPENDED
+REVOKED REVOKED
         }
     
 
 
-        StudioMeetRoomStatus {
-            scheduled scheduled
-live live
-ended ended
-cancelled cancelled
-        }
-    
-
-
-        StudioMeetModerationAction {
-            mute_audio mute_audio
-mute_video mute_video
-kick kick
+        dialer_call_direction {
+            OUTBOUND OUTBOUND
+INBOUND INBOUND
+MANUAL MANUAL
         }
     
   "corretor_studio_profiles" {
@@ -2095,7 +2068,6 @@ kick kick
     AsaasAccount asaas_account 
     String reference 
     String proof_url "❓"
-    String additional_proof_urls 
     String operator_id 
     DateTime paid_at 
     Decimal amount 
@@ -2132,7 +2104,6 @@ kick kick
     String revoked_team_ids 
     String added_team_names 
     Json added_users 
-    Json external_payment "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -2304,8 +2275,6 @@ kick kick
     String qualification_lead_organization "❓"
     String qualification_avg_users "❓"
     String qualification_profile_fit "❓"
-    DateTime deletedAt "❓"
-    DateTime purgeAfter "❓"
     }
   
 
@@ -2739,7 +2708,6 @@ kick kick
     LeadOriginChannel originChannel "❓"
     Json originMetadata "❓"
     DateTime deletedAt "❓"
-    DateTime purgeAfter "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -2762,54 +2730,6 @@ kick kick
     String id "🗝️"
     String emoji 
     String emojiUnified 
-    DateTime createdAt 
-    }
-  
-
-  "corretor_studio_lead_deletion_guards" {
-    DateTime pausedUntil "❓"
-    Int consecutiveSeries 
-    Json recentDeletions 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "corretor_studio_lead_deletion_bursts" {
-    String id "🗝️"
-    Int seriesNumber 
-    DateTime openedAt 
-    DateTime pausedUntil 
-    String leadIds 
-    String actorProfileIds 
-    Json snapshot "❓"
-    Boolean alertTriggered 
-    DateTime createdAt 
-    }
-  
-
-  "corretor_studio_lead_deletion_alert_deliveries" {
-    String id "🗝️"
-    String recipientEmail 
-    LeadDeletionAlertStatus status 
-    Int attempts 
-    String lastError "❓"
-    String providerMessageId "❓"
-    DateTime nextAttemptAt 
-    DateTime sentAt "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
-  "corretor_studio_lead_file_purges" {
-    String id "🗝️"
-    String leadId 
-    String bucket 
-    String path 
-    Int attempts 
-    String lastError "❓"
-    DateTime nextAttemptAt 
     DateTime createdAt 
     }
   
@@ -3061,38 +2981,9 @@ kick kick
     Boolean isDefault 
     Int meeting_duration_minutes 
     Boolean lead_form_quote_enabled 
-    String color "❓"
-    String icon "❓"
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
-    }
-  
-
-  "team_registration_links" {
-    String id "🗝️"
-    String token 
-    String account_id 
-    String team_id 
-    String created_by_profile_id "❓"
-    DateTime expires_at 
-    DateTime canceled_at "❓"
-    DateTime created_at 
-    }
-  
-
-  "team_registration_requests" {
-    String id "🗝️"
-    String link_id 
-    String account_id 
-    String team_id 
-    String full_name 
-    String email 
-    String phone 
-    TeamRegistrationRequestStatus status 
-    String reviewed_by_profile_id "❓"
-    DateTime reviewed_at "❓"
-    DateTime created_at 
     }
   
 
@@ -5481,11 +5372,6 @@ kick kick
     String mediaUrl "❓"
     String mediaMimeType "❓"
     String mediaFileName "❓"
-    String transcription "❓"
-    WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
-    String transcriptionError "❓"
-    DateTime transcribedAt "❓"
-    Int transcriptionAttempts 
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"
@@ -5506,66 +5392,134 @@ kick kick
     String webhookSecretPrevious "❓"
     Boolean audioRecordingEnabled 
     String audioRecordingTeamIds 
-    Boolean audioTranscriptionEnabled 
-    String audioTranscriptionTeamIds 
-    String audioTranscriptionUserIds 
-    String whisperBaseUrl "❓"
-    String whisperApiKey "❓"
-    String whisperModel "❓"
-    String whisperEffort "❓"
-    Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "studio_meet_rooms" {
+  "dialer_provider_accounts" {
     String id "🗝️"
-    String code 
-    String title 
-    StudioMeetRoomStatus status 
-    DateTime startsAt 
-    DateTime endsAt 
-    Int durationMinutes 
-    Int extendedMinutes 
-    Int maxParticipants 
+    String providerKey 
+    String accountLabel 
+    String subdomain 
+    String sipDomain 
+    String sipWssUrl "❓"
+    String encryptedMasterToken 
+    String encryptionKeyId 
+    String webhookSecretHash "❓"
+    Boolean isActive 
+    Int maxSeats 
+    Int maxCampaigns 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_license_seats" {
+    String id "🗝️"
+    Int externalAgentId 
+    String telephonyId "❓"
+    String extensionNumber "❓"
+    String encryptedExtensionPassword "❓"
+    String encryptionKeyId 
+    DialerLicenseSeatStatus status 
+    DateTime assignedAt "❓"
+    DateTime revokedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_team_configs" {
+    String id "🗝️"
+    Int externalTeamId 
+    String encryptedSupervisorToken 
+    String encryptedAgentServiceToken 
+    String encryptionKeyId 
+    Int externalCampaignIds 
+    String displayName "❓"
+    Boolean isEnabled 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_radar_rule_sets" {
+    String id "🗝️"
+    Json rulesJson 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_call_monitorings" {
+    String id "🗝️"
+    String externalCallSid 
+    Json criteriaScoresJson 
+    Decimal overallScore 
+    String strengthNote "❓"
+    String improvementNote "❓"
+    String agreedAction "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "dialer_audit_logs" {
+    String id "🗝️"
+    String action 
+    Json metadata "❓"
+    DateTime createdAt 
+    }
+  
+
+  "dialer_call_logs" {
+    String id "🗝️"
+    String externalCallId "❓"
+    String externalCallSid 
+    Int externalCampaignId "❓"
+    Int externalAgentId "❓"
+    String phone 
+    DialerCallDirection direction 
+    String status 
+    Int qualificationId "❓"
+    String qualificationName "❓"
+    Boolean isDmc 
+    Boolean isConversion 
+    Int speakingSeconds 
+    DateTime startedAt 
     DateTime endedAt "❓"
+    String leadActivityId "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "studio_meet_moderation_logs" {
+  "dialer_daily_agent_snapshots" {
     String id "🗝️"
-    String targetIdentity 
-    StudioMeetModerationAction action 
-    DateTime createdAt 
-    }
-  
-
-  "backoffice_studio_meet_configs" {
-    String id "🗝️"
-    String key 
-    String livekitUrl "❓"
-    String apiKey "❓"
-    String apiSecret "❓"
-    String updatedByProfileId "❓"
+    Int externalAgentId 
+    DateTime snapshotDate 
+    Int loggedSeconds 
+    Int speakingSeconds 
+    Int idleSeconds 
+    Int acwSeconds 
+    Int breakSeconds 
+    Int totalCalls 
+    Int connectedCalls 
+    Int dmcCount 
+    Int conversionCount 
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "studio_meet_quality_samples" {
-    String id "🗝️"
-    String participantIdentity 
-    Int resolutionHeight "❓"
-    Float fps "❓"
-    Int bitrateKbps "❓"
-    Float packetLossPercent "❓"
-    Int rttMs "❓"
-    String qualityLimitationReason "❓"
+  "dialer_rate_limit_windows" {
+    String key "🗝️"
+    DateTime windowStart "🗝️"
+    Int count 
     DateTime createdAt 
+    DateTime updatedAt 
     }
   
     "corretor_studio_profiles" |o--|| "UserRole" : "enum:role"
@@ -5639,7 +5593,6 @@ kick kick
     "backoffice_leads" |o--|| "BackofficeLeadStatus" : "enum:status"
     "backoffice_leads" |o--|| "BackofficeLeadOrigin" : "enum:origin"
     "backoffice_leads" }o--|o corretor_studio_profiles : "creator"
-    "backoffice_leads" }o--|o corretor_studio_profiles : "deletedBy"
     "backoffice_leads" |o--|o backoffice_webhook_events : "sourceWebhookEvent"
     "backoffice_leads" }o--|o backoffice_users : "sdrBackofficeUser"
     "backoffice_leads" }o--|o backoffice_users : "closerBackofficeUser"
@@ -5718,12 +5671,6 @@ kick kick
     "corretor_studio_lead_activities" }o--|o corretor_studio_profiles : "author"
     "corretor_studio_lead_activity_reactions" }o--|| corretor_studio_lead_activities : "activity"
     "corretor_studio_lead_activity_reactions" }o--|| corretor_studio_profiles : "profile"
-    "corretor_studio_lead_deletion_guards" |o--|| corretor_studio_teams : "team"
-    "corretor_studio_lead_deletion_bursts" }o--|| corretor_studio_teams : "team"
-    "corretor_studio_lead_deletion_alert_deliveries" |o--|| "LeadDeletionAlertStatus" : "enum:status"
-    "corretor_studio_lead_deletion_alert_deliveries" }o--|| corretor_studio_lead_deletion_bursts : "burst"
-    "corretor_studio_lead_deletion_alert_deliveries" }o--|| corretor_studio_teams : "team"
-    "corretor_studio_lead_deletion_alert_deliveries" }o--|o corretor_studio_profiles : "recipient"
     "google_connection_events" |o--|| "GoogleConnectionEventType" : "enum:eventType"
     "google_connection_events" |o--|| "GoogleConnectionFlow" : "enum:flow"
     "google_connection_events" }o--|o corretor_studio_profiles : "profile"
@@ -5774,10 +5721,6 @@ kick kick
     "corretor_studio_pending_operators" }o--|o corretor_studio_teams : "team"
     "corretor_studio_teams" }o--|| corretor_studio_profiles : "master"
     "corretor_studio_teams" }o--|o corretor_studio_profiles : "deletedBy"
-    "team_registration_links" }o--|| corretor_studio_teams : "team"
-    "team_registration_requests" |o--|| "TeamRegistrationRequestStatus" : "enum:status"
-    "team_registration_requests" }o--|| team_registration_links : "link"
-    "team_registration_requests" }o--|| corretor_studio_teams : "team"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetScope" : "enum:scope"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetVisibility" : "enum:visibility"
     "corretor_studio_team_filter_presets" }o--|| corretor_studio_teams : "team"
@@ -6196,19 +6139,33 @@ kick kick
     "whatsapp_studio_conversation_leads" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageDirection" : "enum:direction"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageType" : "enum:type"
-    "whatsapp_studio_messages" |o--|o "WhatsAppStudioTranscriptionStatus" : "enum:transcriptionStatus"
     "whatsapp_studio_messages" |o--|| "WhatsAppStudioMessageStatus" : "enum:status"
     "whatsapp_studio_messages" }o--|| whatsapp_studio_conversations : "conversation"
     "whatsapp_studio_messages" }o--|| corretor_studio_teams : "team"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "sentBy"
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
     "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
-    "studio_meet_rooms" |o--|| "StudioMeetRoomStatus" : "enum:status"
-    "studio_meet_rooms" }o--|| corretor_studio_teams : "team"
-    "studio_meet_rooms" }o--|o corretor_studio_leads : "lead"
-    "studio_meet_rooms" }o--|| corretor_studio_profiles : "organizer"
-    "studio_meet_moderation_logs" |o--|| "StudioMeetModerationAction" : "enum:action"
-    "studio_meet_moderation_logs" }o--|| studio_meet_rooms : "room"
-    "studio_meet_moderation_logs" }o--|| corretor_studio_profiles : "actor"
-    "studio_meet_quality_samples" }o--|| studio_meet_rooms : "room"
+    "dialer_license_seats" |o--|| "DialerLicenseSeatStatus" : "enum:status"
+    "dialer_license_seats" }o--|| dialer_provider_accounts : "providerAccount"
+    "dialer_license_seats" }o--|o corretor_studio_teams : "assignedTeam"
+    "dialer_license_seats" }o--|o corretor_studio_profiles : "assignedProfile"
+    "dialer_team_configs" |o--|| corretor_studio_teams : "team"
+    "dialer_team_configs" }o--|| dialer_provider_accounts : "providerAccount"
+    "dialer_radar_rule_sets" |o--|| corretor_studio_teams : "team"
+    "dialer_radar_rule_sets" }o--|o corretor_studio_profiles : "updatedBy"
+    "dialer_call_monitorings" }o--|| corretor_studio_teams : "team"
+    "dialer_call_monitorings" }o--|o dialer_call_logs : "callLog"
+    "dialer_call_monitorings" }o--|o corretor_studio_profiles : "evaluatedProfile"
+    "dialer_call_monitorings" }o--|| corretor_studio_profiles : "evaluatorProfile"
+    "dialer_audit_logs" }o--|o dialer_provider_accounts : "providerAccount"
+    "dialer_audit_logs" }o--|o corretor_studio_teams : "team"
+    "dialer_audit_logs" }o--|o corretor_studio_profiles : "actorProfile"
+    "dialer_audit_logs" }o--|o corretor_studio_profiles : "targetProfile"
+    "dialer_audit_logs" }o--|o dialer_license_seats : "seat"
+    "dialer_call_logs" |o--|| "DialerCallDirection" : "enum:direction"
+    "dialer_call_logs" }o--|| corretor_studio_teams : "team"
+    "dialer_call_logs" }o--|o corretor_studio_leads : "lead"
+    "dialer_call_logs" }o--|o corretor_studio_profiles : "profile"
+    "dialer_daily_agent_snapshots" }o--|| corretor_studio_teams : "team"
+    "dialer_daily_agent_snapshots" }o--|o corretor_studio_profiles : "profile"
 ```

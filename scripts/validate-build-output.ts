@@ -46,17 +46,17 @@ export function validateNextBuildOutput(
   fs: BuildOutputFs,
   buildDir: string = DEFAULT_BUILD_DIR,
 ): BuildOutputResult {
-  const normalizedDir = buildDir.replace(/\\/g, "/").replace(/\/+$/, "");
-  if (!fs.isDirectory(normalizedDir)) {
+  if (!fs.isDirectory(buildDir)) {
     return {
       ok: false,
-      failures: [`build nao produziu ${normalizedDir}`],
+      failures: [`build nao produziu ${buildDir}`],
       buildId: null,
     };
   }
 
   const failures: string[] = [];
-  const buildIdPath = path.posix.join(normalizedDir, "BUILD_ID");
+  const normalizedBuildDir = buildDir.replace(/\\/g, "/");
+  const buildIdPath = path.posix.join(normalizedBuildDir, "BUILD_ID");
   let buildId: string | null = null;
 
   // BUILD_ID só é escrito no fim do build; sua ausência é o sinal mais
@@ -71,12 +71,12 @@ export function validateNextBuildOutput(
     }
   }
 
-  const serverDir = path.posix.join(normalizedDir, "server");
+  const serverDir = path.posix.join(normalizedBuildDir, "server");
   if (!fs.isDirectory(serverDir)) {
     failures.push(`${serverDir} ausente — nada de servidor foi emitido`);
   }
 
-  const requiredServerFiles = path.posix.join(normalizedDir, "required-server-files.json");
+  const requiredServerFiles = path.posix.join(normalizedBuildDir, "required-server-files.json");
   if (!fs.exists(requiredServerFiles)) {
     failures.push(`${requiredServerFiles} ausente — build incompleto`);
   }

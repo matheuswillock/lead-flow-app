@@ -2,7 +2,6 @@ import type {
   BackofficeClientDetails,
   BackofficeClientInvoiceFilters,
   BackofficeClientInvoicesResult,
-  ExternalPaymentInput,
   BackofficeClientPendingActionsResult,
   BackofficeClientAcceptance,
   BackofficeMasterTransferPreview,
@@ -73,7 +72,7 @@ export interface IBackofficeClientDetailsService {
     pendingActionId: string
   ): Promise<{ message: string }>
 
-  /** Cancela uma fatura com cobrança real já criada; cancela no provedor antes da baixa local. */
+  /** Cancela uma fatura com cobrança real já criada (Asaas); cancela no provider antes da baixa local. */
   cancelInvoice(
     masterId: string,
     invoiceId: string
@@ -82,7 +81,7 @@ export interface IBackofficeClientDetailsService {
   markInvoicePaidExternally(
     masterId: string,
     invoiceId: string,
-    input: ExternalPaymentInput
+    input: { reference: string; proofUrl?: string | null }
   ): Promise<{ message: string }>
 
   updateClient(

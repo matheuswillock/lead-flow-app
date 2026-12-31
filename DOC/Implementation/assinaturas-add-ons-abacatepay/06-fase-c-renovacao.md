@@ -33,11 +33,14 @@ Removido desta fase: o cron `provider-renewal`, o cobrador de D-5, o caso de uso
 
 **Pagamento da renovação.** Já existente: página de pagamento, prazos e preços do backoffice, usuários e times adicionais cotados por prazo, PIX ou cartão pelo roteador. O prazo anterior da conta vem pré-selecionado.
 
-**Corte do Asaas.** Conta legada (assinatura recorrente no Asaas) que paga pelo roteador: ao confirmar, cancela a assinatura no Asaas e marca a conta com o provedor. Acontece em todo pagamento, sem chave e sem migração manual (D11, revista em 2026-12-28).
+**Corte do Asaas.** Conta legada (assinatura recorrente no Asaas) que paga pelo roteador: ao confirmar, cancela a assinatura no Asaas e marca a conta com o provedor. Só com `PAYMENT_PROVIDER_RENEWAL_ENABLED=true`.
 
-## O que a chave ainda controla
+## Para ligar o corte do Asaas (decisão do dono)
 
-`PAYMENT_PROVIDER_RENEWAL_ENABLED=true` liga só o cron que repassa a carteira antiga no vencimento, sem pagamento (decisões 27 e 28). O corte na confirmação do pagamento e o e-mail da carência não dependem dela.
+1. A documentação do Asaas diz que remover a assinatura apaga as cobranças pendentes ou vencidas dela (D10). Confirmar no sandbox do Asaas, que não foi executado.
+2. Definir `PAYMENT_PROVIDER_RENEWAL_ENABLED=true` no ambiente.
+
+O e-mail da carência não depende disso: sai com o cron existente assim que for ao ar.
 
 ## Validação
 

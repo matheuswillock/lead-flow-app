@@ -1,9 +1,7 @@
 "use client"
 
 import * as React from "react"
-// Mesmo pacote do Dialog e do Sheet: o `radix-ui` traz outra cópia da camada de sobreposição, e dentro de
-// um diálogo o conteúdo ficaria sem clique e sem foco.
-import * as PopoverPrimitive from "@radix-ui/react-popover"
+import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 

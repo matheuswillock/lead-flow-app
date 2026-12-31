@@ -20,7 +20,6 @@ function buildFakeTx() {
   const leadUpdateMock = mock(async ({ data }: any) => ({ id: "lead-1", status: "new_opportunity", ...data }))
   const leadActivityCreateMock = mock(async () => ({}))
   const tx = {
-    $queryRaw: mock(async () => []),
     lead: { update: leadUpdateMock },
     leadActivity: { create: leadActivityCreateMock },
     // Marcador só para o teste identificar que é a MESMA referência de tx.
@@ -48,7 +47,6 @@ function buildBaseInput(
     existingSchedule: null,
     transitionStatusToScheduled: true,
     statusChangeActivity: null,
-    audit: { actorProfileId: "profile-1", source: "app" },
     ...overrides,
   }
 }

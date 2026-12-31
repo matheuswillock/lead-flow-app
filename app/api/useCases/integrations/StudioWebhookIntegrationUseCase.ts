@@ -591,7 +591,7 @@ export class StudioWebhookIntegrationUseCase implements IStudioWebhookIntegratio
             body: "Lead criado via webhook genérico",
             payload: activityPayload,
           },
-          { autoScheduleMeeting: false, origin: { source: "webhook", actorProfileId: null } }
+          { autoScheduleMeeting: false }
         );
 
         if (!leadOutput.isValid) {
@@ -687,7 +687,7 @@ export class StudioWebhookIntegrationUseCase implements IStudioWebhookIntegratio
         leadData,
         input.teamId,
         { authorAsStudio: true, body: "Lead criado via webhook genérico", payload: activityPayload },
-        { autoScheduleMeeting: false, origin: { source: "webhook", actorProfileId: null } }
+        { autoScheduleMeeting: false }
       );
 
       if (!leadOutput.isValid) {

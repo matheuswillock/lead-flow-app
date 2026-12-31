@@ -39,6 +39,7 @@
     "node_modules",
     "e2e",
     "deploy/hostinger/studio-bot-ops",
-    "deploy/openwa-gateway"
+    "deploy/openwa-gateway",
+    "deploy/dialer-realtime-bridge"
   ]
 }

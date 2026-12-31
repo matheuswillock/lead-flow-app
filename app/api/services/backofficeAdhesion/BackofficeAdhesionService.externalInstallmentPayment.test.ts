@@ -70,7 +70,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     const result = await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge,
     })
@@ -92,7 +92,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: async () => {
         statusDuringCancel = state.ledger[0].status
@@ -108,7 +108,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     const result = await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: async () => ({ ok: false as const, error: "Não foi possível cancelar a cobrança no Asaas" }),
     })
@@ -126,13 +126,13 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     const paid = await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_0" },
+      asaasPaymentId: "pay_0",
       externalPayment,
       cancelCharge,
     })
     const missing = await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_nao_existe" },
+      asaasPaymentId: "pay_nao_existe",
       externalPayment,
       cancelCharge,
     })
@@ -147,7 +147,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: okCancel(),
     })
@@ -163,7 +163,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
     const last = makeSetup([paidEntry(0), pendingEntry(1, "pay_9")])
     await last.service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: okCancel(),
     })
@@ -185,7 +185,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
     const notLast = makeSetup([pendingEntry(0, "pay_9"), pendingEntry(1, "pay_10")])
     await notLast.service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: okCancel(),
     })
@@ -198,7 +198,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: async () => ({ ok: false as const, error: "falhou" }),
     })
@@ -211,7 +211,7 @@ describe("BackofficeAdhesionService.markInstallmentPaidExternally", () => {
 
     await service.markInstallmentPaidExternally({
       adhesionId: "adh-1",
-      installment: { chargeId: "pay_9" },
+      asaasPaymentId: "pay_9",
       externalPayment,
       cancelCharge: okCancel(),
     })

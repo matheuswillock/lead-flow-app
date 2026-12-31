@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { MessageCircle } from "lucide-react"
 
 import {
@@ -22,14 +21,12 @@ export function InterviewNoticeDialog({
   open,
   clientName,
   whatsAppLink,
-  isInternalWhatsApp = false,
   onSend,
   onPostpone,
 }: {
   open: boolean
   clientName: string
   whatsAppLink: string | null
-  isInternalWhatsApp?: boolean
   onSend: () => void
   onPostpone: () => void
 }) {
@@ -49,17 +46,10 @@ export function InterviewNoticeDialog({
           <AlertDialogCancel>Agora não</AlertDialogCancel>
           {whatsAppLink ? (
             <Button asChild>
-              {isInternalWhatsApp ? (
-                <Link href={whatsAppLink} onClick={onSend}>
-                  <MessageCircle data-icon="inline-start" aria-hidden />
-                  Abrir WhatsApp
-                </Link>
-              ) : (
-                <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" onClick={onSend}>
-                  <MessageCircle data-icon="inline-start" aria-hidden />
-                  Abrir WhatsApp
-                </a>
-              )}
+              <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" onClick={onSend}>
+                <MessageCircle data-icon="inline-start" aria-hidden />
+                Abrir WhatsApp
+              </a>
             </Button>
           ) : null}
         </AlertDialogFooter>

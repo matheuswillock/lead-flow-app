@@ -61,10 +61,7 @@ export async function POST(
       return NextResponse.json(output, { status: 400 });
     }
 
-    const result = await leadTagUseCase.applyTagToLead(leadId, tagId, teamAccess.access.teamId, {
-      actorProfileId: teamAccess.access.profileId,
-      source: "app",
-    });
+    const result = await leadTagUseCase.applyTagToLead(leadId, tagId, teamAccess.access.teamId);
     if (!result.isValid) {
       const status = result.errorMessages.some((m) => m.includes("não encontrado")) ? 404 : 400;
       return NextResponse.json(result, { status });

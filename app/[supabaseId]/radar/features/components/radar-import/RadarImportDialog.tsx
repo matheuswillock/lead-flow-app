@@ -5,9 +5,8 @@ import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "@/components/smoothui/toast"
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message"
 import { Button } from "@/components/reui/button"
-import { Dialog } from "@/components/reui/dialog"
+import { Dialog, DialogContent, DialogFooter } from "@/components/reui/dialog"
 import { ImportDialogHeader } from "@/components/import/ImportDialogHeader"
-import { ImportDialogBody, ImportDialogContent, ImportDialogFooter } from "@/components/import/ImportDialogLayout"
 import { ImportRequiredFooterHint } from "@/components/import/ImportRequiredFooterHint"
 import { LeadFileDropzone } from "@/app/[supabaseId]/components/lead-import/LeadFileDropzone"
 import { parseLeadFile } from "@/app/[supabaseId]/components/lead-import/leadFileParser"
@@ -164,7 +163,7 @@ export function RadarImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <ImportDialogContent>
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
         <ImportDialogHeader
           title="Importar base no Radar"
           stepIndex={stepIndex}
@@ -173,7 +172,7 @@ export function RadarImportDialog({
           stepDescription={STEP_DESCRIPTIONS[step]}
         />
 
-        <ImportDialogBody>
+        <div className="flex-1 overflow-y-auto px-1">
           {step === "upload" ? (
             <LeadFileDropzone
               onFileSelected={handleFileSelected}
@@ -202,9 +201,9 @@ export function RadarImportDialog({
               onBaseNameChange={setBaseName}
             />
           ) : null}
-        </ImportDialogBody>
+        </div>
 
-        <ImportDialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
           {step === "mapping" ? <ImportRequiredFooterHint pendingCount={identityPendingCount} /> : <span />}
           <div className="flex gap-2">
             {step !== "upload" ? (
@@ -232,8 +231,8 @@ export function RadarImportDialog({
               </Button>
             ) : null}
           </div>
-        </ImportDialogFooter>
-      </ImportDialogContent>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   )
 }

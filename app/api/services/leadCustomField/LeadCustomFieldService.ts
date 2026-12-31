@@ -1,5 +1,4 @@
 import { validateLeadCustomFieldsPayload } from "@/lib/leadCustomFields/schema";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import {
   MAX_ACTIVE_LEAD_CUSTOM_FIELD_DEFINITIONS,
   slugifyLeadCustomFieldKey,
@@ -106,7 +105,6 @@ export class LeadCustomFieldService implements ILeadCustomFieldService {
     customFields?: Record<string, unknown>;
     enforceRequired: boolean;
     definitionsScope?: "active" | "public";
-    audit: LeadAuditContext;
   }) {
     const definitions =
       input.definitionsScope === "public"
@@ -134,7 +132,7 @@ export class LeadCustomFieldService implements ILeadCustomFieldService {
         value: value as never,
       }));
 
-    await this.repository.upsertValuesForLead(input.leadId, entries, input.audit);
+    await this.repository.upsertValuesForLead(input.leadId, entries);
     return { success: true as const };
   }
 

@@ -98,7 +98,7 @@ export class ConfirmTeamPaymentUseCase {
     // Ação com provedor registrado (qualquer um) é confirmada consultando o próprio provedor; o Asaas só
     // vale para ação legada, sem provedor, e não conhece o paymentId "provider-…".
     if (found?.provider) {
-      return this.confirmProviderAction(found, billingOwnerId, profile.id);
+      return this.confirmProviderAction(found, billingOwnerId);
     }
 
     return this.confirmLegacyAsaasAction({ paymentId, billingOwnerId, found });
@@ -106,8 +106,7 @@ export class ConfirmTeamPaymentUseCase {
 
   private async confirmProviderAction(
     action: PendingActionOwnershipLookup,
-    billingOwnerId: string | null,
-    confirmerProfileId: string
+    billingOwnerId: string | null
   ): Promise<Output> {
     if (action.masterId !== billingOwnerId) {
       return failure("action_not_owned", "Ação não pertence a este master");
@@ -120,7 +119,6 @@ export class ConfirmTeamPaymentUseCase {
     const result = await this.providerPayment.settle({
       id: action.id,
       providerAttemptId: action.providerAttemptId ?? null,
-      audit: { actorProfileId: confirmerProfileId, source: "app" },
     });
 
     return this.toProviderConfirmationOutput(result);

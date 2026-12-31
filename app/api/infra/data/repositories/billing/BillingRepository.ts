@@ -38,11 +38,11 @@ class PrismaBillingRepository implements IBillingRepository {
 
     const [teamCount, teamMembers] = await Promise.all([
       prisma.team.count({
-        where: { masterId, deletedAt: null },
+        where: { masterId },
       }),
       prisma.teamMember.findMany({
         where: {
-          team: { masterId, deletedAt: null },
+          team: { masterId },
           profile: EXCLUDE_CORRETOR_STUDIO_STAFF_PROFILE_FILTER,
         },
         select: { profileId: true },

@@ -457,28 +457,10 @@ describe("proxy", () => {
     updateSessionSpy.mockResolvedValue(makeSession(makeUser(USER_A)))
     resolveProfileRoleSpy.mockResolvedValue({ role: UserRole.operator })
 
-    const response = await proxy(makeRequest(`/${USER_A}/integrations`))
+    const response = await proxy(makeRequest(`/${USER_A}/manager-users`))
 
     expect(response.status).toBe(307)
     expect(response.headers.get("location")).toBe(`${BASE_URL}/${USER_A}/dashboard`)
-  })
-
-  it("deixa o nível de usuários e times para a API, que confere cada time", async () => {
-    updateSessionSpy.mockResolvedValue(makeSession(makeUser(USER_A)))
-    resolveProfileRoleSpy.mockResolvedValue({ role: UserRole.operator })
-
-    const response = await proxy(makeRequest(`/${USER_A}/manager-users`))
-
-    expect(response.status).toBe(200)
-  })
-
-  it("usuários e times continua exigindo login", async () => {
-    updateSessionSpy.mockResolvedValue(makeSession(null))
-
-    const response = await proxy(makeRequest(`/${USER_A}/manager-users`))
-
-    expect(response.status).toBe(307)
-    expect(response.headers.get("location")).toBe(`${BASE_URL}/sign-in`)
   })
 
   it("fail-closes sensitive page routes when updateSession throws", async () => {

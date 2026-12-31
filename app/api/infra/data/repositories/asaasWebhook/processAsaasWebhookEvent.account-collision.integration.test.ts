@@ -158,49 +158,6 @@ describe.if(RUN_INTEGRATION)("processAsaasWebhookEvent — colisão de id entre 
     expect(primaryAfter.asaasSubscriptionId).toBeNull()
   })
 
-  it("PR #1628: evento atrasado da recorrência antiga não mexe no período de quem já paga por outro provedor", async () => {
-    const paidUntil = new Date("2027-01-13T00:00:00.000Z")
-    const customerId = `cus_routed_${randomUUID()}`
-    const recurrenceId = `sub_routed_${randomUUID()}`
-    const period = { subscriptionStatus: "active", subscriptionCycle: "ANNUAL", subscriptionNextDueDate: paidUntil } as const
-    const { id } = await prisma.profile.create({
-      data: {
-        email: `pr1628-${randomUUID()}@example.test`,
-        fullName: "PR 1628 Routed",
-        role: "manager",
-        asaasCustomerId: customerId,
-        asaasCustomerAccount: "primary",
-        asaasSubscriptionId: recurrenceId,
-        asaasSubscriptionAccount: "primary",
-        ...period,
-        subscription: { create: { provider: "OUTRO_PSP", ...period } },
-      },
-      select: { id: true },
-    })
-
-    try {
-      await processAsaasWebhookEvent(
-        {
-          id: `evt-${randomUUID()}`,
-          event: "SUBSCRIPTION_UPDATED",
-          subscription: { id: recurrenceId, customer: customerId, cycle: "MONTHLY", nextDueDate: "04/10/2026" },
-        },
-        "primary"
-      )
-
-      const select = { subscriptionStatus: true, subscriptionCycle: true, subscriptionNextDueDate: true } as const
-      const [profile, subscription] = await Promise.all([
-        prisma.profile.findUniqueOrThrow({ where: { id }, select }),
-        prisma.profileSubscription.findUniqueOrThrow({ where: { profileId: id }, select }),
-      ])
-      expect(profile).toEqual(period)
-      expect(subscription).toEqual(period)
-    } finally {
-      await prisma.profileSubscription.deleteMany({ where: { profileId: id } })
-      await prisma.profile.delete({ where: { id } })
-    }
-  })
-
   it("T-10.12: colisão de pay_ em BackofficePayment — evento primary só atualiza o pagamento primary", async () => {
     await processAsaasWebhookEvent(
       {

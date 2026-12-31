@@ -13,8 +13,6 @@ import type { IBackofficeClientDetailsService } from "../services/IBackofficeCli
 import type {
   BackofficeClientInvoice,
   BackofficeClientInvoiceFilters,
-  BackofficeClientInvoicesResult,
-  ExternalPaymentInput,
   BackofficeClientDetails,
   BackofficeClientDetailsFilters,
   BackofficeClientPendingAction,
@@ -51,13 +49,6 @@ const DEFAULT_INVOICE_FILTERS: BackofficeClientInvoiceFilters = {
   period: "all",
 }
 
-const EMPTY_INVOICES_SUMMARY: BackofficeClientInvoicesResult["summary"] = {
-  charged: 0,
-  upcoming: 0,
-  overdue: 0,
-  closed: 0,
-}
-
 type ClientDetailsSection = "teams" | "invoices" | "pending-actions" | "acceptances" | "emails" | "sent-emails" | "forms"
 
 interface BackofficeClientDetailsContextValue {
@@ -70,8 +61,11 @@ interface BackofficeClientDetailsContextValue {
   invoices: BackofficeClientInvoice[]
   invoicesPagination: BackofficePagination
   invoiceFilters: BackofficeClientInvoiceFilters
-  invoicesSummary: BackofficeClientInvoicesResult["summary"]
-  invoicesIncompleteSources: string[]
+  invoicesSummary: {
+    charged: number
+    upcoming: number
+    overdue: number
+  }
   pendingActions: BackofficeClientPendingAction[]
   isLoading: boolean
   isTeamsLoading: boolean
@@ -109,7 +103,10 @@ interface BackofficeClientDetailsContextValue {
   fetchAcceptances: () => Promise<void>
   cancelPendingAction: (pendingActionId: string) => Promise<string>
   cancelInvoice: (invoiceId: string) => Promise<string>
-  markInvoicePaidExternally: (invoiceId: string, input: ExternalPaymentInput) => Promise<string>
+  markInvoicePaidExternally: (
+    invoiceId: string,
+    input: { reference: string; proofUrl?: string | null }
+  ) => Promise<string>
   reload: () => Promise<void>
   clearFilters: () => Promise<void>
 }
@@ -139,8 +136,11 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
   const [invoiceFilters, setInvoiceFilters] = useState<BackofficeClientInvoiceFilters>(
     DEFAULT_INVOICE_FILTERS
   )
-  const [invoicesSummary, setInvoicesSummary] = useState(EMPTY_INVOICES_SUMMARY)
-  const [invoicesIncompleteSources, setInvoicesIncompleteSources] = useState<string[]>([])
+  const [invoicesSummary, setInvoicesSummary] = useState({
+    charged: 0,
+    upcoming: 0,
+    overdue: 0,
+  })
   const [pendingActions, setPendingActions] = useState<BackofficeClientPendingAction[]>([])
   const [acceptances, setAcceptances] = useState<BackofficeClientAcceptance[]>([])
   const [isAcceptancesLoading, setIsAcceptancesLoading] = useState(false)
@@ -245,13 +245,11 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
       setInvoicesPagination(result.pagination)
       setInvoiceFilters(result.filters)
       setInvoicesSummary(result.summary)
-      setInvoicesIncompleteSources(result.incompleteSources)
     } catch (err) {
       console.error("[BackofficeClientDetailsContext][invoices]", err)
       setInvoicesError("Erro ao carregar faturas do cliente")
       setInvoices([])
-      setInvoicesSummary(EMPTY_INVOICES_SUMMARY)
-      setInvoicesIncompleteSources([])
+      setInvoicesSummary({ charged: 0, upcoming: 0, overdue: 0 })
       setInvoicesPagination((prev) => ({
         ...prev,
         page: targetPage,
@@ -411,7 +409,7 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
   ])
 
   const markInvoicePaidExternally = useCallback(
-    async (invoiceId: string, input: ExternalPaymentInput) => {
+    async (invoiceId: string, input: { reference: string; proofUrl?: string | null }) => {
       if (isMarkingInvoicePaidExternally) {
         throw new Error("Baixa externa já em andamento")
       }
@@ -485,7 +483,6 @@ export function BackofficeClientDetailsProvider({ children, masterId, service }:
         invoicesPagination,
         invoiceFilters,
         invoicesSummary,
-        invoicesIncompleteSources,
         pendingActions,
         isLoading,
         isTeamsLoading,

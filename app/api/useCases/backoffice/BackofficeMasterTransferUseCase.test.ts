@@ -134,10 +134,7 @@ describe("BackofficeMasterTransferUseCase", () => {
     })
 
     expect(output.isValid).toBe(true)
-    expect(transferAccount).toHaveBeenCalledWith("master-1", "member-1", {
-      actorProfileId: actor.profileId,
-      source: "backoffice",
-    })
+    expect(transferAccount).toHaveBeenCalledWith("master-1", "member-1")
     const result = output.result as MasterTransferResult
     expect(result).toEqual({
       newMasterId: "member-1",

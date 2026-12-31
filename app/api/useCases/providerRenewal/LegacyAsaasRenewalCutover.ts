@@ -7,6 +7,8 @@ export type LegacyAsaasRenewalCutoverDeps = Pick<
   LegacyRecurrenceCutoverStore,
   "acquireLease" | "releaseLease" | "markStopped"
 > & {
+  /** Kill switch: desligado, o corte não toca o provedor antigo nem a conta. */
+  readonly isEnabled: () => boolean;
   /** Recorrência antiga ainda não repassada da conta, ou `null`. */
   readonly findCandidate: (profileId: string) => Promise<LegacyRecurrenceCandidate | null>;
   readonly billingFor: (candidate: LegacyRecurrenceCandidate) => RecurringBillingCapability;
@@ -21,12 +23,12 @@ export type LegacyAsaasRenewalCutoverDeps = Pick<
  * foi paga pelo provedor ativo. Para a emissão no antigo, cancela o que estiver em aberto lá
  * (conferindo de novo) e só então marca a conta com o provedor que recebeu. A ordem deixa o corte
  * retomável: se algo falhar, a reentrega do evento refaz os passos que faltam.
- * Todo pagamento migra a conta: não há chave que desligue nem migração manual (decisão 11).
  */
 export class LegacyAsaasRenewalCutover {
   constructor(private readonly deps: LegacyAsaasRenewalCutoverDeps) {}
 
   async cutOver(profileId: string, provider: string): Promise<void> {
+    if (!this.deps.isEnabled()) return;
     const candidate = await this.deps.findCandidate(profileId);
     if (!candidate) return;
 

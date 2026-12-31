@@ -1,22 +1,13 @@
 "use client"
 
-import { useCallback, useState } from "react"
 import Link from "next/link"
 import { Settings } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
-import { toast } from "@/components/smoothui/toast"
-import LeadDialog from "@/app/[supabaseId]/components/LeadDialog"
-import type { Lead } from "@/app/[supabaseId]/board/features/context/BoardTypes"
-import type { FinalizeContractData } from "@/app/[supabaseId]/board/features/container/FinalizeContractDialog"
-import { useTeamContext } from "@/app/context/TeamContext"
-import { useUserContext } from "@/app/context/UserContext"
-import { whatsAppStudioService } from "../services/WhatsAppStudioService"
 import { useWhatsAppStudioContext } from "../context/WhatsAppStudioContext"
 import { ConnectionStatusIcon } from "../components/ConnectionStatusIcon"
-import { WhatsAppConnectionPendingCard } from "../components/WhatsAppConnectionPendingCard"
 import { WhatsAppPaywallCard } from "../components/WhatsAppPaywallCard"
 import { WhatsAppConversationList } from "../components/WhatsAppConversationList"
 import { WhatsAppChatThread } from "../components/WhatsAppChatThread"
@@ -33,8 +24,6 @@ export function WhatsAppStudioContainer() {
     selectedConversation,
     selectedConversationId,
     setSelectedConversationId,
-    pendingShareDraft,
-    consumePendingShareDraft,
     messages,
     members,
     tags,
@@ -72,59 +61,10 @@ export function WhatsAppStudioContainer() {
     searchLeads,
     handleEditMessage,
     handleDeleteMessage,
-    handleTranscribeMessage,
     listTeamLeadTags,
     handleAddLeadTag,
     handleRemoveLeadTag,
   } = useWhatsAppStudioContext()
-  const { activeTeamId } = useTeamContext()
-  const { user, isLoading: userLoading } = useUserContext()
-  const [leadDialogOpen, setLeadDialogOpen] = useState(false)
-  const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
-  const [isLoadingLead, setIsLoadingLead] = useState(false)
-
-  const handleOpenLead = useCallback(
-    async (leadId: string) => {
-      if (!activeTeamId) return
-      setIsLoadingLead(true)
-      try {
-        const lead = await whatsAppStudioService.getLeadById(supabaseId, activeTeamId, leadId)
-        if (!lead) {
-          toast.error("Lead não encontrado")
-          return
-        }
-        setSelectedLead(lead)
-        setLeadDialogOpen(true)
-      } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Não foi possível abrir os dados do lead",
-        )
-      } finally {
-        setIsLoadingLead(false)
-      }
-    },
-    [activeTeamId, supabaseId],
-  )
-
-  const handleRefreshOpenLead = useCallback(async () => {
-    await loadConversations()
-    if (!selectedLead || !activeTeamId) return
-    try {
-      const updated = await whatsAppStudioService.getLeadById(
-        supabaseId,
-        activeTeamId,
-        selectedLead.id,
-      )
-      if (updated) setSelectedLead(updated)
-    } catch {
-      // mantém o lead atual em caso de falha silenciosa
-    }
-  }, [activeTeamId, loadConversations, selectedLead, supabaseId])
-
-  const noopFinalizeContract = useCallback(
-    async (_leadId: string, _data: FinalizeContractData) => Promise.resolve(),
-    [],
-  )
 
   if (isLoadingConnection) {
     return (
@@ -192,15 +132,6 @@ export function WhatsAppStudioContainer() {
         ) : null}
       </header>
 
-      {!isConnectedAndEnabled ? (
-        <WhatsAppConnectionPendingCard
-          supabaseId={supabaseId}
-          isMaster={Boolean(currentUser?.isMaster)}
-          status={connection?.status ?? null}
-          isEnabled={Boolean(connection?.isEnabled)}
-          disconnectedReason={connection?.disconnectedReason ?? null}
-        />
-      ) : (
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className={
@@ -235,6 +166,7 @@ export function WhatsAppStudioContainer() {
           }
         >
           <WhatsAppChatThread
+            supabaseId={supabaseId}
             conversation={selectedConversation}
             messages={messages}
             isLoadingMessages={isLoadingMessages}
@@ -242,7 +174,6 @@ export function WhatsAppStudioContainer() {
             isUploadingMedia={isUploadingMedia}
             isConnectedAndEnabled={isConnectedAndEnabled}
             onBackMobile={() => setSelectedConversationId(null)}
-            onOpenLead={handleOpenLead}
             onOpenLinkLead={() => setIsLinkLeadOpen(true)}
             onUnlinkLead={handleUnlinkLead}
             onStartNewConversation={() => setIsNewConversationOpen(true)}
@@ -250,21 +181,15 @@ export function WhatsAppStudioContainer() {
             onUploadMedia={handleUploadMedia}
             onLoadContactProfile={handleLoadContactProfile}
             canRecordAudio={Boolean(connectionState?.features?.audioRecording)}
-            canTranscribeAudio={Boolean(connectionState?.features?.audioTranscription)}
-            canViewTranscription={Boolean(connectionState?.features?.audioTranscriptionView)}
-            initialDraft={pendingShareDraft}
-            onConsumeInitialDraft={consumePendingShareDraft}
             onAssignConversation={handleAssignConversation}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}
-            onTranscribeMessage={handleTranscribeMessage}
             onLoadTeamTags={listTeamLeadTags}
             onAddLeadTag={handleAddLeadTag}
             onRemoveLeadTag={handleRemoveLeadTag}
           />
         </div>
       </div>
-      )}
 
       <NewConversationModal
         open={isNewConversationOpen}
@@ -291,16 +216,6 @@ export function WhatsAppStudioContainer() {
         defaultPhone={selectedConversation?.contactPhone ?? ""}
         onSubmit={handleCreateLeadAndLink}
         isSubmitting={isCreatingLead}
-      />
-
-      <LeadDialog
-        open={leadDialogOpen}
-        setOpen={setLeadDialogOpen}
-        lead={selectedLead}
-        user={user}
-        userLoading={userLoading || isLoadingLead}
-        refreshLeads={handleRefreshOpenLead}
-        finalizeContract={noopFinalizeContract}
       />
     </div>
   )

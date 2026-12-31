@@ -18,10 +18,7 @@ export async function POST(
     if (denied) return denied
 
     const { id } = await params
-    const output = await backofficeScheduleShareUseCase.createPublicShare(id, {
-      actorProfileId: accessResult.access.profileId,
-      source: "backoffice",
-    })
+    const output = await backofficeScheduleShareUseCase.createPublicShare(id)
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error)

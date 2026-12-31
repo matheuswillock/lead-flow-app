@@ -92,8 +92,8 @@ export class BackofficePaymentRepository implements IBackofficePaymentRepository
         environment: true,
         externalAccountContext: true,
         externalId: true,
+        requestFingerprint: true,
         status: true,
-        paymentInstructions: true,
         session: { select: { ownerType: true, ownerId: true } },
       },
     })
@@ -106,8 +106,8 @@ export class BackofficePaymentRepository implements IBackofficePaymentRepository
       environment: attempt.environment as BackofficePaymentProviderAttempt["environment"],
       externalAccountContext: attempt.externalAccountContext,
       externalId: attempt.externalId,
+      requestFingerprint: attempt.requestFingerprint,
       status: attempt.status,
-      paymentInstructions: attempt.paymentInstructions,
     }
   }
 }

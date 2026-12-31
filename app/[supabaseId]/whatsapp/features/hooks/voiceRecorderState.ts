@@ -1,24 +1,14 @@
-export type VoiceRecorderStatus =
-  | "idle"
-  | "requesting"
-  | "recording"
-  | "processing"
-  | "preview"
-  | "sending"
+export type VoiceRecorderStatus = "idle" | "requesting" | "recording" | "processing"
 
 export interface VoiceRecorderState {
   status: VoiceRecorderStatus
   startedAt: number | null
-  stopIntent: "preview" | "send" | null
 }
 
 export type VoiceRecorderAction =
   | { type: "request" }
   | { type: "started"; at: number }
-  | { type: "stopping"; intent: "preview" | "send" }
-  | { type: "preview_ready" }
-  | { type: "sending_preview" }
-  | { type: "send_failed" }
+  | { type: "stopping" }
   | { type: "finished" }
   | { type: "failed" }
   | { type: "cancelled" }
@@ -26,11 +16,7 @@ export type VoiceRecorderAction =
 /** Teto de uma gravação: bem abaixo do limite de 16 MB do upload em ogg/opus de voz. */
 export const MAX_RECORDING_MS = 15 * 60 * 1000
 
-export const initialVoiceRecorderState: VoiceRecorderState = {
-  status: "idle",
-  startedAt: null,
-  stopIntent: null,
-}
+export const initialVoiceRecorderState: VoiceRecorderState = { status: "idle", startedAt: null }
 
 export async function loadOpusRecorderIfCurrent(
   load: () => Promise<typeof import("opus-recorder")>,
@@ -57,29 +43,11 @@ export function voiceRecorderReducer(
 ): VoiceRecorderState {
   switch (action.type) {
     case "request":
-      return state.status === "idle" || state.status === "preview"
-        ? { status: "requesting", startedAt: null, stopIntent: null }
-        : state
+      return state.status === "idle" ? { status: "requesting", startedAt: null } : state
     case "started":
-      return state.status === "requesting"
-        ? { status: "recording", startedAt: action.at, stopIntent: null }
-        : state
+      return state.status === "requesting" ? { status: "recording", startedAt: action.at } : state
     case "stopping":
-      return state.status === "recording"
-        ? { ...state, status: "processing", stopIntent: action.intent }
-        : state
-    case "preview_ready":
-      return state.status === "processing"
-        ? { status: "preview", startedAt: null, stopIntent: null }
-        : state
-    case "sending_preview":
-      return state.status === "preview"
-        ? { status: "sending", startedAt: null, stopIntent: null }
-        : state
-    case "send_failed":
-      return state.status === "sending"
-        ? { status: "preview", startedAt: null, stopIntent: null }
-        : initialVoiceRecorderState
+      return state.status === "recording" ? { ...state, status: "processing" } : state
     case "finished":
     case "failed":
     case "cancelled":

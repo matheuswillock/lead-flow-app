@@ -35,7 +35,6 @@ const N8N_ALLOW = new Set([
 ]);
 
 const EVO_ALLOW = new Set(["AUTHENTICATION_API_KEY", "CONFIG_SESSION_PHONE_VERSION"]);
-const WHISPER_ALLOW = new Set(["WHISPER__API_KEY"]);
 
 /**
  * Serviços que restaram no docker-compose.vps.yml após a saída de n8n/Evolution.
@@ -293,28 +292,6 @@ async function handleApplyEnv(body, res) {
   });
 }
 
-async function handleRotateWhisperToken(body, res) {
-  const payload = JSON.parse(body || "{}");
-  const apiKey = typeof payload.apiKey === "string" ? payload.apiKey.trim() : "";
-  if (apiKey.length < 16) {
-    return json(res, 400, {
-      ok: false,
-      error: "apiKey inválido (mínimo 16 caracteres)",
-    });
-  }
-
-  const whisperPath = path.join(DEPLOY_DIR, ".env.whisper");
-  const envResult = await mergeEnvFile(whisperPath, { WHISPER__API_KEY: apiKey }, WHISPER_ALLOW);
-  const composeResult = await compose("up", "-d", "--force-recreate", "whisper-asr");
-
-  return json(res, 200, {
-    ok: true,
-    updated: true,
-    keys: envResult.keys,
-    compose: composeResult,
-  });
-}
-
 function resolveManagedService(raw) {
   return MANAGED_SERVICES.find(({ service }) => service === raw)?.service ?? null;
 }
@@ -466,9 +443,6 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/host/sync") {
       return await handleSyncHost(body, res);
-    }
-    if (req.method === "POST" && url.pathname === "/v1/whisper/rotate-token") {
-      return await handleRotateWhisperToken(body, res);
     }
     return json(res, 404, { ok: false, error: "not found" });
   } catch (error) {

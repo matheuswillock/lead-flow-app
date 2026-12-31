@@ -8,7 +8,6 @@ import {
   parseScheduleShareToken,
 } from "@/lib/schedule-share"
 import { getFullUrl } from "@/lib/utils/app-url"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { IBackofficeLeadRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeLead/IBackofficeLeadRepository"
 import type { IBackofficeLeadScheduleRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeLeadSchedule/IBackofficeLeadScheduleRepository"
 import type { IBackofficeUserRepository } from "@/app/api/infra/data/repositories/backoffice/UserRepository/IBackofficeUserRepository"
@@ -27,7 +26,7 @@ export class BackofficeScheduleShareService implements IBackofficeScheduleShareS
     private readonly userRepo: IBackofficeUserRepository
   ) {}
 
-  async createPublicShare(input: { leadId: string; audit: LeadAuditContext }): Promise<{
+  async createPublicShare(input: { leadId: string }): Promise<{
     publicUrl: string
     expiresAt: string
     summary: BackofficeScheduleShareSummary
@@ -65,7 +64,7 @@ export class BackofficeScheduleShareService implements IBackofficeScheduleShareS
     await this.scheduleRepo.update(schedule.id, {
       publicShareTokenHash: shareTokenHash,
       publicShareExpiresAt: shareExpiresAt,
-    }, input.audit)
+    })
 
     const closer = schedule.closerBackofficeUserId
       ? await this.userRepo.findById(schedule.closerBackofficeUserId)

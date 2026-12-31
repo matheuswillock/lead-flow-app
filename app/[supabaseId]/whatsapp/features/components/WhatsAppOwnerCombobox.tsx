@@ -106,13 +106,13 @@ export function WhatsAppOwnerCombobox({
             />
           )}
         </ComboboxChips>
-        <ComboboxContent anchor={anchor} className="w-max min-w-56 max-w-80">
+        <ComboboxContent anchor={anchor} className="max-w-(--anchor-width) min-w-(--anchor-width)">
           <ComboboxEmpty>Nenhum membro disponível para {label}.</ComboboxEmpty>
           <ComboboxList>
             {(owner: WhatsAppOwnerOption) => (
               <ComboboxItem key={owner.profileId} value={owner}>
-                <Item size="xs" className="flex-row items-center gap-2 p-0">
-                  <OwnerAvatar owner={owner} className="size-6 shrink-0" />
+                <Item size="xs" className="p-0">
+                  <OwnerAvatar owner={owner} className="size-6" />
                   <ItemContent>
                     <ItemTitle className="whitespace-nowrap">{ownerName(owner)}</ItemTitle>
                   </ItemContent>

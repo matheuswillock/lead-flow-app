@@ -3,7 +3,6 @@ import type {
   BackofficeLeadSchedule,
   Prisma,
 } from "@prisma/client"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export interface CreateBackofficeLeadScheduleInput {
   id?: string
@@ -69,7 +68,7 @@ export interface BackofficeLeadScheduleForCalendar {
 }
 
 export interface IBackofficeLeadScheduleRepository {
-  create(data: CreateBackofficeLeadScheduleInput, audit: LeadAuditContext): Promise<BackofficeLeadSchedule>
+  create(data: CreateBackofficeLeadScheduleInput): Promise<BackofficeLeadSchedule>
   findByLeadId(leadId: string): Promise<BackofficeLeadSchedule[]>
   findLatestByLeadId(leadId: string): Promise<BackofficeLeadSchedule | null>
   findLatestActiveByLeadId(leadId: string): Promise<BackofficeLeadSchedule | null>
@@ -79,13 +78,12 @@ export interface IBackofficeLeadScheduleRepository {
     dayStart: Date
     dayEnd: Date
   }): Promise<BackofficeLeadScheduleForCalendar[]>
-  update(id: string, data: UpdateBackofficeLeadScheduleInput, audit: LeadAuditContext): Promise<BackofficeLeadSchedule>
+  update(id: string, data: UpdateBackofficeLeadScheduleInput): Promise<BackofficeLeadSchedule>
   markCanceled(
     id: string,
     data: {
       canceledByProfileId?: string | null
       cancelReason?: string | null
-    },
-    audit: LeadAuditContext
+    }
   ): Promise<BackofficeLeadSchedule>
 }

@@ -8,7 +8,6 @@ import type {
   Profile,
 } from "@prisma/client"
 import type { AsaasAccountId } from "@/lib/asaas"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export type BackofficeAdhesionUserRelation = Pick<
   BackofficeUser,
@@ -229,8 +228,7 @@ export interface BackofficeAdhesionInvoiceSource {
 
 export interface IBackofficeAdhesionRepository {
   createAndMoveLeadToAdhesion(
-    data: CreateBackofficeAdhesionInput,
-    audit: LeadAuditContext
+    data: CreateBackofficeAdhesionInput
   ): Promise<BackofficeAdhesionWithRelations>
   list(input: ListBackofficeAdhesionsInput): Promise<ListBackofficeAdhesionsResult>
   findById(id: string): Promise<BackofficeAdhesionWithRelations | null>
@@ -286,12 +284,9 @@ export interface IBackofficeAdhesionRepository {
   ): Promise<BackofficeAdhesionWithRelations>
   findProfileIdByEmail(email: string): Promise<string | null>
   /** Sempre cria um lead novo (origem landing_page); nunca reaproveita o de outra pessoa pelo e-mail. */
-  createSelfCheckoutLead(
-    input: SelfCheckoutLeadContact,
-    audit: LeadAuditContext
-  ): Promise<BackofficeAdhesionLeadRelation>
+  createSelfCheckoutLead(input: SelfCheckoutLeadContact): Promise<BackofficeAdhesionLeadRelation>
   /** Acrescenta uma linha às notas do lead, sem apagar o que já existe (ex.: aceite dos termos). */
-  appendLeadNote(leadId: string, note: string, audit: LeadAuditContext): Promise<void>
+  appendLeadNote(leadId: string, note: string): Promise<void>
   createPaidManagerProfile(
     data: CreateBackofficeAdhesionManagerProfileInput
   ): Promise<{ profileId: string; supabaseId: string }>
@@ -319,18 +314,14 @@ export interface IBackofficeAdhesionRepository {
   getOptions(): Promise<BackofficeAdhesionOptions>
   cancelAdhesionAndRestoreLead(
     adhesionId: string,
-    previousLeadStatus: import("@prisma/client").BackofficeLeadStatus,
-    audit: LeadAuditContext
+    previousLeadStatus: import("@prisma/client").BackofficeLeadStatus
   ): Promise<void>
-  updateLeadEmail(leadId: string, email: string, audit: LeadAuditContext): Promise<void>
+  updateLeadEmail(leadId: string, email: string): Promise<void>
   findProfileEmailById(profileId: string): Promise<string | null>
   updateProfileEmail(profileId: string, email: string): Promise<void>
-  syncLeadAndProfileEmails(
-    input: {
-      leadId: string
-      profileId: string | null
-      email: string
-    },
-    audit: LeadAuditContext
-  ): Promise<void>
+  syncLeadAndProfileEmails(input: {
+    leadId: string
+    profileId: string | null
+    email: string
+  }): Promise<void>
 }

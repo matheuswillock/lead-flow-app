@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import type { IPaymentValidationService } from "../../services/PaymentValidation/IPaymentValidationService"
 import { PaymentValidationUseCase } from "./PaymentValidationUseCase"
 
-function setup(handedOver: Set<string>, routedRecurrences = new Set<string>(), routedCustomers = new Set<string>()) {
+function setup(handedOver: Set<string>) {
   const processed: string[] = []
   const service = {
     async validatePayment() {
@@ -16,12 +16,6 @@ function setup(handedOver: Set<string>, routedRecurrences = new Set<string>(), r
   const reader = {
     async isHandedOver(recurrenceId: string, accountContext: string) {
       return handedOver.has(`${accountContext}:${recurrenceId}`)
-    },
-    async isOwnedByActiveProvider(owner: { recurrenceId: string | null; customerId: string | null; accountContext: string }) {
-      return (
-        routedRecurrences.has(`${owner.accountContext}:${owner.recurrenceId}`) ||
-        routedCustomers.has(`${owner.accountContext}:${owner.customerId}`)
-      )
     },
   }
   return { useCase: new PaymentValidationUseCase(service, reader), processed }
@@ -63,48 +57,5 @@ describe("PaymentValidationUseCase — recorrência repassada", () => {
     })
 
     expect(processed).toEqual(["PAYMENT_RECEIVED"])
-  })
-})
-
-describe("PaymentValidationUseCase — conta paga por outro provedor", () => {
-  const chargeEvent = (event: string, status: string, subscription?: string) => ({
-    event,
-    payment: { id: "pay_1", subscription, customer: "cus_1", status } as never,
-    account: "primary" as const,
-  })
-
-  it("atraso ou cancelamento da recorrência antiga não altera a conta", async () => {
-    const { useCase, processed } = setup(new Set(), new Set(["primary:sub_1"]))
-
-    const overdue = await useCase.processWebhook(chargeEvent("PAYMENT_OVERDUE", "OVERDUE", "sub_1"))
-    const overdueByStatus = await useCase.processWebhook(chargeEvent("PAYMENT_UPDATED", "OVERDUE", "sub_1"))
-    const deleted = await useCase.processWebhook(subscriptionEvent("SUBSCRIPTION_DELETED", "sub_1"))
-
-    expect([overdue, overdueByStatus, deleted].map((output) => output.isValid)).toEqual([true, true, true])
-    expect(processed).toEqual([])
-  })
-
-  it("cobrança antiga avulsa em atraso é reconhecida pelo cliente", async () => {
-    const { useCase, processed } = setup(new Set(), new Set(), new Set(["primary:cus_1"]))
-
-    await useCase.processWebhook(chargeEvent("PAYMENT_OVERDUE", "OVERDUE"))
-
-    expect(processed).toEqual([])
-  })
-
-  it("pagamento recebido no provedor antigo continua sendo processado", async () => {
-    const { useCase, processed } = setup(new Set(), new Set(["primary:sub_1"]))
-
-    await useCase.processWebhook(chargeEvent("PAYMENT_RECEIVED", "RECEIVED", "sub_1"))
-
-    expect(processed).toEqual(["PAYMENT_RECEIVED"])
-  })
-
-  it("conta que ainda é do provedor antigo segue recebendo o atraso", async () => {
-    const { useCase, processed } = setup(new Set())
-
-    await useCase.processWebhook(chargeEvent("PAYMENT_OVERDUE", "OVERDUE", "sub_1"))
-
-    expect(processed).toEqual(["PAYMENT_OVERDUE"])
   })
 })

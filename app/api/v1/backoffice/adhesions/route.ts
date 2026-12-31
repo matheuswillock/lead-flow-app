@@ -190,8 +190,7 @@ export async function POST(request: NextRequest) {
         additionalTeams: parseAdditionalTeams(data),
         externalInstallmentIndexes: parseExternalInstallmentIndexes(data),
       },
-      access.access.backofficeUserId,
-      { actorProfileId: access.access.profileId, source: "backoffice" }
+      access.access.backofficeUserId
     )
     return NextResponse.json(output, { status: output.isValid ? 201 : 400 })
   } catch (error) {

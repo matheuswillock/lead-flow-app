@@ -213,7 +213,7 @@ export interface IPendingActionRepository {
   ): Promise<void>;
   createTeam(
     tx: Prisma.TransactionClient,
-    params: { name: string; masterId: string; isDefault: boolean; color: string; icon: string }
+    params: { name: string; masterId: string; isDefault: boolean }
   ): Promise<{ id: string }>;
   findTeamOwner(
     tx: Prisma.TransactionClient,

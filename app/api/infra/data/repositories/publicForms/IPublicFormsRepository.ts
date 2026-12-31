@@ -13,7 +13,6 @@ import type {
 import type { PublicFormDraftInput, PublicFormListFilters } from "@/lib/public-forms/types"
 import type { GroupedMetricEvent } from "@/lib/public-forms/metric-event-aggregation"
 import type { MetricEventAggregationFilter } from "./MetricEventAggregationSql"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export const publicFormDetailSelect = {
   id: true,
@@ -474,13 +473,12 @@ export interface IPublicFormsRepository {
     phone: string,
     normalizedPhone: string,
   ): Promise<Lead[]>
-  updateLead(leadId: string, data: Prisma.LeadUncheckedUpdateInput, audit: LeadAuditContext): Promise<Lead>
+  updateLead(leadId: string, data: Prisma.LeadUncheckedUpdateInput): Promise<Lead>
   findCustomFieldDefinitionId(teamId: string, key: string): Promise<string | null>
   upsertLeadCustomFieldValue(
     leadId: string,
     definitionId: string,
     value: Prisma.InputJsonValue,
-    audit: LeadAuditContext,
   ): Promise<void>
   finalizeProgressSubmission(
     submissionId: string,
@@ -519,7 +517,6 @@ export interface IPublicFormsRepository {
    */
   completeSubmission<TMetricEvent extends PublicFormCompletedMetricEvent>(
     input: PublicFormCompleteSubmissionInput<TMetricEvent>,
-    audit: LeadAuditContext,
   ): Promise<TMetricEvent[]>
   persistSubmissionAnswers(
     submissionId: string,
@@ -561,7 +558,7 @@ export interface IPublicFormsRepository {
     leadId: string
     body: string
     payload: Prisma.InputJsonValue
-  }, audit: LeadAuditContext): Promise<void>
+  }): Promise<void>
   findCompletedSubmissionsWithAnswersByLeadId(input: {
     teamId: string
     leadId: string

@@ -1,6 +1,5 @@
 import type { LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/app/api/infra/data/prisma";
-import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type {
   CreateLeadTransferDTO,
   ILeadTransferRepository,
@@ -65,17 +64,15 @@ export class LeadTransferRepository implements ILeadTransferRepository {
     return transfer !== null;
   }
 
-  async create(data: CreateLeadTransferDTO, audit: LeadAuditContext): Promise<void> {
-    await withLeadAuditContext(audit, (tx) => tx.leadTransfer.create({ data }));
+  async create(data: CreateLeadTransferDTO): Promise<void> {
+    await prisma.leadTransfer.create({ data });
   }
 
-  async markScheduledAtTransfer(params: { leadId: string; toTeamId: string }, audit: LeadAuditContext): Promise<void> {
-    await withLeadAuditContext(audit, (tx) =>
-      tx.leadTransfer.updateMany({
-        where: { leadId: params.leadId, toTeamId: params.toTeamId },
-        data: { scheduledAtTransfer: true },
-      }),
-    );
+  async markScheduledAtTransfer(params: { leadId: string; toTeamId: string }): Promise<void> {
+    await prisma.leadTransfer.updateMany({
+      where: { leadId: params.leadId, toTeamId: params.toTeamId },
+      data: { scheduledAtTransfer: true },
+    });
   }
 
   async findPendingByTeam(filters: LeadTransferListFilters): Promise<LeadTransferPendingRow[]> {
@@ -192,7 +189,7 @@ export class LeadTransferRepository implements ILeadTransferRepository {
         ...(closerProfileIds?.length ? { receivedByProfileId: { in: closerProfileIds } } : {}),
         ...(transferDateRange ? { createdAt: transferDateRange } : {}),
         ...(preScheduledRange ? { preScheduledAt: preScheduledRange } : {}),
-        lead: { ...leadWhere, deletedAt: null },
+        lead: leadWhere,
       },
       select: {
         id: true,

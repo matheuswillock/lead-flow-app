@@ -11,7 +11,6 @@ const { MemberRemovalFollowUpService } = await import("./MemberRemovalFollowUpSe
 
 const TEAM = "team-1"
 const REMOVED = "profile-removed"
-const AUDIT = { actorProfileId: "master-1", source: "app" } as const
 
 const openLead = (id: string, name: string): ReleasedLead => ({ id, leadCode: `LD-${id}`, name, status: "new_opportunity" })
 const lostLead: ReleasedLead = { id: "lost", leadCode: "LD-lost", name: "Lead perdido", status: "opportunityLost" }
@@ -41,7 +40,7 @@ describe("MemberRemovalFollowUpService — conexões MCP", () => {
   it("revoga as conexões MCP do removido no time", async () => {
     const { repo, service } = build()
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeMcpGrantsOfMember).toHaveBeenCalledWith(TEAM, REMOVED)
     expect(result.mcpGrantsRevoked).toBe(1)
@@ -54,7 +53,7 @@ describe("MemberRemovalFollowUpService — conexões MCP", () => {
       }),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(result.mcpGrantsRevoked).toBe(0)
     expect(repo.releaseLeadsOfMember).toHaveBeenCalled()
@@ -75,15 +74,15 @@ describe("MemberRemovalFollowUpService — leads órfãos", () => {
   it("libera os leads do time do usuário removido", async () => {
     const { repo, service } = build()
 
-    await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
-    expect(repo.releaseLeadsOfMember).toHaveBeenCalledWith(TEAM, REMOVED, AUDIT)
+    expect(repo.releaseLeadsOfMember).toHaveBeenCalledWith(TEAM, REMOVED)
   })
 
   it("gera uma notificação por lead aberto para cada master e manager, sem avisar o removido", async () => {
     const { repo, service } = build()
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     const rows = repo.createLeadOrphanNotifications.mock.calls[0][0]
     expect(rows).toHaveLength(4) // 2 leads x 2 destinatários
@@ -99,7 +98,7 @@ describe("MemberRemovalFollowUpService — leads órfãos", () => {
       releaseLeadsOfMember: mock(async () => [openLead("a", "Maria"), lostLead]),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     const rows = repo.createLeadOrphanNotifications.mock.calls[0][0]
     expect(rows.map((row) => row.metadata.leadId)).toEqual(["a", "a"])
@@ -109,7 +108,7 @@ describe("MemberRemovalFollowUpService — leads órfãos", () => {
   it("sem leads órfãos não cria notificação", async () => {
     const { repo, service } = build({ releaseLeadsOfMember: mock(async () => []) })
 
-    await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.createLeadOrphanNotifications).not.toHaveBeenCalled()
   })
@@ -117,7 +116,7 @@ describe("MemberRemovalFollowUpService — leads órfãos", () => {
   it("atualiza o contador de notificações de quem recebeu", async () => {
     const { invalidate, service } = build()
 
-    await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(invalidate).toHaveBeenCalledWith({ recipientProfileIds: ["master-1", "manager-1"] })
   })
@@ -127,7 +126,7 @@ describe("MemberRemovalFollowUpService — sessão do removido", () => {
   it("encerra na hora as sessões abertas do usuário removido", async () => {
     const { repo, service } = build()
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeAuthSessions).toHaveBeenCalledWith("auth-1")
     expect(result.sessionsRevoked).toBe(true)
@@ -136,7 +135,7 @@ describe("MemberRemovalFollowUpService — sessão do removido", () => {
   it("quem tem acesso normal em outro time não perde a sessão e passa a usar o outro time", async () => {
     const { repo, service } = build({ countRemainingTeamMemberships: mock(async () => 2) })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeAuthSessions).not.toHaveBeenCalled()
     expect(repo.moveActiveTeamAway).toHaveBeenCalledWith(REMOVED, TEAM)
@@ -146,7 +145,7 @@ describe("MemberRemovalFollowUpService — sessão do removido", () => {
   it("sem nenhum outro time, a sessão cai e não há time para trocar", async () => {
     const { repo, service } = build()
 
-    await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.moveActiveTeamAway).not.toHaveBeenCalled()
   })
@@ -158,7 +157,7 @@ describe("MemberRemovalFollowUpService — sessão do removido", () => {
       }),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeAuthSessions).not.toHaveBeenCalled()
     expect(result.sessionsRevoked).toBe(false)
@@ -169,7 +168,7 @@ describe("MemberRemovalFollowUpService — sessão do removido", () => {
       findProfileForRemoval: mock(async () => ({ fullName: "Pendente", email: "p@x.com", supabaseId: null })),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeAuthSessions).not.toHaveBeenCalled()
     expect(result.sessionsRevoked).toBe(false)
@@ -228,7 +227,7 @@ describe("MemberRemovalFollowUpService — falhas isoladas", () => {
       }),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.revokeAuthSessions).toHaveBeenCalledWith("auth-1")
     expect(result.releasedLeads).toBe(0)
@@ -241,7 +240,7 @@ describe("MemberRemovalFollowUpService — falhas isoladas", () => {
       }),
     })
 
-    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED, audit: AUDIT })
+    const result = await service.handle({ teamId: TEAM, removedProfileId: REMOVED })
 
     expect(repo.createLeadOrphanNotifications).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ releasedLeads: 2, sessionsRevoked: false })

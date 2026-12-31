@@ -25,7 +25,6 @@ function makeUnitOfWork(
   const findFirst = mock(async () => submission)
   const transaction = {
     $executeRaw: mock(async () => 1),
-    $queryRaw: mock(async () => []),
     publicFormSubmission: { findFirst },
   }
   const database = {

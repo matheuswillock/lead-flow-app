@@ -226,7 +226,6 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
       where: {
         id: { in: teamIds },
         masterId,
-        deletedAt: null,
       },
     })
 

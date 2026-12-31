@@ -13,7 +13,6 @@ const updateMock = mock(async () => ({}))
 const subscriptionFindUniqueMock = mock(async () => ({
   subscriptionStatus: "active",
   subscriptionNextDueDate: new Date("2027-12-04T03:00:00.000Z"),
-  provider: null as string | null,
 }))
 const unusedMock = mock(async () => null)
 const changeLogCreateMock = mock(async () => ({}))
@@ -59,37 +58,5 @@ describe("MemberProBillingRepository.expireMemberProAssignment", () => {
     expect(assignmentUpdateManyMock).not.toHaveBeenCalled()
     expect(updateMock).not.toHaveBeenCalled()
     expect(changeLogCreateMock).not.toHaveBeenCalled()
-  })
-
-  it("does not rewrite a past_due account whose router-paid period is still running", async () => {
-    subscriptionFindUniqueMock.mockResolvedValueOnce({
-      subscriptionStatus: "past_due",
-      subscriptionNextDueDate: new Date("2027-12-04T03:00:00.000Z"),
-      provider: "OUTRO_PSP",
-    })
-
-    const result = await new MemberProBillingRepository().expireMemberProAssignment(
-      "profile-youpop",
-      new Date("2026-12-28T06:00:00.000Z"),
-    )
-
-    expect(result).toBe("skipped")
-    expect(updateMock).not.toHaveBeenCalled()
-  })
-
-  it("still expires a router account once its paid period is over", async () => {
-    subscriptionFindUniqueMock.mockResolvedValueOnce({
-      subscriptionStatus: "active",
-      subscriptionNextDueDate: new Date("2026-12-04T03:00:00.000Z"),
-      provider: "OUTRO_PSP",
-    })
-
-    const result = await new MemberProBillingRepository().expireMemberProAssignment(
-      "profile-youpop",
-      new Date("2026-12-12T06:00:00.000Z"),
-    )
-
-    expect(result).toBe("expired")
-    expect(updateMock).toHaveBeenCalled()
   })
 })

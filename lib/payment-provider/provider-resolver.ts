@@ -1,4 +1,4 @@
-import type { ChargeCancellationCapability, ChargeHistoryCapability, OneTimePaymentCapability } from "./contracts"
+import type { ChargeCancellationCapability, OneTimePaymentCapability } from "./contracts"
 import type { PaymentProviderEnvironment, PaymentProviderKey } from "./types"
 
 export type ProviderSelection = {
@@ -37,24 +37,6 @@ export function createChargeCancellationResolver(
   }): ChargeCancellationCapability => {
     const factory = factories[selection.provider]
     if (!factory) throw new Error(`Provedor sem cancelamento de cobrança: ${selection.provider}`)
-    return factory(selection.externalAccountContext)
-  }
-}
-
-export type ChargeHistorySelection = {
-  readonly provider: PaymentProviderKey
-  readonly externalAccountContext: string
-}
-
-export type ChargeHistoryFactory = (externalAccountContext: string) => ChargeHistoryCapability
-
-/** Liga a chave do provedor ao adapter que consulta as cobranças de um cliente. */
-export function createChargeHistoryResolver(
-  factories: Partial<Record<PaymentProviderKey, ChargeHistoryFactory>>,
-) {
-  return (selection: ChargeHistorySelection): ChargeHistoryCapability => {
-    const factory = factories[selection.provider]
-    if (!factory) throw new Error(`Provedor sem histórico de cobranças: ${selection.provider}`)
     return factory(selection.externalAccountContext)
   }
 }

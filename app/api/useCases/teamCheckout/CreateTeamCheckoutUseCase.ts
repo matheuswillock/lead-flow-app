@@ -9,15 +9,12 @@ import { incrementalBillingService } from "@/app/api/services/billing/Incrementa
 import { memberProBillingUseCase } from "@/app/api/useCases/billing/MemberProBillingUseCase"
 import type { IIncrementalBillingService } from "@/app/api/services/billing/IIncrementalBillingService"
 import { teamCheckoutRepository } from "@/app/api/infra/data/repositories/teamCheckout/TeamCheckoutRepository"
-import type { TeamColorKey, TeamIconKey } from "@/lib/teams/team-appearance"
 import type { ITeamCheckoutRepository } from "@/app/api/infra/data/repositories/teamCheckout/ITeamCheckoutRepository"
 
 export interface CreateTeamCheckoutInput {
   requesterProfileId: string
   masterProfileId: string
   teamName: string
-  color: TeamColorKey
-  icon: TeamIconKey
   billingType: "PIX" | "CREDIT_CARD"
   requesterRole: UserRole
   requesterFunctions: UserFunction[]
@@ -86,8 +83,6 @@ export class CreateTeamCheckoutUseCase {
 
       const pendingPayload = {
         teamName: input.teamName,
-        color: input.color,
-        icon: input.icon,
         billingType: input.billingType,
         requestedByProfileId: requester.id,
         requestedByName: requester.fullName || requester.email,
@@ -137,8 +132,6 @@ export class CreateTeamCheckoutUseCase {
     await this.repository.createTeamWithMember({
       masterId: master.id,
       teamName: input.teamName,
-      color: input.color,
-      icon: input.icon,
       memberProfileId: requester.id,
       memberRole: input.requesterRole,
       memberFunctions: input.requesterFunctions,

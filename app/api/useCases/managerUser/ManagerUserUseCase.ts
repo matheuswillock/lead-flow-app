@@ -372,7 +372,7 @@ export class ManagerUserUseCase implements IManagerUserUseCase {
         }
     }
 
-    async deleteOperator(operatorId: string, actorProfileId: string): Promise<Output> {
+    async deleteOperator(operatorId: string): Promise<Output> {
         try {
             if (!operatorId || !this.isValidUUID(operatorId)) {
                 return new Output(
@@ -417,7 +417,7 @@ export class ManagerUserUseCase implements IManagerUserUseCase {
             }
 
             // Transferir todos os leads do usuário para o master
-            const leadsTransferred = await this.leadRepository.reassignLeadsToMaster(operatorId, finalMasterId, { actorProfileId, source: "app" });
+            const leadsTransferred = await this.leadRepository.reassignLeadsToMaster(operatorId, finalMasterId);
             
             console.info(`Transferidos ${leadsTransferred} leads do usuário ${operatorId} para o master ${finalMasterId}`);
 
@@ -467,7 +467,7 @@ export class ManagerUserUseCase implements IManagerUserUseCase {
     /**
      * Deleta operador com atualização de assinatura, envio de email e hard delete
      */
-    async deleteOperatorWithSubscriptionUpdate(operatorId: string, actorProfileId: string): Promise<Output> {
+    async deleteOperatorWithSubscriptionUpdate(operatorId: string): Promise<Output> {
         try {
             if (!operatorId || !this.isValidUUID(operatorId)) {
                 return new Output(
@@ -597,7 +597,7 @@ export class ManagerUserUseCase implements IManagerUserUseCase {
             }
 
             // 5. Transferir leads do operador para o master
-            const leadsTransferred = await this.leadRepository.reassignLeadsToMaster(operatorId, masterUser.id, { actorProfileId, source: "app" });
+            const leadsTransferred = await this.leadRepository.reassignLeadsToMaster(operatorId, masterUser.id);
             console.info(`📊 [deleteOperatorWithSubscriptionUpdate] ${leadsTransferred} leads transferidos para o master`);
 
             // 6. Hard delete do Profile no banco

@@ -1,10 +1,6 @@
 import type { BackofficeAdhesionStatus } from "@prisma/client"
 import { backofficeShortLinkService } from "@/app/api/services/Backoffice/backofficeShortLink/BackofficeShortLinkService"
 import { Output } from "@/lib/output"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
-
-/** Pix e cartão por link público: sem usuário autenticado; a origem é o formulário público. */
-const PUBLIC_FORM_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "public_form" }
 import {
   ALREADY_PAID_CHARGE_MESSAGE,
   NO_DUE_INSTALLMENT_MESSAGE,
@@ -235,8 +231,7 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
 
   async create(
     input: BackofficeAdhesionCreateInput,
-    createdByBackofficeUserId: string | null,
-    audit: LeadAuditContext
+    createdByBackofficeUserId: string | null
   ): Promise<Output> {
     try {
       if (input.userType === "member_pro") {
@@ -259,7 +254,7 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
         }
       }
 
-      const result = await this.service.create(input, createdByBackofficeUserId, audit)
+      const result = await this.service.create(input, createdByBackofficeUserId)
       const publicUrl =
         result.publicUrl && result.expiresAt
           ? await backofficeShortLinkService.getOrCreate({
@@ -281,9 +276,9 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
-  async update(id: string, input: BackofficeAdhesionUpdateInput, audit: LeadAuditContext): Promise<Output> {
+  async update(id: string, input: BackofficeAdhesionUpdateInput): Promise<Output> {
     try {
-      const result = await this.service.update(id, input, audit)
+      const result = await this.service.update(id, input)
       return new Output(true, ["Adesão atualizada com sucesso"], [], result)
     } catch (error) {
       if (!isKnownSafeAdhesionError(error)) {
@@ -298,9 +293,9 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
-  async deletePending(id: string, audit: LeadAuditContext): Promise<Output> {
+  async deletePending(id: string): Promise<Output> {
     try {
-      await this.service.deletePending(id, audit)
+      await this.service.deletePending(id)
       return new Output(true, ["Adesão excluída com sucesso"], [], { deleted: true })
     } catch (error) {
       if (!isKnownSafeAdhesionError(error)) {
@@ -333,9 +328,9 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
     }
   }
 
-  async resendInvite(id: string, audit: LeadAuditContext): Promise<Output> {
+  async resendInvite(id: string): Promise<Output> {
     try {
-      const result = await this.service.resendInvite(id, audit)
+      const result = await this.service.resendInvite(id)
       return new Output(true, ["Convite reenviado com sucesso"], [], result)
     } catch (error) {
       if (!isKnownSafeAdhesionError(error)) {
@@ -426,7 +421,7 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
       if (!idempotencyKey.trim()) {
         return new Output(false, [], ["Idempotency key é obrigatória"], null)
       }
-      const result = await this.service.createPixCheckout(token, input, idempotencyKey.trim(), PUBLIC_FORM_LEAD_AUDIT)
+      const result = await this.service.createPixCheckout(token, input, idempotencyKey.trim())
       if ("tokenStatus" in result) {
         return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
       }
@@ -456,7 +451,7 @@ export class BackofficeAdhesionUseCase implements IBackofficeAdhesionUseCase {
       if (!idempotencyKey.trim()) {
         return new Output(false, [], ["Idempotency key é obrigatória"], null)
       }
-      const result = await this.service.createCardCheckout(token, input, idempotencyKey.trim(), PUBLIC_FORM_LEAD_AUDIT)
+      const result = await this.service.createCardCheckout(token, input, idempotencyKey.trim())
       if ("tokenStatus" in result) {
         return new Output(false, [], [`Token inválido: ${result.tokenStatus}`], result)
       }

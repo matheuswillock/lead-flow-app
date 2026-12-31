@@ -4,16 +4,10 @@ import {
   type LeadRequiredDocumentType,
 } from "@prisma/client";
 import type { AssociateBackofficeAccess } from "@/app/api/useCases/associateProposal/AssociateBackofficeAccessTypes";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import {
   associateProposalRepository,
   type AssociateProposalListQuery,
 } from "@/app/api/infra/data/repositories/associateProposal/AssociateProposalRepository";
-
-/** Escritas feitas pelo usuário autenticado (associado/patrocinador) pelo app. */
-function appAuditFor(access: AssociateBackofficeAccess): LeadAuditContext {
-  return { actorProfileId: access.profileId, source: "app" };
-}
 
 export class AssociateProposalService {
   async list(query: AssociateProposalListQuery) {
@@ -69,7 +63,6 @@ export class AssociateProposalService {
       reviewedByProfileId: access.profileId,
       assigneeId,
       createdByProfileId: access.profileId,
-      audit: appAuditFor(access),
     });
 
     return {
@@ -112,7 +105,6 @@ export class AssociateProposalService {
       reviewedByProfileId: access.profileId,
       operatorName: input.operatorName,
       salePayload,
-      audit: appAuditFor(access),
     });
 
     return { leadId, reviewStatus: "approved" as LeadProposalReviewStatus };
@@ -133,7 +125,6 @@ export class AssociateProposalService {
       leadId,
       documentType,
       reviewedByProfileId: access.profileId,
-      audit: appAuditFor(access),
     });
 
     return { leadId, documentType, status: "approved" };
@@ -182,7 +173,6 @@ export class AssociateProposalService {
       documentType,
       reason,
       reviewedByProfileId: access.profileId,
-      audit: appAuditFor(access),
     });
 
     return { leadId, documentType, status: "rejected" as const };
@@ -202,7 +192,7 @@ export class AssociateProposalService {
       throw new Error("Lead não está em Boleto");
     }
 
-    await associateProposalRepository.uploadPaymentProof(leadId, attachmentId, appAuditFor(access));
+    await associateProposalRepository.uploadPaymentProof(leadId, attachmentId);
     return { leadId, nextStatus: "dps_agreement" as LeadStatus };
   }
 

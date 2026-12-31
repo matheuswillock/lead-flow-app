@@ -3,15 +3,11 @@ import type {
   WhatsAppStudioMessageType,
 } from "@prisma/client"
 import { Output } from "@/lib/output"
-import { createEmailService } from "@/lib/services/EmailService"
-import { buildWhatsAppDisconnectedEmail } from "@/lib/emails/buildWhatsAppDisconnectedEmail"
-import { getFullUrl } from "@/lib/utils/app-url"
 import {
   publishWhatsAppStudioMediaArchive,
   type WhatsAppStudioMediaArchivePayload,
 } from "@/lib/queues/whatsapp-studio-media-archive"
 import { isArchivedMediaRef } from "@/lib/whatsapp-studio/media-archive"
-import { isWhatsAppAvatarUrlExpired } from "@/lib/whatsapp-studio/avatar-url"
 import { normalizeExternalMessageId } from "@/lib/whatsapp-studio/message-id"
 import { broadcastWhatsAppStudioEvent } from "@/lib/whatsapp-studio/realtime-broadcast"
 import type { IWhatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
@@ -99,7 +95,6 @@ export class ProcessDApiWebhookUseCase {
       IWhatsAppStudioRepository,
       | "findConnectionByWebhookToken"
       | "updateConnectionBySessionId"
-      | "claimDisconnectFromConnected"
       | "findUniqueLeadMatchByPhone"
       | "upsertConversationFromWebhook"
       | "insertMessageIdempotent"
@@ -113,42 +108,6 @@ export class ProcessDApiWebhookUseCase {
       payload: WhatsAppStudioMediaArchivePayload,
     ) => Promise<unknown> = publishWhatsAppStudioMediaArchive,
     private readonly broadcastEvent: typeof broadcastWhatsAppStudioEvent = broadcastWhatsAppStudioEvent,
-    private readonly notifyDisconnected: (input: {
-      teamId: string
-      connectionId: string
-      reason: string | null
-    }) => Promise<void> = async ({ teamId, connectionId, reason }) => {
-      const target = await whatsAppStudioRepository.findTeamMasterForWhatsAppNotification(teamId)
-      if (!target) return
-      const reconnectUrl = target.masterSupabaseId
-        ? getFullUrl(`/${target.masterSupabaseId}/whatsapp/configuracoes`)
-        : getFullUrl("/sign-in")
-      const emailService = createEmailService()
-      const result = await emailService.sendEmailWithProfileTracking(
-        {
-          to: [target.masterEmail],
-          subject: `Corretor Studio - WhatsApp desconectado (${target.teamName})`,
-          html: buildWhatsAppDisconnectedEmail({
-            masterName: target.masterName ?? target.masterEmail,
-            teamName: target.teamName,
-            reconnectUrl,
-            reason,
-          }),
-        },
-        {
-          category: "other",
-          sourceType: "whatsapp_studio_disconnected",
-          sourceId: connectionId,
-          profileId: target.masterProfileId,
-        },
-      )
-      if (!result.success) {
-        console.error(
-          "[ProcessDApiWebhookUseCase] Falha ao enviar e-mail de desconexão:",
-          result.error,
-        )
-      }
-    },
   ) {}
 
   async execute(webhookToken: string, payload: DApiWebhookPayload): Promise<Output> {
@@ -175,43 +134,16 @@ export class ProcessDApiWebhookUseCase {
 
     if (event === "connection.status") {
       const nextStatus = mapConnectionStatus(data.status)
-      const reason = typeof data.reason === "string" ? data.reason : null
-      const phonePayload = typeof data.phone === "string" ? { phoneNumber: normalizeDapiPhone(data.phone) } : {}
-      const namePayload = typeof data.name === "string" ? { displayName: data.name } : {}
-      const reasonPayload = reason ? { disconnectedReason: reason } : {}
-
-      let claimedDisconnect = false
-      if (nextStatus === "disconnected" || nextStatus === "logged_out") {
-        claimedDisconnect = await this.repository.claimDisconnectFromConnected(connection.sessionId, {
-          status: nextStatus,
-          ...phonePayload,
-          ...namePayload,
-          ...reasonPayload,
-        })
-      }
-
-      if (!claimedDisconnect) {
-        await this.repository.updateConnectionBySessionId(connection.sessionId, {
-          status: nextStatus,
-          ...phonePayload,
-          ...namePayload,
-          ...(nextStatus === "connected"
-            ? { qrCode: null, qrCodeImage: null, connectedAt: new Date(), disconnectedReason: null }
-            : {}),
-          ...reasonPayload,
-        })
-      }
-
+      await this.repository.updateConnectionBySessionId(connection.sessionId, {
+        status: nextStatus,
+        ...(typeof data.phone === "string" ? { phoneNumber: normalizeDapiPhone(data.phone) } : {}),
+        ...(typeof data.name === "string" ? { displayName: data.name } : {}),
+        ...(nextStatus === "connected"
+          ? { qrCode: null, qrCodeImage: null, connectedAt: new Date(), disconnectedReason: null }
+          : {}),
+        ...(typeof data.reason === "string" ? { disconnectedReason: data.reason } : {}),
+      })
       await this.broadcastEvent(connection.teamId, { type: "connection", status: nextStatus }).catch(() => null)
-      if (claimedDisconnect) {
-        await this.notifyDisconnected({
-          teamId: connection.teamId,
-          connectionId: connection.id,
-          reason,
-        }).catch((error) => {
-          console.error("[ProcessDApiWebhookUseCase] Falha ao enviar e-mail de desconexão:", error)
-        })
-      }
       return new Output(true, ["Status de conexão atualizado"], [], { processed: true })
     }
 
@@ -359,7 +291,7 @@ export class ProcessDApiWebhookUseCase {
         })
       }
 
-      if (isWhatsAppAvatarUrlExpired(conversation.contactAvatarUrl)) {
+      if (!conversation.contactAvatarUrl) {
         const avatarUrl = await this.provider
           .getContactAvatar({ sessionId: connection.sessionId, phone: contactPhone })
           .catch(() => null)

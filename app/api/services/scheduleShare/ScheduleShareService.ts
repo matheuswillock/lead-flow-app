@@ -1,10 +1,7 @@
-import { featureAccessUseCase } from "@/app/api/useCases/featureAccess/FeatureAccessUseCase";
-import { FEATURE_SLUGS } from "@/lib/features/feature-slugs";
-import { buildStudioMeetPath, isStudioMeetUrl } from "@/lib/studio-meet/room-rules";
 import { scheduleShareRepository } from "@/app/api/infra/data/repositories/scheduleShare/ScheduleShareRepository";
 import type { GoogleOAuthConnection } from "@prisma/client";
 import { DEFAULT_TZ } from "@/lib/dates";
-import { resolveGoogleCalendarEventUrl } from "@/lib/google/calendar-event-url";
+import { buildGoogleCalendarEventUrl } from "@/lib/google/calendar-event-url";
 import {
   generateOpaqueScheduleShareToken,
   getPublicMeetingJoinAvailableAt,
@@ -70,46 +67,9 @@ type ScheduleShareDependencies = {
 export class ScheduleShareService implements IScheduleShareService {
   constructor(private readonly dependencies: ScheduleShareDependencies) {}
 
-  async getExistingPublicShare(input: {
-    leadId: string;
-    teamId: string;
-  }): Promise<{
-    publicUrl: string | null;
-    expiresAt: string | null;
-  }> {
-    const lead = await scheduleShareRepository.findLeadForShare(input.leadId);
-    if (!lead || lead.teamId !== input.teamId) {
-      throw new Error("Lead não encontrado ou sem permissão no seu time.");
-    }
-    if (lead.isTransfer === true) {
-      return { publicUrl: null, expiresAt: null };
-    }
-
-    const schedule = await scheduleShareRepository.findScheduleByLeadId(input.leadId);
-    if (!schedule || !schedule.publicShareTokenHash || isScheduleShareExpired(schedule.publicShareExpiresAt)) {
-      return { publicUrl: null, expiresAt: null };
-    }
-
-    const resolvedMeetingType = schedule.meetingType ?? lead.meetingType ?? ONLINE_MEETING_TYPE;
-    if (resolvedMeetingType !== ONLINE_MEETING_TYPE) {
-      return { publicUrl: null, expiresAt: null };
-    }
-
-    const shareToken = generateOpaqueScheduleShareToken(schedule.id);
-    if (hashScheduleShareToken(shareToken) !== schedule.publicShareTokenHash) {
-      return { publicUrl: null, expiresAt: null };
-    }
-
-    return {
-      publicUrl: getFullUrl(`/meet/${shareToken}/${slugifyLeadName(lead.name)}`),
-      expiresAt: schedule.publicShareExpiresAt ? schedule.publicShareExpiresAt.toISOString() : null,
-    };
-  }
-
   async createPublicShare(input: {
     leadId: string;
     teamId: string;
-    actorProfileId: string;
   }): Promise<{
     publicUrl: string;
     expiresAt: string;
@@ -148,14 +108,10 @@ export class ScheduleShareService implements IScheduleShareService {
     const shareToken = generateOpaqueScheduleShareToken(schedule.id);
     const shareTokenHash = hashScheduleShareToken(shareToken);
 
-    await scheduleShareRepository.updateScheduleShare(
-      schedule.id,
-      {
-        publicShareTokenHash: shareTokenHash,
-        publicShareExpiresAt: shareExpiresAt,
-      },
-      { actorProfileId: input.actorProfileId, source: "app" },
-    );
+    await scheduleShareRepository.updateScheduleShare(schedule.id, {
+      publicShareTokenHash: shareTokenHash,
+      publicShareExpiresAt: shareExpiresAt,
+    });
     if (schedule.googleEventId) {
       await this.sendIndividualRsvpLinks({
         lead,
@@ -212,33 +168,7 @@ export class ScheduleShareService implements IScheduleShareService {
     }
 
     const resolvedMeetingDate = schedule.date;
-    const rawMeetingLink = schedule.meetingLink?.trim() || schedule.leadMeetingLink?.trim() || null;
-    const calendarEventUrl = resolveGoogleCalendarEventUrl({
-      htmlLink: schedule.googleHtmlLink,
-      eventId: schedule.googleEventId,
-      calendarId: schedule.googleCalendarId,
-      organizerEmail: schedule.closerGoogleEmail,
-    });
-
-    let hasStudioMeetAccess = false;
-    if (schedule.leadTeamId && (schedule.studioMeetRoomCode || isStudioMeetUrl(rawMeetingLink))) {
-      const featureOut = await featureAccessUseCase.execute({
-        profileId: schedule.closerProfileId ?? schedule.leadManagerId,
-        managerId: schedule.leadManagerId,
-        activeTeamId: schedule.leadTeamId,
-      });
-      const slugs = (featureOut.result as { slugs?: string[] } | null)?.slugs ?? [];
-      hasStudioMeetAccess = featureOut.isValid && slugs.includes(FEATURE_SLUGS.STUDIO_MEET);
-    }
-
-    let resolvedMeetingLink: string | null = rawMeetingLink;
-    if (hasStudioMeetAccess) {
-      if (schedule.studioMeetRoomCode) {
-        resolvedMeetingLink = buildStudioMeetPath(schedule.studioMeetRoomCode);
-      }
-    } else if (isStudioMeetUrl(rawMeetingLink)) {
-      resolvedMeetingLink = calendarEventUrl;
-    }
+    const resolvedMeetingLink = schedule.meetingLink?.trim() || schedule.leadMeetingLink?.trim() || null;
 
     const availableAt = getPublicMeetingJoinAvailableAt(resolvedMeetingDate);
     const joinAllowed = !!resolvedMeetingLink && new Date().getTime() >= availableAt.getTime();
@@ -253,7 +183,7 @@ export class ScheduleShareService implements IScheduleShareService {
       meetingType: resolvedMeetingType,
       expiresAt: schedule.publicShareExpiresAt!.toISOString(),
       availableAt: availableAt.toISOString(),
-      calendarEventUrl,
+      calendarEventUrl: buildGoogleCalendarEventUrl(schedule.googleEventId, schedule.googleCalendarId),
       timezone: schedule.closerTimezone ?? DEFAULT_TZ,
       joinAllowed,
       meetingLink: joinAllowed ? resolvedMeetingLink : null,

@@ -1,6 +1,5 @@
 import type { BackofficeLeadSchedule } from "@prisma/client"
 import type { Output } from "@/lib/output"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export type BackofficeMeetingType = "online" | "call" | "whatsapp"
 
@@ -16,15 +15,12 @@ export interface UpsertBackofficeLeadScheduleInput {
   meetingType?: BackofficeMeetingType | null
   extraGuests?: string[]
   createdByProfileId?: string | null
-  /** Quem agenda: operador autenticado (backoffice) ou formulário público (sem autor). */
-  audit: LeadAuditContext
 }
 
 export interface CancelBackofficeLeadScheduleInput {
   leadId: string
   canceledByProfileId: string
   reason?: string | null
-  audit: LeadAuditContext
 }
 
 export interface GetBackofficeLeadScheduleAttendeesInput {
@@ -52,6 +48,5 @@ export interface IBackofficeLeadScheduleService {
     target: "all" | "single" | "new"
     email?: string
     emails?: string[]
-    audit: LeadAuditContext
   }): Promise<Output>
 }

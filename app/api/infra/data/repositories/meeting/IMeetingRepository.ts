@@ -1,5 +1,4 @@
 import type { InviteDispatchStatus, Lead, LeadsSchedule, Prisma } from "@prisma/client";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 /**
  * SPEC 13 (Agenda na Criação de Lead), A-E2 — extraído de
@@ -50,8 +49,6 @@ export interface UpsertMeetingWithLeadTransitionInput {
    * O repositório só insere; quem monta o `body`/`payload` é o chamador.
    */
   statusChangeActivity: Prisma.LeadActivityUncheckedCreateWithoutLeadInput | null;
-  /** Autor e origem da reunião, gravados antes da primeira escrita da transação. */
-  audit: LeadAuditContext;
 }
 
 export interface UpsertMeetingWithLeadTransitionResult {

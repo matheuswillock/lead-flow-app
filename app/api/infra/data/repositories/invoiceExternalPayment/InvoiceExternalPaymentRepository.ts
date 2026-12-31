@@ -64,7 +64,6 @@ export class InvoiceExternalPaymentRepository implements IInvoiceExternalPayment
         description: input.description,
         reference: input.reference,
         proofUrl: input.proofUrl,
-        additionalProofUrls: input.additionalProofUrls,
         operatorId: input.operatorId,
         paidAt: input.paidAt,
       },

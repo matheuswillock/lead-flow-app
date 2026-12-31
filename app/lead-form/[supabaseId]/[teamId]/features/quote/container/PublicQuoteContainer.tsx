@@ -5,7 +5,6 @@ import { FilePlus2, Link2, Pencil, RotateCcw } from "lucide-react";
 import { PlanSimulatorShell } from "@/components/plan-simulator/PlanSimulatorShell";
 import { DiagnosisReport } from "@/components/plan-simulator/diagnosis/DiagnosisReport";
 import type { DiagnosisReportData } from "@/components/plan-simulator/diagnosis/diagnosisReportModel";
-import { usePublicLeadFormContext } from "../../context/PublicLeadFormContext";
 import { usePublicQuote } from "../context/PublicQuoteContext";
 import { parseAges } from "../context/quoteSteps";
 import { QuoteQuestion } from "../components/QuoteQuestion";
@@ -14,7 +13,6 @@ import { QuoteLinkDialog } from "../components/QuoteLinkDialog";
 
 /** Aba Cotação: perguntas, análise e laudo, no visual do simulador. */
 export function PublicQuoteContainer() {
-  const { whatsAppStudioEnabled } = usePublicLeadFormContext();
   const quote = usePublicQuote();
   const { answers, view, diagnosis } = quote;
 
@@ -120,7 +118,6 @@ export function PublicQuoteContainer() {
         link={quote.clientLink}
         clientName={answers.name}
         clientPhone={answers.phone}
-        useWhatsAppStudio={whatsAppStudioEnabled}
       />
     </PlanSimulatorShell>
   );

@@ -1,6 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess";
-import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { Prisma } from "@prisma/client";
 import {
   type ILeadCustomFieldRepository,
@@ -128,14 +127,13 @@ export class LeadCustomFieldRepository implements ILeadCustomFieldRepository {
 
   async upsertValuesForLead(
     leadId: string,
-    entries: Array<{ definitionId: string; value: Prisma.InputJsonValue }>,
-    audit: LeadAuditContext
+    entries: Array<{ definitionId: string; value: Prisma.InputJsonValue }>
   ): Promise<void> {
     if (entries.length === 0) return;
 
-    await withLeadAuditContext(audit, async (tx) => {
-      for (const entry of entries) {
-        await tx.leadCustomFieldValue.upsert({
+    await prisma.$transaction(
+      entries.map((entry) =>
+        prisma.leadCustomFieldValue.upsert({
           where: {
             leadId_definitionId: {
               leadId,
@@ -150,9 +148,9 @@ export class LeadCustomFieldRepository implements ILeadCustomFieldRepository {
           update: {
             value: entry.value,
           },
-        });
-      }
-    });
+        })
+      )
+    );
   }
 }
 

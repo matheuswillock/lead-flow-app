@@ -11,7 +11,7 @@ import {
 } from "@/components/reui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import type { BackofficeClientInvoice } from "../context/BackofficeClientDetailsTypes"
-import { invoiceHref } from "../utils/invoicePresentation"
+import { canCancelInvoice, canMarkInvoicePaidExternally } from "../utils/invoiceActions"
 
 type BackofficeInvoiceActionsMenuProps = {
   invoice: BackofficeClientInvoice
@@ -33,12 +33,12 @@ export function BackofficeInvoiceActionsMenu({
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className={cn("size-8 max-lg:size-11", triggerClassName)}>
           <MoreHorizontal />
-          <span className="sr-only">Ações da fatura {invoice.invoiceName}</span>
+          <span className="sr-only">Ações da fatura</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={invoiceHref(clientId, invoice.id)}>
+          <Link href={`/backoffice/clients/${clientId}/invoices/${invoice.id}`}>
             <Eye />
             Visualizar
           </Link>
@@ -51,13 +51,13 @@ export function BackofficeInvoiceActionsMenu({
             </a>
           </DropdownMenuItem>
         ) : null}
-        {onMarkPaidExternally && invoice.actions.canMarkPaidExternally ? (
+        {onMarkPaidExternally && canMarkInvoicePaidExternally(invoice) ? (
           <DropdownMenuItem onClick={() => onMarkPaidExternally(invoice)}>
             <CheckCircle2 />
             Marcar como paga externamente
           </DropdownMenuItem>
         ) : null}
-        {invoice.actions.canCancel ? (
+        {canCancelInvoice(invoice) ? (
           <DropdownMenuItem
             className="text-destructive focus:text-destructive focus:bg-destructive/10"
             onClick={() => onCancel(invoice)}

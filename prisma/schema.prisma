@@ -887,7 +887,6 @@ enum NotificationType {
   LEAD_ORPHANED
   TEAM_EXPORT_READY
   TEAM_EXPORT_FAILED
-  LEAD_DELETION_BURST
 
   @@map("notification_type")
 }
@@ -1275,8 +1274,6 @@ model Profile {
   createdBackofficePayments                BackofficePayment[]                          @relation("BackofficePaymentCreator")
   invoiceExternalPayments                  InvoiceExternalPayment[]
   createdBackofficeLeads                   BackofficeLead[]                             @relation("BackofficeLeadCreator")
-  deletedBackofficeLeads                   BackofficeLead[]                             @relation("BackofficeLeadDeletedBy")
-  leadDeletionAlertDeliveries              LeadDeletionAlertDelivery[]                  @relation("LeadDeletionAlertRecipient")
   createdBackofficeContracts               BackofficeContract[]                         @relation("BackofficeContractCreator")
   importedBackofficeContractVersions       BackofficeContractVersion[]                  @relation("BackofficeContractVersionImporter")
   sharedBackofficeContractVersions         BackofficeContractVersion[]                  @relation("BackofficeContractVersionShareGenerator")
@@ -1293,8 +1290,6 @@ model Profile {
   updatedRadarPixelConfigs                 TeamRadarPixelConfig[]                       @relation("RadarPixelConfigUpdater")
   updatedTeamWebhooks                      TeamWebhook[]                                @relation("TeamWebhookUpdater")
   createdTeamFilterPresets                 TeamFilterPreset[]                           @relation("TeamFilterPresetCreator")
-  organizedStudioMeetRooms                 StudioMeetRoom[]                             @relation("StudioMeetOrganizer")
-  studioMeetModerationLogs                 StudioMeetModerationLog[]                    @relation("StudioMeetModerationActor")
   createdTeamStatusRules                   TeamStatusRule[]                             @relation("TeamStatusRuleCreator")
   createdTeamAutomationRules               TeamAutomationRule[]                         @relation("TeamAutomationRuleCreator")
   createdTeamRadarSegments                 TeamRadarSegment[]                           @relation("TeamRadarSegmentCreator")
@@ -1313,6 +1308,14 @@ model Profile {
   taskAssignments                          TaskAssignee[]                               @relation("TaskAssigneeProfile")
   backofficeEmailDispatches                BackofficeEmailDispatch[]                    @relation("ProfileBackofficeEmailDispatches")
   updatedPaymentProviderCredentials        PaymentProviderCredential[]                  @relation("PaymentProviderCredentialUpdater")
+  dialerAssignedSeats                      DialerLicenseSeat[]                          @relation("DialerSeatAssignee")
+  dialerUpdatedRadarRuleSets               DialerRadarRuleSet[]                         @relation("DialerRadarRuleUpdater")
+  dialerEvaluatedCallMonitorings           DialerCallMonitoring[]                       @relation("DialerMonitoringEvaluated")
+  dialerCreatedCallMonitorings             DialerCallMonitoring[]                       @relation("DialerMonitoringEvaluator")
+  dialerActorAuditLogs                     DialerAuditLog[]                             @relation("DialerAuditActor")
+  dialerTargetAuditLogs                    DialerAuditLog[]                             @relation("DialerAuditTarget")
+  dialerCallLogs                           DialerCallLog[]                              @relation("DialerCallLogProfile")
+  dialerDailyAgentSnapshots                DialerDailyAgentSnapshot[]                   @relation("DialerSnapshotProfile")
 
   // Email campaigns relations
   emailTemplatesCreated            EmailTemplate[]         @relation("EmailTemplateCreator")
@@ -1842,8 +1845,6 @@ model InvoiceExternalPayment {
   asaasAccount        AsaasAccount @default(primary) @map("asaas_account")
   reference           String       @db.Text
   proofUrl            String?      @map("proof_url") @db.Text
-  /// Comprovantes além do primeiro (`proofUrl`).
-  additionalProofUrls String[]     @default([]) @map("additional_proof_urls") @db.Text
   operatorId          String       @map("operator_id") @db.Text
   paidAt              DateTime     @map("paid_at") @db.Timestamptz(6)
   /// Retrato da cobrança no momento da baixa (a cobrança deixa de existir no Asaas).
@@ -1894,8 +1895,6 @@ model BillingGracePayment {
   addedTeamNames      String[]  @default([]) @map("added_team_names") @db.Text
   /// Novos usuários adicionais que o master incluiu na renovação (planos não anuais).
   addedUsers          Json      @default("[]") @map("added_users")
-  /// Baixa externa registrada pelo backoffice (referência, comprovante, operador e data).
-  externalPayment     Json?     @map("external_payment")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2177,12 +2176,7 @@ model BackofficeLead {
   qualificationAvgUsers         String? @map("qualification_avg_users") @db.Text
   qualificationProfileFit       String? @map("qualification_profile_fit") @db.Text
 
-  deletedAt           DateTime? @map("deletedAt") @db.Timestamptz(6)
-  deletedByProfileId  String?   @map("deletedByProfileId") @db.Uuid
-  purgeAfter          DateTime? @map("purgeAfter") @db.Timestamptz(6)
-
   creator              Profile?                 @relation("BackofficeLeadCreator", fields: [createdByProfileId], references: [id], onDelete: SetNull)
-  deletedBy            Profile?                 @relation("BackofficeLeadDeletedBy", fields: [deletedByProfileId], references: [id], onDelete: SetNull)
   sourceWebhookEvent   BackofficeWebhookEvent?  @relation("BackofficeLeadSourceWebhookEvent", fields: [sourceWebhookEventId], references: [id], onDelete: SetNull, map: "backoffice_leads_source_webhook_event_id_fkey")
   sdrBackofficeUser    BackofficeUser?          @relation("BackofficeLeadSdr", fields: [sdrBackofficeUserId], references: [id], onDelete: SetNull, map: "backoffice_leads_sdr_backoffice_user_id_fkey")
   closerBackofficeUser BackofficeUser?          @relation("BackofficeLeadCloser", fields: [closerBackofficeUserId], references: [id], onDelete: SetNull, map: "backoffice_leads_closer_backoffice_user_id_fkey")
@@ -2852,8 +2846,6 @@ model Lead {
   updatedBy          String?   @db.Uuid
   deletedAt          DateTime? @db.Timestamptz(6)
   deletedByProfileId String?   @db.Uuid
-  /// Prazo da purga definitiva (30 dias após a exclusão). Preenchido pelo trigger de exclusão.
-  purgeAfter         DateTime? @db.Timestamptz(6)
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -2883,12 +2875,12 @@ model Lead {
   rescheduleAlerts            LeadRescheduleAlert[]
   whatsappStudioConversations WhatsAppStudioConversation[]
   whatsappStudioConversationLeads WhatsAppStudioConversationLead[]
-  studioMeetRooms             StudioMeetRoom[]
 
   // Lead Tags
   tagAssignments   LeadTagAssignment[]
   documentRequests LeadDocumentRequest[]
   planQuotes       PlanQuote[]
+  dialerCallLogs   DialerCallLog[]
 
   // Unicidade por tenant (e-mail e CNPJ) NÃO é modelada aqui: vive em índices únicos
   // PARCIAIS escritos à mão (supabase/migrations/*_lead-partial-unique-email-cnpj.sql),
@@ -2958,93 +2950,6 @@ model LeadActivityReaction {
   @@index([activityId])
   @@index([profileId])
   @@map("corretor_studio_lead_activity_reactions")
-}
-
-// -----------------------------
-// EXCLUSÃO DE LEADS (trava por time, rajadas e alertas por e-mail)
-// -----------------------------
-
-enum LeadDeletionAlertStatus {
-  pending
-  sending
-  sent
-  failed
-}
-
-/// Estado da trava de exclusão: uma linha por time. `recentDeletions` guarda as exclusões da janela de 5 min.
-model LeadDeletionGuard {
-  teamId            String    @id @db.Uuid
-  pausedUntil       DateTime? @db.Timestamptz(6)
-  consecutiveSeries Int       @default(0)
-  recentDeletions   Json      @default("[]")
-  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@map("corretor_studio_lead_deletion_guards")
-}
-
-/// Uma rajada de exclusões que abriu uma série (5 exclusões em 5 min). Base do relatório de alerta.
-model LeadDeletionBurst {
-  id              String   @id @default(uuid()) @db.Uuid
-  teamId          String   @db.Uuid
-  seriesNumber    Int
-  openedAt        DateTime @db.Timestamptz(6)
-  pausedUntil     DateTime @db.Timestamptz(6)
-  leadIds         String[] @db.Uuid
-  actorProfileIds String[] @db.Uuid
-  snapshot        Json?
-  alertTriggered  Boolean  @default(false)
-  createdAt       DateTime @default(now()) @db.Timestamptz(6)
-
-  team       Team                        @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  deliveries LeadDeletionAlertDelivery[]
-
-  @@index([teamId, openedAt(sort: Desc)])
-  @@map("corretor_studio_lead_deletion_bursts")
-}
-
-/// Entrega de alerta por destinatário de uma rajada. Único por (rajada, e-mail).
-model LeadDeletionAlertDelivery {
-  id                 String                  @id @default(uuid()) @db.Uuid
-  burstId            String                  @db.Uuid
-  teamId             String                  @db.Uuid
-  recipientProfileId String?                 @db.Uuid
-  recipientEmail     String                  @db.Text
-  status             LeadDeletionAlertStatus @default(pending)
-  attempts           Int                     @default(0)
-  lastError          String?                 @db.Text
-  providerMessageId  String?                 @db.Text
-  nextAttemptAt      DateTime                @db.Timestamptz(6)
-  sentAt             DateTime?               @db.Timestamptz(6)
-  createdAt          DateTime                @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime                @updatedAt @db.Timestamptz(6)
-
-  burst     LeadDeletionBurst @relation(fields: [burstId], references: [id], onDelete: Cascade)
-  team      Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  recipient Profile?          @relation("LeadDeletionAlertRecipient", fields: [recipientProfileId], references: [id], onDelete: SetNull)
-
-  @@unique([burstId, recipientEmail])
-  @@index([status, nextAttemptAt])
-  @@map("corretor_studio_lead_deletion_alert_deliveries")
-}
-
-/// Arquivo de lead a apagar do Storage depois da purga do lead. Sem FK: o lead já não existe.
-/// Um caminho só entra aqui quando nenhum outro lead o usa (unique por bucket + caminho).
-model LeadFilePurge {
-  id            String   @id @default(uuid()) @db.Uuid
-  leadId        String   @db.Uuid
-  bucket        String   @db.Text
-  path          String   @db.Text
-  attempts      Int      @default(0)
-  lastError     String?  @db.Text
-  nextAttemptAt DateTime @db.Timestamptz(6)
-  createdAt     DateTime @default(now()) @db.Timestamptz(6)
-
-  @@unique([bucket, path])
-  @@index([nextAttemptAt])
-  @@map("corretor_studio_lead_file_purges")
 }
 
 // -----------------------------
@@ -3508,9 +3413,6 @@ model Team {
   meetingDurationMinutes Int         @default(30) @map("meeting_duration_minutes")
   /// Liga a aba Cotação (diagnóstico com o simulador) no formulário público de captação.
   leadFormQuoteEnabled   Boolean     @default(false) @map("lead_form_quote_enabled")
-  /// Identificação visual do time (chaves de `lib/teams/team-appearance.ts`). Nulo = visual padrão.
-  color                  String?     @db.Text
-  icon                   String?     @db.Text
   deletedAt              DateTime?   @db.Timestamptz(6)
   deletedByProfileId     String?     @db.Uuid
   createdAt              DateTime    @default(now()) @db.Timestamptz(6)
@@ -3593,76 +3495,23 @@ model Team {
   whatsappStudioMessages      WhatsAppStudioMessage[]
   operationalAccessGrants     BackofficeOperationalAccessGrant[]
   billingAccessGraces         BillingAccessGrace[]
-  studioMeetRooms             StudioMeetRoom[]
   teamEmailLimitGrant         BackofficeTeamEmailLimitGrant?
   emailCampaignLimitGrant     TeamEmailCampaignLimitGrant?
+  dialerConfig                DialerTeamConfig?
+  dialerAssignedSeats         DialerLicenseSeat[]
+  dialerRadarRuleSet          DialerRadarRuleSet?
+  dialerCallMonitorings       DialerCallMonitoring[]
+  dialerAuditLogs             DialerAuditLog[]
+  dialerCallLogs              DialerCallLog[]
+  dialerDailyAgentSnapshots   DialerDailyAgentSnapshot[]
   meetingFollowUpDigestLogs   MeetingFollowUpDigestLog[]
 
   // Lead Tags
   leadTags LeadTag[]
 
-  // Exclusão de leads: trava por time, rajadas e entregas de alerta
-  leadDeletionGuard         LeadDeletionGuard?
-  leadDeletionBursts        LeadDeletionBurst[]
-  leadDeletionAlertDeliveries LeadDeletionAlertDelivery[]
-
-  // Autocadastro de funcionários
-  registrationLinks    TeamRegistrationLink[]
-  registrationRequests TeamRegistrationRequest[]
-
   @@index([masterId])
   @@index([deletedAt])
   @@map("corretor_studio_teams")
-}
-
-enum TeamRegistrationRequestStatus {
-  pending
-  approved
-  rejected
-
-  @@map("team_registration_request_status")
-}
-
-/// Link que o master ou o manager envia para a pessoa preencher os próprios dados.
-/// Preencher não libera acesso nem gera cobrança: só cria um pedido para aprovação.
-model TeamRegistrationLink {
-  id                 String    @id @default(uuid()) @db.Uuid
-  token              String    @unique @db.Text
-  accountId          String    @map("account_id") @db.Uuid
-  teamId             String    @map("team_id") @db.Uuid
-  createdByProfileId String?   @map("created_by_profile_id") @db.Uuid
-  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
-  canceledAt         DateTime? @map("canceled_at") @db.Timestamptz(6)
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  team     Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  requests TeamRegistrationRequest[]
-
-  @@index([accountId, expiresAt], map: "team_registration_links_account_expires_idx")
-  @@index([teamId], map: "team_registration_links_team_idx")
-  @@map("team_registration_links")
-}
-
-model TeamRegistrationRequest {
-  id                  String                        @id @default(uuid()) @db.Uuid
-  linkId              String                        @map("link_id") @db.Uuid
-  accountId           String                        @map("account_id") @db.Uuid
-  teamId              String                        @map("team_id") @db.Uuid
-  fullName            String                        @map("full_name") @db.Text
-  email               String                        @db.Text
-  phone               String                        @db.Text
-  status              TeamRegistrationRequestStatus @default(pending)
-  reviewedByProfileId String?                       @map("reviewed_by_profile_id") @db.Uuid
-  reviewedAt          DateTime?                     @map("reviewed_at") @db.Timestamptz(6)
-  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  link TeamRegistrationLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
-  team Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-
-  @@index([accountId, status, createdAt], map: "team_registration_requests_account_status_idx")
-  @@index([linkId], map: "team_registration_requests_link_idx")
-  @@index([teamId], map: "team_registration_requests_team_idx")
-  @@map("team_registration_requests")
 }
 
 model TeamFilterPreset {
@@ -8129,11 +7978,6 @@ model WhatsAppStudioMessage {
   mediaUrl          String?                        @db.Text
   mediaMimeType     String?                        @db.Text
   mediaFileName     String?                        @db.Text
-  transcription     String?                        @db.Text
-  transcriptionStatus WhatsAppStudioTranscriptionStatus?
-  transcriptionError String?                       @db.Text
-  transcribedAt     DateTime?                      @db.Timestamptz(6)
-  transcriptionAttempts Int                        @default(0)
   status            WhatsAppStudioMessageStatus    @default(sent)
   sentByProfileId   String?                        @db.Uuid
   deletedByProfileId String?                      @db.Uuid
@@ -8165,115 +8009,240 @@ model BackofficeWhatsAppStudioConfig {
   baseUrl               String   @default("https://api.d-api.cloud") @db.Text
   webhookSecret         String?  @db.Text
   webhookSecretPrevious String?  @db.Text
-  audioRecordingEnabled     Boolean  @default(false)
-  audioRecordingTeamIds     String[] @default([]) @db.Uuid
-  audioTranscriptionEnabled Boolean  @default(false)
-  audioTranscriptionTeamIds String[] @default([]) @db.Uuid
-  audioTranscriptionUserIds String[] @default([]) @db.Uuid
-  whisperBaseUrl            String?  @db.Text
-  whisperApiKey             String?  @db.Text
-  whisperModel              String?  @db.Text
-  whisperEffort             String?  @db.Text
-  whisperTimeoutMs          Int?
-  updatedByProfileId        String?  @db.Uuid
-  createdAt                 DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt                 DateTime @updatedAt @db.Timestamptz(6)
+  audioRecordingEnabled Boolean  @default(false)
+  audioRecordingTeamIds String[] @default([]) @db.Uuid
+  updatedByProfileId    String?  @db.Uuid
+  createdAt             DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("backoffice_whatsapp_studio_configs")
 }
 
-enum WhatsAppStudioTranscriptionStatus {
-  pending
-  processing
-  completed
-  failed
+// ==============================
+// DISCADORA (AGNÓSTICA)
+// ==============================
+
+enum DialerLicenseSeatStatus {
+  AVAILABLE
+  ASSIGNED
+  SUSPENDED
+  REVOKED
+
+  @@map("dialer_license_seat_status")
 }
 
-enum StudioMeetRoomStatus {
-  scheduled
-  live
-  ended
-  cancelled
+enum DialerCallDirection {
+  OUTBOUND
+  INBOUND
+  MANUAL
+
+  @@map("dialer_call_direction")
 }
 
-enum StudioMeetModerationAction {
-  mute_audio
-  mute_video
-  kick
+model DialerProviderAccount {
+  id                   String   @id @default(uuid()) @db.Uuid
+  providerKey          String   @db.Text
+  accountLabel         String   @db.Text
+  subdomain            String   @db.Text
+  sipDomain            String   @db.Text
+  sipWssUrl            String?  @db.Text
+  encryptedMasterToken String   @db.Text
+  encryptionKeyId      String   @default("primary") @db.Text
+  webhookSecretHash    String?  @db.Text
+  isActive             Boolean  @default(true)
+  maxSeats             Int      @default(0)
+  maxCampaigns         Int      @default(0)
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  seats       DialerLicenseSeat[]
+  teamConfigs DialerTeamConfig[]
+  auditLogs   DialerAuditLog[]
+
+  @@unique([providerKey, subdomain])
+  @@index([isActive])
+  @@map("dialer_provider_accounts")
 }
 
-model StudioMeetRoom {
-  id                 String               @id @default(uuid()) @db.Uuid
-  teamId             String               @db.Uuid
-  leadId             String?              @db.Uuid
-  organizerProfileId String               @db.Uuid
-  code               String               @unique @db.Text
-  title              String               @db.Text
-  status             StudioMeetRoomStatus @default(scheduled)
-  startsAt           DateTime             @db.Timestamptz(6)
-  endsAt             DateTime             @db.Timestamptz(6)
-  durationMinutes    Int
-  extendedMinutes    Int                  @default(0)
-  maxParticipants    Int                  @default(15)
-  endedAt            DateTime?            @db.Timestamptz(6)
-  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+model DialerLicenseSeat {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  providerAccountId          String                  @db.Uuid
+  externalAgentId            Int
+  telephonyId                String?                 @db.Text
+  extensionNumber            String?                 @db.Text
+  encryptedExtensionPassword String?                 @db.Text
+  encryptionKeyId            String                  @default("primary") @db.Text
+  status                     DialerLicenseSeatStatus @default(AVAILABLE)
+  assignedTeamId             String?                 @db.Uuid
+  assignedProfileId          String?                 @db.Uuid
+  assignedAt                 DateTime?               @db.Timestamptz(6)
+  revokedAt                  DateTime?               @db.Timestamptz(6)
+  createdAt                  DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime                @updatedAt @db.Timestamptz(6)
 
-  team           Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  lead           Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  organizer      Profile                   @relation("StudioMeetOrganizer", fields: [organizerProfileId], references: [id], onDelete: Cascade)
-  moderationLogs StudioMeetModerationLog[]
-  qualitySamples StudioMeetQualitySample[]
+  providerAccount DialerProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Cascade)
+  assignedTeam    Team?                 @relation(fields: [assignedTeamId], references: [id], onDelete: SetNull)
+  assignedProfile Profile?              @relation("DialerSeatAssignee", fields: [assignedProfileId], references: [id], onDelete: SetNull)
+  auditLogs       DialerAuditLog[]
 
-  @@index([teamId, startsAt(sort: Desc)])
-  @@index([status, endsAt])
-  @@index([leadId])
-  @@map("studio_meet_rooms")
+  @@unique([providerAccountId, externalAgentId])
+  @@index([assignedTeamId, status])
+  @@index([assignedProfileId, status])
+  @@map("dialer_license_seats")
 }
 
-model StudioMeetModerationLog {
-  id             String                     @id @default(uuid()) @db.Uuid
-  roomId         String                     @db.Uuid
-  actorProfileId String                     @db.Uuid
-  targetIdentity String                     @db.Text
-  action         StudioMeetModerationAction
-  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+model DialerTeamConfig {
+  id                         String   @id @default(uuid()) @db.Uuid
+  teamId                     String   @unique @db.Uuid
+  providerAccountId          String   @db.Uuid
+  externalTeamId             Int
+  encryptedSupervisorToken   String   @db.Text
+  encryptedAgentServiceToken String   @db.Text
+  encryptionKeyId            String   @default("primary") @db.Text
+  externalCampaignIds        Int[]    @default([])
+  displayName                String?  @db.Text
+  isEnabled                  Boolean  @default(true)
+  createdAt                  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @db.Timestamptz(6)
 
-  room  StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  actor Profile        @relation("StudioMeetModerationActor", fields: [actorProfileId], references: [id], onDelete: Cascade)
+  team            Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  providerAccount DialerProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
 
-  @@index([roomId, createdAt(sort: Desc)])
-  @@map("studio_meet_moderation_logs")
+  @@index([providerAccountId, isEnabled])
+  @@map("dialer_team_configs")
 }
 
-model BackofficeStudioMeetConfig {
+model DialerRadarRuleSet {
   id                 String   @id @default(uuid()) @db.Uuid
-  key                String   @unique @default("default") @db.Text
-  livekitUrl         String?  @db.Text
-  apiKey             String?  @db.Text
-  apiSecret          String?  @db.Text
+  teamId             String   @unique @db.Uuid
+  rulesJson          Json
   updatedByProfileId String?  @db.Uuid
   createdAt          DateTime @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 
-  @@map("backoffice_studio_meet_configs")
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  updatedBy Profile? @relation("DialerRadarRuleUpdater", fields: [updatedByProfileId], references: [id], onDelete: SetNull)
+
+  @@map("dialer_radar_rule_sets")
 }
 
-model StudioMeetQualitySample {
-  id                      String   @id @default(uuid()) @db.Uuid
-  roomId                  String   @db.Uuid
-  participantIdentity     String   @db.Text
-  resolutionHeight        Int?
-  fps                     Float?
-  bitrateKbps             Int?
-  packetLossPercent       Float?
-  rttMs                   Int?
-  qualityLimitationReason String?  @db.Text
-  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+model DialerCallMonitoring {
+  id                 String   @id @default(uuid()) @db.Uuid
+  teamId             String   @db.Uuid
+  callLogId          String?  @db.Uuid
+  externalCallSid    String   @db.Text
+  evaluatedProfileId String?  @db.Uuid
+  evaluatorProfileId String   @db.Uuid
+  criteriaScoresJson Json
+  overallScore       Decimal  @db.Decimal(5, 2)
+  strengthNote       String?  @db.Text
+  improvementNote    String?  @db.Text
+  agreedAction       String?  @db.Text
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 
-  room StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  team             Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  callLog          DialerCallLog? @relation(fields: [callLogId], references: [id], onDelete: SetNull)
+  evaluatedProfile Profile?       @relation("DialerMonitoringEvaluated", fields: [evaluatedProfileId], references: [id], onDelete: SetNull)
+  evaluatorProfile Profile        @relation("DialerMonitoringEvaluator", fields: [evaluatorProfileId], references: [id], onDelete: Restrict)
 
-  @@index([roomId, createdAt(sort: Desc)])
-  @@index([createdAt(sort: Desc)])
-  @@map("studio_meet_quality_samples")
+  @@index([teamId, createdAt])
+  @@index([externalCallSid])
+  @@map("dialer_call_monitorings")
+}
+
+model DialerAuditLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  providerAccountId String?  @db.Uuid
+  teamId            String?  @db.Uuid
+  actorProfileId    String?  @db.Uuid
+  targetProfileId   String?  @db.Uuid
+  seatId            String?  @db.Uuid
+  action            String   @db.Text
+  metadata          Json?
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  providerAccount DialerProviderAccount? @relation(fields: [providerAccountId], references: [id], onDelete: SetNull)
+  team            Team?                  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  actorProfile    Profile?               @relation("DialerAuditActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
+  targetProfile   Profile?               @relation("DialerAuditTarget", fields: [targetProfileId], references: [id], onDelete: SetNull)
+  seat            DialerLicenseSeat?     @relation(fields: [seatId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, createdAt])
+  @@index([providerAccountId, createdAt])
+  @@index([action, createdAt])
+  @@map("dialer_audit_logs")
+}
+
+model DialerCallLog {
+  id                 String              @id @default(uuid()) @db.Uuid
+  teamId             String              @db.Uuid
+  leadId             String?             @db.Uuid
+  profileId          String?             @db.Uuid
+  externalCallId     String?             @db.Text
+  externalCallSid    String              @db.Text
+  externalCampaignId Int?
+  externalAgentId    Int?
+  phone              String              @db.Text
+  direction          DialerCallDirection @default(OUTBOUND)
+  status             String              @db.Text
+  qualificationId    Int?
+  qualificationName  String?             @db.Text
+  isDmc              Boolean             @default(false)
+  isConversion       Boolean             @default(false)
+  speakingSeconds    Int                 @default(0)
+  startedAt          DateTime            @db.Timestamptz(6)
+  endedAt            DateTime?           @db.Timestamptz(6)
+  leadActivityId     String?             @db.Uuid
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
+
+  team        Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lead        Lead?                  @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  profile     Profile?               @relation("DialerCallLogProfile", fields: [profileId], references: [id], onDelete: SetNull)
+  monitorings DialerCallMonitoring[]
+
+  @@unique([teamId, externalCallSid])
+  @@index([teamId, startedAt])
+  @@index([teamId, profileId, startedAt])
+  @@index([leadId])
+  @@map("dialer_call_logs")
+}
+
+model DialerDailyAgentSnapshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  teamId          String   @db.Uuid
+  profileId       String?  @db.Uuid
+  externalAgentId Int
+  snapshotDate    DateTime @db.Date
+  loggedSeconds   Int      @default(0)
+  speakingSeconds Int      @default(0)
+  idleSeconds     Int      @default(0)
+  acwSeconds      Int      @default(0)
+  breakSeconds    Int      @default(0)
+  totalCalls      Int      @default(0)
+  connectedCalls  Int      @default(0)
+  dmcCount        Int      @default(0)
+  conversionCount Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  team    Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  profile Profile? @relation("DialerSnapshotProfile", fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, externalAgentId, snapshotDate])
+  @@index([teamId, snapshotDate])
+  @@map("dialer_daily_agent_snapshots")
+}
+
+model DialerRateLimitWindow {
+  key         String   @db.Text
+  windowStart DateTime @db.Timestamptz(6)
+  count       Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("dialer_rate_limit_windows")
 }

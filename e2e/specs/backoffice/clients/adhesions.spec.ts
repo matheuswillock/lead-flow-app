@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { injectE2eAuthCookie } from "../../../fixtures/auth";
 import { getPrisma, disconnectPrisma, findE2eMasterProfile } from "../../../support/db";
 import { E2E_MASTER_SUPABASE_ID } from "../../../support/e2e-ids";
-import { hardDeleteBackofficeLeadsByIds } from "../../../support/lead-hard-delete";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PrismaAny = any;
@@ -130,7 +129,7 @@ test.describe("app/backoffice/(app)/clients/adhesions", () => {
       await prisma.backofficeAdhesion.deleteMany({ where: { id: adhesionId } }).catch(() => null);
     }
     if (leadId) {
-      await hardDeleteBackofficeLeadsByIds(prisma, [leadId]).catch(() => null);
+      await prisma.backofficeLead.deleteMany({ where: { id: leadId } }).catch(() => null);
     }
     // Remove customer + suas dependências (Team/TeamMember/ProfileSubscription)
     if (createdProfileId) {

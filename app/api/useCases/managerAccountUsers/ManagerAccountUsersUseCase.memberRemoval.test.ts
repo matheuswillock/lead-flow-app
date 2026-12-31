@@ -60,11 +60,7 @@ describe("ManagerAccountUsersUseCase — remoção libera leads e derruba a sess
     const { status } = await useCase.removeAccountUser({ ctx, userId: "user-1" })
 
     expect(status).toBe(200)
-    expect(followUp.handle).toHaveBeenCalledWith({
-      teamId: "team-1",
-      removedProfileId: "user-1",
-      audit: { actorProfileId: "actor-1", source: "app" },
-    })
+    expect(followUp.handle).toHaveBeenCalledWith({ teamId: "team-1", removedProfileId: "user-1" })
     expect(order).toEqual(["deleteTeamMember", "followUp"])
   })
 
@@ -75,11 +71,7 @@ describe("ManagerAccountUsersUseCase — remoção libera leads e derruba a sess
     const { status } = await useCase.dissociateTeamMember({ ctx, userData: { profileId: "user-2" } as never })
 
     expect(status).toBe(200)
-    expect(followUp.handle).toHaveBeenCalledWith({
-      teamId: "team-1",
-      removedProfileId: "user-2",
-      audit: { actorProfileId: "actor-1", source: "app" },
-    })
+    expect(followUp.handle).toHaveBeenCalledWith({ teamId: "team-1", removedProfileId: "user-2" })
     expect(order).toEqual(["deleteTeamMember", "followUp"])
   })
 

@@ -113,8 +113,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Decisão:** `PAYMENT_PROVIDER_RENEWAL_ENABLED` (`lib/payment-provider/renewal-kill-switch.ts`) é o ponto único que liga o corte do D10. Só o valor `true` liga. Desligado (padrão), o pagamento da renovação pelo roteador continua funcionando normalmente e o Asaas não é tocado.
 - **Por quê:** o corte cancela uma assinatura em produção com base numa premissa ainda não verificada no sandbox (D10). Quem liga é o dono, depois de verificar.
 - **Divergência do pedido original:** o pedido original falava em desligar "só a renovação do AbacatePay". A renovação reativa já roda em produção e não passa por esta chave, para não derrubar um fluxo que funciona. A chave ficou restrita ao único comportamento novo e irreversível: cancelar o Asaas.
-- **Revisão (dono, 2026-12-28):** "Todo novo pagamento será responsável por migrar, não existe migração manual dos pagamentos." O corte do D10 deixa de depender da chave e roda em todo pagamento confirmado. A chave passa a ligar só o cron que repassa a carteira no vencimento, sem pagamento. O risco que motivou a chave fica coberto pela conferência do próprio corte, que relê as cobranças e falha se alguma seguir em aberto.
-- **Status:** decidido em 2026-11-25, revisto em 2026-12-28.
+- **Status:** decidido em 2026-11-25.
 
 ## D12. E-mail da carência: dois avisos, com link para a página de pagamento
 
@@ -219,7 +218,7 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 ## D24. Renovação na baixa de fatura recorrente
 
 - **Decisão (2026-11-30):** o dono confirmou a regra atual. A baixa externa de fatura recorrente usa `resolveRenewedPeriod` com dois travamentos: recusa ciclo cancelado e ciclo já coberto, para não estender um período que já foi pago ou encerrado.
-- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código. A regra de período foi complementada pela D31.
+- **Status:** decidido em 2026-11-30; já implementado, sem mudança de código.
 
 ## D25. E-mail de inadimplência só na carência, para o master
 
@@ -270,26 +269,6 @@ Referências: [01-feature.md](01-feature.md) · [02-frontend.md](02-frontend.md)
 - **Dados:** a migration `20261130214933_encerra-concessoes-acesso-temporario.sql` encerra todas as concessões `billing_access_graces` ativas (marca como resolvidas, sem apagar). Autorizada pelo dono no chat em 2026-11-30 ("a partir daqui vamos passar a cobrar corretamente"). As migrations rodam no merge do PR (integração do Supabase), então as concessões acabam junto com a entrada do código. Reversível por concessão (ver o comentário da migration).
 - **Limites:** o cron de aviso continua sem consultar a decisão de acesso (conta anual, Member PRO ativo ou assinatura permanente em `past_due` ainda pode receber o aviso); o e-mail não cobre o Member PRO perdido (não é `past_due`); a faixa do app diz "Assinatura vencida" também para o Member PRO perdido.
 - **Status:** decidido e implementado em 2026-11-30 na branch `feature/carencia-vencidos-inicio-em-2026-11-30`; testes de unidade com relógio congelado dentro e fora da janela.
-
-## D31. Atraso maior que o prazo pago conta da data do pagamento
-
-- **Decisão (dono, 2026-12-28):** o período pago continua somado ao vencimento antigo. Só quando esse período já teria terminado na data do pagamento, ele conta a partir do pagamento.
-- **Por quê:** quem pagava com mais de um ciclo de atraso recebia um vencimento já passado e continuava bloqueado mesmo tendo pago.
-- **Onde vale:** `resolvePaidPeriod` (`app/api/shared/billing/renewalQuote.ts`) é a fonte única da cotação mostrada na página de pagamento, da confirmação do pagamento e da baixa externa de fatura recorrente (D19, D24). Na baixa externa conta a data em que ela é registrada.
-- **Limite:** o corte é o fim do período, sem mínimo de dias. Quem paga pouco antes dele segue pela regra normal e recebe só os dias que restam.
-- **Status:** decidido e implementado em 2026-12-28.
-
-## D32. Aba Faturas do backoffice mostra toda cobrança, de qualquer provedor
-
-- **Decisão (dono, 2026-12-29):** o backoffice vê todas as faturas do cliente (pagas, pendentes e canceladas), com histórico de tentativas e avisos por fatura, consulta por provedor agnóstico e envio do comprovante na baixa externa.
-- **Causa da aba vazia:** a leitura só consultava o provedor antigo, as ações pendentes e as baixas. Adesões (`BackofficeAdhesionPayment`) e renovações (`BillingGracePayment`) pagas pelo provedor atual nunca entravam.
-- **Como funciona:** cada origem implementa `InvoiceSource` (`app/api/services/backofficeInvoices/`). Cobrança que só existe no provedor é lida pela capacidade neutra `CHARGE_HISTORY`. Uma origem que falha não derruba a lista: a resposta traz `incompleteSources` e a tela avisa.
-- **Histórico:** canal novo de aviso é uma implementação de `InvoiceNotificationSource` registrada na composição, sem mudar rota nem tela.
-- **Baixa externa:** toda fatura pendente aceita baixa. Todas as tentativas da fatura são conferidas no provedor; cobrança aberta ou já paga lá recusa a baixa, para o cliente não pagar duas vezes.
-- **Comprovantes:** até cinco por baixa, em bucket privado (`payment-proofs`), lidos por link temporário gerado depois da checagem de acesso. Sobem um por requisição, antes da baixa, por causa do limite de corpo das funções (4,5 MB). Se a baixa for recusada, os arquivos ficam no bucket: apagá-los pelo nome recebido poderia remover o comprovante de uma baixa já gravada.
-- **Banco:** `20261229134734_billing-grace-payments-external-payment.sql` `20261229134735_create-payment-proofs-bucket.sql` e a de `invoice_external_payments.additional_proof_urls`. Não aplicadas em nenhum banco remoto.
-- **Limites:** cancelar cobrança do provedor atual continua fora. E-mails antigos sem `sourceId` e a confirmação de assinatura não aparecem no histórico. Tentativa de adesão sem conta criada continua só na tela de Adesões.
-- **Status:** implementado em 2026-12-29; briefing em [design/faturas-backoffice.md](design/faturas-backoffice.md).
 
 ## Pontos abertos sem decisão do dono
 

@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export type OpenLeadRescheduleAlertInput = {
   teamId: string;
@@ -20,5 +19,5 @@ export interface ILeadRescheduleAlertRepository {
    * Abre o alerta e sinaliza o lead (`needsReschedule = true`) na mesma transação. Idempotente por
    * evento: se já existe alerta aberto do mesmo `sourceEventId` para o lead, devolve o existente.
    */
-  open(input: OpenLeadRescheduleAlertInput, audit: LeadAuditContext): Promise<{ id: string; created: boolean }>;
+  open(input: OpenLeadRescheduleAlertInput): Promise<{ id: string; created: boolean }>;
 }

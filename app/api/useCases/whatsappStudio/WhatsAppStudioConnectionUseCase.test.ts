@@ -85,7 +85,6 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       async () => true,
       (tok) => `https://app.test/api/webhooks/whatsapp/dapi/${tok}`,
       async () => true,
-      async () => ({ canRequest: false, canView: false }),
     )
 
     const output = await useCase.getConnection(
@@ -272,7 +271,6 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       async () => true,
       undefined,
       async () => false,
-      async () => ({ canRequest: false, canView: false }),
     )
 
     const result = (await useCase.getConnection(makeAccess())).result as {
@@ -303,7 +301,6 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       async () => true,
       undefined,
       async () => false,
-      async () => ({ canRequest: false, canView: false }),
     )
 
     const output = await useCase.connect(makeAccess())
@@ -414,7 +411,6 @@ describe("WhatsAppStudioConnectionUseCase", () => {
       async () => true,
       undefined,
       async () => false,
-      async () => ({ canRequest: false, canView: false }),
     )
 
     const result = (await useCase.getConnection(makeAccess())).result as {

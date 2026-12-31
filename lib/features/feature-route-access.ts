@@ -18,7 +18,7 @@ const PREFIX_TO_FEATURE_SLUGS: Record<string, string | string[]> = {
   "/comissoes": FEATURE_SLUGS.CRM_WALLET,
   "/automations": FEATURE_SLUGS.CRM_AUTOMATIONS,
   "/teams": FEATURE_SLUGS.CRM_TIME_MANAGE_TEAMS,
-  "/manager-users": [FEATURE_SLUGS.CRM_TIME_MANAGE_USERS, FEATURE_SLUGS.CRM_TIME_MANAGE_TEAMS],
+  "/manager-users": FEATURE_SLUGS.CRM_TIME_MANAGE_USERS,
   "/integrations/webhooks": [FEATURE_SLUGS.WEBHOOKS, FEATURE_SLUGS.RADAR],
   "/integrations/api-catalog": FEATURE_SLUGS.API_CATALOG,
   "/integrations/mcp": FEATURE_SLUGS.STUDIO_MCP,

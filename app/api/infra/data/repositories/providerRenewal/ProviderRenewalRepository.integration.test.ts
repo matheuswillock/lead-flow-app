@@ -176,35 +176,12 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
   })
 
   describe("corte legado", () => {
-    it("acha a recorrência antiga mesmo com o provedor já gravado pelo pagamento: o corte ainda não aconteceu", async () => {
+    it("acha a assinatura recorrente do Asaas só para conta sem provedor", async () => {
       const legacy = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: "sub_abc" })
       const router = await createAccount({ status: "active", subscriptionDue: daysAgo(1), provider: "ROUTED_KEY", asaasSubscriptionId: "sub_old" })
 
       expect(await legacyPointer(legacy)).toEqual({ asaasSubscriptionId: "sub_abc", account: "primary" })
-      expect(await legacyPointer(router)).toEqual({ asaasSubscriptionId: "sub_old", account: "primary" })
-    })
-
-    it("conta do roteador sem recorrência antiga não tem o que cancelar", async () => {
-      const routed = await createAccount({ status: "active", subscriptionDue: daysAgo(1), provider: "ROUTED_KEY" })
-
-      expect(await legacyPointer(routed)).toBeNull()
-    })
-
-    it("reconhece a conta paga pelo roteador pela recorrência ou pelo cliente antigo, na conta certa", async () => {
-      const recurrenceId = `sub_${randomUUID()}`
-      const customerId = `cus_${randomUUID()}`
-      const profileId = await createAccount({ status: "active", subscriptionDue: daysAgo(1), asaasSubscriptionId: recurrenceId })
-      await prisma.profile.update({ where: { id: profileId }, data: { asaasCustomerId: customerId } })
-      const owns = (owner: { recurrenceId?: string; customerId?: string; accountContext?: string }) =>
-        cutovers.isOwnedByActiveProvider({ recurrenceId: null, customerId: null, accountContext: "primary", ...owner })
-
-      expect(await owns({ recurrenceId, customerId })).toBe(false)
-      await repository.markOnRouter(profileId, "OUTRO_PSP")
-
-      expect(await owns({ recurrenceId })).toBe(true)
-      expect(await owns({ customerId })).toBe(true)
-      expect(await owns({ recurrenceId, customerId, accountContext: "legacy" })).toBe(false)
-      expect(await owns({})).toBe(false)
+      expect(await legacyPointer(router)).toBeNull()
     })
 
     it("acha o id que está só no perfil (sem linha de assinatura): é o que o sync do Asaas também aceita", async () => {
@@ -231,6 +208,17 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
       expect(await legacyPointer(subscriptionWins)).toMatchObject({ asaasSubscriptionId: "sub_from_subscription" })
     })
 
+    it("conta já marcada com provedor não tem o que cancelar, mesmo com id no perfil", async () => {
+      const routed = await createAccount({
+        status: "active",
+        subscriptionDue: daysAgo(1),
+        provider: "ROUTED_KEY",
+        profileAsaasSubscriptionId: "sub_kept_for_audit",
+      })
+
+      expect(await legacyPointer(routed)).toBeNull()
+    })
+
     it("marcar conta que só tem o id no perfil cria a linha espelhando o perfil e a tira do sync do Asaas", async () => {
       const profileOnly = await createAccount({
         status: "active",
@@ -251,6 +239,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
         asaasSubscriptionId: "sub_profile_only",
       })
       expect(row?.subscriptionNextDueDate?.getTime()).toBe(profileBefore?.subscriptionNextDueDate?.getTime())
+      expect(await legacyPointer(profileOnly)).toBeNull()
       expect((await asaasSubscriptionSyncRepository.getSyncSnapshot(profileOnly))?.isRoutedByProvider).toBe(true)
     })
 
@@ -262,6 +251,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fase C: consultas de renovação e carência 
 
       const row = await prisma.profileSubscription.findUnique({ where: { profileId }, select: { provider: true } })
       expect(row?.provider).toBe("FIRST_KEY")
+      expect(await legacyPointer(profileId)).toBeNull()
     })
   })
 

@@ -3,8 +3,6 @@ import { describe, expect, mock, test } from "bun:test"
 mock.module("server-only", () => ({}))
 
 const leadUpdate = mock(async (_args: unknown) => undefined)
-const txMock = { $queryRaw: mock(async () => []), lead: { update: leadUpdate } }
-const BOT_AUDIT = { actorProfileId: "profile-bot", source: "bot" as const }
 let leadStatus: string = "no_show"
 mock.module("@/app/api/infra/data/prisma", () => ({
   prisma: {
@@ -12,7 +10,6 @@ mock.module("@/app/api/infra/data/prisma", () => ({
       findUnique: mock(async () => ({ status: leadStatus })),
       update: leadUpdate,
     },
-    $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(txMock),
   },
 }))
 
@@ -32,9 +29,9 @@ describe("Bethânia — cancelar reunião", () => {
     leadStatus = status
     leadUpdate.mockClear()
 
-    await studioBotActionRepository.cancelLatestSchedule("lead-1", BOT_AUDIT)
+    await studioBotActionRepository.cancelLatestSchedule("lead-1")
 
-    expect(scheduleDelete).toHaveBeenCalledWith("s-1", BOT_AUDIT)
+    expect(scheduleDelete).toHaveBeenCalledWith("s-1")
     const call = leadUpdate.mock.calls[0]?.[0] as { data: Record<string, unknown> }
     expect(call.data.status).toBe("new_opportunity")
     expect(call.data.meetingDate).toBeNull()
@@ -44,7 +41,7 @@ describe("Bethânia — cancelar reunião", () => {
     leadStatus = "offerNegotiation"
     leadUpdate.mockClear()
 
-    await studioBotActionRepository.cancelLatestSchedule("lead-1", BOT_AUDIT)
+    await studioBotActionRepository.cancelLatestSchedule("lead-1")
 
     const call = leadUpdate.mock.calls[0]?.[0] as { data: Record<string, unknown> }
     expect(call.data.status).toBe("offerNegotiation")

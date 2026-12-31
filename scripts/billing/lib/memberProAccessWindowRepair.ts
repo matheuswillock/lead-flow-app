@@ -13,14 +13,16 @@ export type MemberProAccessWindowRepairResult = {
   accessStartsAt: Date
   accessExpiresAt: Date
   changed: boolean
-  /** Janela legada maior que o máximo de 100 dias que será encurtada. */
-  shortensLegacyWindow: boolean
+  preservesLongerWindow: boolean
 }
 
 export function resolveMemberProAccessWindowRepair(
   input: MemberProAccessWindowRepairInput
 ): MemberProAccessWindowRepairResult {
-  const window = resolveMemberProAccessWindow({ start: input.sourceStart })
+  const window = resolveMemberProAccessWindow({
+    start: input.sourceStart,
+    currentExpiresAt: input.currentAccessExpiresAt,
+  })
   const changed =
     input.currentAccessStartsAt?.getTime() !== window.accessStartsAt.getTime() ||
     input.currentAccessExpiresAt?.getTime() !== window.accessExpiresAt.getTime()
@@ -28,7 +30,7 @@ export function resolveMemberProAccessWindowRepair(
   return {
     ...window,
     changed,
-    shortensLegacyWindow:
+    preservesLongerWindow:
       input.currentAccessExpiresAt !== null &&
       input.currentAccessExpiresAt.getTime() >
         input.sourceStart.getTime() + MEMBER_PRO_ACCESS_DAYS * 24 * 60 * 60 * 1000,

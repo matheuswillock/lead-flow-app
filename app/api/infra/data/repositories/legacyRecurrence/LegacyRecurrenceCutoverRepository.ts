@@ -1,6 +1,4 @@
-import type { AsaasAccount, Prisma } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
-import type { LegacyChargeOwner } from "@/app/api/useCases/payments/PaymentValidationUseCase"
 import { logSubscriptionChange } from "@/lib/billing/logSubscriptionChange"
 import { hasRealSubscriptionId } from "@/lib/payment-methods/existing-card-subscriber"
 import type {
@@ -257,17 +255,13 @@ export class LegacyRecurrenceCutoverRepository implements LegacyRecurrenceCutove
     })
   }
 
-  /**
-   * Recorrência antiga da conta, acompanhada ou não, para o corte feito na regularização. Quem diz
-   * que o corte terminou é `routedAt`: o `provider` da assinatura é gravado já no pagamento, antes
-   * do corte, e não prova que a recorrência antiga parou.
-   */
+  /** Recorrência antiga da conta, acompanhada ou não, para o corte feito na regularização. */
   async findCandidate(profileId: string): Promise<LegacyRecurrenceCandidate | null> {
     const [row, subscription, profile] = await Promise.all([
       prisma.legacyRecurrenceCutover.findUnique({ where: { profileId }, select: { ...cutoverSelect, routedAt: true } }),
       prisma.profileSubscription.findUnique({
         where: { profileId },
-        select: { asaasSubscriptionId: true, asaasSubscriptionAccount: true },
+        select: { provider: true, asaasSubscriptionId: true, asaasSubscriptionAccount: true },
       }),
       prisma.profile.findUnique({
         where: { id: profileId },
@@ -275,6 +269,7 @@ export class LegacyRecurrenceCutoverRepository implements LegacyRecurrenceCutove
       }),
     ])
     if (row) return row.routedAt ? null : this.toCandidate(profileId, row)
+    if (subscription?.provider) return null
     const pointer = subscription?.asaasSubscriptionId
       ? { id: subscription.asaasSubscriptionId, context: subscription.asaasSubscriptionAccount }
       : { id: profile?.asaasSubscriptionId ?? null, context: profile?.asaasSubscriptionAccount ?? "primary" }
@@ -294,30 +289,6 @@ export class LegacyRecurrenceCutoverRepository implements LegacyRecurrenceCutove
   async isHandedOver(recurrenceId: string, externalAccountContext: string): Promise<boolean> {
     const row = await prisma.legacyRecurrenceCutover.findFirst({
       where: { recurrenceId, externalAccountContext, stoppedAt: { not: null } },
-      select: { id: true },
-    })
-    return Boolean(row)
-  }
-
-  /**
-   * A conta dona dessa cobrança antiga já paga por um provedor do roteador (`provider` gravado na
-   * assinatura)? Procura pela recorrência e, em cobrança avulsa, pelo cliente do provedor antigo.
-   */
-  async isOwnedByActiveProvider(owner: LegacyChargeOwner): Promise<boolean> {
-    const account = owner.accountContext as AsaasAccount
-    const pointers: Prisma.ProfileSubscriptionWhereInput[] = []
-    if (owner.recurrenceId) {
-      pointers.push(
-        { asaasSubscriptionId: owner.recurrenceId, asaasSubscriptionAccount: account },
-        { profile: { asaasSubscriptionId: owner.recurrenceId, asaasSubscriptionAccount: account } },
-      )
-    }
-    if (owner.customerId) {
-      pointers.push({ profile: { asaasCustomerId: owner.customerId, asaasCustomerAccount: account } })
-    }
-    if (pointers.length === 0) return false
-    const row = await prisma.profileSubscription.findFirst({
-      where: { provider: { not: null }, OR: pointers },
       select: { id: true },
     })
     return Boolean(row)

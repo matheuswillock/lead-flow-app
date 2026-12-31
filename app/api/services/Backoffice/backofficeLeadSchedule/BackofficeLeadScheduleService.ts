@@ -1,6 +1,5 @@
 import { BackofficeInviteDispatchStatus, type Prisma } from "@prisma/client"
 import { Output } from "@/lib/output"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { validateMeetingLinkValue } from "@/lib/validations/meetingLink"
 import type { IBackofficeLeadScheduleRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeLeadSchedule/IBackofficeLeadScheduleRepository"
 import type { IBackofficeLeadRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeLead/IBackofficeLeadRepository"
@@ -285,12 +284,12 @@ export class BackofficeLeadScheduleService
       }
 
       const schedule = existingSchedule
-        ? await this.scheduleRepo.update(existingSchedule.id, scheduleData, input.audit)
+        ? await this.scheduleRepo.update(existingSchedule.id, scheduleData)
         : await this.scheduleRepo.create({
             leadId: input.leadId,
             createdByProfileId: input.createdByProfileId,
             ...scheduleData,
-          }, input.audit)
+          })
 
       // Notifica o closer por e-mail em todos os cenários (Google ou Resend)
       const lead = await this.leadRepo.findById(input.leadId)
@@ -364,7 +363,7 @@ export class BackofficeLeadScheduleService
       await this.scheduleRepo.markCanceled(schedule.id, {
         canceledByProfileId: input.canceledByProfileId,
         cancelReason: input.reason,
-      }, input.audit)
+      })
 
       const successMessages = ["Agendamento cancelado com sucesso"]
       if (calendarWarning) {
@@ -383,7 +382,6 @@ export class BackofficeLeadScheduleService
     target: "all" | "single" | "new"
     email?: string
     emails?: string[]
-    audit: LeadAuditContext
   }): Promise<Output> {
     try {
       const schedule = await this.scheduleRepo.findLatestActiveByLeadId(input.leadId)
@@ -461,7 +459,7 @@ export class BackofficeLeadScheduleService
           inviteDispatchLastAttemptAt: attemptedAt,
           inviteDispatchLastError: resendOutput.errorMessages.join("; ") || "Falha no reenvio",
           inviteDispatchLastPayload: toInputJsonValue(resendOutput.result),
-        }, input.audit)
+        })
         return resendOutput
       }
 
@@ -471,7 +469,7 @@ export class BackofficeLeadScheduleService
         inviteDispatchLastAttemptAt: attemptedAt,
         inviteDispatchLastError: null,
         inviteDispatchLastPayload: toInputJsonValue(resendOutput.result),
-      }, input.audit)
+      })
 
       return new Output(true, ["Convite reenviado com sucesso"], [], {
         recipients: uniqueRecipients,

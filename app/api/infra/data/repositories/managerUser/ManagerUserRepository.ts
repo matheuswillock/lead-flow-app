@@ -1,6 +1,5 @@
 import { IManagerUserRepository } from "./IManagerUserRepository";
 import { prisma } from "../../prisma";
-import { removeProfileRecord } from "../accountDeletion/profileRecordRemoval";
 import { UserRole } from "@prisma/client";
 
 export class ManagerUserRepository implements IManagerUserRepository {
@@ -194,7 +193,9 @@ export class ManagerUserRepository implements IManagerUserRepository {
             throw new Error("Não é possível excluir um manager que possui leads associados");
         }
 
-        await removeProfileRecord(managerId);
+        await prisma.profile.delete({
+            where: { id: managerId }
+        });
     }
 
     async deleteOperator(operatorId: string): Promise<void> {
@@ -207,13 +208,17 @@ export class ManagerUserRepository implements IManagerUserRepository {
             throw new Error("Não é possível excluir um operator que possui leads atribuídos");
         }
 
-        await removeProfileRecord(operatorId);
+        await prisma.profile.delete({
+            where: { id: operatorId }
+        });
     }
 
     async deleteOperatorHard(operatorId: string): Promise<void> {
-        // Sem verificação de leads: os leads devem ter sido transferidos antes desta chamada.
-        // Se ainda houver lead ligado ao perfil, removeProfileRecord faz exclusão lógica em vez do delete físico.
-        await removeProfileRecord(operatorId);
+        // Hard delete - deleta sem verificações de leads
+        // Os leads devem ter sido transferidos antes desta chamada
+        await prisma.profile.delete({
+            where: { id: operatorId }
+        });
     }
 
     async getManagerStats(managerId: string): Promise<{

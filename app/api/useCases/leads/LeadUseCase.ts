@@ -8,22 +8,12 @@ import { ILeadUseCase } from "./ILeadUseCase";
 import type {
   LeadCreateOptions,
   LeadCreationActivityContext,
-  LeadDeleteOptions,
   LeadStatusTransitionMode,
   UpdateLeadStatusTriggerInput,
 } from "./ILeadUseCase";
-import type { ILeadDeletionRepository, SoftDeleteResult } from "@/app/api/infra/data/repositories/leadDeletion/ILeadDeletionRepository";
-import { leadDeletionRepository } from "@/app/api/infra/data/repositories/leadDeletion/LeadDeletionRepository";
-import {
-  LEAD_DELETION_BURST_LIMIT,
-  LEAD_DELETION_WINDOW_MS,
-  LEAD_RETENTION_DAYS,
-} from "@/lib/leads/lead-deletion-policy";
 import { ILeadRepository } from "../../infra/data/repositories/lead/ILeadRepository";
 import type { LeadUpdateRepositoryInput, TransferToTeamSanitization } from "../../infra/data/repositories/lead/ILeadRepository";
 import { LeadRepository } from "../../infra/data/repositories/lead/LeadRepository";
-import { leadAuditFor, type LeadWriteOrigin } from "./LeadWriteOrigin";
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { IProfileUseCase } from "../profiles/IProfileUseCase";
 import { Output } from "@/lib/output";
 import { LeadStatus, ActivityType, Prisma, TeamStatusRuleType } from "@prisma/client";
@@ -126,25 +116,6 @@ type LeadStatusTransitionBlockerType =
 
 const defaultLeadRepository = new LeadRepository();
 
-const LEAD_DELETED_MESSAGE = `Lead excluído com sucesso. Ele fica na lixeira por ${LEAD_RETENTION_DAYS} dias e pode ser restaurado.`;
-const GOOGLE_EVENT_NOT_REMOVED_WARNING = "Aviso: evento no Google Calendar não foi removido.";
-
-/** Output da pausa da trava de série: a mensagem é a que o time vê na tela e no MCP. */
-function pausedDeletionOutput(paused: { pausedUntil: Date; retryAfterSeconds: number }): Output {
-  const until = new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  }).format(paused.pausedUntil);
-  const windowMinutes = LEAD_DELETION_WINDOW_MS / 60_000;
-  const message = `Exclusão de leads pausada até ${until}: o time excluiu ${LEAD_DELETION_BURST_LIMIT} leads em ${windowMinutes} minutos.`;
-  return new Output(false, [], [message], {
-    status: "paused",
-    pausedUntil: paused.pausedUntil,
-    retryAfterSeconds: paused.retryAfterSeconds,
-  });
-}
-
 function serializeLeadForCache<T extends { currentValue?: unknown; ticket?: unknown }>(
   lead: T | null
 ): T | null {
@@ -173,7 +144,6 @@ export class LeadUseCase implements ILeadUseCase {
     private leadRepository: ILeadRepository,
     private profileUseCase: IProfileUseCase,
     private readonly outboundPublisher: IOutboundEventPublisher = outboundEventPublisher,
-    private readonly leadDeletion: ILeadDeletionRepository = leadDeletionRepository,
   ) {}
 
   async createLead(
@@ -183,14 +153,7 @@ export class LeadUseCase implements ILeadUseCase {
     creationActivityContext?: LeadCreationActivityContext,
     options?: LeadCreateOptions
   ): Promise<Output> {
-    const leadOutput = await this.createLeadInternal(
-      supabaseId,
-      data,
-      false,
-      teamId,
-      creationActivityContext,
-      options?.origin,
-    );
+    const leadOutput = await this.createLeadInternal(supabaseId, data, false, teamId, creationActivityContext);
     const shouldAutoScheduleMeeting = options?.autoScheduleMeeting !== false;
 
     if (!shouldAutoScheduleMeeting) {
@@ -243,7 +206,6 @@ export class LeadUseCase implements ILeadUseCase {
         meetingLink: data.meetingLink,
         extraGuests: undefined,
         createdByProfileId: profileInfo.id,
-        audit: leadAuditFor(options?.origin, profileInfo.id),
         transitionStatusToScheduled: true,
       });
 
@@ -286,13 +248,11 @@ export class LeadUseCase implements ILeadUseCase {
       {
         body: "Lead criado via importação manual",
         payload: { source: "import_manual" },
-      },
-      { source: "import" }
+      }
     );
 
     if (output.isValid && data.status === LeadStatus.contract_finalized && output.result?.id) {
       const amount = Number(data.ticket ?? data.currentValue ?? 0);
-      const importer = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       await leadFinalizedRepository.create({
         leadId: output.result.id,
         finalizedAt: new Date(),
@@ -300,7 +260,7 @@ export class LeadUseCase implements ILeadUseCase {
         duration: 0,
         amount,
         notes: "Lead importado como negócio fechado",
-      }, { actorProfileId: importer?.id ?? null, source: "import" });
+      });
     }
 
     return output;
@@ -349,8 +309,7 @@ export class LeadUseCase implements ILeadUseCase {
     data: CreateLeadRequest,
     skipAutoAssign: boolean,
     teamId?: string,
-    creationActivityContext?: LeadCreationActivityContext,
-    origin?: LeadWriteOrigin
+    creationActivityContext?: LeadCreationActivityContext
   ): Promise<Output> {
     // SPEC 40 D25: declarado fora do `try` para o `catch` (resolução do
     // `existingLeadId` na corrida de índice único) também enxergar.
@@ -370,8 +329,6 @@ export class LeadUseCase implements ILeadUseCase {
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
-
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       if (!teamId) {
         return new Output(false, [], ["Team ID é obrigatório para criar lead"], null);
@@ -575,10 +532,10 @@ export class LeadUseCase implements ILeadUseCase {
                 author: { connect: { id: profileInfo.id } },
               },
         },
-      }, audit);
+      });
 
       if (lead.isTransfer === true && lead.meetingDate && lead.status !== null) {
-        await this.ensureTransferPreSchedule(lead, audit);
+        await this.ensureTransferPreSchedule(lead);
       }
 
       if (lead.isTransfer === true && lead.status !== null) {
@@ -625,8 +582,7 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.customFields !== undefined) {
         await leadCustomFieldRepository.upsertValuesForLead(
           lead.id,
-          await this.buildCustomFieldUpsertEntries(teamId, data.customFields),
-          audit
+          await this.buildCustomFieldUpsertEntries(teamId, data.customFields)
         );
       }
 
@@ -938,16 +894,15 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async updateLead(supabaseId: string, id: string, data: UpdateLeadRequest, origin?: LeadWriteOrigin): Promise<Output> {
+  async updateLead(supabaseId: string, id: string, data: UpdateLeadRequest): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-
+      
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
       const actorLabel = profileInfo.fullName || profileInfo.email || "Usuário";
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       const shouldTrackAssignment = data.assignedTo !== undefined;
       const shouldTrackMeetingHeald = data.meetingHeald !== undefined;
@@ -1126,29 +1081,7 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.meetingTitle !== undefined) updateData.meetingTitle = data.meetingTitle || null;
       if (data.meetingNotes !== undefined) updateData.meetingNotes = data.meetingNotes || null;
       if (data.meetingLink !== undefined) updateData.meetingLink = data.meetingLink || null;
-      if (data.meetingHeald !== undefined) {
-        if (data.meetingHeald === "yes") {
-          const effectiveMeetingDate =
-            data.meetingDate !== undefined
-              ? data.meetingDate
-                ? new Date(data.meetingDate)
-                : null
-              : existingLead?.meetingDate ?? null;
-          if (
-            !effectiveMeetingDate ||
-            Number.isNaN(effectiveMeetingDate.getTime()) ||
-            effectiveMeetingDate.getTime() > Date.now()
-          ) {
-            return new Output(
-              false,
-              [],
-              ["Só é possível marcar reunião realizada a partir do horário da reunião."],
-              null
-            );
-          }
-        }
-        updateData.meetingHeald = data.meetingHeald || null;
-      }
+      if (data.meetingHeald !== undefined) updateData.meetingHeald = data.meetingHeald || null;
       if (data.meetingPresenceConfirmed !== undefined) {
         if (data.meetingPresenceConfirmed === true) {
           const effectiveStatus = data.status ?? existingLead?.status;
@@ -1167,8 +1100,8 @@ export class LeadUseCase implements ILeadUseCase {
           if (effectiveIsTransfer) {
             return new Output(false, [], ["Pré-agendamento de transferência não pode ser confirmado como agenda."], null);
           }
-          if (!effectiveMeetingDate || effectiveMeetingDate.getTime() > Date.now()) {
-            return new Output(false, [], ["Só é possível confirmar agenda a partir do horário da reunião."], null);
+          if (!effectiveMeetingDate || effectiveMeetingDate.getTime() <= Date.now()) {
+            return new Output(false, [], ["Só é possível confirmar agenda antes do horário da reunião."], null);
           }
 
           updateData.meetingPresenceConfirmed = true;
@@ -1228,7 +1161,7 @@ export class LeadUseCase implements ILeadUseCase {
       // Sempre atualizar o campo updater
       updateData.updater = { connect: { id: profileInfo.id } };
 
-      const lead = await this.leadRepository.update(id, updateData, audit);
+      const lead = await this.leadRepository.update(id, updateData);
       const leadWithRelations = lead as typeof lead & {
         assignee?: { fullName?: string | null; email?: string | null };
         closer?: { fullName?: string | null; email?: string | null };
@@ -1370,8 +1303,7 @@ export class LeadUseCase implements ILeadUseCase {
       if (data.customFields !== undefined && leadForDraft.teamId) {
         await leadCustomFieldRepository.upsertValuesForLead(
           id,
-          await this.buildCustomFieldUpsertEntries(leadForDraft.teamId, data.customFields),
-          audit
+          await this.buildCustomFieldUpsertEntries(leadForDraft.teamId, data.customFields)
         );
       }
 
@@ -1396,7 +1328,7 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async deleteLead(supabaseId: string, id: string, options: LeadDeleteOptions): Promise<Output> {
+  async deleteLead(supabaseId: string, id: string): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
@@ -1407,7 +1339,7 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       const existingLead = await this.leadRepository.findById(id);
-      if (!existingLead || existingLead.teamId !== options.teamId) {
+      if (!existingLead) {
         console.error("[LeadUseCase][deleteLead] Lead não encontrado:", id);
         return new Output(false, [], ["Lead não encontrado"], null);
       }
@@ -1418,84 +1350,53 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       const schedule = await leadScheduleRepository.findLatestByLeadId(id);
+      let calendarWarning: string | null = null;
 
-      const deletion: SoftDeleteResult = await this.leadDeletion.softDelete({
+      if (schedule?.googleEventId) {
+        if (!existingLead.closerId) {
+          calendarWarning =
+            "Closer do agendamento não encontrado. Evento não foi cancelado no Google Calendar.";
+        }
+
+        if (existingLead.closerId) {
+          const closerProfile = await profileRepository.findWithGoogleConnectionById(existingLead.closerId);
+          const canUseGoogleCalendar = isGoogleConnectionActive(closerProfile?.googleConnection);
+
+          if (!closerProfile || !canUseGoogleCalendar) {
+            calendarWarning =
+              "Conta Google do closer não está conectada. Evento não foi cancelado no Google Calendar.";
+          }
+
+          if (closerProfile && canUseGoogleCalendar) {
+            try {
+              await cancelCalendarEvent({
+                organizer: closerProfile,
+                eventId: schedule.googleEventId,
+                calendarId: schedule.googleCalendarId ?? "primary",
+              });
+            } catch (calendarError) {
+              calendarWarning =
+                calendarError instanceof Error
+                  ? calendarError.message
+                  : "Falha ao cancelar evento no Google Calendar";
+            }
+          }
+        }
+      }
+
+      await this.leadRepository.deleteWithSchedule({
         leadId: id,
-        teamId: options.teamId,
-        actorProfileId: profileInfo.id,
-        source: options.source,
-        reason: options.reason ?? null,
+        scheduleId: schedule?.id ?? null,
       });
 
-      if (deletion.status === "not_found") {
-        return new Output(false, [], ["Lead não encontrado"], null);
+      const successMessages = ["Lead excluído com sucesso"];
+      if (calendarWarning) {
+        successMessages.push("Aviso: evento no Google Calendar não foi removido.");
       }
-      if (deletion.status === "paused") {
-        return pausedDeletionOutput(deletion);
-      }
-
-      // Só depois da exclusão confirmada: se o Google falhar, o lead continua excluído.
-      const calendarRemoved = await this.cancelScheduleCalendarEvent(existingLead, schedule);
-      const successMessages = [LEAD_DELETED_MESSAGE];
-      if (!calendarRemoved) {
-        successMessages.push(GOOGLE_EVENT_NOT_REMOVED_WARNING);
-      }
-      return new Output(true, successMessages, [], {
-        status: "deleted",
-        purgeAfter: deletion.purgeAfter,
-        series: deletion.series,
-      });
+      return new Output(true, successMessages, [], null);
     } catch (error) {
       console.error("Erro ao excluir lead:", error);
       return new Output(false, [], ["Erro interno do servidor ao excluir lead"], null);
-    }
-  }
-
-  /**
-   * Cancela o evento do agendamento no Google Calendar. Devolve false quando o evento continua no
-   * calendário; nesse caso só ids e um motivo técnico vão para o log, nunca dados pessoais.
-   */
-  private async cancelScheduleCalendarEvent(
-    lead: { id: string; closerId: string | null },
-    schedule: Awaited<ReturnType<typeof leadScheduleRepository.findLatestByLeadId>>,
-  ): Promise<boolean> {
-    if (!schedule?.googleEventId) return true;
-
-    const failure = await this.googleEventCancelFailure(
-      lead.closerId,
-      schedule.googleEventId,
-      schedule.googleCalendarId,
-    );
-    if (failure) {
-      console.error("[LeadUseCase][deleteLead] Evento do Google Calendar não cancelado após a exclusão:", {
-        leadId: lead.id,
-        scheduleId: schedule.id,
-        reason: failure,
-      });
-    }
-    return failure === null;
-  }
-
-  private async googleEventCancelFailure(
-    closerId: string | null,
-    eventId: string,
-    calendarId: string | null,
-  ): Promise<string | null> {
-    if (!closerId) return "closer_missing";
-
-    try {
-      const closerProfile = await profileRepository.findWithGoogleConnectionById(closerId);
-      if (!closerProfile || !isGoogleConnectionActive(closerProfile.googleConnection)) {
-        return "google_not_connected";
-      }
-      await cancelCalendarEvent({
-        organizer: closerProfile,
-        eventId,
-        calendarId: calendarId ?? "primary",
-      });
-      return null;
-    } catch {
-      return "cancel_failed";
     }
   }
 
@@ -1504,18 +1405,16 @@ export class LeadUseCase implements ILeadUseCase {
     id: string,
     status: LeadStatus,
     trigger?: UpdateLeadStatusTriggerInput,
-    mode: LeadStatusTransitionMode = "apply",
-    origin?: LeadWriteOrigin
+    mode: LeadStatusTransitionMode = "apply"
   ): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-
+      
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
       const actorLabel = profileInfo.fullName || profileInfo.email || "Usuário";
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       // Buscar o lead para obter informações
       const existingLead = await this.leadRepository.findById(id);
@@ -1742,7 +1641,7 @@ export class LeadUseCase implements ILeadUseCase {
         }
 
         if (schedule) {
-          await leadScheduleRepository.delete(schedule.id, audit);
+          await leadScheduleRepository.delete(schedule.id);
         }
 
         statusUpdateExtraData.meetingDate = null;
@@ -1770,7 +1669,7 @@ export class LeadUseCase implements ILeadUseCase {
       }
 
       // Atualizar o status do lead
-      const lead = await this.leadRepository.updateStatus(id, status, audit, statusUpdateExtraData);
+      const lead = await this.leadRepository.updateStatus(id, status, statusUpdateExtraData);
 
       if (existingLead.status && existingLead.status !== status) {
         const fromLabel = getStatusLabel(existingLead.status);
@@ -1929,22 +1828,21 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async assignLeadToOperator(supabaseId: string, id: string, operatorId: string, origin?: LeadWriteOrigin): Promise<Output> {
+  async assignLeadToOperator(supabaseId: string, id: string, operatorId: string): Promise<Output> {
     try {
       // Verificar se o usuário existe e tem permissão
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-
+      
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       const existingLead = await this.leadRepository.findById(id);
       if (!existingLead) {
         return new Output(false, [], ["Lead não encontrado"], null);
       }
 
-      const lead = await this.leadRepository.assignToOperator(id, operatorId, audit);
+      const lead = await this.leadRepository.assignToOperator(id, operatorId);
       const leadWithRelations = lead as typeof lead & {
         assignee?: { fullName?: string | null; email?: string | null };
       };
@@ -2020,15 +1918,14 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  async transferLead(supabaseId: string, id: string, data: TransferLeadRequest, origin?: LeadWriteOrigin): Promise<Output> {
+  async transferLead(supabaseId: string, id: string, data: TransferLeadRequest): Promise<Output> {
     try {
       // Buscar informações do perfil do usuário atual
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
-
+      
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       // Verificar se o usuário atual é um manager
       if (!isManagerLikeRole(profileInfo.role)) {
@@ -2056,7 +1953,6 @@ export class LeadUseCase implements ILeadUseCase {
       const transferredLead = await this.leadRepository.transferToManager(
         id, 
         data.newManagerId, 
-        audit,
         data.reason || undefined
       );
 
@@ -2071,15 +1967,13 @@ export class LeadUseCase implements ILeadUseCase {
     supabaseId: string,
     callerTeamId: string,
     id: string,
-    data: TransferLeadBetweenTeamsRequest,
-    origin?: LeadWriteOrigin
+    data: TransferLeadBetweenTeamsRequest
   ): Promise<Output> {
     try {
       const profileInfo = await this.profileUseCase.getProfileInfoBySupabaseId(supabaseId);
       if (!profileInfo) {
         return new Output(false, [], ["Perfil do usuário não encontrado"], null);
       }
-      const audit = leadAuditFor(origin, profileInfo.id);
 
       if (!profileInfo.isMaster) {
         const transferMembership = await teamMembersRepository.findTransferAuthorization(callerTeamId, profileInfo.id);
@@ -2181,11 +2075,10 @@ export class LeadUseCase implements ILeadUseCase {
         data.targetTeamId,
         data.closerId,
         data.sdrId ?? null,
-        audit,
         conflictResolution.sanitizations
       );
 
-      const transferStateLead = await this.leadRepository.clearTransferFlag(transferredLead.id, audit);
+      const transferStateLead = await this.leadRepository.clearTransferFlag(transferredLead.id);
 
       const deferredSchedule = resolvedTransferSchedule
         ? {
@@ -2222,7 +2115,7 @@ export class LeadUseCase implements ILeadUseCase {
         transferTagUsed: lead.isTransfer === true,
         preScheduledAt: lead.meetingDate ?? null,
         scheduledAtTransfer: false,
-      }, audit);
+      });
 
       try {
         await publicFormsRepository.copyLeadSubmissionsOnTeamTransfer({
@@ -2276,8 +2169,7 @@ export class LeadUseCase implements ILeadUseCase {
 
   async runDeferredTransferScheduleAfterTransfer(
     leadId: string,
-    transferResult: TransferLeadBetweenTeamsResult,
-    audit: LeadAuditContext
+    transferResult: TransferLeadBetweenTeamsResult
   ): Promise<void> {
     const { deferredSchedule, transferredByProfileId, sourceTeamId, targetTeamId, lead } = transferResult;
     if (!deferredSchedule || !transferredByProfileId || !sourceTeamId || !targetTeamId) {
@@ -2309,16 +2201,10 @@ export class LeadUseCase implements ILeadUseCase {
     };
 
     try {
-      const scheduleOutput = await leadScheduleService.createSchedule({
-        ...deferredSchedule,
-        audit,
-      });
+      const scheduleOutput = await leadScheduleService.createSchedule(deferredSchedule);
 
       if (scheduleOutput.isValid) {
-        await leadTransferRepository.markScheduledAtTransfer(
-          { leadId, toTeamId: targetTeamId },
-          audit,
-        );
+        await leadTransferRepository.markScheduledAtTransfer({ leadId, toTeamId: targetTeamId });
         return;
       }
 
@@ -2798,7 +2684,7 @@ export class LeadUseCase implements ILeadUseCase {
     }
   }
 
-  private async ensureTransferPreSchedule(lead: any, audit: LeadAuditContext): Promise<void> {
+  private async ensureTransferPreSchedule(lead: any): Promise<void> {
     if (!lead?.id || !lead?.meetingDate) return;
 
     const meetingDate = lead.meetingDate instanceof Date ? lead.meetingDate : new Date(lead.meetingDate);
@@ -2811,7 +2697,7 @@ export class LeadUseCase implements ILeadUseCase {
       notes: lead.meetingNotes || lead.notes || null,
       meetingType: lead.meetingType || "online",
       extraGuests: Array.isArray(lead.extraGuests) ? lead.extraGuests : undefined,
-    }, audit);
+    });
   }
 
   async enrichLeadRazaoSocial(leadId: string, cnpj: string): Promise<void> {
@@ -2825,8 +2711,7 @@ export class LeadUseCase implements ILeadUseCase {
         return;
       }
 
-      // Enriquecimento automático a partir do CNPJ: não há usuário causando a mudança.
-      await this.leadRepository.update(leadId, { razaoSocial }, { actorProfileId: null, source: "automation" });
+      await this.leadRepository.update(leadId, { razaoSocial });
       console.info(
         "[LeadUseCase][enrichLeadRazaoSocial] Razão social atualizada em background",
         { leadId }

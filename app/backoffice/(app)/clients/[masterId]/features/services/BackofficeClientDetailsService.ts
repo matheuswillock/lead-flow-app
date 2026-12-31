@@ -39,8 +39,6 @@ function mapMutationResult(result: unknown): BackofficeMutationResult {
 
   return { kind: "completed" }
 }
-import type { ExternalPaymentInput } from "../context/BackofficeClientDetailsTypes"
-import { submitInvoiceExternalPayment } from "./submitInvoiceExternalPayment"
 
 export class BackofficeClientDetailsService implements IBackofficeClientDetailsService {
   async sendAccessEmail(input: {
@@ -205,7 +203,28 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
       throw new Error(data.errorMessages?.[0] ?? "Erro ao buscar faturas do usuário")
     }
 
-    return data.result
+    const fallbackPagination = {
+      page,
+      pageSize,
+      totalItems: 0,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    }
+
+    return {
+      items: data.result.items ?? [],
+      pagination: data.result.pagination ?? fallbackPagination,
+      summary: data.result.summary ?? {
+        charged: 0,
+        upcoming: 0,
+        overdue: 0,
+      },
+      filters: data.result.filters ?? {
+        status: "all",
+        period: "all",
+      },
+    }
   }
 
   async getAcceptancesByMasterId(masterId: string): Promise<BackofficeClientAcceptance[]> {
@@ -264,7 +283,7 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
     invoiceId: string
   ): Promise<{ message: string }> {
     const res = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}`,
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
       { method: "DELETE" }
     )
     const data = await res.json()
@@ -278,12 +297,33 @@ export class BackofficeClientDetailsService implements IBackofficeClientDetailsS
     }
   }
 
-  markInvoicePaidExternally(
+  async markInvoicePaidExternally(
     masterId: string,
     invoiceId: string,
-    input: ExternalPaymentInput
+    input: { reference: string; proofUrl?: string | null }
   ): Promise<{ message: string }> {
-    return submitInvoiceExternalPayment(masterId, invoiceId, input)
+    const res = await fetch(
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}/external-payment`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reference: input.reference,
+          proofUrl: input.proofUrl ?? null,
+        }),
+      }
+    )
+    const data = await res.json()
+
+    if (!data.isValid) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao marcar a fatura como paga externamente")
+    }
+
+    return {
+      message: data.successMessages?.[0] ?? "Fatura marcada como paga externamente com sucesso",
+    }
   }
 
   async updateClient(

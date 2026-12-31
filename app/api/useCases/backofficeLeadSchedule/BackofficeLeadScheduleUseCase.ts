@@ -25,7 +25,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
     return this.scheduleService.listSchedules(leadId)
   }
 
-  async scheduleLead(params: { leadId: string; payload: BackofficeLeadSchedulePayload; actorProfileId: string }) {
+  async scheduleLead(params: { leadId: string; payload: BackofficeLeadSchedulePayload }) {
     const body = params.payload ?? {}
     const leadEmail =
       typeof (body as { leadEmail?: unknown }).leadEmail === "string"
@@ -33,7 +33,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
         : null
 
     if (leadEmail) {
-      const emailUpdate = await this.leadUseCase.updateLead(params.leadId, { email: leadEmail }, params.actorProfileId)
+      const emailUpdate = await this.leadUseCase.updateLead(params.leadId, { email: leadEmail })
       if (!emailUpdate.isValid) return emailUpdate
     }
 
@@ -46,7 +46,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
       meetingType: (body as any)?.meetingType ?? null,
       meetingExtraGuests: stringArray((body as any)?.meetingExtraGuests) ??
         stringArray((body as any)?.extraGuests),
-    }, params.actorProfileId)
+    })
   }
 
   async cancelSchedule(params: {
@@ -58,7 +58,6 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
       leadId: params.leadId,
       canceledByProfileId: params.canceledByProfileId,
       reason: typeof params.reason === "string" ? params.reason : null,
-      audit: { actorProfileId: params.canceledByProfileId, source: "backoffice" },
     })
 
     if (!cancelOutput.isValid) return cancelOutput
@@ -74,8 +73,7 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
         meetingLink: null,
         meetingType: null,
         meetingExtraGuests: [],
-      },
-      params.canceledByProfileId
+      }
     )
 
     if (!leadOutput.isValid) return leadOutput
@@ -95,15 +93,8 @@ export class BackofficeLeadScheduleUseCase implements IBackofficeLeadScheduleUse
     target: "all" | "single" | "new"
     email?: string
     emails?: string[]
-    actorProfileId: string
   }): Promise<Output> {
-    return this.scheduleService.resendInvite({
-      leadId: params.leadId,
-      target: params.target,
-      email: params.email,
-      emails: params.emails,
-      audit: { actorProfileId: params.actorProfileId, source: "backoffice" },
-    })
+    return this.scheduleService.resendInvite(params)
   }
 }
 

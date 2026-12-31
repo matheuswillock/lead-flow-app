@@ -67,7 +67,7 @@ describe("BackofficeAdhesionService.resendInvite", () => {
       state.inviteMode = mode
     }
 
-    const result = await service.resendInvite("adhesion-1", { actorProfileId: "op-1", source: "backoffice" })
+    const result = await service.resendInvite("adhesion-1")
     expect(result.email).toBe("meu@universo.top")
     expect(state.inviteMode).toBe("recovery")
   })
@@ -85,7 +85,7 @@ describe("BackofficeAdhesionService.resendInvite", () => {
 
     const service = new BackofficeAdhesionService(repo)
 
-    await expect(service.resendInvite("adhesion-1", { actorProfileId: "op-1", source: "backoffice" })).rejects.toThrow(
+    await expect(service.resendInvite("adhesion-1")).rejects.toThrow(
       "Convite disponível apenas após ativação da conta ou pagamento externo"
     )
   })

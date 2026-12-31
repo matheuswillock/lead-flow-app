@@ -121,7 +121,6 @@ async function markUnlinkedCharge(input: LinkedPaymentInput): Promise<Output> {
     description: payment.description ?? null,
     reference: externalPayment.reference,
     proofUrl: externalPayment.proofUrl,
-    additionalProofUrls: externalPayment.additionalProofUrls ?? [],
     operatorId: externalPayment.operatorId,
     paidAt: new Date(externalPayment.paidAt),
     renewSubscription: isRenewal,

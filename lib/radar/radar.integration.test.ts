@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test"
 import { randomUUID } from "crypto"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
-import { hardDeleteLeadsByIds, hardDeleteLeadsByTeam } from "@/test/support/lead-hard-delete"
 
 /**
  * Engajamento de e-mail só conta com origem humana (decisão de 17/09): o
@@ -178,7 +177,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
     await prisma.radarIdentity.deleteMany({ where: { teamId: scope.teamId } })
     await prisma.radarSourceLink.deleteMany({ where: { teamId: scope.teamId } })
     await prisma.radarProfile.deleteMany({ where: { teamId: scope.teamId } })
-    await hardDeleteLeadsByTeam(prisma, scope.teamId)
+    await prisma.lead.deleteMany({ where: { teamId: scope.teamId } })
     await prisma.teamMember.deleteMany({ where: { teamId: scope.teamId } })
     await prisma.team.deleteMany({ where: { id: { in: [scope.teamId, otherScope.teamId] } } })
   })
@@ -270,7 +269,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
         await prisma.radarProfile.deleteMany({
           where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(phone) },
         })
-        await hardDeleteLeadsByIds(prisma, [milestoneLead.id])
+        await prisma.lead.delete({ where: { id: milestoneLead.id } })
       }
     }
 
@@ -342,7 +341,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(transitionPhone) },
       })
-      await hardDeleteLeadsByIds(prisma, [transitionLead.id])
+      await prisma.lead.delete({ where: { id: transitionLead.id } })
     }
   })
 
@@ -419,7 +418,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [milestoneLead.id])
+      await prisma.lead.delete({ where: { id: milestoneLead.id } })
     }
   })
 
@@ -466,7 +465,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [milestoneLead.id])
+      await prisma.lead.delete({ where: { id: milestoneLead.id } })
     }
   })
 
@@ -513,7 +512,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [firstContactLead.id])
+      await prisma.lead.delete({ where: { id: firstContactLead.id } })
     }
   })
 
@@ -653,7 +652,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       })
       expect(profile).toBeNull()
     } finally {
-      await hardDeleteLeadsByIds(prisma, [emailOnlyLead.id])
+      await prisma.lead.delete({ where: { id: emailOnlyLead.id } })
     }
   })
 
@@ -718,7 +717,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(inlineLead.phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [inlineLead.id])
+      await prisma.lead.delete({ where: { id: inlineLead.id } })
     }
   })
 
@@ -794,7 +793,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(portfolioLead.phone) },
       })
       // LeadPortfolio tem onDelete: Cascade a partir de Lead — apagar o lead remove a carteira junto.
-      await hardDeleteLeadsByIds(prisma, [portfolioLead.id])
+      await prisma.lead.delete({ where: { id: portfolioLead.id } })
     }
   })
 
@@ -869,7 +868,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(renewedLead.phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [renewedLead.id])
+      await prisma.lead.delete({ where: { id: renewedLead.id } })
     }
   })
 
@@ -924,7 +923,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.radarProfile.deleteMany({
         where: { teamId: scope.teamId, normalizedPhone: normalizeRadarPhone(transferLead.phone) },
       })
-      await hardDeleteLeadsByIds(prisma, [transferLead.id])
+      await prisma.lead.delete({ where: { id: transferLead.id } })
     }
   })
 
@@ -1053,7 +1052,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       await prisma.emailContact.delete({ where: { id: contact.id } })
       await prisma.emailContactList.delete({ where: { id: list.id } })
       if (promotedLead) {
-        await hardDeleteLeadsByIds(prisma, [promotedLead.id])
+        await prisma.lead.delete({ where: { id: promotedLead.id } })
       }
     }
   })
@@ -1366,7 +1365,7 @@ describe.skipIf(!RUN_INTEGRATION)("CustomerDataPlatform integration", () => {
       })
       await prisma.emailContact.delete({ where: { id: contact.id } })
       await prisma.emailContactList.delete({ where: { id: list.id } })
-      await hardDeleteLeadsByIds(prisma, [raceLead.id])
+      await prisma.lead.delete({ where: { id: raceLead.id } })
     }
   })
 
@@ -1564,7 +1563,7 @@ describe.skipIf(!RUN_INTEGRATION)("RadarSegmentQueryService (C4)", () => {
     await prisma.radarProfile.deleteMany({ where: { teamId: segScope.teamId } })
     await prisma.leadCustomFieldValue.deleteMany({ where: { definitionId } })
     await prisma.leadCustomFieldDefinition.deleteMany({ where: { teamId: segScope.teamId } })
-    await hardDeleteLeadsByTeam(prisma, segScope.teamId)
+    await prisma.lead.deleteMany({ where: { teamId: segScope.teamId } })
     await prisma.teamMember.deleteMany({ where: { teamId: segScope.teamId } })
     await prisma.team.deleteMany({ where: { id: segScope.teamId } })
   })
@@ -1771,7 +1770,7 @@ describe.skipIf(!RUN_INTEGRATION)("Custom segment como audiência de campanha (D
     await prisma.teamRadarSegment.deleteMany({ where: { teamId } })
     await prisma.radarIdentity.deleteMany({ where: { teamId } })
     await prisma.radarProfile.deleteMany({ where: { teamId } })
-    await hardDeleteLeadsByTeam(prisma, teamId)
+    await prisma.lead.deleteMany({ where: { teamId } })
     await prisma.teamMember.deleteMany({ where: { teamId } })
     await prisma.team.deleteMany({ where: { id: teamId } })
   })
@@ -1865,7 +1864,7 @@ describe.skipIf(!RUN_INTEGRATION)("Fixes de review C4 (visibilidade, delete guar
     await prisma.teamRadarSegment.deleteMany({ where: { teamId } })
     await prisma.radarIdentity.deleteMany({ where: { teamId } })
     await prisma.radarProfile.deleteMany({ where: { teamId } })
-    await hardDeleteLeadsByTeam(prisma, teamId)
+    await prisma.lead.deleteMany({ where: { teamId } })
     await prisma.teamMember.deleteMany({ where: { teamId } })
     await prisma.team.deleteMany({ where: { id: teamId } })
   })
@@ -2184,7 +2183,7 @@ describe.skipIf(!RUN_INTEGRATION)("C6 — regressão ponta a ponta (lead → per
     await prisma.teamRadarSegment.deleteMany({ where: { teamId } })
     await prisma.radarIdentity.deleteMany({ where: { teamId } })
     await prisma.radarProfile.deleteMany({ where: { teamId } })
-    await hardDeleteLeadsByTeam(prisma, teamId)
+    await prisma.lead.deleteMany({ where: { teamId } })
     await prisma.teamMember.deleteMany({ where: { teamId } })
     await prisma.team.deleteMany({ where: { id: teamId } })
   })

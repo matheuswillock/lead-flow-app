@@ -302,7 +302,7 @@ test.describe("checkout — telas de confirmação param de mentir (SPEC 41 E2)"
       await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto(`/operator-confirmed?id=${OPERATOR_ID}`);
-    await expect(page.getByRole("button", { name: "Ir para Usuários e times" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ir para Gerenciar Usuários" })).toBeVisible();
     await assertTouchTargets(page);
   });
 });

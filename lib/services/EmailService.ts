@@ -327,13 +327,6 @@ export interface SubscriptionChangeOrderPaymentEmailData {
   targetCycleLabel: string;
   chargeAmount: number;
   invoiceUrl: string;
-  /** Ordem que originou a cobrança; liga o envio ao histórico da fatura no backoffice. */
-  changeOrderId: string;
-}
-
-/** O link de pagamento do add-on termina no id da ação pendente, que identifica a fatura. */
-function pendingActionIdFromCheckoutUrl(checkoutUrl: string): string | undefined {
-  return /\/addon-checkout\/([\w-]+)/.exec(checkoutUrl)?.[1];
 }
 
 export class EmailService {
@@ -2425,11 +2418,7 @@ export class EmailService {
         subject: "Alteração de assinatura pendente de pagamento — Corretor Studio",
         html,
       },
-      {
-        category: "subscription_notification",
-        sourceType: "subscription_change_order_payment",
-        sourceId: data.changeOrderId,
-      }
+      { category: "subscription_notification", sourceType: "subscription_change_order_payment" }
     );
   }
 
@@ -2466,11 +2455,7 @@ export class EmailService {
         subject: `${data.addonLabel} pendente de pagamento — Corretor Studio`,
         html,
       },
-      {
-        category: "subscription_notification",
-        sourceType: "addon_pending_payment",
-        sourceId: pendingActionIdFromCheckoutUrl(data.checkoutUrl),
-      }
+      { category: "subscription_notification", sourceType: "addon_pending_payment" }
     );
   }
 

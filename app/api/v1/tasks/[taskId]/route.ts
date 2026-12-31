@@ -42,7 +42,6 @@ export async function PATCH(
     const result = await updateTaskUseCase.execute({
       taskId,
       teamId: teamAccess.access.teamId,
-      actorProfileId: teamAccess.access.profileId,
       title: validation.data.title,
       taskType: validation.data.taskType,
       body: validation.data.body,

@@ -4,6 +4,7 @@ import { registerTeamTools } from "./tools/team"
 import { registerCrmTools } from "./tools/crm"
 import { registerCalendarTools } from "./tools/calendar"
 import { registerSimulatorTools } from "./tools/simulator"
+import { registerDialerTools } from "./tools/dialer"
 
 export function createCorretorStudioMcpServer(context: McpAccessContext): McpServer {
   const server = new McpServer({
@@ -15,6 +16,7 @@ export function createCorretorStudioMcpServer(context: McpAccessContext): McpSer
   registerCrmTools(server, context)
   registerCalendarTools(server, context)
   registerSimulatorTools(server, context)
+  registerDialerTools(server, context)
 
   return server
 }

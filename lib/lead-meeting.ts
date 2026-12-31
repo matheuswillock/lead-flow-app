@@ -114,16 +114,6 @@ export function canMarkMeetingHeld(params: {
   return params.isTeamMaster || params.isManagerLike || params.isAssignedCloser;
 }
 
-/** Retorna true quando o horário agendado da reunião já chegou ou passou (`now >= meetingDate`). */
-export function hasMeetingStarted(
-  meetingDate: string | Date | null | undefined,
-  now: Date = new Date()
-): boolean {
-  const parsed = parseMeetingDate(meetingDate);
-  if (!parsed) return false;
-  return parsed.getTime() <= now.getTime();
-}
-
 export function canConfirmMeetingPresence(params: {
   status: string | null | undefined;
   meetingDate: string | Date | null | undefined;
@@ -131,7 +121,10 @@ export function canConfirmMeetingPresence(params: {
   now?: Date;
 }): boolean {
   if (!isRealScheduledMeeting(params)) return false;
-  return hasMeetingStarted(params.meetingDate, params.now);
+  const meetingDate = parseMeetingDate(params.meetingDate);
+  if (!meetingDate) return false;
+  const now = params.now ?? new Date();
+  return meetingDate.getTime() > now.getTime();
 }
 
 export function isMeetingPresenceConfirmationDue(params: {

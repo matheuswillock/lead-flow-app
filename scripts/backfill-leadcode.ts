@@ -1,8 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import { setLeadAuditContext, type LeadAuditContext } from "../lib/leads/lead-audit-context";
-
-/** Escrita feita por script operacional: sem usuário autenticado. */
-const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "script" };
 
 const prisma = new PrismaClient();
 
@@ -39,12 +35,9 @@ const run = async () => {
 
   for (const lead of leads) {
     const code = await generateUniqueLeadCode(lead.name);
-    await prisma.$transaction(async (tx) => {
-      await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
-      await tx.lead.update({
-        where: { id: lead.id },
-        data: { leadCode: code },
-      });
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { leadCode: code },
     });
   }
 };

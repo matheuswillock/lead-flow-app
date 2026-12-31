@@ -202,7 +202,6 @@ export class PendingActionRepository implements IPendingActionRepository {
       actionType: row.actionType,
       status: row.status,
       paymentId: row.paymentId,
-      provider: row.provider,
       teamId: row.teamId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -345,15 +344,13 @@ export class PendingActionRepository implements IPendingActionRepository {
 
   async createTeam(
     tx: Prisma.TransactionClient,
-    params: { name: string; masterId: string; isDefault: boolean; color: string; icon: string }
+    params: { name: string; masterId: string; isDefault: boolean }
   ): Promise<{ id: string }> {
     return tx.team.create({
       data: {
         name: params.name,
         masterId: params.masterId,
         isDefault: params.isDefault,
-        color: params.color,
-        icon: params.icon,
       },
       select: { id: true },
     });

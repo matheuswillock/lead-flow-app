@@ -1,15 +1,13 @@
 import type { IBackofficeClientInvoiceDetailsService } from "./IBackofficeClientInvoiceDetailsService"
-import type { BackofficeClientInvoiceDetails, InvoiceHistory } from "../context/BackofficeClientInvoiceDetailsTypes"
-import type { ExternalPaymentInput } from "../../../../features/context/BackofficeClientDetailsTypes"
-import { submitInvoiceExternalPayment } from "../../../../features/services/submitInvoiceExternalPayment"
-import { API_CLIENT_BASE } from "@/lib/route-map"
+import type { BackofficeClientInvoiceDetails } from "../context/BackofficeClientInvoiceDetailsTypes"
+import { API_CLIENT_BASE } from "@/lib/route-map";
 
 export class BackofficeClientInvoiceDetailsService
   implements IBackofficeClientInvoiceDetailsService
 {
   async getById(masterId: string, invoiceId: string): Promise<BackofficeClientInvoiceDetails> {
     const response = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}`,
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
       {
         cache: "no-store",
       }
@@ -24,23 +22,9 @@ export class BackofficeClientInvoiceDetailsService
     return data.result
   }
 
-  async getHistory(masterId: string, invoiceId: string): Promise<InvoiceHistory> {
-    const response = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}/history`,
-      { cache: "no-store" }
-    )
-    const data = await response.json()
-
-    if (!data.isValid || !data.result) {
-      throw new Error(data.errorMessages?.[0] ?? "Erro ao carregar o histórico da fatura")
-    }
-
-    return data.result
-  }
-
   async notifyStatusEmail(masterId: string, invoiceId: string): Promise<{ message: string }> {
     const response = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}`,
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
       {
         method: "POST",
         headers: {
@@ -65,9 +49,9 @@ export class BackofficeClientInvoiceDetailsService
     masterId: string,
     invoiceId: string,
     data: { value: number; dueDate: string }
-  ): Promise<void> {
+  ): Promise<BackofficeClientInvoiceDetails> {
     const response = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}`,
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
       {
         method: "PATCH",
         headers: {
@@ -79,14 +63,16 @@ export class BackofficeClientInvoiceDetailsService
 
     const json = await response.json()
 
-    if (!json.isValid) {
+    if (!json.isValid || !json.result) {
       throw new Error(json.errorMessages?.[0] ?? "Erro ao atualizar a cobrança")
     }
+
+    return json.result
   }
 
   async deleteInvoice(masterId: string, invoiceId: string): Promise<{ message: string }> {
     const response = await fetch(
-      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${encodeURIComponent(invoiceId)}`,
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}`,
       {
         method: "DELETE",
       }
@@ -103,11 +89,33 @@ export class BackofficeClientInvoiceDetailsService
     }
   }
 
-  markPaidExternally(
+  async markPaidExternally(
     masterId: string,
     invoiceId: string,
-    input: ExternalPaymentInput
+    input: { reference: string; proofUrl?: string | null }
   ): Promise<{ message: string }> {
-    return submitInvoiceExternalPayment(masterId, invoiceId, input)
+    const response = await fetch(
+      `${API_CLIENT_BASE}/backoffice/platform-users/${masterId}/invoices/${invoiceId}/external-payment`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reference: input.reference,
+          proofUrl: input.proofUrl ?? null,
+        }),
+      }
+    )
+
+    const data = await response.json()
+
+    if (!data.isValid) {
+      throw new Error(data.errorMessages?.[0] ?? "Erro ao marcar a fatura como paga externamente")
+    }
+
+    return {
+      message: data.successMessages?.[0] ?? "Fatura marcada como paga externamente com sucesso",
+    }
   }
 }

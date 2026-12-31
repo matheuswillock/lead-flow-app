@@ -63,6 +63,7 @@ export class TransitionSubscriptionLevelUseCase {
         const memberProWindow = targetUserTypeSlug === "member_pro"
           ? resolveMemberProAccessWindow({
               start: currentWindowIsActive ? currentAssignment!.accessStartsAt! : now,
+              currentExpiresAt: currentWindowIsActive ? currentAssignment!.accessExpiresAt : null,
             })
           : null;
         await billingEngineRepository.upsertUserTypeAssignment({

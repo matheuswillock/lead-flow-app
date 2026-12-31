@@ -8,8 +8,6 @@ export interface PaymentValidationResult {
   paymentStatus?: string;
   profileUpdated?: boolean;
   message?: string;
-  /** O evento foi ignorado de propósito: quem chama não pode alterar a assinatura da conta com ele. */
-  localStatusPreserved?: boolean;
 }
 
 export interface IPaymentValidationService {

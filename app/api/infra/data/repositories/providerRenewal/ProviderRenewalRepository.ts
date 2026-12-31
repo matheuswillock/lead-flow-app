@@ -1,6 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
 import { resolveEffectiveNextDueDate } from "@/lib/billing/delinquency-tier";
-import { markAccountOnRouter } from "./markAccountOnRouter";
 
 /** `dueDate` é o vencimento efetivo: o mais antigo entre a assinatura e o perfil (o acesso conta assim). */
 export type RouterSubscriptionDue = { readonly profileId: string; readonly dueDate: Date };
@@ -86,8 +85,47 @@ export class ProviderRenewalRepository {
     });
   }
 
+  /**
+   * Marca a conta legada como do roteador. Idempotente: só atua sobre linha ainda sem provedor.
+   * Conta cujo id do Asaas está só no perfil não tem linha de assinatura; sem ela o sync do Asaas
+   * continuaria consultando a assinatura cancelada. Então a linha nasce espelhando o perfil (status,
+   * vencimento, prazo e o ponteiro do Asaas, que fica como auditoria), para a decisão de acesso
+   * seguir lendo os mesmos valores.
+   */
   async markOnRouter(profileId: string, provider: string): Promise<void> {
-    await prisma.$transaction((transaction) => markAccountOnRouter(transaction, profileId, provider));
+    await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.profileSubscription.findUnique({ where: { profileId }, select: { provider: true } });
+      if (existing) {
+        if (existing.provider === null) {
+          await transaction.profileSubscription.updateMany({ where: { profileId, provider: null }, data: { provider } });
+        }
+        return;
+      }
+      const profile = await transaction.profile.findUnique({
+        where: { id: profileId },
+        select: {
+          subscriptionStatus: true,
+          subscriptionNextDueDate: true,
+          subscriptionCycle: true,
+          hasPermanentSubscription: true,
+          asaasSubscriptionId: true,
+          asaasSubscriptionAccount: true,
+        },
+      });
+      if (!profile) return;
+      await transaction.profileSubscription.create({
+        data: {
+          profileId,
+          provider,
+          subscriptionStatus: profile.subscriptionStatus,
+          subscriptionNextDueDate: profile.subscriptionNextDueDate,
+          subscriptionCycle: profile.subscriptionCycle,
+          hasPermanentSubscription: profile.hasPermanentSubscription,
+          asaasSubscriptionId: profile.asaasSubscriptionId,
+          asaasSubscriptionAccount: profile.asaasSubscriptionAccount,
+        },
+      });
+    });
   }
 }
 

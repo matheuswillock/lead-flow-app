@@ -73,42 +73,33 @@ services:
       timeout: 10s
       retries: 3
 
-  whisper-asr:
-    image: fedirz/faster-whisper-server:latest-cpu
-    container_name: whisper_asr
+  dialer-realtime-bridge:
+    profiles: ["dialer"]
+    container_name: dialer_realtime_bridge
+    build:
+      context: ./deploy/dialer-realtime-bridge
+      dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
-    env_file: .env.whisper
-    environment:
-      WHISPER__MODEL: "Systran/faster-whisper-small"
-      WHISPER__INFERENCE_DEVICE: "cpu"
-      WHISPER__COMPUTE_TYPE: "int8"
-      WHISPER__CPU_THREADS: "2"
-      WHISPER__NUM_WORKERS: "1"
-      WHISPER__TTL: "-1"
-    volumes:
-      - whisper_models:/root/.cache/huggingface
+      - "127.0.0.1:3340:3340"
+    env_file:
+      - path: .env.dialer-bridge
+        required: false
     networks:
       - studio-bot-net
-    deploy:
-      resources:
-        limits:
-          memory: 2G
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\" || exit 1",
+          "node -e \"fetch('http://127.0.0.1:3340/healthz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
         ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
 
 volumes:
   openwa_sessions_tmp:
-  whisper_models:
 
 networks:
   studio-bot-net:

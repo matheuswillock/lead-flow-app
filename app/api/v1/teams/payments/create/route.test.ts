@@ -82,7 +82,7 @@ describe("POST /teams/payments/create — rota fina (refactor pós-allowlist)", 
   })
 
   it("fluxo feliz → delega ao UseCase com o input correto, 201", async () => {
-    const response = await POST(makeRequest({ name: "Novo Time", billingType: "CREDIT_CARD", color: "blue", icon: "inventado" }))
+    const response = await POST(makeRequest({ name: "Novo Time", billingType: "CREDIT_CARD" }))
     const json = await response.json()
 
     expect(response.status).toBe(201)
@@ -91,9 +91,6 @@ describe("POST /teams/payments/create — rota fina (refactor pós-allowlist)", 
       requesterProfileId: "profile-1",
       masterProfileId: "manager-1",
       teamName: "Novo Time",
-      color: "blue",
-      // Ícone desconhecido cai no padrão em vez de recusar o time.
-      icon: "briefcase",
       billingType: "CREDIT_CARD",
       requesterRole: "manager",
       requesterFunctions: [],

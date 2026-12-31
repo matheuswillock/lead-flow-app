@@ -76,7 +76,6 @@ class PublicLeadFormService implements IPublicLeadFormService {
         ? result.result.customFieldDefinitions
         : [],
       quoteEnabled: result.result?.quoteEnabled === true,
-      whatsAppStudioEnabled: result.result?.whatsAppStudioEnabled === true,
     };
   }
 

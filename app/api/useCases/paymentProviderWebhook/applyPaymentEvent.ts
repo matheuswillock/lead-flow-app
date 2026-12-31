@@ -244,8 +244,6 @@ async function settleConfirmed(
     externalId,
     amountInCents: verified.amountInCents,
     paidAt: (deps.now ?? (() => new Date()))(),
-    // Webhook do provedor: não há usuário autenticado.
-    audit: { actorProfileId: null, source: "webhook" },
   })
   // Pagamento confirmado sem efeito de domínio conhecido não pode passar em silêncio.
   if (settled === "unsupported") {

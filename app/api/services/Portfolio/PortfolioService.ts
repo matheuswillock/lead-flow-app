@@ -1,11 +1,5 @@
 import { ActivityType, ContractType, LeadStatus, Prisma, PortfolioSource, RenewalStatus } from '@prisma/client';
-import { portfolioRepository } from '@/app/api/infra/data/repositories/portfolio/PortfolioRepository';
-import type {
-  IPortfolioRepository,
-  PortfolioDependentWrite,
-  PortfolioDetailWrite,
-  PortfolioHolderWrite,
-} from '@/app/api/infra/data/repositories/portfolio/IPortfolioRepository';
+import { prisma } from '@/app/api/infra/data/prisma';
 import { sanitizeDocumentDigits, sanitizeRgCpfDigits } from '@/lib/masks';
 import { phoneContactFields } from '@/lib/phone-contact';
 import { portfolioProfileName } from './portfolioProfileName';
@@ -83,15 +77,29 @@ function mapToPortfolioRow(entry: {
   };
 }
 
-/** Mesmo valor do lançamento direto na carteira: dias de calendário entre a criação do lead e a venda. */
-function directEntryDuration(finalizedDateAt: Date, leadCreatedAt: Date): number {
-  return Math.max(0, Math.floor((finalizedDateAt.getTime() - leadCreatedAt.getTime()) / (1000 * 60 * 60 * 24)));
-}
+const leadInclude = {
+  lead: {
+    select: {
+      id: true,
+      leadCode: true,
+      name: true,
+      ticket: true,
+      currentValue: true,
+      soldPlan: true,
+      contractDueDate: true,
+      closerId: true,
+      assignee: { select: { id: true, fullName: true } },
+      closer: { select: { id: true, fullName: true, deletedAt: true, teamMemberships: { select: { teamId: true } } } },
+      LeadFinalized: {
+        select: { operadora: true, startDateAt: true, contractType: true, holder: { select: { razaoSocial: true } } },
+        orderBy: { createdAt: 'desc' as const },
+        take: 1,
+      },
+    },
+  },
+} satisfies Prisma.LeadPortfolioInclude;
 
 export class PortfolioService implements IPortfolioService {
-  /** Leituras e gravações passam pelo repositório; cada escrita leva o autor autenticado (ou import). */
-  constructor(private readonly repository: IPortfolioRepository = portfolioRepository) {}
-
   async listPortfolio(filters: PortfolioFilters): Promise<PortfolioListResult> {
     const {
       teamId, profileId, isManager, isCloser,
@@ -178,17 +186,38 @@ export class PortfolioService implements IPortfolioService {
     };
 
     const [totalRows, entries, operadoraRecords, statsRows, renewalEntries] = await Promise.all([
-      this.repository.countEntries(where),
-      this.repository.findEntries(where, { skip: (page - 1) * pageSize, take: pageSize }),
-      this.repository.findOperadoras(operadorasBaseWhere),
+      prisma.leadPortfolio.count({ where }),
+      prisma.leadPortfolio.findMany({
+        where,
+        include: leadInclude,
+        orderBy: { updatedAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.leadFinalized.findMany({
+        where: operadorasBaseWhere,
+        select: { operadora: true },
+        distinct: ['operadora'],
+        orderBy: { operadora: 'asc' },
+      }),
       // Agregados de todos os matches (não apenas a página atual).
-      this.repository.findStatsRows(where),
+      prisma.leadPortfolio.findMany({
+        where,
+        select: {
+          portfolioStatus: true,
+          lead: { select: { ticket: true, currentValue: true, contractDueDate: true } },
+        },
+      }),
       // Renovações completas de todos os matches dentro da janela.
-      this.repository.findEntries(renewalWhere),
+      prisma.leadPortfolio.findMany({
+        where: renewalWhere,
+        include: leadInclude,
+        orderBy: { updatedAt: 'desc' },
+      }),
     ]);
 
     const availableOperadoras = operadoraRecords
-      .map((operadora) => operadora!)
+      .map((r) => r.operadora!)
       .filter(Boolean)
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
@@ -225,9 +254,32 @@ export class PortfolioService implements IPortfolioService {
 
   private async fetchDetailResult(leadId: string): Promise<PortfolioDetailResult> {
     const [entry, finalized, attachments] = await Promise.all([
-      this.repository.findEntryWithLead(leadId),
-      this.repository.findLatestFinalizedDetail(leadId),
-      this.repository.findAttachments(leadId),
+      prisma.leadPortfolio.findUnique({
+        where: { leadId },
+        include: leadInclude,
+      }),
+      prisma.leadFinalized.findFirst({
+        where: { leadId },
+        include: {
+          holder: true,
+          dependents: { orderBy: { createdAt: 'asc' } },
+          closer: { select: { fullName: true, deletedAt: true, teamMemberships: { select: { teamId: true } } } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.leadAttachment.findMany({
+        where: { leadId },
+        select: {
+          id: true,
+          fileName: true,
+          fileUrl: true,
+          fileType: true,
+          fileSize: true,
+          uploadedAt: true,
+          uploader: { select: { fullName: true } },
+        },
+        orderBy: { uploadedAt: 'desc' },
+      }),
     ]);
 
     if (!entry) throw new Error('Entrada de carteira não encontrada');
@@ -304,7 +356,8 @@ export class PortfolioService implements IPortfolioService {
       const digitsLength = 4 + Math.floor(Math.random() * 3);
       const digits = Array.from({ length: digitsLength }, () => Math.floor(Math.random() * 10)).join('');
       const code = `${firstLetter}${digits}${lastLetter}`;
-      if (!(await this.repository.leadCodeExists(code))) {
+      const existing = await prisma.lead.findUnique({ where: { leadCode: code }, select: { id: true } });
+      if (!existing) {
         return code;
       }
     }
@@ -336,13 +389,19 @@ export class PortfolioService implements IPortfolioService {
       throw new Error('Data de vigência inválida');
     }
 
-    const team = await this.repository.findTeamById(teamId);
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      select: { id: true, masterId: true },
+    });
 
     if (!team) {
       throw new Error('Time não encontrado');
     }
 
-    const closerMember = await this.repository.findTeamMember(teamId, data.closerId);
+    const closerMember = await prisma.teamMember.findFirst({
+      where: { teamId, profileId: data.closerId },
+      select: { id: true },
+    });
 
     if (!closerMember) {
       throw new Error('Closer inválido para este time');
@@ -350,9 +409,9 @@ export class PortfolioService implements IPortfolioService {
 
     const leadCode = await this.generateLeadCode(data.name);
     const amount = Number(data.amount);
-    const { leadId } = await this.repository.createEntry(
-      {
-        lead: {
+    const created = await prisma.$transaction(async (tx) => {
+      const lead = await tx.lead.create({
+        data: {
           managerId: team.masterId,
           teamId,
           leadCode,
@@ -391,46 +450,81 @@ export class PortfolioService implements IPortfolioService {
             ],
           },
         },
-        finalized: {
+      });
+
+      const finalized = await tx.leadFinalized.create({
+        data: {
+          leadId: lead.id,
           amount,
           startDateAt,
           finalizedDateAt,
-          durationOf: (leadCreatedAt) => directEntryDuration(finalizedDateAt, leadCreatedAt),
+          duration: Math.max(
+            0,
+            Math.floor(
+              (finalizedDateAt.getTime() - lead.createdAt.getTime()) / (1000 * 60 * 60 * 24)
+            )
+          ),
           contractType: data.contractType,
           notes: data.notes?.trim() || null,
           closerId: data.closerId,
           operadora: data.operadora.trim(),
           productName: data.productName?.trim() || null,
         },
-        holder: {
+      });
+
+      await tx.leadFinalizedHolder.create({
+        data: {
+          leadFinalizedId: finalized.id,
           name: data.holder.name.trim(),
           razaoSocial: data.holder.razaoSocial?.trim() || null,
           birthDate: holderBirthDate,
           document: sanitizeRgCpfDigits(data.holder.document || ''),
           cnpj: sanitizeDocumentDigits(data.holder.cnpj || '') || null,
         },
-        dependents: (data.dependents ?? []).map((dep) => ({
-          name: dep.name.trim(),
-          birthDate: new Date(dep.birthDate),
-          parentesco: dep.parentesco.trim(),
-          document: sanitizeRgCpfDigits(dep.document || '') || null,
-        })),
-        portfolio: { teamId, source: data.source },
-      },
-      { actorProfileId: profileId, source: 'app' },
-    );
+      });
 
-    return this.fetchDetailResult(leadId);
+      const dependents = data.dependents ?? [];
+      if (dependents.length > 0) {
+        await tx.leadFinalizedDependent.createMany({
+          data: dependents.map((dep) => ({
+            leadFinalizedId: finalized.id,
+            name: dep.name.trim(),
+            birthDate: new Date(dep.birthDate),
+            parentesco: dep.parentesco.trim(),
+            document: sanitizeRgCpfDigits(dep.document || '') || null,
+          })),
+        });
+      }
+
+      await tx.leadPortfolio.create({
+        data: {
+          leadId: lead.id,
+          teamId,
+          portfolioStatus: 'active',
+          source: data.source,
+        },
+      });
+
+      return lead;
+    });
+
+    return this.fetchDetailResult(created.id);
   }
 
   async getImportTarget(teamId: string, closerId: string): Promise<PortfolioImportTarget> {
-    const team = await this.repository.findTeamById(teamId);
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      select: { masterId: true },
+    });
 
     if (!team) {
       throw new Error('Time não encontrado');
     }
 
-    const closerMember = await this.repository.findTeamMember(teamId, closerId);
+    const closerMember = await prisma.teamMember.findFirst({
+      where: { teamId, profileId: closerId },
+      select: { id: true },
+    });
 
     if (!closerMember) {
       throw new Error('Closer inválido para este time');
@@ -452,7 +546,10 @@ export class PortfolioService implements IPortfolioService {
     if (emails.length > 0) conditions.push({ email: { in: emails } });
     if (cnpjs.length > 0) conditions.push({ cnpj: { in: cnpjs } });
 
-    return this.repository.findImportConflicts(teamId, conditions);
+    return prisma.lead.findMany({
+      where: { teamId, OR: conditions },
+      select: { id: true, email: true, cnpj: true },
+    });
   }
 
   async createPortfolioEntryFromImport(
@@ -464,9 +561,9 @@ export class PortfolioService implements IPortfolioService {
     const leadCode = await this.generateLeadCode(data.name);
     const amount = Number(data.amount);
 
-    const { leadId } = await this.repository.createEntry(
-      {
-        lead: {
+    const created = await prisma.$transaction(async (tx) => {
+      const lead = await tx.lead.create({
+        data: {
           managerId: masterId,
           teamId,
           leadCode,
@@ -505,33 +602,48 @@ export class PortfolioService implements IPortfolioService {
             ],
           },
         },
-        finalized: {
+      });
+
+      const finalized = await tx.leadFinalized.create({
+        data: {
+          leadId: lead.id,
           amount,
           startDateAt: data.startDateAt,
           finalizedDateAt: data.finalizedDateAt,
-          durationOf: () => 0,
+          duration: 0,
           contractType: data.contractType ?? ContractType.individual,
           notes: data.notes?.trim() || null,
           closerId: data.closerId,
           operadora: data.operadora.trim(),
           productName: data.productName?.trim() || null,
         },
-        holder: data.holder
-          ? {
-              name: data.holder.name.trim(),
-              razaoSocial: data.holder.razaoSocial?.trim() || null,
-              birthDate: data.holder.birthDate,
-              document: sanitizeRgCpfDigits(data.holder.document),
-            }
-          : null,
-        dependents: [],
-        portfolio: { teamId, source: data.source },
-      },
-      // Importação feita por um perfil autenticado: autor é quem importou, origem import.
-      { actorProfileId: profileId, source: 'import' },
-    );
+      });
 
-    return leadId;
+      if (data.holder) {
+        await tx.leadFinalizedHolder.create({
+          data: {
+            leadFinalizedId: finalized.id,
+            name: data.holder.name.trim(),
+            razaoSocial: data.holder.razaoSocial?.trim() || null,
+            birthDate: data.holder.birthDate,
+            document: sanitizeRgCpfDigits(data.holder.document),
+          },
+        });
+      }
+
+      await tx.leadPortfolio.create({
+        data: {
+          leadId: lead.id,
+          teamId,
+          portfolioStatus: 'active',
+          source: data.source,
+        },
+      });
+
+      return lead;
+    });
+
+    return created.id;
   }
 
   async getPortfolioEntryDetail(
@@ -541,7 +653,10 @@ export class PortfolioService implements IPortfolioService {
     isManager: boolean,
     isCloser: boolean
   ): Promise<PortfolioDetailResult> {
-    const entry = await this.repository.findEntryAccess(leadId);
+    const entry = await prisma.leadPortfolio.findUnique({
+      where: { leadId },
+      select: { id: true, teamId: true, lead: { select: { closerId: true } } },
+    });
 
     if (!entry || entry.teamId !== teamId) {
       throw new Error('Entrada de carteira não encontrada');
@@ -561,7 +676,10 @@ export class PortfolioService implements IPortfolioService {
     isCloser: boolean,
     payload: UpdatePortfolioDetailPayload
   ): Promise<PortfolioDetailResult> {
-    const entry = await this.repository.findEntryAccess(leadId);
+    const entry = await prisma.leadPortfolio.findUnique({
+      where: { leadId },
+      select: { id: true, teamId: true, lead: { select: { closerId: true } } },
+    });
 
     if (!entry || entry.teamId !== teamId) {
       throw new Error('Entrada de carteira não encontrada');
@@ -570,91 +688,99 @@ export class PortfolioService implements IPortfolioService {
       throw new Error('Acesso negado: você só pode editar leads da sua própria carteira');
     }
 
-    const finalized = await this.repository.findLatestFinalizedWithDependentIds(leadId);
+    const finalized = await prisma.leadFinalized.findFirst({
+      where: { leadId },
+      select: { id: true, dependents: { select: { id: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    const sharedDueDate =
-      payload.finalizedDateAt !== undefined
-        ? payload.finalizedDateAt
-        : payload.contractDueDate;
+    await prisma.$transaction(async (tx) => {
+      const sharedDueDate =
+        payload.finalizedDateAt !== undefined
+          ? payload.finalizedDateAt
+          : payload.contractDueDate;
 
-    // Campos do lead
-    const leadPatch: Prisma.LeadUpdateInput = {};
-    if (sharedDueDate !== undefined) {
-      leadPatch.contractDueDate = sharedDueDate ? new Date(sharedDueDate) : null;
-    }
-    if (payload.soldPlan !== undefined) leadPatch.soldPlan = payload.soldPlan;
+      // Update Lead fields
+      const leadPatch: Prisma.LeadUpdateInput = {};
+      if (sharedDueDate !== undefined) {
+        leadPatch.contractDueDate = sharedDueDate ? new Date(sharedDueDate) : null;
+      }
+      if (payload.soldPlan !== undefined) leadPatch.soldPlan = payload.soldPlan;
+      if (Object.keys(leadPatch).length > 0) {
+        await tx.lead.update({ where: { id: leadId }, data: leadPatch });
+      }
 
-    const write: PortfolioDetailWrite = {
-      leadId,
-      leadPatch: Object.keys(leadPatch).length > 0 ? leadPatch : null,
-      finalized: finalized ? this.buildFinalizedDetailWrite(finalized, payload) : null,
-    };
+      if (finalized) {
+        // Update LeadFinalized fields
+        const finalizedPatch: Prisma.LeadFinalizedUpdateInput = {};
+        if (payload.contractType !== undefined) finalizedPatch.contractType = payload.contractType;
+        if (payload.operadora !== undefined) finalizedPatch.operadora = payload.operadora;
+        if (payload.productName !== undefined) finalizedPatch.productName = payload.productName;
+        if (payload.amount !== undefined) finalizedPatch.amount = payload.amount;
+        if (payload.startDateAt) finalizedPatch.startDateAt = new Date(payload.startDateAt);
+        if (payload.notes !== undefined) finalizedPatch.notes = payload.notes;
+        if (payload.contractFileUrl !== undefined) finalizedPatch.contractFileUrl = payload.contractFileUrl;
+        if (payload.contractStoragePath !== undefined) finalizedPatch.contractStoragePath = payload.contractStoragePath;
+        if (Object.keys(finalizedPatch).length > 0) {
+          await tx.leadFinalized.update({ where: { id: finalized.id }, data: finalizedPatch });
+        }
 
-    await this.repository.applyDetailWrite(write, { actorProfileId: profileId, source: 'app' });
+        // Upsert holder
+        if (payload.holder !== undefined) {
+          if (payload.holder === null) {
+            await tx.leadFinalizedHolder.deleteMany({ where: { leadFinalizedId: finalized.id } });
+          } else {
+            await tx.leadFinalizedHolder.upsert({
+              where: { leadFinalizedId: finalized.id },
+              create: {
+                leadFinalizedId: finalized.id,
+                name: payload.holder.name,
+                razaoSocial: payload.holder.razaoSocial ?? null,
+                birthDate: new Date(payload.holder.birthDate),
+                document: payload.holder.document ?? '',
+                cnpj: payload.holder.cnpj ?? null,
+              },
+              update: {
+                name: payload.holder.name,
+                razaoSocial: payload.holder.razaoSocial ?? null,
+                birthDate: new Date(payload.holder.birthDate),
+                document: payload.holder.document ?? '',
+                cnpj: payload.holder.cnpj ?? null,
+              },
+            });
+          }
+        }
+
+        // Sync dependents
+        if (payload.dependents !== undefined) {
+          const existingIds = new Set(finalized.dependents.map((d) => d.id));
+          const payloadIds = new Set(payload.dependents.filter((d) => d.id).map((d) => d.id!));
+
+          const toDelete = [...existingIds].filter((id) => !payloadIds.has(id));
+          if (toDelete.length > 0) {
+            await tx.leadFinalizedDependent.deleteMany({ where: { id: { in: toDelete } } });
+          }
+
+          for (const dep of payload.dependents) {
+            const depData = {
+              name: dep.name,
+              birthDate: new Date(dep.birthDate),
+              parentesco: dep.parentesco,
+              document: dep.document ?? null,
+            };
+            if (dep.id && existingIds.has(dep.id)) {
+              await tx.leadFinalizedDependent.update({ where: { id: dep.id }, data: depData });
+            } else {
+              await tx.leadFinalizedDependent.create({
+                data: { leadFinalizedId: finalized.id, ...depData },
+              });
+            }
+          }
+        }
+      }
+    });
 
     return this.fetchDetailResult(leadId);
-  }
-
-  /** Decide o que muda na venda, titular e dependentes; a ordem de gravação fica no repositório. */
-  private buildFinalizedDetailWrite(
-    finalized: { id: string; dependents: { id: string }[] },
-    payload: UpdatePortfolioDetailPayload,
-  ): NonNullable<PortfolioDetailWrite['finalized']> {
-    const finalizedPatch: Prisma.LeadFinalizedUpdateInput = {};
-    if (payload.contractType !== undefined) finalizedPatch.contractType = payload.contractType;
-    if (payload.operadora !== undefined) finalizedPatch.operadora = payload.operadora;
-    if (payload.productName !== undefined) finalizedPatch.productName = payload.productName;
-    if (payload.amount !== undefined) finalizedPatch.amount = payload.amount;
-    if (payload.startDateAt) finalizedPatch.startDateAt = new Date(payload.startDateAt);
-    if (payload.notes !== undefined) finalizedPatch.notes = payload.notes;
-    if (payload.contractFileUrl !== undefined) finalizedPatch.contractFileUrl = payload.contractFileUrl;
-    if (payload.contractStoragePath !== undefined) finalizedPatch.contractStoragePath = payload.contractStoragePath;
-
-    let holder: PortfolioHolderWrite = { kind: 'keep' };
-    if (payload.holder === null) {
-      holder = { kind: 'delete' };
-    } else if (payload.holder !== undefined) {
-      const holderData = {
-        name: payload.holder.name,
-        razaoSocial: payload.holder.razaoSocial ?? null,
-        birthDate: new Date(payload.holder.birthDate),
-        document: payload.holder.document ?? '',
-        cnpj: payload.holder.cnpj ?? null,
-      };
-      holder = {
-        kind: 'upsert',
-        create: { leadFinalizedId: finalized.id, ...holderData },
-        update: holderData,
-      };
-    }
-
-    let dependentDeleteIds: string[] = [];
-    let dependents: PortfolioDependentWrite[] | null = null;
-    if (payload.dependents !== undefined) {
-      const existingIds = new Set(finalized.dependents.map((d) => d.id));
-      const payloadIds = new Set(payload.dependents.filter((d) => d.id).map((d) => d.id!));
-      dependentDeleteIds = [...existingIds].filter((id) => !payloadIds.has(id));
-      dependents = payload.dependents.map((dep): PortfolioDependentWrite => {
-        const depData = {
-          name: dep.name,
-          birthDate: new Date(dep.birthDate),
-          parentesco: dep.parentesco,
-          document: dep.document ?? null,
-        };
-        if (dep.id && existingIds.has(dep.id)) {
-          return { kind: 'update', id: dep.id, data: depData };
-        }
-        return { kind: 'create', data: { leadFinalizedId: finalized.id, ...depData } };
-      });
-    }
-
-    return {
-      id: finalized.id,
-      patch: Object.keys(finalizedPatch).length > 0 ? finalizedPatch : null,
-      holder,
-      dependentDeleteIds,
-      dependents,
-    };
   }
 
   async updatePortfolioEntry(
@@ -665,7 +791,10 @@ export class PortfolioService implements IPortfolioService {
     isCloser: boolean,
     data: UpdatePortfolioData
   ): Promise<PortfolioRow> {
-    const entry = await this.repository.findEntryWithLead(leadId);
+    const entry = await prisma.leadPortfolio.findUnique({
+      where: { leadId },
+      include: leadInclude,
+    });
 
     if (!entry || entry.teamId !== teamId) {
       throw new Error('Entrada de carteira não encontrada ou sem permissão');
@@ -683,10 +812,10 @@ export class PortfolioService implements IPortfolioService {
           ? entry.renewalAmount.toNumber()
           : null;
 
-    await this.repository.updateEntryAndLead(
-      {
-        leadId,
-        portfolio: {
+    await prisma.$transaction(async (tx) => {
+      await tx.leadPortfolio.update({
+        where: { leadId },
+        data: {
           ...(data.portfolioStatus !== undefined ? { portfolioStatus: data.portfolioStatus } : {}),
           ...(data.renewalStatus !== undefined ? { renewalStatus: data.renewalStatus } : {}),
           ...(data.renewalAmount !== undefined ? { renewalAmount: data.renewalAmount } : {}),
@@ -695,16 +824,20 @@ export class PortfolioService implements IPortfolioService {
           // Ao renovar, o novo valor é aplicado ao contrato e o renewalAmount é consumido.
           ...(willRenew ? { renewalAmount: null } : {}),
         },
-        // Renovação com valor aplica o novo valor ao contrato (ticket e valor atual do lead).
-        lead:
-          willRenew && effectiveRenewalAmount && effectiveRenewalAmount > 0
-            ? { ticket: effectiveRenewalAmount, currentValue: effectiveRenewalAmount }
-            : null,
-      },
-      { actorProfileId: profileId, source: 'app' },
-    );
+      });
 
-    const updated = await this.repository.findEntryWithLead(leadId);
+      if (willRenew && effectiveRenewalAmount && effectiveRenewalAmount > 0) {
+        await tx.lead.update({
+          where: { id: leadId },
+          data: { ticket: effectiveRenewalAmount, currentValue: effectiveRenewalAmount },
+        });
+      }
+    });
+
+    const updated = await prisma.leadPortfolio.findUnique({
+      where: { leadId },
+      include: leadInclude,
+    });
 
     if (!updated) {
       throw new Error('Entrada de carteira não encontrada ou sem permissão');

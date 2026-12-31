@@ -4,14 +4,15 @@ import { useMemo } from "react";
 import { Info } from "lucide-react";
 import { Badge } from "@/components/reui/badge";
 import {
+  Field,
   FieldContent,
   FieldDescription,
   FieldGroup,
   FieldTitle,
 } from "@/components/reui/field";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip";
+import { cn } from "@/lib/utils";
 import { ImportMappingHeader } from "./ImportMappingHeader";
-import { ImportMappingRow } from "./ImportMappingRow";
 import { ImportSelect } from "./ImportSelect";
 import type { ImportFieldDef } from "./types";
 
@@ -58,8 +59,8 @@ export function ImportFieldMapper({
 
   return (
     <TooltipProvider delayDuration={0}>
-      <FieldGroup className="gap-0">
-        <ImportMappingHeader left="Campo do Corretor Studio" right="Coluna do seu arquivo" sticky />
+      <ImportMappingHeader left="Campo do Corretor Studio" right="Coluna do seu arquivo" sticky />
+      <FieldGroup className="gap-0 pt-1">
         {fields.map((field) => {
           const selectedColumn = mapping[field.key];
           const isMapped = Boolean(selectedColumn);
@@ -68,7 +69,14 @@ export function ImportFieldMapper({
             : [];
 
           return (
-            <ImportMappingRow key={field.key} isMapped={isMapped}>
+            <Field
+              key={field.key}
+              orientation="responsive"
+              className={cn(
+                "border-l-2 border-b border-b-border py-4 pl-3 transition-colors",
+                isMapped ? "border-l-primary" : "border-l-transparent"
+              )}
+            >
               <FieldContent>
                 <FieldTitle>
                   {field.label}
@@ -102,7 +110,7 @@ export function ImportFieldMapper({
                 onChange={(column) => onMappingChange(field.key, column)}
                 disabled={disabled}
               />
-            </ImportMappingRow>
+            </Field>
           );
         })}
       </FieldGroup>

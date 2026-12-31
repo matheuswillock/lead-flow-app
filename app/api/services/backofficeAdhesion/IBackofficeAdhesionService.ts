@@ -4,7 +4,6 @@ import type {
 } from "@prisma/client"
 import type { BackofficeAdhesionTokenValidationStatus } from "@/lib/backoffice-adhesions/adhesion-token-validation"
 import type { AsaasAccountId } from "@/lib/asaas"
-import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { BillingType, CardCheckoutProvider } from "@/lib/payment-methods/availability"
 import type {
   SelfCheckoutCouponQuote,
@@ -327,18 +326,17 @@ export interface IBackofficeAdhesionService {
    * Cria a adesão do auto-checkout sem operador: ledger vazio (segue no Abacate PIX), sem e-mail
    * de checkout. Lança `SelfCheckoutError` (ACCOUNT_EXISTS, CYCLE_UNAVAILABLE).
    */
-  createSelfCheckout(input: SelfCheckoutRequest, audit: LeadAuditContext): Promise<SelfCheckoutResponse>
+  createSelfCheckout(input: SelfCheckoutRequest): Promise<SelfCheckoutResponse>
   /** Simula o cupom para o ciclo e a forma de pagamento. Lança `SelfCheckoutError` (COUPON_INVALID, CYCLE_UNAVAILABLE). */
   quoteSelfCheckoutCoupon(input: SelfCheckoutCouponQuoteRequest): Promise<SelfCheckoutCouponQuote>
   create(
     input: BackofficeAdhesionCreateInput,
-    createdByBackofficeUserId: string | null,
-    audit: LeadAuditContext
+    createdByBackofficeUserId: string | null
   ): Promise<BackofficeAdhesionCreationResult>
-  update(id: string, input: BackofficeAdhesionUpdateInput, audit: LeadAuditContext): Promise<BackofficeAdhesionDTO>
-  deletePending(id: string, audit: LeadAuditContext): Promise<void>
+  update(id: string, input: BackofficeAdhesionUpdateInput): Promise<BackofficeAdhesionDTO>
+  deletePending(id: string): Promise<void>
   resend(id: string): Promise<BackofficeAdhesionCreationResult>
-  resendInvite(id: string, audit: LeadAuditContext): Promise<{ email: string }>
+  resendInvite(id: string): Promise<{ email: string }>
   getPendingInvoiceUrls(id: string): Promise<{
     invoices: Array<{ installmentIndex: number; amount: number; invoiceUrl: string }>
   }>
@@ -352,8 +350,7 @@ export interface IBackofficeAdhesionService {
   createPixCheckout(
     token: string,
     input: BackofficeAdhesionPixCheckoutRequest,
-    idempotencyKey: string,
-    audit: LeadAuditContext
+    idempotencyKey: string
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError>
   /**
    * Cartão transparente do Abacate: cobra o total de cartão da adesão (cupom e adicionais já gravados) em
@@ -362,8 +359,7 @@ export interface IBackofficeAdhesionService {
   createCardCheckout(
     token: string,
     input: BackofficeAdhesionCardCheckoutInput,
-    idempotencyKey: string,
-    audit: LeadAuditContext
+    idempotencyKey: string
   ): Promise<BackofficeAdhesionPaymentDTO | BackofficeAdhesionTokenError>
   getPaymentStatus(
     token: string,
