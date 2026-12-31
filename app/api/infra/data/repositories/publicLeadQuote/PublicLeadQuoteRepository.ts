@@ -5,8 +5,8 @@ export type QuoteAdvisor = { name: string; whatsapp: string | null };
 export interface IPublicLeadQuoteRepository {
   /** Nome e telefone do SDR para o botão de WhatsApp do cliente. Nunca o e-mail. */
   findAdvisor(profileId: string): Promise<QuoteAdvisor | null>;
-  /** SDR responsável por um lead do time; null se o lead não existe ou não tem responsável. */
-  findLeadAssignee(leadId: string, teamId: string): Promise<string | null>;
+  /** O lead é do time e não está na lixeira? */
+  isActiveTeamLead(leadId: string, teamId: string): Promise<boolean>;
 }
 
 export class PublicLeadQuoteRepository implements IPublicLeadQuoteRepository {
@@ -20,12 +20,12 @@ export class PublicLeadQuoteRepository implements IPublicLeadQuoteRepository {
     return { name: profile.fullName || "Consultor", whatsapp: digits.length >= 10 ? digits : null };
   }
 
-  async findLeadAssignee(leadId: string, teamId: string): Promise<string | null> {
+  async isActiveTeamLead(leadId: string, teamId: string): Promise<boolean> {
     const lead = await prisma.lead.findFirst({
       where: { id: leadId, teamId, deletedAt: null },
-      select: { assignedTo: true },
+      select: { id: true },
     });
-    return lead?.assignedTo ?? null;
+    return lead !== null;
   }
 }
 

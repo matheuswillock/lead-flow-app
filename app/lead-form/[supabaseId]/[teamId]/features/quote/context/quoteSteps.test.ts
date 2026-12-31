@@ -43,6 +43,9 @@ describe("validateStep", () => {
     expect(validateStep("email", { ...EMPTY_ANSWERS, email: "x@y" })).toContain("e-mail");
     expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "12.345" })).toContain("14 números");
     expect(validateStep("ages", { ...EMPTY_ANSWERS, ages: ["30", "abc"] })).toContain("0 a 110");
+    expect(validateStep("ages", { ...EMPTY_ANSWERS, ages: Array(31).fill("34") })).toContain("até 30 pessoas");
+    expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "12.345.678/0001-00" })).toContain("CNPJ");
+    expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "11.222.333/0001-81" })).toBeNull();
     expect(validateStep("currentMonthly", { ...EMPTY_ANSWERS, currentMonthlyCents: 4000 })).toContain("baixo");
     expect(validateStep("mode", EMPTY_ANSWERS)).toBe("Escolha uma opção.");
   });

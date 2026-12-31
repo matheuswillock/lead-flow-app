@@ -60,9 +60,8 @@ Arquivos: `components/plan-simulator/diagnosis/DiagnosisReport.tsx`, `diagnosisR
 
 ## Regra de anexo em lead existente
 
-Decidido pelo owner em 13/12/2026, depois da revisão de segurança: o link do formulário é público. Por isso, quando o contato já é um lead do time, a cotação só é anexada a ele se o lead já for do mesmo SDR escolhido na aba Cotação. Nos outros casos a cotação fica na lista do SDR, sem lead, e a resposta pública é a mesma (só o token), para não revelar que o lead existia.
+Decidido pelo owner em 30/12/2026 (substitui a regra de 13/12/2026): quando o contato já é um lead do time, a cotação é anexada a ele mesmo que o lead seja de outro SDR ou não tenha responsável. O responsável não muda e os campos do lead não são sobrescritos; o feed registra o novo envio e a cotação. Só um lead na lixeira fica sem a cotação, que permanece na lista do SDR. A resposta pública é a mesma em todos os casos (só o token).
 
 - [x] A.G1: regra coberta por teste com controle negativo
   CHECK: `bun test app/api/useCases/integrations/PublicLeadQuoteUseCase.test.ts`
-  EXPECT: mesmo SDR anexa; outro SDR ou sem responsável não anexa e responde igual.
-  EVIDENCE: 10 pass; com a regra removida, 1 fail; restaurado, 10 pass.
+  EXPECT: duplicata ativa anexa, com qualquer responsável; duplicata na lixeira não anexa e responde igual. O E2E `lead-form.spec.ts` confere que o responsável não muda e que a atividade é gravada.

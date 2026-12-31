@@ -64,7 +64,7 @@ type Captured = {
 };
 
 function setup(
-  opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" | "invalid" | "unresolved"; existingAssignee?: string | null } = {},
+  opts: { enabled?: boolean; leadOutcome?: "created" | "duplicate" | "invalid" | "unresolved"; existingLeadActive?: boolean; quoteFailure?: "output" | "throw" } = {},
 ) {
   const captured: Captured = {};
   const useCase = new PublicLeadQuoteUseCase({
@@ -94,13 +94,15 @@ function setup(
     },
     quotes: {
       createFromPublicForm: async (scope, input) => {
+        if (opts.quoteFailure === "throw") throw new Error("banco indisponível");
+        if (opts.quoteFailure === "output") return new Output(false, [], ["Erro ao processar a cotação."], null);
         captured.quote = { scope, input: input as unknown as NonNullable<Captured["quote"]>["input"] };
         return new Output(true, [], [], { quoteId: "q1", token: "tok" });
       },
     },
     advisors: {
       findAdvisor: async () => ({ name: "Ana SDR", whatsapp: "11987654321" }),
-      findLeadAssignee: async () => (opts.existingAssignee === undefined ? SDR : opts.existingAssignee),
+      isActiveTeamLead: async () => opts.existingLeadActive ?? true,
     },
     // Só "Porto Seguro" está na lista de planos do backoffice.
     healthPlans: { validateAndCanonicalizePlans: async (names) => ({ missing: names.filter((n): n is string => !!n && n !== "Porto Seguro") }) },
@@ -193,22 +195,21 @@ describe("PublicLeadQuoteUseCase", () => {
     expect(String(captured.leadData?.notes)).toContain("Operadora atual: Unimed");
   });
 
-  it("numa duplicata do mesmo SDR anexa a cotação ao lead existente", async () => {
+  it("numa duplicata, de qualquer SDR ou sem responsável, anexa a cotação ao lead existente", async () => {
     const { useCase, captured } = setup({ leadOutcome: "duplicate" });
     const output = await useCase.createLeadWithQuote(createRequest());
     expect(output.isValid).toBe(true);
     expect(captured.quote?.input.leadId).toBe("lead-existing");
+    // A cotação é do SDR da ligação; o responsável do lead não é tocado por este fluxo.
+    expect(captured.quote?.scope).toEqual({ teamId: TEAM, ownerProfileId: SDR });
   });
 
-  it("numa duplicata de outro SDR (ou sem responsável) não anexa, mas responde igual", async () => {
-    for (const existingAssignee of ["33333333-3333-4333-8333-333333333333", null]) {
-      const { useCase, captured } = setup({ leadOutcome: "duplicate", existingAssignee });
-      const output = await useCase.createLeadWithQuote(createRequest());
-      expect(output.isValid).toBe(true);
-      expect(output.result).toMatchObject({ token: "tok" });
-      expect(captured.quote?.input.leadId).toBeNull();
-      expect(captured.quote?.scope).toEqual({ teamId: TEAM, ownerProfileId: SDR });
-    }
+  it("numa duplicata que está na lixeira não anexa, mas responde igual", async () => {
+    const { useCase, captured } = setup({ leadOutcome: "duplicate", existingLeadActive: false });
+    const output = await useCase.createLeadWithQuote(createRequest());
+    expect(output.isValid).toBe(true);
+    expect(output.result).toMatchObject({ token: "tok" });
+    expect(captured.quote?.input.leadId).toBeNull();
   });
 
   it("repassa a recusa do lead (SDR inválido) sem criar cotação", async () => {
@@ -223,6 +224,28 @@ describe("PublicLeadQuoteUseCase", () => {
     const output = await useCase.createLeadWithQuote(createRequest());
     expect(output.errorMessages).toEqual([PUBLIC_LEAD_QUOTE_MESSAGES.LEAD_NOT_RESOLVED]);
     expect(captured.quote).toBeUndefined();
+  });
+
+  it("se a cotação falha depois do lead, avisa que os dados foram salvos e devolve o lead à rota", async () => {
+    for (const quoteFailure of ["output", "throw"] as const) {
+      const { useCase } = setup({ quoteFailure });
+      const output = await useCase.createLeadWithQuote(createRequest());
+      expect(output.isValid).toBe(false);
+      expect(output.errorMessages[0]).toContain("Os dados do cliente foram salvos");
+      expect(output.result).toEqual({ leadId: "lead-new" });
+    }
+  });
+
+  it("a mensagem de sucesso não afirma que um lead novo foi criado", async () => {
+    const { useCase } = setup({ leadOutcome: "duplicate" });
+    const output = await useCase.createLeadWithQuote(createRequest());
+    expect(output.successMessages.join(" ")).not.toContain("Lead criado");
+  });
+
+  it("leva o país do telefone para o lead", async () => {
+    const { useCase, captured } = setup();
+    await useCase.createLeadWithQuote(createRequest({ contact: { name: "John Smith", phone: "2125550123", phoneCountry: "US" } } as Partial<LeadFormQuoteCreateRequest>));
+    expect(captured.leadData?.phoneCountry).toBe("US");
   });
 
   it("sem planos para o perfil não cria lead", async () => {

@@ -11,10 +11,11 @@ import {
   publicLeadFormSchema,
   type PublicLeadFormData,
 } from "@/lib/validations/publicLeadFormSchema";
-import { buildLeadCustomFieldsSchema } from "@/lib/leadCustomFields/schema";
+import { buildLeadCustomFieldsSchema, validateLeadCustomFieldsPayload } from "@/lib/leadCustomFields/schema";
+import type { LeadCustomFieldDefinitionDTO } from "@/lib/leadCustomFields/types";
 import { usePublicLeadFormContext } from "../context/PublicLeadFormContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reui/tabs";
-import { PublicQuoteProvider, usePublicQuote, type LeadFormBridge } from "../quote/context/PublicQuoteContext";
+import { clearQuoteDraft, PublicQuoteProvider, usePublicQuote, type LeadFormBridge } from "../quote/context/PublicQuoteContext";
 import type { SharedLeadFields } from "../quote/context/quoteSteps";
 import { PublicQuoteContainer } from "../quote/container/PublicQuoteContainer";
 import { LeadFormSkeleton } from "@/app/lead-form/components/LeadFormSkeleton";
@@ -30,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/reui/select";
-import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar";
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar";
 import { getInitials } from "@/lib/initials";
 import { normalizeLeadPhoneDigits, unmask } from "@/lib/masks";
 import { parseCurrencyValue } from "@/lib/lead-form-utils";
@@ -91,6 +92,14 @@ const emptyFormValues: PublicLeadFormWithCustomFields = {
   extraGuests: "",
   customFields: {},
 };
+
+function emptyCustomFields(definitions: LeadCustomFieldDefinitionDTO[]): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const definition of definitions) {
+    values[definition.key] = definition.type === "boolean" ? false : definition.type === "multi_select" ? [] : "";
+  }
+  return values;
+}
 
 export function PublicLeadForm() {
   const {
@@ -176,17 +185,7 @@ function usePublicLeadFormInstance() {
   useEffect(() => {
     if (customFieldDefinitions.length === 0) return;
 
-    const merged: Record<string, unknown> = {};
-    for (const definition of customFieldDefinitions) {
-      if (definition.type === "boolean") {
-        merged[definition.key] = false;
-      } else if (definition.type === "multi_select") {
-        merged[definition.key] = [];
-      } else {
-        merged[definition.key] = "";
-      }
-    }
-    form.setValue("customFields", merged, { shouldDirty: false, shouldValidate: false });
+    form.setValue("customFields", emptyCustomFields(customFieldDefinitions), { shouldDirty: false, shouldValidate: false });
   }, [customFieldDefinitions, form]);
 
   return { form, formSchema };
@@ -222,9 +221,12 @@ function PublicLeadFormHeader() {
 
 /** Com a cotação ligada no time, a página ganha as abas "Formulário de lead" e "Cotação". */
 function PublicLeadFormPage() {
-  const { quoteEnabled, teamId, legacySupabaseId } = usePublicLeadFormContext();
+  const { quoteEnabled, teamId, legacySupabaseId, sdrs, customFieldDefinitions } = usePublicLeadFormContext();
   const instance = usePublicLeadFormInstance();
   const [tab, setTab] = useState<"lead" | "quote">("lead");
+  // Muda a cada cliente novo: remonta o formulário e descarta reunião e transferência já escolhidas.
+  const [clientRevision, setClientRevision] = useState(0);
+  const sdrIds = useMemo(() => sdrs.map((sdr) => sdr.id), [sdrs]);
 
   const bridge = useMemo<LeadFormBridge>(
     () => ({
@@ -235,8 +237,25 @@ function PublicLeadFormPage() {
           instance.form.setValue(key as keyof SharedLeadFields, value, { shouldDirty: true, shouldValidate: true });
         }
       },
+      reset: () => {
+        instance.form.reset({
+          ...emptyFormValues,
+          responsible: instance.form.getValues("responsible"),
+          customFields: emptyCustomFields(customFieldDefinitions),
+        });
+        setClientRevision((revision) => revision + 1);
+      },
+      customFieldsError: () => {
+        if (customFieldDefinitions.length === 0) return null;
+        const validation = validateLeadCustomFieldsPayload(customFieldDefinitions, instance.form.getValues("customFields"), true);
+        return validation.success ? null : (validation.errors[0] ?? "Confira os campos personalizados.");
+      },
+      showPendingFields: () => {
+        setTab("lead");
+        void instance.form.trigger("customFields");
+      },
     }),
-    [instance.form],
+    [customFieldDefinitions, instance.form],
   );
 
   if (!quoteEnabled) {
@@ -251,7 +270,7 @@ function PublicLeadFormPage() {
   }
 
   return (
-    <PublicQuoteProvider teamId={teamId} legacySupabaseId={legacySupabaseId} leadForm={bridge}>
+    <PublicQuoteProvider teamId={teamId} legacySupabaseId={legacySupabaseId} sdrIds={sdrIds} leadForm={bridge}>
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(value as "lead" | "quote")}
@@ -271,7 +290,7 @@ function PublicLeadFormPage() {
         {/* As duas abas ficam montadas: trocar de aba não apaga o que foi digitado. */}
         <TabsContent value="lead" forceMount className="mt-6 data-[state=inactive]:hidden">
           <div className="mx-auto w-full max-w-2xl px-4 pb-8">
-            <PublicLeadFormReady {...instance} />
+            <PublicLeadFormReady key={clientRevision} {...instance} />
           </div>
         </TabsContent>
         <TabsContent value="quote" forceMount className="mt-6 flex-1 data-[state=inactive]:hidden">
@@ -303,6 +322,7 @@ function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
     isSubmitting,
     isSubmitted,
     submitLead,
+    teamId,
   } = usePublicLeadFormContext();
 
   const [submitting, setSubmitting] = useState(false);
@@ -392,6 +412,7 @@ function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
           if (result.successMessages.some((item) => item.includes("não foi possível consultar a razão social"))) {
             toast.warning("Lead salvo, mas não foi possível consultar a razão social.");
           }
+          clearQuoteDraft(teamId);
           form.reset(emptyFormValues);
           setCloserId("");
           setMeetingDate(undefined);
@@ -409,7 +430,7 @@ function PublicLeadFormReady({ form, formSchema }: PublicLeadFormInstance) {
         setSubmitting(false);
       }
     },
-    [submitting, isSubmitting, closerId, meetingDate, meetingTitle, meetingNotes, isTransfer, submitLead, form]
+    [submitting, isSubmitting, closerId, meetingDate, meetingTitle, meetingNotes, isTransfer, submitLead, form, teamId]
   );
 
   const handleInvalidSubmit = useCallback(async () => {

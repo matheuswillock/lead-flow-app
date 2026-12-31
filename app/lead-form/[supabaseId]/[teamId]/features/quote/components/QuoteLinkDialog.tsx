@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import ButtonCopy from "@/components/smoothui/button-copy";
@@ -17,6 +16,7 @@ export function QuoteLinkDialog({
   link,
   clientName,
   clientPhone,
+  clientPhoneCountry,
   useWhatsAppStudio = false,
 }: {
   open: boolean;
@@ -24,6 +24,7 @@ export function QuoteLinkDialog({
   link: string | null;
   clientName: string;
   clientPhone: string;
+  clientPhoneCountry: string;
   useWhatsAppStudio?: boolean;
 }) {
   const params = useParams<{ supabaseId?: string }>();
@@ -33,6 +34,7 @@ export function QuoteLinkDialog({
     useWhatsAppStudio,
     supabaseId: params?.supabaseId,
     phone: clientPhone,
+    phoneCountry: clientPhoneCountry,
     message,
   });
 
@@ -50,9 +52,9 @@ export function QuoteLinkDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Lead criado com a cotação</DialogTitle>
+          <DialogTitle>Cotação pronta</DialogTitle>
           <DialogDescription>
-            O lead e a cotação já estão no CRM. Este é o link que o cliente abre: ele mostra o diagnóstico sem telefone, e-mail e CNPJ.
+            Os dados do cliente e a cotação já estão no CRM. Este é o link que o cliente abre: ele mostra o diagnóstico sem telefone, e-mail e CNPJ.
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
@@ -64,17 +66,11 @@ export function QuoteLinkDialog({
             Fechar
           </Button>
           <Button asChild className="min-h-11">
-            {destination.isInternal ? (
-              <Link href={destination.href}>
-                <MessageCircle data-icon="inline-start" />
-                Enviar no WhatsApp
-              </Link>
-            ) : (
-              <a href={destination.href} target="_blank" rel="noopener noreferrer">
-                <MessageCircle data-icon="inline-start" />
-                Enviar no WhatsApp
-              </a>
-            )}
+            {/* Sempre em nova aba: o formulário roda embutido no discador e sairia do lugar. */}
+            <a href={destination.href} target="_blank" rel="noopener noreferrer">
+              <MessageCircle data-icon="inline-start" />
+              Enviar no WhatsApp
+            </a>
           </Button>
         </DialogFooter>
       </DialogContent>

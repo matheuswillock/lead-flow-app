@@ -3,7 +3,8 @@
  * Puro: sem React. As regras de validação são as do MVP de diagnóstico.
  */
 import { deserializeAgeEntries, serializeAgeEntries } from "@/lib/ageRanges";
-import { maskPhone, normalizeLeadPhoneDigits, formatDocumentInput, sanitizeDocumentDigits } from "@/lib/masks";
+import { isValidCNPJ, maskPhone, normalizeLeadPhoneDigits, formatDocumentInput, sanitizeDocumentDigits } from "@/lib/masks";
+import { createPhoneContact, isPhoneCountryCode } from "@/lib/phone-contact";
 import { formatCurrencyInput, parseCurrencyValue } from "@/lib/lead-form-utils";
 
 export type QuoteMode = "reduction" | "new_plan";
@@ -16,6 +17,8 @@ export type QuoteAnswers = {
   sdrId: string;
   name: string;
   phone: string;
+  /** País do telefone (ISO); só difere de BR quando vem do formulário de lead. */
+  phoneCountry: string;
   email: string;
   cnpj: string;
   mode: QuoteMode | "";
@@ -31,10 +34,15 @@ export type QuoteAnswers = {
   hospital: QuoteHospital | null;
 };
 
+/** Teto de pessoas por cotação, igual ao da API. */
+export const MAX_PEOPLE = 30;
+const DEFAULT_PHONE_COUNTRY = "BR";
+
 export const EMPTY_ANSWERS: QuoteAnswers = {
   sdrId: "",
   name: "",
   phone: "",
+  phoneCountry: DEFAULT_PHONE_COUNTRY,
   email: "",
   cnpj: "",
   mode: "",
@@ -136,7 +144,11 @@ export function visibleSteps(answers: Pick<QuoteAnswers, "mode">): StepId[] {
 
 export const isChoiceStep = (step: StepId) => step === "sdr" || step === "currentOperator" || !!CHOICES[step];
 
-export const formatPhone = (value: string) => maskPhone(value);
+/** Número sem máscara, no formato que a API espera para o país. */
+export const phoneDigits = (phone: string, country: string) =>
+  country === DEFAULT_PHONE_COUNTRY ? normalizeLeadPhoneDigits(phone) : phone.replace(/\D/g, "");
+export const formatPhone = (value: string, country = DEFAULT_PHONE_COUNTRY) =>
+  country === DEFAULT_PHONE_COUNTRY ? maskPhone(value) : phoneDigits(value, country);
 export const formatCnpj = (value: string) => formatDocumentInput(sanitizeDocumentDigits(value));
 export const formatCents = (cents: number) => (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -148,6 +160,16 @@ export function parseAges(ages: string[]): Array<number | null> {
     .map((value) => (/^\d{1,3}$/.test(value) && Number(value) <= 110 ? Number(value) : null));
 }
 
+/** Aplica respostas e descarta o que deixou de valer com elas. */
+export function applyAnswerPatch(current: QuoteAnswers, patch: Partial<QuoteAnswers>): QuoteAnswers {
+  const next = { ...current, ...patch };
+  const changedState = patch.uf !== undefined && patch.uf !== current.uf;
+  // O hospital é buscado por estado: o do estado anterior seria ignorado pela API sem aviso.
+  if (changedState && patch.hospital === undefined) next.hospital = null;
+  if (patch.phone === "") next.phoneCountry = DEFAULT_PHONE_COUNTRY;
+  return next;
+}
+
 /** Valida a resposta de uma etapa de texto; devolve a mensagem do MVP ou null. */
 export function validateStep(step: StepId, answers: QuoteAnswers): string | null {
   switch (step) {
@@ -156,6 +178,9 @@ export function validateStep(step: StepId, answers: QuoteAnswers): string | null
     case "name":
       return answers.name.trim().length >= 2 ? null : "Escreva o nome do cliente.";
     case "phone": {
+      if (answers.phoneCountry !== DEFAULT_PHONE_COUNTRY && isPhoneCountryCode(answers.phoneCountry)) {
+        return createPhoneContact(answers.phone, answers.phoneCountry) ? null : "Confira o número do telefone.";
+      }
       const digits = normalizeLeadPhoneDigits(answers.phone);
       return digits.length >= 10 && digits.length <= 11 ? null : "Confira o número com DDD, por exemplo (11) 98765-4321.";
     }
@@ -165,11 +190,14 @@ export function validateStep(step: StepId, answers: QuoteAnswers): string | null
         : "Confira o e-mail, por exemplo nome@email.com.";
     case "cnpj": {
       const digits = sanitizeDocumentDigits(answers.cnpj);
-      return !digits || digits.length === 14 ? null : "O CNPJ tem 14 números. Deixe em branco se o cliente não tiver.";
+      if (!digits) return null;
+      if (digits.length !== 14) return "O CNPJ tem 14 números. Deixe em branco se o cliente não tiver.";
+      return isValidCNPJ(digits) ? null : "Esse CNPJ não é válido. Confira os números ou deixe em branco.";
     }
     case "ages": {
       const ages = parseAges(answers.ages);
       if (!ages.length) return "Informe pelo menos uma idade.";
+      if (ages.length > MAX_PEOPLE) return `A cotação aceita até ${MAX_PEOPLE} pessoas. Remova as que passaram do limite.`;
       return ages.some((age) => age === null) ? "Confira as idades: use números de 0 a 110." : null;
     }
     case "currentMonthly":
@@ -184,9 +212,9 @@ export function validateStep(step: StepId, answers: QuoteAnswers): string | null
   }
 }
 
-/** Primeira etapa ainda sem resposta válida (para retomar o rascunho ou checar antes de simular). */
+/** Primeira etapa com resposta inválida, inclusive opcional preenchida errado: é a última checagem antes de simular. */
 export function firstInvalidStep(answers: QuoteAnswers): StepId | null {
-  return visibleSteps(answers).find((step) => !STEP_COPY[step].optional && validateStep(step, answers) !== null) ?? null;
+  return visibleSteps(answers).find((step) => validateStep(step, answers) !== null) ?? null;
 }
 
 /** Corpo de `answers` da API (`LeadFormQuoteAnswersSchema`). */
@@ -210,6 +238,7 @@ export function toApiAnswers(answers: QuoteAnswers) {
 export type SharedLeadFields = {
   name?: string;
   phone?: string;
+  phoneCountry?: string;
   email?: string;
   cnpj?: string;
   age?: string;
@@ -219,17 +248,32 @@ export type SharedLeadFields = {
   responsible?: string;
 };
 
+const normalizeName = (name = "") => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** O formulário de lead já identifica outra pessoa? O telefone decide; sem os dois telefones, vale o nome. */
+export function isDifferentClient(answers: QuoteAnswers, lead: SharedLeadFields): boolean {
+  const quotePhone = phoneDigits(answers.phone, answers.phoneCountry);
+  const leadPhone = phoneDigits(lead.phone ?? "", lead.phoneCountry || DEFAULT_PHONE_COUNTRY);
+  if (quotePhone && leadPhone) return quotePhone !== leadPhone;
+  const quoteName = normalizeName(answers.name);
+  const leadName = normalizeName(lead.name);
+  return !!quoteName && !!leadName && quoteName !== leadName;
+}
+
 /** Preenche só o que a cotação ainda não tem, a partir do que já foi digitado no formulário de lead. */
 export function mergeFromLeadForm(answers: QuoteAnswers, lead: SharedLeadFields): QuoteAnswers {
   const ages = deserializeAgeEntries(lead.age ?? "").flatMap((entry) => Array.from({ length: entry.count }, () => String(entry.age)));
   const operator = CURRENT_OPERATORS.find((name) => name !== "Outra" && lead.currentHealthPlan?.toLowerCase().includes(name.toLowerCase()));
   const valueReais = lead.currentValue ? parseCurrencyValue(lead.currentValue) : null;
+  const phoneFromLead = !answers.phone && lead.phone ? lead.phone : null;
+  const leadCountry = lead.phoneCountry || DEFAULT_PHONE_COUNTRY;
   const hasAges = answers.ages.some((age) => age.trim() !== "");
   return {
     ...answers,
     sdrId: answers.sdrId || lead.responsible || "",
     name: answers.name || lead.name || "",
-    phone: answers.phone || (lead.phone ? formatPhone(lead.phone) : ""),
+    phone: phoneFromLead ? formatPhone(phoneFromLead, leadCountry) : answers.phone,
+    phoneCountry: phoneFromLead ? leadCountry : answers.phoneCountry,
     email: answers.email || lead.email || "",
     cnpj: answers.cnpj || (lead.cnpj ? formatCnpj(lead.cnpj) : ""),
     ages: hasAges || !ages.length ? answers.ages : ages,
@@ -243,7 +287,10 @@ export function leadFormPatch(answers: QuoteAnswers, lead: SharedLeadFields): Sh
   const patch: SharedLeadFields = {};
   const ages = parseAges(answers.ages).filter((age): age is number => age !== null);
   if (!lead.name && answers.name.trim()) patch.name = answers.name.trim();
-  if (!lead.phone && answers.phone) patch.phone = answers.phone;
+  if (!lead.phone && answers.phone) {
+    patch.phone = answers.phone;
+    patch.phoneCountry = answers.phoneCountry;
+  }
   if (!lead.email && answers.email.trim()) patch.email = answers.email.trim();
   if (!lead.cnpj && answers.cnpj) patch.cnpj = answers.cnpj;
   if (!lead.responsible && answers.sdrId) patch.responsible = answers.sdrId;

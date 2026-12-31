@@ -8,6 +8,7 @@ import { usePublicQuote } from "../context/PublicQuoteContext";
 import {
   CHOICES,
   CURRENT_OPERATORS,
+  MAX_PEOPLE,
   STEP_COPY,
   formatCents,
   formatCnpj,
@@ -175,7 +176,7 @@ function AgesInput({ ages, onChange }: { ages: string[]; onChange: (ages: string
         type="button"
         className="dx-add"
         onClick={() => {
-          if (list.length >= 30) return;
+          if (list.length >= MAX_PEOPLE) return;
           focusLast.current = true;
           onChange([...list, ""]);
         }}
@@ -381,7 +382,7 @@ export function QuoteQuestion() {
     body = <HospitalSearch uf={answers.uf} chosen={answers.hospital} onChoose={(hospital) => setAnswer({ hospital })} />;
   } else {
     const field = step as "name" | "phone" | "email" | "cnpj";
-    const format = field === "phone" ? formatPhone : field === "cnpj" ? formatCnpj : (value: string) => value;
+    const format = field === "phone" ? (value: string) => formatPhone(value, answers.phoneCountry) : field === "cnpj" ? formatCnpj : (value: string) => value;
     body = (
       <input
         ref={textRef}
