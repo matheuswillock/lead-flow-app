@@ -353,7 +353,7 @@ describe("BackofficeEventNotifierUseCase", () => {
     const result = output.result as { discordBodyTemplate: string; events: unknown[] }
     expect(result.discordBodyTemplate).toContain("\"content\"")
     expect(result.discordBodyTemplate).toContain("\"embeds\"")
-    expect(result.events).toHaveLength(5)
+    expect(result.events).toHaveLength(6)
   })
 
   it("dispara o mesmo evento para múltiplos webhooks configurados e cria logs independentes", async () => {

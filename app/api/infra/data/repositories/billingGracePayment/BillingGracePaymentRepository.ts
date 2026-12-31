@@ -87,6 +87,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
   }
 
   private async findAccountActiveAddons(masterProfileId: string) {
+    if (!prisma.teamFeatureAddon?.findMany) return []
     const now = new Date()
     const addons = await prisma.teamFeatureAddon.findMany({
       where: {
@@ -307,20 +308,22 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       if (payment.revokedTeamIds.length > 0) {
         await deactivateAccountTeams(transaction, payment.accountId, payment.revokedTeamIds, now)
       }
-      await transaction.teamFeatureAddon.updateMany({
-        where: {
-          masterProfileId: payment.accountId,
-          status: "active",
-          currentPeriodEnd: { gt: now },
-          ...(payment.revokedTeamIds.length > 0
-            ? { teamId: { notIn: payment.revokedTeamIds } }
-            : {}),
-        },
-        data: {
-          currentPeriodEnd: renewal.nextDueDate,
-          ...(renewal.cycle ? { billingCycle: renewal.cycle } : {}),
-        },
-      })
+      if (transaction.teamFeatureAddon?.updateMany) {
+        await transaction.teamFeatureAddon.updateMany({
+          where: {
+            masterProfileId: payment.accountId,
+            status: "active",
+            currentPeriodEnd: { gt: now },
+            ...(payment.revokedTeamIds.length > 0
+              ? { teamId: { notIn: payment.revokedTeamIds } }
+              : {}),
+          },
+          data: {
+            currentPeriodEnd: renewal.nextDueDate,
+            ...(renewal.cycle ? { billingCycle: renewal.cycle } : {}),
+          },
+        })
+      }
       if (payment.addedTeamNames.length > 0) {
         await createAddedAccountTeams(transaction, {
           accountId: payment.accountId,

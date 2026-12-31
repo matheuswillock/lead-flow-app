@@ -257,7 +257,7 @@ export class PlatformCheckoutUseCase {
         }
       }
 
-      if (purchase.purchaseType === "feature_addon") {
+      if (purchase.purchaseType === "feature_addon" && purchase.teamId) {
         const { applyFeatureAddonPaidPurchaseUseCase } = await import(
           "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
         )
@@ -331,18 +331,6 @@ export class PlatformCheckoutUseCase {
           return new Output(true, ["Compra já aplicada"], [], toDetails(current))
         }
         return new Output(false, [], ["Não foi possível marcar a compra como paga"], null)
-      }
-
-      if (marked.purchaseType === "feature_addon") {
-        const { applyFeatureAddonPaidPurchaseUseCase } = await import(
-          "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
-        )
-        await applyFeatureAddonPaidPurchaseUseCase.apply({
-          paymentId: input.asaasPaymentId,
-          externalReference: marked.externalReference,
-          checkoutId: marked.id,
-          account: input.account,
-        })
       }
 
       // Entitlement específico (ex.: créditos de e-mail) fica no Ticket 4.
