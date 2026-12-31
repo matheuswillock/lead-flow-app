@@ -13,7 +13,10 @@ import {
 import AIConversation from "@/components/smoothui/ai-conversation"
 import AIPromptInput from "@/components/smoothui/ai-prompt-input"
 import { WhatsAppAudioBubble } from "./WhatsAppAudioBubble"
+import { WhatsAppVoiceComposerBar } from "./WhatsAppVoiceComposerBar"
 import { WhatsAppVoiceRecorderButton } from "./WhatsAppVoiceRecorderButton"
+import { useAudioInputDevices } from "../hooks/useAudioInputDevices"
+import { useVoiceRecorder } from "../hooks/useVoiceRecorder"
 import ContentSkeleton from "@/components/smoothui/content-skeleton"
 import SmoothButton from "@/components/smoothui/smooth-button"
 import { toast } from "@/components/smoothui/toast"
@@ -35,10 +38,13 @@ import type { WhatsAppMessageActionHandlers } from "./WhatsAppMessageContextMenu
 import { DeleteMessageDialog, EditMessageDialog, MessageDetailsDialog } from "./WhatsAppMessageDialogs"
 import { WhatsAppReplyBar } from "./WhatsAppReplyBar"
 import { WhatsAppChatThreadHeader } from "./WhatsAppChatThreadHeader"
-import { canEditMessage } from "./whatsAppMessageRules"
+import {
+  canEditMessage,
+  formatMessageDayLabel,
+  getMessageDayKey,
+} from "./whatsAppMessageRules"
 
 interface WhatsAppChatThreadProps {
-  supabaseId: string
   conversation: WhatsAppConversation | null
   messages: WhatsAppMessage[]
   isLoadingMessages: boolean
@@ -46,6 +52,7 @@ interface WhatsAppChatThreadProps {
   isUploadingMedia: boolean
   isConnectedAndEnabled: boolean
   onBackMobile: () => void
+  onOpenLead: (leadId: string) => void
   onOpenLinkLead: () => void
   onUnlinkLead: (leadId: string) => Promise<void>
   onAssignConversation: (payload: AssignConversationPayload) => Promise<void>
@@ -55,15 +62,19 @@ interface WhatsAppChatThreadProps {
   onLoadContactProfile: (conversationId: string) => Promise<WhatsAppContactProfile>
   /** Flag do backoffice: mostra o botão de gravar áudio no composer. */
   canRecordAudio: boolean
+  canTranscribeAudio: boolean
+  canViewTranscription: boolean
+  initialDraft?: string | null
+  onConsumeInitialDraft?: () => void
   onEditMessage: (messageId: string, content: string) => Promise<boolean>
   onDeleteMessage: (messageId: string) => Promise<boolean>
+  onTranscribeMessage: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
   onLoadTeamTags: () => Promise<WhatsAppTeamTag[]>
   onAddLeadTag: (tag: WhatsAppTeamTag) => Promise<boolean>
   onRemoveLeadTag: (tagId: string) => Promise<boolean>
 }
 
 export function WhatsAppChatThread({
-  supabaseId,
   conversation,
   messages,
   isLoadingMessages,
@@ -71,7 +82,12 @@ export function WhatsAppChatThread({
   isUploadingMedia,
   isConnectedAndEnabled,
   canRecordAudio,
+  canTranscribeAudio,
+  canViewTranscription,
+  initialDraft,
+  onConsumeInitialDraft,
   onBackMobile,
+  onOpenLead,
   onOpenLinkLead,
   onUnlinkLead,
   onAssignConversation,
@@ -81,6 +97,7 @@ export function WhatsAppChatThread({
   onLoadContactProfile,
   onEditMessage,
   onDeleteMessage,
+  onTranscribeMessage,
   onLoadTeamTags,
   onAddLeadTag,
   onRemoveLeadTag,
@@ -97,12 +114,47 @@ export function WhatsAppChatThread({
   const composerRef = useRef<HTMLDivElement | null>(null)
   const dragDepthRef = useRef(0)
 
+  const audioDevices = useAudioInputDevices()
+  const handleSendRecordedAudio = async (file: File): Promise<boolean> => {
+    if (!isConnectedAndEnabled || isUploadingMedia || isSending) return false
+    const uploaded = await onUploadMedia(file, "voice_recording")
+    if (!uploaded) return false
+    const sent = await onSendMessage({
+      type: uploaded.type,
+      mediaUrl: uploaded.mediaUrl,
+      fileName: uploaded.fileName,
+      mimeType: uploaded.mimeType,
+      replyToMessageId: replyTo?.id ?? null,
+    })
+    if (sent) {
+      setReplyTo(null)
+    }
+    return Boolean(sent)
+  }
+
+  const voiceRecorder = useVoiceRecorder({
+    devices: audioDevices.devices,
+    selectedDeviceId: audioDevices.selectedDeviceId,
+    onPermissionGranted: audioDevices.markPermissionGranted,
+    onPermissionDenied: audioDevices.markPermissionDenied,
+    onSendAudio: handleSendRecordedAudio,
+  })
+  const cancelVoiceRecording = voiceRecorder.cancel
+
+  useEffect(() => {
+    if (conversation?.id && initialDraft) {
+      setDraft(initialDraft)
+      onConsumeInitialDraft?.()
+    }
+  }, [conversation?.id, initialDraft, onConsumeInitialDraft])
+
   useEffect(() => {
     setPendingAttachment(null)
     setIsDraggingFile(false)
     setReplyTo(null)
     dragDepthRef.current = 0
-  }, [conversation?.id])
+    cancelVoiceRecording()
+  }, [conversation?.id, cancelVoiceRecording])
 
   // Reavalia a janela de 15 minutos da edição sem depender de novo render dos dados.
   useEffect(() => {
@@ -153,6 +205,10 @@ export function WhatsAppChatThread({
       void navigator.clipboard.writeText(message.content)
       toast.success("Mensagem copiada")
     },
+    onTranscribe: () =>
+      void onTranscribeMessage(message.id, {
+        regenerate: message.transcriptionStatus === "completed",
+      }),
     onEdit: () => setEditingMessage(message),
     onDelete: () => setDeletingMessage(message),
   })
@@ -258,12 +314,12 @@ export function WhatsAppChatThread({
       ) : null}
 
       <WhatsAppChatThreadHeader
-        supabaseId={supabaseId}
         conversation={conversation}
         onLoadContactProfile={onLoadContactProfile}
         title={title}
         statusMeta={statusMeta}
         onBackMobile={onBackMobile}
+        onOpenLead={onOpenLead}
         onOpenLinkLead={onOpenLinkLead}
         onUnlinkLead={onUnlinkLead}
         onAssignConversation={onAssignConversation}
@@ -278,11 +334,20 @@ export function WhatsAppChatThread({
           contentKey={messages.length}
           className="relative flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-6"
         >
-          {isLoadingMessages && messages.length === 0 ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((item) => (
-                <ContentSkeleton key={item} loading className="h-14 w-2/3 rounded-xl" />
-              ))}
+          {isLoadingMessages ? (
+            <div role="status" aria-label="Carregando mensagens" className="space-y-3">
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-12 w-56 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-14 w-64 rounded-2xl" />
+              </div>
+              <div className="flex justify-start">
+                <ContentSkeleton loading className="h-16 w-72 rounded-2xl" />
+              </div>
+              <div className="flex justify-end">
+                <ContentSkeleton loading className="h-12 w-48 rounded-2xl" />
+              </div>
             </div>
           ) : messages.length === 0 ? (
             <Empty className="min-h-[220px]">
@@ -295,21 +360,44 @@ export function WhatsAppChatThread({
               </EmptyHeader>
             </Empty>
           ) : (
-            messages.map((message, index) => (
-              <WhatsAppMessageItem
-                key={message.id}
-                message={message}
-                contactName={title}
-                contactAvatarUrl={conversation.contactAvatarUrl}
-                contactPhone={conversation.contactPhone}
-                canEdit={canEditMessage(message, now)}
-                showContactAvatar={
-                  message.direction !== "outbound" &&
-                  (index === 0 || messages[index - 1]?.direction === "outbound")
-                }
-                handlers={handlersFor(message)}
-              />
-            ))
+            messages.map((message, index) => {
+              const currentDayKey = getMessageDayKey(message.timestamp)
+              const prevDayKey = index > 0 ? getMessageDayKey(messages[index - 1].timestamp) : ""
+              const showDateDivider = currentDayKey !== "" && (index === 0 || currentDayKey !== prevDayKey)
+
+              return (
+                <div key={message.id} className="space-y-3">
+                  {showDateDivider ? (
+                    <div className="my-2 flex justify-center">
+                      <span className="rounded-full border bg-card/95 px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-2xs">
+                        {formatMessageDayLabel(message.timestamp)}
+                      </span>
+                    </div>
+                  ) : null}
+                  <WhatsAppMessageItem
+                    message={message}
+                    contactName={title}
+                    contactAvatarUrl={conversation.contactAvatarUrl}
+                    contactPhone={conversation.contactPhone}
+                    canEdit={canEditMessage(message, now)}
+                    canTranscribeAudio={canTranscribeAudio}
+                    canViewTranscription={canViewTranscription}
+                    onTranscribeMessage={onTranscribeMessage}
+                    showContactAvatar={
+                      message.direction === "outbound"
+                        ? index === 0 ||
+                          showDateDivider ||
+                          messages[index - 1]?.direction !== "outbound" ||
+                          messages[index - 1]?.sentByProfileId !== message.sentByProfileId
+                        : index === 0 ||
+                          showDateDivider ||
+                          messages[index - 1]?.direction === "outbound"
+                    }
+                    handlers={handlersFor(message)}
+                  />
+                </div>
+              )
+            })
           )}
         </AIConversation>
       </div>
@@ -357,36 +445,62 @@ export function WhatsAppChatThread({
         ) : null}
 
         <div ref={composerRef}>
-          <AIPromptInput
-            aria-label="Digite uma mensagem"
-            value={draft}
-            onValueChange={setDraft}
-            onSubmit={handleSubmit}
-            attachments={
-              pendingAttachment
-                ? [
-                    {
-                      id: pendingAttachment.mediaUrl,
-                      name: pendingAttachment.fileName,
-                      size: pendingAttachment.size,
-                    },
-                  ]
-                : []
-            }
-            onRemoveAttachment={() => setPendingAttachment(null)}
-            onAttach={() => fileInputRef.current?.click()}
-            attachLabel="Anexar arquivo"
-            disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
-            placeholder="Digite uma mensagem ou arraste um arquivo..."
-          >
-            {canRecordAudio ? (
-              <WhatsAppVoiceRecorderButton
-                key={conversation.id}
-                disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
-                onRecorded={(file) => void handleFileSelection(file, "voice_recording")}
-              />
-            ) : null}
-          </AIPromptInput>
+          {canRecordAudio &&
+          (voiceRecorder.status === "recording" ||
+            voiceRecorder.status === "processing" ||
+            voiceRecorder.status === "preview" ||
+            voiceRecorder.status === "sending") ? (
+            <WhatsAppVoiceComposerBar
+              status={voiceRecorder.status}
+              elapsedMs={voiceRecorder.elapsedMs}
+              liveBars={voiceRecorder.liveBars}
+              preview={voiceRecorder.preview}
+              onDiscard={voiceRecorder.cancel}
+              onPauseToPreview={voiceRecorder.stopToPreview}
+              onSendDirect={voiceRecorder.stopAndSend}
+              onSendPreview={() => void voiceRecorder.sendPreview()}
+              onReRecord={() => void voiceRecorder.start()}
+            />
+          ) : (
+            <AIPromptInput
+              aria-label="Digite uma mensagem"
+              value={draft}
+              onValueChange={setDraft}
+              onSubmit={handleSubmit}
+              attachments={
+                pendingAttachment
+                  ? [
+                      {
+                        id: pendingAttachment.mediaUrl,
+                        name: pendingAttachment.fileName,
+                        size: pendingAttachment.size,
+                      },
+                    ]
+                  : []
+              }
+              onRemoveAttachment={() => setPendingAttachment(null)}
+              onAttach={() => fileInputRef.current?.click()}
+              attachLabel="Anexar arquivo"
+              disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+              placeholder="Digite uma mensagem ou arraste um arquivo..."
+            >
+              {canRecordAudio ? (
+                <WhatsAppVoiceRecorderButton
+                  key={conversation.id}
+                  disabled={!isConnectedAndEnabled || isSending || isUploadingMedia}
+                  status={voiceRecorder.status}
+                  devices={audioDevices.devices}
+                  selectedDeviceId={audioDevices.selectedDeviceId}
+                  permissionState={audioDevices.permissionState}
+                  isRequestingPermission={audioDevices.isRequestingPermission}
+                  onSelectDevice={audioDevices.selectDevice}
+                  onRequestPermission={() => void audioDevices.requestPermission()}
+                  onOpenDeviceMenu={() => void audioDevices.refreshDevices()}
+                  onStart={() => void voiceRecorder.start()}
+                />
+              ) : null}
+            </AIPromptInput>
+          )}
         </div>
       </div>
 

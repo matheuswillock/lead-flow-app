@@ -139,7 +139,12 @@ describe("PaymentProviderMaintenanceService — owners sem compra (adesão e reg
       expect.objectContaining({ ownerType: "BACKOFFICE_ADHESION", ownerId: "adhesion-payment-1", externalId: "pix_char_1" }),
     )
     expect(settleConfirmed).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1", externalId: "pix_char_2" }),
+      expect.objectContaining({
+        ownerType: "BILLING_GRACE_PAYMENT",
+        ownerId: "grace-1",
+        externalId: "pix_char_2",
+        audit: { actorProfileId: null, source: "cron" },
+      }),
     )
   })
 

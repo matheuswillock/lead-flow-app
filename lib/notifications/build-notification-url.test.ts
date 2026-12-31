@@ -50,3 +50,15 @@ describe("MEETING_FOLLOW_UP_DIGEST com link do lead", () => {
   })
 })
 
+describe("notificação de exclusões em série (LEAD_DELETION_BURST)", () => {
+  it("leva para a tela de leads excluídos do time", () => {
+    expect(
+      buildNotificationPath({
+        supabaseId: "u1",
+        type: "LEAD_DELETION_BURST",
+        metadata: null,
+      }),
+    ).toBe("/u1/leads-excluidos")
+  })
+})
+

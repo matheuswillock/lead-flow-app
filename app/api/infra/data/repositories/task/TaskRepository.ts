@@ -2,6 +2,7 @@ import type { Prisma, TaskAssigneeStatus, TaskType } from "@prisma/client";
 import { prisma } from "../../prisma";
 import { isGoogleConnectionActive } from "@/lib/google/connection";
 import { isTeamScopeVisibilityEmpty } from "@/lib/teams/teamScopeVisibility";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import { buildTaskTeamScopeWhere } from "./taskTeamScopeWhere";
 import type {
   ITaskRepository,
@@ -31,60 +32,63 @@ const TASK_INCLUDE = {
 
 class TaskRepository implements ITaskRepository {
   async createActivityAndTask(
-    dto: CreateTaskDTO & { activityDto: CreateActivityDTO }
+    dto: CreateTaskDTO & { activityDto: CreateActivityDTO },
+    audit: LeadAuditContext,
   ): Promise<TaskWithRelations> {
-    const activity = await prisma.leadActivity.create({
-      data: {
-        leadId: dto.activityDto.leadId,
-        type: "task",
-        body: dto.activityDto.body.trim(),
-        createdBy: dto.activityDto.createdBy,
-        payload: {
-          kind: "task",
-          title: dto.activityDto.title.trim(),
-          taskType: dto.activityDto.taskType,
-          isUrgent: dto.activityDto.isUrgent,
-          assigneeProfileIds: dto.activityDto.assigneeProfileIds,
+    return withLeadAuditContext(audit, async (tx) => {
+      const activity = await tx.leadActivity.create({
+        data: {
+          leadId: dto.activityDto.leadId,
+          type: "task",
+          body: dto.activityDto.body.trim(),
+          createdBy: dto.activityDto.createdBy,
+          payload: {
+            kind: "task",
+            title: dto.activityDto.title.trim(),
+            taskType: dto.activityDto.taskType,
+            isUrgent: dto.activityDto.isUrgent,
+            assigneeProfileIds: dto.activityDto.assigneeProfileIds,
+          },
         },
-      },
-    });
+      });
 
-    const task = await prisma.task.create({
-      data: {
-        leadId: dto.leadId,
-        activityId: activity.id,
-        title: dto.title.trim(),
-        taskType: dto.taskType as TaskType,
-        body: dto.body.trim(),
-        isUrgent: dto.isUrgent,
-        startAt: dto.startAt,
-        endAt: dto.endAt,
-        createdBy: dto.createdBy,
-        assignees: {
-          create: dto.assigneeProfileIds.map((profileId) => ({ profileId })),
+      const task = await tx.task.create({
+        data: {
+          leadId: dto.leadId,
+          activityId: activity.id,
+          title: dto.title.trim(),
+          taskType: dto.taskType as TaskType,
+          body: dto.body.trim(),
+          isUrgent: dto.isUrgent,
+          startAt: dto.startAt,
+          endAt: dto.endAt,
+          createdBy: dto.createdBy,
+          assignees: {
+            create: dto.assigneeProfileIds.map((profileId) => ({ profileId })),
+          },
         },
-      },
-      include: TASK_INCLUDE,
-    });
+        include: TASK_INCLUDE,
+      });
 
-    await prisma.leadActivity.update({
-      where: { id: activity.id },
-      data: {
-        payload: {
-          kind: "task",
-          title: task.title,
-          taskType: task.taskType,
-          isUrgent: task.isUrgent,
-          assigneeProfileIds: dto.activityDto.assigneeProfileIds,
-          assigneeMentions: task.assignees.map((assignee) => ({
-            profileId: assignee.profile.id,
-            label: `@${assignee.profile.fullName || assignee.profile.email}`,
-          })),
+      await tx.leadActivity.update({
+        where: { id: activity.id },
+        data: {
+          payload: {
+            kind: "task",
+            title: task.title,
+            taskType: task.taskType,
+            isUrgent: task.isUrgent,
+            assigneeProfileIds: dto.activityDto.assigneeProfileIds,
+            assigneeMentions: task.assignees.map((assignee) => ({
+              profileId: assignee.profile.id,
+              label: `@${assignee.profile.fullName || assignee.profile.email}`,
+            })),
+          },
         },
-      },
-    });
+      });
 
-    return task as TaskWithRelations;
+      return task as TaskWithRelations;
+    });
   }
 
   async findByTeamScopeAndDateRange(
@@ -140,51 +144,53 @@ class TaskRepository implements ITaskRepository {
     startAt: Date | null;
     endAt: Date | null;
     assigneeProfileIds: string[];
-  }): Promise<TaskWithRelations> {
-    const updatedTask = await prisma.task.update({
-      where: { id: input.taskId },
-      data: {
-        title: input.title.trim(),
-        taskType: input.taskType as TaskType,
-        body: input.body.trim(),
-        isUrgent: input.isUrgent,
-        startAt: input.startAt,
-        endAt: input.endAt,
-        assignees: {
-          deleteMany: {},
-          create: input.assigneeProfileIds.map((profileId) => ({ profileId })),
+  }, audit: LeadAuditContext): Promise<TaskWithRelations> {
+    return withLeadAuditContext(audit, async (tx) => {
+      const updatedTask = await tx.task.update({
+        where: { id: input.taskId },
+        data: {
+          title: input.title.trim(),
+          taskType: input.taskType as TaskType,
+          body: input.body.trim(),
+          isUrgent: input.isUrgent,
+          startAt: input.startAt,
+          endAt: input.endAt,
+          assignees: {
+            deleteMany: {},
+            create: input.assigneeProfileIds.map((profileId) => ({ profileId })),
+          },
         },
-      },
-      include: TASK_INCLUDE,
-    });
-    const taskWithRelations = updatedTask as TaskWithRelations;
+        include: TASK_INCLUDE,
+      });
+      const taskWithRelations = updatedTask as TaskWithRelations;
 
-    // `Task.activityId` é opcional (`onDelete: SetNull`): sem atividade vinculada
-    // não há payload para sincronizar. Mandar "" para uma coluna uuid quebra com
-    // P2023 e derruba o PATCH da tarefa com 500.
-    if (!taskWithRelations.activityId) {
+      // `Task.activityId` é opcional (`onDelete: SetNull`): sem atividade vinculada
+      // não há payload para sincronizar. Mandar "" para uma coluna uuid quebra com
+      // P2023 e derruba o PATCH da tarefa com 500.
+      if (!taskWithRelations.activityId) {
+        return taskWithRelations;
+      }
+
+      await tx.leadActivity.updateMany({
+        where: { id: taskWithRelations.activityId },
+        data: {
+          body: input.body.trim(),
+          payload: {
+            kind: "task",
+            title: taskWithRelations.title,
+            taskType: taskWithRelations.taskType,
+            isUrgent: taskWithRelations.isUrgent,
+            assigneeProfileIds: input.assigneeProfileIds,
+            assigneeMentions: taskWithRelations.assignees.map((assignee) => ({
+              profileId: assignee.profile.id,
+              label: `@${assignee.profile.fullName || assignee.profile.email}`,
+            })),
+          },
+        },
+      });
+
       return taskWithRelations;
-    }
-
-    await prisma.leadActivity.updateMany({
-      where: { id: taskWithRelations.activityId },
-      data: {
-        body: input.body.trim(),
-        payload: {
-          kind: "task",
-          title: taskWithRelations.title,
-          taskType: taskWithRelations.taskType,
-          isUrgent: taskWithRelations.isUrgent,
-          assigneeProfileIds: input.assigneeProfileIds,
-          assigneeMentions: taskWithRelations.assignees.map((assignee) => ({
-            profileId: assignee.profile.id,
-            label: `@${assignee.profile.fullName || assignee.profile.email}`,
-          })),
-        },
-      },
     });
-
-    return taskWithRelations;
   }
 
   async findByIdWithAssignees(taskId: string) {

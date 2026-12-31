@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { disconnectPrisma, getPrisma } from "../../support/db";
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PrismaAny = any;
@@ -188,7 +189,7 @@ test.describe("api/v1/backoffice/campanhas-analytics", () => {
       // PublicForm -> PublicFormSubmission é onDelete: Restrict.
       await prisma.publicFormSubmission.deleteMany({ where: { id: { in: submissionIds } } }).catch(() => null);
     }
-    if (leadCreatedId) await prisma.lead.deleteMany({ where: { id: leadCreatedId } }).catch(() => null);
+    if (leadCreatedId) await hardDeleteLeadsByIds(prisma, [leadCreatedId]).catch(() => null);
     if (formId) {
       await prisma.publicFormMetricEvent.deleteMany({ where: { formId } }).catch(() => null);
       await prisma.publicFormPublication.deleteMany({ where: { formId } }).catch(() => null);

@@ -60,7 +60,7 @@ export async function resolveDashboardTeamScope(
   }
 
   const accountTeams = await prisma.team.findMany({
-    where: { masterId: activeTeam.masterId },
+    where: { masterId: activeTeam.masterId, deletedAt: null },
     select: { id: true },
   });
 

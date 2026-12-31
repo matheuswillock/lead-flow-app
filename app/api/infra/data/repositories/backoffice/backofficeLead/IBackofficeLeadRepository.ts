@@ -1,3 +1,4 @@
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   BackofficeLead,
   BackofficeAdhesion,
@@ -75,16 +76,25 @@ export interface UpdateBackofficeLeadStatusInput {
   meetingExtraGuests?: string[]
 }
 
+/**
+ * Soft delete (lixeira). `actorProfileId` nulo = sem autor autenticado. `source` é só o da auditoria
+ * ("public_form" no desfazer do formulário público). Toda exclusão libera `sourceExternalId`.
+ */
+export interface DeleteBackofficeLeadOptions {
+  actorProfileId: string | null
+  source?: "backoffice" | "public_form"
+}
+
 export interface ListBackofficeLeadsParams {
   status?: BackofficeLeadStatus
 }
 
 export interface IBackofficeLeadRepository {
-  create(data: CreateBackofficeLeadInput): Promise<BackofficeLeadWithRelations>
+  create(data: CreateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
   findMany(params?: ListBackofficeLeadsParams): Promise<BackofficeLeadWithRelations[]>
   findById(id: string): Promise<BackofficeLeadWithRelations | null>
   findBySourceExternalId(sourceExternalId: string): Promise<BackofficeLeadWithRelations | null>
-  update(id: string, data: UpdateBackofficeLeadInput): Promise<BackofficeLeadWithRelations>
-  updateStatus(id: string, data: UpdateBackofficeLeadStatusInput): Promise<BackofficeLeadWithRelations>
-  delete(id: string): Promise<void>
+  update(id: string, data: UpdateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
+  updateStatus(id: string, data: UpdateBackofficeLeadStatusInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations>
+  delete(id: string, options: DeleteBackofficeLeadOptions): Promise<void>
 }

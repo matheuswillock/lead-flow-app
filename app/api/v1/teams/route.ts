@@ -56,7 +56,7 @@ async function createTeamForAccount(args: {
 }) {
   const db = args.tx ?? prisma;
   const existingTeamsCount = await db.team.count({
-    where: { masterId: args.masterId },
+    where: { masterId: args.masterId, deletedAt: null },
   });
   const team = await db.team.create({
     data: {
@@ -273,7 +273,7 @@ export async function GET(request: NextRequest) {
     const accountTeamsCountByMasterId = new Map<string, number>();
     await Promise.all(
       [...accountMasterIds].map(async (masterId) => {
-        const count = await prisma.team.count({ where: { masterId } });
+        const count = await prisma.team.count({ where: { masterId, deletedAt: null } });
         accountTeamsCountByMasterId.set(masterId, count);
       })
     );

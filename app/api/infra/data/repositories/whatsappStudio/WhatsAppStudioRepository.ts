@@ -1,9 +1,11 @@
+import { ANONYMIZED_CONTACT_PREFIX } from "@/lib/whatsapp-studio/anonymized-conversation"
 import { Prisma, type LeadStatus, type WhatsAppStudioMessageStatus } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { getStatusesAllowedToAdvanceTo } from "@/lib/whatsapp-studio/message-status"
 import { normalizeAssignmentFilter } from "@/lib/whatsapp-studio/conversation-filters"
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   BackofficeDapiConfigRecord,
   ConversationMessageRecord,
@@ -14,6 +16,7 @@ import type {
   IWhatsAppStudioRepository,
   LeadMatchForPhone,
   TeamLeadForWhatsApp,
+  TeamMasterWhatsAppNotificationTarget,
   TeamWhatsAppConnectionRecord,
   UpsertWebhookConversationInput,
   UpsertWebhookConversationResult,
@@ -22,6 +25,7 @@ import type {
 } from "./IWhatsAppStudioRepository"
 
 async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersPatch) {
+  await setLeadAuditContext(tx, patch.audit)
   await tx.lead.update({
     where: { id: patch.leadId },
     data: {
@@ -35,6 +39,11 @@ async function updateLeadOwners(tx: Prisma.TransactionClient, patch: LeadOwnersP
 function leadLinkCreate(teamId: string, leadId: string | null) {
   return leadId ? { leadLinks: { create: { leadId, teamId } } } : {}
 }
+
+/** Conversa anonimizada pela exclusão definitiva do lead: sem contato nem conteúdo, não é exibida. */
+const NOT_ANONYMIZED = {
+  NOT: { contactPhone: { startsWith: ANONYMIZED_CONTACT_PREFIX } },
+} satisfies Prisma.WhatsAppStudioConversationWhereInput
 
 const conversationSelect = {
   id: true,
@@ -59,11 +68,13 @@ const conversationSelect = {
       name: true,
       status: true,
       phone: true,
+      deletedAt: true,
       tagAssignments: { select: { tag: { select: { id: true, name: true, color: true } } } },
     },
   },
   leadLinks: {
     orderBy: { createdAt: "asc" },
+    where: { lead: { deletedAt: null } },
     select: { lead: { select: { id: true, name: true, status: true, phone: true } } },
   },
   responsible: {
@@ -89,6 +100,18 @@ const conversationSelect = {
   },
 } as const
 
+/**
+ * Lead principal na lixeira some da conversa (`lead` e `leadId` nulos), sem apagar a conversa nem o
+ * vínculo: a extensão de lixeira não filtra a relação aninhada em `select`. O vínculo volta ao restaurar.
+ * `leadId` também some porque atribuir a conversa grava os donos no lead principal.
+ */
+function withVisiblePrimaryLead<T extends { leadId: string | null; lead: { deletedAt: Date | null } | null }>(
+  conversation: T,
+): T {
+  if (!conversation.lead?.deletedAt) return conversation
+  return { ...conversation, leadId: null, lead: null } as T
+}
+
 const messageSelect = {
   id: true,
   conversationId: true,
@@ -100,6 +123,11 @@ const messageSelect = {
   mediaUrl: true,
   mediaMimeType: true,
   mediaFileName: true,
+  transcription: true,
+  transcriptionStatus: true,
+  transcriptionError: true,
+  transcribedAt: true,
+  transcriptionAttempts: true,
   status: true,
   sentByProfileId: true,
   timestamp: true,
@@ -166,6 +194,14 @@ const BACKOFFICE_DAPI_CONFIG_SELECT = {
   webhookSecretPrevious: true,
   audioRecordingEnabled: true,
   audioRecordingTeamIds: true,
+  audioTranscriptionEnabled: true,
+  audioTranscriptionTeamIds: true,
+  audioTranscriptionUserIds: true,
+  whisperBaseUrl: true,
+  whisperApiKey: true,
+  whisperModel: true,
+  whisperEffort: true,
+  whisperTimeoutMs: true,
   updatedAt: true,
 } as const
 
@@ -181,9 +217,66 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
   async findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>> {
     if (ids.length === 0) return []
     return prisma.team.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, deletedAt: null },
       select: { id: true, name: true },
     })
+  }
+
+  async findProfilesByIds(
+    ids: string[],
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>> {
+    if (ids.length === 0) return []
+    return prisma.profile.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, fullName: true, email: true },
+    })
+  }
+
+  async searchProfilesByQuery(
+    query: string,
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>> {
+    const trimmed = query.trim()
+    if (trimmed.length < 2) return []
+    return prisma.profile.findMany({
+      where: {
+        OR: [
+          { fullName: { contains: trimmed, mode: "insensitive" } },
+          { email: { contains: trimmed, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true, fullName: true, email: true },
+      orderBy: [{ fullName: "asc" }, { email: "asc" }],
+      take: 15,
+    })
+  }
+
+  async findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null> {
+    const team = await prisma.team.findFirst({
+      where: { id: teamId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        master: {
+          select: {
+            id: true,
+            supabaseId: true,
+            email: true,
+            fullName: true,
+          },
+        },
+      },
+    })
+    if (!team?.master?.email) return null
+    return {
+      teamId: team.id,
+      teamName: team.name,
+      masterProfileId: team.master.id,
+      masterSupabaseId: team.master.supabaseId,
+      masterEmail: team.master.email,
+      masterName: team.master.fullName,
+    }
   }
 
   async upsertBackofficeDapiConfig(input: {
@@ -192,6 +285,14 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     webhookSecretPrevious?: string | null
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
+    whisperBaseUrl?: string | null
+    whisperApiKey?: string | null
+    whisperModel?: string | null
+    whisperEffort?: string | null
+    whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord> {
@@ -206,6 +307,22 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         : {}),
       ...(input.audioRecordingTeamIds !== undefined
         ? { audioRecordingTeamIds: input.audioRecordingTeamIds }
+        : {}),
+      ...(input.audioTranscriptionEnabled !== undefined
+        ? { audioTranscriptionEnabled: input.audioTranscriptionEnabled }
+        : {}),
+      ...(input.audioTranscriptionTeamIds !== undefined
+        ? { audioTranscriptionTeamIds: input.audioTranscriptionTeamIds }
+        : {}),
+      ...(input.audioTranscriptionUserIds !== undefined
+        ? { audioTranscriptionUserIds: input.audioTranscriptionUserIds }
+        : {}),
+      ...(input.whisperBaseUrl !== undefined ? { whisperBaseUrl: input.whisperBaseUrl } : {}),
+      ...(input.whisperApiKey !== undefined ? { whisperApiKey: input.whisperApiKey } : {}),
+      ...(input.whisperModel !== undefined ? { whisperModel: input.whisperModel } : {}),
+      ...(input.whisperEffort !== undefined ? { whisperEffort: input.whisperEffort } : {}),
+      ...(input.whisperTimeoutMs !== undefined
+        ? { whisperTimeoutMs: input.whisperTimeoutMs }
         : {}),
     }
     return prisma.backofficeWhatsAppStudioConfig.upsert({
@@ -288,6 +405,30 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       },
       select: connectionSelect,
     })
+  }
+
+  async claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: TeamWhatsAppConnectionRecord["status"]
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean> {
+    const claimed = await prisma.teamWhatsAppConnection.updateMany({
+      where: { sessionId, status: "connected" },
+      data: {
+        ...data,
+        ...(data.phoneNumber !== undefined
+          ? {
+              phoneNumberCountry: phoneContactFields(data.phoneNumber, "BR").phoneCountry,
+              phoneNumberE164: phoneContactFields(data.phoneNumber, "BR").phoneE164,
+            }
+          : {}),
+      },
+    })
+    return claimed.count === 1
   }
 
   async updateConnectionBySessionId(
@@ -596,6 +737,120 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
   }
 
+  async findProfileNameById(profileId: string): Promise<string | null> {
+    const profile = await prisma.profile.findUnique({
+      where: { id: profileId },
+      select: { fullName: true },
+    })
+    return profile?.fullName ?? null
+  }
+
+  async findMessageForTranscription(teamId: string, messageId: string) {
+    return prisma.whatsAppStudioMessage.findFirst({
+      where: { id: messageId, teamId },
+      select: {
+        id: true,
+        conversationId: true,
+        teamId: true,
+        type: true,
+        mediaUrl: true,
+        mediaMimeType: true,
+        mediaFileName: true,
+        deletedAt: true,
+        transcription: true,
+        transcriptionStatus: true,
+        transcriptionError: true,
+        transcribedAt: true,
+        transcriptionAttempts: true,
+      },
+    })
+  }
+
+  async claimMessageTranscriptionPending(
+    teamId: string,
+    messageId: string,
+    options?: { regenerate?: boolean; maxAttempts?: number },
+  ): Promise<boolean> {
+    const maxAttempts = options?.maxAttempts ?? 3
+    const regenerate = options?.regenerate === true
+
+    if (regenerate) {
+      // Mensagens legadas já transcritas antes do contador contam 1 tentativa prévia.
+      const legacyUpdated = await prisma.whatsAppStudioMessage.updateMany({
+        where: {
+          id: messageId,
+          teamId,
+          deletedAt: null,
+          transcriptionStatus: "completed",
+          transcriptionAttempts: 0,
+        },
+        data: {
+          transcriptionStatus: "pending",
+          transcriptionError: null,
+          transcriptionAttempts: 2,
+        },
+      })
+      if (legacyUpdated.count > 0) return true
+    }
+
+    const allowedStatuses = regenerate
+      ? [{ transcriptionStatus: null }, { transcriptionStatus: "failed" as const }, { transcriptionStatus: "completed" as const }]
+      : [{ transcriptionStatus: null }, { transcriptionStatus: "failed" as const }]
+
+    const updated = await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        id: messageId,
+        teamId,
+        deletedAt: null,
+        transcriptionAttempts: { lt: maxAttempts },
+        OR: allowedStatuses,
+      },
+      data: {
+        transcriptionStatus: "pending",
+        transcriptionError: null,
+        transcriptionAttempts: { increment: 1 },
+      },
+    })
+    return updated.count > 0
+  }
+
+  async markMessageTranscriptionProcessing(teamId: string, messageId: string): Promise<boolean> {
+    const updated = await prisma.whatsAppStudioMessage.updateMany({
+      where: {
+        id: messageId,
+        teamId,
+        deletedAt: null,
+        transcriptionStatus: "pending",
+      },
+      data: {
+        transcriptionStatus: "processing",
+        transcriptionError: null,
+      },
+    })
+    return updated.count > 0
+  }
+
+  async saveMessageTranscriptionResult(
+    teamId: string,
+    messageId: string,
+    data: {
+      status: "pending" | "completed" | "failed"
+      transcription?: string | null
+      error?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<void> {
+    await prisma.whatsAppStudioMessage.updateMany({
+      where: { id: messageId, teamId },
+      data: {
+        transcriptionStatus: data.status,
+        ...(data.transcription !== undefined ? { transcription: data.transcription } : {}),
+        ...(data.error !== undefined ? { transcriptionError: data.error } : {}),
+        ...(data.transcribedAt !== undefined ? { transcribedAt: data.transcribedAt } : {}),
+      },
+    })
+  }
+
   async updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void> {
     await prisma.whatsAppStudioConversation.update({
       where: { id: conversationId },
@@ -660,6 +915,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
 
     const where: Prisma.WhatsAppStudioConversationWhereInput = {
       teamId: input.teamId,
+      ...NOT_ANONYMIZED,
       ...(input.leadId ? { leadLinks: { some: { leadId: input.leadId } } } : {}),
       ...(andFilters.length > 0 ? { AND: andFilters } : {}),
     }
@@ -673,7 +929,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     })
 
     const hasMore = rows.length > input.limit
-    const items = hasMore ? rows.slice(0, input.limit) : rows
+    const items = (hasMore ? rows.slice(0, input.limit) : rows).map(withVisiblePrimaryLead)
     const nextCursor = hasMore ? (items[items.length - 1]?.id ?? null) : null
     return { items, nextCursor }
   }
@@ -682,33 +938,36 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     teamId: string,
     conversationId: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findFirst({
-      where: { id: conversationId, teamId },
+    const row = await prisma.whatsAppStudioConversation.findFirst({
+      where: { id: conversationId, teamId, ...NOT_ANONYMIZED },
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async findConversationByPhone(
     teamId: string,
     contactPhone: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findUnique({
+    const row = await prisma.whatsAppStudioConversation.findUnique({
       where: {
         teamId_contactPhone: { teamId, contactPhone },
       },
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async findConversationByLeadId(
     teamId: string,
     leadId: string,
   ): Promise<ConversationSummaryRecord | null> {
-    return prisma.whatsAppStudioConversation.findFirst({
-      where: { teamId, leadLinks: { some: { leadId } } },
+    const row = await prisma.whatsAppStudioConversation.findFirst({
+      where: { teamId, leadLinks: { some: { leadId, lead: { deletedAt: null } } } },
       orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       select: conversationSelect,
     })
+    return row ? withVisiblePrimaryLead(row) : null
   }
 
   async createConversation(input: {
@@ -721,7 +980,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
     contactName: string | null
     contactAvatarUrl: string | null
   }): Promise<ConversationSummaryRecord> {
-    return prisma.whatsAppStudioConversation.create({
+    const row = await prisma.whatsAppStudioConversation.create({
       data: {
         teamId: input.teamId,
         connectionId: input.connectionId,
@@ -735,6 +994,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       },
       select: conversationSelect,
     })
+    return withVisiblePrimaryLead(row)
   }
 
   async findTeamLeadById(teamId: string, leadId: string): Promise<TeamLeadForWhatsApp | null> {
@@ -832,7 +1092,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         select: conversationSelect,
       })
       if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
-      return conversation
+      return withVisiblePrimaryLead(conversation)
     })
   }
 
@@ -848,10 +1108,11 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       create: { conversationId: input.conversationId, leadId: input.leadId, teamId: input.teamId },
       update: {},
     })
-    return prisma.whatsAppStudioConversation.findUniqueOrThrow({
+    const row = await prisma.whatsAppStudioConversation.findUniqueOrThrow({
       where: { id: input.conversationId },
       select: conversationSelect,
     })
+    return withVisiblePrimaryLead(row)
   }
 
   async unlinkConversationLead(input: {
@@ -872,7 +1133,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       const promotedPrimary =
         current.leadId === input.leadId
           ? await tx.whatsAppStudioConversationLead.findFirst({
-              where: { conversationId: input.conversationId },
+              where: { conversationId: input.conversationId, lead: { deletedAt: null } },
               orderBy: { createdAt: "desc" },
               select: { lead: { select: { id: true, assignedTo: true, closerId: true } } },
             })
@@ -880,7 +1141,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
       const promotedLead = promotedPrimary?.lead ?? null
       const promotedHasOwner = Boolean(promotedLead?.assignedTo || promotedLead?.closerId)
 
-      return tx.whatsAppStudioConversation.update({
+      const updated = await tx.whatsAppStudioConversation.update({
         where: { id: input.conversationId },
         data: {
           leadId: current.leadId === input.leadId ? (promotedLead?.id ?? null) : current.leadId,
@@ -893,6 +1154,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         },
         select: conversationSelect,
       })
+      return withVisiblePrimaryLead(updated)
     })
   }
 
@@ -916,7 +1178,7 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
         select: conversationSelect,
       })
       if (input.leadOwners) await updateLeadOwners(tx, input.leadOwners)
-      return conversation
+      return withVisiblePrimaryLead(conversation)
     })
   }
 

@@ -1,5 +1,28 @@
-import { InviteDispatchStatus, LeadsSchedule, MeetingHeald, Prisma } from "@prisma/client";
+import { InviteDispatchStatus, LeadsSchedule, LeadStatus, MeetingHeald, Prisma } from "@prisma/client";
 import type { TeamScopeVisibility } from "@/lib/teams/teamScopeVisibility";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
+
+/** Perfil do closer com o que a integração Google lê (organizador) e a conexão ativa. */
+export interface ScheduleCloserProfile {
+  id: string;
+  supabaseId: string | null;
+  timezone: string;
+  email: string;
+  fullName: string | null;
+  googleConnectionId: string | null;
+  googleConnection: { refreshToken: string | null; revokedAt: Date | null } | null;
+}
+
+/** Lead com o necessário para cancelar ou reenviar convite a partir da agenda. */
+export interface ScheduleLeadForAction {
+  id: string;
+  teamId: string | null;
+  status: LeadStatus | null;
+  name: string;
+  email: string | null;
+  closer: ScheduleCloserProfile | null;
+  assignee: { email: string } | null;
+}
 
 export interface CreateLeadScheduleDTO {
   id?: string;
@@ -69,14 +92,14 @@ export interface ILeadScheduleRepository {
   /**
    * Cria um registro de agendamento
    */
-  create(data: CreateLeadScheduleDTO): Promise<LeadsSchedule>;
+  create(data: CreateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule>;
 
   /**
    * Cria ou atualiza o pre-agendamento herdado numa transferencia de time.
    * Sempre zera link e compartilhamento publico, que nao sobrevivem a troca de time.
    */
-  upsertTransferPreSchedule(data: UpsertTransferPreScheduleDTO): Promise<void>;
-  saveTransferPreSchedule(data: SaveTransferPreScheduleDTO): Promise<LeadsSchedule>;
+  upsertTransferPreSchedule(data: UpsertTransferPreScheduleDTO, audit: LeadAuditContext): Promise<void>;
+  saveTransferPreSchedule(data: SaveTransferPreScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule>;
 
   /**
    * Busca registros de agendamentos por leadId
@@ -96,12 +119,12 @@ export interface ILeadScheduleRepository {
   /**
    * Atualiza um agendamento existente
    */
-  update(id: string, data: UpdateLeadScheduleDTO): Promise<LeadsSchedule>;
+  update(id: string, data: UpdateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule>;
 
   /**
    * Atualiza ou cria um agendamento usando leadId como chave única
    */
-  upsertByLeadId(leadId: string, data: CreateLeadScheduleDTO): Promise<LeadsSchedule>;
+  upsertByLeadId(leadId: string, data: CreateLeadScheduleDTO, audit: LeadAuditContext): Promise<LeadsSchedule>;
 
   /**
    * SPEC 13 (Agenda na Criação de Lead), A-E2 — mesma lógica de
@@ -114,13 +137,27 @@ export interface ILeadScheduleRepository {
   upsertByLeadIdWithTx(
     tx: Prisma.TransactionClient,
     leadId: string,
-    data: CreateLeadScheduleDTO
+    data: CreateLeadScheduleDTO,
+    audit: LeadAuditContext
   ): Promise<LeadsSchedule>;
 
   /**
    * Deleta um agendamento
    */
-  delete(id: string): Promise<void>;
+  delete(id: string, audit: LeadAuditContext): Promise<void>;
+
+  /** Lead e closer/responsável para as ações de agenda (cancelar, reenviar convite). */
+  findLeadForScheduleAction(leadId: string): Promise<ScheduleLeadForAction | null>;
+
+  /** Zera a reunião do lead depois de cancelar a agenda, na mesma transação com o autor. */
+  clearLeadMeetingAfterCancel(
+    leadId: string,
+    status: Prisma.LeadUpdateInput["status"],
+    audit: LeadAuditContext
+  ): Promise<void>;
+
+  /** Registra uma atividade de agenda com o autor autenticado. */
+  createScheduleActivity(data: Prisma.LeadActivityUncheckedCreateInput, audit: LeadAuditContext): Promise<void>;
 
   /**
    * Agendamentos do dia para o widget de agenda do dashboard.

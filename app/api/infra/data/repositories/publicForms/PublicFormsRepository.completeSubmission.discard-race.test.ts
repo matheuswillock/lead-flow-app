@@ -27,7 +27,10 @@ const metricUpsert = mock(async (_args: unknown) => ({}) as unknown)
 const answerFindMany = mock(async () => [] as unknown[])
 const answerDeleteMany = mock(async () => ({ count: 0 }))
 
+const PUBLIC_AUDIT = { actorProfileId: null, source: "public_form" as const }
+
 const transactionClient = {
+  $queryRaw: mock(async () => []),
   publicFormSubmission: {
     update: submissionUpdate,
     findFirst: submissionFindFirst,
@@ -101,19 +104,19 @@ describe("completeSubmission — descarte × corrida do gate C", () => {
   it("não grava lead_discarded quando o gate já anexou o lead na sessão", async () => {
     submissionFindFirst.mockImplementation(async () => ({ id: "sub-1" }))
 
-    await new PublicFormsRepository().completeSubmission(completeInput())
+    await new PublicFormsRepository().completeSubmission(completeInput(), PUBLIC_AUDIT)
 
     expect(persistedEventTypes()).toEqual(["form_completed"])
   })
 
   it("grava lead_discarded quando a sessão realmente não tem lead", async () => {
-    await new PublicFormsRepository().completeSubmission(completeInput())
+    await new PublicFormsRepository().completeSubmission(completeInput(), PUBLIC_AUDIT)
 
     expect(persistedEventTypes()).toEqual(["form_completed", "lead_discarded"])
   })
 
   it("consulta o lead pelo mesmo escopo que o gate usa para anexar", async () => {
-    await new PublicFormsRepository().completeSubmission(completeInput())
+    await new PublicFormsRepository().completeSubmission(completeInput(), PUBLIC_AUDIT)
 
     // Form + sessão, igual ao `attachLeadToPendingSubmissions`. Escopo diferente
     // dos dois lados faria a compensação e o guard falarem de conjuntos
@@ -128,7 +131,7 @@ describe("completeSubmission — descarte × corrida do gate C", () => {
     const input = completeInput()
     input.metricEvents = input.metricEvents.filter((event) => event.eventType !== "lead_discarded")
 
-    await new PublicFormsRepository().completeSubmission(input)
+    await new PublicFormsRepository().completeSubmission(input, PUBLIC_AUDIT)
 
     expect(submissionFindFirst).not.toHaveBeenCalled()
     expect(persistedEventTypes()).toEqual(["form_completed"])
@@ -144,13 +147,13 @@ describe("completeSubmission — descarte × corrida do gate C", () => {
   it("devolve o lote persistido, para o caller enfileirar só o que gravou", async () => {
     submissionFindFirst.mockImplementation(async () => ({ id: "sub-1" }))
 
-    const persisted = await new PublicFormsRepository().completeSubmission(completeInput())
+    const persisted = await new PublicFormsRepository().completeSubmission(completeInput(), PUBLIC_AUDIT)
 
     expect(persisted.map((event) => event.eventType)).toEqual(["form_completed"])
   })
 
   it("devolve o lote inteiro quando nada foi derrubado", async () => {
-    const persisted = await new PublicFormsRepository().completeSubmission(completeInput())
+    const persisted = await new PublicFormsRepository().completeSubmission(completeInput(), PUBLIC_AUDIT)
 
     expect(persisted.map((event) => event.eventType)).toEqual([
       "form_completed",

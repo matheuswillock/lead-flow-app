@@ -4,6 +4,10 @@ import { Output } from "@/lib/output"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import { canManageWhatsAppConnection } from "@/lib/whatsapp-studio/access"
 import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
+import {
+  canUserRequestAudioTranscription,
+  isAudioTranscriptionEnabledForTeam,
+} from "@/lib/whatsapp-studio/audio-transcription"
 import { getFullUrl } from "@/lib/utils/app-url"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
@@ -94,7 +98,25 @@ export class WhatsAppStudioConnectionUseCase {
       teamId,
     ) => {
       const config = await whatsAppStudioRepository.getBackofficeDapiConfig()
-      return config ? isAudioRecordingEnabled(config, teamId) : false
+      if (!config) return false
+      const hasWhatsAppBetaAccess = await new FeatureAccessService(
+        new FeatureAccessRepository(),
+      ).hasTeamBetaFeatureAccess({
+        teamId,
+        featureSlug: FEATURE_SLUGS.WHATSAPP,
+      })
+      return isAudioRecordingEnabled(config, teamId, { hasWhatsAppBetaAccess })
+    },
+    private readonly audioTranscriptionFeaturesForAccess: (
+      teamId: string,
+      profileId: string,
+    ) => Promise<{ canRequest: boolean; canView: boolean }> = async (teamId, profileId) => {
+      const config = await whatsAppStudioRepository.getBackofficeDapiConfig()
+      if (!config) return { canRequest: false, canView: false }
+      return {
+        canRequest: canUserRequestAudioTranscription(config, { teamId, profileId }),
+        canView: isAudioTranscriptionEnabledForTeam(config, teamId),
+      }
     },
   ) {}
 
@@ -153,10 +175,19 @@ export class WhatsAppStudioConnectionUseCase {
       }
     }
 
+    const transcriptionFeatures = await this.audioTranscriptionFeaturesForAccess(
+      access.teamId,
+      access.profileId,
+    )
+
     return new Output(true, [], [], {
       hasAddonAccess,
       canManage,
-      features: { audioRecording: await this.audioRecordingEnabledForTeam(access.teamId) },
+      features: {
+        audioRecording: await this.audioRecordingEnabledForTeam(access.teamId),
+        audioTranscription: transcriptionFeatures.canRequest,
+        audioTranscriptionView: transcriptionFeatures.canView,
+      },
       connection: toConnectionDto(connection, canManage),
     })
   }

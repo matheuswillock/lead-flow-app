@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { ActivityType, LeadStatus, Prisma, type PrismaClient } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
 import { phoneContactFields } from "@/lib/phone-contact"
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   IRadarLeadGateUnitOfWork,
   RadarCrmIdentityMatch,
@@ -550,6 +551,8 @@ export class RadarLeadGateUnitOfWork implements IRadarLeadGateUnitOfWork {
   ): Promise<T> {
     return this.database.$transaction(
       async (transaction) => {
+        // Gate do Radar: automação sem usuário autenticado. Vale para todas as escritas desta transação.
+        await setLeadAuditContext(transaction, { actorProfileId: null, source: "radar" })
         const lockKey = `radar-form-lead-gate:${input.teamId}:${input.radarProfileId}`
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
         return work(new PrismaRadarLeadGateTransaction(transaction))

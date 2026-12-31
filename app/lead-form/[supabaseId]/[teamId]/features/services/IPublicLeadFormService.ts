@@ -77,6 +77,8 @@ export interface PublicLeadFormBootstrapData {
   customFieldDefinitions: LeadCustomFieldDefinitionDTO[];
   /** O time ligou a aba Cotação (simulador) no formulário. */
   quoteEnabled: boolean;
+  /** O envio pelo WhatsApp abre o WhatsApp Studio do usuário do link, em vez do wa.me. */
+  whatsAppStudioEnabled: boolean;
 }
 
 export interface PreScheduleSlotsResult {

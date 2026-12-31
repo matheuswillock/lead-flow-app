@@ -38,6 +38,7 @@ import { TeamScheduleSettingsSection } from "./features/teamScheduleSettings/com
 import type { ManagerTeamTableRow } from "./features/types";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { getStaffBadgeLabels } from "@/lib/backoffice/staff-badge";
+import { TEAM_DELETION_LEADS_NOTICE } from "@/lib/leads/lead-deletion-copy";
 import { ReadOnlyFieldset } from "@/app/[supabaseId]/components/ReadOnlyFieldset";
 import { useIsReadOnlyAccess } from "@/app/[supabaseId]/components/useIsReadOnlyAccess";
 
@@ -1800,7 +1801,7 @@ export default function TeamsPage() {
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "delete"
-                ? "Esta ação é irreversível e remove o time permanentemente."
+                ? "Esta ação não pode ser desfeita pelo app e remove o time."
                 : "Ao transferir, o novo master assumirá a cobrança e o gerenciamento do time."}
             </DialogDescription>
           </DialogHeader>
@@ -1808,10 +1809,10 @@ export default function TeamsPage() {
             <div className="rounded-md border border-red-600/30 bg-muted/20 p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Você perderá:</p>
               <ul className="list-disc list-inside space-y-1">
-                <li>Leads cadastrados neste time</li>
                 <li>Agendamentos vinculados ao time</li>
                 <li>Usuários deste time perderão acesso se não estiverem em outro time</li>
               </ul>
+              <p className="mt-2">{TEAM_DELETION_LEADS_NOTICE}</p>
             </div>
           ) : null}
           {confirmAction === "delete" ? (

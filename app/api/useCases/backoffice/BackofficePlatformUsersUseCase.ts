@@ -15,22 +15,16 @@ import type {
 } from "./IBackofficePlatformUsersUseCase"
 import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository"
 import { resolvePaymentQueryProvider } from "@/app/api/useCases/paymentProviderPayment/paymentProviderPaymentComposition"
-import {
-  pendingActionUseCase,
-  type ExternalPaymentMetadata,
-} from "@/app/api/useCases/pendingActions/PendingActionUseCase"
+import { pendingActionUseCase } from "@/app/api/useCases/pendingActions/PendingActionUseCase"
 import { executeMarkMasterUserInvoicePaidExternally } from "./markInvoicePaidExternally"
+import {
+  buildPendingActionDescription,
+  readPayloadCharge,
+  resolvePendingActionTarget,
+} from "@/app/api/shared/billing/pendingActionBilling"
 import { auditLogWriter } from "@/app/api/useCases/audit/AuditLogWriter"
 import { buildAuditActorMetadata } from "@/app/api/useCases/audit/auditActor"
-import {
-  startOfMonthInTz,
-  addDaysInTz,
-  startOfDayInTz,
-  DEFAULT_TZ,
-  formatIntimezone,
-  parseDateKeyToUtc,
-  resolveTimezone,
-} from "@/lib/dates"
+import { DEFAULT_TZ, formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
 import {
   IBackofficePlatformUsersRepository,
   type MasterPlatformUserPlanSubscriptionRecord,
@@ -47,24 +41,12 @@ import { billingGracePaymentRepository } from "@/app/api/infra/data/repositories
 import { buildMasterAcceptances } from "./masterAcceptances"
 import { BackofficeAdhesionRepository } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/BackofficeAdhesionRepository"
 import type { BackofficeAdhesionInvoiceSource } from "@/app/api/infra/data/repositories/backoffice/backofficeAdhesion/IBackofficeAdhesionRepository"
-import {
-  buildExternalInvoiceRowsFromAdhesion,
-  parseAdhesionExternalInvoiceId,
-  readInstallmentLedger,
-} from "@/lib/backoffice-adhesions/installment-ledger"
+import { parseAdhesionExternalInvoiceId } from "@/lib/backoffice-adhesions/installment-ledger"
 import {
   buildPendingActionInvoiceId,
-  classifyAsaasPaymentInvoice,
   classifyPendingActionInvoice,
   parsePendingActionInvoiceId,
 } from "@/app/api/shared/billing/invoiceClassification"
-import {
-  buildExternalPaymentRows,
-  parseExternalPaymentInvoiceId,
-  resolveExternalPaymentOrigin,
-  type ExternalPaymentInvoiceRow,
-  type ExternalPaymentOrigin,
-} from "@/app/api/shared/billing/externalPaymentInvoice"
 import { platformCheckoutUseCase } from "@/app/api/useCases/platformCheckout/PlatformCheckoutUseCase"
 import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository"
 import { invoiceExternalPaymentRepository } from "@/app/api/infra/data/repositories/invoiceExternalPayment/InvoiceExternalPaymentRepository"
@@ -199,130 +181,6 @@ interface AsaasPaymentItem {
   account?: AsaasAccountId
 }
 
-type UnifiedInvoiceRow = {
-  id: string
-  invoiceIdDisplay: string
-  invoiceName: string
-  invoiceKind: "subscription" | "addon_user" | "addon_team" | "other"
-  source: "asaas" | "pending_action" | "adhesion_external" | "external_payment"
-  status: string
-  statusGroup: "paid" | "overdue" | "upcoming" | "other"
-  value: number
-  dateCreated: string | null
-  dueDate: string | null
-  paymentDate: string | null
-  description: string
-  billingType: string
-  invoiceUrl: string | null
-  bankSlipUrl: string | null
-  invoiceNumber: string | null
-  checkoutUrl: string | null
-  pendingActionId: string | null
-  sortDate: number
-  /** Conta de origem (E3/C19) — só preenchido para `source: "asaas"`. */
-  account: AsaasAccountId | null
-  /** Registro local que recebe a baixa externa; `null` quando a fatura não tem onde gravá-la. */
-  externalPaymentOrigin: ExternalPaymentOrigin | null
-}
-
-function readPayloadCharge(payload: Record<string, unknown>): number {
-  const totalCharge = Number(payload.totalCharge ?? 0)
-  if (Number.isFinite(totalCharge) && totalCharge > 0) return totalCharge
-  const billingDelta = Number(payload.billingDelta ?? 0)
-  return Number.isFinite(billingDelta) && billingDelta > 0 ? billingDelta : 0
-}
-
-function readExternalPaymentFromPayload(
-  payload: Record<string, unknown>
-): ExternalPaymentMetadata | null {
-  const raw = payload.externalPayment
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
-  const record = raw as Record<string, unknown>
-  const reference = typeof record.reference === "string" ? record.reference.trim() : ""
-  const paidAt = typeof record.paidAt === "string" ? record.paidAt.trim() : ""
-  const operatorId = typeof record.operatorId === "string" ? record.operatorId.trim() : ""
-  const proofUrl = typeof record.proofUrl === "string" && record.proofUrl.trim() ? record.proofUrl.trim() : null
-  if (!reference || !paidAt) return null
-  return { reference, proofUrl, operatorId, paidAt }
-}
-
-function mapPendingActionStatus(action: {
-  status: string
-  paymentId: string | null
-  provider?: string | null
-  payload: Record<string, unknown>
-}): { status: string; statusGroup: "paid" | "overdue" | "upcoming" | "other" } {
-  if (action.status === "pending") {
-    return { status: "PENDING", statusGroup: "upcoming" }
-  }
-  if (action.status === "failed") {
-    return { status: "FAILED", statusGroup: "other" }
-  }
-  if (action.status === "applied") {
-    if (action.payload.paymentStatus === "WAIVED") {
-      return { status: "WAIVED", statusGroup: "other" }
-    }
-    if (action.payload.paymentStatus === "EXTERNAL" || readExternalPaymentFromPayload(action.payload)) {
-      return { status: "EXTERNAL", statusGroup: "paid" }
-    }
-    if (action.paymentId || action.provider) {
-      return { status: "CONFIRMED", statusGroup: "paid" }
-    }
-    return { status: "APPLIED", statusGroup: "other" }
-  }
-  return { status: action.status.toUpperCase(), statusGroup: "other" }
-}
-
-function readPayloadString(
-  payload: Record<string, unknown>,
-  keys: string[]
-): string | null {
-  for (const key of keys) {
-    const value = payload[key]
-    if (typeof value === "string" && value.trim()) {
-      return value.trim()
-    }
-  }
-  return null
-}
-
-/**
- * Pending-action creators store target identity under different keys:
- * - add_member: profileName / profileEmail
- * - add_user (legacy): operatorName / operatorEmail
- * - create_team: teamName / name
- * - some flows also persist plain name / email
- */
-function resolvePendingActionTarget(payload: Record<string, unknown>): {
-  name: string | null
-  email: string | null
-} {
-  return {
-    name: readPayloadString(payload, [
-      "name",
-      "profileName",
-      "operatorName",
-      "teamName",
-    ]),
-    email: readPayloadString(payload, [
-      "email",
-      "profileEmail",
-      "operatorEmail",
-    ]),
-  }
-}
-
-function buildPendingActionDescription(actionType: string, payload: Record<string, unknown>): string {
-  const { name, email } = resolvePendingActionTarget(payload)
-  if (actionType === "create_team") {
-    return name ? `Time: ${name}` : "Add-on time"
-  }
-  if (name && email) return `${name} (${email})`
-  if (email) return email
-  if (name) return name
-  return "Add-on usuário"
-}
-
 function createSupabaseAdmin() {
   const client = createGuardedSupabaseAdmin()
   if (!client) {
@@ -335,7 +193,6 @@ function createSupabaseAdmin() {
 
 const CHARGED_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"])
 const UPCOMING_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS"])
-const OVERDUE_STATUSES = new Set(["OVERDUE"])
 const CANCELABLE_ASAAS_STATUSES = new Set(["PENDING", "AWAITING_RISK_ANALYSIS", "OVERDUE"])
 
 export async function cancelOpenAsaasPayment(
@@ -416,60 +273,6 @@ export function resolveKnownAsaasAccounts(
   }
 
   return result
-}
-
-async function fetchPaymentsForSingleAccount(
-  entry: { account: AsaasAccountId; customerId: string },
-  clientFactory: (account: AsaasAccountId) => AsaasClientLike
-): Promise<AsaasPaymentItem[]> {
-  const client = clientFactory(entry.account)
-  const limit = 100
-  let offset = 0
-  let totalCount: number | null = null
-  const items: AsaasPaymentItem[] = []
-
-  for (let iteration = 0; iteration < 30; iteration += 1) {
-    const params = new URLSearchParams({
-      customer: entry.customerId,
-      offset: String(offset),
-      limit: String(limit),
-    })
-
-    const response = await client.request(`${client.endpoints.payments}?${params.toString()}`, {
-      method: "GET",
-    })
-
-    const chunk = Array.isArray(response?.data) ? (response.data as AsaasPaymentItem[]) : []
-
-    if (totalCount === null && Number.isFinite(Number(response?.totalCount))) {
-      totalCount = Number(response.totalCount)
-    }
-
-    if (chunk.length === 0) break
-
-    items.push(...chunk.map((item) => ({ ...item, account: entry.account })))
-    offset += chunk.length
-
-    if (chunk.length < limit) break
-    if (totalCount !== null && offset >= totalCount) break
-  }
-
-  return items
-}
-
-/**
- * Fan-out de leitura (T-50.6): consulta cada conta conhecida em paralelo e
- * mescla, cada payment anotado com `account`. `clientFactory` é injetável
- * para teste; em produção usa `createAsaasClient` de verdade.
- */
-export async function fetchPaymentsAcrossAccounts(
-  accounts: Array<{ account: AsaasAccountId; customerId: string }>,
-  clientFactory: (account: AsaasAccountId) => AsaasClientLike = (account) => createAsaasClient(account)
-): Promise<AsaasPaymentItem[]> {
-  const perAccount = await Promise.all(
-    accounts.map((entry) => fetchPaymentsForSingleAccount(entry, clientFactory))
-  )
-  return perAccount.flat().sort((a, b) => getSortableInvoiceDate(a) - getSortableInvoiceDate(b))
 }
 
 /**
@@ -607,9 +410,6 @@ async function resolvePendingActionLinkedToAsaasPayment(
   return null
 }
 
-type InvoiceStatusFilter = "all" | "paid" | "overdue" | "upcoming"
-type InvoicePeriodFilter = "all" | "7d" | "30d" | "90d" | "this_month"
-
 function normalizeAsaasValue(value: unknown): number {
   if (typeof value === "number") return value
   if (typeof value === "string") {
@@ -619,60 +419,11 @@ function normalizeAsaasValue(value: unknown): number {
   return 0
 }
 
-function normalizeStatusFilter(status?: string): InvoiceStatusFilter {
-  if (status === "paid" || status === "overdue" || status === "upcoming") {
-    return status
-  }
-  return "all"
-}
-
-function normalizePeriodFilter(period?: string): InvoicePeriodFilter {
-  if (period === "7d" || period === "30d" || period === "90d" || period === "this_month") {
-    return period
-  }
-  return "all"
-}
-
 function getStatusGroup(status?: string): "paid" | "overdue" | "upcoming" | "other" {
   if (status && CHARGED_STATUSES.has(status)) return "paid"
-  if (status && OVERDUE_STATUSES.has(status)) return "overdue"
+  if (status === "OVERDUE") return "overdue"
   if (status && UPCOMING_STATUSES.has(status)) return "upcoming"
   return "other"
-}
-
-function getPeriodStartDate(period: InvoicePeriodFilter, now: Date, timezone: string): Date | null {
-  if (period === "all") {
-    return null
-  }
-
-  if (period === "this_month") {
-    return startOfMonthInTz(now, timezone)
-  }
-
-  const days = period === "7d" ? 7 : period === "30d" ? 30 : 90
-  return startOfDayInTz(addDaysInTz(now, -days, timezone), timezone)
-}
-
-function matchesPeriodFilter(
-  dueDate: string | undefined,
-  period: InvoicePeriodFilter,
-  now: Date,
-  timezone: string
-): boolean {
-  const start = getPeriodStartDate(period, now, timezone)
-  if (!start) return true
-  if (!dueDate) return false
-
-  const due = parseDateKeyToUtc(dueDate, timezone)
-
-  return due >= start
-}
-
-function getSortableInvoiceDate(payment: AsaasPaymentItem): number {
-  const reference = payment.dueDate ?? payment.dateCreated
-  if (!reference) return 0
-  const date = new Date(reference)
-  return Number.isNaN(date.getTime()) ? 0 : date.getTime()
 }
 
 function formatInvoiceDate(value: string | undefined, timezone: string): string {
@@ -1020,227 +771,6 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
-  /**
-   * Compras e ordens de alteração regularizadas por baixa externa: a cobrança do Asaas foi cancelada,
-   * então a fatura passa a vir do registro local (senão sumiria da aba Faturas).
-   */
-  private async listExternalPaymentRows(
-    masterProfileId: string
-  ): Promise<Array<ExternalPaymentInvoiceRow & { account: null; externalPaymentOrigin: null }>> {
-    try {
-      const [purchases, orderEvents, asaasCharges] = await Promise.all([
-        platformPurchaseRepository.listPaidByProfileId(masterProfileId),
-        backofficeSubscriptionChangeOrderRepository.listExternallyPaidByMaster(masterProfileId),
-        invoiceExternalPaymentRepository.listByProfileId(masterProfileId),
-      ])
-      return buildExternalPaymentRows({ purchases, orderEvents, asaasCharges }).map((row) => ({
-        ...row,
-        account: null,
-        externalPaymentOrigin: null,
-      }))
-    } catch (error) {
-      console.error("[BackofficePlatformUsersUseCase][listExternalPaymentRows]", error)
-      return []
-    }
-  }
-
-  async getMasterUserInvoices(
-    masterProfileId: string,
-    options: {
-      page: number
-      pageSize: number
-      status?: string
-      period?: string
-      timezone?: string
-    }
-  ): Promise<Output> {
-    try {
-      const page = Math.max(options.page || 1, 1)
-      const pageSize = Math.max(options.pageSize || 10, 5)
-      const statusFilter = normalizeStatusFilter(options.status)
-      const periodFilter = normalizePeriodFilter(options.period)
-      const timezone = resolveTimezone(options.timezone ?? DEFAULT_TZ)
-
-      const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
-      if (!master) {
-        return new Output(false, [], ["Usuário master não encontrado"], null)
-      }
-
-      const now = new Date()
-      const adhesions = await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
-      const knownAccounts = resolveKnownAsaasAccounts(master, adhesions)
-      const asaasPayments =
-        knownAccounts.length > 0 ? await fetchPaymentsAcrossAccounts(knownAccounts) : []
-
-      const coveredPendingIds = new Set<string>()
-      const coveredPaymentIds = new Set<string>()
-      for (const payment of asaasPayments) {
-        if (payment.id) coveredPaymentIds.add(payment.id)
-        const externalReference = payment.externalReference ?? ""
-        if (externalReference.startsWith("pending-action-")) {
-          coveredPendingIds.add(externalReference.slice("pending-action-".length))
-        }
-      }
-
-      const asaasRows: UnifiedInvoiceRow[] = asaasPayments.map((payment) => {
-        const classification = classifyAsaasPaymentInvoice({
-          subscription: payment.subscription,
-          externalReference: payment.externalReference,
-          description: payment.description,
-        })
-        const status = payment.status ?? "PENDING"
-        const linkedPendingId = parsePendingActionInvoiceId(payment.externalReference ?? "")
-        return {
-          id: payment.id,
-          invoiceIdDisplay: payment.invoiceNumber ? `#${payment.invoiceNumber}` : payment.id,
-          invoiceName: classification.invoiceName,
-          invoiceKind: classification.invoiceKind,
-          source: "asaas" as const,
-          status,
-          statusGroup: getStatusGroup(status),
-          value: normalizeAsaasValue(payment.value),
-          dateCreated: payment.dateCreated ?? null,
-          dueDate: payment.dueDate ?? null,
-          paymentDate: payment.clientPaymentDate ?? payment.paymentDate ?? null,
-          description: payment.description ?? "Descrição não informada",
-          billingType: payment.billingType ?? "UNDEFINED",
-          invoiceUrl: payment.invoiceUrl ?? null,
-          bankSlipUrl: payment.bankSlipUrl ?? null,
-          invoiceNumber: payment.invoiceNumber ?? null,
-          checkoutUrl: null,
-          pendingActionId: linkedPendingId,
-          sortDate: getSortableInvoiceDate(payment),
-          account: payment.account ?? null,
-          externalPaymentOrigin:
-            resolveExternalPaymentOrigin({
-              externalReference: payment.externalReference,
-              paymentId: payment.id,
-              adhesions,
-            })?.origin ?? null,
-        }
-      })
-
-      const pendingActions = await pendingActionRepository.listBillingByMasterId(masterProfileId)
-      const pendingRows: UnifiedInvoiceRow[] = []
-
-      for (const action of pendingActions) {
-        const payload =
-          action.payload && typeof action.payload === "object" && !Array.isArray(action.payload)
-            ? (action.payload as Record<string, unknown>)
-            : {}
-        const charge = readPayloadCharge(payload)
-        if (charge <= 0) continue
-        if (coveredPendingIds.has(action.id)) continue
-        if (action.paymentId && coveredPaymentIds.has(action.paymentId)) continue
-
-        const classification = classifyPendingActionInvoice(action.actionType)
-        const externalPayment = readExternalPaymentFromPayload(payload)
-        const mappedStatus = mapPendingActionStatus({
-          status: action.status,
-          paymentId: action.paymentId,
-          provider: action.provider,
-          payload,
-        })
-        const createdIso = action.createdAt.toISOString()
-        const createdDate = createdIso.slice(0, 10)
-        const billingType = externalPayment
-          ? "EXTERNAL"
-          : typeof payload.billingType === "string"
-            ? payload.billingType
-            : "UNDEFINED"
-
-        pendingRows.push({
-          id: buildPendingActionInvoiceId(action.id),
-          invoiceIdDisplay: buildPendingActionInvoiceId(action.id),
-          invoiceName: classification.invoiceName,
-          invoiceKind: classification.invoiceKind,
-          source: "pending_action",
-          status: mappedStatus.status,
-          statusGroup: mappedStatus.statusGroup,
-          value: charge,
-          dateCreated: createdDate,
-          dueDate: createdDate,
-          paymentDate: externalPayment?.paidAt ?? null,
-          description: buildPendingActionDescription(action.actionType, payload),
-          billingType,
-          invoiceUrl: null,
-          bankSlipUrl: null,
-          invoiceNumber: null,
-          checkoutUrl:
-            action.status === "pending" ? getFullUrl(`/addon-checkout/${action.id}`) : null,
-          pendingActionId: action.id,
-          sortDate: action.createdAt.getTime(),
-          account: null,
-          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
-        })
-      }
-
-      const externalRows = adhesions.flatMap((adhesion) =>
-        buildExternalInvoiceRowsFromAdhesion(adhesion)
-      )
-      const externalPaymentRows = await this.listExternalPaymentRows(masterProfileId)
-
-      // A cobrança baixada externamente é cancelada no Asaas; se ainda vier na listagem, vale a linha local.
-      const externalChargeIds = new Set(
-        externalPaymentRows.flatMap((row) => {
-          const parsed = parseExternalPaymentInvoiceId(row.id)
-          return parsed?.kind === "asaas-charge" ? [parsed.ownerId] : []
-        })
-      )
-      const allRows = [
-        ...asaasRows.filter((row) => !externalChargeIds.has(row.id)),
-        ...pendingRows,
-        ...externalRows,
-        ...externalPaymentRows,
-      ]
-        .filter((row) => statusFilter === "all" || row.statusGroup === statusFilter)
-        .filter((row) => matchesPeriodFilter(row.dueDate ?? undefined, periodFilter, now, timezone))
-        .sort((a, b) => b.sortDate - a.sortDate)
-
-      const totalItems = allRows.length
-      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
-      const safePage = Math.min(page, totalPages)
-      const offset = (safePage - 1) * pageSize
-      const pagedItems = allRows.slice(offset, offset + pageSize)
-
-      const items = pagedItems.map(({ sortDate: _sortDate, ...item }) => item)
-
-      const summary = allRows.reduce(
-        (acc, item) => {
-          if (item.statusGroup === "paid") {
-            acc.charged += 1
-          } else if (item.statusGroup === "upcoming") {
-            acc.upcoming += 1
-          } else if (item.statusGroup === "overdue") {
-            acc.overdue += 1
-          }
-          return acc
-        },
-        { charged: 0, upcoming: 0, overdue: 0 }
-      )
-
-      return new Output(true, [], [], {
-        items,
-        pagination: {
-          page: safePage,
-          pageSize,
-          totalItems,
-          totalPages,
-          hasNextPage: safePage < totalPages,
-          hasPreviousPage: safePage > 1,
-        },
-        summary,
-        filters: {
-          status: statusFilter,
-          period: periodFilter,
-        },
-      })
-    } catch (error) {
-      console.error("[BackofficePlatformUsersUseCase][getMasterUserInvoices]", error)
-      return new Output(false, [], ["Erro ao carregar faturas do cliente"], null)
-    }
-  }
-
   async listMasterUserPendingActions(masterProfileId: string): Promise<Output> {
     try {
       const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
@@ -1347,238 +877,6 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       buildPendingActionInvoiceId(pendingActionId),
       actor
     )
-  }
-
-  async getMasterUserInvoiceById(masterProfileId: string, invoiceId: string): Promise<Output> {
-    try {
-      if (!invoiceId || invoiceId.trim().length === 0) {
-        return new Output(false, [], ["ID da fatura é obrigatório"], null)
-      }
-
-      const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
-      if (!master) {
-        return new Output(false, [], ["Usuário master não encontrado"], null)
-      }
-
-      const pendingActionId = parsePendingActionInvoiceId(invoiceId)
-      if (pendingActionId) {
-        const action = await pendingActionRepository.findByIdSimple(pendingActionId)
-        if (!action || action.masterId !== masterProfileId) {
-          return new Output(false, [], ["Fatura não encontrada"], null)
-        }
-
-        const payload =
-          action.payload && typeof action.payload === "object" && !Array.isArray(action.payload)
-            ? (action.payload as Record<string, unknown>)
-            : {}
-        const charge = readPayloadCharge(payload)
-        const classification = classifyPendingActionInvoice(action.actionType)
-        const externalPayment = readExternalPaymentFromPayload(payload)
-        const mappedStatus = mapPendingActionStatus({
-          status: action.status,
-          paymentId: action.paymentId,
-          provider: action.provider,
-          payload,
-        })
-        const createdDate = action.createdAt.toISOString().slice(0, 10)
-        const billingType = externalPayment
-          ? "EXTERNAL"
-          : typeof payload.billingType === "string"
-            ? payload.billingType
-            : "UNDEFINED"
-
-        return new Output(true, [], [], {
-          id: buildPendingActionInvoiceId(action.id),
-          invoiceIdDisplay: buildPendingActionInvoiceId(action.id),
-          invoiceName: classification.invoiceName,
-          invoiceKind: classification.invoiceKind,
-          source: "pending_action",
-          customerName: master.fullName ?? master.email,
-          status: mappedStatus.status,
-          statusGroup: mappedStatus.statusGroup,
-          value: charge,
-          netValue: charge,
-          originalValue: charge,
-          interestValue: 0,
-          billingType,
-          description: buildPendingActionDescription(action.actionType, payload),
-          dateCreated: createdDate,
-          dueDate: createdDate,
-          paymentDate: externalPayment?.paidAt ?? null,
-          confirmedDate: externalPayment?.paidAt ?? null,
-          invoiceNumber: null,
-          installmentNumber: null,
-          externalReference: externalPayment?.reference ?? buildPendingActionInvoiceId(action.id),
-          invoiceUrl: null,
-          bankSlipUrl: null,
-          transactionReceiptUrl: externalPayment?.proofUrl ?? null,
-          deleted: false,
-          checkoutUrl:
-            action.status === "pending" ? getFullUrl(`/addon-checkout/${action.id}`) : null,
-          pendingActionId: action.id,
-          externalPayment,
-          externalPaymentOrigin: action.status === "pending" ? "pending_action" : null,
-        })
-      }
-
-      const externalInvoiceRef = parseAdhesionExternalInvoiceId(invoiceId)
-      if (externalInvoiceRef) {
-        const adhesions = await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
-        const adhesion = adhesions.find((item) => item.id === externalInvoiceRef.adhesionId)
-        if (!adhesion) {
-          return new Output(false, [], ["Fatura não encontrada"], null)
-        }
-
-        const ledgerEntry = readInstallmentLedger(adhesion.installmentLedger).find(
-          (entry) => entry.index === externalInvoiceRef.index
-        )
-        if (
-          !ledgerEntry ||
-          ledgerEntry.paymentSource !== "EXTERNAL" ||
-          ledgerEntry.status !== "paid"
-        ) {
-          return new Output(false, [], ["Fatura não encontrada"], null)
-        }
-
-        const externalRow = buildExternalInvoiceRowsFromAdhesion(adhesion).find(
-          (row) => row.id === invoiceId
-        )
-        if (!externalRow) {
-          return new Output(false, [], ["Fatura não encontrada"], null)
-        }
-
-        return new Output(true, [], [], {
-          id: externalRow.id,
-          invoiceIdDisplay: externalRow.invoiceIdDisplay,
-          invoiceName: externalRow.invoiceName,
-          invoiceKind: externalRow.invoiceKind,
-          source: "adhesion_external",
-          customerName: master.fullName ?? master.email,
-          status: externalRow.status,
-          statusGroup: externalRow.statusGroup,
-          value: externalRow.value,
-          netValue: externalRow.value,
-          originalValue: externalRow.value,
-          interestValue: 0,
-          billingType: externalRow.billingType,
-          description: externalRow.description,
-          dateCreated: externalRow.dateCreated,
-          dueDate: externalRow.dueDate,
-          paymentDate: externalRow.paymentDate,
-          confirmedDate: externalRow.paymentDate,
-          invoiceNumber: null,
-          installmentNumber: externalInvoiceRef.index + 1,
-          externalReference: ledgerEntry.externalPayment?.reference ?? externalRow.id,
-          invoiceUrl: null,
-          bankSlipUrl: null,
-          transactionReceiptUrl: ledgerEntry.externalPayment?.proofUrl ?? null,
-          deleted: false,
-          checkoutUrl: null,
-          pendingActionId: null,
-          externalPayment: ledgerEntry.externalPayment ?? null,
-        })
-      }
-
-      const externalPaymentInvoice = parseExternalPaymentInvoiceId(invoiceId)
-      if (externalPaymentInvoice) {
-        const row = (await this.listExternalPaymentRows(masterProfileId)).find(
-          (item) => item.id === invoiceId
-        )
-        if (!row) {
-          return new Output(false, [], ["Fatura não encontrada"], null)
-        }
-
-        return new Output(true, [], [], {
-          id: row.id,
-          invoiceIdDisplay: row.invoiceIdDisplay,
-          invoiceName: row.invoiceName,
-          invoiceKind: row.invoiceKind,
-          source: row.source,
-          customerName: master.fullName ?? master.email,
-          status: row.status,
-          statusGroup: row.statusGroup,
-          value: row.value,
-          netValue: row.value,
-          originalValue: row.value,
-          interestValue: 0,
-          billingType: row.billingType,
-          description: row.description,
-          dateCreated: row.dateCreated,
-          dueDate: row.dueDate,
-          paymentDate: row.paymentDate,
-          confirmedDate: row.paymentDate,
-          invoiceNumber: null,
-          installmentNumber: null,
-          externalReference: row.externalPayment.reference,
-          invoiceUrl: null,
-          bankSlipUrl: null,
-          transactionReceiptUrl: row.externalPayment.proofUrl,
-          deleted: false,
-          checkoutUrl: null,
-          pendingActionId: null,
-          externalPayment: row.externalPayment,
-        })
-      }
-
-      const adhesionsForAccounts = await this.adhesionRepository.findByCreatedProfileId(masterProfileId)
-      const knownAccounts = resolveKnownAsaasAccounts(master, adhesionsForAccounts)
-      if (knownAccounts.length === 0) {
-        return new Output(false, [], ["Usuário não possui cliente Asaas vinculado"], null)
-      }
-
-      const found = await findPaymentAcrossAccounts(invoiceId, knownAccounts)
-      if (!found) {
-        return new Output(false, [], ["Fatura não encontrada"], null)
-      }
-
-      const { payment, account } = found
-      const classification = classifyAsaasPaymentInvoice({
-        subscription: payment.subscription,
-        externalReference: payment.externalReference,
-        description: payment.description,
-      })
-
-      return new Output(true, [], [], {
-        id: payment.id,
-        invoiceIdDisplay: payment.invoiceNumber ? `#${payment.invoiceNumber}` : payment.id,
-        invoiceName: classification.invoiceName,
-        invoiceKind: classification.invoiceKind,
-        source: "asaas",
-        account,
-        customerName: master.fullName ?? master.email,
-        status: payment.status ?? "PENDING",
-        statusGroup: getStatusGroup(payment.status),
-        value: normalizeAsaasValue(payment.value),
-        netValue: normalizeAsaasValue(payment.netValue),
-        originalValue: normalizeAsaasValue(payment.originalValue),
-        interestValue: normalizeAsaasValue(payment.interestValue),
-        billingType: payment.billingType ?? "UNDEFINED",
-        description: payment.description ?? "Descrição não informada",
-        dateCreated: payment.dateCreated ?? null,
-        dueDate: payment.dueDate ?? null,
-        paymentDate: payment.clientPaymentDate ?? payment.paymentDate ?? null,
-        confirmedDate: payment.confirmedDate ?? null,
-        invoiceNumber: payment.invoiceNumber ?? null,
-        installmentNumber: payment.installmentNumber ?? null,
-        externalReference: payment.externalReference ?? null,
-        invoiceUrl: payment.invoiceUrl ?? null,
-        bankSlipUrl: payment.bankSlipUrl ?? null,
-        transactionReceiptUrl:
-          payment.transactionReceiptUrl ?? payment.pixTransaction?.transactionReceiptUrl ?? null,
-        deleted: Boolean(payment.deleted),
-        checkoutUrl: null,
-        pendingActionId: parsePendingActionInvoiceId(payment.externalReference ?? ""),
-        externalPaymentOrigin:
-          resolveExternalPaymentOrigin({
-            externalReference: payment.externalReference,
-            paymentId: payment.id,
-            adhesions: adhesionsForAccounts,
-          })?.origin ?? null,
-      })
-    } catch (error) {
-      console.error("[BackofficePlatformUsersUseCase][getMasterUserInvoiceById]", error)
-      return new Output(false, [], ["Erro ao carregar detalhes da fatura"], null)
-    }
   }
 
   async updateMasterUserInvoice(
@@ -1974,11 +1272,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
           findChangeOrder: (orderId) => backofficeSubscriptionChangeOrderRepository.findById(orderId),
           applyChangeOrderExternalPayment: (applyInput) =>
             backofficeSubscriptionChangeOrderUseCase.applyExternalPayment(applyInput),
-          applyAdhesionInstallmentExternalPayment: async (applyInput) => {
+          applyAdhesionInstallmentExternalPayment: async ({ asaasPaymentId, ...applyInput }) => {
             const { backofficeAdhesionService } = await import(
               "@/app/api/services/backofficeAdhesion/BackofficeAdhesionService"
             )
-            return backofficeAdhesionService.markInstallmentPaidExternally(applyInput)
+            return backofficeAdhesionService.markInstallmentPaidExternally({
+              ...applyInput,
+              installment: { chargeId: asaasPaymentId },
+            })
           },
           registerAsaasChargeExternalPayment: (registerInput) =>
             invoiceExternalPaymentRepository.register(registerInput),
@@ -2215,7 +1516,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
     }
   }
 
-  async deleteMasterUser(masterProfileId: string): Promise<Output> {
+  async deleteMasterUser(masterProfileId: string, actorProfileId: string): Promise<Output> {
     try {
       const master = await this.platformUsersRepository.findMasterUserForDeletion(masterProfileId)
       if (!master) {
@@ -2242,7 +1543,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
       )
 
       const { masterSupabaseId, memberSupabaseIds } =
-        await this.platformUsersRepository.deleteMasterUserWithAllMembers(masterProfileId)
+        await this.platformUsersRepository.deleteMasterUserWithAllMembers(masterProfileId, actorProfileId)
 
       const supabaseAdmin = createSupabaseAdmin()
       const allSupabaseIds = [
@@ -2348,11 +1649,14 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
 
         const existingDisplayName = existingProfile.fullName ?? trimmedName
 
-        if (!belongsToMaster) {
+        const generateCharge = data.generateCharge === true
+        const isPermanentOrSupportProfile = existingProfile.hasPermanentSubscription === true
+
+        if (!belongsToMaster && generateCharge && !isPermanentOrSupportProfile) {
           const billingOwner = master as BillingOwnerProfile
           const bypassCharge = await memberProBillingUseCase.shouldBypassIncrementalCharge(
             masterProfileId,
-            { forceCharge: data.generateCharge }
+            { forceCharge: generateCharge }
           )
 
           if (!bypassCharge) {
@@ -2800,7 +2104,8 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
 
   async deleteTeamFromMasterUser(
     masterProfileId: string,
-    teamId: string
+    teamId: string,
+    actorProfileId: string
   ): Promise<Output> {
     try {
       const master = await this.platformUsersRepository.findMasterUserBillingById(masterProfileId)
@@ -2813,7 +2118,7 @@ export class BackofficePlatformUsersUseCase implements IBackofficePlatformUsersU
         return new Output(false, [], ["Time não encontrado"], null)
       }
 
-      await this.platformUsersRepository.deleteTeam(teamId, masterProfileId)
+      await this.platformUsersRepository.deleteTeam(teamId, masterProfileId, actorProfileId)
 
       console.info("[BackofficePlatformUsersUseCase][deleteTeamFromMasterUser] Time excluído:", teamId)
       await memberProBillingUseCase.syncBillingAfterUsageChange(masterProfileId, "remove_team")

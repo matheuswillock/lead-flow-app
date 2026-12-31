@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma";
+import { withLeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export type DueMeetingScheduleRow = {
   id: string;
@@ -58,11 +59,14 @@ export class MeetingReminderRepository {
     return members.map((member) => member.profileId);
   }
 
+  /** Lembrete automático (cron): não há usuário autenticado, então o autor é nulo. */
   async markReminderSent(scheduleId: string, sentAt: Date) {
-    await prisma.leadsSchedule.update({
-      where: { id: scheduleId },
-      data: { reminder30MinSentAt: sentAt },
-    });
+    await withLeadAuditContext({ actorProfileId: null, source: "cron" }, (tx) =>
+      tx.leadsSchedule.update({
+        where: { id: scheduleId },
+        data: { reminder30MinSentAt: sentAt },
+      }),
+    );
   }
 
   async findSchedulesDueFor5MinReminder(windowStart: Date, windowEnd: Date) {

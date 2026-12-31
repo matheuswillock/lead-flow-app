@@ -3,12 +3,17 @@ import "server-only";
 import { revalidateTag } from "next/cache";
 import { cacheTags } from "@/lib/cache/cacheTags";
 
-function revalidateDefinedTags(tags: Array<string | null | undefined>) {
+type RevalidateProfile = Parameters<typeof revalidateTag>[1];
+
+function revalidateDefinedTags(
+  tags: Array<string | null | undefined>,
+  profile: RevalidateProfile = "max",
+) {
   for (const tag of tags) {
     if (!tag) continue;
 
     try {
-      revalidateTag(tag, "max");
+      revalidateTag(tag, profile);
     } catch (error) {
       // Fora de um work store do Next (scripts CLI, seeds, workers) o revalidateTag
       // lanca "Invariant: static generation store missing". Nesses contextos nao existe
@@ -19,11 +24,13 @@ function revalidateDefinedTags(tags: Array<string | null | undefined>) {
   }
 }
 
-export function invalidateLeadCache(input: {
+type LeadCacheInput = {
   leadId: string;
   teamId: string;
   previousTeamId?: string | null;
-}) {
+};
+
+function leadCacheTags(input: LeadCacheInput) {
   const teamTags = [input.teamId, input.previousTeamId]
     .filter((teamId): teamId is string => Boolean(teamId))
     .flatMap((teamId) => [
@@ -35,23 +42,33 @@ export function invalidateLeadCache(input: {
       cacheTags.teamPerformance(teamId),
     ]);
 
-  revalidateDefinedTags([
-    cacheTags.lead(input.leadId),
-    cacheTags.leadDetails(input.leadId),
-    ...teamTags,
-  ]);
+  return [cacheTags.lead(input.leadId), cacheTags.leadDetails(input.leadId), ...teamTags];
 }
 
-export function invalidateLeadFullCache(input: {
-  leadId: string;
-  teamId: string;
-  previousTeamId?: string | null;
-}) {
-  invalidateLeadCache(input);
-  revalidateDefinedTags([
+function leadFullCacheTags(input: LeadCacheInput) {
+  return [
+    ...leadCacheTags(input),
     cacheTags.leadActivities(input.leadId),
     cacheTags.leadSchedules(input.leadId),
-  ]);
+  ];
+}
+
+export function invalidateLeadCache(input: LeadCacheInput) {
+  revalidateDefinedTags(leadCacheTags(input));
+}
+
+export function invalidateLeadFullCache(input: LeadCacheInput) {
+  revalidateDefinedTags(leadFullCacheTags(input));
+}
+
+/**
+ * Invalida o lead restaurado da lixeira com expiracao imediata das mesmas tags de
+ * `invalidateLeadFullCache`. Com o perfil "max" a leitura seguinte ainda recebe a
+ * lista antiga (o lead nao aparece no funil na primeira abertura); com `expire: 0`
+ * a entrada e descartada na hora.
+ */
+export function invalidateRestoredLeadCache(input: LeadCacheInput) {
+  revalidateDefinedTags(leadFullCacheTags(input), { expire: 0 });
 }
 
 export function invalidateTeamCalendarCache(input: { teamId: string; leadId?: string | null }) {

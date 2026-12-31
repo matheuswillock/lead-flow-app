@@ -134,7 +134,7 @@ export class EmailSendingHealthRepository implements IEmailSendingHealthReposito
     const mastersByTeam = new Map<string, string>()
     if (teamIdsWithoutSettings.length > 0) {
       const teams = await prisma.team.findMany({
-        where: { id: { in: teamIdsWithoutSettings } },
+        where: { id: { in: teamIdsWithoutSettings }, deletedAt: null },
         select: { id: true, master: { select: { id: true } } },
       })
       for (const team of teams) mastersByTeam.set(team.id, team.master.id)

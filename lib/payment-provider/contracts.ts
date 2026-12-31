@@ -161,6 +161,59 @@ export interface RecurringBillingCapability {
   cancelCharge(chargeId: string): Promise<boolean>
 }
 
+/** Situação de uma cobrança no provedor, sem os códigos próprios de cada um. */
+export type ProviderChargeStatus =
+  | "OPEN"
+  | "OVERDUE"
+  | "PAID"
+  | "REFUNDED"
+  | "REFUSED"
+  | "CANCELED"
+  /** Disputa, contestação ou estorno em andamento. */
+  | "IN_REVIEW"
+  | "UNKNOWN"
+
+export type ProviderChargeMethod = "PIX" | "CARD" | "BOLETO" | "UNDEFINED"
+
+/** Cobrança lida do provedor. Datas no calendário do provedor (`AAAA-MM-DD`). */
+export type ProviderCharge = {
+  readonly externalId: string
+  /** Número da cobrança exibido ao cliente, quando o provedor tem um. */
+  readonly displayNumber: string | null
+  readonly status: ProviderChargeStatus
+  readonly method: ProviderChargeMethod
+  readonly amountInCents: number
+  readonly netAmountInCents: number | null
+  readonly originalAmountInCents: number | null
+  readonly interestInCents: number | null
+  readonly description: string | null
+  readonly createdOn: string | null
+  readonly dueOn: string | null
+  readonly paidOn: string | null
+  readonly confirmedOn: string | null
+  readonly installmentNumber: number | null
+  /** Referência que enviamos ao emitir a cobrança. */
+  readonly reference: string | null
+  /** Recorrência que emitiu a cobrança; `null` em cobrança avulsa. */
+  readonly recurrenceId: string | null
+  readonly paymentUrl: string | null
+  readonly bankSlipUrl: string | null
+  readonly receiptUrl: string | null
+}
+
+/**
+ * Consulta das cobranças que só existem no provedor (sem registro no nosso banco). Provedor cujas
+ * cobranças já são gravadas localmente não precisa desta capacidade.
+ */
+export interface ChargeHistoryCapability {
+  listCustomerCharges(customerId: string): Promise<readonly ProviderCharge[]>
+  /** `null` quando a cobrança não existe nesta conta ou pertence a outro cliente. */
+  getCustomerCharge(input: {
+    readonly externalId: string
+    readonly customerId: string
+  }): Promise<ProviderCharge | null>
+}
+
 export interface PaymentProviderMetadata {
   readonly key: PaymentProviderKey
   readonly capabilities: readonly PaymentCapability[]

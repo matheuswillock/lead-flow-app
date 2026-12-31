@@ -10,7 +10,7 @@ function build(order: string[] = [], overrides: { deleteOutput?: Output } = {}) 
       memberCount: 2,
       storagePaths: [
         { bucket: "lead-attachments", path: "a/1.pdf" },
-        { bucket: "lead-attachments", path: "a/2.pdf" },
+        { bucket: "profile-icons", path: "icone/1.png" },
       ],
     })),
   }
@@ -68,15 +68,29 @@ describe("TeamDeletionService.deleteNow", () => {
     expect(memberFollowUp.handleTeamDeleted).toHaveBeenCalledWith({ teamId: "team-1", memberProfileIds: ["m-1", "m-2"] })
   })
 
-  it("apaga os arquivos que o time tinha no armazenamento", async () => {
+  it("apaga do armazenamento só o que não é de lead", async () => {
     const { service, storageCleaner } = build()
 
     await service.deleteNow(input)
 
-    expect(storageCleaner.removeFiles).toHaveBeenCalledWith([
-      { bucket: "lead-attachments", path: "a/1.pdf" },
-      { bucket: "lead-attachments", path: "a/2.pdf" },
-    ])
+    expect(storageCleaner.removeFiles).toHaveBeenCalledWith([{ bucket: "profile-icons", path: "icone/1.png" }])
+  })
+
+  it("não apaga anexos nem contratos de leads: os leads vão para a lixeira e podem ser restaurados", async () => {
+    const { service, repository, storageCleaner } = build()
+    repository.snapshot.mockResolvedValueOnce({
+      memberProfileIds: [],
+      leadCount: 3,
+      memberCount: 0,
+      storagePaths: [
+        { bucket: "lead-attachments", path: "lead-1/contrato.pdf" },
+        { bucket: "lead-attachments", path: "lead-2/anexo.pdf" },
+      ],
+    })
+
+    await service.deleteNow(input)
+
+    expect(storageCleaner.removeFiles).not.toHaveBeenCalled()
   })
 
   it("se o banco não exclui o time, lança erro e não mexe em usuários, arquivos nem cobrança", async () => {

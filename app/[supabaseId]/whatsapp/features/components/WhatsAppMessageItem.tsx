@@ -46,6 +46,9 @@ interface WhatsAppMessageItemProps {
   contactAvatarUrl: string | null
   contactPhone: string
   canEdit: boolean
+  canTranscribeAudio?: boolean
+  canViewTranscription?: boolean
+  onTranscribeMessage?: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
   showContactAvatar: boolean
   handlers: WhatsAppMessageActionHandlers
 }
@@ -184,7 +187,15 @@ function UnavailableMedia({ type }: { type: WhatsAppMessage["type"] }) {
   )
 }
 
-function renderAttachment(message: WhatsAppMessage, contactName: string) {
+function renderAttachment(
+  message: WhatsAppMessage,
+  contactName: string,
+  transcriptionOptions?: {
+    canTranscribeAudio: boolean
+    canViewTranscription: boolean
+    onTranscribeMessage?: (messageId: string, options?: { regenerate?: boolean }) => Promise<boolean>
+  },
+) {
   if (message.type === "text") return null
   if (!isSafeMediaUrl(message.mediaUrl)) return <UnavailableMedia type={message.type} />
 
@@ -197,6 +208,17 @@ function renderAttachment(message: WhatsAppMessage, contactName: string) {
         seed={message.id}
         tone={isOutbound ? "outbound" : "inbound"}
         label={isOutbound ? "áudio enviado" : `áudio de ${contactName}`}
+        transcription={message.transcription ?? null}
+        transcriptionStatus={message.transcriptionStatus ?? null}
+        transcriptionError={message.transcriptionError ?? null}
+        transcriptionAttempts={message.transcriptionAttempts ?? 0}
+        canTranscribe={Boolean(transcriptionOptions?.canTranscribeAudio)}
+        canViewTranscription={Boolean(transcriptionOptions?.canViewTranscription)}
+        onTranscribe={
+          transcriptionOptions?.onTranscribeMessage
+            ? (options) => void transcriptionOptions.onTranscribeMessage?.(message.id, options)
+            : undefined
+        }
       />
     )
   }
@@ -235,24 +257,30 @@ export function WhatsAppMessageItem({
   contactAvatarUrl,
   contactPhone,
   canEdit,
+  canTranscribeAudio = false,
+  canViewTranscription = false,
+  onTranscribeMessage,
   showContactAvatar,
   handlers,
 }: WhatsAppMessageItemProps) {
   const isOutbound = message.direction === "outbound"
   const isDeleted = Boolean(message.deletedAt)
   const senderLabel = isOutbound ? (message.sentBy?.fullName ?? null) : contactName
-  const attachment = isDeleted ? null : renderAttachment(message, contactName)
+  const attachment = isDeleted
+    ? null
+    : renderAttachment(message, contactName, {
+        canTranscribeAudio,
+        canViewTranscription,
+        onTranscribeMessage,
+      })
   const hasBubble = isDeleted || hasVisibleMessageBubble(message)
 
   const bubble = hasBubble ? (
     <Bubble
-      variant="ghost"
+      variant={isOutbound ? "tinted" : "muted"}
       align={isOutbound ? "end" : "start"}
       className={cn(
         "max-w-[85%] md:max-w-prose",
-        isOutbound
-          ? "border border-primary/25 bg-[color-mix(in_oklab,var(--primary)_16%,var(--card))]"
-          : "border border-border/70 bg-card",
         message.status === "pending" && "opacity-70",
       )}
     >
@@ -277,18 +305,22 @@ export function WhatsAppMessageItem({
     <WhatsAppStatusTick status={message.status} />
   )
 
+  const avatarUrl = isOutbound ? (message.sentBy?.profileIconUrl ?? null) : contactAvatarUrl
+  const avatarAlt = isOutbound ? (message.sentBy?.fullName ?? "Você") : contactName
+  const avatarFallback = isOutbound
+    ? getInitials(message.sentBy?.fullName ?? "Você", "VO")
+    : getInitials(contactName, contactPhone)
+
   return (
     <Message align={isOutbound ? "end" : "start"}>
-      {!isOutbound ? (
-        <MessageAvatar className={!showContactAvatar ? "invisible" : undefined} aria-hidden={!showContactAvatar}>
-          {showContactAvatar ? (
-            <Avatar className="size-7">
-              {contactAvatarUrl ? <AvatarImage src={contactAvatarUrl} alt={contactName} /> : null}
-              <AvatarFallback className="text-[11px]">{getInitials(contactName, contactPhone)}</AvatarFallback>
-            </Avatar>
-          ) : null}
-        </MessageAvatar>
-      ) : null}
+      <MessageAvatar className={!showContactAvatar ? "invisible" : undefined} aria-hidden={!showContactAvatar}>
+        {showContactAvatar ? (
+          <Avatar className="size-7">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt={avatarAlt} /> : null}
+            <AvatarFallback className="text-[11px]">{avatarFallback}</AvatarFallback>
+          </Avatar>
+        ) : null}
+      </MessageAvatar>
 
       <MessageContent className={cn(isOutbound && "items-end")}>
         {senderLabel || message.timestamp || tick ? (
@@ -307,7 +339,12 @@ export function WhatsAppMessageItem({
           </MessageHeader>
         ) : null}
 
-        <WhatsAppMessageContextMenu message={message} canEdit={canEdit} handlers={handlers}>
+        <WhatsAppMessageContextMenu
+          message={message}
+          canEdit={canEdit}
+          canTranscribe={canTranscribeAudio}
+          handlers={handlers}
+        >
           <div className="flex min-w-0 max-w-full flex-col gap-1.5">
             {attachment}
             {bubble}
@@ -321,7 +358,12 @@ export function WhatsAppMessageItem({
               <Dot />
             </>
           ) : null}
-          <WhatsAppMessageMoreMenu message={message} canEdit={canEdit} handlers={handlers} />
+          <WhatsAppMessageMoreMenu
+            message={message}
+            canEdit={canEdit}
+            canTranscribe={canTranscribeAudio}
+            handlers={handlers}
+          />
         </MessageFooter>
       </MessageContent>
     </Message>

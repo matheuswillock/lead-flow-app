@@ -7,6 +7,7 @@ const createMock = mock(async (_args: { data: Record<string, unknown> }) => ({})
 const leadUpdateMock = mock(async () => ({}) as unknown)
 const transactionMock = mock(async (callback: (tx: unknown) => unknown) =>
   callback({
+    $queryRaw: async () => [],
     backofficeAdhesion: { create: createMock },
     backofficeLead: { update: leadUpdateMock },
   })
@@ -59,7 +60,7 @@ describe("BackofficeAdhesionRepository — filtro por conta (E4/C33)", () => {
       tokenHash: "hash",
       tokenPreview: "preview",
       expiresAt: new Date(),
-    } as any)
+    } as any, { actorProfileId: "op-1", source: "backoffice" })
 
     expect(createMock).toHaveBeenCalledTimes(1)
     const call = createMock.mock.calls[0][0] as { data: Record<string, unknown> }

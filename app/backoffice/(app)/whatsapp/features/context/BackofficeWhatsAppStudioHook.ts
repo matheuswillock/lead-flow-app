@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
+import {
+  DEFAULT_WHISPER_EFFORT,
+  resolveWhisperEffortLevel,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 import { backofficeWhatsAppStudioService } from "../services/BackofficeWhatsAppStudioService"
 import type {
   BackofficeDapiConfig,
@@ -9,6 +14,9 @@ import type {
 } from "./BackofficeWhatsAppStudioTypes"
 
 const DEFAULT_BASE_URL = "https://api.d-api.cloud"
+const DEFAULT_WHISPER_BASE_URL = "https://whisper.corretorstudio.com"
+const DEFAULT_WHISPER_MODEL = "Systran/faster-whisper-small"
+const DEFAULT_WHISPER_TIMEOUT_MS = 45000
 
 export function useBackofficeWhatsAppStudioHook() {
   const [config, setConfig] = useState<BackofficeDapiConfig | null>(null)
@@ -19,6 +27,22 @@ export function useBackofficeWhatsAppStudioHook() {
   const [audioRecordingTeams, setAudioRecordingTeams] = useState<
     BackofficeDapiConfig["audioRecordingTeams"]
   >([])
+  const [audioTranscriptionEnabled, setAudioTranscriptionEnabled] = useState(false)
+  const [audioTranscriptionTeams, setAudioTranscriptionTeams] = useState<
+    BackofficeDapiConfig["audioTranscriptionTeams"]
+  >([])
+  const [audioTranscriptionUsers, setAudioTranscriptionUsers] = useState<
+    BackofficeDapiConfig["audioTranscriptionUsers"]
+  >([])
+  const [whisperBaseUrlInput, setWhisperBaseUrlInput] = useState(DEFAULT_WHISPER_BASE_URL)
+  const [whisperApiKeyInput, setWhisperApiKeyInput] = useState("")
+  const [whisperModelInput, setWhisperModelInput] = useState(DEFAULT_WHISPER_MODEL)
+  const [whisperEffortInput, setWhisperEffortInput] = useState<WhisperEffortLevel>(
+    DEFAULT_WHISPER_EFFORT,
+  )
+  const [whisperTimeoutMsInput, setWhisperTimeoutMsInput] = useState(
+    String(DEFAULT_WHISPER_TIMEOUT_MS),
+  )
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isEndingRotation, setIsEndingRotation] = useState(false)
@@ -32,6 +56,13 @@ export function useBackofficeWhatsAppStudioHook() {
       setBaseUrlInput(data.baseUrl)
       setAudioRecordingEnabled(data.audioRecordingEnabled ?? false)
       setAudioRecordingTeams(data.audioRecordingTeams ?? [])
+      setAudioTranscriptionEnabled(data.audioTranscriptionEnabled ?? false)
+      setAudioTranscriptionTeams(data.audioTranscriptionTeams ?? [])
+      setAudioTranscriptionUsers(data.audioTranscriptionUsers ?? [])
+      setWhisperBaseUrlInput(data.whisperBaseUrl || DEFAULT_WHISPER_BASE_URL)
+      setWhisperModelInput(data.whisperModel || DEFAULT_WHISPER_MODEL)
+      setWhisperEffortInput(resolveWhisperEffortLevel(data.whisperEffort))
+      setWhisperTimeoutMsInput(String(data.whisperTimeoutMs || DEFAULT_WHISPER_TIMEOUT_MS))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao carregar configuração D-API")
     } finally {
@@ -50,6 +81,7 @@ export function useBackofficeWhatsAppStudioHook() {
       setConfig(updated)
       setApiKeyInput("")
       setWebhookSecretInput("")
+      setWhisperApiKeyInput("")
       toast.success(successMessage)
       return true
     } catch (error) {
@@ -80,6 +112,15 @@ export function useBackofficeWhatsAppStudioHook() {
         return
       }
 
+      const trimmedWhisperKey = whisperApiKeyInput.trim()
+      const parsedWhisperTimeout = Number(whisperTimeoutMsInput)
+      const whisperTimeoutMs =
+        Number.isFinite(parsedWhisperTimeout) &&
+        parsedWhisperTimeout >= 5000 &&
+        parsedWhisperTimeout <= 180000
+          ? Math.round(parsedWhisperTimeout)
+          : DEFAULT_WHISPER_TIMEOUT_MS
+
       setRotationEndedAt(null)
       await save(
         {
@@ -88,6 +129,14 @@ export function useBackofficeWhatsAppStudioHook() {
           ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
           audioRecordingEnabled,
           audioRecordingTeamIds: audioRecordingTeams.map((team) => team.id),
+          audioTranscriptionEnabled,
+          audioTranscriptionTeamIds: audioTranscriptionTeams.map((team) => team.id),
+          audioTranscriptionUserIds: audioTranscriptionUsers.map((user) => user.id),
+          whisperBaseUrl: whisperBaseUrlInput.trim() || DEFAULT_WHISPER_BASE_URL,
+          ...(trimmedWhisperKey ? { whisperApiKey: trimmedWhisperKey } : {}),
+          whisperModel: whisperModelInput.trim() || DEFAULT_WHISPER_MODEL,
+          whisperEffort: whisperEffortInput,
+          whisperTimeoutMs,
         },
         "Credenciais da D-API salvas com sucesso",
       )
@@ -96,9 +145,17 @@ export function useBackofficeWhatsAppStudioHook() {
       apiKeyInput,
       audioRecordingEnabled,
       audioRecordingTeams,
+      audioTranscriptionEnabled,
+      audioTranscriptionTeams,
+      audioTranscriptionUsers,
       baseUrlInput,
       save,
       webhookSecretInput,
+      whisperApiKeyInput,
+      whisperBaseUrlInput,
+      whisperEffortInput,
+      whisperModelInput,
+      whisperTimeoutMsInput,
     ],
   )
 
@@ -124,6 +181,11 @@ export function useBackofficeWhatsAppStudioHook() {
     [],
   )
 
+  const searchUsers = useCallback(
+    (query: string) => backofficeWhatsAppStudioService.searchUsers(query),
+    [],
+  )
+
   return {
     config,
     apiKeyInput,
@@ -136,7 +198,24 @@ export function useBackofficeWhatsAppStudioHook() {
     setAudioRecordingEnabled,
     audioRecordingTeams,
     setAudioRecordingTeams,
+    audioTranscriptionEnabled,
+    setAudioTranscriptionEnabled,
+    audioTranscriptionTeams,
+    setAudioTranscriptionTeams,
+    audioTranscriptionUsers,
+    setAudioTranscriptionUsers,
+    whisperBaseUrlInput,
+    setWhisperBaseUrlInput,
+    whisperApiKeyInput,
+    setWhisperApiKeyInput,
+    whisperModelInput,
+    setWhisperModelInput,
+    whisperEffortInput,
+    setWhisperEffortInput,
+    whisperTimeoutMsInput,
+    setWhisperTimeoutMsInput,
     searchTeams,
+    searchUsers,
     isLoading,
     isSaving,
     isEndingRotation,

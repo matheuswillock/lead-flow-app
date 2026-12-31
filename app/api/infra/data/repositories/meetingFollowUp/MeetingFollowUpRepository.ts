@@ -65,7 +65,7 @@ export class MeetingFollowUpRepository {
     if (teamIds.length === 0) return [];
 
     return prisma.team.findMany({
-      where: { id: { in: teamIds } },
+      where: { id: { in: teamIds }, deletedAt: null },
       select: { id: true, masterId: true, name: true },
     });
   }

@@ -1684,6 +1684,59 @@ async function validateBunGlobalUsage(issues: string[]): Promise<void> {
   }
 }
 
+/**
+ * Remoção física de lead só existe na purga do banco (lixeira de 30 dias). Código de produção não
+ * pode apagar Lead ou BackofficeLead por delete/deleteMany nem por SQL `DELETE FROM`.
+ */
+const LEAD_HARD_DELETE_SCAN_DIRECTORIES = ["app", "lib", "scripts"];
+const LEAD_HARD_DELETE_EXEMPT_PATHS = new Set([
+  "app/api/infra/data/repositories/leadSoftDelete/lead-soft-delete-extension.ts",
+]);
+const LEAD_HARD_DELETE_PRISMA_REGEX = /\b(lead|backofficeLead)\s*\.\s*delete(Many)?\s*\(/;
+const LEAD_HARD_DELETE_SQL_REGEX = /\bDELETE\s+FROM\s+"?(corretor_studio_leads|backoffice_leads)"?(?!\w)/i;
+
+export function findLeadHardDeleteViolations(relativePath: string, content: string): string[] {
+  if (LEAD_HARD_DELETE_EXEMPT_PATHS.has(relativePath)) return [];
+  const violations: string[] = [];
+  const lines = content.split(/\r?\n/);
+
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return;
+    if (LEAD_HARD_DELETE_PRISMA_REGEX.test(line) || LEAD_HARD_DELETE_SQL_REGEX.test(line)) {
+      violations.push(`${relativePath}:${index + 1}`);
+    }
+  });
+
+  return violations;
+}
+
+async function validateLeadHardDeleteUsage(issues: string[]): Promise<void> {
+  for (const rootDirectory of LEAD_HARD_DELETE_SCAN_DIRECTORIES) {
+    const absoluteRoot = path.join(ROOT, rootDirectory);
+    const files = await collectFilesRecursively(
+      absoluteRoot,
+      (filename, absolutePath) => {
+        const extension = path.extname(absolutePath).toLowerCase();
+        if (extension !== ".ts" && extension !== ".tsx") {
+          return false;
+        }
+        return !filename.endsWith(".test.ts") && !filename.endsWith(".test.tsx");
+      },
+    );
+
+    for (const sourceFile of files) {
+      const relative = normalizeRelativePath(sourceFile);
+      const content = await fs.readFile(sourceFile, "utf8");
+      for (const location of findLeadHardDeleteViolations(relative, content)) {
+        issues.push(
+          `Remoção física de lead fora da purga: ${location}. Use o soft delete (lixeira de 30 dias) e a purga do banco.`,
+        );
+      }
+    }
+  }
+}
+
 function formatLegacyWarning(
   category: string,
   entries: string[],
@@ -1873,6 +1926,7 @@ async function checkGovernance(
   await validateClientApiPathMasking(config, issues, warnings);
   await validateBrowserNativeDialogs(issues);
   await validateBunGlobalUsage(issues);
+  await validateLeadHardDeleteUsage(issues);
   await validatePrismaModelTableMigrations(issues);
   await validateE2ePageCoverage(issues, warnings);
   await validateResponsiveSpecCoverage(issues, warnings);

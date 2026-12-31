@@ -4,6 +4,8 @@ import { taskRepository } from "@/app/api/infra/data/repositories/task/TaskRepos
 type UpdateTaskInput = {
   taskId: string;
   teamId: string;
+  /** Perfil autenticado que altera a tarefa (resolvido pela rota). */
+  actorProfileId: string;
   title: string;
   taskType: "call" | "documentation" | "email" | "proposal" | "whatsapp" | "meeting" | "other";
   body: string;
@@ -34,7 +36,7 @@ export class UpdateTaskUseCase {
       startAt: input.startAt,
       endAt: input.endAt,
       assigneeProfileIds: assignees,
-    });
+    }, { actorProfileId: input.actorProfileId, source: "app" });
 
     return new Output(true, ["Tarefa atualizada com sucesso"], [], { task: updated });
   }

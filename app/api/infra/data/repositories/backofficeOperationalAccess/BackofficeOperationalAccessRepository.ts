@@ -92,7 +92,7 @@ export class BackofficeOperationalAccessRepository implements IBackofficeOperati
     teamName: string
   ): Promise<{ id: string } | null> {
     return prisma.team.findFirst({
-      where: { masterId, name: teamName },
+      where: { masterId, name: teamName, deletedAt: null },
       select: { id: true },
     });
   }

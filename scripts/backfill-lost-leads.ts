@@ -14,6 +14,10 @@
  */
 
 import { PrismaClient, LeadOriginChannel } from '@prisma/client';
+import { setLeadAuditContext, type LeadAuditContext } from '../lib/leads/lead-audit-context';
+
+/** Escrita feita por script operacional: sem usuário autenticado. */
+const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: 'script' };
 
 const prisma = new PrismaClient();
 
@@ -236,27 +240,30 @@ async function main() {
       const leadCode = `BACKFILL-${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
       // Criar lead
-      const lead = await prisma.lead.create({
-        data: {
-          leadCode,
-          managerId: team.master.id,
-          teamId: candidate.teamId,
-          name: candidate.displayName || 'Lead Recuperado',
-          email: candidate.normalizedEmail || candidate.recipientEmail,
-          phone: candidate.normalizedPhone || undefined,
-          status: 'new_opportunity',
-          originChannel: 'public_form' as LeadOriginChannel,
-          originMetadata: {
-            attribution: 'email_campaign',
-            campaignId: candidate.campaignId,
-            campaignName: candidate.campaignName,
-            radarEventId: candidate.eventId,
-            radarProfileId: candidate.profileId,
-            backfilled: true,
-            backfilledAt: new Date().toISOString(),
+      const lead = await prisma.$transaction(async (tx) => {
+        await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
+        return tx.lead.create({
+          data: {
+            leadCode,
+            managerId: team.master.id,
+            teamId: candidate.teamId,
+            name: candidate.displayName || 'Lead Recuperado',
+            email: candidate.normalizedEmail || candidate.recipientEmail,
+            phone: candidate.normalizedPhone || undefined,
+            status: 'new_opportunity',
+            originChannel: 'public_form' as LeadOriginChannel,
+            originMetadata: {
+              attribution: 'email_campaign',
+              campaignId: candidate.campaignId,
+              campaignName: candidate.campaignName,
+              radarEventId: candidate.eventId,
+              radarProfileId: candidate.profileId,
+              backfilled: true,
+              backfilledAt: new Date().toISOString(),
+            },
+            createdAt: candidate.occurredAt, // manter data original do evento
           },
-          createdAt: candidate.occurredAt, // manter data original do evento
-        },
+        });
       });
 
       // Criar identity no Radar para vincular lead ao profile

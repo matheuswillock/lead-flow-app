@@ -1,6 +1,7 @@
 import type { UserFunction, UserRole } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
-import { removedProfileEmailFor } from "@/lib/account/removed-profile-email"
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context"
+import { TEAM_CASCADE_TX_OPTIONS, softDeleteProfileTx, softDeleteTeamTx } from "../../accountDeletion/softDeleteCascade"
 import type {
   IBackofficeMemberRepository,
   MemberAccountMembershipTemplate,
@@ -108,103 +109,52 @@ export class BackofficeMemberRepository implements IBackofficeMemberRepository {
     actorProfileId: string,
     requestId?: string | null
   ): Promise<void> {
-    const now = new Date()
-
     await prisma.$transaction(async (tx) => {
-      const profile = await tx.profile.findFirst({
-        where: { id: memberId, deletedAt: null },
-        select: { id: true, isMaster: true, managerId: true, email: true, fullName: true },
-      })
-      if (!profile) {
-        throw new Error("Membro não encontrado ou já excluído")
-      }
+      // Primeira escrita da transação: o trigger de auditoria precisa do autor do backoffice.
+      await setLeadAuditContext(tx, { actorProfileId, source: "backoffice", requestId: requestId ?? null })
+      const removed = await softDeleteProfileTx(tx, { profileId: memberId, actorProfileId, now: new Date() })
 
-      await tx.lead.updateMany({
-        where: { assignedTo: memberId, deletedAt: null },
-        data: { assignedTo: null },
-      })
-      // Leads da carteira mantêm o closer atribuído (histórico do cliente); os demais ficam sem closer.
-      await tx.lead.updateMany({
-        where: { closerId: memberId, deletedAt: null, portfolio: { is: null } },
-        data: { closerId: null },
-      })
-
-      await tx.teamMember.deleteMany({ where: { profileId: memberId } })
-
-      if (profile.isMaster) {
-        const teams = await tx.team.findMany({
-          where: { masterId: memberId, deletedAt: null },
-          select: { id: true },
-        })
-        const teamIds = teams.map((t) => t.id)
-
-        if (teamIds.length > 0) {
-          await tx.lead.updateMany({
-            where: { teamId: { in: teamIds }, deletedAt: null },
-            data: { deletedAt: now, deletedByProfileId: actorProfileId },
-          })
-          await tx.teamMember.deleteMany({ where: { teamId: { in: teamIds } } })
-          await tx.team.updateMany({
-            where: { id: { in: teamIds }, deletedAt: null },
-            data: { deletedAt: now, deletedByProfileId: actorProfileId },
-          })
-
-          for (const teamId of teamIds) {
-            await tx.backofficeDeletionAuditLog.create({
-              data: {
-                entityType: "TEAM",
-                entityId: teamId,
-                action: "soft_delete_cascade_master",
-                actorProfileId,
-                requestId: requestId ?? null,
-                payload: { masterId: memberId },
-              },
-            })
-          }
-
+      if (removed.teamIds.length > 0) {
+        for (const teamId of removed.teamIds) {
           await tx.backofficeDeletionAuditLog.create({
             data: {
-              entityType: "LEAD",
-              entityId: memberId,
-              action: "soft_delete_leads_cascade_master",
+              entityType: "TEAM",
+              entityId: teamId,
+              action: "soft_delete_cascade_master",
               actorProfileId,
               requestId: requestId ?? null,
-              payload: { teamIds, leadScope: "teams_of_master" },
+              payload: { masterId: memberId },
             },
           })
         }
 
-        await tx.lead.updateMany({
-          where: { managerId: memberId, deletedAt: null },
-          data: { deletedAt: now, deletedByProfileId: actorProfileId },
+        await tx.backofficeDeletionAuditLog.create({
+          data: {
+            entityType: "LEAD",
+            entityId: memberId,
+            action: "soft_delete_leads_cascade_master",
+            actorProfileId,
+            requestId: requestId ?? null,
+            payload: { teamIds: removed.teamIds, leadScope: "teams_of_master" },
+          },
         })
       }
-
-      // Libera o e-mail: sem o tombstone, o endereço segue preso e bloqueia nova adesão.
-      await tx.profile.update({
-        where: { id: memberId },
-        data: {
-          deletedAt: now,
-          deletedByProfileId: actorProfileId,
-          email: removedProfileEmailFor(memberId),
-        },
-      })
 
       await tx.backofficeDeletionAuditLog.create({
         data: {
           entityType: "PROFILE",
           entityId: memberId,
-          action: profile.isMaster ? "soft_delete_master" : "soft_delete_user",
+          action: removed.isMaster ? "soft_delete_master" : "soft_delete_user",
           actorProfileId,
           requestId: requestId ?? null,
           payload: {
-            email: profile.email,
-            fullName: profile.fullName,
-            isMaster: profile.isMaster,
+            email: removed.email,
+            fullName: removed.fullName,
+            isMaster: removed.isMaster,
           },
         },
       })
-    })
+    }, TEAM_CASCADE_TX_OPTIONS)
   }
 
   async softDeleteTeamCascade(
@@ -212,28 +162,12 @@ export class BackofficeMemberRepository implements IBackofficeMemberRepository {
     actorProfileId: string,
     requestId?: string | null
   ): Promise<void> {
-    const now = new Date()
-
     await prisma.$transaction(async (tx) => {
-      const team = await tx.team.findFirst({
-        where: { id: teamId, deletedAt: null },
-        select: { id: true, name: true, masterId: true },
-      })
+      await setLeadAuditContext(tx, { actorProfileId, source: "backoffice", requestId: requestId ?? null })
+      const team = await softDeleteTeamTx(tx, { teamId, actorProfileId, now: new Date() })
       if (!team) {
         throw new Error("Time não encontrado ou já excluído")
       }
-
-      await tx.lead.updateMany({
-        where: { teamId, deletedAt: null },
-        data: { deletedAt: now, deletedByProfileId: actorProfileId },
-      })
-
-      await tx.teamMember.deleteMany({ where: { teamId } })
-
-      await tx.team.update({
-        where: { id: teamId },
-        data: { deletedAt: now, deletedByProfileId: actorProfileId },
-      })
 
       await tx.backofficeDeletionAuditLog.create({
         data: {
@@ -256,7 +190,7 @@ export class BackofficeMemberRepository implements IBackofficeMemberRepository {
           payload: { teamId },
         },
       })
-    })
+    }, TEAM_CASCADE_TX_OPTIONS)
   }
 
   async findTeamMembership(
@@ -313,7 +247,7 @@ export class BackofficeMemberRepository implements IBackofficeMemberRepository {
     masterId: string
   ): Promise<{ id: string; masterId: string } | null> {
     return prisma.team.findFirst({
-      where: { id: teamId, masterId },
+      where: { id: teamId, masterId, deletedAt: null },
       select: { id: true, masterId: true },
     })
   }
@@ -407,7 +341,7 @@ export class BackofficeMemberRepository implements IBackofficeMemberRepository {
     masterId: string
   ): Promise<MemberAccountTeamMembershipItem[]> {
     const teams = await prisma.team.findMany({
-      where: { masterId },
+      where: { masterId, deletedAt: null },
       select: {
         id: true,
         name: true,

@@ -17,7 +17,7 @@ type McpInstallPanelProps = {
 const TOOL_GROUPS = [
   {
     area: "Leads",
-    actions: ["Consultar, listar, criar e atualizar leads", "Excluir leads, somente com confirmação explícita"],
+    actions: ["Consultar, listar, criar e atualizar leads", "Mover leads para a lixeira por 30 dias, somente com confirmação explícita"],
   },
   {
     area: "Agenda",

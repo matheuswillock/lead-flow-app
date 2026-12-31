@@ -9,6 +9,10 @@ import { LeadStatus, NotificationType } from "@prisma/client";
 import { prisma } from "@/app/api/infra/data/prisma";
 import { associateProposalRepository } from "@/app/api/infra/data/repositories/associateProposal/AssociateProposalRepository";
 import { associateProposalService } from "@/app/api/services/associateProposal/AssociateProposalService";
+import { setLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
+
+/** Escrita feita por script operacional: sem usuário autenticado. */
+const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "script" };
 
 const BRUNO_PROFILE_ID = "0c96a57e-6cc1-400f-bf3a-5740b699ac21";
 const SIMULATE = process.argv.includes("--simulate");
@@ -285,9 +289,12 @@ async function runSimulation() {
       data: { sponsorMasterId: BRUNO_PROFILE_ID },
     });
 
-    await prisma.lead.update({
-      where: { id: fixture.leadId },
-      data: { status: LeadStatus.offerSubmission, statusEnteredAt: new Date() },
+    await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
+      await tx.lead.update({
+        where: { id: fixture.leadId },
+        data: { status: LeadStatus.offerSubmission, statusEnteredAt: new Date() },
+      });
     });
 
     const recipients = await associateProposalRepository.findAssociateOfferNotificationRecipients(
@@ -383,12 +390,15 @@ async function runSimulation() {
     });
     await prisma.leadRequiredDocument.deleteMany({ where: { leadId: fixture.leadId } });
     await prisma.leadProposalReview.deleteMany({ where: { leadId: fixture.leadId } });
-    await prisma.lead.update({
-      where: { id: fixture.leadId },
-      data: {
-        status: fixture.previousStatus,
-        statusEnteredAt: new Date(),
-      },
+    await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
+      await tx.lead.update({
+        where: { id: fixture.leadId },
+        data: {
+          status: fixture.previousStatus,
+          statusEnteredAt: new Date(),
+        },
+      });
     });
     await prisma.profile.update({
       where: { id: fixture.masterId },

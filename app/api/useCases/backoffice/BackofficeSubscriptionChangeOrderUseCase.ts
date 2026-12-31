@@ -32,6 +32,7 @@ type EmailServiceLike = {
     targetCycleLabel: string
     chargeAmount: number
     invoiceUrl: string
+    changeOrderId: string
   }): Promise<unknown>
 }
 
@@ -336,6 +337,7 @@ export class BackofficeSubscriptionChangeOrderUseCase {
         targetCycleLabel: cycleLabel,
         chargeAmount: order.chargeAmount,
         invoiceUrl: payment.invoiceUrl ?? "",
+        changeOrderId: order.id,
       })
 
       await this.repository.logEvent({

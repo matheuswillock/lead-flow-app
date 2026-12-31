@@ -65,7 +65,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (denied) return denied
 
     const { id, teamId } = await params
-    const output = await backofficePlatformUsersUseCase.deleteTeamFromMasterUser(id, teamId)
+    const output = await backofficePlatformUsersUseCase.deleteTeamFromMasterUser(id, teamId, access.access.profileId)
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);

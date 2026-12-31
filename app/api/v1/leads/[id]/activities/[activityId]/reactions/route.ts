@@ -73,7 +73,7 @@ export async function POST(
     }
 
     const activity = await prisma.leadActivity.findUnique({
-      where: { id: activityId },
+      where: { id: activityId, lead: { deletedAt: null } },
       select: {
         id: true,
         leadId: true,

@@ -19,6 +19,10 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import { setLeadAuditContext, type LeadAuditContext } from "../lib/leads/lead-audit-context";
+
+/** Escrita feita por script operacional: sem usuário autenticado. */
+const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "script" };
 
 const APPLY = process.argv.includes("--apply");
 const prisma = new PrismaClient();
@@ -262,26 +266,29 @@ async function main() {
       .filter(Boolean)
       .join("\n");
 
-    await prisma.lead.create({
-      data: {
-        leadCode,
-        managerId: managerProfileId,
-        teamId: TEAM_ID,
-        createdBy: managerProfileId,
-        status: "new_opportunity",
-        name: leadName,
-        email: viewer.email,
-        phone: phone ?? undefined,
-        razaoSocial: viewer.razaoSocial ?? undefined,
-        originChannel: "public_form",
-        originMetadata: {
-          source: "form_viewed",
-          formName: viewer.formName,
-          formViewedAt: viewer.formViewedAt.toISOString(),
-          promotedBy: "script:promote-form-viewers-to-leads",
+    await prisma.$transaction(async (tx) => {
+      await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
+      await tx.lead.create({
+        data: {
+          leadCode,
+          managerId: managerProfileId,
+          teamId: TEAM_ID,
+          createdBy: managerProfileId,
+          status: "new_opportunity",
+          name: leadName,
+          email: viewer.email,
+          phone: phone ?? undefined,
+          razaoSocial: viewer.razaoSocial ?? undefined,
+          originChannel: "public_form",
+          originMetadata: {
+            source: "form_viewed",
+            formName: viewer.formName,
+            formViewedAt: viewer.formViewedAt.toISOString(),
+            promotedBy: "script:promote-form-viewers-to-leads",
+          },
+          notes,
         },
-        notes,
-      },
+      });
     });
 
     created++;

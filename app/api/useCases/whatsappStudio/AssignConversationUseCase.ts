@@ -9,6 +9,7 @@ import type {
   IWhatsAppStudioRepository,
   LeadOwnersPatch,
 } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import type { IFeatureAccessService } from "@/app/api/services/featureAccess/IFeatureAccessService"
 import { FeatureAccessRepository } from "@/app/api/infra/data/repositories/featureAccess/FeatureAccessRepository"
@@ -40,12 +41,14 @@ function defaultFeatureAccessService(): IFeatureAccessService {
 function leadOwnersFromAssignment(
   leadId: string | null,
   target: { sdrProfileId?: string | null; closerProfileId?: string | null },
+  audit: LeadAuditContext,
 ): LeadOwnersPatch | undefined {
   if (!leadId) return undefined
   const patch: LeadOwnersPatch = {
     leadId,
     ...(target.sdrProfileId !== undefined ? { assignedTo: target.sdrProfileId } : {}),
     ...(target.closerProfileId !== undefined ? { closerId: target.closerProfileId } : {}),
+    audit,
   }
   return patch.assignedTo === undefined && patch.closerId === undefined ? undefined : patch
 }
@@ -154,7 +157,10 @@ export class AssignConversationUseCase {
       sdrProfileId: targetAssignment.sdrProfileId,
       closerProfileId: targetAssignment.closerProfileId,
       responsibleProfileId: input.responsibleProfileId,
-      leadOwners: leadOwnersFromAssignment(conversation.leadId, targetAssignment),
+      leadOwners: leadOwnersFromAssignment(conversation.leadId, targetAssignment, {
+        actorProfileId: input.access.profileId,
+        source: "app",
+      }),
     })
 
     return {

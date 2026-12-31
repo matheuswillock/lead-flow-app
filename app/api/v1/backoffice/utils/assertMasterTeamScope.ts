@@ -28,7 +28,7 @@ export async function assertMasterTeamScope(
       select: { id: true, isMaster: true },
     }),
     prisma.team.findFirst({
-      where: { id: teamId, masterId },
+      where: { id: teamId, masterId, deletedAt: null },
       select: { id: true, name: true, masterId: true },
     }),
   ])

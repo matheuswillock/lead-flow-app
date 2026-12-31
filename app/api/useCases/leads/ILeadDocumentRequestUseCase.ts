@@ -18,7 +18,7 @@ export type UploadItemFile = {
 export interface ILeadDocumentRequestUseCase {
   listRequests(leadId: string, teamId: string): Promise<Output>;
   createRequest(input: CreateRequestInput): Promise<Output>;
-  resendEmail(requestId: string, teamId: string): Promise<Output>;
+  resendEmail(requestId: string, teamId: string, actorProfileId: string): Promise<Output>;
   getPublicRequest(publicToken: string): Promise<Output>;
   uploadItem(itemId: string, publicToken: string, file: UploadItemFile): Promise<Output>;
   processReminders(): Promise<Output>;

@@ -46,6 +46,7 @@ function makeUnitOfWork(
   )
   const transaction = {
     $executeRaw: mock(async () => 1),
+    $queryRaw: mock(async () => []),
     publicForm: {
       findFirst: mock(async () => ({ assignedSdrId: null, name: "Form", publicId: "pub-1" })),
     },

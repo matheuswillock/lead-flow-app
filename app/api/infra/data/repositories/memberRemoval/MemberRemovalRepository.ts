@@ -1,5 +1,6 @@
 import { UserRole } from "@prisma/client"
 import { prisma } from "@/app/api/infra/data/prisma"
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type {
   IMemberRemovalRepository,
   OrphanNotificationRow,
@@ -7,9 +8,12 @@ import type {
   RemovedProfile,
 } from "./IMemberRemovalRepository"
 
+/** Cada lead liberado gera uma linha de auditoria: o padrão de 5 s é curto para quem tem muitos leads. */
+const BULK_WRITE_OPTIONS = { timeout: 30_000, maxWait: 10_000 }
+
 export class MemberRemovalRepository implements IMemberRemovalRepository {
-  async releaseLeadsOfMember(teamId: string, profileId: string): Promise<ReleasedLead[]> {
-    return prisma.$transaction(async (tx) => {
+  async releaseLeadsOfMember(teamId: string, profileId: string, audit: LeadAuditContext): Promise<ReleasedLead[]> {
+    return withLeadAuditContext(audit, async (tx) => {
       // Leads da carteira ficam de fora: o cliente continua com o nome atribuído (histórico).
       const leads = await tx.lead.findMany({
         where: {
@@ -27,12 +31,12 @@ export class MemberRemovalRepository implements IMemberRemovalRepository {
       await tx.lead.updateMany({ where: { id: { in: ids }, closerId: profileId }, data: { closerId: null } })
 
       return leads.map((lead) => ({ id: lead.id, leadCode: lead.leadCode, name: lead.name, status: lead.status }))
-    })
+    }, BULK_WRITE_OPTIONS)
   }
 
   async findRedistributionRecipientIds(teamId: string): Promise<string[]> {
     const team = await prisma.team.findFirst({
-      where: { id: teamId },
+      where: { id: teamId, deletedAt: null },
       select: {
         masterId: true,
         members: { where: { role: UserRole.manager }, select: { profileId: true } },

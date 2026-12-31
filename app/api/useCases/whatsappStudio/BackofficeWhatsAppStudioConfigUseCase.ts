@@ -1,12 +1,22 @@
 import { Output } from "@/lib/output"
+import { backofficeBotHostRepository } from "@/app/api/infra/data/repositories/backofficeBot/BackofficeBotHostRepository"
+import { studioBotHostAgentClient } from "@/app/api/services/backofficeBot/StudioBotHostAgentClient"
 import type {
   BackofficeDapiConfigRecord,
   IWhatsAppStudioRepository,
 } from "@/app/api/infra/data/repositories/whatsappStudio/IWhatsAppStudioRepository"
 import { whatsAppStudioRepository } from "@/app/api/infra/data/repositories/whatsappStudio/WhatsAppStudioRepository"
 import { resolveDApiWebhookSecrets } from "@/lib/whatsapp-studio/webhook-signature"
+import {
+  isWhisperEffortLevel,
+  resolveWhisperEffortLevel,
+  type WhisperEffortLevel,
+} from "@/lib/whatsapp-studio/whisper-effort"
 
 const DEFAULT_BASE_URL = "https://api.d-api.cloud"
+const DEFAULT_WHISPER_BASE_URL = "https://whisper.corretorstudio.com"
+const DEFAULT_WHISPER_MODEL = "Systran/faster-whisper-small"
+const DEFAULT_WHISPER_TIMEOUT_MS = 45_000
 
 type ConfigSource = "database" | "env" | "none"
 
@@ -21,6 +31,15 @@ export interface BackofficeDapiConfigDto {
   hasPreviousWebhookSecret: boolean
   audioRecordingEnabled: boolean
   audioRecordingTeams: Array<{ id: string; name: string }>
+  audioTranscriptionEnabled: boolean
+  audioTranscriptionTeams: Array<{ id: string; name: string }>
+  audioTranscriptionUsers: Array<{ id: string; fullName: string | null; email: string }>
+  whisperBaseUrl: string
+  hasWhisperApiKey: boolean
+  maskedWhisperApiKey: string | null
+  whisperModel: string
+  whisperEffort: WhisperEffortLevel
+  whisperTimeoutMs: number
   updatedAt: string | null
 }
 
@@ -51,18 +70,55 @@ function resolveSource(dbValue: string | null, envValue: string | null): ConfigS
   return envValue ? "env" : "none"
 }
 
+async function defaultRotateVpsWhisperToken(
+  newApiKey: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const settings = await backofficeBotHostRepository.getOrCreateSettings()
+  const baseUrl = settings.agentBaseUrl?.trim()
+  const opsToken = process.env.BACKOFFICE_STUDIO_BOT_OPS_AGENT_TOKEN?.trim()
+  if (!baseUrl || !opsToken) {
+    return {
+      ok: false,
+      error:
+        "Configure a URL do agente da VPS (Studio Bot → Ops) e BACKOFFICE_STUDIO_BOT_OPS_AGENT_TOKEN para rotacionar o token do Whisper na VPS.",
+    }
+  }
+  const result = await studioBotHostAgentClient.rotateWhisperToken(baseUrl, opsToken, newApiKey)
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: `Falha ao rotacionar o token Bearer do Whisper na VPS: ${result.error || "erro desconhecido"}`,
+    }
+  }
+  return { ok: true }
+}
+
 export class BackofficeWhatsAppStudioConfigUseCase {
   constructor(
     private readonly repository: Pick<
       IWhatsAppStudioRepository,
-       "getBackofficeDapiConfig" | "findTeamsByIds" | "upsertBackofficeDapiConfig"
+      | "getBackofficeDapiConfig"
+      | "findTeamsByIds"
+      | "findProfilesByIds"
+      | "searchProfilesByQuery"
+      | "upsertBackofficeDapiConfig"
     > = whatsAppStudioRepository,
     private readonly readEnv: () => DapiEnv = readProcessEnv,
+    private readonly rotateVpsWhisperToken: (
+      newApiKey: string,
+    ) => Promise<{ ok: true } | { ok: false; error: string }> = defaultRotateVpsWhisperToken,
   ) {}
 
   async getConfig(): Promise<Output> {
     const record = await this.repository.getBackofficeDapiConfig()
     return new Output(true, [], [], await this.toDto(record))
+  }
+
+  async searchUsers(query: string): Promise<Output> {
+    const trimmed = query.trim()
+    const users =
+      trimmed.length >= 2 ? await this.repository.searchProfilesByQuery(trimmed) : []
+    return new Output(true, [], [], { users })
   }
 
   /**
@@ -85,6 +141,14 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     clearPreviousWebhookSecret?: boolean
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
+    whisperBaseUrl?: string | null
+    whisperApiKey?: string | null
+    whisperModel?: string | null
+    whisperEffort?: string | null
+    whisperTimeoutMs?: number | null
     actorProfileId: string
   }): Promise<Output> {
     const baseUrl = (input.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "")
@@ -124,7 +188,54 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       }
     }
 
+    const audioTranscriptionTeamIds = input.audioTranscriptionTeamIds
+      ? [...new Set(input.audioTranscriptionTeamIds)]
+      : undefined
+    if (audioTranscriptionTeamIds) {
+      const teams = await this.repository.findTeamsByIds(audioTranscriptionTeamIds)
+      if (teams.length !== audioTranscriptionTeamIds.length) {
+        return new Output(false, [], ["Um ou mais times informados não existem"], null)
+      }
+    }
+
+    const audioTranscriptionUserIds = input.audioTranscriptionUserIds
+      ? [...new Set(input.audioTranscriptionUserIds)]
+      : undefined
+    if (audioTranscriptionUserIds) {
+      const profiles = await this.repository.findProfilesByIds(audioTranscriptionUserIds)
+      if (profiles.length !== audioTranscriptionUserIds.length) {
+        return new Output(false, [], ["Um ou mais usuários informados não existem"], null)
+      }
+    }
+
     const secretChange = await this.resolveWebhookSecretChange(input)
+    const trimmedWhisperBaseUrl =
+      typeof input.whisperBaseUrl === "string"
+        ? input.whisperBaseUrl.trim().replace(/\/+$/, "") || null
+        : input.whisperBaseUrl
+    const trimmedWhisperKey =
+      typeof input.whisperApiKey === "string" ? input.whisperApiKey.trim() : undefined
+    const trimmedWhisperModel =
+      typeof input.whisperModel === "string" ? input.whisperModel.trim() || null : input.whisperModel
+    const whisperEffort =
+      input.whisperEffort !== undefined
+        ? isWhisperEffortLevel(input.whisperEffort)
+          ? input.whisperEffort
+          : undefined
+        : undefined
+    if (input.whisperEffort !== undefined && !whisperEffort) {
+      return new Output(false, [], ["Nível de esforço do Whisper inválido"], null)
+    }
+
+    if (trimmedWhisperKey) {
+      const currentConfig = await this.repository.getBackofficeDapiConfig()
+      if (currentConfig?.whisperApiKey?.trim() !== trimmedWhisperKey) {
+        const rotation = await this.rotateVpsWhisperToken(trimmedWhisperKey)
+        if (!rotation.ok) {
+          return new Output(false, [], [rotation.error], null)
+        }
+      }
+    }
 
     const saved = await this.repository.upsertBackofficeDapiConfig({
       ...(trimmedKey !== undefined ? { apiKey: trimmedKey || null } : {}),
@@ -133,6 +244,18 @@ export class BackofficeWhatsAppStudioConfigUseCase {
         ? { audioRecordingEnabled: input.audioRecordingEnabled }
         : {}),
       ...(audioRecordingTeamIds !== undefined ? { audioRecordingTeamIds } : {}),
+      ...(input.audioTranscriptionEnabled !== undefined
+        ? { audioTranscriptionEnabled: input.audioTranscriptionEnabled }
+        : {}),
+      ...(audioTranscriptionTeamIds !== undefined ? { audioTranscriptionTeamIds } : {}),
+      ...(audioTranscriptionUserIds !== undefined ? { audioTranscriptionUserIds } : {}),
+      ...(trimmedWhisperBaseUrl !== undefined ? { whisperBaseUrl: trimmedWhisperBaseUrl } : {}),
+      ...(trimmedWhisperKey !== undefined ? { whisperApiKey: trimmedWhisperKey || null } : {}),
+      ...(trimmedWhisperModel !== undefined ? { whisperModel: trimmedWhisperModel } : {}),
+      ...(whisperEffort !== undefined ? { whisperEffort } : {}),
+      ...(input.whisperTimeoutMs !== undefined
+        ? { whisperTimeoutMs: input.whisperTimeoutMs }
+        : {}),
       baseUrl,
       updatedByProfileId: input.actorProfileId,
     })
@@ -166,6 +289,8 @@ export class BackofficeWhatsAppStudioConfigUseCase {
     const dbSecret = record?.webhookSecret?.trim() || null
     const effectiveSecret = dbSecret ?? env.webhookSecret
     const audioRecordingTeamIds = record?.audioRecordingTeamIds ?? []
+    const audioTranscriptionTeamIds = record?.audioTranscriptionTeamIds ?? []
+    const audioTranscriptionUserIds = record?.audioTranscriptionUserIds ?? []
 
     return {
       hasApiKey: Boolean(effectiveKey),
@@ -180,6 +305,20 @@ export class BackofficeWhatsAppStudioConfigUseCase {
       ),
       audioRecordingEnabled: record?.audioRecordingEnabled ?? false,
       audioRecordingTeams: await this.repository.findTeamsByIds(audioRecordingTeamIds),
+      audioTranscriptionEnabled: record?.audioTranscriptionEnabled ?? false,
+      audioTranscriptionTeams: await this.repository.findTeamsByIds(audioTranscriptionTeamIds),
+      audioTranscriptionUsers: await this.repository.findProfilesByIds(audioTranscriptionUserIds),
+      whisperBaseUrl: record?.whisperBaseUrl?.trim() || DEFAULT_WHISPER_BASE_URL,
+      hasWhisperApiKey: Boolean(record?.whisperApiKey?.trim()),
+      maskedWhisperApiKey: record?.whisperApiKey?.trim()
+        ? maskToken(record.whisperApiKey)
+        : null,
+      whisperModel: record?.whisperModel?.trim() || DEFAULT_WHISPER_MODEL,
+      whisperEffort: resolveWhisperEffortLevel(record?.whisperEffort),
+      whisperTimeoutMs:
+        record?.whisperTimeoutMs && record.whisperTimeoutMs > 0
+          ? record.whisperTimeoutMs
+          : DEFAULT_WHISPER_TIMEOUT_MS,
       updatedAt: record?.updatedAt ? record.updatedAt.toISOString() : null,
     }
   }

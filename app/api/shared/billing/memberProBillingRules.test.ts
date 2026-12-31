@@ -144,18 +144,13 @@ describe("resolveMemberProAccessWindow", () => {
     expect(window.accessExpiresAt).toEqual(new Date("2026-11-09T12:00:00.000Z"))
   })
 
-  it("estende uma janela de 90 dias sem reduzir uma janela maior", () => {
-    const extended = resolveMemberProAccessWindow({
+  it("nunca ultrapassa 100 dias, mesmo com janela legada maior informada", () => {
+    const legacy = resolveMemberProAccessWindow({
       start,
-      currentExpiresAt: new Date("2026-10-30T12:00:00.000Z"),
-    })
-    const preserved = resolveMemberProAccessWindow({
-      start,
-      currentExpiresAt: new Date("2027-02-01T12:00:00.000Z"),
-    })
+      currentExpiresAt: new Date("2027-08-01T12:00:00.000Z"),
+    } as Parameters<typeof resolveMemberProAccessWindow>[0])
 
-    expect(extended.accessExpiresAt).toEqual(new Date("2026-11-09T12:00:00.000Z"))
-    expect(preserved.accessExpiresAt).toEqual(new Date("2027-02-01T12:00:00.000Z"))
+    expect(legacy.accessExpiresAt).toEqual(new Date("2026-11-09T12:00:00.000Z"))
   })
 })
 

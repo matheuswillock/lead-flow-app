@@ -48,8 +48,10 @@ export async function validateBackofficeAdhesionToken(
   }
 
   const tokenHash = hashBackofficeAdhesionToken(normalizedToken)
+  // Lead na lixeira: o link público responde como inexistente (só fluxos por token passam por aqui;
+  // webhook e liquidação decidem pelo id do provedor e não são afetados).
   const adhesion = await prisma.backofficeAdhesion.findUnique({
-    where: { tokenHash },
+    where: { tokenHash, lead: { deletedAt: null } },
     select: {
       id: true,
       status: true,

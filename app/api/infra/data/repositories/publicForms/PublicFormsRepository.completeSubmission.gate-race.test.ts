@@ -20,7 +20,10 @@ const submissionFindUnique = mock(async () => ({ leadId: null }) as { leadId: st
 const submissionFindFirst = mock(async () => null as { id: string } | null)
 const activityCreate = mock(async (_args: unknown) => ({}) as unknown)
 
+const PUBLIC_AUDIT = { actorProfileId: null, source: "public_form" as const }
+
 const transactionClient = {
+  $queryRaw: mock(async () => []),
   publicFormSubmission: {
     update: submissionUpdate,
     findUnique: submissionFindUnique,
@@ -91,7 +94,7 @@ describe("completeSubmission — corrida com a reatribuição do gate", () => {
   it("não rebaixa a submissão para o lead velho quando o gate já reatribuiu", async () => {
     submissionFindUnique.mockImplementation(async () => ({ leadId: "lead-indicacao" }))
 
-    await new PublicFormsRepository().completeSubmission(completeInput("lead-destinatario"))
+    await new PublicFormsRepository().completeSubmission(completeInput("lead-destinatario"), PUBLIC_AUDIT)
 
     expect(writtenLeadIds()).not.toContain("lead-destinatario")
     // E a atividade com identidade e respostas nasce no card de indicação.
@@ -99,14 +102,14 @@ describe("completeSubmission — corrida com a reatribuição do gate", () => {
   })
 
   it("preenche o lead quando a submissão ainda não tem nenhum", async () => {
-    await new PublicFormsRepository().completeSubmission(completeInput("lead-destinatario"))
+    await new PublicFormsRepository().completeSubmission(completeInput("lead-destinatario"), PUBLIC_AUDIT)
 
     expect(writtenLeadIds()).toContain("lead-destinatario")
     expect(activityLeadId()).toBe("lead-destinatario")
   })
 
   it("sem lead resolvido e sem lead na linha, não cria atividade", async () => {
-    await new PublicFormsRepository().completeSubmission(completeInput(null))
+    await new PublicFormsRepository().completeSubmission(completeInput(null), PUBLIC_AUDIT)
 
     expect(activityCreate).not.toHaveBeenCalled()
   })

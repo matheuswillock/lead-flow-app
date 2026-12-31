@@ -20,6 +20,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { injectE2eAuthCookie } from "../../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../../support/e2e-ids";
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../../support/db";
+import { hardDeleteLeadsByIds } from "../../../support/lead-hard-delete";
 import { acquireTeamWebhooksLock, releaseTeamWebhooksLock } from "../../../support/team-webhooks-lock";
 import { runResponsiveChecks } from "../../../support/responsive";
 import { WHATS_NEW_VERSION } from "../../../../components/whats-new-modal";
@@ -49,7 +50,7 @@ async function cleanup(): Promise<void> {
   const leadIds = leads.map((lead) => lead.id);
   await prisma.leadRescheduleAlert.deleteMany({ where: { leadId: { in: leadIds } } });
   await prisma.teamMeetingSlotReservation.deleteMany({ where: { teamId: ctx.teamId } });
-  await prisma.lead.deleteMany({ where: { id: { in: leadIds } } });
+  await hardDeleteLeadsByIds(prisma, leadIds);
   const webhooks = await prisma.teamWebhook.findMany({ where: { teamId: ctx.teamId, name: WEBHOOK_NAME }, select: { id: true } });
   await prisma.teamWebhookInboundEvent.deleteMany({ where: { webhookId: { in: webhooks.map((hook) => hook.id) } } });
   await prisma.teamWebhook.deleteMany({ where: { id: { in: webhooks.map((hook) => hook.id) } } });

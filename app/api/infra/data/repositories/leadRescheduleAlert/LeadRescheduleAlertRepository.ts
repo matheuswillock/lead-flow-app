@@ -1,12 +1,15 @@
-import { prisma } from "@/app/api/infra/data/prisma";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type {
   ILeadRescheduleAlertRepository,
   OpenLeadRescheduleAlertInput,
 } from "./ILeadRescheduleAlertRepository";
 
 export class LeadRescheduleAlertRepository implements ILeadRescheduleAlertRepository {
-  async open(input: OpenLeadRescheduleAlertInput): Promise<{ id: string; created: boolean }> {
-    return prisma.$transaction(async (tx) => {
+  async open(
+    input: OpenLeadRescheduleAlertInput,
+    audit: LeadAuditContext,
+  ): Promise<{ id: string; created: boolean }> {
+    return withLeadAuditContext(audit, async (tx) => {
       if (input.sourceEventId) {
         const existing = await tx.leadRescheduleAlert.findFirst({
           where: { leadId: input.leadId, sourceEventId: input.sourceEventId, resolvedAt: null },

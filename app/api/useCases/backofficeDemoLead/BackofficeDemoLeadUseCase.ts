@@ -59,7 +59,7 @@ export class BackofficeDemoLeadUseCase implements IBackofficeDemoLeadUseCase {
         origin: BackofficeLeadOrigin.landing_page,
         sourceExternalId,
         createdByProfileId: null,
-      })
+      }, { actorProfileId: null, source: "public_form" })
 
       console.info("[BackofficeDemoLeadUseCase][create] Lead criado com sucesso", { id: lead.id })
 

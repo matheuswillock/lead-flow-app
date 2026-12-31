@@ -32,6 +32,8 @@ export interface TeamCheckoutMasterProfile {
 export interface CreateTeamWithMemberInput {
   masterId: string
   teamName: string
+  color: string
+  icon: string
   memberProfileId: string
   memberRole: UserRole
   memberFunctions: UserFunction[]

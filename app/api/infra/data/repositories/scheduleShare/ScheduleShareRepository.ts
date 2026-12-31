@@ -1,10 +1,118 @@
+import type { StudioMeetRoomStatus } from "@prisma/client";
 import { prisma } from "../../prisma";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type {
   IScheduleShareRepository,
   LeadForScheduleShare,
   PublicScheduleShareRecord,
   ScheduleForScheduleShare,
 } from "./IScheduleShareRepository";
+
+const PUBLIC_SCHEDULE_SELECT = {
+  id: true,
+  date: true,
+  meetingTitle: true,
+  meetingLink: true,
+  meetingType: true,
+  publicShareTokenHash: true,
+  publicShareExpiresAt: true,
+  googleEventId: true,
+  googleCalendarId: true,
+  inviteDispatchLastPayload: true,
+  lead: {
+    select: {
+      id: true,
+      teamId: true,
+      managerId: true,
+      name: true,
+      meetingDate: true,
+      meetingTitle: true,
+      meetingLink: true,
+      meetingType: true,
+      isTransfer: true,
+      studioMeetRooms: {
+        where: { status: { in: ["scheduled", "live"] as StudioMeetRoomStatus[] } },
+        orderBy: { startsAt: "desc" },
+        take: 1,
+        select: { code: true },
+      },
+      closer: {
+        select: {
+          id: true,
+          timezone: true,
+          googleConnection: {
+            select: {
+              googleEmail: true,
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+function extractGoogleHtmlLink(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const raw = (payload as Record<string, unknown>).htmlLink;
+  return typeof raw === "string" ? raw : null;
+}
+
+function mapPublicScheduleRecord(schedule: {
+  id: string;
+  date: Date;
+  meetingTitle: string | null;
+  meetingLink: string | null;
+  meetingType: string | null;
+  publicShareTokenHash: string | null;
+  publicShareExpiresAt: Date | null;
+  googleEventId: string | null;
+  googleCalendarId: string | null;
+  inviteDispatchLastPayload: unknown;
+  lead: {
+    id: string;
+    teamId: string | null;
+    managerId: string;
+    name: string;
+    meetingDate: Date | null;
+    meetingTitle: string | null;
+    meetingLink: string | null;
+    meetingType: string | null;
+    isTransfer: boolean;
+    studioMeetRooms: Array<{ code: string }>;
+    closer: {
+      id: string;
+      timezone: string | null;
+      googleConnection: { googleEmail: string } | null;
+    } | null;
+  };
+}): PublicScheduleShareRecord {
+  return {
+    id: schedule.id,
+    date: schedule.date,
+    meetingTitle: schedule.meetingTitle,
+    meetingLink: schedule.meetingLink,
+    meetingType: schedule.meetingType,
+    publicShareTokenHash: schedule.publicShareTokenHash,
+    publicShareExpiresAt: schedule.publicShareExpiresAt,
+    googleEventId: schedule.googleEventId,
+    googleCalendarId: schedule.googleCalendarId,
+    googleHtmlLink: extractGoogleHtmlLink(schedule.inviteDispatchLastPayload),
+    closerGoogleEmail: schedule.lead.closer?.googleConnection?.googleEmail ?? null,
+    leadId: schedule.lead.id,
+    leadTeamId: schedule.lead.teamId,
+    leadManagerId: schedule.lead.managerId,
+    closerProfileId: schedule.lead.closer?.id ?? null,
+    studioMeetRoomCode: schedule.lead.studioMeetRooms[0]?.code ?? null,
+    leadName: schedule.lead.name,
+    leadMeetingDate: schedule.lead.meetingDate,
+    leadMeetingTitle: schedule.lead.meetingTitle,
+    leadMeetingLink: schedule.lead.meetingLink,
+    leadMeetingType: schedule.lead.meetingType,
+    closerTimezone: schedule.lead.closer?.timezone ?? null,
+    leadIsTransfer: schedule.lead.isTransfer === true,
+    rsvpLink: null,
+  };
+}
 
 export class ScheduleShareRepository implements IScheduleShareRepository {
   async findLeadForShare(leadId: string): Promise<LeadForScheduleShare | null> {
@@ -75,11 +183,13 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
   async updateScheduleShare(id: string, data: {
     publicShareTokenHash: string;
     publicShareExpiresAt: Date;
-  }): Promise<void> {
-    await prisma.leadsSchedule.update({
-      where: { id },
-      data,
-    });
+  }, audit: LeadAuditContext): Promise<void> {
+    await withLeadAuditContext(audit, (tx) =>
+      tx.leadsSchedule.update({
+        where: { id },
+        data,
+      }),
+    );
   }
 
   async findPublicScheduleByTokenHash(
@@ -88,32 +198,7 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
   ): Promise<PublicScheduleShareRecord | null> {
     const schedule = await prisma.leadsSchedule.findFirst({
       where: { publicShareTokenHash: tokenHash },
-      select: {
-        id: true,
-        date: true,
-        meetingTitle: true,
-        meetingLink: true,
-        meetingType: true,
-        publicShareTokenHash: true,
-        publicShareExpiresAt: true,
-        googleEventId: true,
-        googleCalendarId: true,
-        lead: {
-          select: {
-            name: true,
-            meetingDate: true,
-            meetingTitle: true,
-            meetingLink: true,
-            meetingType: true,
-            isTransfer: true,
-            closer: {
-              select: {
-                timezone: true,
-              },
-            },
-          },
-        },
-      },
+      select: PUBLIC_SCHEDULE_SELECT,
     });
 
     if (!schedule) {
@@ -141,73 +226,16 @@ export class ScheduleShareRepository implements IScheduleShareRepository {
         : null;
     }
 
-    return {
-      id: schedule.id,
-      date: schedule.date,
-      meetingTitle: schedule.meetingTitle,
-      meetingLink: schedule.meetingLink,
-      meetingType: schedule.meetingType,
-      publicShareTokenHash: schedule.publicShareTokenHash,
-      publicShareExpiresAt: schedule.publicShareExpiresAt,
-      googleEventId: schedule.googleEventId,
-      googleCalendarId: schedule.googleCalendarId,
-      leadName: schedule.lead.name,
-      leadMeetingDate: schedule.lead.meetingDate,
-      leadMeetingTitle: schedule.lead.meetingTitle,
-      leadMeetingLink: schedule.lead.meetingLink,
-      leadMeetingType: schedule.lead.meetingType,
-      closerTimezone: schedule.lead.closer?.timezone ?? null,
-      leadIsTransfer: schedule.lead.isTransfer === true,
-      rsvpLink: null,
-    };
+    return mapPublicScheduleRecord(schedule);
   }
 
   async findPublicScheduleById(scheduleId: string): Promise<PublicScheduleShareRecord | null> {
     const schedule = await prisma.leadsSchedule.findUnique({
       where: { id: scheduleId },
-      select: {
-        id: true,
-        date: true,
-        meetingTitle: true,
-        meetingLink: true,
-        meetingType: true,
-        publicShareTokenHash: true,
-        publicShareExpiresAt: true,
-        googleEventId: true,
-        googleCalendarId: true,
-        lead: {
-          select: {
-            name: true,
-            meetingDate: true,
-            meetingTitle: true,
-            meetingLink: true,
-            meetingType: true,
-            isTransfer: true,
-            closer: { select: { timezone: true } },
-          },
-        },
-      },
+      select: PUBLIC_SCHEDULE_SELECT,
     });
     if (!schedule) return null;
-    return {
-      id: schedule.id,
-      date: schedule.date,
-      meetingTitle: schedule.meetingTitle,
-      meetingLink: schedule.meetingLink,
-      meetingType: schedule.meetingType,
-      publicShareTokenHash: schedule.publicShareTokenHash,
-      publicShareExpiresAt: schedule.publicShareExpiresAt,
-      googleEventId: schedule.googleEventId,
-      googleCalendarId: schedule.googleCalendarId,
-      leadName: schedule.lead.name,
-      leadMeetingDate: schedule.lead.meetingDate,
-      leadMeetingTitle: schedule.lead.meetingTitle,
-      leadMeetingLink: schedule.lead.meetingLink,
-      leadMeetingType: schedule.lead.meetingType,
-      closerTimezone: schedule.lead.closer?.timezone ?? null,
-      leadIsTransfer: schedule.lead.isTransfer === true,
-      rsvpLink: null,
-    };
+    return mapPublicScheduleRecord(schedule);
   }
 
   async recordPublicInteraction(input: {

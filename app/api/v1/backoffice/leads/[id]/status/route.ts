@@ -58,7 +58,8 @@ export async function PUT(
         meetingType: optionalStringOrNull(data, "meetingType"),
         meetingExtraGuests:
           optionalStringArray(data, "meetingExtraGuests") ?? optionalStringArray(data, "extraGuests"),
-      }
+      },
+      result.access.profileId,
     )
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {

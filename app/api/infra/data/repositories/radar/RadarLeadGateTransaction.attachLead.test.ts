@@ -28,6 +28,7 @@ function makeUnitOfWork(discardedRows = 1) {
   const metricDeleteMany = mock(async () => ({ count: discardedRows }))
   const transaction = {
     $executeRaw: mock(async () => 1),
+    $queryRaw: mock(async () => []),
     publicFormSubmission: { updateMany: submissionUpdateMany },
     publicFormMetricEvent: { deleteMany: metricDeleteMany },
   }

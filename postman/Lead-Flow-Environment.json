@@ -469,6 +469,41 @@
       "type": "default",
       "enabled": true,
       "description": "Profile id do membro que vira master na troca de master da conta"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Profile id do usuário na tela Usuários e times"
+    },
+    {
+      "key": "registrationLinkId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Link de cadastro da equipe"
+    },
+    {
+      "key": "registrationRequestId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Cadastro recebido pelo link"
+    },
+    {
+      "key": "registrationToken",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Token público do link de cadastro"
+    },
+    {
+      "key": "pendingPaymentId",
+      "value": "",
+      "type": "default",
+      "enabled": true,
+      "description": "Pagamento pendente de usuário ou time"
     }
   ],
   "_postman_variable_scope": "environment"

@@ -144,7 +144,7 @@ export function createInboundIntakeAdapters(): Omit<ProcessInboundWebhookEventDe
           leadData,
           team.teamId,
           { authorAsStudio: true, body: "Lead criado via webhook v2", payload: activityPayload },
-          { autoScheduleMeeting: false },
+          { autoScheduleMeeting: false, origin: { source: "webhook", actorProfileId: null } },
         );
 
         if (!output.isValid) {
@@ -185,7 +185,7 @@ export function createInboundIntakeAdapters(): Omit<ProcessInboundWebhookEventDe
           changedFields.push("notes");
         }
 
-        if (changedFields.length > 0) await leadRepository.update(existing.id, patch);
+        if (changedFields.length > 0) await leadRepository.update(existing.id, patch, { actorProfileId: null, source: "webhook" });
 
         await leadActivityRepository.create({
           leadId: existing.id,
@@ -226,6 +226,7 @@ export function createInboundIntakeAdapters(): Omit<ProcessInboundWebhookEventDe
           ? await profileRepository.findContactById(request.lead.assignedTo)
           : null;
         const output = await leadScheduleService.createSchedule({
+          audit: { actorProfileId: null, source: "webhook" },
           leadId: request.lead.id,
           leadName: request.lead.name,
           leadEmail: request.lead.email,

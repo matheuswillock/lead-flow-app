@@ -42,7 +42,7 @@ const providerAttempt = {
   environment: "PRODUCTION" as const,
   externalAccountContext: "default",
   externalId: "bill_1",
-  requestFingerprint: "PIX:fp",
+  paymentInstructions: { method: "PIX" },
   status: "PENDING",
 }
 
@@ -88,6 +88,7 @@ describe("baixa externa da cobrança avulsa do backoffice", () => {
       externalId: "PIX-77",
       amountInCents: 15050,
       paidAt: now,
+      audit: { actorProfileId: "op-1", source: "backoffice" },
     })
     expect(deps.notifySale).toHaveBeenCalledWith(
       expect.objectContaining({

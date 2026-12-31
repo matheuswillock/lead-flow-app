@@ -26,6 +26,9 @@ function makeAttempt(ownerType: string): StoredPaymentProviderAttemptRecord {
   }
 }
 
+/** Reconciliação roda no cron: sem usuário autenticado. */
+const RECON_AUDIT = { actorProfileId: null, source: "cron" as const }
+
 function makeService(settleConfirmed: ReturnType<typeof mock>) {
   const updateAttemptWithLease = mock(async (input: { status: string }) => ({
     ...makeAttempt("BACKOFFICE_ADHESION"),
@@ -59,12 +62,12 @@ describe("PaymentProviderReconciliationService — owners sem compra", () => {
       return { ...makeAttempt("BACKOFFICE_ADHESION"), status: input.status as never }
     })
 
-    const result = await service.reconcile({ attempt: makeAttempt("BACKOFFICE_ADHESION"), method: "PIX", provider })
+    const result = await service.reconcile({ attempt: makeAttempt("BACKOFFICE_ADHESION"), method: "PIX", provider, audit: RECON_AUDIT })
 
     expect(order).toEqual(["settle", "transition"])
     expect(result.purchaseStatus).toBe("paid")
     expect(settleConfirmed).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerType: "BACKOFFICE_ADHESION", ownerId: "owner-1", externalId: "pix_1" }),
+      expect.objectContaining({ ownerType: "BACKOFFICE_ADHESION", ownerId: "owner-1", externalId: "pix_1", audit: RECON_AUDIT }),
     )
   })
 
@@ -75,7 +78,7 @@ describe("PaymentProviderReconciliationService — owners sem compra", () => {
     const { service, provider, updateAttemptWithLease } = makeService(settleConfirmed)
 
     await expect(
-      service.reconcile({ attempt: makeAttempt("BACKOFFICE_ADHESION"), method: "PIX", provider }),
+      service.reconcile({ attempt: makeAttempt("BACKOFFICE_ADHESION"), method: "PIX", provider, audit: RECON_AUDIT }),
     ).rejects.toThrow("Supabase Admin indisponível")
     expect(updateAttemptWithLease).not.toHaveBeenCalled()
   })
@@ -84,7 +87,7 @@ describe("PaymentProviderReconciliationService — owners sem compra", () => {
     const settleConfirmed = mock(async () => "settled")
     const { service, provider } = makeService(settleConfirmed)
 
-    await service.reconcile({ attempt: makeAttempt("OUTRO_OWNER"), method: "PIX", provider })
+    await service.reconcile({ attempt: makeAttempt("OUTRO_OWNER"), method: "PIX", provider, audit: RECON_AUDIT })
 
     expect(settleConfirmed).not.toHaveBeenCalled()
   })

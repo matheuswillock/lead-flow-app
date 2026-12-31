@@ -15,7 +15,9 @@ import {
   AlertDialogTitle,
 } from "@/components/reui/alert-dialog";
 import { Button } from "@/components/reui/button";
-import { API_CLIENT_BASE } from "@/lib/route-map";
+import { leadDeleteDialogDescription } from "@/lib/leads/lead-deletion-copy";
+import { refreshAfterLeadDeleted } from "@/lib/leads/lead-deletion-outcome";
+import { leadDeletionService } from "./lead-deletion/leadDeletionService";
 
 /**
  * "Excluir lead" dentro do lead aberto, com confirmação. Antes ficava escondido no menu "⋯" da
@@ -34,20 +36,24 @@ export function LeadDeleteAction({ leadId, leadName, supabaseId, teamId, onDelet
   const confirmDelete = async () => {
     setIsDeleting(true);
     try {
-      const response = await fetch(`${API_CLIENT_BASE}/leads/${leadId}`, {
-        method: "DELETE",
-        headers: {
-          ...(supabaseId ? { "x-supabase-user-id": supabaseId } : {}),
-          ...(teamId ? { "x-team-id": teamId } : {}),
-        },
-      });
-      if (!response.ok) throw new Error("Erro ao excluir lead");
-      toast.success("Lead excluído.");
+      const outcome = await leadDeletionService.deleteLead({ leadId, supabaseId, teamId });
+      if (outcome.kind === "error") {
+        toast.error(outcome.message);
+        return;
+      }
       setOpen(false);
-      await onDeleted();
-    } catch (error) {
-      console.error("[LeadDeleteAction] Erro ao excluir lead:", error);
-      toast.error("Não foi possível excluir o lead. Tente novamente.");
+      if (outcome.kind === "paused") {
+        // Pausa ativa: o lead continua no funil e o aviso traz o horário de liberação.
+        toast.warning(outcome.message);
+        return;
+      }
+      toast.success("Lead excluído.");
+      if (outcome.pauseNotice) toast.warning(outcome.pauseNotice);
+      // O lead já foi excluído: falha ao atualizar a lista vira aviso, nunca "exclusão falhou".
+      const refreshWarning = await refreshAfterLeadDeleted(onDeleted, (error) =>
+        console.error("[LeadDeleteAction] Lead excluído, mas a atualização da lista falhou:", error),
+      );
+      if (refreshWarning) toast.warning(refreshWarning);
     } finally {
       setIsDeleting(false);
     }
@@ -70,13 +76,14 @@ export function LeadDeleteAction({ leadId, leadName, supabaseId, teamId, onDelet
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir este lead?</AlertDialogTitle>
             <AlertDialogDescription className="[overflow-wrap:anywhere]">
-              {leadName} sai do funil junto com o histórico. Não dá para desfazer.
+              {leadDeleteDialogDescription(leadName)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting} className="max-lg:min-h-11">Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-lg:min-h-11"
+              variant="destructive"
+              className="max-lg:min-h-11"
               disabled={isDeleting}
               onClick={(event) => {
                 event.preventDefault();

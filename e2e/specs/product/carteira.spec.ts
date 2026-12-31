@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { injectE2eAuthCookie } from "../../fixtures/auth";
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids";
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../support/db";
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete";
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal";
 import { runResponsiveChecks } from "../../support/responsive";
 
@@ -24,7 +25,7 @@ async function seedCorporatePortfolioEntry() {
   if (!profile.activeTeamId) throw new Error("Team E2E não encontrado");
   const teamId = profile.activeTeamId;
 
-  await prisma.lead.deleteMany({ where: { id: CORPORATE_LEAD_ID } });
+  await hardDeleteLeadsByIds(prisma, [CORPORATE_LEAD_ID]);
   await prisma.lead.create({
     data: {
       id: CORPORATE_LEAD_ID,
@@ -163,7 +164,7 @@ test.describe("app/[supabaseId]/carteira", () => {
 
   test.afterAll(async () => {
     const prisma = getPrisma();
-    await prisma.lead.deleteMany({ where: { id: CORPORATE_LEAD_ID } });
+    await hardDeleteLeadsByIds(prisma, [CORPORATE_LEAD_ID]);
     await disconnectPrisma();
   });
 

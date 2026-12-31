@@ -47,7 +47,7 @@ export class CreateTaskUseCase implements ICreateTaskUseCase {
         isUrgent: input.isUrgent,
         assigneeProfileIds: validAssigneeIds,
       },
-    });
+    }, { actorProfileId: input.creatorProfileId, source: "app" });
 
     let googleResults;
     try {

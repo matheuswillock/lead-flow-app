@@ -15,6 +15,14 @@ describe("resolveExternalRenewal (mesma regra da regularização paga)", () => {
     expect(resolveExternalRenewal(base)?.nextDueDate.toISOString()).toBe("2026-12-05T00:00:00.000Z")
   })
 
+  it("atraso maior que um ciclo conta da data da baixa, para a conta não continuar vencida", () => {
+    const overdue = new Date("2026-08-05T00:00:00.000Z")
+
+    expect(
+      resolveExternalRenewal({ ...base, currentDueDate: overdue, chargeDueDate: overdue })?.nextDueDate.toISOString()
+    ).toBe("2026-12-29T12:00:00.000Z")
+  })
+
   it("respeita o prazo da assinatura (anual, trimestral) no vocabulário do Asaas", () => {
     expect(
       resolveExternalRenewal({ ...base, subscriptionCycle: "YEARLY" })?.nextDueDate.toISOString()

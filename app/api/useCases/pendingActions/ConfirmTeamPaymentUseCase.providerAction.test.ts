@@ -74,7 +74,11 @@ describe("ConfirmTeamPaymentUseCase — ação de provedor consulta o provedor",
     const result = await runConfirm()
 
     expect(result.isValid).toBe(true)
-    expect(providerPayment.settle).toHaveBeenCalledWith({ id: "pa-1", providerAttemptId: "attempt-1" })
+    expect(providerPayment.settle).toHaveBeenCalledWith({
+      id: "pa-1",
+      providerAttemptId: "attempt-1",
+      audit: { actorProfileId: "profile-master-1", source: "app" },
+    })
     expect(createAsaasClientMock).not.toHaveBeenCalled()
     expect(applyPendingActionByPaymentIdMock).not.toHaveBeenCalled()
   })

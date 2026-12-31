@@ -1,7 +1,10 @@
 import { Output } from "@/lib/output";
 import type { TeamMeetingSlotReservationSource } from "@prisma/client";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export interface CreateScheduleParams {
+  /** Autor e origem do agendamento. Quem não tem usuário autenticado informa `actorProfileId: null`. */
+  audit: LeadAuditContext;
   leadId: string;
   leadName: string;
   leadEmail: string | null;

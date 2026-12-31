@@ -90,7 +90,7 @@ export async function PUT(
           : undefined,
       meetingExtraGuests:
         optionalStringArray(data, "meetingExtraGuests") ?? optionalStringArray(data, "extraGuests"),
-    })
+    }, result.access.profileId)
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);
@@ -112,7 +112,7 @@ export async function DELETE(
     if (denied) return denied
 
     const { id } = await params
-    const output = await backofficeLeadUseCase.deleteLead(id)
+    const output = await backofficeLeadUseCase.deleteLead(id, result.access.profileId)
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
   } catch (error) {
     rethrowIfPrerenderInterrupted(error);

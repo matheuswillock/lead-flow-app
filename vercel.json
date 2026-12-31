@@ -109,6 +109,17 @@
         }
       ]
     },
+    "app/api/queues/whatsapp-studio-audio-transcription/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "whatsapp-studio-audio-transcription",
+          "retryAfterSeconds": 30,
+          "initialDelaySeconds": 0,
+          "maxConcurrency": 1
+        }
+      ]
+    },
     "app/api/queues/radar-profile-sync/route.ts": {
       "experimentalTriggers": [
         {
@@ -275,6 +286,14 @@
     {
       "path": "/api/v1/leads/cron/follow-up-reminders",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/v1/leads/cron/lead-deletion-alerts",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/v1/leads/cron/purge-deleted-leads",
+      "schedule": "0 6 * * *"
     },
     {
       "path": "/api/v1/teams/cron/team-deletion-exports",

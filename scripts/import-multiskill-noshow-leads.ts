@@ -8,6 +8,10 @@ import {
 } from "@prisma/client";
 import { MULTISKILL_TEAM_NAME } from "../lib/multiskill/constants";
 import { readXlsxRowsFromFile } from "../lib/spreadsheet/readXlsxRows";
+import { setLeadAuditContext, type LeadAuditContext } from "../lib/leads/lead-audit-context";
+
+/** Escrita feita por script operacional: sem usuário autenticado. */
+const SCRIPT_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "script" };
 
 const prisma = new PrismaClient();
 
@@ -441,49 +445,52 @@ async function run() {
           continue;
         }
 
-        const createdLead = await prisma.lead.create({
-          data: {
-            leadCode,
-            status: LeadStatus.new_opportunity,
-            manager: { connect: { id: BRUNO_PROFILE_ID } },
-            team: { connect: { id: MULTISKILL_TEAM_ID } },
-            assignee: { connect: { id: assignedTo } },
-            closer: { connect: { id: BRUNO_PROFILE_ID } },
-            creator: { connect: { id: BRUNO_PROFILE_ID } },
-            updater: { connect: { id: BRUNO_PROFILE_ID } },
-            name: row.name,
-            email: email || null,
-            phone: row.phone || null,
-            currentHealthPlan: row.currentHealthPlan || null,
-            currentValue: row.currentValue ?? null,
-            notes: row.notes || null,
-            originChannel: LeadOriginChannel.csv_import,
-            isTransfer: true,
-            meetingDate: null,
-            meetingTitle: null,
-            meetingNotes: null,
-            meetingLink: null,
-            meetingType: null,
-            meetingPresenceConfirmed: false,
-            meetingPresenceConfirmedAt: null,
-            followUpAt: null,
-            followUpNotes: null,
-            followUpSourceStatus: null,
-            activities: {
-              create: {
-                type: ActivityType.note,
-                body: "Lead importado via script MultiSkill NoShow",
-                payload: {
-                  source: "import-multiskill-noshow-leads.ts",
-                  originalCode: row.originalCode ?? null,
-                  sourceTeam: row.sourceTeam ?? null,
-                  rowNumber: row.rowNumber,
+        const createdLead = await prisma.$transaction(async (tx) => {
+          await setLeadAuditContext(tx, SCRIPT_LEAD_AUDIT);
+          return tx.lead.create({
+            data: {
+              leadCode,
+              status: LeadStatus.new_opportunity,
+              manager: { connect: { id: BRUNO_PROFILE_ID } },
+              team: { connect: { id: MULTISKILL_TEAM_ID } },
+              assignee: { connect: { id: assignedTo } },
+              closer: { connect: { id: BRUNO_PROFILE_ID } },
+              creator: { connect: { id: BRUNO_PROFILE_ID } },
+              updater: { connect: { id: BRUNO_PROFILE_ID } },
+              name: row.name,
+              email: email || null,
+              phone: row.phone || null,
+              currentHealthPlan: row.currentHealthPlan || null,
+              currentValue: row.currentValue ?? null,
+              notes: row.notes || null,
+              originChannel: LeadOriginChannel.csv_import,
+              isTransfer: true,
+              meetingDate: null,
+              meetingTitle: null,
+              meetingNotes: null,
+              meetingLink: null,
+              meetingType: null,
+              meetingPresenceConfirmed: false,
+              meetingPresenceConfirmedAt: null,
+              followUpAt: null,
+              followUpNotes: null,
+              followUpSourceStatus: null,
+              activities: {
+                create: {
+                  type: ActivityType.note,
+                  body: "Lead importado via script MultiSkill NoShow",
+                  payload: {
+                    source: "import-multiskill-noshow-leads.ts",
+                    originalCode: row.originalCode ?? null,
+                    sourceTeam: row.sourceTeam ?? null,
+                    rowNumber: row.rowNumber,
+                  },
+                  author: { connect: { id: BRUNO_PROFILE_ID } },
                 },
-                author: { connect: { id: BRUNO_PROFILE_ID } },
               },
             },
-          },
-          select: { id: true },
+            select: { id: true },
+          });
         });
 
         counters.created += 1;

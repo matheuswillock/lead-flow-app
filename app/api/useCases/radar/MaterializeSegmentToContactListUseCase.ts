@@ -1,9 +1,9 @@
 import { Output } from "@/lib/output"
 import { listRadarSegmentEmailRecipients } from "@/lib/radar/list-segment-recipients"
 import type { TeamAccess as TeamContext } from "@/app/api/v1/utils/teamAccess"
+import { isValidRadarSegmentAudience } from "@/lib/radar/validate-segment-audience"
 import {
   CUSTOM_RADAR_SEGMENT_PREFIX,
-  isValidRadarSegmentAudience,
   parseCampaignRadarSegmentSlug,
 } from "@/lib/radar/segment-audience"
 import { isRadarSegmentSlug } from "@/lib/radar/segment-config"

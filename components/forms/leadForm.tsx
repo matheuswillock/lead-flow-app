@@ -30,6 +30,7 @@ import {
     getMeetingPresenceBadgeClass,
     getMeetingPresenceBadgeLabel,
     getMeetingPresenceAlertLabel,
+    hasMeetingStarted,
     isMeetingPresenceConfirmationDue,
 } from "@/lib/lead-meeting";
 import {
@@ -807,11 +808,9 @@ export function LeadForm({
                                         >
                                             {getMeetingPresenceAlertLabel()}
                                         </Badge>
-                                    ) : canConfirmMeetingPresence({
-                                        status: scheduleSummary?.status,
-                                        meetingDate: scheduleSummary?.meetingDate,
-                                        isTransfer: isPreSchedule,
-                                    }) ? (
+                                    ) : scheduleSummary?.status === "scheduled" &&
+                                        !isPreSchedule &&
+                                        !!scheduleSummary?.meetingDate ? (
                                         <Badge
                                             variant="outline"
                                             className={cn(getMeetingPresenceBadgeClass("pending"))}
@@ -861,7 +860,12 @@ export function LeadForm({
                                         <Button
                                             type="button"
                                             variant={meetingHealdValue === "yes" ? "default" : "outline"}
-                                            disabled={isLoading || isUpdating || meetingHealdSaving}
+                                            disabled={
+                                                isLoading ||
+                                                isUpdating ||
+                                                meetingHealdSaving ||
+                                                !hasMeetingStarted(scheduleSummary?.meetingDate)
+                                            }
                                             onClick={() => {
                                                 const next = meetingHealdValue === "yes" ? "no" : "yes";
                                                 onMeetingHealdChange?.(next);

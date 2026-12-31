@@ -51,6 +51,23 @@ export class BackofficeWhatsAppStudioService implements IBackofficeWhatsAppStudi
     }
     return payload.result.teams
   }
+
+  async searchUsers(
+    query: string,
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>> {
+    const params = new URLSearchParams({ q: query })
+    const response = await fetch(
+      `${API_CLIENT_BASE}/backoffice/whatsapp-studio/users?${params.toString()}`,
+      { cache: "no-store" },
+    )
+    const payload = (await response.json()) as OutputEnvelope<{
+      users: Array<{ id: string; fullName: string | null; email: string }>
+    }>
+    if (!response.ok || !payload.isValid || !payload.result) {
+      throw new Error(payload.errorMessages?.[0] ?? "Não foi possível buscar os usuários")
+    }
+    return payload.result.users
+  }
 }
 
 export const backofficeWhatsAppStudioService = new BackofficeWhatsAppStudioService()

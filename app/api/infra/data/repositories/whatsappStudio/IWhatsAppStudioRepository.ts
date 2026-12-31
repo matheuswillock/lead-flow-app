@@ -4,7 +4,9 @@ import type {
   WhatsAppStudioMessageDirection,
   WhatsAppStudioMessageStatus,
   WhatsAppStudioMessageType,
+  WhatsAppStudioTranscriptionStatus,
 } from "@prisma/client"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export interface WhatsAppAddonProductCatalogItem {
   id: string
@@ -80,6 +82,14 @@ export interface BackofficeDapiConfigRecord {
   webhookSecretPrevious: string | null
   audioRecordingEnabled: boolean
   audioRecordingTeamIds: string[]
+  audioTranscriptionEnabled: boolean
+  audioTranscriptionTeamIds: string[]
+  audioTranscriptionUserIds: string[]
+  whisperBaseUrl: string | null
+  whisperApiKey: string | null
+  whisperModel: string | null
+  whisperEffort?: string | null
+  whisperTimeoutMs: number | null
   updatedAt: Date | null
 }
 
@@ -99,6 +109,8 @@ export interface LeadOwnersPatch {
   leadId: string
   assignedTo?: string | null
   closerId?: string | null
+  /** Quem alterou os donos e de onde: gravado na auditoria do lead, na mesma transação. */
+  audit: LeadAuditContext
 }
 
 export interface ConversationAssigneeSummary {
@@ -177,6 +189,11 @@ export interface ConversationMessageRecord {
   mediaUrl: string | null
   mediaMimeType: string | null
   mediaFileName: string | null
+  transcription: string | null
+  transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
+  transcriptionError: string | null
+  transcribedAt: Date | null
+  transcriptionAttempts: number
   status: WhatsAppStudioMessageStatus
   sentByProfileId: string | null
   timestamp: Date
@@ -204,15 +221,55 @@ export interface TeamLeadForWhatsApp {
   closerId: string | null
 }
 
+export interface TeamMasterWhatsAppNotificationTarget {
+  teamId: string
+  teamName: string
+  masterProfileId: string
+  masterSupabaseId: string | null
+  masterEmail: string
+  masterName: string | null
+}
+
+export interface WhatsAppStudioMessageTranscriptionRecord {
+  id: string
+  conversationId: string
+  teamId: string
+  type: WhatsAppStudioMessageType
+  mediaUrl: string | null
+  mediaMimeType: string | null
+  mediaFileName: string | null
+  deletedAt: Date | null
+  transcription: string | null
+  transcriptionStatus: WhatsAppStudioTranscriptionStatus | null
+  transcriptionError: string | null
+  transcribedAt: Date | null
+  transcriptionAttempts: number
+}
+
 export interface IWhatsAppStudioRepository {
   getBackofficeDapiConfig(): Promise<BackofficeDapiConfigRecord | null>
   findTeamsByIds(ids: string[]): Promise<Array<{ id: string; name: string }>>
+  findProfilesByIds(ids: string[]): Promise<Array<{ id: string; fullName: string | null; email: string }>>
+  searchProfilesByQuery(
+    query: string,
+  ): Promise<Array<{ id: string; fullName: string | null; email: string }>>
+  findTeamMasterForWhatsAppNotification(
+    teamId: string,
+  ): Promise<TeamMasterWhatsAppNotificationTarget | null>
   upsertBackofficeDapiConfig(input: {
     apiKey?: string | null
     webhookSecret?: string | null
     webhookSecretPrevious?: string | null
     audioRecordingEnabled?: boolean
     audioRecordingTeamIds?: string[]
+    audioTranscriptionEnabled?: boolean
+    audioTranscriptionTeamIds?: string[]
+    audioTranscriptionUserIds?: string[]
+    whisperBaseUrl?: string | null
+    whisperApiKey?: string | null
+    whisperModel?: string | null
+    whisperEffort?: string | null
+    whisperTimeoutMs?: number | null
     baseUrl: string
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>
@@ -242,6 +299,15 @@ export interface IWhatsAppStudioRepository {
       disconnectedReason?: string | null
     },
   ): Promise<TeamWhatsAppConnectionRecord | null>
+  claimDisconnectFromConnected(
+    sessionId: string,
+    data: {
+      status: WhatsAppStudioConnectionStatus
+      phoneNumber?: string | null
+      displayName?: string | null
+      disconnectedReason?: string | null
+    },
+  ): Promise<boolean>
   findUniqueLeadMatchByPhone(teamId: string, phoneDigits: string): Promise<LeadMatchForPhone | null>
   upsertConversationFromWebhook(
     input: UpsertWebhookConversationInput,
@@ -276,6 +342,27 @@ export interface IWhatsAppStudioRepository {
   ): Promise<void>
   updateConversationAvatar(conversationId: string, avatarUrl: string): Promise<void>
   updateMessageMediaUrl(teamId: string, messageId: string, mediaUrl: string): Promise<void>
+  findProfileNameById?(profileId: string): Promise<string | null>
+  findMessageForTranscription(
+    teamId: string,
+    messageId: string,
+  ): Promise<WhatsAppStudioMessageTranscriptionRecord | null>
+  claimMessageTranscriptionPending(
+    teamId: string,
+    messageId: string,
+    options?: { regenerate?: boolean; maxAttempts?: number },
+  ): Promise<boolean>
+  markMessageTranscriptionProcessing(teamId: string, messageId: string): Promise<boolean>
+  saveMessageTranscriptionResult(
+    teamId: string,
+    messageId: string,
+    data: {
+      status: "pending" | "completed" | "failed"
+      transcription?: string | null
+      error?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<void>
   listConversations(input: {
     teamId: string
     restrictToProfileId: string | null

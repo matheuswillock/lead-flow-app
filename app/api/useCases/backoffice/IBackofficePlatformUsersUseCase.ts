@@ -3,6 +3,8 @@ import type { Output } from "@/lib/output"
 export interface BackofficeExternalPaymentInput {
   reference: string
   proofUrl?: string | null
+  /** Comprovantes além do primeiro. */
+  additionalProofUrls?: string[]
   paidAt?: string | null
 }
 
@@ -25,17 +27,6 @@ export interface IBackofficePlatformUsersUseCase {
 
   listMasterUserTeams(masterProfileId: string): Promise<Output>
 
-  getMasterUserInvoices(
-    masterProfileId: string,
-    options: {
-      page: number
-      pageSize: number
-      status?: string
-      period?: string
-      timezone?: string
-    }
-  ): Promise<Output>
-
   listMasterUserPendingActions(masterProfileId: string): Promise<Output>
 
   cancelMasterUserPendingAction(
@@ -46,11 +37,6 @@ export interface IBackofficePlatformUsersUseCase {
       backofficeUserId: string | null
       backofficeEmail: string
     }
-  ): Promise<Output>
-
-  getMasterUserInvoiceById(
-    masterProfileId: string,
-    invoiceId: string
   ): Promise<Output>
 
   updateMasterUserInvoice(
@@ -102,7 +88,7 @@ export interface IBackofficePlatformUsersUseCase {
     }
   ): Promise<Output>
 
-  deleteMasterUser(masterProfileId: string): Promise<Output>
+  deleteMasterUser(masterProfileId: string, actorProfileId: string): Promise<Output>
 
   addMemberToMasterUser(
     masterProfileId: string,
@@ -141,6 +127,7 @@ export interface IBackofficePlatformUsersUseCase {
 
   deleteTeamFromMasterUser(
     masterProfileId: string,
-    teamId: string
+    teamId: string,
+    actorProfileId: string
   ): Promise<Output>
 }

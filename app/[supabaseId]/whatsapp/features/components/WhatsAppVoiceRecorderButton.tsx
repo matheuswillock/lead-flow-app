@@ -1,81 +1,162 @@
 "use client"
 
-import { Loader2, Mic, Square, Trash2 } from "lucide-react"
+import { AlertCircle, ChevronDown, Loader2, Mic } from "lucide-react"
 import { Button } from "@/components/reui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/reui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/reui/tooltip"
 import { cn } from "@/lib/utils"
-import { useVoiceRecorder } from "../hooks/useVoiceRecorder"
-import { formatRecordingTime } from "../hooks/voiceRecorderState"
+import type { AudioInputDeviceOption, MicrophonePermissionState } from "../hooks/audioInputDevices"
+import type { VoiceRecorderStatus } from "../hooks/voiceRecorderState"
 
 // Mesmo alvo de toque do clipe do composer.
 const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
 
 interface WhatsAppVoiceRecorderButtonProps {
   disabled: boolean
-  onRecorded: (file: File) => void
+  status: VoiceRecorderStatus
+  devices: AudioInputDeviceOption[]
+  selectedDeviceId: string
+  permissionState: MicrophonePermissionState
+  isRequestingPermission: boolean
+  onSelectDevice: (deviceId: string) => void
+  onRequestPermission: () => void
+  onOpenDeviceMenu?: () => void
+  onStart: () => void
 }
 
-export function WhatsAppVoiceRecorderButton({ disabled, onRecorded }: WhatsAppVoiceRecorderButtonProps) {
-  const { status, elapsedMs, start, stop, cancel } = useVoiceRecorder({ onRecorded })
-  const isRecording = status === "recording"
-  const isBusy = status === "requesting" || status === "processing"
-  const label = isRecording ? "Parar gravação" : "Gravar áudio"
+export function WhatsAppVoiceRecorderButton({
+  disabled,
+  status,
+  devices,
+  selectedDeviceId,
+  permissionState,
+  isRequestingPermission,
+  onSelectDevice,
+  onRequestPermission,
+  onOpenDeviceMenu,
+  onStart,
+}: WhatsAppVoiceRecorderButtonProps) {
+  const isBusy = status === "requesting" || status === "processing" || status === "sending"
+  const activeMicLabel =
+    devices.find((device) => device.deviceId === selectedDeviceId)?.label ?? "Microfone padrão"
+  const hasRealDevices = devices.some((device) => device.hasRealDeviceId)
+  const needsPermissionPrompt =
+    permissionState === "prompt" || (permissionState === "unknown" && !hasRealDevices)
+
+  const permissionBadge =
+    permissionState === "granted"
+      ? { label: "Liberado", className: "text-emerald-600 dark:text-emerald-400" }
+      : permissionState === "denied"
+        ? { label: "Bloqueado", className: "text-destructive" }
+        : { label: "Não liberado", className: "text-muted-foreground" }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="inline-flex items-center">
       <TooltipProvider delayDuration={200}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               type="button"
               size="icon-sm"
-              variant={isRecording ? "destructive" : "ghost"}
-              aria-label={label}
-              aria-pressed={isRecording}
-              disabled={isBusy || (disabled && !isRecording)}
-              onClick={() => (isRecording ? stop() : void start())}
-              className={cn("relative rounded-full", !isRecording && "text-muted-foreground", COARSE_TARGET)}
+              variant="ghost"
+              aria-label="Gravar áudio"
+              disabled={disabled || isBusy}
+              onClick={onStart}
+              className={cn("rounded-full text-muted-foreground", COARSE_TARGET)}
             >
-              {isRecording ? (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 animate-ping rounded-full ring-2 ring-destructive/40 motion-reduce:animate-none motion-reduce:ring-0"
-                />
-              ) : null}
               {isBusy ? (
                 <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              ) : isRecording ? (
-                <Square aria-hidden="true" className="size-3 fill-current" />
               ) : (
                 <Mic aria-hidden="true" />
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
+          <TooltipContent>Gravar áudio ({activeMicLabel})</TooltipContent>
         </Tooltip>
       </TooltipProvider>
 
-      <span className="sr-only" aria-live="polite">
-        {isRecording ? "Gravando áudio" : ""}
-      </span>
-
-      {isRecording ? (
-        <>
-          <span role="timer" className="min-w-9 text-xs font-medium tabular-nums text-destructive">
-            {formatRecordingTime(elapsedMs)}
-          </span>
+      <DropdownMenu onOpenChange={(open) => { if (open) onOpenDeviceMenu?.() }}>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost"
-            aria-label="Descartar gravação"
-            onClick={cancel}
-            className={cn("rounded-full text-muted-foreground", COARSE_TARGET)}
+            aria-label="Selecionar microfone"
+            disabled={disabled || isBusy}
+            className={cn(
+              "-ml-0.5 rounded-full text-muted-foreground hover:text-foreground",
+              "[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-8",
+            )}
           >
-            <Trash2 aria-hidden="true" />
+            <ChevronDown aria-hidden="true" className="size-3.5" />
           </Button>
-        </>
-      ) : null}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          side="top"
+          className="w-auto min-w-72 max-w-[min(28rem,calc(100vw-2rem))]"
+        >
+          <DropdownMenuLabel className="flex items-center justify-between gap-2">
+            <span>Microfone</span>
+            <span className={cn("text-[11px] font-medium", permissionBadge.className)}>
+              {permissionBadge.label}
+            </span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+
+          {needsPermissionPrompt ? (
+            <>
+              <DropdownMenuItem
+                disabled={isRequestingPermission}
+                onSelect={(event) => {
+                  event.preventDefault()
+                  onRequestPermission()
+                }}
+                className="gap-2 text-primary focus:text-primary"
+              >
+                {isRequestingPermission ? (
+                  <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin" />
+                ) : (
+                  <Mic aria-hidden="true" className="size-4 shrink-0" />
+                )}
+                <span>Permitir acesso ao microfone</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : permissionState === "denied" ? (
+            <>
+              <div className="flex items-start gap-2 px-2 py-1.5 text-xs text-destructive">
+                <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Microfone bloqueado no navegador. Libere a permissão nas configurações do site.
+                </span>
+              </div>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+
+          <DropdownMenuRadioGroup value={selectedDeviceId} onValueChange={onSelectDevice}>
+            {devices.map((device) => (
+              <DropdownMenuRadioItem
+                key={device.deviceId}
+                value={device.deviceId}
+                className="items-start py-2"
+              >
+                <span className="whitespace-normal break-words leading-snug">{device.label}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

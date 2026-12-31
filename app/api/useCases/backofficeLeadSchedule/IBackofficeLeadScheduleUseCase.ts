@@ -29,6 +29,7 @@ export interface IBackofficeLeadScheduleUseCase {
     target: "all" | "single" | "new"
     email?: string
     emails?: string[]
+    actorProfileId: string
   }): Promise<Output>
 }
 

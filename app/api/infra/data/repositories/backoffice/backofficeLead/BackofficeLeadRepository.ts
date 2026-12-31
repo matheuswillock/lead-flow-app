@@ -11,7 +11,9 @@ import type {
   ListBackofficeLeadsParams,
   UpdateBackofficeLeadInput,
   UpdateBackofficeLeadStatusInput,
+  DeleteBackofficeLeadOptions,
 } from "./IBackofficeLeadRepository"
+import { setLeadAuditContext, withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 const backofficeLeadUserSelect = {
   id: true,
@@ -45,8 +47,8 @@ const backofficeLeadInclude = {
 } satisfies Prisma.BackofficeLeadInclude
 
 export class BackofficeLeadRepository implements IBackofficeLeadRepository {
-  async create(data: CreateBackofficeLeadInput): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.create({
+  async create(data: CreateBackofficeLeadInput, audit: LeadAuditContext): Promise<BackofficeLeadWithRelations> {
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.create({
       data: {
         id: data.id,
         name: data.name,
@@ -73,7 +75,7 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         qualificationProfileFit: data.qualificationProfileFit ?? null,
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
   async findMany(params?: ListBackofficeLeadsParams): Promise<BackofficeLeadWithRelations[]> {
@@ -102,9 +104,10 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
 
   async update(
     id: string,
-    data: UpdateBackofficeLeadInput
+    data: UpdateBackofficeLeadInput,
+    audit: LeadAuditContext
   ): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.update({
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.update({
       where: { id },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
@@ -132,14 +135,15 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
         ...(data.qualificationProfileFit !== undefined ? { qualificationProfileFit: data.qualificationProfileFit } : {}),
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
   async updateStatus(
     id: string,
-    data: UpdateBackofficeLeadStatusInput
+    data: UpdateBackofficeLeadStatusInput,
+    audit: LeadAuditContext
   ): Promise<BackofficeLeadWithRelations> {
-    return prisma.backofficeLead.update({
+    return withLeadAuditContext(audit, (tx) => tx.backofficeLead.update({
       where: { id },
       data: {
         status: data.status,
@@ -157,13 +161,30 @@ export class BackofficeLeadRepository implements IBackofficeLeadRepository {
           : {}),
       },
       include: backofficeLeadInclude,
-    })
+    }))
   }
 
-  async delete(id: string): Promise<void> {
+  /**
+   * Manda o lead para a lixeira (a exclusão física é bloqueada pelo banco). Adesões ficam: a purga
+   * recusa lead com adesão, e apagá-las aqui perderia dado de contrato.
+   * `sourceExternalId` é liberado em toda exclusão: o índice único não é parcial e a extensão esconde
+   * a lixeira da busca por chave, então um lead na lixeira bloquearia o próximo envio com a mesma chave.
+   * O valor antigo fica no `before` da linha de auditoria, então nada se perde.
+   */
+  async delete(id: string, options: DeleteBackofficeLeadOptions): Promise<void> {
+    const source = options.source ?? "backoffice"
+
     await prisma.$transaction(async (tx) => {
-      await tx.backofficeAdhesion.deleteMany({ where: { leadId: id } })
-      await tx.backofficeLead.delete({ where: { id } })
+      await setLeadAuditContext(tx, { actorProfileId: options.actorProfileId, source })
+      // `deletedAt` no where desliga a injeção de lixeira da extensão: o update enxerga só leads ativos.
+      await tx.backofficeLead.updateMany({
+        where: { id, deletedAt: null },
+        data: {
+          deletedAt: new Date(),
+          deletedByProfileId: options.actorProfileId,
+          sourceExternalId: null,
+        },
+      })
     })
   }
 }

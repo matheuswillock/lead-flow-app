@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 
 const tx = {
+  // setLeadAuditContext grava o autor da transação com set_config via $queryRaw.
+  $queryRaw: mock(async (..._args: unknown[]) => []),
   profile: {
     findFirst: mock(async () => ({
       id: "closer-1",

@@ -33,6 +33,7 @@ describe("ProcessDApiWebhookUseCase", () => {
         findConnectionByWebhookToken: async (tok) =>
           tok === "valid-token" ? makeConnection() : null,
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
@@ -66,6 +67,7 @@ describe("ProcessDApiWebhookUseCase", () => {
           updatedData = data as Record<string, unknown>
           return makeConnection({ status: "connected" })
         },
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
         insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
@@ -104,6 +106,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => ({
           id: "lead-1",
           assignedTo: "sdr-1",
@@ -171,6 +174,7 @@ describe("ProcessDApiWebhookUseCase", () => {
       {
         findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
         updateConnectionBySessionId: async () => null,
+        claimDisconnectFromConnected: async () => false,
         findUniqueLeadMatchByPhone: async () => null,
         upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: "x" }),
         insertMessageIdempotent: async (input) => {
@@ -293,5 +297,77 @@ describe("ProcessDApiWebhookUseCase", () => {
     })
 
     expect(statusId).toBe("AC9831DDA691236BA3CE4909A187B703")
+  })
+
+  it("notifica o master por e-mail quando uma conexão ativa é desconectada", async () => {
+    const notifications: Array<{ teamId: string; connectionId: string; reason: string | null }> = []
+    const useCase = new ProcessDApiWebhookUseCase(
+      {
+        findConnectionByWebhookToken: async () => makeConnection({ status: "connected" }),
+        updateConnectionBySessionId: async () => makeConnection({ status: "logged_out" }),
+        claimDisconnectFromConnected: async () => true,
+        findUniqueLeadMatchByPhone: async () => null,
+        upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
+        insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
+        updateMessageStatusByExternalId: async () => undefined,
+        updateConversationAvatar: async () => undefined,
+      },
+      { getContactAvatar: async () => null },
+      async () => undefined,
+      async () => undefined,
+      async (input) => {
+        notifications.push(input)
+      },
+    )
+
+    const output = await useCase.execute("valid-token", {
+      event: "connection.status",
+      sessionId: "team-team-1",
+      data: { status: "logged_out", reason: "401: logged out from another device" },
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(notifications).toEqual([
+      {
+        teamId: "team-1",
+        connectionId: "conn-1",
+        reason: "401: logged out from another device",
+      },
+    ])
+  })
+
+  it("não envia e-mail duplicado se a conexão já estava desconectada", async () => {
+    let notified = 0
+    const useCase = new ProcessDApiWebhookUseCase(
+      {
+        findConnectionByWebhookToken: async () => makeConnection({ status: "logged_out" }),
+        updateConnectionBySessionId: async () => makeConnection({ status: "disconnected" }),
+        claimDisconnectFromConnected: async () => false,
+        findUniqueLeadMatchByPhone: async () => null,
+        upsertConversationFromWebhook: async () => ({ id: "conv-1", contactAvatarUrl: null }),
+        insertMessageIdempotent: async () => ({ created: true, id: "msg-1" }),
+        updateMessageContentByExternalId: async () => undefined,
+        markMessageDeletedByExternalId: async () => undefined,
+        updateMessageStatusByExternalId: async () => undefined,
+        updateConversationAvatar: async () => undefined,
+      },
+      { getContactAvatar: async () => null },
+      async () => undefined,
+      async () => undefined,
+      async () => {
+        notified += 1
+      },
+    )
+
+    const output = await useCase.execute("valid-token", {
+      event: "connection.status",
+      sessionId: "team-team-1",
+      data: { status: "disconnected" },
+    })
+
+    expect(output.isValid).toBe(true)
+    expect(notified).toBe(0)
   })
 })

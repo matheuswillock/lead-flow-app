@@ -344,7 +344,11 @@ export class BillingGracePaymentService implements IBillingGracePaymentService {
         confirmedAt: new Date(),
       })
       if (confirmed) {
-        const completedNow = await billingGracePaymentRepository.completeAndRestoreAccess(confirmed.id)
+        // Confirmado na própria requisição da tela: o autor é o master autenticado (resolvido pelo supabaseId).
+        const completedNow = await billingGracePaymentRepository.completeAndRestoreAccess(confirmed.id, {
+          actorProfileId: account.accountId,
+          source: "app",
+        })
         const completed = completedNow ?? confirmed
         await this.cutOverLegacyAsaas(completed)
         if (completedNow) await this.notifyRevokedUsers(completedNow)

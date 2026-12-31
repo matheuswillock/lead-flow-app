@@ -3,10 +3,18 @@
 #
 # Pré-requisitos DNS (registros A → IP da VPS):
 #   ops.corretorstudio.com
+#   whisper.corretorstudio.com
 #
 # evo.corretorstudio.com e n8n.corretorstudio.com removidos — Evolution/N8N
 # não rodam mais nesta VPS (ver docker-compose.vps.yml).
 
 ops.corretorstudio.com {
 	reverse_proxy 127.0.0.1:9090
+}
+
+whisper.corretorstudio.com {
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8000
 }

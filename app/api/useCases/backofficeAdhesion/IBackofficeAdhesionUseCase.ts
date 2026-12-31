@@ -8,6 +8,7 @@ import type {
   BackofficeAdhesionUpdateInput,
 } from "@/app/api/services/backofficeAdhesion/IBackofficeAdhesionService"
 import type { AsaasAccountId } from "@/lib/asaas"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 
 export interface IBackofficeAdhesionUseCase {
   list(input: {
@@ -17,11 +18,15 @@ export interface IBackofficeAdhesionUseCase {
     query?: string
   }): Promise<Output>
   getOptions(): Promise<Output>
-  create(input: BackofficeAdhesionCreateInput, createdByBackofficeUserId: string | null): Promise<Output>
-  update(id: string, input: BackofficeAdhesionUpdateInput): Promise<Output>
-  deletePending(id: string): Promise<Output>
+  create(
+    input: BackofficeAdhesionCreateInput,
+    createdByBackofficeUserId: string | null,
+    audit: LeadAuditContext
+  ): Promise<Output>
+  update(id: string, input: BackofficeAdhesionUpdateInput, audit: LeadAuditContext): Promise<Output>
+  deletePending(id: string, audit: LeadAuditContext): Promise<Output>
   resend(id: string): Promise<Output>
-  resendInvite(id: string): Promise<Output>
+  resendInvite(id: string, audit: LeadAuditContext): Promise<Output>
   getPendingInvoiceUrls(id: string): Promise<Output>
   getPublicUrl(id: string): Promise<Output>
   getPublicDetails(token: string): Promise<Output>

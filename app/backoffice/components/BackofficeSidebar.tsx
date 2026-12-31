@@ -34,6 +34,7 @@ import {
   Gauge,
   BarChart3,
   BellRing,
+  Video,
 } from "lucide-react"
 import {
   Sidebar,
@@ -174,6 +175,7 @@ const navigationItems: NavItem[] = [
   { title: "Discadora", url: "/backoffice/discador", icon: BarChart3 },
   { title: "Central de notificações", url: "/backoffice/notificacoes-vendas", icon: BellRing },
   { title: "WhatsApp Studio", url: "/backoffice/whatsapp", icon: MessageCircle },
+  { title: "Studio Meet", url: "/backoffice/studio-meet", icon: Video },
   { title: "Bethânia", url: "/backoffice/studio-bot", icon: Bot },
   { title: "Templates de E-mail", url: "/backoffice/email-templates", icon: Mail },
   { title: "Templates de formulário", url: "/backoffice/form-templates", icon: FileText },

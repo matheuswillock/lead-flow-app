@@ -85,8 +85,13 @@ mock.module("@/app/api/infra/data/repositories/platformPurchase/PlatformPurchase
 }))
 
 const graceFindById = mock(async (_id: string): Promise<unknown> => ({ id: "grace-1", status: "pending" }))
-const graceMarkConfirmed = mock(async (_input: unknown): Promise<unknown> => ({ id: "grace-1", status: "confirmed" }))
-const graceComplete = mock(async (_id: string): Promise<unknown> => ({ id: "grace-1", status: "completed" }))
+const graceAccount = { id: "grace-1", accountId: "account-1", provider: "ABACATE_PAY" }
+const graceMarkConfirmed = mock(async (_input: unknown): Promise<unknown> => ({ ...graceAccount, status: "confirmed" }))
+const graceComplete = mock(async (_id: string): Promise<unknown> => ({ ...graceAccount, status: "completed" }))
+const legacyCutOver = mock(async (_profileId: string, _provider: string): Promise<void> => undefined)
+mock.module("@/app/api/useCases/providerRenewal/legacyAsaasCutoverComposition", () => ({
+  createLegacyAsaasRenewalCutover: () => ({ cutOver: legacyCutOver }),
+}))
 mock.module("@/app/api/infra/data/repositories/billingGracePayment/BillingGracePaymentRepository", () => ({
   billingGracePaymentRepository: {
     findById: graceFindById,
@@ -150,7 +155,7 @@ beforeEach(() => {
   process.env.ABACATE_PAY_PRODUCTION_WEBHOOK_SECRET = "prod-webhook-secret"
   attempt = { ...defaultAttempt }
   sharedWebhookCredentials = false
-  for (const fn of [claim, assertClaimActive, markProcessed, markFailed, findAttemptByExternalId, applyEventWithClaim, bind, markPaidOnceForProvider, graceFindById, graceMarkConfirmed, graceComplete, adhesionPaymentFindById, markPaidFromProvider, captureMessage, captureException]) {
+  for (const fn of [claim, assertClaimActive, markProcessed, markFailed, findAttemptByExternalId, applyEventWithClaim, bind, markPaidOnceForProvider, graceFindById, graceMarkConfirmed, graceComplete, legacyCutOver, adhesionPaymentFindById, markPaidFromProvider, captureMessage, captureException]) {
     fn.mockClear()
   }
   markPaidFromProvider.mockImplementation(async () => undefined)
@@ -343,14 +348,15 @@ describe("POST /api/v1/webhooks/payment-provider/abacate — owner BILLING_GRACE
   const confirmedRequest = () =>
     webhookRequest(completedPayload(false), "?webhookSecret=prod-webhook-secret")
 
-  it("regularização confirmada restaura o acesso", async () => {
+  it("regularização confirmada restaura o acesso e migra a conta do provedor antigo", async () => {
     attempt = { ...defaultAttempt, ownerType: "BILLING_GRACE_PAYMENT", ownerId: "grace-1" }
 
     const response = await POST(confirmedRequest())
 
     expect(response.status).toBe(202)
     expect(graceMarkConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: "grace-1", providerExternalId: "pix_char_prod_1" }))
-    expect(graceComplete).toHaveBeenCalledWith("grace-1")
+    expect(graceComplete).toHaveBeenCalledWith("grace-1", { actorProfileId: null, source: "webhook" })
+    expect(legacyCutOver).toHaveBeenCalledWith("account-1", "ABACATE_PAY")
   })
 
   it("ownerType desconhecido gera alerta estruturado em vez de passar em silêncio", async () => {

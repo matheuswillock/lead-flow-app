@@ -62,7 +62,10 @@ export async function DELETE(
       return NextResponse.json(output, { status: 400 });
     }
 
-    const result = await leadTagUseCase.deleteTeamTag(teamAccess.access.teamId, tagId);
+    const result = await leadTagUseCase.deleteTeamTag(teamAccess.access.teamId, tagId, {
+      actorProfileId: teamAccess.access.profileId,
+      source: "app",
+    });
     if (!result.isValid) {
       const status = result.errorMessages.some((m) => m.includes("não encontrada")) ? 404 : 400;
       return NextResponse.json(result, { status });

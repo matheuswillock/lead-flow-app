@@ -16,6 +16,7 @@
 
 import { E2E_MASTER_SUPABASE_ID } from "./e2e-ids";
 import { getPrisma } from "./db";
+import { hardDeleteLeadsByIds } from "./lead-hard-delete";
 
 /**
  * `playwright.config.ts` roda `fullyParallel` com vários workers, e as duas
@@ -396,7 +397,7 @@ export async function cleanupMultiTeamAgendaFixture(
   await prisma.leadsSchedule.deleteMany({ where: { leadId: { in: leadIds } } });
   await prisma.task.deleteMany({ where: { leadId: { in: leadIds } } });
   await prisma.leadActivity.deleteMany({ where: { leadId: { in: leadIds } } });
-  await prisma.lead.deleteMany({ where: { id: { in: leadIds } } });
+  await hardDeleteLeadsByIds(prisma, leadIds);
   await prisma.teamMember.deleteMany({ where: { teamId: { in: teamIds } } });
   await prisma.team.deleteMany({ where: { id: { in: teamIds } } });
 }

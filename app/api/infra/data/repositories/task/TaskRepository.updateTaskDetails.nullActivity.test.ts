@@ -79,12 +79,21 @@ const taskUpdateMock = mock(async ({ data }: { data: Record<string, unknown> }) 
 }))
 
 registerPrismaModuleMock()
+// A escrita de tarefa roda numa transação com o contexto de auditoria (tx com $queryRaw para o set_config).
+const taskTx = {
+  $queryRaw: async () => [],
+  task: { update: taskUpdateMock },
+  leadActivity: { updateMany: leadActivityUpdateManyMock },
+}
 Object.assign(prismaModuleMock, {
   task: { update: taskUpdateMock },
   leadActivity: { updateMany: leadActivityUpdateManyMock },
+  $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(taskTx),
 })
 
 const { taskRepository } = await import("@/app/api/infra/data/repositories/task/TaskRepository")
+
+const TASK_AUDIT = { actorProfileId: null, source: "app" as const }
 
 const UPDATE_INPUT = {
   taskId: TASK_ID,
@@ -106,7 +115,7 @@ describe("TaskRepository.updateTaskDetails — Task sem LeadActivity vinculada",
   it("atualiza a task e NÃO toca em leadActivity quando activityId é nulo", async () => {
     currentActivityId = null
 
-    const updated = await taskRepository.updateTaskDetails(UPDATE_INPUT)
+    const updated = await taskRepository.updateTaskDetails(UPDATE_INPUT, TASK_AUDIT)
 
     expect(updated.id).toBe(TASK_ID)
     expect(updated.title).toBe("Ligar para o cliente")
@@ -117,7 +126,7 @@ describe("TaskRepository.updateTaskDetails — Task sem LeadActivity vinculada",
   it("sincroniza o payload da atividade quando activityId existe", async () => {
     currentActivityId = ACTIVITY_ID
 
-    await taskRepository.updateTaskDetails(UPDATE_INPUT)
+    await taskRepository.updateTaskDetails(UPDATE_INPUT, TASK_AUDIT)
 
     expect(leadActivityUpdateManyMock).toHaveBeenCalledTimes(1)
     const [call] = leadActivityUpdateManyMock.mock.calls as unknown as [

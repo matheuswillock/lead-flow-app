@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse, connection } from "next/server";
 import { UpdateLeadRequestSchema } from "../DTO/requestToUpdateLead";
 import { Output } from "@/lib/output";
 import { leadUseCase } from "@/app/api/useCases/leads/leadUseCaseInstance";
+import { isLeadDeletionPaused } from "@/app/api/useCases/leads/ILeadUseCase";
 import {
   authorizeLeadAccessUseCase,
   type AuthorizeLeadAccessInput,
@@ -17,6 +18,7 @@ import {
 import { isManagerLikeRole } from "@/lib/roles";
 import { canMarkMeetingHeld } from "@/lib/lead-meeting";
 import { rethrowIfPrerenderInterrupted } from '@/lib/http/rethrow-if-prerender-interrupted';
+import { handleLeadDeletionOutcome } from "@/app/api/useCases/leads/leadDeletionAlerts";
 
 const LEAD_FUNCTION_DENIED_MESSAGE =
   "Acesso negado: funcao SDR ou Closer necessaria para visualizar leads.";
@@ -151,6 +153,11 @@ export async function PUT(
         return NextResponse.json(output, { status: 400 });
       }
 
+      if (body.meetingHeald === "yes" && lead.meetingDate && lead.meetingDate.getTime() > Date.now()) {
+        const output = new Output(false, [], ["Só é possível marcar reunião realizada a partir do horário da reunião."], null);
+        return NextResponse.json(output, { status: 400 });
+      }
+
       if (!canMarkMeetingHeald) {
         const output = new Output(false, [], ["Acesso negado: somente o closer do lead, o manager ou o master pode marcar reunião como realizada."], null);
         return NextResponse.json(output, { status: 403 });
@@ -180,8 +187,8 @@ export async function PUT(
         return NextResponse.json(output, { status: 400 });
       }
 
-      if (!lead.meetingDate || lead.meetingDate.getTime() <= Date.now()) {
-        const output = new Output(false, [], ["Só é possível confirmar agenda antes do horário da reunião."], null);
+      if (!lead.meetingDate || lead.meetingDate.getTime() > Date.now()) {
+        const output = new Output(false, [], ["Só é possível confirmar agenda a partir do horário da reunião."], null);
         return NextResponse.json(output, { status: 400 });
       }
 
@@ -233,9 +240,16 @@ export async function DELETE(
       return NextResponse.json(authorized.error, { status: authorized.status });
     }
 
-    const output = await leadUseCase.deleteLead(access.supabaseId, id);
+    const output = await leadUseCase.deleteLead(access.supabaseId, id, { source: "app", teamId });
+    handleLeadDeletionOutcome({ teamId, result: output.result });
     if (output.isValid) {
       invalidateLeadFullCache({ leadId: id, teamId });
+    }
+    if (isLeadDeletionPaused(output.result)) {
+      return NextResponse.json(output, {
+        status: 429,
+        headers: { "Retry-After": String(output.result.retryAfterSeconds) },
+      });
     }
     const status = output.isValid ? 200 : 400;
     return NextResponse.json(output, { status });

@@ -48,8 +48,8 @@ export function createPaymentOwnerSettlement(): PaymentOwnerSettlement {
           buyerPhone: profile?.phone ?? null,
           planName: "Renovação de assinatura",
           amountCents: payment.amountCents,
-          paymentMethod: "PIX",
-          provider: payment.provider === "ABACATE_PAY" ? "ABACATE_PAY" : payment.provider === "ASAAS" ? "ASAAS" : "EXTERNAL",
+          paymentMethod: payment.paidExternally ? "EXTERNAL" : "PIX",
+          provider: payment.paidExternally ? "EXTERNAL" : payment.provider === "ABACATE_PAY" ? "ABACATE_PAY" : payment.provider === "ASAAS" ? "ASAAS" : "EXTERNAL",
           confirmedAt: payment.confirmedAt,
         })
       },

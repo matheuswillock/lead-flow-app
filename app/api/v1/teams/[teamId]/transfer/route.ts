@@ -188,7 +188,7 @@ export async function POST(
       }
 
       const remainingTeams = await tx.team.count({
-        where: { masterId: oldMasterId },
+        where: { masterId: oldMasterId, deletedAt: null },
       });
 
       if (remainingTeams === 0) {

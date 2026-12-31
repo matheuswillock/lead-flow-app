@@ -79,7 +79,7 @@ export class TeamManagementUseCase implements ITeamManagementUseCase {
   ): Promise<Output> {
     try {
       const snapshot = await this.teams.findAuditSnapshot(teamId);
-      await this.teams.deleteTeam(teamId);
+      await this.teams.deleteTeam(teamId, actorProfileId);
 
       await auditLogWriter.logAudit({
         entityType: "TEAM",

@@ -426,7 +426,7 @@ describe("BackofficeAdhesionService.markPaidFromProvider", () => {
       async () => ({ id: "prod-1", isActive: true, paymentRules: [] }) as never,
     )
 
-    await h.service.update("adhesion-1", { fullName: "Novo Nome", extraUsers: 2 })
+    await h.service.update("adhesion-1", { fullName: "Novo Nome", extraUsers: 2 }, { actorProfileId: "op-1", source: "backoffice" })
 
     expect(h.pixPayments.supersedePending).toHaveBeenCalledWith("adhesion-1")
   })
@@ -461,12 +461,12 @@ describe("BackofficeAdhesionService — cartão e preset", () => {
     const h = makeHarness(buildAdhesion())
 
     await expect(
-      h.service.create({ leadId: "l", fullName: "Maria Souza", phone: "11988887777", cycle: "monthly", extraTeams: 0, extraUsers: 0, billingType: "CREDIT_CARD" }, null),
+      h.service.create({ leadId: "l", fullName: "Maria Souza", phone: "11988887777", cycle: "monthly", extraTeams: 0, extraUsers: 0, billingType: "CREDIT_CARD" }, null, { actorProfileId: "op-1", source: "backoffice" }),
     ).rejects.toThrow("cartão")
   })
 
   it("update permite manter cartão em adesão que já era cartão, mas barra a nova escolha", async () => {
     const h = makeHarness(buildAdhesion({ billingType: "PIX", leadId: "lead-1", extraTeams: 0, extraUsers: 0, hasUnlimitedUsers: false }))
-    await expect(h.service.update("adhesion-1", { billingType: "CREDIT_CARD" })).rejects.toThrow("cartão")
+    await expect(h.service.update("adhesion-1", { billingType: "CREDIT_CARD" }, { actorProfileId: "op-1", source: "backoffice" })).rejects.toThrow("cartão")
   })
 })

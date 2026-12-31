@@ -44,6 +44,7 @@ export async function POST(
       target: validation.data.target,
       email: validation.data.email,
       emails: validation.data.emails,
+      actorProfileId: accessResult.access.profileId,
     })
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 })

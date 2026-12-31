@@ -57,6 +57,10 @@ describe("POST /api/v1/leads/[id]/schedule/share — acesso Anti no-show", () =>
     const response = await POST(request, { params });
 
     expect(response.status).toBe(200);
-    expect(createPublicShare).toHaveBeenCalledWith({ leadId: "lead-1", teamId: "team-1" });
+    expect(createPublicShare).toHaveBeenCalledWith({
+      leadId: "lead-1",
+      teamId: "team-1",
+      actorProfileId: "profile-1",
+    });
   });
 });

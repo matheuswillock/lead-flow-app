@@ -16,7 +16,7 @@ export interface ButtonCopyProps {
   className?: string;
   /**
    * `compact` é um botão fantasma discreto para ficar ao lado de um texto (telefone, link,
-   * código); `default` mantém o botão de 44 px com contorno. Em toque (pointer: coarse) o
+   * código); `default` mantém o botão de 44 px com contorno. Em toque ou tela estreita o
    * compacto também chega a 44 px.
    */
   size?: "default" | "compact";
@@ -114,7 +114,7 @@ export default function ButtonCopy({
         className={cn(
           "relative overflow-hidden",
           size === "compact"
-            ? "min-h-8 min-w-8 p-1.5 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+            ? "min-h-8 min-w-8 p-1.5 text-muted-foreground hover:text-foreground max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
             : "min-h-11 min-w-11 bg-background p-3",
           className
         )}

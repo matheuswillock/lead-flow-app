@@ -6,6 +6,10 @@ import {
   type SelfCheckoutRequest,
 } from "@/lib/self-checkout/contracts"
 import type { ISelfCheckoutProviderGate, ISelfCheckoutUseCase } from "./ISelfCheckoutUseCase"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
+
+/** Auto-checkout público: sem usuário autenticado, então o autor é nulo e a origem é o formulário público. */
+const PUBLIC_FORM_LEAD_AUDIT: LeadAuditContext = { actorProfileId: null, source: "public_form" }
 
 const GENERIC_CREATE_ERROR = "Não foi possível iniciar a compra. Tente novamente."
 const GENERIC_COUPON_ERROR = "Não foi possível validar o cupom. Tente novamente."
@@ -47,7 +51,7 @@ export class SelfCheckoutUseCase implements ISelfCheckoutUseCase {
     try {
       // O gate cobre o PIX do Abacate; o cartão é cobrado pelo Asaas e valida a própria disponibilidade.
       if (input.billingType !== "CREDIT_CARD") await this.providerGate.assertAvailable()
-      return new Output(true, [], [], await this.service.createSelfCheckout(input))
+      return new Output(true, [], [], await this.service.createSelfCheckout(input, PUBLIC_FORM_LEAD_AUDIT))
     } catch (error) {
       if (error instanceof SelfCheckoutError) return failedFromSelfCheckoutError(error)
       // Sem dados pessoais no log: só o nome do erro, nunca a mensagem (pode conter e-mail).

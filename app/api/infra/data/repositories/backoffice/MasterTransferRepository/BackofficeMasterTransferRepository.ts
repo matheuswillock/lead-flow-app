@@ -1,4 +1,5 @@
 import { prisma } from "@/app/api/infra/data/prisma"
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import type { Prisma } from "@prisma/client"
 
 export interface MasterTransferProfile {
@@ -28,8 +29,12 @@ export interface MasterTransferContext {
 
 export interface IBackofficeMasterTransferRepository {
   findTransferContext(currentMasterId: string, candidateId: string): Promise<MasterTransferContext>
-  transferAccount(currentMasterId: string, newMasterId: string): Promise<void>
+  /** `audit` identifica o operador do backoffice que pediu a troca. */
+  transferAccount(currentMasterId: string, newMasterId: string, audit: LeadAuditContext): Promise<void>
 }
+
+/** A troca reescreve todos os leads da conta, com uma linha de auditoria cada: 5 s não bastam. */
+const BULK_WRITE_OPTIONS = { timeout: 30_000, maxWait: 10_000 }
 
 const profileSelect = {
   id: true,
@@ -159,11 +164,11 @@ export class BackofficeMasterTransferRepository implements IBackofficeMasterTran
     }
   }
 
-  async transferAccount(currentMasterId: string, newMasterId: string): Promise<void> {
+  async transferAccount(currentMasterId: string, newMasterId: string, audit: LeadAuditContext): Promise<void> {
     const fromMaster = { managerId: currentMasterId }
     const toNewMaster = { managerId: newMasterId }
 
-    await prisma.$transaction(async (tx) => {
+    await withLeadAuditContext(audit, async (tx) => {
       const oldMaster = await tx.profile.findUniqueOrThrow({
         where: { id: currentMasterId },
         select: accountProfileFields,
@@ -203,7 +208,7 @@ export class BackofficeMasterTransferRepository implements IBackofficeMasterTran
         where: { id: currentMasterId },
         data: { isMaster: false, managerId: newMasterId },
       })
-    })
+    }, BULK_WRITE_OPTIONS)
   }
 }
 

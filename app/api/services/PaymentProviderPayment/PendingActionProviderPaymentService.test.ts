@@ -33,7 +33,8 @@ function build(overrides: {
   return { service, getStatus, settleConfirmed }
 }
 
-const target = { id: "pa-1", providerAttemptId: "attempt-1" }
+const CONFIRM_AUDIT = { actorProfileId: "profile-1", source: "app" as const }
+const target = { id: "pa-1", providerAttemptId: "attempt-1", audit: CONFIRM_AUDIT }
 
 describe("PendingActionProviderPaymentService", () => {
   it("confirmado: liquida o add-on com o valor informado pelo provedor", async () => {
@@ -47,6 +48,7 @@ describe("PendingActionProviderPaymentService", () => {
       externalId: "ext_1",
       amountInCents: 5000,
       paidAt,
+      audit: CONFIRM_AUDIT,
     })
   })
 
@@ -74,7 +76,7 @@ describe("PendingActionProviderPaymentService", () => {
   it("ação sem tentativa registrada: indeterminado, sem consultar o provedor", async () => {
     const { service, getStatus } = build()
 
-    expect((await service.settle({ id: "pa-1", providerAttemptId: null })).outcome).toBe("indeterminate")
+    expect((await service.settle({ id: "pa-1", providerAttemptId: null, audit: CONFIRM_AUDIT })).outcome).toBe("indeterminate")
     expect(getStatus).not.toHaveBeenCalled()
   })
 

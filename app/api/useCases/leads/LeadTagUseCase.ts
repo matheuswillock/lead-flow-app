@@ -1,26 +1,17 @@
 import { Output } from "@/lib/output";
-import { prisma } from "@/app/api/infra/data/prisma";
 import { Prisma } from "@prisma/client";
 import { ILeadTagUseCase } from "./ILeadTagUseCase";
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context";
+import { leadTagRepository } from "@/app/api/infra/data/repositories/leadTag/LeadTagRepository";
+import type { ILeadTagRepository } from "@/app/api/infra/data/repositories/leadTag/ILeadTagRepository";
 
 class LeadTagUseCase implements ILeadTagUseCase {
+  constructor(private readonly repository: ILeadTagRepository = leadTagRepository) {}
+
   async listTeamTags(teamId: string): Promise<Output> {
     try {
       console.info("[LeadTagUseCase][listTeamTags] teamId:", teamId);
-      const tags = await prisma.leadTag.findMany({
-        where: { teamId },
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          teamId: true,
-          name: true,
-          color: true,
-          sortOrder: true,
-          _count: { select: { assignments: true } },
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
+      const tags = await this.repository.listTeamTags(teamId);
       return new Output(
         true,
         [],
@@ -43,31 +34,15 @@ class LeadTagUseCase implements ILeadTagUseCase {
         return new Output(false, [], ["Cor da tag é obrigatória"], null);
       }
 
-      const lastTag = await prisma.leadTag.findFirst({
-        where: { teamId },
-        orderBy: { sortOrder: "desc" },
-        select: { sortOrder: true },
-      });
+      const lastSortOrder = await this.repository.findLastSortOrder(teamId);
 
-      const sortOrder = (lastTag?.sortOrder ?? 0) + 1;
+      const sortOrder = (lastSortOrder ?? 0) + 1;
 
-      const tag = await prisma.leadTag.create({
-        data: {
-          teamId,
-          name: name.trim(),
-          color: color.trim(),
-          sortOrder,
-        },
-        select: {
-          id: true,
-          teamId: true,
-          name: true,
-          color: true,
-          sortOrder: true,
-          _count: { select: { assignments: true } },
-          createdAt: true,
-          updatedAt: true,
-        },
+      const tag = await this.repository.createTag({
+        teamId,
+        name: name.trim(),
+        color: color.trim(),
+        sortOrder,
       });
 
       const { _count, ...createdTag } = tag;
@@ -83,20 +58,16 @@ class LeadTagUseCase implements ILeadTagUseCase {
     }
   }
 
-  async deleteTeamTag(teamId: string, tagId: string): Promise<Output> {
+  async deleteTeamTag(teamId: string, tagId: string, audit: LeadAuditContext): Promise<Output> {
     try {
       console.info("[LeadTagUseCase][deleteTeamTag] teamId:", teamId, "tagId:", tagId);
-      const tag = await prisma.leadTag.findUnique({
-        where: { id: tagId },
-        select: { id: true, teamId: true },
-      });
+      const tag = await this.repository.findTagById(tagId);
 
       if (!tag || tag.teamId !== teamId) {
         return new Output(false, [], ["Tag não encontrada ou sem permissão"], null);
       }
 
-      await prisma.leadTagAssignment.deleteMany({ where: { tagId } });
-      await prisma.leadTag.delete({ where: { id: tagId } });
+      await this.repository.deleteTagWithAssignments(tagId, audit);
 
       return new Output(true, ["Tag removida com sucesso"], [], null);
     } catch (error) {
@@ -114,26 +85,10 @@ class LeadTagUseCase implements ILeadTagUseCase {
         return new Output(false, [], ["Cor da etiqueta inválida"], null);
       }
 
-      const tag = await prisma.leadTag.findFirst({
-        where: { id: tagId, teamId },
-        select: { id: true },
-      });
+      const tag = await this.repository.findTagInTeam(teamId, tagId);
       if (!tag) return new Output(false, [], ["Etiqueta não encontrada ou sem permissão"], null);
 
-      const updated = await prisma.leadTag.update({
-        where: { id: tagId },
-        data: { name: normalizedName, color: normalizedColor },
-        select: {
-          id: true,
-          teamId: true,
-          name: true,
-          color: true,
-          sortOrder: true,
-          _count: { select: { assignments: true } },
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
+      const updated = await this.repository.updateTag(tagId, { name: normalizedName, color: normalizedColor });
       const { _count, ...updatedTag } = updated;
       return new Output(
         true,
@@ -150,33 +105,13 @@ class LeadTagUseCase implements ILeadTagUseCase {
   async listLeadTags(leadId: string, teamId: string): Promise<Output> {
     try {
       console.info("[LeadTagUseCase][listLeadTags] leadId:", leadId, "teamId:", teamId);
-      const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-        select: { id: true, teamId: true },
-      });
+      const lead = await this.repository.findLeadById(leadId);
 
       if (!lead || lead.teamId !== teamId) {
         return new Output(false, [], ["Lead não encontrado ou sem permissão"], null);
       }
 
-      const assignments = await prisma.leadTagAssignment.findMany({
-        where: { leadId },
-        select: {
-          id: true,
-          leadId: true,
-          tagId: true,
-          createdAt: true,
-          tag: {
-            select: {
-              id: true,
-              name: true,
-              color: true,
-              sortOrder: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      });
+      const assignments = await this.repository.listAssignmentsByLead(leadId);
 
       return new Output(true, [], [], assignments);
     } catch (error) {
@@ -185,52 +120,30 @@ class LeadTagUseCase implements ILeadTagUseCase {
     }
   }
 
-  async applyTagToLead(leadId: string, tagId: string, teamId: string): Promise<Output> {
+  async applyTagToLead(leadId: string, tagId: string, teamId: string, audit: LeadAuditContext): Promise<Output> {
     try {
       console.info("[LeadTagUseCase][applyTagToLead] leadId:", leadId, "tagId:", tagId, "teamId:", teamId);
-      const tag = await prisma.leadTag.findUnique({
-        where: { id: tagId },
-        select: { id: true, teamId: true },
-      });
+      const tag = await this.repository.findTagById(tagId);
 
       if (!tag || tag.teamId !== teamId) {
         return new Output(false, [], ["Tag não encontrada ou sem permissão"], null);
       }
 
-      const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-        select: { id: true, teamId: true },
-      });
+      const lead = await this.repository.findLeadById(leadId);
 
       if (!lead || lead.teamId !== teamId) {
         return new Output(false, [], ["Lead não encontrado ou sem permissão"], null);
       }
 
       try {
-        const assignment = await prisma.leadTagAssignment.create({
-          data: { leadId, tagId },
-          select: {
-            id: true,
-            leadId: true,
-            tagId: true,
-            createdAt: true,
-          },
-        });
+        const assignment = await this.repository.createAssignment(leadId, tagId, audit);
         return new Output(true, ["Tag aplicada com sucesso"], [], assignment);
       } catch (err) {
         if (
           err instanceof Prisma.PrismaClientKnownRequestError &&
           err.code === "P2002"
         ) {
-          const existing = await prisma.leadTagAssignment.findUnique({
-            where: { leadId_tagId: { leadId, tagId } },
-            select: {
-              id: true,
-              leadId: true,
-              tagId: true,
-              createdAt: true,
-            },
-          });
+          const existing = await this.repository.findAssignment(leadId, tagId);
           return new Output(true, ["Tag já aplicada ao lead"], [], existing);
         }
         throw err;
@@ -241,19 +154,16 @@ class LeadTagUseCase implements ILeadTagUseCase {
     }
   }
 
-  async removeTagFromLead(leadId: string, tagId: string, teamId: string): Promise<Output> {
+  async removeTagFromLead(leadId: string, tagId: string, teamId: string, audit: LeadAuditContext): Promise<Output> {
     try {
       console.info("[LeadTagUseCase][removeTagFromLead] leadId:", leadId, "tagId:", tagId, "teamId:", teamId);
-      const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-        select: { id: true, teamId: true },
-      });
+      const lead = await this.repository.findLeadById(leadId);
 
       if (!lead || lead.teamId !== teamId) {
         return new Output(false, [], ["Lead não encontrado ou sem permissão"], null);
       }
 
-      await prisma.leadTagAssignment.deleteMany({ where: { leadId, tagId } });
+      await this.repository.deleteAssignments(leadId, tagId, audit);
 
       return new Output(true, ["Tag removida do lead com sucesso"], [], null);
     } catch (error) {

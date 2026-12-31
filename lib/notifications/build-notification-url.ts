@@ -96,6 +96,10 @@ export function buildNotificationPath(input: NotificationLinkInput): string {
     return `/${input.supabaseId}/board`;
   }
 
+  if (input.type === "LEAD_DELETION_BURST") {
+    return `/${input.supabaseId}/leads-excluidos`;
+  }
+
   if (
     input.type === "EMAIL_CAMPAIGN_DISPATCH_FAILED" ||
     input.type === "EMAIL_SENDING_HEALTH_CHANGED"

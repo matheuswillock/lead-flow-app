@@ -1,4 +1,5 @@
 import { LeadStatus, type Prisma } from "@prisma/client";
+import { setLeadAuditContext } from "@/lib/leads/lead-audit-context";
 import type { ILeadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/ILeadScheduleRepository";
 import { leadScheduleRepository } from "@/app/api/infra/data/repositories/leadSchedule/LeadScheduleRepository";
 import type {
@@ -20,6 +21,7 @@ export class MeetingRepository implements IMeetingRepository {
     tx: Prisma.TransactionClient,
     input: UpsertMeetingWithLeadTransitionInput
   ): Promise<UpsertMeetingWithLeadTransitionResult> {
+    await setLeadAuditContext(tx, input.audit);
     const dateChanged =
       input.existingSchedule?.date?.getTime() !== input.meetingDate.getTime();
 
@@ -44,7 +46,7 @@ export class MeetingRepository implements IMeetingRepository {
       reminder30MinSentAt: dateChanged
         ? null
         : (input.existingSchedule?.reminder30MinSentAt ?? null),
-    });
+    }, input.audit);
 
     const lead = await tx.lead.update({
       where: { id: input.leadId },

@@ -4,23 +4,26 @@ import type {
   CreateLeadFinalizedDTO 
 } from "./ILeadFinalizedRepository";
 import { LeadFinalized } from "@prisma/client";
+import { withLeadAuditContext, type LeadAuditContext } from "@/lib/leads/lead-audit-context";
 
 export class LeadFinalizedRepository implements ILeadFinalizedRepository {
-  
+
   /**
    * Cria um registro de venda finalizada
    */
-  async create(data: CreateLeadFinalizedDTO): Promise<LeadFinalized> {
-    return await (prisma.leadFinalized.create as (arg: unknown) => Promise<LeadFinalized>)({
-      data: {
-        leadId: data.leadId,
-        finalizedDateAt: data.finalizedAt,
-        startDateAt: data.startDateAt || data.finalizedAt,
-        duration: data.duration || 0,
-        amount: data.amount,
-        notes: data.notes,
-      },
-    });
+  async create(data: CreateLeadFinalizedDTO, audit: LeadAuditContext): Promise<LeadFinalized> {
+    return await withLeadAuditContext(audit, (tx) =>
+      (tx.leadFinalized.create as (arg: unknown) => Promise<LeadFinalized>)({
+        data: {
+          leadId: data.leadId,
+          finalizedDateAt: data.finalizedAt,
+          startDateAt: data.startDateAt || data.finalizedAt,
+          duration: data.duration || 0,
+          amount: data.amount,
+          notes: data.notes,
+        },
+      }),
+    );
   }
 
   /**

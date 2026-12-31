@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 import { injectE2eAuthCookie } from "../../fixtures/auth"
 import { disconnectPrisma, getPrisma } from "../../support/db"
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete"
 import { WHATS_NEW_VERSION } from "../../../components/whats-new-modal"
 import { runResponsiveChecks } from "../../support/responsive"
 import { GRACE_ROLLOUT_UNTIL } from "../../../lib/billing/grace-rollout"
@@ -289,7 +290,7 @@ test.describe.serial("gate de acesso da conta", () => {
       await page.getByTestId("read-only-action-guard").first().focus()
       await expect(page.getByRole("tooltip")).toContainText("Conta em modo somente leitura")
     } finally {
-      await prisma.lead.deleteMany({ where: { id: { in: readOnlyLeadIds } } })
+      await hardDeleteLeadsByIds(prisma, readOnlyLeadIds)
     }
   })
 

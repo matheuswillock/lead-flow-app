@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { softDeleteFakeEmailLeads } from "./lib/fake-email-lead-soft-delete";
 
 /**
  * Cleanup de leads fantasma criados por atribuição de e-mail em `form_started` /
@@ -19,12 +20,9 @@ import { Prisma, PrismaClient } from "@prisma/client";
  *
  * Dry-run por padrão. NÃO toca RadarProfile / RadarEvent / RadarIdentity.
  *
- * Em `--apply`: hard-delete do Lead. FKs CRM com onDelete: Cascade
- * (activities, tasks, schedules, finalized, transfers, portfolio, attachments,
- * proposalReview, requiredDocuments, customFieldValues) saem juntos.
- * WhatsAppConversation/Message e PublicFormSubmission usam onDelete: SetNull
- * (nossos candidatos não têm submission; WhatsApp tipicamente ausente).
- * referrerLeadId em outros leads: SetNull.
+ * Em `--apply`: exclusão lógica (lixeira) de cada Lead, com source "script" na auditoria.
+ * Nenhuma linha é apagada fisicamente: o banco recusa o delete, e a lixeira permite restaurar.
+ * Filhos (atividades, agenda, anexos, contratos) ficam preservados junto com o lead.
  *
  * GATE `--apply`:
  *   Só executar DEPOIS do gatilho de criação (form_completed + validação) em produção
@@ -74,7 +72,7 @@ function printHelp(): void {
 Default: dry-run, janela UTC = ${DEFAULT_INCIDENT_DAY}.
 --avalanche: dry-run na janela ${AVALANCHE_FROM_DAY}..${AVALANCHE_TO_DAY} + teamId Avalanche
   (${AVALANCHE_TEAM_ID}). Não apaga Radar.
---apply: hard-delete dos leads selecionados. Só após fix de criação em prod + OK do owner.
+--apply: move os leads selecionados para a lixeira (exclusão lógica). Só após fix de criação em prod + OK do owner.
 Nunca altera RadarProfile/RadarEvent.`);
 }
 
@@ -303,18 +301,16 @@ async function main(): Promise<void> {
     return;
   }
 
-  let deleted = 0;
-  for (const lead of affected) {
-    // Espelha LeadUseCase.deleteLead / LeadRepository.delete: hard-delete do Lead;
-    // cascades Prisma cobrem filhos CRM. Não há delete em tabelas Radar*.
-    await prisma.$transaction(async (tx) => {
-      await tx.lead.delete({ where: { id: lead.id } });
-    });
-    deleted += 1;
-    console.info(`[cleanup-fake-email-attribution-leads] deleted ${lead.id} (${lead.leadCode})`);
-  }
+  const moved = await softDeleteFakeEmailLeads(
+    affected.map((lead) => ({ id: lead.id, leadCode: lead.leadCode })),
+    {
+      transaction: (run) => prisma.$transaction(run),
+      onDeleted: (lead) =>
+        console.info(`[cleanup-fake-email-attribution-leads] lixeira ${lead.id} (${lead.leadCode})`),
+    },
+  );
 
-  console.info(`[cleanup-fake-email-attribution-leads] APPLY concluído: ${deleted} lead(s) removidos`);
+  console.info(`[cleanup-fake-email-attribution-leads] APPLY concluído: ${moved} lead(s) movidos para a lixeira`);
 }
 
 main()

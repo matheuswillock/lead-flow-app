@@ -5,8 +5,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "@/components/smoothui/toast";
 import { toUserToastMessage, toastUserError } from "@/lib/ui/to-user-toast-message";
 import { Button } from "@/components/reui/button";
-import { Dialog, DialogContent, DialogFooter } from "@/components/reui/dialog";
+import { Dialog } from "@/components/reui/dialog";
 import { ImportDialogHeader } from "@/components/import/ImportDialogHeader";
+import { ImportDialogBody, ImportDialogContent, ImportDialogFooter } from "@/components/import/ImportDialogLayout";
 import { ImportProgressSummary } from "@/components/import/ImportProgressSummary";
 import { ImportRequiredFooterHint } from "@/components/import/ImportRequiredFooterHint";
 import {
@@ -297,7 +298,7 @@ export function LeadImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] flex flex-col sm:max-w-2xl">
+      <ImportDialogContent>
         <ImportDialogHeader
           title="Importar leads"
           stepIndex={stepIndex}
@@ -311,10 +312,11 @@ export function LeadImportDialog({
             mapped={mappedFieldCount}
             total={LEAD_IMPORT_FIELDS.length}
             label="campos mapeados"
+            fullBleed
           />
         )}
 
-        <div className="overflow-y-auto flex-1 pr-1">
+        <ImportDialogBody>
           {step === "upload" && (
             <LeadFileDropzone
               onFileSelected={handleFileSelected}
@@ -357,9 +359,9 @@ export function LeadImportDialog({
               result={result}
             />
           )}
-        </div>
+        </ImportDialogBody>
 
-        <DialogFooter>
+        <ImportDialogFooter>
           {step === "upload" && (
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={isParsing}>
               Cancelar
@@ -409,8 +411,8 @@ export function LeadImportDialog({
           {step === "summary" && result && (
             <Button onClick={() => handleOpenChange(false)}>Fechar</Button>
           )}
-        </DialogFooter>
-      </DialogContent>
+        </ImportDialogFooter>
+      </ImportDialogContent>
     </Dialog>
   );
 }

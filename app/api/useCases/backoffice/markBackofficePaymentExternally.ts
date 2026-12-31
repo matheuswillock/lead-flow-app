@@ -1,5 +1,6 @@
 import type { AsaasAccountId } from "@/lib/asaas"
 import type { ExternalPaymentRecord } from "@/lib/billing/external-payment"
+import type { LeadAuditContext } from "@/lib/leads/lead-audit-context"
 import { Output } from "@/lib/output"
 import { PAYMENT_PROVIDER_OWNER_TYPES } from "@/lib/payment-provider/owner-types"
 import type { PurchaseConfirmedEventInput } from "@/app/api/services/backofficeEventNotifier/IBackofficeEventNotifierService"
@@ -36,6 +37,7 @@ export type BackofficePaymentExternalPaymentDeps = {
     externalId: string
     amountInCents: number
     paidAt: Date
+    audit: LeadAuditContext
   }) => Promise<void>
   notifySale: (input: PurchaseConfirmedEventInput) => Promise<void>
   /** E-mail do cliente da cobrança, para a notificação de venda identificar o comprador. */
@@ -82,6 +84,7 @@ export async function executeMarkBackofficePaymentPaidExternally(
     externalId: externalPayment.reference,
     amountInCents,
     paidAt: new Date(externalPayment.paidAt),
+    audit: { actorProfileId: actor.profileId, source: "backoffice" },
   })
   const buyerEmail = (await deps.findBuyerEmail(payment.clientId).catch(() => null)) ?? ""
   await deps.notifySale(

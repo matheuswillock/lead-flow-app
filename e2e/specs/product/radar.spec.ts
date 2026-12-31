@@ -13,6 +13,7 @@ import { expect, test } from "@playwright/test"
 import { injectE2eAuthCookie } from "../../fixtures/auth"
 import { E2E_MASTER_SUPABASE_ID } from "../../support/e2e-ids"
 import { disconnectPrisma, findE2eMasterProfile, getPrisma } from "../../support/db"
+import { hardDeleteLeadsByIds } from "../../support/lead-hard-delete"
 import { PUBLIC_FORM_RADAR_SOURCE_TYPE } from "../../../lib/radar/map-public-form-metric-to-radar-event"
 
 const E2E_RADAR_PROFILE_ID = "e2e20000-0000-4000-8000-000000000201"
@@ -221,9 +222,7 @@ async function arrangeRelatedLeadsProfile() {
   await grantRadarBeta(profile.id)
 
   await prisma.radarIdentity.deleteMany({ where: { profileId: RELATED_LEADS_PROFILE_ID } })
-  await prisma.lead.deleteMany({
-    where: { id: { in: [RELATED_LEAD_OPEN_ID, RELATED_LEAD_LOST_ID] } },
-  })
+  await hardDeleteLeadsByIds(prisma, [RELATED_LEAD_OPEN_ID, RELATED_LEAD_LOST_ID])
   await prisma.radarEvent.deleteMany({ where: { profileId: RELATED_LEADS_PROFILE_ID } })
   await prisma.radarChannelConsent.deleteMany({ where: { profileId: RELATED_LEADS_PROFILE_ID } })
   await prisma.radarSourceLink.deleteMany({ where: { profileId: RELATED_LEADS_PROFILE_ID } })

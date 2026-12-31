@@ -181,16 +181,18 @@ export class MultiskillTransferUseCase implements IMultiskillTransferUseCase {
         return new Output(false, [], [conflictResolution.message], null);
       }
 
+      const audit = { actorProfileId: ctx.profileId, source: "app" as const };
       const transferredLead = await leadRepository.transferToTeam(
         leadId,
         defaultTeam.id,
         data.closerId,
         data.sdrId ?? null,
+        audit,
         conflictResolution.sanitizations,
         { targetManagerId: targetMaster.id }
       );
 
-      await this.repository.clearLeadTransferFlag(transferredLead.id);
+      await this.repository.clearLeadTransferFlag(transferredLead.id, audit);
 
       const deferredSchedule = resolvedTransferSchedule
         ? {
@@ -226,7 +228,7 @@ export class MultiskillTransferUseCase implements IMultiskillTransferUseCase {
         toManagerId: targetMaster.id,
         transferTagUsed: lead.isTransfer === true,
         preScheduledAt: lead.meetingDate ?? null,
-      });
+      }, audit);
 
       try {
         await publicFormsRepository.copyLeadSubmissionsOnTeamTransfer({

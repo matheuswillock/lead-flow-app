@@ -1,39 +1,24 @@
 import { prisma } from "@/app/api/infra/data/prisma"
-import { STORAGE_BUCKETS } from "@/lib/supabase/storage"
 import type {
   ITeamDeletionSnapshotSource,
   TeamDeletionSnapshot,
-  TeamStorageItem,
 } from "@/app/api/shared/teamDeletion/teamDeletionTypes"
 
 /** Foto do time antes da exclusão definitiva: quem são os membros, o tamanho do que será apagado e os arquivos. */
 export class TeamDeletionSnapshotRepository implements ITeamDeletionSnapshotSource {
   async snapshot(teamId: string): Promise<TeamDeletionSnapshot> {
-    const [members, leadCount, attachments, contracts] = await Promise.all([
+    const [members, leadCount] = await Promise.all([
       prisma.teamMember.findMany({ where: { teamId }, select: { profileId: true } }),
       prisma.lead.count({ where: { teamId } }),
-      prisma.leadAttachment.findMany({
-        where: { lead: { teamId } },
-        select: { storagePath: true },
-      }),
-      prisma.leadFinalized.findMany({
-        where: { lead: { teamId }, contractStoragePath: { not: null } },
-        select: { contractStoragePath: true },
-      }),
     ])
 
-    // Anexos e contratos de lead usam o mesmo bucket (o contrato sobe pela rota de anexos).
-    const bucket = STORAGE_BUCKETS.LEAD_ATTACHMENTS
-    const paths = new Set<string>()
-    for (const item of attachments) if (item.storagePath) paths.add(item.storagePath)
-    for (const item of contracts) if (item.contractStoragePath) paths.add(item.contractStoragePath)
-    const storagePaths: TeamStorageItem[] = Array.from(paths).map((path) => ({ bucket, path }))
-
+    // Anexos e contratos de lead NÃO entram aqui: os leads vão para a lixeira e podem ser restaurados,
+    // então os arquivos precisam continuar no Storage. Não há outro arquivo de time a apagar.
     return {
       memberProfileIds: members.map((member) => member.profileId),
       memberCount: members.length,
       leadCount,
-      storagePaths,
+      storagePaths: [],
     }
   }
 

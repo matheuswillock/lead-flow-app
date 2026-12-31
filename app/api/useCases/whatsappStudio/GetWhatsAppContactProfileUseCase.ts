@@ -43,6 +43,15 @@ export class GetWhatsAppContactProfileUseCase {
         phone: visible.conversation.contactPhone,
         force: true,
       })
+      if (
+        profile.avatar &&
+        profile.avatar !== visible.conversation.contactAvatarUrl &&
+        typeof this.repository.updateConversationAvatar === "function"
+      ) {
+        await this.repository
+          .updateConversationAvatar(visible.conversation.id, profile.avatar)
+          .catch(() => null)
+      }
       return { output: new Output(true, [], [], profile), status: 200 }
     } catch {
       return {
