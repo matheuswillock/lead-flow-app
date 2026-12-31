@@ -17,7 +17,7 @@ export interface IPublicQuoteService {
     teamId: string;
     supabaseId?: string;
     assignedTo: string;
-    contact: { name: string; phone: string; email?: string; cnpj?: string };
+    contact: { name: string; phone: string; phoneCountry: string; email?: string; cnpj?: string };
     customFields?: Record<string, unknown>;
     answers: QuoteApiAnswers;
   }): Promise<{ token: string }>;

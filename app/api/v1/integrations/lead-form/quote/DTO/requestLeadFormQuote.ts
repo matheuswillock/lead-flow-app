@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { isPhoneCountryCode } from "@/lib/phone-contact";
+
+const MAX_PEOPLE = 30;
+
+/** Rastreio é acessório: valor longo demais é cortado, nunca impede criar o lead. */
+const trackingText = (maxLength: number) =>
+  z.string().nullish().transform((val) => val?.slice(0, maxLength) || undefined);
 
 const teamScope = {
   teamId: z.string().uuid("teamId deve ser um UUID válido"),
@@ -10,7 +17,7 @@ export const LeadFormQuoteAnswersSchema = z
   .object({
     mode: z.enum(["reduction", "new_plan"]),
     uf: z.string().regex(/^[A-Z]{2}$/, "Estado inválido"),
-    ages: z.array(z.number().int().min(0).max(110)).min(1, "Informe pelo menos uma idade.").max(30),
+    ages: z.array(z.number().int().min(0).max(110)).min(1, "Informe pelo menos uma idade.").max(MAX_PEOPLE, `A cotação aceita até ${MAX_PEOPLE} pessoas.`),
     currentOperator: z.string().trim().max(80).nullish().transform((val) => val || null),
     currentAccommodation: z.enum(["ward", "room", "unknown"]).nullish().transform((val) => val ?? null),
     currentHasCopay: z.boolean().nullish().transform((val) => val ?? null),
@@ -34,16 +41,17 @@ export const LeadFormQuoteCreateSchema = z.object({
   contact: z.object({
     name: z.string().trim().min(2, "Escreva o nome do cliente.").max(120),
     phone: z.string().trim().min(8, "Confira o telefone com DDD.").max(20),
+    phoneCountry: z.string().refine(isPhoneCountryCode, "País do telefone inválido.").optional(),
     email: z.string().trim().email("Confira o e-mail.").max(254).nullish().or(z.literal("")).transform((val) => val || undefined),
     cnpj: z.string().trim().max(20).nullish().transform((val) => val || undefined),
   }),
   customFields: z.record(z.string(), z.unknown()).optional(),
   answers: LeadFormQuoteAnswersSchema,
-  utmSource: z.string().max(200).nullish().transform((val) => val || undefined),
-  utmMedium: z.string().max(200).nullish().transform((val) => val || undefined),
-  utmCampaign: z.string().max(200).nullish().transform((val) => val || undefined),
-  landingUrl: z.string().max(2000).nullish().transform((val) => val || undefined),
-  referrer: z.string().max(2000).nullish().transform((val) => val || undefined),
+  utmSource: trackingText(200),
+  utmMedium: trackingText(200),
+  utmCampaign: trackingText(200),
+  landingUrl: trackingText(2000),
+  referrer: trackingText(2000),
 });
 
 export type LeadFormQuoteCreateRequest = z.infer<typeof LeadFormQuoteCreateSchema>;

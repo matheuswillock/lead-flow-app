@@ -8017,10 +8017,10 @@
                 "quote"
               ]
             },
-            "description": "Cria o lead (ou usa o existente, se duplicado), anexa a cotação ao SDR e devolve só { token } do link /cotacao/<token>. O servidor recalcula os preços.",
+            "description": "Cria o lead (ou usa o existente, se duplicado, sem trocar o responsável), anexa a cotação e devolve só { token } do link /cotacao/<token>. contact.phoneCountry (ISO) é opcional. O servidor recalcula os preços.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"assignedTo\": \"{{sdrProfileId}}\",\n  \"contact\": {\n    \"name\": \"Maria Souza\",\n    \"phone\": \"(11) 98765-4321\",\n    \"email\": \"maria@email.com\",\n    \"cnpj\": \"\"\n  },\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"assignedTo\": \"{{sdrProfileId}}\",\n  \"contact\": {\n    \"name\": \"Maria Souza\",\n    \"phone\": \"(11) 98765-4321\",\n    \"phoneCountry\": \"BR\",\n    \"email\": \"maria@email.com\",\n    \"cnpj\": \"\"\n  },\n  \"answers\": {\n    \"mode\": \"reduction\",\n    \"uf\": \"SP\",\n    \"ages\": [\n      34,\n      32,\n      6\n    ],\n    \"currentOperator\": \"Amil\",\n    \"currentAccommodation\": \"room\",\n    \"currentHasCopay\": false,\n    \"currentMonthlyCents\": 250000,\n    \"timeInPlan\": \"gt2y\",\n    \"desiredAccommodation\": null,\n    \"hospitalId\": null\n  }\n}"
             }
           },
           "response": []

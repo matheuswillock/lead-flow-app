@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   EMPTY_ANSWERS,
   firstInvalidStep,
+  isDifferentClient,
   leadFormPatch,
   mergeFromLeadForm,
   parseAges,
@@ -43,6 +44,9 @@ describe("validateStep", () => {
     expect(validateStep("email", { ...EMPTY_ANSWERS, email: "x@y" })).toContain("e-mail");
     expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "12.345" })).toContain("14 números");
     expect(validateStep("ages", { ...EMPTY_ANSWERS, ages: ["30", "abc"] })).toContain("0 a 110");
+    expect(validateStep("ages", { ...EMPTY_ANSWERS, ages: Array(31).fill("34") })).toContain("até 30 pessoas");
+    expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "12.345.678/0001-00" })).toContain("CNPJ");
+    expect(validateStep("cnpj", { ...EMPTY_ANSWERS, cnpj: "11.222.333/0001-81" })).toBeNull();
     expect(validateStep("currentMonthly", { ...EMPTY_ANSWERS, currentMonthlyCents: 4000 })).toContain("baixo");
     expect(validateStep("mode", EMPTY_ANSWERS)).toBe("Escolha uma opção.");
   });
@@ -104,5 +108,18 @@ describe("ponte com o formulário de lead", () => {
       currentValue: "R$ 2.500,00",
       referenceHospital: "Hospital Central",
     });
+  });
+});
+
+describe("isDifferentClient", () => {
+  it("trata o mesmo número nacional em países diferentes como outro cliente", () => {
+    const quote = { ...filled, phone: "2025550123", phoneCountry: "US" };
+    expect(isDifferentClient(quote, { phone: "2025550123", phoneCountry: "BR" })).toBe(true);
+    expect(isDifferentClient(quote, { phone: "(202) 555-0123", phoneCountry: "US" })).toBe(false);
+  });
+
+  it("reconhece o mesmo telefone brasileiro com máscara ou código do país", () => {
+    expect(isDifferentClient(filled, { phone: "11987654321" })).toBe(false);
+    expect(isDifferentClient(filled, { phone: "+55 11 98765-4321", phoneCountry: "BR" })).toBe(false);
   });
 });

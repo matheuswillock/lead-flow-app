@@ -76,13 +76,13 @@ export function PublicQuoteContainer() {
                 <span className="dx-tname">
                   Diagnóstico de <b>{answers.name.trim() || "cliente"}</b>
                 </span>
-                <button type="button" className="dx-wbtn gh" onClick={quote.editAnswers}>
+                <button type="button" className="dx-wbtn gh" onClick={quote.editAnswers} disabled={quote.isCreating}>
                   <Pencil aria-hidden />
                   <span>
                     Editar<span className="lx"> respostas</span>
                   </span>
                 </button>
-                <button type="button" className="dx-wbtn gh" onClick={quote.newSimulation}>
+                <button type="button" className="dx-wbtn gh" onClick={quote.newSimulation} disabled={quote.isCreating}>
                   <RotateCcw aria-hidden />
                   <span>
                     Nova<span className="lx"> simulação</span>
@@ -120,6 +120,7 @@ export function PublicQuoteContainer() {
         link={quote.clientLink}
         clientName={answers.name}
         clientPhone={answers.phone}
+        clientPhoneCountry={answers.phoneCountry}
         useWhatsAppStudio={whatsAppStudioEnabled}
       />
     </PlanSimulatorShell>

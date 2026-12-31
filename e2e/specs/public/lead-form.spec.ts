@@ -219,6 +219,8 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
   const phone = "61987650000"
   let quoteTeamId: string
   let sdrProfileId: string
+  let otherSdrProfileId: string
+  const otherSdrEmail = `lead-form-quote.outro.${suffix}@example.com`
   const createdOperatorIds: string[] = []
 
   test.beforeAll(async () => {
@@ -245,6 +247,13 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
     quoteTeamId = team.id
     await prisma.teamMember.create({
       data: { teamId: team.id, profileId: profile.id, role: "manager", functions: ["SDR"] },
+    })
+    const otherSdr = await prisma.profile.create({
+      data: { email: otherSdrEmail, supabaseId: randomUUID(), fullName: "Beto SDR Cotação", role: "operator" },
+    })
+    otherSdrProfileId = otherSdr.id
+    await prisma.teamMember.create({
+      data: { teamId: team.id, profileId: otherSdr.id, role: "operator", functions: ["SDR"] },
     })
 
     // Três operadoras preferidas em DF, todas mais baratas que o valor atual (R$ 2.500).
@@ -301,7 +310,7 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
     await prisma.healthPlanTable.deleteMany({ where: { chave: { in: chaves } } })
     if (createdOperatorIds.length) await prisma.healthPlanOperator.deleteMany({ where: { id: { in: createdOperatorIds } } })
     if (sdrProfileId) await prisma.profileSubscription.deleteMany({ where: { profileId: sdrProfileId } })
-    await prisma.profile.deleteMany({ where: { email: quoteEmail } })
+    await prisma.profile.deleteMany({ where: { email: { in: [quoteEmail, otherSdrEmail] } } })
     await disconnectPrisma()
   })
 
@@ -348,7 +357,7 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
     // A resposta pública leva só o token do link, nunca o lead.
     expect(Object.keys(body.result)).toEqual(["token"])
 
-    await expect(page.getByRole("heading", { name: "Lead criado com a cotação" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Cotação pronta" })).toBeVisible()
     const link = await page.getByLabel("Link do cliente").inputValue()
     expect(link).toContain(`/cotacao/${body.result.token}`)
 
@@ -358,10 +367,51 @@ test.describe("app/lead-form/[supabaseId] — aba Cotação", () => {
     const quote = await prisma.planQuote.findFirst({ where: { teamId: quoteTeamId, leadId: lead!.id } })
     expect(quote).toMatchObject({ source: "public_lead_form", ownerProfileId: sdrProfileId })
 
+    // Ligação seguinte no mesmo navegador: o cliente concluído não pode reaparecer.
+    await page.goto(`/lead-form/${quoteTeamId}`)
+    await page.getByLabel("Nome Completo*").fill("Bruno Seguinte")
+    await page.getByRole("tab", { name: "Cotação" }).click()
+    await page.getByRole("radio", { name: /Ana SDR Cotação/ }).click()
+    await expect(page.getByRole("textbox", { name: "Nome do cliente" })).toHaveValue("Bruno Seguinte")
+    await page.getByRole("textbox", { name: "Nome do cliente" }).press("Enter")
+    await expect(page.getByRole("textbox", { name: "Telefone", exact: true })).toHaveValue("")
+
     await page.goto(new URL(link).pathname)
     await expect(page.getByRole("heading", { name: /Maria, você pode economizar até/ })).toBeVisible()
     await expect(page.getByRole("link", { name: /Falar com Ana/ })).toBeVisible()
     await expect(page.getByText(phone)).toHaveCount(0)
+  })
+
+  test("contato que já é lead de outro SDR recebe a cotação sem trocar o responsável", async ({ request }) => {
+    const prisma = getPrisma()
+    const existingPhone = "61987650001"
+    const createQuote = (assignedTo: string) =>
+      request.post("/api/v1/integrations/lead-form/quote", {
+        data: {
+          teamId: quoteTeamId,
+          assignedTo,
+          contact: { name: "Carla Existente", phone: existingPhone },
+          answers: { mode: "new_plan", uf: "DF", ages: [34], desiredAccommodation: "any" },
+        },
+      })
+
+    const first = await createQuote(otherSdrProfileId)
+    expect(first.status(), await first.text()).toBe(201)
+    const lead = await prisma.lead.findFirstOrThrow({ where: { teamId: quoteTeamId, phone: existingPhone } })
+
+    const second = await createQuote(sdrProfileId)
+    expect(second.status(), await second.text()).toBe(201)
+    // Mesma resposta de um lead novo: o formulário é público e não revela a duplicata.
+    expect((await second.json()).successMessages).toEqual((await first.json()).successMessages)
+
+    const leads = await prisma.lead.findMany({ where: { teamId: quoteTeamId, phone: existingPhone } })
+    expect(leads.map(({ id, assignedTo }) => ({ id, assignedTo }))).toEqual([{ id: lead.id, assignedTo: otherSdrProfileId }])
+    expect(await prisma.planQuote.count({ where: { leadId: lead.id, ownerProfileId: sdrProfileId } })).toBe(1)
+    const activities = await prisma.leadActivity.findMany({ where: { leadId: lead.id } })
+    expect(activities.map((activity) => activity.body)).toContain("Novo envio pelo formulário público")
+    expect(activities.filter((activity) => activity.createdBy === sdrProfileId).map((activity) => activity.body)).toContainEqual(
+      expect.stringContaining("Cotação criada: Carla Existente"),
+    )
   })
 
   test("responsivo: aba Cotação sem overflow, touch targets e reduced-motion", async ({ page }) => {

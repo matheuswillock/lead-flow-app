@@ -64,4 +64,10 @@ describe("resolveWhatsAppDestinationUrl", () => {
       isInternal: false,
     })
   })
+
+  it("usa o código do país quando o telefone não é brasileiro", () => {
+    const base = { useWhatsAppStudio: false, phone: "2125550123" }
+    expect(resolveWhatsAppDestinationUrl({ ...base, phoneCountry: "US" }).href).toContain("wa.me/12125550123")
+    expect(resolveWhatsAppDestinationUrl(base).href).toContain("wa.me/552125550123")
+  })
 })

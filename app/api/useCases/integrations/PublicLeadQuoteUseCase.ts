@@ -21,6 +21,8 @@ export const PUBLIC_LEAD_QUOTE_MESSAGES = {
   DISABLED: "A cotação não está disponível neste formulário.",
   NO_PLANS: "Não encontramos planos para esse perfil neste estado. Revise as respostas.",
   LEAD_NOT_RESOLVED: "Não foi possível anexar a cotação ao lead. Tente de novo.",
+  QUOTE_NOT_SAVED: "Os dados do cliente foram salvos, mas a cotação não foi gerada. Tente de novo.",
+  READY: "Cotação pronta.",
   INTERNAL: "Erro ao montar a cotação.",
 } as const;
 
@@ -123,9 +125,11 @@ export class PublicLeadQuoteUseCase {
   /**
    * Cria (ou reaproveita, se duplicado) o lead e anexa a cotação com o diagnóstico.
    * O preço é sempre recalculado aqui: nada do navegador vira valor da cotação.
-   * `leadId` volta só para a rota invalidar o cache; a resposta pública leva apenas o token.
+   * `leadId` volta só para a rota invalidar o cache, inclusive quando a cotação falha depois
+   * do lead; a resposta pública leva apenas o token.
    */
   async createLeadWithQuote(input: LeadFormQuoteCreateRequest, originContext?: PublicLeadFormOriginContext): Promise<Output> {
+    const resolved: { leadId: string | null; duplicate: boolean } = { leadId: null, duplicate: false };
     try {
       if (!(await this.isEnabled(input.teamId))) {
         return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.DISABLED], null);
@@ -142,6 +146,7 @@ export class PublicLeadQuoteUseCase {
         name: contact.name,
         email: contact.email,
         phone: contact.phone,
+        phoneCountry: contact.phoneCountry,
         cnpj: contact.cnpj,
         // Mesmo formato do campo de idades do CRM ("idade:quantidade").
         age: agesToLeadField(answers.ages),
@@ -156,7 +161,6 @@ export class PublicLeadQuoteUseCase {
         return new Output(false, [], parsedLead.error.issues.map((issue) => issue.message), null);
       }
 
-      const resolved: { leadId: string | null; duplicate: boolean } = { leadId: null, duplicate: false };
       const leadOutput = await this.deps.leads.createPublicLead(parsedLead.data, originContext, {
         onLeadResolved: (id, info) => {
           resolved.leadId = id;
@@ -166,12 +170,11 @@ export class PublicLeadQuoteUseCase {
       if (!leadOutput.isValid) return leadOutput;
       const leadId = resolved.leadId;
       if (!leadId) return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.LEAD_NOT_RESOLVED], null);
-      // O link é público: num lead que já existia, a cotação só entra se ele já é do mesmo SDR.
-      // Senão ela fica só na lista do SDR, sem lead, e a resposta é a mesma (não revela a duplicata).
-      const quoteLeadId =
-        resolved.duplicate && (await this.deps.advisors.findLeadAssignee(leadId, input.teamId)) !== input.assignedTo
-          ? null
-          : leadId;
+      // Num lead que já existia, a cotação entra nele sem trocar o responsável, seja de quem for; o
+      // feed do lead registra o envio e a cotação. Só um lead na lixeira fica de fora: a cotação
+      // permanece na lista do SDR. A resposta é a mesma em todos os casos (não revela a duplicata).
+      const canReceiveQuote = !resolved.duplicate || (await this.deps.advisors.isActiveTeamLead(leadId, input.teamId));
+      const quoteLeadId = canReceiveQuote ? leadId : null;
 
       const advisor = await this.deps.advisors.findAdvisor(input.assignedTo);
       const everyPlanHasRef = view.hospital != null && view.plans.every((plan) => plan.hasRef);
@@ -208,11 +211,17 @@ export class PublicLeadQuoteUseCase {
         { teamId: input.teamId, ownerProfileId: input.assignedTo },
         { nome: contact.name.trim(), state, leadId: quoteLeadId, diagnosis },
       );
-      if (!quoteOutput.isValid) return quoteOutput;
+      if (!quoteOutput.isValid) {
+        console.error("[PublicLeadQuoteUseCase][createLeadWithQuote] Cotação recusada após o lead", quoteOutput.errorMessages);
+        return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.QUOTE_NOT_SAVED], { leadId });
+      }
       const { token } = quoteOutput.result as { token: string };
-      return new Output(true, ["Lead criado com a cotação."], [], { token, leadId });
+      return new Output(true, [PUBLIC_LEAD_QUOTE_MESSAGES.READY], [], { token, leadId });
     } catch (error) {
       console.error("[PublicLeadQuoteUseCase][createLeadWithQuote]", error);
+      if (resolved.leadId) {
+        return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.QUOTE_NOT_SAVED], { leadId: resolved.leadId });
+      }
       return new Output(false, [], [PUBLIC_LEAD_QUOTE_MESSAGES.INTERNAL], null);
     }
   }

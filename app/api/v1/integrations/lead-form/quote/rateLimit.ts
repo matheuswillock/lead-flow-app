@@ -7,6 +7,9 @@ const RATE_LIMIT_MESSAGE = "Recebemos muitos envios agora. Tente de novo em algu
 const TEN_MINUTES = 10 * 60_000;
 const ONE_HOUR = 60 * 60_000;
 
+/** O time inteiro costuma sair pelo mesmo IP (escritório, discador): o teto por IP precisa caber vários SDRs. */
+export const PUBLIC_QUOTE_CREATE_PER_IP_LIMIT = 60;
+
 export type PublicQuoteBucket = "quote-hospitals" | "quote-simulate" | "quote-create";
 
 /**

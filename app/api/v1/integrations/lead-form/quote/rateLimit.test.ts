@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { publicQuoteRateLimits } from "./rateLimit";
+import { PUBLIC_QUOTE_CREATE_PER_IP_LIMIT, publicQuoteRateLimits } from "./rateLimit";
 
 describe("publicQuoteRateLimits", () => {
   it("criação divide o teto por time com o formulário de lead", () => {
-    const limits = publicQuoteRateLimits("team-1", "ip-a", "quote-create", 10);
+    const limits = publicQuoteRateLimits("team-1", "ip-a", "quote-create", PUBLIC_QUOTE_CREATE_PER_IP_LIMIT);
     expect(limits).toEqual([
-      { key: "lead-form-quote-create:team-1:ip-a", options: { limit: 10, windowMs: 600_000 } },
+      { key: "lead-form-quote-create:team-1:ip-a", options: { limit: 60, windowMs: 600_000 } },
       // Mesma chave do `lead-form/route.ts`: um envio pela aba Cotação gasta a mesma cota.
       { key: "lead-form-team:team-1", options: { limit: 200, windowMs: 3_600_000 } },
     ]);
