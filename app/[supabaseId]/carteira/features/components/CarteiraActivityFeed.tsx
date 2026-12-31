@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
-import { Mail, MessageCircle, MessageSquare, Phone, Smile } from 'lucide-react';
+import { Mail, MessageCircle, MessageSquare, Phone } from 'lucide-react';
 import { toastUserError } from '@/lib/ui/to-user-toast-message';
-import { AvatarFallback, AvatarImage, Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/reui/button';
 import {
   Select,
@@ -17,39 +14,29 @@ import {
 } from '@/components/reui/select';
 import { Skeleton } from '@/components/reui/skeleton';
 import { Textarea } from '@/components/reui/textarea';
+import { ActivityCard } from '@/components/lead-activity/ActivityCard';
+import { ActivityFeedEmpty } from '@/components/lead-activity/ActivityFeedEmpty';
 import { useTeamContext } from '@/app/context/TeamContext';
+import { useTimezone } from '@/app/context/TimezoneContext';
 import { useIsReadOnlyAccess } from '@/app/[supabaseId]/components/useIsReadOnlyAccess';
 import type { LeadActivityResponseDTO } from '@/app/api/v1/leads/DTO/leadResponseDTO';
 import { resolveStudioActivityAuthor } from '@/lib/lead-activities/resolveActivityAuthor';
 import { isStudioAuthoredPayload } from '@/lib/studio-feed-identity';
-import { formatActivityAuthorName } from '@/lib/lead-activities/formatActivityAuthorName';
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
 const ACTIVITY_TYPES = [
   { value: 'note',     label: 'Comentário', Icon: MessageSquare },
   { value: 'call',     label: 'Ligação',    Icon: Phone },
   { value: 'whatsapp', label: 'WhatsApp',   Icon: MessageCircle },
-  { value: 'email',    label: 'Email',      Icon: Mail },
+  { value: 'email',    label: 'E-mail',     Icon: Mail },
 ] as const;
 
 type ActivityTypeValue = (typeof ACTIVITY_TYPES)[number]['value'];
 
-function formatActivityDate(value: string): string {
-  try {
-    return format(new Date(value), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
-  } catch {
-    return value;
-  }
-}
-
-function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join('')
-    .toUpperCase();
+/** O registro do sistema chega sem autor; o nome e o ícone vêm dos dados da atividade. */
+function withStudioAuthor(activity: LeadActivityResponseDTO): LeadActivityResponseDTO {
+  if (activity.author || !isStudioAuthoredPayload(activity.payload)) return activity;
+  return { ...activity, author: resolveStudioActivityAuthor(activity.payload) };
 }
 
 interface CarteiraActivityFeedProps {
@@ -61,6 +48,7 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
   const params = useParams();
   const supabaseId = params.supabaseId as string;
   const { activeTeamId } = useTeamContext();
+  const { tz } = useTimezone();
 
   const [activities, setActivities] = useState<LeadActivityResponseDTO[]>([]);
   const isReadOnlyAccess = useIsReadOnlyAccess();
@@ -146,51 +134,17 @@ export function CarteiraActivityFeed({ leadId, open = true }: CarteiraActivityFe
             <Skeleton className="h-16 w-full" />
           </div>
         ) : activities.length === 0 ? (
-          <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
-            Nenhuma atividade registrada.
-          </div>
+          <ActivityFeedEmpty />
         ) : (
-          <div className="flex flex-col gap-2">
-            {activities.map((activity) => {
-              const author =
-                activity.author ??
-                (isStudioAuthoredPayload(activity.payload)
-                  ? resolveStudioActivityAuthor(
-                      activity.payload as Record<string, unknown> | null | undefined
-                    )
-                  : null);
-              const authorName = formatActivityAuthorName(author);
-              const avatarSrc =
-                author?.avatarUrl ??
-                (author?.email
-                  ? `https://avatar.vercel.sh/${author.email}.png`
-                  : '/corretor-studio-icon.svg');
-              const initials = getInitials(author?.fullName ?? author?.email ?? 'Sistema');
-              const TypeIcon = ACTIVITY_TYPES.find((t) => t.value === activity.type)?.Icon ?? MessageSquare;
-              return (
-                <div key={activity.id} className="rounded-lg border border-border/60 bg-background/60 p-3">
-                  <div className="grid grid-cols-[auto_1fr] gap-x-3">
-                    <Avatar size="sm">
-                      <AvatarImage src={avatarSrc} />
-                      <AvatarFallback className="text-[11px]">{initials || 'LF'}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">{authorName}</span>
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                          <TypeIcon className="size-3" />
-                          <span className="text-xs">{formatActivityDate(activity.createdAt)}</span>
-                        </div>
-                      </div>
-                      {activity.body && <p className="text-sm">{activity.body}</p>}
-                      <Button variant="ghost" size="sm" className="mt-1 h-6 w-fit gap-1 px-1.5 text-xs text-muted-foreground">
-                        <Smile className="size-3" /> Reagir
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="flex flex-col gap-3">
+            {activities.map((activity) => (
+              <ActivityCard
+                key={activity.id}
+                activity={withStudioAuthor(activity)}
+                timezone={tz}
+                supabaseId={supabaseId}
+              />
+            ))}
           </div>
         )}
       </div>

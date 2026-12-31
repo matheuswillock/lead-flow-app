@@ -55,7 +55,7 @@ export function CreateUserDialog({ directory, teams, onClose }: CreateUserDialog
             Cancelar
           </DialogSecondaryButton>
           <DialogPrimaryButton onClick={submit} disabled={isSaving}>
-            {isSaving ? "Criando…" : "Criar usuário"}
+            {isSaving ? "Criando…" : isMaster && directory.seats.free === 0 ? "Ir para o pagamento" : "Criar usuário"}
           </DialogPrimaryButton>
         </>
       }

@@ -22,6 +22,6 @@ export async function requestOutput<T>(url: string, init?: RequestInit): Promise
   return { ok: true, data: output.result as T, message: output.successMessages[0] ?? null }
 }
 
-export function jsonRequest(method: "POST" | "PUT", body: unknown): RequestInit {
+export function jsonRequest(method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
 }

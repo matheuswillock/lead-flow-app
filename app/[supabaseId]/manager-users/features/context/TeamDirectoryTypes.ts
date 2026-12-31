@@ -18,6 +18,8 @@ export type AccessSummaryState = "loading" | "ready" | "failed"
 export type TeamDirectoryContextValue = {
   directory: TeamDirectory | null
   loadError: string | null
+  /** A pessoa só participa de times: a tela mostra apenas a aba Times. */
+  isMemberOnly: boolean
   accessState: AccessSummaryState
   accessByUserId: ReadonlyMap<string, DirectoryAccessSummary>
   /** Uma gravação por vez: os botões travam enquanto ela não termina. */

@@ -40,14 +40,14 @@ export function countFilters(filters: UserFilters): number {
   return Object.values(filters).reduce((total, selected) => total + selected.length, 0)
 }
 
-function normalize(value: string): string {
+export function normalizeText(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
 }
 
 export function matchesSearch(user: Pick<DirectoryUser, "name" | "email" | "phone">, search: string): boolean {
-  const term = normalize(search.trim())
+  const term = normalizeText(search.trim())
   if (!term) return true
-  if (normalize(`${user.name} ${user.email}`).includes(term)) return true
+  if (normalizeText(`${user.name} ${user.email}`).includes(term)) return true
   const digits = unmask(term)
   return digits.length >= 3 && unmask(user.phone ?? "").includes(digits)
 }
