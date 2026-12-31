@@ -25,6 +25,7 @@ const tx = {
   leadDocumentRequest: { updateMany: manyMock() },
   teamMeetingSlotReservation: { updateMany: manyMock() },
   planQuote: { updateMany: manyMock() },
+  dialerCallLog: { updateMany: manyMock() },
   leadRescheduleAlert: { updateMany: manyMock(), count: mock(async () => 0) },
   leadTagAssignment: {
     findMany: mock(async () => [] as Array<{ tagId: string }>),

@@ -80,6 +80,7 @@ export const CRON_MAX_DURATION_SECONDS: Readonly<Record<string, number>> = {
   "backoffice-email-import": 60,
   "backoffice-event-notifier": VERCEL_DEFAULT_MAX_DURATION_SECONDS,
   "database-backup": 300,
+  "dialer-daily-snapshot": 60,
   "dispatch-email-campaigns": 60,
   "dispatch-scheduled": 60,
   "document-request-reminders": VERCEL_DEFAULT_MAX_DURATION_SECONDS,

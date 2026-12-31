@@ -79,6 +79,7 @@ export const MERGE_TRANSFERRED_LEAD_RELATIONS = [
   "TeamMeetingSlotReservation",
   "LeadRescheduleAlert",
   "PlanQuote",
+  "DialerCallLog",
 ] as const;
 
 /**
@@ -1450,6 +1451,10 @@ export class LeadRepository implements ILeadRepository {
       // SetNull na FK: sem este updateMany, o delete do lead de origem zera
       // leadId e a cotação perde o vínculo com o lead sobrevivente.
       await tx.planQuote.updateMany({
+        where: { leadId: sourceLead.id },
+        data: { leadId: targetLead.id },
+      });
+      await tx.dialerCallLog.updateMany({
         where: { leadId: sourceLead.id },
         data: { leadId: targetLead.id },
       });
