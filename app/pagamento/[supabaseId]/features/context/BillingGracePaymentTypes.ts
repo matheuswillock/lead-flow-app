@@ -48,6 +48,15 @@ export type BillingGraceCycleQuote = {
   extraTeamPrice: number
   extraUsersTotal: number
   extraTeamsTotal: number
+  billedAddons?: {
+    id: string
+    teamId: string
+    teamName: string
+    featureSlug: string
+    label: string
+    monthlyPrice: number
+  }[]
+  addonsTotal?: number
   pixTotal: number
   cardTotal: number | null
   /** A conta tem ilimitado hoje e perde ao renovar neste prazo. */

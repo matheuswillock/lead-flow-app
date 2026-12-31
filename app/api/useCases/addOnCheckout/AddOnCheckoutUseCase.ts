@@ -1,5 +1,6 @@
 import { Output } from "@/lib/output";
 import { pendingActionRepository } from "@/app/api/infra/data/repositories/pendingAction/PendingActionRepository";
+import { platformPurchaseRepository } from "@/app/api/infra/data/repositories/platformPurchase/PlatformPurchaseRepository";
 import { paymentProviderSessionRepository } from "@/app/api/infra/data/repositories/paymentProviderSession/PaymentProviderSessionRepository";
 import { pendingActionUseCase } from "@/app/api/useCases/pendingActions/PendingActionUseCase";
 import { incrementalBillingService } from "@/app/api/services/billing/IncrementalBillingService";
@@ -72,6 +73,44 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
       const pendingAction = await pendingActionRepository.findById(pendingActionId);
 
       if (!pendingAction) {
+        const purchase = await platformPurchaseRepository.findById(pendingActionId);
+        if (purchase) {
+          if (purchase.status === "paid" && purchase.purchaseType === "feature_addon") {
+            const { applyFeatureAddonPaidPurchaseUseCase } = await import(
+              "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
+            );
+            await applyFeatureAddonPaidPurchaseUseCase.apply({ checkoutId: purchase.id });
+          }
+
+          const mappedStatus =
+            purchase.status === "paid"
+              ? "CONFIRMED"
+              : purchase.status === "canceled"
+                ? "CANCELED"
+                : purchase.status === "failed"
+                  ? "FAILED"
+                  : "PENDING";
+
+          const mappedPendingActionStatus: PaymentStatusResponse["pendingActionStatus"] =
+            purchase.status === "paid"
+              ? "applied"
+              : purchase.status === "canceled"
+                ? "canceled"
+                : purchase.status === "failed"
+                  ? "failed"
+                  : "pending";
+
+          const purchaseStatusResponse: PaymentStatusResponse = {
+            paymentId: purchase.asaasPaymentId ?? purchase.id,
+            status: mappedStatus,
+            amount: Number(purchase.amount),
+            dueDate: null,
+            pendingActionStatus: mappedPendingActionStatus,
+          };
+
+          return new Output(true, [], [], purchaseStatusResponse);
+        }
+
         return new Output(
           false,
           [],
@@ -347,6 +386,44 @@ export class AddOnCheckoutUseCase implements IAddOnCheckoutUseCase {
       const pendingAction = await pendingActionRepository.findApplicableById(pendingActionId);
 
       if (!pendingAction) {
+        const purchase = await platformPurchaseRepository.findById(pendingActionId);
+        if (purchase) {
+          if (purchase.status === "paid" && purchase.purchaseType === "feature_addon") {
+            const { applyFeatureAddonPaidPurchaseUseCase } = await import(
+              "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
+            );
+            await applyFeatureAddonPaidPurchaseUseCase.apply({ checkoutId: purchase.id });
+          }
+
+          const mappedStatus =
+            purchase.status === "paid"
+              ? "CONFIRMED"
+              : purchase.status === "canceled"
+                ? "CANCELED"
+                : purchase.status === "failed"
+                  ? "FAILED"
+                  : "PENDING";
+
+          const mappedPendingActionStatus: PaymentStatusResponse["pendingActionStatus"] =
+            purchase.status === "paid"
+              ? "applied"
+              : purchase.status === "canceled"
+                ? "canceled"
+                : purchase.status === "failed"
+                  ? "failed"
+                  : "pending";
+
+          const purchaseStatusResponse: PaymentStatusResponse = {
+            paymentId: purchase.asaasPaymentId ?? purchase.id,
+            status: mappedStatus,
+            amount: Number(purchase.amount),
+            dueDate: null,
+            pendingActionStatus: mappedPendingActionStatus,
+          };
+
+          return new Output(true, [], [], purchaseStatusResponse);
+        }
+
         return new Output(
           false,
           [],

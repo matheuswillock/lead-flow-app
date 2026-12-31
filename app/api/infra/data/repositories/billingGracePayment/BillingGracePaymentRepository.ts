@@ -64,6 +64,7 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
     const isMemberPro = profile.userTypeAssignment?.userType.slug === "member_pro"
     const isAnnualCycle = isAnnualRenewalCycle(currentCycle)
     const extraUsers = await this.findAccountExtraUsers(profile.id)
+    const activeAddons = await this.findAccountActiveAddons(profile.id)
     return {
       accountId: profile.id,
       teamId: profile.activeTeamId,
@@ -81,7 +82,53 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       currentDueDate,
       teams: profile.teamsOwned.map((team) => ({ id: team.id, name: team.name })),
       extraUsers,
+      activeAddons,
     }
+  }
+
+  private async findAccountActiveAddons(masterProfileId: string) {
+    const now = new Date()
+    const addons = await prisma.teamFeatureAddon.findMany({
+      where: {
+        masterProfileId,
+        status: "active",
+        currentPeriodEnd: { gt: now },
+        team: { deletedAt: null },
+      },
+      select: {
+        id: true,
+        teamId: true,
+        featureSlug: true,
+        monthlyPrice: true,
+        team: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    })
+    if (addons.length === 0) return []
+
+    const featureSlugs = [...new Set(addons.map((a) => a.featureSlug))]
+    const exemptGrants = await prisma.backofficeFeatureGrant.findMany({
+      where: {
+        profileId: masterProfileId,
+        grantType: "EXEMPT",
+        isActive: true,
+        feature: { slug: { in: featureSlugs } },
+      },
+      select: {
+        feature: { select: { slug: true } },
+      },
+    })
+
+    return addons
+      .filter((addon) => !exemptGrants.some((grant) => grant.feature.slug === addon.featureSlug))
+      .map((addon) => ({
+        id: addon.id,
+        teamId: addon.teamId,
+        teamName: addon.team.name,
+        featureSlug: addon.featureSlug,
+        label: addon.featureSlug === "whatsapp" ? "WhatsApp Studio" : addon.featureSlug,
+        monthlyPrice: Number(addon.monthlyPrice),
+      }))
   }
 
   /**
@@ -260,6 +307,20 @@ export class BillingGracePaymentRepository implements IBillingGracePaymentReposi
       if (payment.revokedTeamIds.length > 0) {
         await deactivateAccountTeams(transaction, payment.accountId, payment.revokedTeamIds, now)
       }
+      await transaction.teamFeatureAddon.updateMany({
+        where: {
+          masterProfileId: payment.accountId,
+          status: "active",
+          currentPeriodEnd: { gt: now },
+          ...(payment.revokedTeamIds.length > 0
+            ? { teamId: { notIn: payment.revokedTeamIds } }
+            : {}),
+        },
+        data: {
+          currentPeriodEnd: renewal.nextDueDate,
+          ...(renewal.cycle ? { billingCycle: renewal.cycle } : {}),
+        },
+      })
       if (payment.addedTeamNames.length > 0) {
         await createAddedAccountTeams(transaction, {
           accountId: payment.accountId,

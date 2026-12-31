@@ -681,6 +681,15 @@ FULL FULL
 
         backoffice_feature_grant_type {
             BETA BETA
+EXEMPT EXEMPT
+        }
+    
+
+
+        team_feature_addon_status {
+            active active
+canceled canceled
+expired expired
         }
     
 
@@ -3927,6 +3936,23 @@ failed failed
     }
   
 
+  "team_feature_addons" {
+    String id "🗝️"
+    String team_id 
+    String master_profile_id 
+    String feature_slug 
+    String product_slug 
+    String billing_cycle 
+    Decimal monthly_price 
+    TeamFeatureAddonStatus status 
+    DateTime current_period_start 
+    DateTime current_period_end 
+    String platform_purchase_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
   "backoffice_product_payment_rules" {
     String id "🗝️"
     BackofficePaymentMethod paymentMethod 
@@ -5853,6 +5879,10 @@ failed failed
     "backoffice_feature_grants" }o--|| corretor_studio_profiles : "profile"
     "backoffice_feature_grant_teams" }o--|| backoffice_feature_grants : "grant"
     "backoffice_feature_grant_teams" }o--|| corretor_studio_teams : "team"
+    "team_feature_addons" |o--|| "TeamFeatureAddonStatus" : "enum:status"
+    "team_feature_addons" }o--|| corretor_studio_teams : "team"
+    "team_feature_addons" }o--|| corretor_studio_profiles : "masterProfile"
+    "team_feature_addons" |o--|o corretor_studio_platform_purchases : "platformPurchase"
     "backoffice_product_payment_rules" |o--|| "BackofficePaymentMethod" : "enum:paymentMethod"
     "backoffice_product_payment_rules" |o--|| "BackofficeAdhesionBillingCycle" : "enum:billingCycle"
     "backoffice_product_payment_rules" |o--|| "InstallmentSplitMode" : "enum:installmentSplitMode"

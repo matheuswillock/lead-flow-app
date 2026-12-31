@@ -83,6 +83,8 @@ export interface IFeatureAccessRepository {
   hasActiveExpiredMemberProCrmGrace(teamId: string): Promise<boolean>
   listActiveBetaGrantsForProfile(profileId: string): Promise<Array<Pick<BackofficeFeatureGrant, "featureId">>>
   resolveBetaEligibleFeatureIds(ctx: BetaEligibilityContext): Promise<Set<string>>
+  resolveExemptFeatureIds?(ctx: BetaEligibilityContext): Promise<Set<string>>
+  listActiveTeamAddonSlugs?(teamId: string): Promise<Set<string>>
   findCurrentUserRoleInfo(profileId: string): Promise<UserRoleInfo | null>
   findUserTypeAssignment(ownerProfileId: string): Promise<OwnerUserTypeAssignment | null>
   findTeamMasterId(teamId: string): Promise<string | null>

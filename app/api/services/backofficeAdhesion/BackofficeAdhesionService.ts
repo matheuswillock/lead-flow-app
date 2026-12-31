@@ -320,7 +320,11 @@ type SelfCheckoutCommercialFields = UpdateBackofficeAdhesionInput & {
 /** Produtos padrão dos adicionais; `null` quando inexistente ou inativo (o ciclo não vende o adicional). */
 type SelfCheckoutAddOns = { user: BackofficeProduct | null; team: BackofficeProduct | null }
 
-type SelfCheckoutExtras = { extraUsers: number; extraTeams: number }
+type SelfCheckoutExtras = {
+  extraUsers: number
+  extraTeams: number
+  featureAddonsMonthlyTotal?: number
+}
 
 type SelfCheckoutCyclePlan = {
   cycle: BackofficeAdhesionBillingCycle
@@ -387,7 +391,8 @@ function planSelfCheckoutCycles(
     // Usuário adicional: preço mensal x meses do ciclo. Time continua com valor único do período.
     const usersTotal = roundCurrency(extras.extraUsers * (extraUserMonthlyPrice ?? 0) * months)
     const teamsTotal = roundCurrency(extras.extraTeams * (extraTeamMonthlyPrice ?? 0))
-    const extrasTotalAmount = roundCurrency(usersTotal + teamsTotal)
+    const featureAddonsTotal = roundCurrency((extras.featureAddonsMonthlyTotal ?? 0) * months)
+    const extrasTotalAmount = roundCurrency(usersTotal + teamsTotal + featureAddonsTotal)
     const pixTotalAmount = roundCurrency(cardPricing.pixTotalAmount + extrasTotalAmount)
     const creditCardTotalAmount = roundCurrency(cardPricing.creditCardTotalAmount + extrasTotalAmount)
     const withExtras: BackofficeAdhesionPricing = {
@@ -867,11 +872,12 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
       }
     }
 
-    const [cardCheckout, paymentProvider] = await Promise.all([
+    const [cardCheckout, paymentProvider, featureAddons] = await Promise.all([
       this.resolveCardCheckout(),
       import("@/app/api/shared/billing/resolveCheckoutProviderBranding").then((m) =>
         m.resolveCheckoutProviderBranding(),
       ),
+      this.loadAvailableFeatureAddons(),
     ])
     const cardOffered = cardCheckout !== null
     return {
@@ -893,10 +899,36 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         ...(extraUserMonthlyPrice != null ? { extraUserMonthlyPrice } : {}),
         ...(extraTeamMonthlyPrice != null ? { extraTeamMonthlyPrice } : {}),
       })),
+      featureAddons,
       couponsEnabled: true,
       paymentProvider,
       cardCheckout,
     }
+  }
+
+  private async loadAvailableFeatureAddons() {
+    const whatsappProduct = await this.productRepo.findDefaultByFeatureSlug("whatsapp")
+    if (!whatsappProduct || !whatsappProduct.isActive) {
+      return [
+        {
+          slug: "whatsapp",
+          name: "WhatsApp Studio",
+          description: "Atendimento WhatsApp integrado ao CRM, áudio e filas por time.",
+          monthlyPrice: 59.9,
+        },
+      ]
+    }
+    const monthlyPrice = resolveProductPriceForCycleOrNull(whatsappProduct, "monthly") ?? 59.9
+    return [
+      {
+        slug: "whatsapp",
+        name: whatsappProduct.name || "WhatsApp Studio",
+        description:
+          whatsappProduct.description ??
+          "Atendimento WhatsApp integrado ao CRM, áudio e filas por time.",
+        monthlyPrice,
+      },
+    ]
   }
 
   /** Cartão pronto para uso: ligado, sem kill switch e com a chave do provedor que cobra agora. */
@@ -959,7 +991,20 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
     audit: LeadAuditContext = PUBLIC_FORM_LEAD_AUDIT
   ): Promise<SelfCheckoutResponse> {
     const product = await this.findActiveDefaultProduct(CRM_PRODUCT_SLUG)
-    const extras: SelfCheckoutExtras = { extraUsers: input.extraUsers ?? 0, extraTeams: input.extraTeams ?? 0 }
+    const availableFeatureAddons = await this.loadAvailableFeatureAddons()
+    const selectedAddonSlugs = [...new Set(input.selectedFeatureAddons ?? [])]
+    const selectedAddons = availableFeatureAddons.filter((addon) =>
+      selectedAddonSlugs.includes(addon.slug)
+    )
+    const featureAddonsMonthlyTotal = selectedAddons.reduce(
+      (sum, addon) => sum + addon.monthlyPrice,
+      0
+    )
+    const extras: SelfCheckoutExtras = {
+      extraUsers: input.extraUsers ?? 0,
+      extraTeams: input.extraTeams ?? 0,
+      featureAddonsMonthlyTotal,
+    }
     const addOns = extras.extraUsers > 0 || extras.extraTeams > 0 ? await this.loadSelfCheckoutAddOns() : undefined
     const plan = product ? planSelfCheckoutCycles(product, addOns, extras).find((item) => item.cycle === input.cycle) : undefined
     if (!product || !plan) {
@@ -1027,7 +1072,7 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         fullName: contact.name,
         phone: contact.phone,
         plan: "crm",
-        modules: CRM_MODULES,
+        modules: [...CRM_MODULES, ...selectedAddons.map((addon) => addon.slug)],
         extraTeams: plan.extraTeams,
         extraUsers: plan.extraUsers,
         ...fields,
@@ -2038,6 +2083,27 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
         provider: payment.provider as PaymentProviderKey,
         confirmedAt: input.paidAt,
       })
+      if (withPayer.modules?.includes("whatsapp")) {
+        const { emitAddonPurchasedNotification } = await import(
+          "@/app/api/useCases/backofficeEventNotifier/notifyAddonPurchasedSafe"
+        )
+        const cycleMonths = BACKOFFICE_ADHESION_CYCLE_MONTHS[withPayer.cycle] ?? 1
+        await emitAddonPurchasedNotification({
+          saleOrigin: "self_checkout",
+          saleId: withPayer.id,
+          paymentId: input.providerPaymentId,
+          buyerName: withPayer.fullName ?? withPayer.email ?? "Cliente",
+          buyerEmail: withPayer.email ?? "",
+          buyerPhone: withPayer.phone ?? null,
+          addonName: "WhatsApp Studio",
+          productSlug: "whatsapp",
+          billingCycle: withPayer.cycle,
+          amountCents: Math.round(59.9 * cycleMonths * 100),
+          paymentMethod: withPayer.billingType ?? "PIX",
+          provider: payment.provider as PaymentProviderKey,
+          confirmedAt: input.paidAt,
+        })
+      }
     } catch (error) {
       await this.sendPaymentProcessingEmail(adhesion, payment)
       throw error
@@ -2781,6 +2847,28 @@ amountCents:
       }
 
       await this.ensureUserSubscriptionForPaidAdhesion(adhesion, createdProfile.profileId)
+
+      if (adhesion.modules?.includes("whatsapp")) {
+        const { teamFeatureAddonRepository } = await import(
+          "@/app/api/infra/data/repositories/teamFeatureAddon/TeamFeatureAddonRepository"
+        )
+        const defaultTeamId = await teamFeatureAddonRepository.findDefaultTeamIdByMasterId(
+          createdProfile.profileId
+        )
+        if (defaultTeamId) {
+          await teamFeatureAddonRepository.upsertActiveAddon({
+            teamId: defaultTeamId,
+            masterProfileId: createdProfile.profileId,
+            featureSlug: "whatsapp",
+            productSlug: "whatsapp",
+            billingCycle: adhesion.cycle,
+            monthlyPrice: 59.9,
+            currentPeriodStart: subscriptionStartDate,
+            currentPeriodEnd: subscriptionEndDate,
+            status: "active",
+          })
+        }
+      }
 
       const crmProduct = await this.getProductForAdhesion(CRM_PRODUCT_SLUG, adhesion.productId)
       await this.repo.upsertProfileSubscription({

@@ -153,6 +153,30 @@ export class FeatureAccessRepository implements IFeatureAccessRepository {
   }
 
   async resolveBetaEligibleFeatureIds(ctx: BetaEligibilityContext): Promise<Set<string>> {
+    return this.resolveScopedGrantFeatureIds(ctx, "BETA")
+  }
+
+  async resolveExemptFeatureIds(ctx: BetaEligibilityContext): Promise<Set<string>> {
+    return this.resolveScopedGrantFeatureIds(ctx, "EXEMPT")
+  }
+
+  async listActiveTeamAddonSlugs(teamId: string): Promise<Set<string>> {
+    if (!teamId) return new Set()
+    const addons = await prisma.teamFeatureAddon.findMany({
+      where: {
+        teamId,
+        status: "active",
+        currentPeriodEnd: { gte: new Date() },
+      },
+      select: { featureSlug: true },
+    })
+    return new Set(addons.map((item) => item.featureSlug))
+  }
+
+  private async resolveScopedGrantFeatureIds(
+    ctx: BetaEligibilityContext,
+    grantType: "BETA" | "EXEMPT"
+  ): Promise<Set<string>> {
     const eligible = new Set<string>()
     const grantOwnerId = ctx.isMaster ? ctx.profileId : ctx.managerId
 
@@ -163,7 +187,7 @@ export class FeatureAccessRepository implements IFeatureAccessRepository {
     const grants = await prisma.backofficeFeatureGrant.findMany({
       where: {
         profileId: grantOwnerId,
-        grantType: "BETA",
+        grantType,
         isActive: true,
       },
       select: {

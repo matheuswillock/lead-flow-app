@@ -17,8 +17,8 @@ import type {
   UpsertBackofficeFeatureBetaGrantInput,
 } from "./IBackofficeFeatureRepository"
 
-const MASTER_BETA_GRANT_WHERE = {
-  grantType: "BETA" as const,
+const MASTER_GRANT_WHERE = {
+  grantType: { in: ["BETA", "EXEMPT"] as ("BETA" | "EXEMPT")[] },
   profile: { isMaster: true, role: "manager" as const },
 }
 
@@ -79,7 +79,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
           parent: { select: { id: true, slug: true, name: true } },
           children: { select: { id: true, slug: true, name: true }, orderBy: { sortOrder: "asc" } },
           grants: {
-            where: MASTER_BETA_GRANT_WHERE,
+            where: MASTER_GRANT_WHERE,
             select: BETA_GRANT_SELECT,
             orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
           },
@@ -104,7 +104,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
             parent: { select: { id: true, slug: true, name: true } },
             children: { select: { id: true, slug: true, name: true }, orderBy: { sortOrder: "asc" } },
             grants: {
-              where: MASTER_BETA_GRANT_WHERE,
+              where: MASTER_GRANT_WHERE,
               select: BETA_GRANT_SELECT,
               orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
             },
@@ -279,13 +279,14 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
   async upsertBetaGrant(
     data: UpsertBackofficeFeatureBetaGrantInput
   ): Promise<BackofficeBetaGrantWithRelations> {
+    const grantType = data.grantType ?? "BETA"
     return prisma.$transaction(async (tx) => {
       const grant = await tx.backofficeFeatureGrant.upsert({
         where: {
           featureId_profileId_grantType: {
             featureId: data.featureId,
             profileId: data.profileId,
-            grantType: "BETA",
+            grantType,
           },
         },
         update: {
@@ -296,7 +297,7 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
         create: {
           featureId: data.featureId,
           profileId: data.profileId,
-          grantType: "BETA",
+          grantType,
           accessLevel: data.accessLevel ?? "FULL",
           betaTeamScope: data.betaTeamScope,
           isActive: true,
@@ -376,16 +377,23 @@ export class BackofficeFeatureRepository implements IBackofficeFeatureRepository
     })
   }
 
-  async disableBetaGrant(featureId: string, profileId: string): Promise<void> {
+  async disableBetaGrant(
+    featureId: string,
+    profileId: string,
+    grantType: "BETA" | "EXEMPT" = "BETA"
+  ): Promise<void> {
     await prisma.backofficeFeatureGrant.updateMany({
-      where: { featureId, profileId, grantType: "BETA" },
+      where: { featureId, profileId, grantType },
       data: { isActive: false },
     })
   }
 
-  async listBetaGrants(featureId: string): Promise<BackofficeBetaGrantWithRelations[]> {
+  async listBetaGrants(
+    featureId: string,
+    grantType: "BETA" | "EXEMPT" = "BETA"
+  ): Promise<BackofficeBetaGrantWithRelations[]> {
     return prisma.backofficeFeatureGrant.findMany({
-      where: { featureId, ...MASTER_BETA_GRANT_WHERE },
+      where: { featureId, grantType, profile: { isMaster: true, role: "manager" } },
       select: BETA_GRANT_SELECT,
       orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }],
     })

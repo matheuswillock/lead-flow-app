@@ -91,6 +91,8 @@ export const selfCheckoutRequestSchema = z.object({
     .min(0, "Quantidade de times inválida.")
     .max(SELF_CHECKOUT_EXTRAS_MAX, "Máximo de 50 times adicionais.")
     .optional(),
+  /** Slugs de adicionais de funcionalidade selecionados (ex.: ["whatsapp"]). */
+  selectedFeatureAddons: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   /** Forma de pagamento escolhida; ausente equivale a PIX. */
   billingType: z.enum(SELF_CHECKOUT_BILLING_TYPES).optional(),
   /** Cupom de desconto já validado pelo servidor na tela; o servidor revalida ao criar o pedido. */
@@ -133,9 +135,18 @@ export type SelfCheckoutProviderBranding = {
   logoAlt: string | null
 }
 
+export type SelfCheckoutFeatureAddonDTO = {
+  slug: string
+  name: string
+  description: string | null
+  monthlyPrice: number
+}
+
 export type SelfCheckoutOptionsDTO = {
   product: { name: string; description: string | null }
   cycles: SelfCheckoutCycleOption[]
+  /** Adicionais de funcionalidade disponíveis para contratação recorrente (ex.: WhatsApp Studio). */
+  featureAddons?: SelfCheckoutFeatureAddonDTO[]
   /** Verdadeiro quando o servidor valida cupons; esconde o campo de cupom caso contrário. */
   couponsEnabled?: boolean
   /** Identidade do provider responsável pelo checkout, configurada no backoffice. */

@@ -1,10 +1,14 @@
 "use client"
 
-import { ChevronDown, Gift, Infinity, Minus, Plus, UsersRound, UserRound } from "lucide-react"
+import { ChevronDown, Gift, Infinity, MessageCircle, Minus, Plus, UsersRound, UserRound } from "lucide-react"
 import { useState, type ComponentType } from "react"
 
 import { Button } from "@/components/reui/button"
-import { SELF_CHECKOUT_EXTRAS_MAX, type SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
+import {
+  SELF_CHECKOUT_EXTRAS_MAX,
+  type SelfCheckoutCycleOption,
+  type SelfCheckoutFeatureAddonDTO,
+} from "@/lib/self-checkout/contracts"
 import { formatBRL, hasUnlimitedUsers } from "../utils/selfCheckoutForm"
 
 type AddonKind = "extraUsers" | "extraTeams"
@@ -164,16 +168,22 @@ export function SelfCheckoutAddons({
   option,
   extraUsers,
   extraTeams,
+  availableFeatureAddons = [],
+  selectedFeatureAddons = [],
   disabled,
   onChange,
+  onToggleFeatureAddon,
 }: {
   option: SelfCheckoutCycleOption | null
   extraUsers: number
   extraTeams: number
+  availableFeatureAddons?: readonly SelfCheckoutFeatureAddonDTO[]
+  selectedFeatureAddons?: readonly string[]
   disabled: boolean
   onChange: (kind: AddonKind, quantity: number) => void
+  onToggleFeatureAddon?: (slug: string, selected: boolean) => void
 }) {
-  const [open, setOpen] = useState(extraUsers + extraTeams > 0)
+  const [open, setOpen] = useState(extraUsers + extraTeams + selectedFeatureAddons.length > 0)
   if (!option) return null
   const quantities: Record<AddonKind, number> = { extraUsers, extraTeams }
   const unlimitedUsers = hasUnlimitedUsers(option)
@@ -182,15 +192,15 @@ export function SelfCheckoutAddons({
       monthlyPriceFor(option, definition.kind) !== null &&
       !(unlimitedUsers && definition.kind === "extraUsers"),
   )
-  if (available.length === 0 && !unlimitedUsers) return null
+  if (available.length === 0 && availableFeatureAddons.length === 0 && !unlimitedUsers) return null
 
-  const chosen = extraUsers + extraTeams
+  const chosen = extraUsers + extraTeams + selectedFeatureAddons.length
   const toggleLabel =
     chosen > 0
       ? `Adicionais escolhidos: ${chosen}`
       : unlimitedUsers
-        ? "Precisa de mais times?"
-        : "Precisa de mais usuários ou times?"
+        ? "Precisa de mais times ou adicionais?"
+        : "Precisa de mais usuários, times ou adicionais?"
 
   return (
     <section aria-labelledby="self-checkout-addons-title" className="flex flex-col gap-4">
@@ -214,8 +224,9 @@ export function SelfCheckoutAddons({
             {unlimitedUsers
               ? "Todos os planos incluem 1 time. No plano anual os usuários são ilimitados."
               : "Todos os planos incluem 1 usuário e 1 time."}{" "}
-            Se precisar de mais, acrescente quantos quiser: o usuário é cobrado por mês, durante todos os
-            meses do plano contratado, e o time tem valor único para o período. Tudo parcelável como o plano.
+            Se precisar de mais, acrescente quantos quiser: o usuário e os módulos adicionais são cobrados
+            por mês, durante todos os meses do plano contratado, e o time tem valor único para o período.
+            Tudo parcelável como o plano.
           </p>
           <ul className="flex flex-col gap-3">
             {unlimitedUsers ? <UnlimitedUsersCard /> : null}
@@ -229,6 +240,45 @@ export function SelfCheckoutAddons({
                 onChange={(quantity) => onChange(definition.kind, quantity)}
               />
             ))}
+            {availableFeatureAddons.map((addon) => {
+              const selected = selectedFeatureAddons.includes(addon.slug)
+              return (
+                <li
+                  key={addon.slug}
+                  className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                    >
+                      <MessageCircle className="size-5" aria-hidden />
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="font-display text-base font-bold text-foreground">
+                        {addon.name}
+                      </span>
+                      {addon.description ? (
+                        <span className="text-sm text-muted-foreground">{addon.description}</span>
+                      ) : null}
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        + {formatBRL(addon.monthlyPrice)}/mês
+                        {option.months > 1 ? ` (${formatBRL(addon.monthlyPrice * option.months)} no ciclo)` : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={selected ? "default" : "outline"}
+                    disabled={disabled}
+                    onClick={() => onToggleFeatureAddon?.(addon.slug, !selected)}
+                    className="shrink-0 self-end sm:self-auto"
+                  >
+                    {selected ? "Incluído" : "Adicionar"}
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
         </div>
       ) : null}

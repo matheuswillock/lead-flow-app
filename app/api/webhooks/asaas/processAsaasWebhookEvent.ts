@@ -393,6 +393,28 @@ export async function processAsaasWebhookEvent(
             confirmedAt: new Date(),
           });
 
+          if (details?.purchaseType === "feature_addon" || details?.purchaseType === "email_credits") {
+            const { emitAddonPurchasedNotification } = await import(
+              "@/app/api/useCases/backofficeEventNotifier/notifyAddonPurchasedSafe"
+            );
+            await emitAddonPurchasedNotification({
+              saleOrigin: "platform_purchase",
+              saleId: details?.checkoutId ?? externalReference ?? paymentId,
+              paymentId,
+              buyerName: "Cliente Corretor Studio",
+              buyerEmail: "",
+              addonName:
+                details?.purchaseType === "feature_addon"
+                  ? "WhatsApp Studio"
+                  : (details?.description || details?.productSlug || "Créditos de e-mail"),
+              productSlug: details?.productSlug ?? details?.purchaseType ?? "addon",
+              amountCents: typeof details?.amount === "number" ? Math.round(details.amount * 100) : null,
+              paymentMethod: details?.billingType ?? "ASAAS",
+              provider: "ASAAS",
+              confirmedAt: new Date(),
+            });
+          }
+
           if (details?.purchaseType === "email_credits") {
             const { applyEmailCreditsPaidPurchaseUseCase } = await import(
               "@/app/api/useCases/email/ApplyEmailCreditsPaidPurchaseUseCase"
@@ -411,6 +433,26 @@ export async function processAsaasWebhookEvent(
               alreadyApplied: creditResult.alreadyApplied,
               teamId: creditResult.teamId ?? null,
               plan: creditResult.plan ?? null,
+            });
+          }
+
+          if (details?.purchaseType === "feature_addon") {
+            const { applyFeatureAddonPaidPurchaseUseCase } = await import(
+              "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
+            );
+            const addonResult = await applyFeatureAddonPaidPurchaseUseCase.apply({
+              paymentId,
+              externalReference,
+              checkoutId: details.checkoutId,
+              account,
+            });
+            console.info("[AsaasWebhookRoute][process][FeatureAddon]", {
+              eventId,
+              handled: addonResult.handled,
+              applied: addonResult.applied,
+              alreadyApplied: addonResult.alreadyApplied,
+              teamId: addonResult.teamId ?? null,
+              featureSlug: addonResult.featureSlug ?? null,
             });
           }
         }

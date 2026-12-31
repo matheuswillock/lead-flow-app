@@ -221,20 +221,45 @@ async function settleConfirmed(
 ): Promise<void> {
   if (attempt.ownerType === PAYMENT_PROVIDER_OWNER_TYPES.PLATFORM_PURCHASE) {
     await deps.purchases.markPaidOnceForProvider({ id: attempt.ownerId, provider: PROVIDER, externalId })
+    const { applyFeatureAddonPaidPurchaseUseCase } = await import(
+      "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
+    )
+    const addonResult = await applyFeatureAddonPaidPurchaseUseCase.apply({
+      checkoutId: attempt.ownerId,
+      paymentId: externalId,
+    })
     const { emitPurchaseConfirmedNotification } = await import(
       "@/app/api/useCases/backofficeEventNotifier/notifyPurchaseConfirmedSafe"
     )
+    const confirmedAt = (deps.now ?? (() => new Date()))()
     await emitPurchaseConfirmedNotification({
       saleOrigin: "platform_purchase",
       saleId: attempt.ownerId,
       paymentId: externalId,
       buyerName: "Cliente Corretor Studio",
       buyerEmail: "",
-      planName: "Add-on / Compra na plataforma",
+      planName: addonResult.handled ? "WhatsApp Studio" : "Add-on / Compra na plataforma",
       amountCents: verified.amountInCents,
       paymentMethod: method === "CARD" ? "CREDIT_CARD" : (method ?? "PIX"),
       provider: "ABACATE_PAY",
-      confirmedAt: (deps.now ?? (() => new Date()))(),
+      confirmedAt,
+    })
+    const { emitAddonPurchasedNotification } = await import(
+      "@/app/api/useCases/backofficeEventNotifier/notifyAddonPurchasedSafe"
+    )
+    await emitAddonPurchasedNotification({
+      saleOrigin: "platform_purchase",
+      saleId: attempt.ownerId,
+      paymentId: externalId,
+      buyerName: "Cliente Corretor Studio",
+      buyerEmail: "",
+      addonName: addonResult.handled ? "WhatsApp Studio" : "Add-on / Compra na plataforma",
+      productSlug: addonResult.featureSlug ?? "whatsapp",
+      billingCycle: addonResult.billingCycle ?? null,
+      amountCents: verified.amountInCents,
+      paymentMethod: method === "CARD" ? "CREDIT_CARD" : (method ?? "PIX"),
+      provider: "ABACATE_PAY",
+      confirmedAt,
     })
     return
   }

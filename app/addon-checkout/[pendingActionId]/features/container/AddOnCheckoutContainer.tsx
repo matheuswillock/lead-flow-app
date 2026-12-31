@@ -16,6 +16,8 @@ import type { AddOnCheckoutSubmitInput } from "../context/AddOnCheckoutTypes"
 const ATTEMPT_STORAGE_PREFIX = "addon-checkout-attempt-start:"
 const PLATFORM_PURCHASE_SUCCESS_DESCRIPTION =
   "Os créditos são aplicados automaticamente em até 5 minutos."
+const FEATURE_ADDON_SUCCESS_DESCRIPTION =
+  "O WhatsApp Studio foi liberado para o time selecionado."
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value)
@@ -79,7 +81,9 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
     const subtitle = isPlatformPurchase
       ? data.purchaseType === "email_credits"
         ? `Créditos de e-mail — ${data.addonLabel}`
-        : data.addonDetail || data.addonLabel
+        : data.purchaseType === "feature_addon"
+          ? `${data.addonLabel} — ${data.billingCycleLabel ?? "Mensal"}`
+          : data.addonDetail || data.addonLabel
       : remainingMonths > 1
         ? `Cobrança proporcional por ${formatMonths(remainingMonths)} meses`
         : "Cobrança proporcional"
@@ -96,12 +100,20 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
     ]
 
     const compositionRows = isPlatformPurchase
-      ? [
-          { label: "Produto", value: data.addonLabel },
-          ...(data.addonDetail ? [{ label: "Créditos", value: data.addonDetail }] : []),
-          { label: "Ciclo", value: "Mensal" },
-          { label: "Total", value: formatCurrency(totalCharge), emphasize: true },
-        ]
+      ? data.purchaseType === "feature_addon"
+        ? [
+            { label: "Produto", value: data.addonLabel },
+            ...(data.addonDetail ? [{ label: "Time", value: data.addonDetail }] : []),
+            { label: "Ciclo", value: data.billingCycleLabel ?? "Mensal" },
+            { label: "Valor mensal", value: formatCurrency(data.pricing.monthlyPrice ?? 0) },
+            { label: "Total", value: formatCurrency(totalCharge), emphasize: true },
+          ]
+        : [
+            { label: "Produto", value: data.addonLabel },
+            ...(data.addonDetail ? [{ label: "Créditos", value: data.addonDetail }] : []),
+            { label: "Ciclo", value: "Mensal" },
+            { label: "Total", value: formatCurrency(totalCharge), emphasize: true },
+          ]
       : [
           ...invoiceItems.map((item) => ({
             label: `${item.title} (${item.quantity}x)`,
@@ -235,7 +247,13 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
       successVariant="addon"
       successHref={accountHref}
       showSignOut
-      successDescription={isPlatformPurchase ? PLATFORM_PURCHASE_SUCCESS_DESCRIPTION : undefined}
+      successDescription={
+        isPlatformPurchase
+          ? state.data?.purchaseType === "feature_addon"
+            ? FEATURE_ADDON_SUCCESS_DESCRIPTION
+            : PLATFORM_PURCHASE_SUCCESS_DESCRIPTION
+          : undefined
+      }
       onRetry={() => void fetchCheckoutData(pendingActionId)}
       onSubmit={async (input) => {
         if (!mappedDetails) return

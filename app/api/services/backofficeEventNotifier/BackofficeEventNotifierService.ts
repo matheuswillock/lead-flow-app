@@ -1,10 +1,12 @@
 import {
+  ADDON_PURCHASED_EVENT_KEY,
   BACKOFFICE_EVENT_KEYS,
   CRITICAL_ERROR_EVENT_KEY,
   NEW_OPPORTUNITY_EVENT_KEY,
   PURCHASE_CONFIRMED_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
   WAITLIST_JOINED_EVENT_KEY,
+  type AddonPurchasedEventInput,
   type BackofficeEventCatalogItem,
   type BackofficeEventKey,
   type BackofficeEventPayloadByKey,
@@ -412,6 +414,81 @@ const SLACK_WAITLIST_JOINED_TEMPLATE = JSON.stringify(
   2
 )
 
+const DEFAULT_ADDON_PURCHASED_TEMPLATE = JSON.stringify(
+  {
+    event: "{{event}}",
+    saleOrigin: "{{saleOrigin}}",
+    saleOriginLabel: "{{saleOriginLabel}}",
+    message:
+      "Compra adicional confirmada ({{addonName}}): {{buyerName}} — {{teamName}} ({{amountFormatted}})",
+    data: {
+      saleId: "{{saleId}}",
+      paymentId: "{{paymentId}}",
+      buyerName: "{{buyerName}}",
+      buyerEmail: "{{buyerEmail}}",
+      buyerPhone: "{{buyerPhone}}",
+      addonName: "{{addonName}}",
+      productSlug: "{{productSlug}}",
+      teamName: "{{teamName}}",
+      billingCycle: "{{billingCycle}}",
+      amountCents: "{{amountCents}}",
+      amountFormatted: "{{amountFormatted}}",
+      paymentMethod: "{{paymentMethod}}",
+      provider: "{{provider}}",
+      confirmedAt: "{{confirmedAt}}",
+    },
+  },
+  null,
+  2
+)
+
+const DISCORD_ADDON_PURCHASED_TEMPLATE = JSON.stringify(
+  {
+    content:
+      "Compra adicional confirmada: **{{addonName}}** — {{buyerName}} ({{amountFormatted}})",
+    embeds: [
+      {
+        title: "Compra adicional confirmada — {{addonName}}",
+        color: 16738560,
+        fields: [
+          { name: "Comprador", value: "{{buyerName}}", inline: true },
+          { name: "E-mail", value: "{{buyerEmail}}", inline: true },
+          { name: "Time", value: "{{teamName}}", inline: true },
+          { name: "Ciclo", value: "{{billingCycle}}", inline: true },
+          { name: "Valor", value: "{{amountFormatted}}", inline: true },
+          { name: "Pagamento", value: "{{paymentMethod}} ({{provider}})", inline: true },
+        ],
+        timestamp: "{{confirmedAt}}",
+      },
+    ],
+  },
+  null,
+  2
+)
+
+const SLACK_ADDON_PURCHASED_TEMPLATE = JSON.stringify(
+  {
+    text: "Compra adicional confirmada ({{addonName}}): {{buyerName}} ({{amountFormatted}})",
+    blocks: [
+      {
+        type: "header",
+        text: { type: "plain_text", text: "Compra adicional confirmada — {{addonName}}" },
+      },
+      {
+        type: "section",
+        fields: [
+          { type: "mrkdwn", text: "*Comprador:*\n{{buyerName}}" },
+          { type: "mrkdwn", text: "*E-mail:*\n{{buyerEmail}}" },
+          { type: "mrkdwn", text: "*Time:*\n{{teamName}}" },
+          { type: "mrkdwn", text: "*Ciclo / Valor:*\n{{billingCycle}} · {{amountFormatted}}" },
+        ],
+      },
+    ],
+  },
+  null,
+  2
+)
+
 function formatCurrencyBrl(amountCents: number | null): string {
   if (amountCents === null || !Number.isFinite(amountCents)) {
     return "R$ 0,00"
@@ -683,6 +760,78 @@ const EVENT_DEFINITIONS: { [K in BackofficeEventKey]: EventDefinition<K> } = {
       notes: input.notes?.trim() ? input.notes : "Sem observações",
       createdAt: (input.createdAt ?? new Date()).toISOString(),
     }),
+  },
+  [ADDON_PURCHASED_EVENT_KEY]: {
+    catalog: {
+      eventKey: ADDON_PURCHASED_EVENT_KEY,
+      label: "Compras adicionais",
+      description:
+        "Disparado somente após a confirmação do pagamento de um adicional (WhatsApp Studio, créditos, usuários ou times).",
+      variables: [
+        { key: "event", label: "Nome do evento", example: "addon.purchased" },
+        { key: "saleOrigin", label: "Código da origem da compra", example: "platform_purchase" },
+        { key: "saleOriginLabel", label: "Origem legível da compra", example: "Add-on / Compra na plataforma" },
+        { key: "saleId", label: "ID da compra", example: "purchase_123456" },
+        { key: "paymentId", label: "ID do pagamento", example: "pay_123456" },
+        { key: "buyerName", label: "Nome do comprador", example: "Maria Silva" },
+        { key: "buyerEmail", label: "E-mail do comprador", example: "maria@corretora.com.br" },
+        { key: "buyerPhone", label: "Telefone do comprador", example: "(11) 99999-0000" },
+        { key: "addonName", label: "Nome do adicional", example: "WhatsApp Studio" },
+        { key: "productSlug", label: "Slug do produto", example: "whatsapp" },
+        { key: "teamName", label: "Time vinculado", example: "Comercial SP" },
+        { key: "billingCycle", label: "Ciclo contratado", example: "Mensal" },
+        { key: "amountCents", label: "Valor em centavos", example: "5990" },
+        { key: "amountFormatted", label: "Valor formatado (BRL)", example: "R$ 59,90" },
+        { key: "paymentMethod", label: "Forma de pagamento", example: "PIX" },
+        { key: "provider", label: "Provedor", example: "ABACATE_PAY" },
+        { key: "confirmedAt", label: "Data da confirmação (ISO)", example: "2026-12-30T18:00:00.000Z" },
+      ],
+      defaultBodyTemplate: DEFAULT_ADDON_PURCHASED_TEMPLATE,
+      discordBodyTemplate: DISCORD_ADDON_PURCHASED_TEMPLATE,
+      slackBodyTemplate: SLACK_ADDON_PURCHASED_TEMPLATE,
+    },
+    sampleInput: () => ({
+      saleOrigin: "platform_purchase",
+      saleId: "purchase_exemplo_001",
+      paymentId: "pay_exemplo_001",
+      buyerName: "Maria Silva",
+      buyerEmail: "maria@corretora.com.br",
+      buyerPhone: "(11) 99999-0000",
+      addonName: "WhatsApp Studio",
+      productSlug: "whatsapp",
+      teamName: "Comercial SP",
+      billingCycle: "Mensal",
+      amountCents: 5990,
+      paymentMethod: "PIX",
+      provider: "ABACATE_PAY",
+      confirmedAt: new Date("2026-12-30T18:00:00.000Z"),
+    }),
+    buildVariables: (input: AddonPurchasedEventInput) => {
+      const amountCents = input.amountCents ?? 0
+      const amountFormatted = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(amountCents / 100)
+      return {
+        event: "addon.purchased",
+        saleOrigin: input.saleOrigin,
+        saleOriginLabel: SALE_ORIGIN_LABELS[input.saleOrigin] ?? input.saleOrigin,
+        saleId: input.saleId,
+        paymentId: input.paymentId,
+        buyerName: input.buyerName,
+        buyerEmail: input.buyerEmail,
+        buyerPhone: input.buyerPhone ?? "",
+        addonName: input.addonName,
+        productSlug: input.productSlug,
+        teamName: input.teamName?.trim() ? input.teamName : "Não informado",
+        billingCycle: input.billingCycle?.trim() ? input.billingCycle : "Mensal",
+        amountCents: String(amountCents),
+        amountFormatted,
+        paymentMethod: input.paymentMethod ?? "PIX",
+        provider: input.provider ?? "EXTERNAL",
+        confirmedAt: (input.confirmedAt ?? new Date()).toISOString(),
+      }
+    },
   },
 }
 

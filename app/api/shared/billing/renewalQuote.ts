@@ -23,11 +23,22 @@ export type RenewalTeamSelection = {
   addedUsers?: readonly RenewalAddedUserInput[]
 }
 
+export type RenewalActiveFeatureAddon = {
+  id: string
+  teamId: string
+  teamName: string
+  featureSlug: string
+  label: string
+  monthlyPrice: number
+}
+
 export type RenewalAccount = {
   /** Usuários da conta além do master (o master é o usuário incluído no plano). */
   extraUsers: RenewalAccountUser[]
   /** Times da conta em ordem de criação; o primeiro mantido/adicionado é o incluído no plano. */
   teams: RenewalAccountTeam[]
+  /** Adicionais ativos por time (ex.: WhatsApp Studio), já descontados os isentos. */
+  activeAddons?: readonly RenewalActiveFeatureAddon[]
   /** Ilimitado concedido pelo time interno (não pelo plano anual). Member PRO não conta. */
   hasManualUnlimitedUsers: boolean
   /** Master liberado no backoffice para pagar o plano mensal CRM a R$ 69,90 no PIX. */
@@ -62,6 +73,8 @@ export type RenewalCycleQuote = {
   extraTeamPrice: number
   extraUsersTotal: number
   extraTeamsTotal: number
+  billedAddons: RenewalActiveFeatureAddon[]
+  addonsTotal: number
   pixTotal: number
   cardTotal: number | null
   /** A conta tem usuários ilimitados hoje e perde ao renovar neste prazo. */
@@ -124,15 +137,21 @@ export function quoteRenewalCycle(
 
   const keptTeamsSet = teamSelection?.keptTeamIds ? new Set(teamSelection.keptTeamIds) : null
   const keptTeams = account.teams.filter((team) => !keptTeamsSet || keptTeamsSet.has(team.id))
+  const keptTeamIdsSet = new Set(keptTeams.map((team) => team.id))
   const addedTeams: RenewalBilledTeam[] = (teamSelection?.addedTeamNames ?? []).map((name) => ({ name }))
   const billedTeams: RenewalBilledTeam[] = [...keptTeams, ...addedTeams].slice(1)
+
+  const billedAddons = (account.activeAddons ?? []).filter((addon) => keptTeamIdsSet.has(addon.teamId))
 
   const extraUserPrice = option.extraUserMonthlyPrice ?? 0
   const extraTeamPrice = option.extraTeamMonthlyPrice ?? 0
   // Usuário adicional: valor mensal x meses do prazo. Time continua com valor único do período.
   const extraUsersTotal = roundMoney(billedUsers.length * extraUserPrice * option.months)
   const extraTeamsTotal = roundMoney(billedTeams.length * extraTeamPrice)
-  const extras = roundMoney(extraUsersTotal + extraTeamsTotal)
+  const addonsTotal = roundMoney(
+    billedAddons.reduce((sum, addon) => sum + addon.monthlyPrice * option.months, 0),
+  )
+  const extras = roundMoney(extraUsersTotal + extraTeamsTotal + addonsTotal)
   const periodStart = account.currentDueDate ?? now
   const planCardTotal = option.creditCardTotal ?? null
 
@@ -154,6 +173,8 @@ export function quoteRenewalCycle(
     extraTeamPrice,
     extraUsersTotal,
     extraTeamsTotal,
+    billedAddons,
+    addonsTotal,
     pixTotal: roundMoney(option.pixTotal + extras),
     cardTotal: planCardTotal == null ? null : roundMoney(planCardTotal + extras),
     losesUnlimitedUsers: currentlyHasUnlimitedUsers(account) && !unlimitedUsers,

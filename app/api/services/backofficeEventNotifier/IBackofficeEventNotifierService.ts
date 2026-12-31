@@ -1,6 +1,7 @@
 import type { PaymentProviderKey } from "@/lib/payment-provider/types"
 
 export const PURCHASE_CONFIRMED_EVENT_KEY = "purchase_confirmed" as const
+export const ADDON_PURCHASED_EVENT_KEY = "addon_purchased" as const
 export const NEW_OPPORTUNITY_EVENT_KEY = "new_opportunity" as const
 export const STUDIO_SIGNUP_EVENT_KEY = "studio_signup" as const
 export const CRITICAL_ERROR_EVENT_KEY = "critical_error" as const
@@ -8,6 +9,7 @@ export const WAITLIST_JOINED_EVENT_KEY = "waitlist_joined" as const
 
 export const BACKOFFICE_EVENT_KEYS = [
   PURCHASE_CONFIRMED_EVENT_KEY,
+  ADDON_PURCHASED_EVENT_KEY,
   NEW_OPPORTUNITY_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
   CRITICAL_ERROR_EVENT_KEY,
@@ -92,8 +94,26 @@ export type WaitlistJoinedEventInput = {
   createdAt?: Date
 }
 
+export type AddonPurchasedEventInput = {
+  saleOrigin: PurchaseConfirmedSaleOrigin
+  saleId: string
+  paymentId: string
+  buyerName: string
+  buyerEmail: string
+  buyerPhone?: string | null
+  addonName: string
+  productSlug: string
+  teamName?: string | null
+  billingCycle?: string | null
+  amountCents?: number | null
+  paymentMethod?: string | null
+  provider?: PaymentProviderKey | "EXTERNAL" | null
+  confirmedAt?: Date
+}
+
 export type BackofficeEventPayloadByKey = {
   [PURCHASE_CONFIRMED_EVENT_KEY]: PurchaseConfirmedEventInput
+  [ADDON_PURCHASED_EVENT_KEY]: AddonPurchasedEventInput
   [NEW_OPPORTUNITY_EVENT_KEY]: NewOpportunityEventInput
   [STUDIO_SIGNUP_EVENT_KEY]: StudioSignupEventInput
   [CRITICAL_ERROR_EVENT_KEY]: CriticalErrorEventInput

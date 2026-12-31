@@ -173,8 +173,16 @@ export function applyKeptUsers(
     : quote.billedTeams;
   const extraTeamsTotal = round(billedTeams.length * quote.extraTeamPrice);
 
+  const keptTeamIdsSet = new Set(keptTeams.map((team) => team.id));
+  const billedAddons = (quote.billedAddons ?? []).filter((addon) => keptTeamIdsSet.has(addon.teamId));
+  const addonsTotal = round(
+    billedAddons.reduce((sum, addon) => sum + addon.monthlyPrice * quote.months, 0),
+  );
+
   const difference = round(
-    (extraUsersTotal - quote.extraUsersTotal) + (extraTeamsTotal - quote.extraTeamsTotal),
+    (extraUsersTotal - quote.extraUsersTotal)
+      + (extraTeamsTotal - quote.extraTeamsTotal)
+      + (addonsTotal - (quote.addonsTotal ?? 0)),
   );
   return {
     ...quote,
@@ -182,6 +190,8 @@ export function applyKeptUsers(
     billedTeams,
     extraUsersTotal,
     extraTeamsTotal,
+    billedAddons,
+    addonsTotal,
     pixTotal: round(quote.pixTotal + difference),
     cardTotal: quote.cardTotal == null ? null : round(quote.cardTotal + difference),
   };
@@ -575,6 +585,29 @@ export function BillingGraceBilledItems({
           Adicionar time
         </Button>
       </div>
+
+      {(quote.billedAddons?.length ?? 0) > 0 ? (
+        <ChargeGroup
+          icon={<Layers className="size-4 text-primary" aria-hidden />}
+          title={`Adicionais ativos (${quote.billedAddons?.length ?? 0})`}
+          total={quote.addonsTotal ?? 0}
+        >
+          {quote.billedAddons?.map((addon) => (
+            <li key={addon.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <div className="flex min-w-0 flex-col">
+                <span className="font-medium text-foreground">{addon.label}</span>
+                <span className="text-xs text-muted-foreground">
+                  Time: {addon.teamName} · {formatBRL(addon.monthlyPrice)}/mês × {quote.months}{" "}
+                  {quote.months === 1 ? "mês" : "meses"}
+                </span>
+              </div>
+              <span className="shrink-0 font-medium text-foreground tabular-nums">
+                {formatBRL(addon.monthlyPrice * quote.months)}
+              </span>
+            </li>
+          ))}
+        </ChargeGroup>
+      ) : null}
 
       <p className="text-xs text-muted-foreground">
         Cada usuário adicional é cobrado por mês ({formatBRL(quote.extraUserPrice)}) durante os {quote.months}{" "}

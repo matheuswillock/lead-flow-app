@@ -23,6 +23,8 @@ export interface TeamWhatsAppConnection {
   disconnectedReason: string | null
 }
 
+import type { AddonCycleOption } from "@/lib/whatsapp-studio/addon-cycles"
+
 export interface WhatsAppConnectionStateResponse {
   hasAddonAccess: boolean
   /** Liberações do backoffice para este time. */
@@ -32,6 +34,12 @@ export interface WhatsAppConnectionStateResponse {
     audioTranscriptionView?: boolean
   }
   canManage: boolean
+  /** Oferta do add-on quando o time ainda não possui acesso ativo. */
+  addonOffer?: {
+    monthlyPrice: number
+    currentSubscriptionCycle: string | null
+    allowedCycles: AddonCycleOption[]
+  }
   connection: TeamWhatsAppConnection | null
 }
 

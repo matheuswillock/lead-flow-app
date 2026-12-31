@@ -7,16 +7,29 @@ import { FeatureAccessService } from "@/app/api/services/featureAccess/FeatureAc
 import { platformCheckoutUseCase } from "@/app/api/useCases/platformCheckout/PlatformCheckoutUseCase"
 import { FEATURE_PRODUCT_SLUG_MAP } from "@/lib/features/feature-product-slug-map"
 import { FEATURE_SLUGS } from "@/lib/features/feature-slugs"
+import type { SelfCheckoutCycle } from "@/lib/self-checkout/contracts"
 import { canManageWhatsAppConnection } from "@/lib/whatsapp-studio/access"
+import {
+  WHATSAPP_STUDIO_MONTHLY_PRICE,
+  isAddonCycleAllowedForSubscription,
+  resolveAddonCycleLabel,
+  resolveCycleMonths,
+} from "@/lib/whatsapp-studio/addon-cycles"
 
 export type CreateWhatsAppAddonCheckoutInput = {
   access: TeamAccess
   billingType?: "PIX" | "CREDIT_CARD"
+  billingCycle?: SelfCheckoutCycle
 }
 
 export class CreateWhatsAppStudioAddonCheckoutUseCase {
   constructor(
-    private readonly repository: Pick<IWhatsAppStudioRepository, "findActiveWhatsAppAddonProduct"> = whatsAppStudioRepository,
+    private readonly repository: Pick<
+      IWhatsAppStudioRepository,
+      "findActiveWhatsAppAddonProduct"
+    > &
+      Partial<Pick<IWhatsAppStudioRepository, "findMasterSubscriptionCycle">> =
+      whatsAppStudioRepository,
     private readonly hasTeamAddonAccess: (teamId: string) => Promise<boolean> = (teamId) =>
       new FeatureAccessService(new FeatureAccessRepository()).hasTeamFeatureAccess({
         teamId,
@@ -52,19 +65,47 @@ export class CreateWhatsAppStudioAddonCheckoutUseCase {
       )
     }
 
+    const currentSubscriptionCycle =
+      (await this.repository.findMasterSubscriptionCycle?.(input.access.teamId)) ?? null
+    const requestedCycle: SelfCheckoutCycle = input.billingCycle ?? "monthly"
+
+    if (
+      input.billingCycle &&
+      !isAddonCycleAllowedForSubscription(requestedCycle, currentSubscriptionCycle)
+    ) {
+      return new Output(
+        false,
+        [],
+        ["O prazo do add-on não pode ser maior que o ciclo atual da sua assinatura"],
+        null,
+      )
+    }
+
+    const cycleMonths = resolveCycleMonths(requestedCycle)
+    const monthlyPrice =
+      Number(product.priceMonthly) > 0 ? Number(product.priceMonthly) : WHATSAPP_STUDIO_MONTHLY_PRICE
+    const totalAmount = Math.round(monthlyPrice * cycleMonths * 100) / 100
+    const cycleLabel = resolveAddonCycleLabel(requestedCycle)
     const productSlug = FEATURE_PRODUCT_SLUG_MAP[FEATURE_SLUGS.WHATSAPP] ?? "whatsapp"
+
     return this.createPlatformCheckout({
       productSlug,
       purchaseType: "feature_addon",
       profileId: input.access.profileId,
       teamId: input.access.teamId,
       billingType: input.billingType ?? "PIX",
-      amount: product.priceMonthly,
-      description: `Add-on ${product.name}`,
+      amount: totalAmount,
+      quantity: cycleMonths,
+      description: `Add-on ${product.name} — ${cycleLabel}`,
       metadata: {
         productId: product.id,
+        productName: product.name,
         teamId: input.access.teamId,
         featureSlug: FEATURE_SLUGS.WHATSAPP,
+        billingCycle: requestedCycle,
+        cycleMonths,
+        monthlyPrice,
+        currentSubscriptionCycle,
       },
     })
   }

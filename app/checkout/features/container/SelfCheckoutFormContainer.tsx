@@ -36,6 +36,7 @@ import type {
   SelfCheckoutBillingType,
   SelfCheckoutCouponQuote,
   SelfCheckoutCycleOption,
+  SelfCheckoutFeatureAddonDTO,
 } from "@/lib/self-checkout/contracts"
 import { SelfCheckoutPaymentStage } from "./SelfCheckoutPaymentStage"
 import { CheckoutMobilePayBar } from "@/components/checkout/CheckoutMobilePayBar"
@@ -107,7 +108,12 @@ function payCaption(isCard: boolean, installments: number): string {
 function orderTotalFor(
   option: SelfCheckoutCycleOption | null,
   billingType: SelfCheckoutBillingType,
-  extras: { extraUsers: number; extraTeams: number },
+  extras: {
+    extraUsers: number
+    extraTeams: number
+    selectedFeatureAddons?: readonly string[]
+    availableFeatureAddons?: readonly SelfCheckoutFeatureAddonDTO[]
+  },
   couponQuote: SelfCheckoutCouponQuote | null,
 ): number | null {
   if (!option) return null
@@ -245,7 +251,12 @@ function OrderOutcome({
   cnpj: string
   billingType: SelfCheckoutBillingType
   couponQuote: SelfCheckoutCouponQuote | null
-  extras: { extraUsers: number; extraTeams: number }
+  extras: {
+    extraUsers: number
+    extraTeams: number
+    selectedFeatureAddons: string[]
+    availableFeatureAddons: SelfCheckoutFeatureAddonDTO[]
+  }
   installments: number
   total: number
   paymentInput: PublicAdhesionCheckoutInput
@@ -284,6 +295,8 @@ function OrderOutcome({
               couponQuote={couponQuote}
               extraUsers={extras.extraUsers}
               extraTeams={extras.extraTeams}
+              selectedFeatureAddons={extras.selectedFeatureAddons}
+              availableFeatureAddons={extras.availableFeatureAddons}
               installments={isCard ? installments : undefined}
             />
           </CheckoutOrderSummary>
@@ -312,6 +325,7 @@ export function SelfCheckoutFormContainer() {
     selectCycle,
     setFieldValue,
     setExtraQuantity,
+    toggleFeatureAddon,
     markFieldTouched,
     setTermsAccepted,
     setBillingType,
@@ -377,7 +391,12 @@ export function SelfCheckoutFormContainer() {
   if (!options) return null
 
   const offersCard = options.cycles.some((option) => Boolean(option.creditCardTotal))
-  const extras = { extraUsers: values.extraUsers, extraTeams: values.extraTeams }
+  const extras = {
+    extraUsers: values.extraUsers,
+    extraTeams: values.extraTeams,
+    selectedFeatureAddons: values.selectedFeatureAddons,
+    availableFeatureAddons: options.featureAddons ?? [],
+  }
   const cardTotal = orderTotalFor(selectedOption, "CREDIT_CARD", extras, couponQuote) ?? 0
   const orderTotal = orderTotalFor(selectedOption, values.billingType, extras, couponQuote)
   const submitText = submitLabelFor({ isTokenizing, isBusy, isCard, isRetry: isEditingPayment })
@@ -488,8 +507,11 @@ export function SelfCheckoutFormContainer() {
             option={selectedOption}
             extraUsers={values.extraUsers}
             extraTeams={values.extraTeams}
+            availableFeatureAddons={options?.featureAddons ?? []}
+            selectedFeatureAddons={values.selectedFeatureAddons}
             disabled={isLocked}
             onChange={setExtraQuantity}
+            onToggleFeatureAddon={toggleFeatureAddon}
           />
         </div>
       )
@@ -634,6 +656,8 @@ export function SelfCheckoutFormContainer() {
                 couponQuote={couponQuote}
                 extraUsers={values.extraUsers}
                 extraTeams={values.extraTeams}
+                selectedFeatureAddons={values.selectedFeatureAddons}
+                availableFeatureAddons={options.featureAddons ?? []}
                 installments={isCard ? installments : undefined}
               />
             ) : (

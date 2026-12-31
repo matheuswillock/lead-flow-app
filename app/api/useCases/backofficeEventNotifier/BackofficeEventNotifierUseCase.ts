@@ -6,11 +6,13 @@ import { backofficeEventNotifierRepository } from "@/app/api/infra/data/reposito
 import { BackofficeEventNotifierService } from "@/app/api/services/backofficeEventNotifier/BackofficeEventNotifierService"
 import { WebhookHttpDeliveryService } from "@/app/api/services/teamWebhook/WebhookHttpDeliveryService"
 import {
+  ADDON_PURCHASED_EVENT_KEY,
   CRITICAL_ERROR_EVENT_KEY,
   NEW_OPPORTUNITY_EVENT_KEY,
   PURCHASE_CONFIRMED_EVENT_KEY,
   STUDIO_SIGNUP_EVENT_KEY,
   WAITLIST_JOINED_EVENT_KEY,
+  type AddonPurchasedEventInput,
   type BackofficeEventKey,
   type BackofficeEventPayloadByKey,
   type CriticalErrorEventInput,
@@ -415,6 +417,16 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     })
   }
 
+  async notifyAddonPurchased(input: AddonPurchasedEventInput): Promise<Output> {
+    return this.dispatchEventToConfigs({
+      eventKey: ADDON_PURCHASED_EVENT_KEY,
+      idempotencySuffix: `${input.saleOrigin}:${input.paymentId}`,
+      originCode: input.saleOrigin,
+      payloadInput: input,
+      emptyMessage: "Nenhum webhook ativo para Compras adicionais",
+    })
+  }
+
   async retryDelivery(deliveryId: string): Promise<Output> {
     try {
       const delivery = await this.repository.findDeliveryById(deliveryId)
@@ -566,6 +578,9 @@ export class BackofficeEventNotifierUseCase implements IBackofficeEventNotifierU
     const now = new Date()
     if (eventKey === PURCHASE_CONFIRMED_EVENT_KEY) {
       return { ...(sample as PurchaseConfirmedEventInput), confirmedAt: now } as BackofficeEventPayloadByKey[K]
+    }
+    if (eventKey === ADDON_PURCHASED_EVENT_KEY) {
+      return { ...(sample as AddonPurchasedEventInput), confirmedAt: now } as BackofficeEventPayloadByKey[K]
     }
     if (eventKey === CRITICAL_ERROR_EVENT_KEY) {
       return { ...(sample as CriticalErrorEventInput), occurredAt: now } as BackofficeEventPayloadByKey[K]

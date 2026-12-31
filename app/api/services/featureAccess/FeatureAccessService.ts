@@ -313,12 +313,24 @@ export class FeatureAccessService implements IFeatureAccessService {
       !memberProActive
 
 
-    const betaEligibleFeatureIds = await this.repository.resolveBetaEligibleFeatureIds({
-      profileId: data.profileId,
-      activeTeamId: data.activeTeamId ?? safeUserRole.activeTeamId,
-      managerId: data.managerId || null,
-      isMaster: safeUserRole.isMaster,
-    })
+    const effectiveTeamId = data.activeTeamId ?? safeUserRole.activeTeamId
+    const [betaEligibleFeatureIds, exemptFeatureIds, activeAddonSlugs] = await Promise.all([
+      this.repository.resolveBetaEligibleFeatureIds({
+        profileId: data.profileId,
+        activeTeamId: effectiveTeamId,
+        managerId: data.managerId || null,
+        isMaster: safeUserRole.isMaster,
+      }),
+      this.repository.resolveExemptFeatureIds?.({
+        profileId: data.profileId,
+        activeTeamId: effectiveTeamId,
+        managerId: data.managerId || null,
+        isMaster: safeUserRole.isMaster,
+      }) ?? Promise.resolve(new Set<string>()),
+      effectiveTeamId && this.repository.listActiveTeamAddonSlugs
+        ? this.repository.listActiveTeamAddonSlugs(effectiveTeamId)
+        : Promise.resolve(new Set<string>()),
+    ])
 
     const paidProductSlugs = new Set<string>()
     for (const item of userSubscriptions) {
@@ -484,8 +496,14 @@ export class FeatureAccessService implements IFeatureAccessService {
         )
       } else if (effectiveFeature.accessMode === "PAID" || effectiveFeature.accessMode === "ADDON") {
         const billingProductSlug = resolveBillingProductSlug(feature, featureById)
+        const isExempt =
+          exemptFeatureIds.has(feature.id) || exemptFeatureIds.has(effectiveFeature.id)
+        const hasActiveTeamAddon =
+          activeAddonSlugs.has(feature.slug) || activeAddonSlugs.has(effectiveFeature.slug)
         const hasSubscription =
           hasPermanentAccess ||
+          isExempt ||
+          hasActiveTeamAddon ||
           (billingProductSlug ? paidProductSlugs.has(billingProductSlug) : false)
 
         if (hasSubscription && effectiveFeature.accessRules.length > 0) {

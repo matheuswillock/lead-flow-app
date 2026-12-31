@@ -41,6 +41,8 @@ export interface AddOnCheckoutData {
   checkoutSource?: AddOnCheckoutSource;
   purchaseType?: string;
   productSlug?: string;
+  billingCycle?: string;
+  billingCycleLabel?: string;
   activationHint?: string;
 }
 

@@ -7,6 +7,7 @@ import {
   type SelfCheckoutCycle,
   type SelfCheckoutCycleOption,
   type SelfCheckoutErrorCode,
+  type SelfCheckoutFeatureAddonDTO,
 } from "@/lib/self-checkout/contracts"
 import {
   SELF_CHECKOUT_FIELD_ORDER,
@@ -29,6 +30,7 @@ export const INITIAL_FORM_VALUES: SelfCheckoutFormValues = {
   couponCode: "",
   extraUsers: 0,
   extraTeams: 0,
+  selectedFeatureAddons: [],
   website: "",
 }
 
@@ -57,7 +59,9 @@ export type SelfCheckoutOrderAmounts = {
   extraUsersTotal: number
   /** Total dos times adicionais no ciclo inteiro. */
   extraTeamsTotal: number
-  /** Adicionais no ciclo inteiro (usuários + times). */
+  /** Total dos adicionais de funcionalidade (ex.: WhatsApp Studio) no ciclo inteiro. */
+  featureAddonsTotal: number
+  /** Adicionais no ciclo inteiro (usuários + times + funcionalidades). */
   extrasTotal: number
   /** Plano mais adicionais diluídos nos meses do ciclo, na forma de pagamento escolhida. */
   monthlyEquivalent: number
@@ -72,7 +76,12 @@ export type SelfCheckoutOrderAmounts = {
 export function computeOrderAmounts(
   option: SelfCheckoutCycleOption,
   billingType: SelfCheckoutBillingType,
-  extras: { extraUsers: number; extraTeams: number },
+  extras: {
+    extraUsers: number
+    extraTeams: number
+    selectedFeatureAddons?: readonly string[]
+    availableFeatureAddons?: readonly SelfCheckoutFeatureAddonDTO[]
+  },
 ): SelfCheckoutOrderAmounts {
   const isCard = billingType === "CREDIT_CARD" && Boolean(option.creditCardTotal)
   const planTotal = isCard ? (option.creditCardTotal ?? option.pixTotal) : option.pixTotal
@@ -82,16 +91,22 @@ export function computeOrderAmounts(
   const users = hasUnlimitedUsers(option) ? 0 : Math.max(0, Math.trunc(extras.extraUsers))
   const teams = Math.max(0, Math.trunc(extras.extraTeams))
   const months = Math.max(1, option.months)
-  // Usuário adicional: preço mensal x meses do ciclo. Time: preço único pelo período contratado.
+  const selectedSlugs = new Set(extras.selectedFeatureAddons ?? [])
+  const featureAddonsMonthlyTotal = (extras.availableFeatureAddons ?? [])
+    .filter((addon) => selectedSlugs.has(addon.slug))
+    .reduce((sum, addon) => sum + addon.monthlyPrice, 0)
+  // Usuário adicional e adicional de funcionalidade: preço mensal x meses do ciclo. Time: preço único pelo período contratado.
   const extraUsersTotal = roundMoney(users * (option.extraUserMonthlyPrice ?? 0) * months)
   const extraTeamsTotal = roundMoney(teams * (option.extraTeamMonthlyPrice ?? 0))
-  const extrasTotal = roundMoney(extraUsersTotal + extraTeamsTotal)
+  const featureAddonsTotal = roundMoney(featureAddonsMonthlyTotal * months)
+  const extrasTotal = roundMoney(extraUsersTotal + extraTeamsTotal + featureAddonsTotal)
   const total = roundMoney(planTotal + extrasTotal)
   return {
     isCard,
     planTotal,
     extraUsersTotal,
     extraTeamsTotal,
+    featureAddonsTotal,
     extrasTotal,
     monthlyEquivalent: extrasTotal > 0 ? roundMoney(total / months) : planMonthly,
     total,
@@ -153,6 +168,9 @@ export function validateSelfCheckoutForm(
     // Adicionais só vão no pedido quando há pelo menos um; o preço é sempre o do servidor.
     ...(extraUsers > 0 ? { extraUsers } : {}),
     ...(values.extraTeams > 0 ? { extraTeams: values.extraTeams } : {}),
+    ...(values.selectedFeatureAddons.length > 0
+      ? { selectedFeatureAddons: values.selectedFeatureAddons }
+      : {}),
     termsAccepted: values.termsAccepted,
     website: values.website,
   })

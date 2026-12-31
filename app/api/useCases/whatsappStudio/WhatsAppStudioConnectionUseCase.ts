@@ -3,6 +3,10 @@ import type { WhatsAppStudioConnectionStatus } from "@prisma/client"
 import { Output } from "@/lib/output"
 import type { TeamAccess } from "@/app/api/v1/utils/teamAccess"
 import { canManageWhatsAppConnection } from "@/lib/whatsapp-studio/access"
+import {
+  WHATSAPP_STUDIO_MONTHLY_PRICE,
+  resolveAllowedAddonCycles,
+} from "@/lib/whatsapp-studio/addon-cycles"
 import { isAudioRecordingEnabled } from "@/lib/whatsapp-studio/audio-recording"
 import {
   canUserRequestAudioTranscription,
@@ -81,7 +85,13 @@ export class WhatsAppStudioConnectionUseCase {
     private readonly repository: Pick<
       IWhatsAppStudioRepository,
       "findConnectionByTeamId" | "upsertConnection" | "updateConnectionBySessionId"
-    > = whatsAppStudioRepository,
+    > &
+      Partial<
+        Pick<
+          IWhatsAppStudioRepository,
+          "findActiveWhatsAppAddonProduct" | "findMasterSubscriptionCycle"
+        >
+      > = whatsAppStudioRepository,
     private readonly provider: Pick<
       IDApiWhatsAppProvider,
       "createSession" | "reconnectSession" | "getQrCode" | "disconnectSession"
@@ -173,9 +183,34 @@ export class WhatsAppStudioConnectionUseCase {
       access.profileId,
     )
 
+    let addonOffer:
+      | {
+          monthlyPrice: number
+          currentSubscriptionCycle: string | null
+          allowedCycles: ReturnType<typeof resolveAllowedAddonCycles>
+        }
+      | undefined
+
+    if (!hasAddonAccess) {
+      const [currentSubscriptionCycle, product] = await Promise.all([
+        this.repository.findMasterSubscriptionCycle?.(access.teamId) ?? Promise.resolve(null),
+        this.repository.findActiveWhatsAppAddonProduct?.() ?? Promise.resolve(null),
+      ])
+      const monthlyPrice =
+        product && Number(product.priceMonthly) > 0
+          ? Number(product.priceMonthly)
+          : WHATSAPP_STUDIO_MONTHLY_PRICE
+      addonOffer = {
+        monthlyPrice,
+        currentSubscriptionCycle,
+        allowedCycles: resolveAllowedAddonCycles(currentSubscriptionCycle, monthlyPrice),
+      }
+    }
+
     return new Output(true, [], [], {
       hasAddonAccess,
       canManage,
+      ...(addonOffer ? { addonOffer } : {}),
       features: {
         audioRecording: await this.audioRecordingEnabledForTeam(access.teamId),
         audioTranscription: transcriptionFeatures.canRequest,

@@ -270,6 +270,7 @@ export interface IWhatsAppStudioRepository {
     updatedByProfileId: string
   }): Promise<BackofficeDapiConfigRecord>
   findActiveWhatsAppAddonProduct(): Promise<WhatsAppAddonProductCatalogItem | null>
+  findMasterSubscriptionCycle?(teamId: string): Promise<string | null>
   findConnectionByTeamId(teamId: string): Promise<TeamWhatsAppConnectionRecord | null>
   findConnectionByWebhookToken(webhookToken: string): Promise<TeamWhatsAppConnectionRecord | null>
   upsertConnection(input: {

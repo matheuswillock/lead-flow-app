@@ -12,6 +12,12 @@ import type {
 import { API_CLIENT_BASE } from "@/lib/route-map";
 
 export class BackofficeBetaService implements IBackofficeBetaService {
+  constructor(private readonly grantType: "BETA" | "EXEMPT" = "BETA") {}
+
+  private get grantSegment() {
+    return this.grantType === "EXEMPT" ? "exempt-users" : "beta-users"
+  }
+
   async listBetaFeatures(): Promise<BetaFeatureItem[]> {
     const res = await fetch(`${API_CLIENT_BASE}/backoffice/features`, { cache: "no-store" })
     const data = await res.json()
@@ -20,59 +26,66 @@ export class BackofficeBetaService implements IBackofficeBetaService {
       id: string
       slug: string
       name: string
+      accessMode?: string
       betaEnabled: boolean
       chargeDuringBeta?: boolean
       inheritParentSettings: boolean
-      grants: BetaGrantItem[]
+      grants: Array<BetaGrantItem & { grantType?: "BETA" | "EXEMPT" }>
     }>
     return all
-      .filter((f) => isBetaGroupEligible(f))
+      .filter((f) =>
+        this.grantType === "EXEMPT"
+          ? f.accessMode === "PAID" || f.accessMode === "ADDON"
+          : isBetaGroupEligible(f)
+      )
       .map((f) => ({
         id: f.id,
         slug: f.slug,
         name: f.name,
         chargeDuringBeta: f.chargeDuringBeta === true,
-        grants: f.grants,
+        grants: (f.grants ?? []).filter((grant) =>
+          this.grantType === "EXEMPT" ? grant.grantType === "EXEMPT" : grant.grantType !== "EXEMPT"
+        ),
       }))
   }
 
   async listBetaUsers(featureId: string): Promise<BetaGrantItem[]> {
-    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/beta-users`, {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/${this.grantSegment}`, {
       cache: "no-store",
     })
     const data = await res.json()
-    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao listar usuários beta")
+    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao listar usuários")
     return data.result ?? []
   }
 
   async addBetaUser(featureId: string, payload: AddBetaUserPayload): Promise<RawBetaGrant> {
-    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/beta-users`, {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/${this.grantSegment}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     })
     const data = await res.json()
-    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao adicionar usuário beta")
+    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao adicionar usuário")
     return data.result
   }
 
   async updateBetaUser(featureId: string, payload: UpdateBetaUserPayload): Promise<RawBetaGrant> {
-    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/beta-users`, {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/${this.grantSegment}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     })
     const data = await res.json()
-    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao atualizar escopo beta")
+    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao atualizar escopo")
     return data.result
   }
 
   async removeBetaUser(featureId: string, profileId: string): Promise<void> {
-    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/beta-users/${profileId}`, {
+    const res = await fetch(`${API_CLIENT_BASE}/backoffice/features/${featureId}/${this.grantSegment}/${profileId}`, {
       method: "DELETE",
     })
     const data = await res.json()
-    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao remover usuário beta")
+    if (!data.isValid) throw new Error(data.errorMessages?.[0] ?? "Erro ao remover usuário")
   }
 
   async searchMasters(query: string, page: number): Promise<BetaClientSearchResult> {
