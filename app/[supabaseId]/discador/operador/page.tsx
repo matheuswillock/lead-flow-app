@@ -1,3 +1,4 @@
+import { DialerFeatureGate } from "../features/components/DialerFeatureGate"
 import { DialerOperatorContainer } from "./features/container/DialerOperatorContainer"
 import { DialerOperatorProvider } from "./features/context/DialerOperatorContext"
 
@@ -12,8 +13,10 @@ export default async function DialerOperatorPage({ searchParams }: DialerOperato
   const initialKeepManual = resolvedSearch?.origem === "lead-card"
 
   return (
-    <DialerOperatorProvider initialKeepManual={initialKeepManual}>
-      <DialerOperatorContainer />
-    </DialerOperatorProvider>
+    <DialerFeatureGate>
+      <DialerOperatorProvider initialKeepManual={initialKeepManual}>
+        <DialerOperatorContainer />
+      </DialerOperatorProvider>
+    </DialerFeatureGate>
   )
 }
