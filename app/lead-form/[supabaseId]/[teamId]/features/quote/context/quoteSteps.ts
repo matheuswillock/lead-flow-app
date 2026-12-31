@@ -250,10 +250,19 @@ export type SharedLeadFields = {
 
 const normalizeName = (name = "") => name.trim().replace(/\s+/g, " ").toLowerCase();
 
+/** Identidade do telefone com o país: o mesmo número nacional existe em países diferentes. */
+function phoneIdentity(phone = "", country = ""): string {
+  const phoneCountry = country || DEFAULT_PHONE_COUNTRY;
+  const digits = phoneDigits(phone, phoneCountry);
+  if (!digits) return "";
+  const contact = isPhoneCountryCode(phoneCountry) ? createPhoneContact(digits, phoneCountry) : null;
+  return contact?.phoneE164 ?? `${phoneCountry}:${digits}`;
+}
+
 /** O formulário de lead já identifica outra pessoa? O telefone decide; sem os dois telefones, vale o nome. */
 export function isDifferentClient(answers: QuoteAnswers, lead: SharedLeadFields): boolean {
-  const quotePhone = phoneDigits(answers.phone, answers.phoneCountry);
-  const leadPhone = phoneDigits(lead.phone ?? "", lead.phoneCountry || DEFAULT_PHONE_COUNTRY);
+  const quotePhone = phoneIdentity(answers.phone, answers.phoneCountry);
+  const leadPhone = phoneIdentity(lead.phone, lead.phoneCountry);
   if (quotePhone && leadPhone) return quotePhone !== leadPhone;
   const quoteName = normalizeName(answers.name);
   const leadName = normalizeName(lead.name);

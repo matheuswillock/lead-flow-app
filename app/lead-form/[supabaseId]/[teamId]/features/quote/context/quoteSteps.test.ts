@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   EMPTY_ANSWERS,
   firstInvalidStep,
+  isDifferentClient,
   leadFormPatch,
   mergeFromLeadForm,
   parseAges,
@@ -107,5 +108,18 @@ describe("ponte com o formulário de lead", () => {
       currentValue: "R$ 2.500,00",
       referenceHospital: "Hospital Central",
     });
+  });
+});
+
+describe("isDifferentClient", () => {
+  it("trata o mesmo número nacional em países diferentes como outro cliente", () => {
+    const quote = { ...filled, phone: "2025550123", phoneCountry: "US" };
+    expect(isDifferentClient(quote, { phone: "2025550123", phoneCountry: "BR" })).toBe(true);
+    expect(isDifferentClient(quote, { phone: "(202) 555-0123", phoneCountry: "US" })).toBe(false);
+  });
+
+  it("reconhece o mesmo telefone brasileiro com máscara ou código do país", () => {
+    expect(isDifferentClient(filled, { phone: "11987654321" })).toBe(false);
+    expect(isDifferentClient(filled, { phone: "+55 11 98765-4321", phoneCountry: "BR" })).toBe(false);
   });
 });
