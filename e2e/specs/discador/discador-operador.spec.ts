@@ -93,10 +93,11 @@ test.describe("app/[supabaseId]/discador Fase 2", () => {
   })
 
   test("operador carrega tela da discadora sem senha e rotas de gestão respondem com abas", async ({
+    context,
     page,
   }) => {
-    await injectE2eAuthCookie(page, {
-      id: operatorSupabaseId,
+    await injectE2eAuthCookie(context, {
+      supabaseId: operatorSupabaseId,
       email: operatorEmail,
     })
 
@@ -105,8 +106,8 @@ test.describe("app/[supabaseId]/discador Fase 2", () => {
     await expect(page.locator("body")).toContainText(/Discadora/i)
     await runResponsiveChecks(page, { label: "discador-operador" })
 
-    await injectE2eAuthCookie(page, {
-      id: E2E_MASTER_SUPABASE_ID,
+    await injectE2eAuthCookie(context, {
+      supabaseId: E2E_MASTER_SUPABASE_ID,
       email: "master@corretorstudio.test",
     })
 

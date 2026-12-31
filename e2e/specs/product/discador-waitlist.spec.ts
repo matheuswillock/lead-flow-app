@@ -17,6 +17,8 @@ test.describe("app/[supabaseId]/discador", () => {
   let masterTeamId: string | null = null
   let dialerFeatureId: string | null = null
   let originalComingSoonEnabled = false
+  let originalWaitlistEnabled = false
+  let originalBetaEnabled = false
 
   test.beforeAll(async () => {
     const prisma = getPrisma()
@@ -36,14 +38,20 @@ test.describe("app/[supabaseId]/discador", () => {
 
     const dialer = await prisma.backofficeFeature.findUnique({
       where: { slug: "discador" },
-      select: { id: true, comingSoonEnabled: true },
+      select: { id: true, comingSoonEnabled: true, waitlistEnabled: true, betaEnabled: true },
     })
     expect(dialer, "Feature discador deve existir no catálogo").not.toBeNull()
     dialerFeatureId = dialer!.id
     originalComingSoonEnabled = dialer!.comingSoonEnabled
+    originalWaitlistEnabled = dialer!.waitlistEnabled
+    originalBetaEnabled = dialer!.betaEnabled
     await prisma.backofficeFeature.update({
       where: { id: dialerFeatureId },
-      data: { comingSoonEnabled: true },
+      data: {
+        waitlistEnabled: true,
+        betaEnabled: false,
+        comingSoonEnabled: true,
+      },
     })
 
     const opProfile = await prisma.profile.create({
@@ -85,7 +93,11 @@ test.describe("app/[supabaseId]/discador", () => {
       await prisma.backofficeFeature
         .update({
           where: { id: dialerFeatureId },
-          data: { comingSoonEnabled: originalComingSoonEnabled },
+          data: {
+            comingSoonEnabled: originalComingSoonEnabled,
+            waitlistEnabled: originalWaitlistEnabled,
+            betaEnabled: originalBetaEnabled,
+          },
         })
         .catch(() => null)
     }
@@ -164,7 +176,11 @@ test.describe("app/[supabaseId]/discador", () => {
   }) => {
     await getPrisma().backofficeFeature.update({
       where: { id: dialerFeatureId! },
-      data: { comingSoonEnabled: false },
+      data: {
+        waitlistEnabled: true,
+        betaEnabled: false,
+        comingSoonEnabled: false,
+      },
     })
     await injectE2eAuthCookie(context, {
       supabaseId: operatorSupabaseId,

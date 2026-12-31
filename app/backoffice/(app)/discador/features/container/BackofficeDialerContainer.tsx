@@ -136,10 +136,10 @@ export function BackofficeDialerContainer() {
 
               <Tabs defaultValue="matriz" className="w-full">
                 <TabsList className="flex min-h-11 flex-wrap gap-1">
-                  <TabsTrigger value="matriz" className="min-h-10">
+                  <TabsTrigger value="matriz" className="min-h-11">
                     Matriz
                   </TabsTrigger>
-                  <TabsTrigger value="projetos" className="min-h-10">
+                  <TabsTrigger value="projetos" className="min-h-11">
                     Projetos e Contas
                   </TabsTrigger>
                 </TabsList>
@@ -228,7 +228,7 @@ export function BackofficeDialerContainer() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="min-h-10"
+                                className="min-h-11"
                                 disabled={isMutating}
                                 onClick={() => void syncAccountPool(acc.id)}
                               >
@@ -271,7 +271,7 @@ export function BackofficeDialerContainer() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="min-h-10"
+                                className="min-h-11"
                                 disabled={isMutating}
                                 onClick={() => void toggleTeam(team.teamId, !team.isEnabled)}
                               >
