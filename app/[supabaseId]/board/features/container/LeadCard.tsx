@@ -1,13 +1,25 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useState, type MouseEvent, type PointerEvent } from "react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/reui/card";
 import { Button } from "@/components/reui/button";
+import { KanbanItem, KanbanItemHandle } from "@/components/reui/kanban";
 import { formatDate } from "../context/BoardContext";
 import { ColumnKey } from "../context/BoardTypes";
 import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar";
 import { LeadResponseDTO } from "@/app/api/v1/leads/DTO/leadResponseDTO";
-import { CheckCircle, Calendar, CalendarClock, Video, Mail, BadgeCheck, Loader2, PhoneCall } from "lucide-react";
+import {
+    AlertTriangle,
+    BadgeCheck,
+    Calendar,
+    CalendarClock,
+    CheckCircle,
+    Clock,
+    Loader2,
+    Mail,
+    PhoneCall,
+    Video,
+} from "lucide-react";
 import { Paperclip } from "@/components/ui/paperclip";
 import { Badge } from "@/components/reui/badge";
 import ButtonCopy from "@/components/smoothui/button-copy";
@@ -25,8 +37,8 @@ import {
     getMeetingPresenceAlertLabel,
 } from "@/lib/lead-meeting";
 import { useTimezone } from "@/app/context/TimezoneContext";
-import { formatIntimezone } from "@/lib/dates"
-import { getInitials } from "@/lib/initials"
+import { formatIntimezone } from "@/lib/dates";
+import { getInitials } from "@/lib/initials";
 import { useParams, useRouter } from "next/navigation";
 import { useTeamContext } from "@/app/context/TeamContext";
 import { getLeadMeetingPublicUrl } from "@/app/[supabaseId]/components/lead-meeting-public-url";
@@ -38,8 +50,6 @@ import { startDialerLeadCall } from "@/app/[supabaseId]/discador/operador/featur
 interface LeadCardProps {
     lead: LeadResponseDTO;
     columnKey: ColumnKey;
-    handleCardMouseDown: () => void;
-    handleCardDragStart: (e: React.DragEvent, leadId: string, from: ColumnKey) => void;
     handleCardClick: (lead: LeadResponseDTO) => void;
     onFinalizeContract?: (lead: LeadResponseDTO) => void;
     onScheduleMeeting?: (lead: LeadResponseDTO) => void;
@@ -48,13 +58,16 @@ interface LeadCardProps {
     onConfirmMeetingPresence?: (lead: LeadResponseDTO) => void;
     isConfirmingMeetingPresence?: boolean;
     attachmentCount?: number;
+    isOverlay?: boolean;
+}
+
+function stopDragPropagation(event: PointerEvent | MouseEvent) {
+    event.stopPropagation();
 }
 
 function LeadCardComponent({
     lead,
     columnKey,
-    handleCardMouseDown,
-    handleCardDragStart,
     handleCardClick,
     onFinalizeContract,
     onScheduleMeeting,
@@ -63,6 +76,7 @@ function LeadCardComponent({
     onConfirmMeetingPresence,
     isConfirmingMeetingPresence = false,
     attachmentCount = 0,
+    isOverlay = false,
 }: LeadCardProps) {
     const { leadCardDisplay } = useBoardContext();
     const isReadOnlyAccess = useIsReadOnlyAccess();
@@ -73,6 +87,7 @@ function LeadCardComponent({
     const { activeTeamId } = useTeamContext();
     const { hasAccess } = useFeatureAccess();
     const [isDialingLead, setIsDialingLead] = useState(false);
+
     const showName = leadCardDisplay.name;
     const showId = leadCardDisplay.id;
     const showEntryDate = leadCardDisplay.entryDate;
@@ -82,17 +97,16 @@ function LeadCardComponent({
     const showNotesSection = showNotes && notesValue.length > 0;
     const hasHeaderInfo = showName || showId || showEntryDate;
 
-    // Verifica se o lead está em uma coluna que permite finalizar contrato
-    // Em somente leitura nenhuma ação de escrita aparece no cartão.
     const canWrite = !isReadOnlyAccess;
-    const canFinalizeContract = canWrite && (columnKey === 'invoicePayment' ||
-                                columnKey === 'dps_agreement' ||
-                                columnKey === 'offerSubmission');
+    const canFinalizeContract =
+        canWrite &&
+        (columnKey === "invoicePayment" ||
+            columnKey === "dps_agreement" ||
+            columnKey === "offerSubmission");
 
-    // Verifica se o lead está na coluna de nova oportunidade (pode agendar)
-    const canScheduleMeeting = canWrite && columnKey === 'new_opportunity';
-    const isScheduled = columnKey === 'scheduled';
-    const isNoShow = canWrite && columnKey === 'no_show';
+    const canScheduleMeeting = canWrite && columnKey === "new_opportunity";
+    const isScheduled = columnKey === "scheduled";
+    const isNoShow = canWrite && columnKey === "no_show";
     const canMarkNoShow =
         isScheduled && isMeetingOverdue(lead.meetingDate) && lead.meetingHeald !== "yes";
     const isFollowUpOverdue = isMeetingFollowUpOverdue({
@@ -121,42 +135,32 @@ function LeadCardComponent({
         lead.isLeadTimeBreached || isFollowUpOverdue || needsReschedule;
     const showCriticizedHighlight = lead.proposalReviewStatus === "criticized";
 
-    const handleFinalizeClick = (e: React.MouseEvent) => {
-        e.stopPropagation(); // Evita que o card seja clicado
-        if (onFinalizeContract) {
-            onFinalizeContract(lead);
-        }
-    };
-
-    const handleScheduleClick = (e: React.MouseEvent) => {
-        e.stopPropagation(); // Evita que o card seja clicado
-        if (onScheduleMeeting) {
-            onScheduleMeeting(lead);
-        }
-    };
-
-    const handleNoShowClick = (e: React.MouseEvent) => {
+    const handleFinalizeClick = (e: MouseEvent) => {
         e.stopPropagation();
-        if (onNoShow) {
-            onNoShow(lead);
-        }
+        onFinalizeContract?.(lead);
     };
 
-    const handleResendInviteClick = (e: React.MouseEvent) => {
+    const handleScheduleClick = (e: MouseEvent) => {
         e.stopPropagation();
-        if (onResendScheduleInvite) {
-            onResendScheduleInvite(lead);
-        }
+        onScheduleMeeting?.(lead);
     };
 
-    const handleConfirmPresenceClick = (e: React.MouseEvent) => {
+    const handleNoShowClick = (e: MouseEvent) => {
         e.stopPropagation();
-        if (onConfirmMeetingPresence) {
-            onConfirmMeetingPresence(lead);
-        }
+        onNoShow?.(lead);
     };
 
-    const handleJoinMeeting = (e: React.MouseEvent) => {
+    const handleResendInviteClick = (e: MouseEvent) => {
+        e.stopPropagation();
+        onResendScheduleInvite?.(lead);
+    };
+
+    const handleConfirmPresenceClick = (e: MouseEvent) => {
+        e.stopPropagation();
+        onConfirmMeetingPresence?.(lead);
+    };
+
+    const handleJoinMeeting = (e: MouseEvent) => {
         e.stopPropagation();
         if (!lead.meetingLink) return;
         const meetingWindow = window.open("about:blank", "_blank");
@@ -165,12 +169,14 @@ function LeadCardComponent({
             leadId: lead.id,
             supabaseId,
             teamId: activeTeamId,
-        }).then((publicUrl) => {
-            meetingWindow.location.href = publicUrl;
-        }).catch((error) => {
-            meetingWindow.close();
-            toastUserError(error);
-        });
+        })
+            .then((publicUrl) => {
+                meetingWindow.location.href = publicUrl;
+            })
+            .catch((error) => {
+                meetingWindow.close();
+                toastUserError(error);
+            });
     };
 
     const canDialLead =
@@ -178,7 +184,7 @@ function LeadCardComponent({
         hasAccess(FEATURE_SLUGS.DIALER) &&
         Boolean((lead.phoneE164 ?? lead.phone)?.trim());
 
-    const handleDialLeadClick = async (e: React.MouseEvent) => {
+    const handleDialLeadClick = async (e: MouseEvent) => {
         e.stopPropagation();
         if (!activeTeamId || isDialingLead) return;
         setIsDialingLead(true);
@@ -195,9 +201,9 @@ function LeadCardComponent({
         }
     };
 
-    const handleAttachmentClick = (e: React.MouseEvent) => {
-        e.stopPropagation(); // Evita que o card seja clicado
-        handleCardClick(lead); // Abre o dialog para ver/adicionar anexos
+    const handleAttachmentClick = (e: MouseEvent) => {
+        e.stopPropagation();
+        handleCardClick(lead);
     };
 
     const formatMeetingDateTime = (value: string | null) => {
@@ -207,7 +213,13 @@ function LeadCardComponent({
         return formatIntimezone(date, "dd/MM/yyyy HH:mm", tz);
     };
 
-    const closerName = lead.closer?.fullName || lead.closer?.email;
+    const sdrName = lead.assignee?.fullName?.trim() || null;
+    const closerName = lead.closer?.fullName?.trim() || lead.closer?.email?.trim() || null;
+    const hasDistinctCloser = Boolean(
+        lead.closer &&
+            closerName &&
+            lead.closer.id !== lead.assignee?.id,
+    );
     const hasMeetingInfo = Boolean(lead.meetingDate || lead.meetingNotes || closerName);
 
     const handleCopyLeadCode = async () => {
@@ -221,130 +233,167 @@ function LeadCardComponent({
         }
     };
 
+    const hasAlerts =
+        needsReschedule ||
+        lead.isLeadTimeBreached ||
+        isFollowUpOverdue ||
+        (isScheduled && Boolean(lead.meetingDate) && !lead.isTransfer && (isPresenceConfirmed || isPresenceConfirmationDue));
 
-    return (
+    const cardNode = (
         <Card
-            key={lead.id}
-            draggable={!isReadOnlyAccess}
-            onMouseDown={handleCardMouseDown}
-            onDragStart={(e) => handleCardDragStart(e, lead.id, columnKey)}
+            size="sm"
             onClick={() => handleCardClick(lead)}
             className={cn(
-                "cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow bg-accent m-0",
-                showDestructivePulse &&
-                    "border-destructive/70 ring-1 ring-destructive/40",
+                "shrink-0 gap-2.5 bg-background/80 py-3 transition-shadow hover:shadow-md dark:bg-card",
+                !isReadOnlyAccess && !isOverlay && "cursor-grab active:cursor-grabbing",
+                showDestructivePulse && "border-destructive/70 ring-1 ring-destructive/40",
                 showCriticizedHighlight &&
                     "border-semantic-danger-border bg-semantic-danger-surface/30 ring-1 ring-semantic-danger-border",
                 !showDestructivePulse &&
                     isPresenceConfirmationDue &&
-                    "border-semantic-warning/70 ring-1 ring-semantic-warning/40"
+                    "border-semantic-warning/70 ring-1 ring-semantic-warning/40",
             )}
         >
             {hasHeaderInfo && (
-                <CardHeader>
+                <CardHeader className="gap-1 px-3 pb-0">
                     {showName && (
-                        <CardTitle className="text-base font-semibold leading-tight">
+                        <CardTitle className="text-sm font-semibold leading-snug text-foreground">
                             {lead.name}
                         </CardTitle>
                     )}
                     {showId && (
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-accent-foreground">
-                            <span>ID: {lead.leadCode}</span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="font-mono tabular-nums">ID: {lead.leadCode}</span>
                             {lead.isTransfer && (
-                                <Badge variant="secondary">Transferência ativa</Badge>
+                                <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
+                                    Transferência ativa
+                                </Badge>
                             )}
-                            {/* Evita abrir o lead ao copiar o ID. */}
-                            <span onClick={(e) => e.stopPropagation()}>
-                                <ButtonCopy size="compact" label="Copiar ID do lead" onCopy={handleCopyLeadCode} />
+                            <span
+                                onPointerDown={stopDragPropagation}
+                                onMouseDown={stopDragPropagation}
+                                onClick={stopDragPropagation}
+                            >
+                                <ButtonCopy
+                                    size="compact"
+                                    label="Copiar ID do lead"
+                                    onCopy={handleCopyLeadCode}
+                                />
                             </span>
                         </div>
                     )}
                     {showEntryDate && (
-                        <div className="mt-1 text-xs text-accent-foreground">
-                            Entrada: {formatDate(lead.createdAt, tz)}
-                        </div>
-                    )}
-                    {showEntryDate && (
-                        <div className="mt-1 text-xs text-accent-foreground">
-                            Atualizado: {formatDate(lead.updatedAt, tz)}
+                        <div className="flex flex-col gap-0.5 text-[11px] tabular-nums text-muted-foreground">
+                            <span>Entrada: {formatDate(lead.createdAt, tz)}</span>
+                            <span>Atualizado: {formatDate(lead.updatedAt, tz)}</span>
                         </div>
                     )}
                 </CardHeader>
             )}
-            <CardContent className="flex flex-col gap-2">
-                {needsReschedule && (
-                    // SPEC 11 (DA9, B-E4): alerta legível sem cor (ícone + texto). A animação é um pulso
-                    // lento (ciclo de 2 s, bem abaixo do limite de 3 piscadas por segundo do WCAG 2.3.1)
-                    // e só roda para quem não pediu movimento reduzido.
-                    <Badge
-                        variant="destructive"
-                        className="w-fit gap-1.5 motion-safe:animate-pulse"
-                        role="status"
-                        data-testid="lead-needs-reschedule"
-                    >
-                        <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-                        Remarcar urgente
-                    </Badge>
-                )}
-                {isScheduled && lead.meetingDate && !lead.isTransfer && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {isPresenceConfirmed ? (
+
+            <CardContent className="flex flex-col gap-2 px-3 py-0">
+                {hasAlerts && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {needsReschedule && (
                             <Badge
-                                variant="outline"
-                                className={cn(getMeetingPresenceBadgeClass("confirmed"))}
+                                variant="destructive"
+                                className="gap-1 text-[11px] motion-safe:animate-pulse"
+                                role="status"
+                                data-testid="lead-needs-reschedule"
                             >
-                                <BadgeCheck data-icon="inline-start" />
-                                {getMeetingPresenceBadgeLabel("confirmed")}
+                                <CalendarClock className="size-3 shrink-0" aria-hidden="true" />
+                                Remarcar urgente
                             </Badge>
-                        ) : isPresenceConfirmationDue ? (
-                            <Badge
-                                variant="outline"
-                                className={cn(getMeetingPresenceBadgeClass("pending"))}
-                            >
-                                {getMeetingPresenceAlertLabel()}
+                        )}
+                        {lead.isLeadTimeBreached && (
+                            <Badge variant="destructive" className="gap-1 text-[11px]">
+                                <Clock className="size-3 shrink-0" aria-hidden="true" />
+                                Lead a vencer
                             </Badge>
-                        ) : null}
+                        )}
+                        {isFollowUpOverdue && (
+                            <Badge variant="destructive" className="gap-1 text-[11px]">
+                                <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                                Confirme reunião (+3d)
+                            </Badge>
+                        )}
+                        {isScheduled && lead.meetingDate && !lead.isTransfer && (
+                            <>
+                                {isPresenceConfirmed ? (
+                                    <Badge
+                                        variant="outline"
+                                        className={cn("text-[11px]", getMeetingPresenceBadgeClass("confirmed"))}
+                                    >
+                                        <BadgeCheck data-icon="inline-start" />
+                                        {getMeetingPresenceBadgeLabel("confirmed")}
+                                    </Badge>
+                                ) : isPresenceConfirmationDue ? (
+                                    <Badge
+                                        variant="outline"
+                                        className={cn("text-[11px]", getMeetingPresenceBadgeClass("pending"))}
+                                    >
+                                        {getMeetingPresenceAlertLabel()}
+                                    </Badge>
+                                ) : null}
+                            </>
+                        )}
                     </div>
                 )}
+
                 {canScheduleMeeting && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="w-full cursor-pointer"
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleScheduleClick}
                     >
-                        <Calendar className="mr-2 h-4 w-4" />
+                        <Calendar className="mr-2 size-4" />
                         {lead.isTransfer ? "Pré-agendar reunião" : "Agendar Reunião"}
                     </Button>
                 )}
+
                 {isNoShow && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="w-full cursor-pointer"
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleScheduleClick}
                     >
-                        <Calendar className="mr-2 h-4 w-4" />
+                        <Calendar className="mr-2 size-4" />
                         Reagendar Reunião
                     </Button>
                 )}
+
                 {canWrite && isScheduled && lead.meetingDate && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="w-full cursor-pointer"
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleResendInviteClick}
                     >
-                        <Mail className="mr-2 h-4 w-4" />
+                        <Mail className="mr-2 size-4" />
                         Reenviar convite
                     </Button>
                 )}
+
                 {canConfirmPresence && !isPresenceConfirmed && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="w-full cursor-pointer"
                         disabled={isConfirmingMeetingPresence}
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleConfirmPresenceClick}
                     >
                         {isConfirmingMeetingPresence ? (
@@ -360,13 +409,17 @@ function LeadCardComponent({
                         )}
                     </Button>
                 )}
+
                 {canMarkNoShow && (
                     <div className="flex flex-col gap-2">
                         {canWrite && (
                             <Button
+                                type="button"
                                 size="sm"
                                 variant="outline"
                                 className="w-full cursor-pointer"
+                                onPointerDown={stopDragPropagation}
+                                onMouseDown={stopDragPropagation}
                                 onClick={handleNoShowClick}
                             >
                                 Marcar No-show
@@ -374,23 +427,30 @@ function LeadCardComponent({
                         )}
                         {lead.meetingLink && hasAccess(FEATURE_SLUGS.ANTI_NO_SHOW) && (
                             <Button
+                                type="button"
                                 size="sm"
                                 variant="default"
                                 className="w-full cursor-pointer"
+                                onPointerDown={stopDragPropagation}
+                                onMouseDown={stopDragPropagation}
                                 onClick={handleJoinMeeting}
                             >
-                                <Video className="mr-2 h-4 w-4" />
+                                <Video className="mr-2 size-4" />
                                 Ir para Reunião
                             </Button>
                         )}
                     </div>
                 )}
+
                 {canDialLead && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="w-full max-lg:h-11 cursor-pointer"
                         disabled={isDialingLead}
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleDialLeadClick}
                         aria-label={`Ligar para ${lead.name}`}
                     >
@@ -407,82 +467,128 @@ function LeadCardComponent({
                         )}
                     </Button>
                 )}
+
                 {canFinalizeContract && (
                     <Button
+                        type="button"
                         size="sm"
                         variant="default"
                         className="w-full cursor-pointer"
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleFinalizeClick}
                     >
-                        <CheckCircle className="mr-2 h-4 w-4" />
+                        <CheckCircle className="mr-2 size-4" />
                         Fechar Contrato
                     </Button>
                 )}
+
                 {showMeetingInfo && hasMeetingInfo && (
-                    <div className="mt-3 pt-3 border-t border-border/60 text-xs text-accent-foreground space-y-3">
-                        <div className="text-sm font-semibold text-foreground">Informações de agendamento</div>
+                    <div className="space-y-1.5 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                        <div className="font-semibold text-foreground">
+                            Informações de agendamento
+                        </div>
                         {lead.meetingDate && (
                             <div>Data e horário: {formatMeetingDateTime(lead.meetingDate)}</div>
                         )}
-                        {lead.meetingNotes && (
-                            <div>Observações: {lead.meetingNotes}</div>
-                        )}
-                        {closerName && (
-                            <div>Closer: {closerName}</div>
-                        )}
+                        {lead.meetingNotes && <div>Observações: {lead.meetingNotes}</div>}
+                        {closerName && <div>Closer: {closerName}</div>}
                     </div>
                 )}
-                {lead.isLeadTimeBreached && (
-                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
-                        Lead a vencer: tempo máximo neste status ultrapassado.
-                    </div>
-                )}
-                {isFollowUpOverdue && (
-                    <div className="mt-3 rounded-md bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive">
-                        Confirme a reunião: aguardando há mais de 3 dias.
-                    </div>
-                )}
+
                 {isPresenceConfirmationDue && (
                     <div className="rounded-md bg-semantic-warning-surface px-2 py-1 text-[11px] font-medium text-semantic-warning">
                         Confirme com o lead a presença na reunião antes do horário marcado.
                     </div>
                 )}
+
                 {showNotesSection && (
-                    <div className="mt-3 pt-3 border-t border-border/60 text-xs text-accent-foreground space-y-2">
-                        <div className="text-sm font-semibold text-foreground">Observações</div>
+                    <div className="space-y-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                        <div className="font-semibold text-foreground">Observações</div>
                         <div className="whitespace-pre-line break-words">{notesValue}</div>
                     </div>
                 )}
             </CardContent>
-            <CardFooter className="w-full flex justify-between items-center">
-                {attachmentCount > 0 && (
+
+            <CardFooter className="flex w-full items-center justify-between gap-2 border-t border-border/40 px-3 pt-2 pb-0">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    {lead.assignee ? (
+                        <div
+                            className="flex min-w-0 items-center gap-1.5"
+                            title={sdrName ? `SDR: ${sdrName}` : "SDR"}
+                        >
+                            <Avatar className="size-5 shrink-0">
+                                <AvatarImage
+                                    src={lead.assignee.avatarUrl || ""}
+                                    alt={sdrName || "SDR"}
+                                />
+                                <AvatarFallback className="text-[11px]">
+                                    {getInitials(lead.assignee.fullName)}
+                                </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate text-xs text-muted-foreground">
+                                {sdrName || "SDR"}
+                            </span>
+                        </div>
+                    ) : (
+                        <span className="text-xs text-muted-foreground">Sem SDR</span>
+                    )}
+
+                    {hasDistinctCloser && lead.closer ? (
+                        <div
+                            className="flex min-w-0 items-center gap-1.5"
+                            title={`Closer: ${closerName}`}
+                        >
+                            <Avatar className="size-5 shrink-0">
+                                <AvatarImage
+                                    src={lead.closer.avatarUrl || ""}
+                                    alt={closerName || "Closer"}
+                                />
+                                <AvatarFallback className="text-[11px]">
+                                    {getInitials(lead.closer.fullName || lead.closer.email)}
+                                </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate text-xs text-muted-foreground">
+                                {closerName}
+                            </span>
+                        </div>
+                    ) : null}
+                </div>
+
+                {attachmentCount > 0 ? (
                     <Button
+                        type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-8 w-8 p-0 relative cursor-pointer hover:bg-accent/50"
+                        className="relative size-7 shrink-0 cursor-pointer p-0 hover:bg-accent/50"
+                        onPointerDown={stopDragPropagation}
+                        onMouseDown={stopDragPropagation}
                         onClick={handleAttachmentClick}
-                        title={`${attachmentCount} anexo${attachmentCount > 1 ? 's' : ''}`}
+                        title={`${attachmentCount} anexo${attachmentCount > 1 ? "s" : ""}`}
                     >
-                        <Paperclip animateOnHover className="h-4 w-4" />
-                        <Badge 
-                            variant="secondary" 
-                            className="absolute -top-1 -right-1 h-[18px] min-w-[18px] p-0 flex items-center justify-center text-[11px]"
+                        <Paperclip animateOnHover className="size-3.5" />
+                        <Badge
+                            variant="secondary"
+                            className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center p-0 text-[11px]"
                         >
                             {attachmentCount}
                         </Badge>
                     </Button>
-                )}
-                {attachmentCount === 0 && (
-                    <div className="h-8 w-8" />
-                )}
-                <Avatar className="size-6">
-                    <AvatarImage src={lead?.assignee?.avatarUrl || ""} alt={`@${lead?.assignee?.fullName || ""}`} />
-                    <AvatarFallback>
-                        {getInitials(lead?.assignee?.fullName)}
-                    </AvatarFallback>
-                </Avatar>
+                ) : null}
             </CardFooter>
         </Card>
+    );
+
+    if (isOverlay) {
+        return cardNode;
+    }
+
+    return (
+        <KanbanItem value={lead.id} disabled={isReadOnlyAccess} asChild>
+            <KanbanItemHandle cursor={!isReadOnlyAccess} asChild>
+                {cardNode}
+            </KanbanItemHandle>
+        </KanbanItem>
     );
 }
 
