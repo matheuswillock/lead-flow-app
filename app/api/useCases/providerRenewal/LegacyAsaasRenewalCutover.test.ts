@@ -23,7 +23,6 @@ function build(
 ) {
   const calls: string[] = [];
   const deps: LegacyAsaasRenewalCutoverDeps = {
-    isEnabled: () => true,
     findCandidate: async () => candidate,
     acquireLease: async () => {
       calls.push("lease");
@@ -99,20 +98,6 @@ describe("LegacyAsaasRenewalCutover (renovação paga pelo provedor ativo)", () 
     await cutover.cutOver("profile-1", "ROUTED_KEY");
 
     expect(calls).toEqual([]);
-  });
-
-  it("kill switch desligado: não consulta, não para e não marca", async () => {
-    const { cutover, calls } = build({
-      isEnabled: () => false,
-      findCandidate: async () => {
-        calls.push("find");
-        return candidate;
-      },
-    });
-
-    await cutover.cutOver("profile-1", "ROUTED_KEY");
-
-    expect(calls).toHaveLength(0);
   });
 
   it("outra execução com o lease: falha para a reentrega repetir", async () => {

@@ -29,6 +29,7 @@ import {
   findDueLedgerCharges,
   findDueUnchargedInstallments,
   hasExternalActivation,
+  buildAdhesionExternalInvoiceId,
   isAdhesionAccountActivated,
   readInstallmentLedger,
   type AdhesionInstallmentLedgerEntry,
@@ -2446,20 +2447,23 @@ amountCents:
   }
 
   /**
-   * Baixa externa de uma parcela cobrada no Asaas: marca a parcela como paga fora da plataforma
+   * Baixa externa de uma parcela, localizada pela cobrança ou, sem cobrança emitida, pelo índice: marca a parcela como paga fora da plataforma
    * ANTES de cancelar a cobrança (o evento de exclusão que o Asaas dispara depois é ignorado por
    * `processInstallmentPaymentWebhook`) e devolve a parcela ao estado anterior se o cancelamento falhar.
    */
   async markInstallmentPaidExternally(input: {
     adhesionId: string
-    asaasPaymentId: string
+    installment: { chargeId: string } | { ledgerIndex: number }
     externalPayment: ExternalPaymentRecord
     cancelCharge: () => Promise<{ ok: true } | { ok: false; error: string }>
   }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const { installment } = input
     const adhesion = await this.repo.findById(input.adhesionId)
     const entry = adhesion
-      ? readInstallmentLedger(adhesion.installmentLedger).find(
-          (item) => item.externalId === input.asaasPaymentId
+      ? readInstallmentLedger(adhesion.installmentLedger).find((item) =>
+          "chargeId" in installment
+            ? item.externalId === installment.chargeId
+            : item.index === installment.ledgerIndex
         )
       : undefined
     if (!adhesion || !entry) return { ok: false, error: "Parcela da adesão não encontrada" }
@@ -2506,7 +2510,7 @@ amountCents:
       await emitPurchaseConfirmedNotification({
         saleOrigin: "adhesion",
         saleId: paidAdhesion.id,
-        paymentId: input.asaasPaymentId,
+        paymentId: entry.externalId ?? buildAdhesionExternalInvoiceId(adhesion.id, entry.index),
         buyerName: paidAdhesion.fullName ?? paidAdhesion.email ?? "Cliente",
         buyerEmail: paidAdhesion.email ?? "",
         buyerPhone: paidAdhesion.phone ?? null,

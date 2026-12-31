@@ -112,6 +112,26 @@ export class FeatureAccessService implements IFeatureAccessService {
     return access.slugs.includes(data.featureSlug)
   }
 
+  async hasTeamBetaFeatureAccess(data: { teamId: string; featureSlug: string }): Promise<boolean> {
+    const managerId = await this.repository.findTeamMasterId(data.teamId)
+    if (!managerId) return false
+
+    const access = await this.resolveAllowedSlugs({
+      profileId: managerId,
+      managerId,
+      activeTeamId: data.teamId,
+      teamContext: {
+        isMaster: true,
+        role: "manager",
+        functions: [],
+        canManageAccountTeams: true,
+        canCreateAccountUsers: true,
+      },
+    })
+
+    return access.betaLabelSlugs.includes(data.featureSlug)
+  }
+
   async resolveAllowedSlugs(data: ResolveFeatureAccessInput): Promise<FeatureAccessResult> {
     const ownerProfileId = data.managerId || data.profileId
 

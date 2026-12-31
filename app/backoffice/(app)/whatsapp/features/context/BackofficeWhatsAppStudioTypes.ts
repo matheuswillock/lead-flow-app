@@ -1,3 +1,5 @@
+import type { WhisperEffortLevel } from "@/lib/whatsapp-studio/whisper-effort"
+
 export type BackofficeConfigSource = "database" | "env" | "none"
 
 export interface BackofficeDapiConfig {
@@ -18,6 +20,7 @@ export interface BackofficeDapiConfig {
   hasWhisperApiKey: boolean
   maskedWhisperApiKey: string | null
   whisperModel: string
+  whisperEffort: WhisperEffortLevel
   whisperTimeoutMs: number
   updatedAt: string | null
 }
@@ -35,5 +38,6 @@ export interface SaveBackofficeDapiConfigInput {
   whisperBaseUrl?: string
   whisperApiKey?: string
   whisperModel?: string
+  whisperEffort?: WhisperEffortLevel
   whisperTimeoutMs?: number
 }

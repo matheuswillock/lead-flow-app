@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ButtonCopy from "@/components/smoothui/button-copy"
-import { CalendarDays, ChevronDown, Copy, Crown, DollarSign, Eye, ExternalLink, KeyRound, Mail, MoreHorizontal, Pencil, ShieldCheck, ShieldX, Tag, Trash2, X } from "lucide-react"
+import { ChevronDown, Copy, Crown, Eye, ExternalLink, KeyRound, Mail, MoreHorizontal, Pencil, ShieldCheck, ShieldX, Trash2, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { CircleX, CircleCheckBig } from "lucide-react"
 import {
@@ -12,7 +12,7 @@ import {
   AccordionItem,
 } from "@/components/reui/accordion"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { AvatarFallback, AvatarImage, Avatar } from "@/components/ui/avatar"
+import { AvatarFallback, AvatarImage, Avatar } from "@/components/reui/avatar"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import { Card, CardContent, CardHeader } from "@/components/reui/card"
@@ -65,8 +65,8 @@ import { BackofficeAddMemberDialog } from "../components/BackofficeAddMemberDial
 import { BackofficeAddTeamDialog } from "../components/BackofficeAddTeamDialog"
 import { BackofficeTeamEditDialog } from "../components/BackofficeTeamEditDialog"
 import { BackofficeTeamDeleteDialog } from "../components/BackofficeTeamDeleteDialog"
-import { BackofficeInvoiceActionsMenu } from "../components/BackofficeInvoiceActionsMenu"
-import { BackofficeExternalPaymentDialog } from "../components/BackofficeExternalPaymentDialog"
+import { BackofficeClientInvoicesTab } from "../components/BackofficeClientInvoicesTab"
+import { invoiceHref } from "../utils/invoicePresentation"
 import { BackofficeClientEmailsProvider } from "../emails/context/BackofficeClientEmailsContext"
 import { BackofficeClientEmailsShell } from "../emails/container/BackofficeClientEmailsShell"
 import type { EmailSection } from "../emails/context/BackofficeClientEmailsTypes"
@@ -80,13 +80,12 @@ import {
   DialogTitle,
 } from "@/components/reui/dialog"
 import type {
-  BackofficeClientInvoice,
   BackofficeClientPendingAction,
   BackofficeClientTeam,
   BackofficeClientTeamMember,
 } from "../context/BackofficeClientDetailsTypes"
 import { useTimezone } from "@/app/context/TimezoneContext"
-import { formatIntimezone, parseDateKeyToUtc } from "@/lib/dates"
+import { formatIntimezone } from "@/lib/dates"
 import { maskPhone } from "@/lib/masks"
 import { cn } from "@/lib/utils"
 import {
@@ -96,70 +95,7 @@ import {
 
 const TEAMS_TABLE_GRID = "grid-cols-[2rem_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]"
 
-const INVOICE_STATUS_BADGES: Record<
-  "paid" | "overdue" | "upcoming" | "other",
-  {
-    label: string
-    variant: "default" | "secondary" | "destructive" | "outline"
-    className?: string
-  }
-> = {
-  paid: {
-    label: "Paga",
-    variant: "outline",
-    className: "border-semantic-success-border bg-semantic-success-surface text-semantic-success",
-  },
-  overdue: {
-    label: "Vencida",
-    variant: "outline",
-    className: "border-semantic-danger-border bg-semantic-danger-surface text-semantic-danger",
-  },
-  upcoming: {
-    label: "A vencer",
-    variant: "outline",
-    className: "border-semantic-warning-border bg-semantic-warning-surface text-semantic-warning",
-  },
-  other: { label: "Em processamento", variant: "secondary" },
-}
-
-function getInvoiceStatusLabel(invoice: BackofficeClientInvoice): string {
-  if (invoice.status === "WAIVED") return "Dispensada"
-  if (
-    invoice.source === "adhesion_external" ||
-    invoice.source === "external_payment" ||
-    invoice.status === "EXTERNAL"
-  ) {
-    return "Pago externamente"
-  }
-  if (invoice.status === "PENDING" && invoice.source === "pending_action") {
-    return "Aguardando checkout"
-  }
-  return INVOICE_STATUS_BADGES[invoice.statusGroup].label
-}
-
-function InvoiceStatusBadge({ invoice }: { invoice: BackofficeClientInvoice }) {
-  const statusInfo = INVOICE_STATUS_BADGES[invoice.statusGroup]
-  return (
-    <Badge variant={statusInfo.variant} className={statusInfo.className}>
-      {getInvoiceStatusLabel(invoice)}
-    </Badge>
-  )
-}
-
 const TEAM_PAGE_SIZE_OPTIONS = [5, 10, 15, 20, 30, 40, 50]
-const INVOICE_STATUS_OPTIONS = [
-  { value: "all", label: "Todos os status" },
-  { value: "paid", label: "Pagas" },
-  { value: "overdue", label: "Vencidas" },
-  { value: "upcoming", label: "A vencer" },
-] as const
-const INVOICE_PERIOD_OPTIONS = [
-  { value: "all", label: "Todo período" },
-  { value: "7d", label: "Últimos 7 dias" },
-  { value: "30d", label: "Últimos 30 dias" },
-  { value: "90d", label: "Últimos 90 dias" },
-  { value: "this_month", label: "Mês atual" },
-] as const
 
 const PENDING_ACTION_TYPE_LABELS: Record<string, string> = {
   add_user: "Adicionar usuário",
@@ -232,11 +168,6 @@ function formatDate(value: string, tz: string) {
   return formatIntimezone(new Date(value), "dd/MM/yyyy", tz)
 }
 
-function formatNullableDate(value: string | null, tz: string) {
-  if (!value) return "—"
-  return formatIntimezone(parseDateKeyToUtc(value, tz), "dd/MM/yyyy", tz)
-}
-
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -265,10 +196,6 @@ export function BackofficeClientDetailsContainer() {
     details,
     teams,
     teamsPagination,
-    invoices,
-    invoicesPagination,
-    invoiceFilters,
-    invoicesSummary,
     pendingActions,
     acceptances,
     isAcceptancesLoading,
@@ -276,14 +203,10 @@ export function BackofficeClientDetailsContainer() {
     fetchAcceptances,
     isLoading,
     isTeamsLoading,
-    isInvoicesLoading,
     isPendingActionsLoading,
     isCancelingPendingAction,
-    isCancelingInvoice,
-    isMarkingInvoicePaidExternally,
     error,
     teamsError,
-    invoicesError,
     pendingActionsError,
     activeSection,
     setActiveSection,
@@ -291,11 +214,7 @@ export function BackofficeClientDetailsContainer() {
     fetchDetails,
     setTeamsPage,
     setTeamsPageSize,
-    setInvoicesFilters,
-    setInvoicesPage,
     cancelPendingAction,
-    cancelInvoice,
-    markInvoicePaidExternally,
     reload,
     clearFilters,
   } = useBackofficeClientDetails()
@@ -337,9 +256,6 @@ export function BackofficeClientDetailsContainer() {
   const [deletingTeam, setDeletingTeam] = useState<BackofficeClientTeam | null>(null)
   const [addingMasterTeamId, setAddingMasterTeamId] = useState<string | null>(null)
   const [selectedEmailTeamId, setSelectedEmailTeamId] = useState<string | null>(null)
-  const [invoiceToCancel, setInvoiceToCancel] = useState<BackofficeClientInvoice | null>(null)
-  const [invoiceToMarkPaidExternally, setInvoiceToMarkPaidExternally] =
-    useState<BackofficeClientInvoice | null>(null)
   const [pendingActionToCancel, setPendingActionToCancel] =
     useState<BackofficeClientPendingAction | null>(null)
   const emailSection = parseEmailSection(searchParams.get("emailSection"))
@@ -1225,8 +1141,8 @@ export function BackofficeClientDetailsContainer() {
             </TabsContent>
 
             <TabsContent value="invoices" className="mt-4">
-              <Card>
-                <CardHeader className="space-y-4">
+              <BackofficeClientInvoicesTab
+                planSlot={
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-sm font-medium">Plano do cliente</span>
                     <Button
@@ -1234,11 +1150,11 @@ export function BackofficeClientDetailsContainer() {
                       size="sm"
                       onClick={() => void handleToggleLifetime()}
                       disabled={isTogglingLifetime}
-                      className={
-                        details.plan.kind === "lifetime"
-                          ? "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          : ""
-                      }
+                      className={cn(
+                        "max-lg:h-11",
+                        details.plan.kind === "lifetime" &&
+                          "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      )}
                     >
                       {details.plan.kind === "lifetime" ? (
                         <>
@@ -1253,255 +1169,8 @@ export function BackofficeClientDetailsContainer() {
                       )}
                     </Button>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      value={invoiceFilters.status}
-                      onValueChange={(value) => {
-                        void setInvoicesFilters({
-                          status: value as "all" | "paid" | "overdue" | "upcoming",
-                        })
-                      }}
-                      disabled={isInvoicesLoading}
-                    >
-                      <SelectTrigger className="w-52.5">
-                        <SelectValue placeholder="Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INVOICE_STATUS_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-
-                    <Select
-                      value={invoiceFilters.period}
-                      onValueChange={(value) => {
-                        void setInvoicesFilters({
-                          period: value as "all" | "7d" | "30d" | "90d" | "this_month",
-                        })
-                      }}
-                      disabled={isInvoicesLoading}
-                    >
-                      <SelectTrigger className="w-52.5">
-                        <SelectValue placeholder="Período" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INVOICE_PERIOD_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9"
-                      disabled={isInvoicesLoading}
-                      onClick={() => {
-                        void setInvoicesFilters({ status: "all", period: "all" })
-                      }}
-                    >
-                      Limpar filtros
-                    </Button>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                    >
-                      Cobradas: {invoicesSummary.charged}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="border-orange-500/40 bg-orange-500/20 text-orange-200"
-                    >
-                      A vencer: {invoicesSummary.upcoming}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="border-red-500/40 bg-red-500/15 text-red-300"
-                    >
-                      Vencidas: {invoicesSummary.overdue}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {invoicesError ? (
-                    <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                      {invoicesError}
-                    </div>
-                  ) : isInvoicesLoading ? (
-                    <div className="space-y-2">
-                      {Array.from({ length: 4 }).map((_, index) => (
-                        <Skeleton key={index} className="h-10 w-full" />
-                      ))}
-                    </div>
-                  ) : invoices.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nenhuma fatura encontrada.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      <ul className="flex flex-col gap-3 md:hidden">
-                        {invoices.map((invoice) => (
-                          <li
-                            key={invoice.id}
-                            className="flex flex-col gap-3 rounded-lg border bg-card p-4"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="truncate font-medium">{invoice.invoiceName}</p>
-                                <p
-                                  className="truncate font-mono text-xs text-muted-foreground"
-                                  title={invoice.invoiceIdDisplay}
-                                >
-                                  {invoice.invoiceIdDisplay}
-                                </p>
-                              </div>
-                              <BackofficeInvoiceActionsMenu
-                                invoice={invoice}
-                                clientId={details.id}
-                                onCancel={setInvoiceToCancel}
-                                onMarkPaidExternally={setInvoiceToMarkPaidExternally}
-                                triggerClassName="size-11 shrink-0"
-                              />
-                            </div>
-                            <div className="flex items-center justify-between gap-3">
-                              <InvoiceStatusBadge invoice={invoice} />
-                              <span className="font-medium tabular-nums">
-                                {formatCurrency(invoice.value)}
-                              </span>
-                            </div>
-                            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                              <dt className="text-muted-foreground">Data</dt>
-                              <dd>{formatNullableDate(invoice.dateCreated, tz)}</dd>
-                              <dt className="text-muted-foreground">Vencimento</dt>
-                              <dd>{formatNullableDate(invoice.dueDate, tz)}</dd>
-                            </dl>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="hidden rounded-md border overflow-hidden md:block">
-                        <Table className="table-fixed">
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="w-[18%] px-4 text-left">
-                                <span className="inline-flex items-center gap-1">
-                                  <Tag className="h-3.5 w-3.5" />
-                                  ID
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[16%] px-4 text-left">
-                                <span className="inline-flex items-center gap-1">
-                                  <Tag className="h-3.5 w-3.5" />
-                                  Nome
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[12%] px-4 text-left">
-                                <span className="inline-flex items-center gap-1">
-                                  <CalendarDays className="h-3.5 w-3.5" />
-                                  Data
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[12%] px-4 text-left">
-                                <span className="inline-flex items-center gap-1">
-                                  <CalendarDays className="h-3.5 w-3.5" />
-                                  Vencimento
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[12%] px-4 text-right">
-                                <span className="inline-flex items-center gap-1">
-                                  <DollarSign className="h-3.5 w-3.5" />
-                                  Valor
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[14%] px-4 text-center">
-                                <span className="inline-flex items-center gap-1">
-                                  <Tag className="h-3.5 w-3.5" />
-                                  Status
-                                </span>
-                              </TableHead>
-                              <TableHead className="w-[16%] px-4 text-center">
-                                <span className="inline-flex items-center gap-1">
-                                  <Eye className="h-3.5 w-3.5" />
-                                  Ações
-                                </span>
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {invoices.map((invoice) => {
-                              return (
-                                <TableRow key={invoice.id} className="h-12">
-                                  <TableCell
-                                    className="px-4 align-middle font-mono text-xs truncate"
-                                    title={invoice.invoiceIdDisplay}
-                                  >
-                                    {invoice.invoiceIdDisplay}
-                                  </TableCell>
-                                  <TableCell className="px-4 align-middle">
-                                    {invoice.invoiceName}
-                                  </TableCell>
-                                  <TableCell className="px-4 align-middle">
-                                    {formatNullableDate(invoice.dateCreated, tz)}
-                                  </TableCell>
-                                  <TableCell className="px-4 align-middle">
-                                    {formatNullableDate(invoice.dueDate, tz)}
-                                  </TableCell>
-                                  <TableCell className="px-4 text-right align-middle font-medium tabular-nums">
-                                    {formatCurrency(invoice.value)}
-                                  </TableCell>
-                                  <TableCell className="px-4 text-center align-middle">
-                                    <InvoiceStatusBadge invoice={invoice} />
-                                  </TableCell>
-                                  <TableCell className="px-4 text-center align-middle">
-                                    <BackofficeInvoiceActionsMenu
-                                      invoice={invoice}
-                                      clientId={details.id}
-                                      onCancel={setInvoiceToCancel}
-                                      onMarkPaidExternally={setInvoiceToMarkPaidExternally}
-                                    />
-                                  </TableCell>
-                                </TableRow>
-                              )
-                            })}
-                          </TableBody>
-                        </Table>
-                      </div>
-
-                      {invoicesPagination.totalPages > 1 ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setInvoicesPage(invoicesPagination.page - 1)}
-                            disabled={!invoicesPagination.hasPreviousPage || isInvoicesLoading}
-                          >
-                            Anterior
-                          </Button>
-                          <span className="text-xs text-muted-foreground">
-                            Página {invoicesPagination.page} de {invoicesPagination.totalPages}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setInvoicesPage(invoicesPagination.page + 1)}
-                            disabled={!invoicesPagination.hasNextPage || isInvoicesLoading}
-                          >
-                            Próxima
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                }
+              />
             </TabsContent>
 
             <TabsContent value="pending-actions" className="mt-4">
@@ -1605,7 +1274,7 @@ export function BackofficeClientDetailsContainer() {
                                   <div className="inline-flex flex-wrap items-center justify-center gap-2">
                                     <Button asChild variant="outline" size="sm">
                                       <Link
-                                        href={`/backoffice/clients/${details?.id}/invoices/${action.invoiceId}`}
+                                        href={invoiceHref(details?.id ?? masterId, action.invoiceId ?? "")}
                                       >
                                         <Eye data-icon="inline-start" />
                                         Fatura
@@ -1832,7 +1501,7 @@ export function BackofficeClientDetailsContainer() {
                   {pendingActionToCancel
                     ? ` (${PENDING_ACTION_TYPE_LABELS[pendingActionToCancel.actionType] ?? pendingActionToCancel.actionTypeLabel} — ${pendingActionToCancel.description})`
                     : ""}
-                  . A cobrança no Asaas será cancelada, se existir.
+                  . A cobrança no provedor de pagamento será cancelada, se existir.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1863,68 +1532,6 @@ export function BackofficeClientDetailsContainer() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-
-          <AlertDialog
-            open={invoiceToCancel !== null}
-            onOpenChange={(open) => {
-              if (isCancelingInvoice) return
-              if (!open) setInvoiceToCancel(null)
-            }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Cancelar esta fatura?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {invoiceToCancel?.pendingActionId
-                    ? "A ação pendente será cancelada aqui. Se já houver cobrança aberta no provider de pagamento, ela continua aberta lá e precisa ser cancelada manualmente. Essa ação não pode ser desfeita."
-                    : "A cobrança será cancelada primeiro no provider (Asaas) e, depois da confirmação, a fatura é marcada como cancelada aqui. Essa ação não pode ser desfeita."}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={isCancelingInvoice}>Voltar</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={(e) => {
-                    e.preventDefault()
-                    if (!invoiceToCancel || isCancelingInvoice) return
-                    void (async () => {
-                      try {
-                        const message = invoiceToCancel.pendingActionId
-                          ? await cancelPendingAction(invoiceToCancel.pendingActionId)
-                          : await cancelInvoice(invoiceToCancel.id)
-                        toast.success(message)
-                        setInvoiceToCancel(null)
-                      } catch (cancelError) {
-                        const message =
-                          cancelError instanceof Error
-                            ? cancelError.message
-                            : "Erro ao cancelar a fatura"
-                        toast.error(message)
-                      }
-                    })()
-                  }}
-                  disabled={isCancelingInvoice}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
-                  {isCancelingInvoice ? "Cancelando..." : "Cancelar fatura"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-
-          <BackofficeExternalPaymentDialog
-            open={invoiceToMarkPaidExternally !== null}
-            invoiceLabel={invoiceToMarkPaidExternally?.invoiceIdDisplay ?? null}
-            isSubmitting={isMarkingInvoicePaidExternally}
-            onOpenChange={(open) => {
-              if (!open) setInvoiceToMarkPaidExternally(null)
-            }}
-            onConfirm={(input) => {
-              if (!invoiceToMarkPaidExternally) {
-                return Promise.reject(new Error("Nenhuma fatura selecionada"))
-              }
-              return markInvoicePaidExternally(invoiceToMarkPaidExternally.id, input)
-            }}
-          />
         </>
       )}
 

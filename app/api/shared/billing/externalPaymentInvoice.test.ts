@@ -125,6 +125,7 @@ describe("buildExternalPaymentRows", () => {
       description: null,
       reference: externalPayment.reference,
       proofUrl: externalPayment.proofUrl,
+      additionalProofUrls: [],
       operatorId: externalPayment.operatorId,
       paidAt: new Date(externalPayment.paidAt),
       createdAt: new Date("2026-11-27T16:00:00.000Z"),

@@ -11,6 +11,10 @@ inputs:
     description: Chave Asaas sandbox (nunca produção). Placeholder se vazio.
     required: false
     default: ""
+  abacate-pay-dev-api-key:
+    description: Chave AbacatePay de desenvolvimento (modo DEV, nunca produção). Sem valor, o app usa o placeholder do .env.test.
+    required: false
+    default: ""
   github-token:
     description: Token usado só para autenticar o pull no ghcr.io (limite de taxa maior que o anônimo).
     required: false
@@ -202,6 +206,7 @@ runs:
       shell: bash
       env:
         ASAAS_SANDBOX_API_KEY_INPUT: ${{ inputs.asaas-sandbox-api-key }}
+        ABACATE_PAY_DEV_API_KEY_INPUT: ${{ inputs.abacate-pay-dev-api-key }}
         INCLUDE_SLOW: ${{ inputs.include-slow }}
       run: |
         set -euo pipefail
@@ -222,6 +227,10 @@ runs:
           if [[ -n "${ASAAS_SANDBOX_API_KEY_INPUT}" ]]; then
             echo "ASAAS_API_KEY=${ASAAS_SANDBOX_API_KEY_INPUT}"
             echo "ASAAS_SANDBOX_API_KEY=${ASAAS_SANDBOX_API_KEY_INPUT}"
+          fi
+          if [[ -n "${ABACATE_PAY_DEV_API_KEY_INPUT}" ]]; then
+            echo "ABACATE_PAY_DEV_API_KEY=${ABACATE_PAY_DEV_API_KEY_INPUT}"
+            echo "ABACATE_PAY_DEV_TEST=1"
           fi
         } >> "$GITHUB_ENV"
 

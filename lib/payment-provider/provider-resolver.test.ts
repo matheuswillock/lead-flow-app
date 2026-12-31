@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test"
-import { createChargeCancellationResolver, createProviderResolver } from "./provider-resolver"
+import {
+  createChargeCancellationResolver,
+  createChargeHistoryResolver,
+  createProviderResolver,
+} from "./provider-resolver"
 
 const capability = { createPixPayment: mock(), createCardPayment: mock() } as never
 
@@ -44,5 +48,22 @@ describe("createChargeCancellationResolver", () => {
     expect(() => resolve({ provider: "ABACATE_PAY", externalAccountContext: "ctx" })).toThrow(
       "Provedor sem cancelamento de cobrança: ABACATE_PAY",
     )
+  })
+})
+
+describe("createChargeHistoryResolver", () => {
+  it("resolve o histórico pela chave e conta do cadastro, inclusive de provedor novo", () => {
+    const history = { listCustomerCharges: mock(), getCustomerCharge: mock() } as never
+    const factory = mock(() => history)
+    const resolve = createChargeHistoryResolver({ OUTRO_PSP: factory } as never)
+
+    expect(resolve({ provider: "OUTRO_PSP" as never, externalAccountContext: "conta-x" })).toBe(history)
+    expect(factory).toHaveBeenCalledWith("conta-x")
+  })
+
+  it("recusa provedor sem histórico registrado", () => {
+    expect(() =>
+      createChargeHistoryResolver({})({ provider: "ABACATE_PAY", externalAccountContext: "ctx" }),
+    ).toThrow("Provedor sem histórico de cobranças: ABACATE_PAY")
   })
 })

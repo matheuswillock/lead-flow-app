@@ -205,6 +205,46 @@ describe("resolveRenewedPeriod", () => {
     expect(result.cycle).toBe("quarterly")
   })
 
+  it("atraso maior que o prazo pago: o período conta da data do pagamento, não do vencimento antigo", () => {
+    const currentDueDate = new Date("2026-08-01T03:00:00.000Z")
+
+    expect(resolveRenewedPeriod({ cycle: "monthly", currentDueDate, now: NOW }).nextDueDate.toISOString()).toBe(
+      "2026-12-07T12:00:00.000Z",
+    )
+    expect(resolveRenewedPeriod({ cycle: "quarterly", currentDueDate, now: NOW }).nextDueDate.toISOString()).toBe(
+      "2027-02-07T12:00:00.000Z",
+    )
+  })
+
+  it("o mesmo atraso cabe em um prazo maior: segue somando ao vencimento antigo", () => {
+    const result = resolveRenewedPeriod({ cycle: "annual", currentDueDate: new Date("2026-08-01T03:00:00.000Z"), now: NOW })
+
+    expect(result.nextDueDate.toISOString()).toBe("2027-08-01T03:00:00.000Z")
+  })
+
+  it("limite: só troca a data de início quando o período pago já teria terminado", () => {
+    const endsNow = new Date("2026-10-07T12:00:00.000Z")
+    const endsOneMsLater = new Date(endsNow.getTime() + 1)
+
+    expect(resolveRenewedPeriod({ cycle: "monthly", currentDueDate: endsNow, now: NOW }).nextDueDate.toISOString()).toBe(
+      "2026-12-07T12:00:00.000Z",
+    )
+    expect(
+      resolveRenewedPeriod({ cycle: "monthly", currentDueDate: endsOneMsLater, now: NOW }).nextDueDate.toISOString(),
+    ).toBe("2026-11-07T12:00:00.001Z")
+  })
+
+  it("a cotação mostra o mesmo período que o pagamento aplica", () => {
+    for (const currentDueDate of [null, "2026-11-01T03:00:00.000Z", "2026-08-01T03:00:00.000Z", "2025-01-31T03:00:00.000Z"]) {
+      const due = currentDueDate ? new Date(currentDueDate) : null
+      for (const option of [monthly, annual]) {
+        const quote = quoteRenewalCycle(option, account({ currentDueDate: due }), NOW)
+        const applied = resolveRenewedPeriod({ cycle: option.cycle, currentDueDate: due, now: NOW })
+        expect(quote.periodEnd).toBe(applied.nextDueDate.toISOString())
+      }
+    }
+  })
+
   it("regularização antiga sem prazo segue 30 dias a partir do pagamento", () => {
     const result = resolveRenewedPeriod({ cycle: "one-time", currentDueDate: new Date("2026-11-01T03:00:00.000Z"), now: NOW })
 

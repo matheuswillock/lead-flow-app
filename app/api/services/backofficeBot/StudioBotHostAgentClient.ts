@@ -71,6 +71,11 @@ export interface IStudioBotHostAgentClient {
     token: string,
     input: HostAgentSyncInput
   ): Promise<{ ok: boolean; detail?: unknown; error?: string }>;
+  rotateWhisperToken(
+    baseUrl: string,
+    token: string,
+    apiKey: string
+  ): Promise<{ ok: boolean; detail?: unknown; error?: string }>;
 }
 
 function agentHeaders(token: string, body: string): HeadersInit {
@@ -191,6 +196,10 @@ export class StudioBotHostAgentClient implements IStudioBotHostAgentClient {
 
   syncHost(baseUrl: string, token: string, input: HostAgentSyncInput) {
     return postJson(baseUrl, token, "/v1/host/sync", input);
+  }
+
+  rotateWhisperToken(baseUrl: string, token: string, apiKey: string) {
+    return postJson(baseUrl, token, "/v1/whisper/rotate-token", { apiKey });
   }
 }
 

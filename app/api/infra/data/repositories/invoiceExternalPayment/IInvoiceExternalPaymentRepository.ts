@@ -11,6 +11,7 @@ export type RegisterInvoiceExternalPaymentInput = {
   description: string | null
   reference: string
   proofUrl: string | null
+  additionalProofUrls: string[]
   operatorId: string
   paidAt: Date
   /** Quando verdadeiro, a baixa também renova a assinatura do master (renovação recorrente). */

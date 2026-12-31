@@ -15,14 +15,17 @@ export type WhatsAppStudioAudioTranscriptionPayload = {
   conversationId: string
   messageId: string
   requestedByProfileId: string
+  attempt?: number
 }
 
 const queue = new QueueClient({ region: "gru1" })
 
 export function buildWhatsAppStudioAudioTranscriptionIdempotencyKey(
-  payload: Pick<WhatsAppStudioAudioTranscriptionPayload, "teamId" | "messageId">,
+  payload: Pick<WhatsAppStudioAudioTranscriptionPayload, "teamId" | "messageId" | "attempt">,
 ): string {
-  return `${payload.teamId}:${payload.messageId}`
+  return payload.attempt && payload.attempt > 1
+    ? `${payload.teamId}:${payload.messageId}:attempt:${payload.attempt}`
+    : `${payload.teamId}:${payload.messageId}`
 }
 
 export async function publishWhatsAppStudioAudioTranscription(

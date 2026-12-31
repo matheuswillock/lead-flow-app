@@ -162,13 +162,16 @@ export class MemberProBillingRepository implements IMemberProBillingRepository {
       }
       const profileSubscription = await tx.profileSubscription.findUnique({
         where: { profileId },
-        select: { subscriptionStatus: true, subscriptionNextDueDate: true },
+        select: { subscriptionStatus: true, subscriptionNextDueDate: true, provider: true },
       });
       const subscriptionStatus = profileSubscription?.subscriptionStatus ?? profile.subscriptionStatus;
       const subscriptionNextDueDate =
         profileSubscription?.subscriptionNextDueDate ?? profile.subscriptionNextDueDate;
       // Member PRO can expire independently; a current paid subscription owns the later due date.
-      if (subscriptionStatus === "active" && subscriptionNextDueDate && subscriptionNextDueDate > now) {
+      // `provider` is only set when a payment was received, so the period counts as paid even if
+      // another process already left the account past_due.
+      const isPeriodPaid = subscriptionStatus === "active" || Boolean(profileSubscription?.provider);
+      if (isPeriodPaid && subscriptionNextDueDate && subscriptionNextDueDate > now) {
         return "skipped";
       }
 

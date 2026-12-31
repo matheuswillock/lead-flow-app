@@ -10,6 +10,7 @@
  * - Tratamento padronizado de erros
  */
 
+import { PAYMENT_PROOF_MAX_BYTES, PAYMENT_PROOF_MIME_TYPES } from "@/lib/billing/payment-proof";
 import { createSupabaseAdmin } from "./server";
 
 // ============================================
@@ -27,6 +28,7 @@ export const STORAGE_BUCKETS = {
   LANDING_PAGE_ASSETS: process.env.SUPABASE_LANDING_PAGE_ASSETS_BUCKET || "landing-page-assets",
   SUPPORT_REQUEST_ATTACHMENTS:
     process.env.SUPABASE_SUPPORT_ATTACHMENTS_BUCKET || "support-request-attachments",
+  PAYMENT_PROOFS: process.env.SUPABASE_PAYMENT_PROOFS_BUCKET || "payment-proofs",
   WHATSAPP_MEDIA: process.env.SUPABASE_WHATSAPP_MEDIA_BUCKET || "whatsapp-media",
   STUDIO_MEET_RECORDINGS:
     process.env.SUPABASE_STUDIO_MEET_RECORDINGS_BUCKET || "studio-meet-recordings",
@@ -99,6 +101,11 @@ const BUCKET_CONFIGS: Record<BucketName, BucketConfig> = {
     maxFileSize: 5 * 1024 * 1024, // 5MB
     allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
     description: "Imagens anexadas a pedidos de suporte (bucket privado)",
+  },
+  [STORAGE_BUCKETS.PAYMENT_PROOFS]: {
+    maxFileSize: PAYMENT_PROOF_MAX_BYTES,
+    allowedTypes: [...PAYMENT_PROOF_MIME_TYPES],
+    description: "Comprovantes de pagamento externo (bucket privado)",
   },
   [STORAGE_BUCKETS.WHATSAPP_MEDIA]: {
     maxFileSize: 16 * 1024 * 1024, // 16MB

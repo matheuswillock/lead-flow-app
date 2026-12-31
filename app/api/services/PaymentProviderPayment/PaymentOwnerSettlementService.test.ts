@@ -8,7 +8,7 @@ const WEBHOOK_AUDIT = { actorProfileId: null, source: "webhook" as const }
 function makeHarness(
   overrides: {
     adhesionPayment?: unknown
-    gracePayment?: { status: string } | null
+    gracePayment?: { status: string; externalPayment?: unknown } | null
     expectedAmountInCents?: number | null
     applyResult?: { isValid: boolean; errorMessages: string[] }
   } = {},
@@ -19,7 +19,7 @@ function makeHarness(
   )
   const graceOwner = { accountId: "account-1", provider: "ROUTED_KEY", amountCents: 95880 }
   const graseFind = mock(async (_id: string) => ({ id: "grace-1", ...graceOwner, ...(overrides.gracePayment ?? { status: "pending" }) }))
-  const markConfirmed = mock(async (_input: unknown) => ({ id: "grace-1", status: "confirmed", ...graceOwner }))
+  const markConfirmed = mock(async (_input: unknown) => ({ id: "grace-1", ...graceOwner, ...overrides.gracePayment, status: "confirmed" }))
   const completeAndRestoreAccess = mock(async (_id: string) => ({ id: "grace-1", status: "completed", ...graceOwner }))
   const notifyPaid = mock(async (_payment: unknown) => undefined)
   const cutOver = mock(async (_profileId: string, _provider: string) => undefined)
@@ -186,7 +186,16 @@ describe("PaymentOwnerSettlementService — notificação de venda da regulariza
       amountCents: 95880,
       provider: "ROUTED_KEY",
       confirmedAt: PAID_AT,
+      paidExternally: false,
     })
+  })
+
+  it("avisa que a renovação foi paga fora da plataforma quando há baixa externa", async () => {
+    const { service, notifyPaid } = makeHarness({ gracePayment: { status: "pending", externalPayment: { reference: "TED-1" } } })
+
+    await service.settleConfirmed(event)
+
+    expect(notifyPaid).toHaveBeenCalledWith(expect.objectContaining({ paidExternally: true }))
   })
 
   it("não reavisa na reentrega de um pagamento já concluído", async () => {

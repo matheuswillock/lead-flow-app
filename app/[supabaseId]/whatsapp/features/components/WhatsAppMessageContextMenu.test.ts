@@ -31,4 +31,31 @@ describe("getMessageActions", () => {
     expect(getMessageActions(makeMessage({ direction: "inbound" }), true).map(({ key }) => key))
       .toEqual(["reply", "copy"])
   })
+
+  it("includes Transcrever only for audio messages when canTranscribe is true", () => {
+    const audioInbound = makeMessage({ direction: "inbound", type: "audio" })
+    expect(getMessageActions(audioInbound, false, true).map(({ key }) => key)).toEqual([
+      "reply",
+      "copy",
+      "transcribe",
+    ])
+    expect(getMessageActions(makeMessage({ direction: "inbound", type: "text" }), false, true).map(({ key }) => key)).toEqual([
+      "reply",
+      "copy",
+    ])
+  })
+
+  it("disables Regenerar transcrição when attempts reach 3", () => {
+    const completedAudio = makeMessage({
+      direction: "inbound",
+      type: "audio",
+      transcriptionStatus: "completed",
+      transcriptionAttempts: 3,
+    })
+    const transcribe = getMessageActions(completedAudio, false, true).find(
+      (action) => action.key === "transcribe",
+    )
+    expect(transcribe?.label).toBe("Regenerar transcrição")
+    expect(transcribe?.disabled).toBe(true)
+  })
 })

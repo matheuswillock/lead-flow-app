@@ -1218,6 +1218,14 @@ received received
     
 
 
+        team_registration_request_status {
+            pending pending
+approved approved
+rejected rejected
+        }
+    
+
+
         LeadCustomFieldType {
             text text
 number number
@@ -2105,6 +2113,7 @@ failed failed
     AsaasAccount asaas_account 
     String reference 
     String proof_url "❓"
+    String additional_proof_urls 
     String operator_id 
     DateTime paid_at 
     Decimal amount 
@@ -2141,6 +2150,7 @@ failed failed
     String revoked_team_ids 
     String added_team_names 
     Json added_users 
+    Json external_payment "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -3069,9 +3079,38 @@ failed failed
     Boolean isDefault 
     Int meeting_duration_minutes 
     Boolean lead_form_quote_enabled 
+    String color "❓"
+    String icon "❓"
     DateTime deletedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "team_registration_links" {
+    String id "🗝️"
+    String token 
+    String account_id 
+    String team_id 
+    String created_by_profile_id "❓"
+    DateTime expires_at 
+    DateTime canceled_at "❓"
+    DateTime created_at 
+    }
+  
+
+  "team_registration_requests" {
+    String id "🗝️"
+    String link_id 
+    String account_id 
+    String team_id 
+    String full_name 
+    String email 
+    String phone 
+    TeamRegistrationRequestStatus status 
+    String reviewed_by_profile_id "❓"
+    DateTime reviewed_at "❓"
+    DateTime created_at 
     }
   
 
@@ -5464,6 +5503,7 @@ failed failed
     WhatsAppStudioTranscriptionStatus transcriptionStatus "❓"
     String transcriptionError "❓"
     DateTime transcribedAt "❓"
+    Int transcriptionAttempts 
     WhatsAppStudioMessageStatus status 
     DateTime editedAt "❓"
     DateTime deletedAt "❓"
@@ -5490,6 +5530,7 @@ failed failed
     String whisperBaseUrl "❓"
     String whisperApiKey "❓"
     String whisperModel "❓"
+    String whisperEffort "❓"
     Int whisperTimeoutMs "❓"
     String updatedByProfileId "❓"
     DateTime createdAt 
@@ -5780,6 +5821,10 @@ failed failed
     "corretor_studio_pending_operators" }o--|o corretor_studio_teams : "team"
     "corretor_studio_teams" }o--|| corretor_studio_profiles : "master"
     "corretor_studio_teams" }o--|o corretor_studio_profiles : "deletedBy"
+    "team_registration_links" }o--|| corretor_studio_teams : "team"
+    "team_registration_requests" |o--|| "TeamRegistrationRequestStatus" : "enum:status"
+    "team_registration_requests" }o--|| team_registration_links : "link"
+    "team_registration_requests" }o--|| corretor_studio_teams : "team"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetScope" : "enum:scope"
     "corretor_studio_team_filter_presets" |o--|| "FilterPresetVisibility" : "enum:visibility"
     "corretor_studio_team_filter_presets" }o--|| corretor_studio_teams : "team"
