@@ -1,4 +1,9 @@
-import type { StudioMeetModerationAction, StudioMeetRoomStatus } from "@prisma/client"
+import type {
+  StudioMeetModerationAction,
+  StudioMeetRecordingStatus,
+  StudioMeetRoomStatus,
+  StudioMeetTranscriptionStatus,
+} from "@prisma/client"
 
 export interface StudioMeetRoomRecord {
   id: string
@@ -14,16 +19,45 @@ export interface StudioMeetRoomRecord {
   extendedMinutes: number
   maxParticipants: number
   endedAt: Date | null
+  recordingSessionId?: string | null
+  totalRecordingChunks?: number | null
+  recordingStatus?: StudioMeetRecordingStatus | null
+  recordingExpiresAt?: Date | null
+  transcription?: string | null
+  transcriptionStatus?: StudioMeetTranscriptionStatus | null
+  transcriptionError?: string | null
+  transcribedAt?: Date | null
   createdAt: Date
   updatedAt: Date
   lead: { id: string; name: string } | null
   organizer: { id: string; fullName: string | null; email: string }
 }
 
+export interface StudioMeetRecordingChunkRecord {
+  id: string
+  roomId: string
+  recordingSessionId: string
+  position: number
+  videoStoragePath: string | null
+  videoSizeBytes: number | null
+  audioStoragePath: string
+  audioSizeBytes: number
+  mimeType: string
+  durationSeconds: number | null
+  transcription: string | null
+  transcriptionStatus: StudioMeetTranscriptionStatus
+  transcriptionError: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
 export interface BackofficeStudioMeetConfigRecord {
   livekitUrl: string | null
   apiKey: string | null
   apiSecret: string | null
+  recordingChunkDurationMinutes?: number
+  recordingRetentionDays?: number
+  recordingQualityPreset?: string
   updatedAt: Date | null
 }
 
@@ -66,6 +100,9 @@ export interface IStudioMeetRepository {
     livekitUrl?: string | null
     apiKey?: string | null
     apiSecret?: string | null
+    recordingChunkDurationMinutes?: number
+    recordingRetentionDays?: number
+    recordingQualityPreset?: string
     updatedByProfileId: string
   }): Promise<BackofficeStudioMeetConfigRecord>
   createRoom(input: {
@@ -108,4 +145,50 @@ export interface IStudioMeetRepository {
   }): Promise<void>
   insertQualitySamples(samples: StudioMeetQualitySampleInput[]): Promise<void>
   getMonitoringSummary(now?: Date): Promise<StudioMeetMonitoringSummary>
+  findRoomById?(roomId: string): Promise<StudioMeetRoomRecord | null>
+  upsertRecordingChunk?(input: {
+    roomId: string
+    recordingSessionId: string
+    position: number
+    videoStoragePath?: string | null
+    videoSizeBytes?: number | null
+    audioStoragePath: string
+    audioSizeBytes: number
+    mimeType: string
+    durationSeconds?: number | null
+  }): Promise<StudioMeetRecordingChunkRecord>
+  listRecordingChunks?(
+    roomId: string,
+    recordingSessionId?: string | null,
+  ): Promise<StudioMeetRecordingChunkRecord[]>
+  findRecordingChunkById?(chunkId: string): Promise<StudioMeetRecordingChunkRecord | null>
+  markRoomRecordingFinalized?(
+    roomId: string,
+    input: {
+      recordingSessionId: string
+      totalRecordingChunks: number
+      recordingStatus: StudioMeetRecordingStatus
+      recordingExpiresAt: Date
+      transcriptionStatus: StudioMeetTranscriptionStatus
+    },
+  ): Promise<StudioMeetRoomRecord | null>
+  updateRecordingChunkTranscription?(
+    chunkId: string,
+    input: {
+      transcriptionStatus: StudioMeetTranscriptionStatus
+      transcription?: string | null
+      transcriptionError?: string | null
+    },
+  ): Promise<StudioMeetRecordingChunkRecord | null>
+  updateRoomTranscription?(
+    roomId: string,
+    input: {
+      transcriptionStatus: StudioMeetTranscriptionStatus
+      transcription?: string | null
+      transcriptionError?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<StudioMeetRoomRecord | null>
+  findRoomsWithExpiredRecordings?(now: Date): Promise<StudioMeetRoomRecord[]>
+  markRoomRecordingsExpired?(roomId: string): Promise<void>
 }

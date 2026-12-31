@@ -18,7 +18,14 @@ interface BackofficeStudioMeetContextValue {
   isSaving: boolean
   errorMessage: string | null
   reload: () => Promise<void>
-  saveConfig: (input: { livekitUrl: string; apiKey: string; apiSecret?: string }) => Promise<boolean>
+  saveConfig: (input: {
+    livekitUrl: string
+    apiKey: string
+    apiSecret?: string
+    recordingChunkDurationMinutes: number
+    recordingRetentionDays: number
+    recordingQualityPreset: "480p" | "720p"
+  }) => Promise<boolean>
 }
 
 const BackofficeStudioMeetContext = createContext<BackofficeStudioMeetContextValue | null>(null)
@@ -53,12 +60,19 @@ export function BackofficeStudioMeetProvider({ children }: { children: ReactNode
   }, [reload])
 
   const saveConfig = useCallback(
-    async (input: { livekitUrl: string; apiKey: string; apiSecret?: string }) => {
+    async (input: {
+      livekitUrl: string
+      apiKey: string
+      apiSecret?: string
+      recordingChunkDurationMinutes: number
+      recordingRetentionDays: number
+      recordingQualityPreset: "480p" | "720p"
+    }) => {
       setIsSaving(true)
       try {
         const updated = await saveBackofficeStudioMeetConfig(input)
         setConfig(updated)
-        toast.success("Credenciais LiveKit salvas no Backoffice.")
+        toast.success("Configurações do Studio Meet salvas no Backoffice.")
         return true
       } catch (error) {
         toastUserError(error)
