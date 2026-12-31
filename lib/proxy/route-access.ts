@@ -52,7 +52,6 @@ export const TENANT_ROUTE_PREFIXES = [
   "/pme-simulador",
   "/carteira",
   "/comissoes",
-  "/teams",
   "/manager-users",
   "/integrations/webhooks",
   "/integrations/api-catalog",

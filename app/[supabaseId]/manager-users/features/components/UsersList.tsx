@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react"
 import type { DirectoryUser } from "@/lib/teams/team-directory"
-import { AccessBadges, PersonAvatar, SituationBadge } from "./UserBadges"
+import { AccessBadges, PersonAvatar, SituationLabel } from "./UserBadges"
 import { useUserAccess } from "./useUserAccess"
 
 const ROW = "flex w-full items-start gap-3 p-4 text-left"
@@ -18,9 +18,9 @@ function UserSummary({ user }: { user: DirectoryUser }) {
           {user.isSelf && <span className="font-normal text-muted-foreground"> (você)</span>}
         </span>
         <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{user.email}</span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <SituationBadge situation={situation} />
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <AccessBadges user={user} />
+          <SituationLabel situation={situation} />
         </span>
       </span>
     </>

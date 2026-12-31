@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { Link2 } from "lucide-react"
+import { ClipboardCheck, UserPlus } from "lucide-react"
+import { ReadOnlyActionGuard } from "@/app/[supabaseId]/components/ReadOnlyActionGuard"
 import { Button } from "@/components/reui/button"
-import { Empty, EmptyDescription } from "@/components/reui/empty"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/reui/empty"
 import { maskPhone } from "@/lib/masks"
 import type {
   DirectoryPayment,
@@ -20,7 +21,7 @@ const CONFLICTS: Record<RegistrationConflict, { badge: string; hint: string }> =
   member: { badge: "Já está na equipe", hint: "Para mudar o time, edite o usuário." },
   former_member: {
     badge: "Já foi da equipe",
-    hint: "Para voltar, adicione a pessoa em Times › Configurações dos times.",
+    hint: "Para voltar, abra o time em Times › Membros e use Trazer de volta.",
   },
   awaiting_payment: { badge: "Já aprovado", hint: "Falta só o pagamento, na lista abaixo." },
   other: { badge: "E-mail em uso", hint: "Este e-mail já tem cadastro no Corretor Studio. Peça outro e-mail." },
@@ -65,7 +66,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 type PendingTabProps = {
   directory: TeamDirectory
   onReview: (request: DirectoryRequest) => void
-  onInvite: () => void
+  onCreateUser: () => void
   onCancelPayment: (payment: DirectoryPayment) => void
 }
 
@@ -140,36 +141,29 @@ function PaymentRow({ payment, isMaster, onCancel }: { payment: DirectoryPayment
   )
 }
 
-export function PendingTab({ directory, onReview, onInvite, onCancelPayment }: PendingTabProps) {
+export function PendingTab({ directory, onReview, onCreateUser, onCancelPayment }: PendingTabProps) {
   const { payments, requests, teams, viewer } = directory
+  if (requests.length === 0 && payments.length === 0) {
+    return <NoPending onCreateUser={viewer.canManageUsers ? onCreateUser : undefined} />
+  }
   return (
-    <div className="flex max-w-4xl flex-col gap-8">
-      {viewer.canManageUsers && (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+      {requests.length > 0 && (
         <Section title="Aguardando aprovação">
-          {requests.length > 0 ? (
-            <ul className="divide-y">
-              {requests.map((request) => (
-                <RequestRow
-                  key={request.id}
-                  request={request}
-                  teamName={teams.find((team) => team.id === request.teamId)?.name ?? "Time"}
-                  onReview={() => onReview(request)}
-                />
-              ))}
-            </ul>
-          ) : (
-            <Empty className="p-8">
-              <EmptyDescription>Nenhum cadastro para aprovar.</EmptyDescription>
-              <Button type="button" variant="outline" onClick={onInvite}>
-                <Link2 data-icon="inline-start" />
-                Enviar link de cadastro
-              </Button>
-            </Empty>
-          )}
+          <ul className="divide-y">
+            {requests.map((request) => (
+              <RequestRow
+                key={request.id}
+                request={request}
+                teamName={teams.find((team) => team.id === request.teamId)?.name ?? "Time"}
+                onReview={() => onReview(request)}
+              />
+            ))}
+          </ul>
         </Section>
       )}
-      <Section title="Aguardando pagamento">
-        {payments.length > 0 ? (
+      {payments.length > 0 && (
+        <Section title="Aguardando pagamento">
           <ul className="divide-y">
             {payments.map((payment) => (
               <PaymentRow
@@ -180,12 +174,32 @@ export function PendingTab({ directory, onReview, onInvite, onCancelPayment }: P
               />
             ))}
           </ul>
-        ) : (
-          <Empty className="p-8">
-            <EmptyDescription>Nenhum pagamento pendente.</EmptyDescription>
-          </Empty>
-        )}
-      </Section>
+        </Section>
+      )}
     </div>
+  )
+}
+
+function NoPending({ onCreateUser }: { onCreateUser?: () => void }) {
+  return (
+    <Empty className="min-h-80">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <ClipboardCheck />
+        </EmptyMedia>
+        <EmptyTitle>Nenhuma pendência</EmptyTitle>
+        <EmptyDescription>Cadastros para aprovar e pagamentos em aberto aparecem aqui.</EmptyDescription>
+      </EmptyHeader>
+      {onCreateUser && (
+        <EmptyContent>
+          <ReadOnlyActionGuard>
+            <Button type="button" onClick={onCreateUser}>
+              <UserPlus data-icon="inline-start" />
+              Adicionar usuário
+            </Button>
+          </ReadOnlyActionGuard>
+        </EmptyContent>
+      )}
+    </Empty>
   )
 }

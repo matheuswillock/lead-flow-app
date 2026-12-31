@@ -50,7 +50,7 @@ describe("TeamScheduleSettingsSection", () => {
     const html = renderToStaticMarkup(<TeamScheduleSettingsSection />);
 
     expect(html).toContain("Não foi possível carregar a configuração de horários.");
-    expect(html).toContain("Tentar novamente");
+    expect(html).toContain("Tentar de novo");
     expect(html).toContain("min-h-11");
   });
 

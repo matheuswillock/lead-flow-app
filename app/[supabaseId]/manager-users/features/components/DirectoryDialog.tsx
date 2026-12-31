@@ -11,20 +11,23 @@ type DirectoryDialogProps = {
   onClose: () => void
   /** Gravando: não deixa fechar no meio. */
   isBusy?: boolean
+  /** Fila de abas entre o título e o corpo. */
+  tabs?: React.ReactNode
+  className?: string
   footer?: React.ReactNode
   children: React.ReactNode
 }
 
 /** Diálogo da tela: título fixo, corpo com uma única rolagem e botões sempre visíveis. */
-export function DirectoryDialog({ title, description, onClose, isBusy, footer, children }: DirectoryDialogProps) {
+export function DirectoryDialog({ title, description, onClose, isBusy, tabs, className, footer, children }: DirectoryDialogProps) {
   return (
     <Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
       <DialogContent
         hideClose
-        className="max-h-[90dvh] max-w-[calc(100vw-2rem)] gap-0 p-0 sm:max-w-xl"
+        className={cn("max-h-[90dvh] max-w-[calc(100vw-2rem)] gap-0 p-0 sm:max-w-xl", className)}
         {...(description ? {} : { "aria-describedby": undefined })}
       >
-        <DialogHeader className="flex-row items-start justify-between gap-4 space-y-0 border-b px-5 py-4 text-left sm:px-6">
+        <DialogHeader className={cn("flex-row items-start justify-between gap-4 space-y-0 px-5 py-4 text-left sm:px-6", !tabs && "border-b")}>
           <div className="flex min-w-0 flex-col gap-1.5 py-1">
             <DialogTitle className="leading-snug break-words">{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
@@ -35,6 +38,7 @@ export function DirectoryDialog({ title, description, onClose, isBusy, footer, c
             </Button>
           </DialogClose>
         </DialogHeader>
+        {tabs}
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-6">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-4 sm:px-6">{footer}</div>}
       </DialogContent>

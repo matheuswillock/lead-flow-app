@@ -20,8 +20,8 @@ export function TeamScheduleSettingsSection() {
 
   return (
     <section aria-labelledby="team-schedule-settings-title" aria-busy={isLoading} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <h2 id="team-schedule-settings-title" className="text-xl font-semibold tracking-tight">Horários do time</h2>
+      <div className="flex flex-col gap-1">
+        <h3 id="team-schedule-settings-title" className="text-sm font-semibold">Horários do time</h3>
         <p className="text-sm text-muted-foreground">
           Escolha a duração fixa de cada slot. Ela define de quanto em quanto tempo novos horários ficam disponíveis para SDRs e formulários deste time.
         </p>
@@ -33,7 +33,7 @@ export function TeamScheduleSettingsSection() {
         <div role="alert" className="flex flex-col items-start gap-3 text-sm text-destructive">
           <p>{error}</p>
           <Button type="button" variant="outline" className="min-h-11" onClick={() => void retry()}>
-            Tentar novamente
+            Tentar de novo
           </Button>
         </div>
       ) : null}

@@ -82,7 +82,6 @@
     "app/[supabaseId]/pipeline/page.tsx",
     "app/[supabaseId]/radar/page.tsx",
     "app/[supabaseId]/subscription/page.tsx",
-    "app/[supabaseId]/teams/page.tsx",
     "app/[supabaseId]/whatsapp/auto-respostas/page.tsx",
     "app/[supabaseId]/whatsapp/configuracoes/page.tsx",
     "app/[supabaseId]/whatsapp/page.tsx",

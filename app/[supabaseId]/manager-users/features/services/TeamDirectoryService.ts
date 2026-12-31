@@ -1,5 +1,4 @@
-import { jsonRequest, requestOutput } from "@/lib/http/request-output"
-import { API_CLIENT_BASE } from "@/lib/route-map"
+import { jsonRequest } from "@/lib/http/request-output"
 import type { TeamMemberAccessHistory } from "@/lib/team-member-access/access-history"
 import type { TeamAccessInput } from "@/lib/teams/team-access"
 import type {
@@ -16,14 +15,7 @@ import type {
   TeamUpdateInput,
   UserUpdateInput,
 } from "./ITeamDirectoryService"
-
-function send<T>(session: DirectorySession, path: string, init: RequestInit = {}) {
-  return requestOutput<T>(`${API_CLIENT_BASE}${path}`, {
-    cache: "no-store",
-    ...init,
-    headers: { ...init.headers, "x-supabase-user-id": session.supabaseId, "x-team-id": session.teamId },
-  })
-}
+import { send } from "./directoryRequest"
 
 function managerPath(session: DirectorySession, path: string): string {
   return `/manager/${session.supabaseId}${path}`

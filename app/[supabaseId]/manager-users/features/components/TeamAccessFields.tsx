@@ -5,7 +5,6 @@ import { ChevronDown, Plus, Trash2 } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/reui/select"
-import { Switch } from "@/components/reui/switch"
 import { cn } from "@/lib/utils"
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
 import {
@@ -19,41 +18,12 @@ import type { DirectoryTeam } from "@/lib/teams/team-directory"
 import { FUNCTION_LABELS, LEVEL_LABELS, PERMISSION_LABELS } from "../utils/accessLabels"
 import { emptyAccess, withLevel } from "../utils/directoryUsers"
 import { LevelBadge } from "./StatusBadges"
+import { SwitchRow } from "./SwitchRow"
 
 type TeamOption = Pick<DirectoryTeam, "id" | "name">
 
 function toggle<T>(items: T[], item: T): T[] {
   return items.includes(item) ? items.filter((other) => other !== item) : [...items, item]
-}
-
-type SwitchRowProps = {
-  label: string
-  description: string
-  checked: boolean
-  disabled?: boolean
-  onToggle: () => void
-}
-
-function SwitchRow({ label, description, checked, disabled, onToggle }: SwitchRowProps) {
-  const id = useId()
-  return (
-    <label htmlFor={id} className={cn("flex min-h-11 items-center justify-between gap-4 py-2", !disabled && "cursor-pointer")}>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-medium">{label}</span>
-        <span id={`${id}-description`} className="text-sm text-muted-foreground">
-          {description}
-        </span>
-      </span>
-      <Switch
-        id={id}
-        aria-label={label}
-        aria-describedby={`${id}-description`}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onToggle}
-      />
-    </label>
-  )
 }
 
 function SectionLabel({ children, id }: { children: React.ReactNode; id?: string }) {
@@ -135,7 +105,7 @@ function AccessDetails(props: {
 function TeamPicker({ value, options, onChange }: { value: string; options: TeamOption[]; onChange: (teamId: string) => void }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label="Time" className="min-w-0 flex-1 max-md:text-base">
+      <SelectTrigger aria-label="Time" className="min-w-0 flex-1 max-lg:min-h-11 max-md:text-base">
         <SelectValue placeholder="Selecione o time" />
       </SelectTrigger>
       <SelectContent>
@@ -208,7 +178,7 @@ export function MultiTeamAccess({ value, teams, isMaster, error, onChange }: Mul
                     <>
                       <LevelBadge level={access.role} />
                       {access.functions.map((fn) => (
-                        <Badge key={fn} variant="outline">
+                        <Badge key={fn} variant="outline" radius="full">
                           {FUNCTION_LABELS[fn].label}
                         </Badge>
                       ))}
