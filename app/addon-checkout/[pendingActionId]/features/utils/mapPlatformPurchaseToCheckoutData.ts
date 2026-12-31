@@ -75,11 +75,26 @@ export function mapPlatformPurchaseToCheckoutData(
         ? rawCycle
         : "monthly"
     const cycleMonths = resolveCycleMonths(billingCycle)
+    const selectedMonths =
+      typeof metadata.selectedMonths === "number" &&
+      Number.isFinite(metadata.selectedMonths) &&
+      metadata.selectedMonths >= 1
+        ? Math.trunc(metadata.selectedMonths)
+        : typeof purchase.quantity === "number" && purchase.quantity >= 1
+          ? Math.trunc(purchase.quantity)
+          : cycleMonths
+    const maxMonths =
+      typeof metadata.maxMonths === "number" &&
+      Number.isFinite(metadata.maxMonths) &&
+      metadata.maxMonths >= selectedMonths
+        ? Math.trunc(metadata.maxMonths)
+        : Math.max(selectedMonths, cycleMonths)
     const monthlyPrice =
       typeof metadata.monthlyPrice === "number" && Number.isFinite(metadata.monthlyPrice)
         ? metadata.monthlyPrice
         : WHATSAPP_STUDIO_MONTHLY_PRICE
-    const billingCycleLabel = resolveAddonCycleLabel(billingCycle)
+    const billingCycleLabel =
+      selectedMonths === 1 ? "1 mês" : `${selectedMonths} meses`
 
     return {
       pendingActionId: purchase.purchaseId || purchase.checkoutId,
@@ -92,7 +107,7 @@ export function mapPlatformPurchaseToCheckoutData(
       addonDetail: teamLabel ?? "Time selecionado",
       pricing: {
         monthlyPrice,
-        remainingMonths: cycleMonths,
+        remainingMonths: selectedMonths,
         totalCharge: purchase.amount,
         maxInstallments: 1,
       },
@@ -105,6 +120,8 @@ export function mapPlatformPurchaseToCheckoutData(
       productSlug: purchase.productSlug,
       billingCycle,
       billingCycleLabel,
+      selectedMonths,
+      maxMonths,
       activationHint:
         "Após a confirmação do pagamento, o WhatsApp Studio é liberado automaticamente para o time selecionado.",
     }

@@ -57,6 +57,13 @@ export class PlatformPurchaseRepository implements IPlatformPurchaseRepository {
       ...(Object.prototype.hasOwnProperty.call(data, "billingType") && {
         billingType: data.billingType ?? null,
       }),
+      ...(data.amount !== undefined && { amount: data.amount }),
+      ...(Object.prototype.hasOwnProperty.call(data, "quantity") && {
+        quantity: data.quantity ?? null,
+      }),
+      ...(Object.prototype.hasOwnProperty.call(data, "description") && {
+        description: data.description ?? null,
+      }),
       ...(Object.prototype.hasOwnProperty.call(data, "asaasPaymentId") && {
         asaasPaymentId: data.asaasPaymentId ?? null,
       }),

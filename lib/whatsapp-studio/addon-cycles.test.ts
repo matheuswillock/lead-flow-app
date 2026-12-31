@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import {
   WHATSAPP_STUDIO_MONTHLY_PRICE,
   isAddonCycleAllowedForSubscription,
+  calculateRemainingFullMonths,
   resolveAllowedAddonCycles,
 } from "./addon-cycles"
 
@@ -37,3 +38,17 @@ describe("addon-cycles", () => {
     expect(isAddonCycleAllowedForSubscription("quarterly", "QUARTERLY")).toBe(true)
   })
 })
+
+  it("calcula meses fechados restantes até o fim do ciclo atual", () => {
+    const now = new Date("2026-12-31T12:00:00.000Z")
+    // Faltam 2 meses fechados (jan, fev) quando vence em 2027-03-15
+    expect(calculateRemainingFullMonths("2027-03-15T00:00:00.000Z", "quarterly", now)).toEqual({
+      remainingMonths: 2,
+      maxMonths: 3,
+    })
+    // Faltam 3 meses fechados quando vence em 2027-04-01 (clamped ao máximo do trimestral = 3)
+    expect(calculateRemainingFullMonths("2027-04-01T00:00:00.000Z", "quarterly", now)).toEqual({
+      remainingMonths: 3,
+      maxMonths: 3,
+    })
+  })

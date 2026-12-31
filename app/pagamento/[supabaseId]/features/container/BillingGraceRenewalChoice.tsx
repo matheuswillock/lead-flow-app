@@ -142,6 +142,7 @@ export function applyKeptUsers(
   keptUserIds: ReadonlySet<string>,
   selection?: {
     keptTeamIds: ReadonlySet<string>
+    keptAddonIds?: ReadonlySet<string>
     addedTeamNames: readonly string[]
     addedUsers?: readonly BillingGraceAddedUserInput[]
   },
@@ -176,7 +177,11 @@ export function applyKeptUsers(
   const extraTeamsTotal = round(billedTeams.length * quote.extraTeamPrice);
 
   const keptTeamIdsSet = new Set(keptTeams.map((team) => team.id));
-  const billedAddons = (quote.billedAddons ?? []).filter((addon) => keptTeamIdsSet.has(addon.teamId));
+  const billedAddons = (quote.billedAddons ?? []).filter(
+    (addon) =>
+      keptTeamIdsSet.has(addon.teamId) &&
+      (!selection?.keptAddonIds || selection.keptAddonIds.has(addon.id)),
+  );
   const addonsTotal = round(
     billedAddons.reduce((sum, addon) => sum + addon.monthlyPrice * quote.months, 0),
   );
@@ -356,6 +361,63 @@ function BillingGraceUnlimitedLossNotice({ notice, disabled, onKeepUnlimited }: 
   );
 }
 
+function KeepAddonRow({
+  addon,
+  months,
+  kept,
+  teamKept,
+  disabled,
+  onToggle,
+}: {
+  addon: NonNullable<BillingGraceCycleQuote["billedAddons"]>[number]
+  months: number
+  kept: boolean
+  teamKept: boolean
+  disabled: boolean
+  onToggle: (kept: boolean) => void
+}) {
+  const inputId = `renewal-keep-addon-${addon.id}`;
+  const effectiveKept = kept && teamKept;
+  const checkboxDisabled = disabled || !teamKept;
+  const total = Math.round(addon.monthlyPrice * months * 100) / 100;
+  return (
+    <li className={cn("flex items-start gap-3 px-4 py-3 text-sm", !effectiveKept && "bg-muted/40")}>
+      <input
+        id={inputId}
+        type="checkbox"
+        checked={effectiveKept}
+        disabled={checkboxDisabled}
+        onChange={(event) => onToggle(event.target.checked)}
+        className="mt-0.5 size-5 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
+      />
+      <label htmlFor={inputId} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5">
+        <span className="font-medium text-foreground [overflow-wrap:anywhere]">{addon.label}</span>
+        <span className="text-xs text-muted-foreground">
+          Time: {addon.teamName} · {formatBRL(addon.monthlyPrice)}/mês × {months}{" "}
+          {months === 1 ? "mês" : "meses"}
+        </span>
+        {!teamKept ? (
+          <span className="text-xs font-medium text-destructive">
+            Desativado com a remoção do time
+          </span>
+        ) : !kept ? (
+          <span className="text-xs font-medium text-destructive">
+            Será cancelado quando o pagamento for confirmado
+          </span>
+        ) : null}
+      </label>
+      <span
+        className={cn(
+          "shrink-0 font-medium tabular-nums",
+          effectiveKept ? "text-foreground" : "text-muted-foreground line-through",
+        )}
+      >
+        {formatBRL(total)}
+      </span>
+    </li>
+  );
+}
+
 /**
  * Tudo o que entra na renovação, pelo nome: o plano, cada usuário adicional (nome e e-mail) e
  * cada time adicional. Quando o prazo tem ilimitado, os usuários aparecem como incluídos.
@@ -367,6 +429,8 @@ export function BillingGraceBilledItems({
   addedUsers,
   keptTeamIds,
   addedTeams,
+  accountAddons = [],
+  keptAddonIds,
   disabled,
   onToggleUser,
   onAddUser,
@@ -376,6 +440,7 @@ export function BillingGraceBilledItems({
   onAddTeam,
   onChangeAddedTeamName,
   onRemoveAddedTeam,
+  onToggleAddon,
   onKeepUnlimited,
 }: {
   quote: BillingGraceCycleQuote
@@ -384,6 +449,8 @@ export function BillingGraceBilledItems({
   addedUsers: AddedRenewalUserDraft[]
   keptTeamIds: ReadonlySet<string>
   addedTeams: AddedRenewalTeamDraft[]
+  accountAddons?: NonNullable<BillingGraceCycleQuote["billedAddons"]>
+  keptAddonIds?: ReadonlySet<string>
   disabled: boolean
   onToggleUser: (userId: string, kept: boolean) => void
   onAddUser: () => void
@@ -393,6 +460,7 @@ export function BillingGraceBilledItems({
   onAddTeam: () => void
   onChangeAddedTeamName: (key: string, name: string) => void
   onRemoveAddedTeam: (key: string) => void
+  onToggleAddon?: (addonId: string, kept: boolean) => void
   /** Seleciona o prazo que mantém usuários ilimitados; ausente quando não há esse prazo. */
   onKeepUnlimited?: () => void
 }) {
@@ -588,25 +656,22 @@ export function BillingGraceBilledItems({
         </Button>
       </div>
 
-      {(quote.billedAddons?.length ?? 0) > 0 ? (
+      {accountAddons.length > 0 ? (
         <ChargeGroup
           icon={<Layers className="size-4 text-primary" aria-hidden />}
           title={`Adicionais ativos (${quote.billedAddons?.length ?? 0})`}
           total={quote.addonsTotal ?? 0}
         >
-          {quote.billedAddons?.map((addon) => (
-            <li key={addon.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-              <div className="flex min-w-0 flex-col">
-                <span className="font-medium text-foreground">{addon.label}</span>
-                <span className="text-xs text-muted-foreground">
-                  Time: {addon.teamName} · {formatBRL(addon.monthlyPrice)}/mês × {quote.months}{" "}
-                  {quote.months === 1 ? "mês" : "meses"}
-                </span>
-              </div>
-              <span className="shrink-0 font-medium text-foreground tabular-nums">
-                {formatBRL(addon.monthlyPrice * quote.months)}
-              </span>
-            </li>
+          {accountAddons.map((addon) => (
+            <KeepAddonRow
+              key={addon.id}
+              addon={addon}
+              months={quote.months}
+              kept={!keptAddonIds || keptAddonIds.has(addon.id)}
+              teamKept={keptTeamIds.has(addon.teamId)}
+              disabled={disabled}
+              onToggle={(kept) => onToggleAddon?.(addon.id, kept)}
+            />
           ))}
         </ChargeGroup>
       ) : null}

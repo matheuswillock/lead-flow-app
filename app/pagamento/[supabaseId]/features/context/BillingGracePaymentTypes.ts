@@ -23,6 +23,7 @@ export type BillingGraceAccountTeam = { id: string; name: string }
 /** Seleção de times e novos usuários na renovação. */
 export type BillingGraceTeamSelection = {
   keptTeamIds: string[]
+  keptAddonIds?: string[]
   addedTeamNames: string[]
   addedUsers?: BillingGraceAddedUserInput[]
 }

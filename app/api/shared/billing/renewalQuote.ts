@@ -17,6 +17,8 @@ export type RenewalBilledTeam = { id?: string; name: string }
 export type RenewalTeamSelection = {
   /** Times existentes que o master mantém; ausente = todos. */
   keptTeamIds?: readonly string[]
+  /** Adicionais ativos que o master mantém; ausente = todos dos times mantidos. */
+  keptAddonIds?: readonly string[]
   /** Novos times que o master adiciona na renovação. */
   addedTeamNames?: readonly string[]
   /** Novos usuários adicionais incluídos na renovação (ignorados quando há ilimitado). */
@@ -154,7 +156,10 @@ export function quoteRenewalCycle(
   const addedTeams: RenewalBilledTeam[] = (teamSelection?.addedTeamNames ?? []).map((name) => ({ name }))
   const billedTeams: RenewalBilledTeam[] = [...keptTeams, ...addedTeams].slice(1)
 
-  const billedAddons = (account.activeAddons ?? []).filter((addon) => keptTeamIdsSet.has(addon.teamId))
+  const keptAddonIdsSet = teamSelection?.keptAddonIds ? new Set(teamSelection.keptAddonIds) : null
+  const billedAddons = (account.activeAddons ?? []).filter(
+    (addon) => keptTeamIdsSet.has(addon.teamId) && (!keptAddonIdsSet || keptAddonIdsSet.has(addon.id)),
+  )
 
   const extraUserPrice = option.extraUserMonthlyPrice ?? 0
   const extraTeamPrice = option.extraTeamMonthlyPrice ?? 0

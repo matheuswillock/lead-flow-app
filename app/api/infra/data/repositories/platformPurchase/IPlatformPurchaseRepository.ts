@@ -26,6 +26,9 @@ export type CreatePlatformPurchaseInput = {
 export type UpdatePlatformPurchaseInput = {
   status?: PlatformPurchaseStatus
   billingType?: string | null
+  amount?: number | string
+  quantity?: number | null
+  description?: string | null
   asaasPaymentId?: string | null
   asaasCustomerId?: string | null
   paidAt?: Date | null

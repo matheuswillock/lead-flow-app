@@ -15,6 +15,7 @@ export type PlatformCheckoutHandlerDeps = {
   findProfileIdBySupabaseId(supabaseId: string): Promise<string | null>
   subscribeEmailCredits(plan: EmailCreditPlan, access: TeamAccess, billingType: BillingType): Promise<Output>
   getCheckoutDetailsForOwner(checkoutId: string, ownerProfileId: string): Promise<Output>
+  updateAddonMonthsForOwner?(checkoutId: string, ownerProfileId: string, months: number): Promise<Output>
 }
 
 function isBillingType(value: unknown): value is BillingType {
@@ -72,4 +73,29 @@ export async function handleGetPlatformCheckout(
 
   const output = await deps.getCheckoutDetailsForOwner(checkoutId, profileId)
   return NextResponse.json(output, { status: output.isValid ? 200 : 404 })
+}
+
+export async function handlePatchPlatformCheckout(
+  request: NextRequest,
+  checkoutId: string,
+  deps: PlatformCheckoutHandlerDeps,
+) {
+  const auth = await deps.getAuthenticatedSupabaseId(request)
+  if (auth.error) {
+    return NextResponse.json(auth.error, { status: auth.status })
+  }
+
+  const profileId = await deps.findProfileIdBySupabaseId(auth.supabaseId)
+  if (!profileId || !deps.updateAddonMonthsForOwner) {
+    return reject("Checkout não encontrado", 404)
+  }
+
+  const body = (await request.json().catch(() => null)) as { months?: unknown } | null
+  const months = typeof body?.months === "number" ? body.months : Number(body?.months)
+  if (!Number.isFinite(months)) {
+    return reject("Quantidade de meses inválida", 400)
+  }
+
+  const output = await deps.updateAddonMonthsForOwner(checkoutId, profileId, months)
+  return NextResponse.json(output, { status: output.isValid ? 200 : 400 })
 }

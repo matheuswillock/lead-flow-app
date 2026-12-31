@@ -275,6 +275,7 @@ export interface IWhatsAppStudioRepository {
   }): Promise<BackofficeDapiConfigRecord>
   findActiveWhatsAppAddonProduct(): Promise<WhatsAppAddonProductCatalogItem | null>
   findMasterSubscriptionCycle?(teamId: string): Promise<string | null>
+  findMasterSubscriptionWindow?(teamId: string): Promise<{ cycle: string | null; nextDueDate: Date | null }>
   findConnectionByTeamId(teamId: string): Promise<TeamWhatsAppConnectionRecord | null>
   findConnectionByWebhookToken(webhookToken: string): Promise<TeamWhatsAppConnectionRecord | null>
   upsertConnection(input: {

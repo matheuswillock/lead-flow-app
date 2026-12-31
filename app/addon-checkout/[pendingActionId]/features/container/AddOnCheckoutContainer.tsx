@@ -1,10 +1,17 @@
 "use client"
 
-import { useCallback, useEffect, useMemo } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { coerceBillingType, normalizeAvailableBillingTypes } from "@/lib/payment-methods/availability-client"
 import { PublicCheckoutFlow } from "@/components/public-checkout/PublicCheckoutFlow"
 import type { CheckoutPaymentProvider } from "@/components/public-checkout/providerBranding"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/reui/select"
 import type {
   PublicCheckoutDetails,
   PublicCheckoutPaymentView,
@@ -49,7 +56,15 @@ function formatMonths(months: number): string {
 }
 
 export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCheckoutContainerProps) {
-  const { state, fetchCheckoutData, submitPayment, refreshPaymentStatus, clearPolling } = useAddOnCheckout()
+  const {
+    state,
+    fetchCheckoutData,
+    updatePlatformAddonMonths,
+    submitPayment,
+    refreshPaymentStatus,
+    clearPolling,
+  } = useAddOnCheckout()
+  const [isUpdatingMonths, setIsUpdatingMonths] = useState(false)
 
   useEffect(() => {
     fetchCheckoutData(pendingActionId)
@@ -88,14 +103,21 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
         ? `Cobrança proporcional por ${formatMonths(remainingMonths)} meses`
         : "Cobrança proporcional"
 
+    const selectedMonths = data.selectedMonths ?? Math.max(1, Math.round(remainingMonths))
+    const monthlyPrice = data.pricing.monthlyPrice ?? 0
+    const isFeatureAddon = isPlatformPurchase && data.purchaseType === "feature_addon"
+
     const invoiceItems = [
       {
         icon: data.addonType === "team" ? ("team" as const) : ("users" as const),
         title: data.addonLabel,
         description: data.addonDetail,
         quantity: 1,
-        unitAmountMonthly: data.pricing.monthlyPrice ?? 0,
-        totalAmountMonthly: data.pricing.monthlyPrice ?? 0,
+        unitAmountMonthly: monthlyPrice,
+        totalAmountMonthly: isFeatureAddon ? totalCharge : monthlyPrice,
+        detail: isFeatureAddon
+          ? `${formatCurrency(monthlyPrice)}/mês × ${selectedMonths} ${selectedMonths === 1 ? "mês" : "meses"} = ${formatCurrency(totalCharge)}`
+          : undefined,
       },
     ]
 
@@ -104,8 +126,11 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
         ? [
             { label: "Produto", value: data.addonLabel },
             ...(data.addonDetail ? [{ label: "Time", value: data.addonDetail }] : []),
-            { label: "Ciclo", value: data.billingCycleLabel ?? "Mensal" },
-            { label: "Valor mensal", value: formatCurrency(data.pricing.monthlyPrice ?? 0) },
+            {
+              label: "Duração",
+              value: `${selectedMonths} ${selectedMonths === 1 ? "mês" : "meses"}`,
+            },
+            { label: "Valor mensal", value: formatCurrency(monthlyPrice) },
             { label: "Total", value: formatCurrency(totalCharge), emphasize: true },
           ]
         : [
@@ -229,6 +254,53 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
       : "ASAAS"
     : null
 
+  const maxMonths = state.data?.maxMonths ?? 1
+  const selectedMonths = state.data?.selectedMonths ?? 1
+  const showAddonDurationSelect =
+    isPlatformPurchase &&
+    state.data?.purchaseType === "feature_addon" &&
+    state.data?.status === "pending" &&
+    !mappedPayment
+
+  const addonDurationControl = showAddonDurationSelect ? (
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor="addon-duration-select" className="text-sm font-semibold text-foreground">
+          Por quanto tempo deseja contratar?
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Pré-selecionado para cobrir o restante do seu ciclo atual (máximo de {maxMonths}{" "}
+          {maxMonths === 1 ? "mês" : "meses"}).
+        </p>
+      </div>
+      <Select
+        value={String(selectedMonths)}
+        disabled={isUpdatingMonths || isSubmitting}
+        onValueChange={(value) => {
+          const nextMonths = Number(value)
+          if (!Number.isFinite(nextMonths) || nextMonths === selectedMonths) return
+          setIsUpdatingMonths(true)
+          void updatePlatformAddonMonths(nextMonths).finally(() => setIsUpdatingMonths(false))
+        }}
+      >
+        <SelectTrigger id="addon-duration-select" className="min-h-11 w-full sm:max-w-xs">
+          <SelectValue placeholder="Selecione a duração" />
+        </SelectTrigger>
+        <SelectContent>
+          {Array.from({ length: maxMonths }, (_, index) => index + 1).map((months) => {
+            const monthly = state.data?.pricing.monthlyPrice ?? 59.9
+            const amount = Math.round(monthly * months * 100) / 100
+            return (
+              <SelectItem key={months} value={String(months)}>
+                {months} {months === 1 ? "mês" : "meses"} — {formatCurrency(amount)}
+              </SelectItem>
+            )
+          })}
+        </SelectContent>
+      </Select>
+    </div>
+  ) : undefined
+
   return (
     <PublicCheckoutFlow
       provider={provider}
@@ -242,6 +314,7 @@ export function AddOnCheckoutContainer({ pendingActionId, accountHref }: AddOnCh
       maxInstallments={maxInstallments}
       prefill={prefill}
       skipAddress={isPlatformPurchase}
+      planExtras={addonDurationControl}
       cardCheckout={state.data?.cardCheckout ?? null}
       availableMethods={availableMethods}
       successVariant="addon"

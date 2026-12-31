@@ -34,6 +34,7 @@ type FeatureAddonMetadata = {
   teamId?: unknown
   featureSlug?: unknown
   billingCycle?: unknown
+  selectedMonths?: unknown
   monthlyPrice?: unknown
 }
 
@@ -41,10 +42,11 @@ function readAddonMetadata(metadata: unknown): {
   teamId: string | null
   featureSlug: string | null
   billingCycle: AddonBillingCycle | null
+  selectedMonths: number | null
   monthlyPrice: number | null
 } {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    return { teamId: null, featureSlug: null, billingCycle: null, monthlyPrice: null }
+    return { teamId: null, featureSlug: null, billingCycle: null, selectedMonths: null, monthlyPrice: null }
   }
   const raw = metadata as FeatureAddonMetadata
   const teamId = typeof raw.teamId === "string" && raw.teamId.trim() ? raw.teamId.trim() : null
@@ -58,11 +60,17 @@ function readAddonMetadata(metadata: unknown): {
     cycleRaw === "annual"
       ? cycleRaw
       : null
+  const selectedMonths =
+    typeof raw.selectedMonths === "number" &&
+    Number.isFinite(raw.selectedMonths) &&
+    raw.selectedMonths >= 1
+      ? Math.trunc(raw.selectedMonths)
+      : null
   const monthlyPrice =
     typeof raw.monthlyPrice === "number" && Number.isFinite(raw.monthlyPrice) && raw.monthlyPrice > 0
       ? raw.monthlyPrice
       : null
-  return { teamId, featureSlug, billingCycle, monthlyPrice }
+  return { teamId, featureSlug, billingCycle, selectedMonths, monthlyPrice }
 }
 
 /**
@@ -156,7 +164,8 @@ export class ApplyFeatureAddonPaidPurchaseUseCase {
       existing && existing.status === "active" && existing.currentPeriodEnd > now
         ? existing.currentPeriodEnd
         : now
-    const periodEnd = addMonths(baseStart, resolveCycleMonths(billingCycle))
+    const monthsToAdd = meta.selectedMonths ?? purchase.quantity ?? resolveCycleMonths(billingCycle)
+    const periodEnd = addMonths(baseStart, Math.max(1, monthsToAdd))
 
     const saved = await this.addonRepository.upsertActiveAddon({
       teamId,

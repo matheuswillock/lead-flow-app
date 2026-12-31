@@ -68,3 +68,43 @@ export function isAddonCycleAllowedForSubscription(
   const maxMonths = resolveCycleMonths(normalizeRenewalCycle(currentSubscriptionCycle))
   return resolveCycleMonths(requestedCycle) <= maxMonths
 }
+
+export function resolveAddonCycleForMonths(months: number): AddonBillingCycle {
+  if (months >= 12) return "annual"
+  if (months >= 6) return "semiannual"
+  if (months >= 3) return "quarterly"
+  return "monthly"
+}
+
+export function resolveAddonDurationLabel(months: number): string {
+  return months === 1 ? "1 mês" : `${months} meses`
+}
+
+/**
+ * Calcula quantos meses fechados ainda restam até o vencimento atual do ciclo do Master,
+ * limitado entre 1 e o total de meses do ciclo contratado.
+ */
+export function calculateRemainingFullMonths(
+  nextDueDate: Date | string | null | undefined,
+  currentSubscriptionCycle: string | null | undefined,
+  now: Date = new Date(),
+): { remainingMonths: number; maxMonths: number } {
+  const normalizedCycle = normalizeRenewalCycle(currentSubscriptionCycle) ?? "monthly"
+  const maxMonths = resolveCycleMonths(normalizedCycle)
+  if (!nextDueDate) {
+    return { remainingMonths: maxMonths, maxMonths }
+  }
+  const due = typeof nextDueDate === "string" ? new Date(nextDueDate) : nextDueDate
+  if (Number.isNaN(due.getTime()) || due.getTime() <= now.getTime()) {
+    return { remainingMonths: 1, maxMonths }
+  }
+
+  let monthsDiff =
+    (due.getUTCFullYear() - now.getUTCFullYear()) * 12 +
+    (due.getUTCMonth() - now.getUTCMonth())
+  if (due.getUTCDate() < now.getUTCDate()) {
+    monthsDiff -= 1
+  }
+  const remainingMonths = Math.max(1, Math.min(maxMonths, monthsDiff))
+  return { remainingMonths, maxMonths }
+}

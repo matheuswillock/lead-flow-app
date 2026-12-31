@@ -26,6 +26,7 @@ export class BackofficeBetaService implements IBackofficeBetaService {
       id: string
       slug: string
       name: string
+      productSlug?: string | null
       accessMode?: string
       betaEnabled: boolean
       chargeDuringBeta?: boolean
@@ -33,11 +34,18 @@ export class BackofficeBetaService implements IBackofficeBetaService {
       grants: Array<BetaGrantItem & { grantType?: "BETA" | "EXEMPT" }>
     }>
     return all
-      .filter((f) =>
-        this.grantType === "EXEMPT"
-          ? f.accessMode === "PAID" || f.accessMode === "ADDON"
-          : isBetaGroupEligible(f)
-      )
+      .filter((f) => {
+        if (this.grantType !== "EXEMPT") {
+          return isBetaGroupEligible(f)
+        }
+        const isPaidAddonMode = f.accessMode === "PAID" || f.accessMode === "ADDON"
+        const isBaseCrmFeature =
+          f.productSlug === "crm" ||
+          f.slug === "crm" ||
+          f.slug.startsWith("crm-") ||
+          f.slug === "discador"
+        return isPaidAddonMode && !isBaseCrmFeature && !f.inheritParentSettings
+      })
       .map((f) => ({
         id: f.id,
         slug: f.slug,

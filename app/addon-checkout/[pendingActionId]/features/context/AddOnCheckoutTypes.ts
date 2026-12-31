@@ -43,6 +43,8 @@ export interface AddOnCheckoutData {
   productSlug?: string;
   billingCycle?: string;
   billingCycleLabel?: string;
+  selectedMonths?: number;
+  maxMonths?: number;
   activationHint?: string;
 }
 

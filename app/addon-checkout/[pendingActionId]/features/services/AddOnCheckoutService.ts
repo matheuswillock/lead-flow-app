@@ -133,6 +133,19 @@ export class AddOnCheckoutServiceImpl implements IAddOnCheckoutService {
     }
   }
 
+  async updatePlatformAddonMonths(purchaseId: string, months: number): Promise<AddOnCheckoutData> {
+    const response = await fetch(`${API_CLIENT_BASE}/platform-checkout/${purchaseId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ months }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.isValid || !result.result) {
+      throw new Error(result.errorMessages?.[0] || "Erro ao atualizar duração do adicional");
+    }
+    return mapPlatformPurchaseToCheckoutData(result.result as PlatformCheckoutApiResult);
+  }
+
   async createPayment(pendingActionId: string, input: AddOnCheckoutSubmitInput): Promise<any> {
     const body: Record<string, unknown> = {
       // Pagar implica o aceite dos termos (aviso ao lado do botão de pagar).

@@ -72,6 +72,7 @@ interface AddOnCheckoutContextType {
   fetchCheckoutData: (pendingActionId: string) => Promise<void>;
   setSelectedPaymentMethod: (method: "PIX" | "CREDIT_CARD") => void;
   updateBillingType: (method: "PIX" | "CREDIT_CARD") => Promise<void>;
+  updatePlatformAddonMonths: (months: number) => Promise<void>;
   submitPayment: (input: AddOnCheckoutSubmitInput) => Promise<void>;
   refreshPaymentStatus: () => Promise<void>;
   clearPolling: () => void;
@@ -95,6 +96,12 @@ export function AddOnCheckoutProvider({ children }: { children: ReactNode }) {
     await addOnCheckoutService.updateBillingType(state.data.pendingActionId, method);
     dispatch({ type: "SET_BILLING_TYPE", payload: method });
   }, [state.data?.pendingActionId, state.data?.presetBillingType]);
+
+  const updatePlatformAddonMonths = useCallback(async (months: number) => {
+    if (!state.data?.pendingActionId) return;
+    const updated = await addOnCheckoutService.updatePlatformAddonMonths(state.data.pendingActionId, months);
+    dispatch({ type: "SET_DATA", payload: updated });
+  }, [state.data?.pendingActionId]);
 
   const clearPolling = useCallback(() => {
     if (pollingIntervalRef.current) {
@@ -216,6 +223,7 @@ export function AddOnCheckoutProvider({ children }: { children: ReactNode }) {
         fetchCheckoutData,
         setSelectedPaymentMethod,
         updateBillingType,
+        updatePlatformAddonMonths,
         submitPayment,
         refreshPaymentStatus,
         clearPolling,

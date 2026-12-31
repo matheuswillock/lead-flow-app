@@ -343,23 +343,36 @@ export class WhatsAppStudioRepository implements IWhatsAppStudioRepository {
   }
 
   async findMasterSubscriptionCycle(teamId: string): Promise<string | null> {
+    const window = await this.findMasterSubscriptionWindow(teamId)
+    return window.cycle
+  }
+
+  async findMasterSubscriptionWindow(
+    teamId: string,
+  ): Promise<{ cycle: string | null; nextDueDate: Date | null }> {
     const team = await prisma.team.findUnique({
       where: { id: teamId },
       select: { masterId: true },
     })
-    if (!team?.masterId) return null
+    if (!team?.masterId) return { cycle: null, nextDueDate: null }
     const master = await prisma.profile.findUnique({
       where: { id: team.masterId },
       select: {
         subscriptionCycle: true,
-        subscription: { select: { subscriptionCycle: true } },
+        subscriptionNextDueDate: true,
+        subscription: {
+          select: {
+            subscriptionCycle: true,
+            subscriptionNextDueDate: true,
+          },
+        },
       },
     })
-    return (
-      master?.subscription?.subscriptionCycle ??
-      master?.subscriptionCycle ??
-      null
-    )
+    return {
+      cycle: master?.subscription?.subscriptionCycle ?? master?.subscriptionCycle ?? null,
+      nextDueDate:
+        master?.subscription?.subscriptionNextDueDate ?? master?.subscriptionNextDueDate ?? null,
+    }
   }
 
   async findActiveWhatsAppAddonProduct(): Promise<WhatsAppAddonProductCatalogItem | null> {

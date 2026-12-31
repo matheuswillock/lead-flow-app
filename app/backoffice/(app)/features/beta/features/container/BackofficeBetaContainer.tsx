@@ -41,7 +41,11 @@ export function BackofficeBetaContainer({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature) => (
-            <BackofficeBetaFeatureCard key={feature.id} feature={feature} />
+            <BackofficeBetaFeatureCard
+              key={feature.id}
+              feature={feature}
+              grantType={grantType}
+            />
           ))}
         </div>
       )}

@@ -15,5 +15,7 @@ export function buildPlatformCheckoutHandlerDeps(): PlatformCheckoutHandlerDeps 
     subscribeEmailCredits: (plan, access, billingType) => emailCredits.subscribe(plan, access, billingType),
     getCheckoutDetailsForOwner: (checkoutId, ownerProfileId) =>
       platformCheckoutUseCase.getCheckoutDetailsForOwner(checkoutId, ownerProfileId),
+    updateAddonMonthsForOwner: (checkoutId, ownerProfileId, months) =>
+      platformCheckoutUseCase.updateAddonMonthsForOwner(checkoutId, ownerProfileId, months),
   }
 }
