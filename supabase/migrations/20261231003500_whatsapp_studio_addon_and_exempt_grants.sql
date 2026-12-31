@@ -1,10 +1,10 @@
 -- Add EXEMPT grant type and team_feature_addons table for WhatsApp Studio / feature add-ons
 
-ALTER TYPE "public"."BackofficeFeatureGrantType" ADD VALUE IF NOT EXISTS 'EXEMPT';
+ALTER TYPE "public"."backoffice_feature_grant_type" ADD VALUE IF NOT EXISTS 'EXEMPT';
 
 DO $$
 BEGIN
-  CREATE TYPE "public"."TeamFeatureAddonStatus" AS ENUM ('active', 'canceled', 'expired');
+  CREATE TYPE "public"."team_feature_addon_status" AS ENUM ('active', 'canceled', 'expired');
 EXCEPTION
   WHEN duplicate_object THEN NULL;
 END
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS "public"."team_feature_addons" (
   "product_slug" TEXT NOT NULL,
   "billing_cycle" TEXT NOT NULL,
   "monthly_price" DECIMAL(12, 2) NOT NULL,
-  "status" "public"."TeamFeatureAddonStatus" NOT NULL DEFAULT 'active',
+  "status" "public"."team_feature_addon_status" NOT NULL DEFAULT 'active',
   "current_period_start" TIMESTAMPTZ(6) NOT NULL,
   "current_period_end" TIMESTAMPTZ(6) NOT NULL,
   "platform_purchase_id" UUID,
@@ -47,7 +47,7 @@ BEGIN
   ) THEN
     ALTER TABLE "public"."team_feature_addons"
       ADD CONSTRAINT "team_feature_addons_team_id_fkey"
-      FOREIGN KEY ("team_id") REFERENCES "public"."teams"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+      FOREIGN KEY ("team_id") REFERENCES "public"."corretor_studio_teams"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 END
 $$;
@@ -59,7 +59,7 @@ BEGIN
   ) THEN
     ALTER TABLE "public"."team_feature_addons"
       ADD CONSTRAINT "team_feature_addons_master_profile_id_fkey"
-      FOREIGN KEY ("master_profile_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+      FOREIGN KEY ("master_profile_id") REFERENCES "public"."corretor_studio_profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 END
 $$;
@@ -71,7 +71,7 @@ BEGIN
   ) THEN
     ALTER TABLE "public"."team_feature_addons"
       ADD CONSTRAINT "team_feature_addons_platform_purchase_id_fkey"
-      FOREIGN KEY ("platform_purchase_id") REFERENCES "public"."platform_purchases"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+      FOREIGN KEY ("platform_purchase_id") REFERENCES "public"."corretor_studio_platform_purchases"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;
 END
 $$;
