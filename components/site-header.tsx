@@ -73,7 +73,6 @@ export function SiteHeader() {
     account: 'Account',
     subscription: 'Assinatura',
     'manager-users': 'Usuários e times',
-    teams: 'Configurações dos times',
     notifications: 'Notificações',
     whatsapp: 'WhatsApp Studio',
     clients: 'Clientes',

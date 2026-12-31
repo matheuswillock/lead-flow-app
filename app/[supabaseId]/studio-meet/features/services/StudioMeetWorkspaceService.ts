@@ -15,8 +15,18 @@ export interface StudioMeetRoomDto {
   durationMinutes: number
   extendedMinutes: number
   maxParticipants: number
+  recordingStatus?: "recording" | "uploaded" | "expired" | "failed" | null
+  recordingExpiresAt?: string | null
+  totalRecordingChunks?: number | null
+  transcriptionStatus?: "pending" | "processing" | "completed" | "failed" | null
   lead: { id: string; name: string } | null
   organizer: { id: string; fullName: string | null; email: string }
+}
+
+export interface StudioMeetRecordingConfigDto {
+  chunkDurationMinutes: number
+  retentionDays: number
+  qualityPreset: "480p" | "720p"
 }
 
 export interface StudioMeetSessionDto {
@@ -25,6 +35,32 @@ export interface StudioMeetSessionDto {
   role: "organizer" | "co_organizer"
   identity: string
   room: StudioMeetRoomDto
+  recordingConfig?: StudioMeetRecordingConfigDto
+}
+
+export interface StudioMeetRecordingChunkDto {
+  id: string
+  position: number
+  durationSeconds: number | null
+  videoSizeBytes: number | null
+  transcriptionStatus: "pending" | "processing" | "completed" | "failed"
+  transcription: string | null
+  videoUrl: string | null
+}
+
+export interface StudioMeetRoomRecordingsDto {
+  roomId: string
+  roomCode: string
+  roomTitle: string
+  recordingStatus: "recording" | "uploaded" | "expired" | "failed" | null
+  recordingExpiresAt: string | null
+  retentionDays: number
+  totalRecordingChunks: number | null
+  transcriptionStatus: "pending" | "processing" | "completed" | "failed" | null
+  transcriptionError: string | null
+  transcription: string | null
+  transcribedAt: string | null
+  chunks: StudioMeetRecordingChunkDto[]
 }
 
 export async function listStudioMeetRooms(
@@ -103,5 +139,48 @@ export async function closeStudioMeetRoom(
   const data = await res.json().catch(() => null)
   if (!res.ok || !data?.isValid) {
     throw new Error(data?.errorMessages?.join(", ") || "Erro ao encerrar sala.")
+  }
+}
+
+export async function fetchStudioMeetRoomRecordings(
+  teamId: string,
+  supabaseId: string,
+  code: string,
+): Promise<StudioMeetRoomRecordingsDto> {
+  const res = await fetch(
+    `${API_CLIENT_BASE}/teams/${teamId}/studio-meet/rooms/${code}/recordings`,
+    {
+      headers: {
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+      cache: "no-store",
+    },
+  )
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.isValid) {
+    throw new Error(data?.errorMessages?.join(", ") || "Erro ao carregar gravações.")
+  }
+  return data.result as StudioMeetRoomRecordingsDto
+}
+
+export async function retryStudioMeetTranscription(
+  teamId: string,
+  supabaseId: string,
+  code: string,
+): Promise<void> {
+  const res = await fetch(
+    `${API_CLIENT_BASE}/teams/${teamId}/studio-meet/rooms/${code}/recordings/retry`,
+    {
+      method: "POST",
+      headers: {
+        "x-supabase-user-id": supabaseId,
+        "x-team-id": teamId,
+      },
+    },
+  )
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.isValid) {
+    throw new Error(data?.errorMessages?.join(", ") || "Erro ao reprocessar transcrição.")
   }
 }

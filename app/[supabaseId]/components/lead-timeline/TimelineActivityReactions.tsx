@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import type { LeadActivityReactionSummary } from "@/app/api/v1/leads/DTO/leadResponseDTO"
 import { Button } from "@/components/reui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/reui/popover"
@@ -36,13 +35,13 @@ export function TimelineActivityReactions({
   if (reactions.length === 0 && !canReact) return null
 
   return (
-    <div className="col-span-2 flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {reactions.map((reaction) => (
         <button
           key={`${activityId}-${reaction.unified}`}
           type="button"
           className={cn(
-            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition",
+            "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors max-lg:min-h-11",
             reaction.reactedByMe
               ? "border-primary/40 bg-primary/15 text-primary"
               : "border-border/60 bg-muted/30 text-muted-foreground hover:text-foreground"
@@ -57,7 +56,7 @@ export function TimelineActivityReactions({
       {canReact ? (
         <Popover open={pickerOpen} onOpenChange={onPickerOpenChange}>
           <PopoverTrigger asChild>
-            <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]">
+            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs max-lg:h-11">
               <Smile data-icon="inline-start" />
               Reagir
             </Button>
@@ -80,30 +79,4 @@ export function TimelineActivityReactions({
       ) : null}
     </div>
   )
-}
-
-export function renderActivityBodyWithMentions(
-  body: string,
-  mentionRegex: RegExp | null
-): ReactNode {
-  if (!mentionRegex) return body
-  const regex = new RegExp(mentionRegex.source, mentionRegex.flags)
-  const parts: ReactNode[] = []
-  let lastIndex = 0
-  for (const match of body.matchAll(regex)) {
-    const index = match.index ?? 0
-    if (index > lastIndex) {
-      parts.push(body.slice(lastIndex, index))
-    }
-    parts.push(
-      <span key={`${index}-${match[0]}`} className="font-medium text-primary">
-        {match[0]}
-      </span>
-    )
-    lastIndex = index + match[0].length
-  }
-  if (lastIndex < body.length) {
-    parts.push(body.slice(lastIndex))
-  }
-  return parts.length > 0 ? parts : body
 }

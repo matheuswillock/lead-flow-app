@@ -1,12 +1,14 @@
 "use client"
 
-import type { DirectoryPayment, DirectoryRequest, DirectoryTeam, DirectoryUser, TeamDirectory } from "@/lib/teams/team-directory"
+import type { DirectoryPayment, DirectoryRequest, DirectoryUser, TeamDirectory } from "@/lib/teams/team-directory"
 import { ApproveRequestDialog } from "../components/ApproveRequestDialog"
+import { CreateTeamDialog } from "../components/CreateTeamDialog"
 import { CreateUserDialog } from "../components/CreateUserDialog"
 import { ConfirmDialog } from "../components/DirectoryDialog"
+import { EditTeamDialog } from "../components/EditTeamDialog"
 import { EditUserDialog } from "../components/EditUserDialog"
 import { InviteLinkDialog } from "../components/InviteLinkDialog"
-import { TeamFormDialog } from "../components/TeamFormDialog"
+import { useTeamCards } from "../components/TeamsTab"
 import { useTeamDirectory } from "../context/TeamDirectoryContext"
 
 export type OpenDialog =
@@ -14,7 +16,8 @@ export type OpenDialog =
   | { kind: "edit-user"; user: DirectoryUser }
   | { kind: "invite" }
   | { kind: "approve"; request: DirectoryRequest }
-  | { kind: "team"; team?: DirectoryTeam }
+  | { kind: "create-team" }
+  | { kind: "edit-team"; teamId: string }
   | { kind: "cancel-payment"; payment: DirectoryPayment }
 
 function CancelPaymentDialog({ payment, onClose }: { payment: DirectoryPayment; onClose: () => void }) {
@@ -36,6 +39,12 @@ function CancelPaymentDialog({ payment, onClose }: { payment: DirectoryPayment; 
   )
 }
 
+/** O cartão vem sempre da lista atual, para refletir o que acabou de ser salvo dentro do diálogo. */
+export function EditTeam(props: { teamId: string; directory: TeamDirectory | null; onClose: () => void }) {
+  const card = useTeamCards(props.directory).find(({ id }) => id === props.teamId)
+  return card ? <EditTeamDialog card={card} directory={props.directory} onClose={props.onClose} /> : null
+}
+
 type DirectoryDialogsProps = { dialog: OpenDialog | null; directory: TeamDirectory; onClose: () => void }
 
 export function DirectoryDialogs({ dialog, directory, onClose }: DirectoryDialogsProps) {
@@ -53,8 +62,10 @@ export function DirectoryDialogs({ dialog, directory, onClose }: DirectoryDialog
       return (
         <ApproveRequestDialog request={dialog.request} directory={directory} teams={managedTeams} onClose={onClose} />
       )
-    case "team":
-      return <TeamFormDialog team={dialog.team} directory={directory} onClose={onClose} />
+    case "create-team":
+      return <CreateTeamDialog directory={directory} onClose={onClose} />
+    case "edit-team":
+      return <EditTeam teamId={dialog.teamId} directory={directory} onClose={onClose} />
     case "cancel-payment":
       return <CancelPaymentDialog payment={dialog.payment} onClose={onClose} />
     default:

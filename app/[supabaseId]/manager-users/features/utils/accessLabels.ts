@@ -1,7 +1,10 @@
 import type { TeamFunction, TeamLevel, TeamPermission } from "@/lib/teams/team-access"
 
 type Label = { label: string; description: string }
-type LevelTone = "info" | "new" | "neutral"
+/** Uma cor por nível, a mesma na lista, nos cartões e nos filtros. */
+export type LevelTone = "brand" | "info" | "new" | "success"
+
+export const MASTER_LABEL: { label: string; tone: LevelTone } = { label: "Master", tone: "brand" }
 
 /** Textos de nível, função e permissão. Quem lê decide o acesso por eles: diga o que a pessoa passa a poder fazer. */
 export const LEVEL_LABELS: Readonly<Record<TeamLevel, Label & { tone: LevelTone }>> = {
@@ -13,7 +16,7 @@ export const LEVEL_LABELS: Readonly<Record<TeamLevel, Label & { tone: LevelTone 
   },
   operator: {
     label: "Operator",
-    tone: "neutral",
+    tone: "success",
     description: "Acesso operacional aos leads e atividades do time.",
   },
 }

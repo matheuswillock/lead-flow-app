@@ -3134,7 +3134,7 @@ export default function LeadDialog({
               </div>
             </div>
 
-            <div className="flex min-h-0 flex-col border-t border-border/60 p-4 max-lg:h-[85dvh] max-lg:shrink-0 lg:h-full lg:w-[360px] lg:min-w-[360px] lg:max-w-[360px] lg:border-t-0">
+            <div className="flex min-h-0 flex-col border-t border-border/60 p-4 max-lg:min-h-[85dvh] max-lg:shrink-0 lg:h-full lg:w-[360px] lg:min-w-[360px] lg:max-w-[360px] lg:border-t-0">
               <div className="flex shrink-0 items-center justify-between">
                 <h3 className="text-base font-semibold">Informações do lead</h3>
                 <DialogClose asChild>
@@ -3187,7 +3187,7 @@ export default function LeadDialog({
                 </div>
               )}
 
-              <div className="mt-3 flex-1 min-h-0 w-full overflow-hidden">
+              <div className="mt-3 flex-1 min-h-0 w-full overflow-hidden max-lg:h-[60dvh] max-lg:flex-none">
                 {!currentLead ? (
                   <div className="rounded-lg border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground">
                     Atividades disponíveis após criar o lead.
@@ -3218,7 +3218,7 @@ export default function LeadDialog({
               </div>
 
               {isReadOnlyAccess ? null : (
-              <div className="mt-auto shrink-0 border-t border-border/60 pt-4">
+              <div className="mt-auto shrink-0 border-t border-border/60 pt-4 max-lg:mt-4">
                 <div className="grid gap-2">
                   <label className="text-xs font-medium text-muted-foreground">Tipo de atividade</label>
                   <Select value={activityType} onValueChange={(value) => setActivityType(value as typeof activityType)}>
