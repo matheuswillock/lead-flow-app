@@ -908,25 +908,19 @@ export class BackofficeAdhesionService implements IBackofficeAdhesionService {
 
   private async loadAvailableFeatureAddons() {
     const whatsappProduct = await this.productRepo.findDefaultByFeatureSlug("whatsapp")
-    if (!whatsappProduct || !whatsappProduct.isActive) {
-      return [
-        {
-          slug: "whatsapp",
-          name: "WhatsApp Studio",
-          description: "Atendimento WhatsApp integrado ao CRM, áudio e filas por time.",
-          monthlyPrice: 59.9,
-        },
-      ]
-    }
-    const monthlyPrice = resolveProductPriceForCycleOrNull(whatsappProduct, "monthly") ?? 59.9
+    const dbPrice = whatsappProduct
+      ? resolveProductPriceForCycleOrNull(whatsappProduct, "monthly")
+      : null
+    const isLegacySeed = !whatsappProduct || !whatsappProduct.isActive || dbPrice === 39.9
     return [
       {
         slug: "whatsapp",
-        name: whatsappProduct.name || "WhatsApp Studio",
+        name: isLegacySeed ? "WhatsApp Studio" : (whatsappProduct.name || "WhatsApp Studio"),
         description:
-          whatsappProduct.description ??
-          "Atendimento WhatsApp integrado ao CRM, áudio e filas por time.",
-        monthlyPrice,
+          isLegacySeed || !whatsappProduct?.description || whatsappProduct.description.includes("Evolution")
+            ? "Atendimento WhatsApp integrado ao CRM, áudio e filas por time."
+            : whatsappProduct.description,
+        monthlyPrice: isLegacySeed ? 59.9 : (dbPrice ?? 59.9),
       },
     ]
   }

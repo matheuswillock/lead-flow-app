@@ -10,6 +10,7 @@ import {
   type SelfCheckoutCouponQuoteRequest,
   type SelfCheckoutCycleOption,
   type SelfCheckoutErrorCode,
+  type SelfCheckoutFeatureAddonDTO,
   type SelfCheckoutOptionsDTO,
   type SelfCheckoutRequest,
   type SelfCheckoutResponse,
@@ -89,9 +90,27 @@ function parseOptions(result: unknown): SelfCheckoutOptionsDTO {
       .filter(isCycleOption)
       .map((option) => (cardCheckout ? withValidCardFields(option) : withoutCardFields(option))),
     couponsEnabled: candidate.couponsEnabled === true,
+    featureAddons: parseFeatureAddons(candidate.featureAddons),
     paymentProvider: parsePaymentProvider(candidate.paymentProvider),
     cardCheckout,
   }
+}
+
+function parseFeatureAddons(value: unknown): SelfCheckoutFeatureAddonDTO[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is SelfCheckoutFeatureAddonDTO => {
+    if (!item || typeof item !== "object") return false
+    const record = item as Partial<SelfCheckoutFeatureAddonDTO>
+    return (
+      typeof record.slug === "string" &&
+      record.slug.trim().length > 0 &&
+      typeof record.name === "string" &&
+      record.name.trim().length > 0 &&
+      typeof record.monthlyPrice === "number" &&
+      Number.isFinite(record.monthlyPrice) &&
+      record.monthlyPrice > 0
+    )
+  })
 }
 
 function parsePaymentProvider(value: unknown): SelfCheckoutOptionsDTO["paymentProvider"] {
