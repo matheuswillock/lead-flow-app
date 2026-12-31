@@ -110,7 +110,7 @@ export function DialerOperatorWaitingPanel() {
                     className="w-full max-w-8 rounded-t bg-primary/80 transition-all"
                     style={{ height: `${Math.max(4, bucket.pct)}%` }}
                   />
-                  <span className="text-[10px] text-muted-foreground tabular-nums">
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
                     {String(bucket.hour).padStart(2, "0")}h
                   </span>
                 </div>
@@ -146,7 +146,7 @@ export function DialerOperatorWaitingPanel() {
                     className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                     title={`${name}: ${info.count}`}
                   >
-                    <span className="text-[10px] leading-none text-muted-foreground tabular-nums">
+                    <span className="text-[11px] leading-none text-muted-foreground tabular-nums">
                       {info.count}
                     </span>
                     <div className="flex min-h-0 w-full flex-1 items-end justify-center">
