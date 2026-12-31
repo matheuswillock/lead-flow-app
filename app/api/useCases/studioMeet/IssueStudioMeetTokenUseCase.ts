@@ -4,6 +4,11 @@ import type { ILiveKitRoomProvider } from "@/app/api/services/studioMeet/ILiveKi
 import { LiveKitNotConfiguredError } from "@/app/api/services/studioMeet/LiveKitRoomService"
 import { Output } from "@/lib/output"
 import {
+  normalizeRecordingQualityPreset,
+  STUDIO_MEET_DEFAULT_CHUNK_MINUTES,
+  STUDIO_MEET_DEFAULT_RETENTION_DAYS,
+} from "@/lib/studio-meet/recording-config"
+import {
   STUDIO_MEET_EMPTY_TIMEOUT_SECONDS,
   isWithinStudioMeetJoinWindow,
 } from "@/lib/studio-meet/room-rules"
@@ -76,12 +81,20 @@ export class IssueStudioMeetTokenUseCase {
         canShareScreen: input.isDesktop !== false,
       })
 
+      const backofficeConfig = await this.repository.getBackofficeConfig?.()
       return new Output(true, [], [], {
         token,
         serverUrl,
         role,
         identity,
         room,
+        recordingConfig: {
+          chunkDurationMinutes:
+            backofficeConfig?.recordingChunkDurationMinutes ?? STUDIO_MEET_DEFAULT_CHUNK_MINUTES,
+          retentionDays:
+            backofficeConfig?.recordingRetentionDays ?? STUDIO_MEET_DEFAULT_RETENTION_DAYS,
+          qualityPreset: normalizeRecordingQualityPreset(backofficeConfig?.recordingQualityPreset),
+        },
       })
     } catch (error) {
       if (error instanceof LiveKitNotConfiguredError) {

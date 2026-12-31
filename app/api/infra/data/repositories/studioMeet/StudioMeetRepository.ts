@@ -1,10 +1,16 @@
 import { prisma } from "@/app/api/infra/data/prisma"
-import type { StudioMeetModerationAction, StudioMeetRoomStatus } from "@prisma/client"
+import type {
+  StudioMeetModerationAction,
+  StudioMeetRecordingStatus,
+  StudioMeetRoomStatus,
+  StudioMeetTranscriptionStatus,
+} from "@prisma/client"
 import type {
   BackofficeStudioMeetConfigRecord,
   IStudioMeetRepository,
   StudioMeetMonitoringSummary,
   StudioMeetQualitySampleInput,
+  StudioMeetRecordingChunkRecord,
   StudioMeetRoomRecord,
 } from "./IStudioMeetRepository"
 
@@ -22,17 +28,53 @@ const ROOM_SELECT = {
   extendedMinutes: true,
   maxParticipants: true,
   endedAt: true,
+  recordingSessionId: true,
+  totalRecordingChunks: true,
+  recordingStatus: true,
+  recordingExpiresAt: true,
+  transcription: true,
+  transcriptionStatus: true,
+  transcriptionError: true,
+  transcribedAt: true,
   createdAt: true,
   updatedAt: true,
   lead: { select: { id: true, name: true } },
   organizer: { select: { id: true, fullName: true, email: true } },
 } as const
 
+const BACKOFFICE_CONFIG_SELECT = {
+  livekitUrl: true,
+  apiKey: true,
+  apiSecret: true,
+  recordingChunkDurationMinutes: true,
+  recordingRetentionDays: true,
+  recordingQualityPreset: true,
+  updatedAt: true,
+} as const
+
+const CHUNK_SELECT = {
+  id: true,
+  roomId: true,
+  recordingSessionId: true,
+  position: true,
+  videoStoragePath: true,
+  videoSizeBytes: true,
+  audioStoragePath: true,
+  audioSizeBytes: true,
+  mimeType: true,
+  durationSeconds: true,
+  transcription: true,
+  transcriptionStatus: true,
+  transcriptionError: true,
+  createdAt: true,
+  updatedAt: true,
+} as const
+
 export class StudioMeetRepository implements IStudioMeetRepository {
   async getBackofficeConfig(): Promise<BackofficeStudioMeetConfigRecord | null> {
     const row = await prisma.backofficeStudioMeetConfig.findUnique({
       where: { key: "default" },
-      select: { livekitUrl: true, apiKey: true, apiSecret: true, updatedAt: true },
+      select: BACKOFFICE_CONFIG_SELECT,
     })
     return row ?? null
   }
@@ -41,12 +83,24 @@ export class StudioMeetRepository implements IStudioMeetRepository {
     livekitUrl?: string | null
     apiKey?: string | null
     apiSecret?: string | null
+    recordingChunkDurationMinutes?: number
+    recordingRetentionDays?: number
+    recordingQualityPreset?: string
     updatedByProfileId: string
   }): Promise<BackofficeStudioMeetConfigRecord> {
     const optionalFields = {
       ...(input.livekitUrl !== undefined ? { livekitUrl: input.livekitUrl } : {}),
       ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
       ...(input.apiSecret !== undefined ? { apiSecret: input.apiSecret } : {}),
+      ...(input.recordingChunkDurationMinutes !== undefined
+        ? { recordingChunkDurationMinutes: input.recordingChunkDurationMinutes }
+        : {}),
+      ...(input.recordingRetentionDays !== undefined
+        ? { recordingRetentionDays: input.recordingRetentionDays }
+        : {}),
+      ...(input.recordingQualityPreset !== undefined
+        ? { recordingQualityPreset: input.recordingQualityPreset }
+        : {}),
     }
     return prisma.backofficeStudioMeetConfig.upsert({
       where: { key: "default" },
@@ -59,7 +113,7 @@ export class StudioMeetRepository implements IStudioMeetRepository {
         updatedByProfileId: input.updatedByProfileId,
         ...optionalFields,
       },
-      select: { livekitUrl: true, apiKey: true, apiSecret: true, updatedAt: true },
+      select: BACKOFFICE_CONFIG_SELECT,
     })
   }
 
@@ -325,6 +379,161 @@ export class StudioMeetRepository implements IStudioMeetRepository {
         createdAt: sample.createdAt,
       })),
     }
+  }
+
+  async findRoomById(roomId: string): Promise<StudioMeetRoomRecord | null> {
+    return prisma.studioMeetRoom.findUnique({
+      where: { id: roomId },
+      select: ROOM_SELECT,
+    })
+  }
+
+  async upsertRecordingChunk(input: {
+    roomId: string
+    recordingSessionId: string
+    position: number
+    videoStoragePath?: string | null
+    videoSizeBytes?: number | null
+    audioStoragePath: string
+    audioSizeBytes: number
+    mimeType: string
+    durationSeconds?: number | null
+  }): Promise<StudioMeetRecordingChunkRecord> {
+    return prisma.studioMeetRecordingChunk.upsert({
+      where: {
+        roomId_recordingSessionId_position: {
+          roomId: input.roomId,
+          recordingSessionId: input.recordingSessionId,
+          position: input.position,
+        },
+      },
+      create: {
+        roomId: input.roomId,
+        recordingSessionId: input.recordingSessionId,
+        position: input.position,
+        videoStoragePath: input.videoStoragePath ?? null,
+        videoSizeBytes: input.videoSizeBytes ?? null,
+        audioStoragePath: input.audioStoragePath,
+        audioSizeBytes: input.audioSizeBytes,
+        mimeType: input.mimeType,
+        durationSeconds: input.durationSeconds ?? null,
+      },
+      update: {
+        videoStoragePath: input.videoStoragePath ?? undefined,
+        videoSizeBytes: input.videoSizeBytes ?? undefined,
+        audioStoragePath: input.audioStoragePath,
+        audioSizeBytes: input.audioSizeBytes,
+        mimeType: input.mimeType,
+        durationSeconds: input.durationSeconds ?? undefined,
+      },
+      select: CHUNK_SELECT,
+    })
+  }
+
+  async listRecordingChunks(
+    roomId: string,
+    recordingSessionId?: string | null,
+  ): Promise<StudioMeetRecordingChunkRecord[]> {
+    return prisma.studioMeetRecordingChunk.findMany({
+      where: {
+        roomId,
+        ...(recordingSessionId ? { recordingSessionId } : {}),
+      },
+      orderBy: [{ position: "asc" }],
+      select: CHUNK_SELECT,
+    })
+  }
+
+  async findRecordingChunkById(chunkId: string): Promise<StudioMeetRecordingChunkRecord | null> {
+    return prisma.studioMeetRecordingChunk.findUnique({
+      where: { id: chunkId },
+      select: CHUNK_SELECT,
+    })
+  }
+
+  async markRoomRecordingFinalized(
+    roomId: string,
+    input: {
+      recordingSessionId: string
+      totalRecordingChunks: number
+      recordingStatus: StudioMeetRecordingStatus
+      recordingExpiresAt: Date
+      transcriptionStatus: StudioMeetTranscriptionStatus
+    },
+  ): Promise<StudioMeetRoomRecord | null> {
+    return prisma.studioMeetRoom.update({
+      where: { id: roomId },
+      data: {
+        recordingSessionId: input.recordingSessionId,
+        totalRecordingChunks: input.totalRecordingChunks,
+        recordingStatus: input.recordingStatus,
+        recordingExpiresAt: input.recordingExpiresAt,
+        transcriptionStatus: input.transcriptionStatus,
+      },
+      select: ROOM_SELECT,
+    })
+  }
+
+  async updateRecordingChunkTranscription(
+    chunkId: string,
+    input: {
+      transcriptionStatus: StudioMeetTranscriptionStatus
+      transcription?: string | null
+      transcriptionError?: string | null
+    },
+  ): Promise<StudioMeetRecordingChunkRecord | null> {
+    return prisma.studioMeetRecordingChunk.update({
+      where: { id: chunkId },
+      data: {
+        transcriptionStatus: input.transcriptionStatus,
+        ...(input.transcription !== undefined ? { transcription: input.transcription } : {}),
+        ...(input.transcriptionError !== undefined
+          ? { transcriptionError: input.transcriptionError }
+          : {}),
+      },
+      select: CHUNK_SELECT,
+    })
+  }
+
+  async updateRoomTranscription(
+    roomId: string,
+    input: {
+      transcriptionStatus: StudioMeetTranscriptionStatus
+      transcription?: string | null
+      transcriptionError?: string | null
+      transcribedAt?: Date | null
+    },
+  ): Promise<StudioMeetRoomRecord | null> {
+    return prisma.studioMeetRoom.update({
+      where: { id: roomId },
+      data: {
+        transcriptionStatus: input.transcriptionStatus,
+        ...(input.transcription !== undefined ? { transcription: input.transcription } : {}),
+        ...(input.transcriptionError !== undefined
+          ? { transcriptionError: input.transcriptionError }
+          : {}),
+        ...(input.transcribedAt !== undefined ? { transcribedAt: input.transcribedAt } : {}),
+      },
+      select: ROOM_SELECT,
+    })
+  }
+
+  async findRoomsWithExpiredRecordings(now: Date): Promise<StudioMeetRoomRecord[]> {
+    return prisma.studioMeetRoom.findMany({
+      where: {
+        recordingStatus: "uploaded",
+        recordingExpiresAt: { lte: now },
+      },
+      select: ROOM_SELECT,
+      take: 100,
+    })
+  }
+
+  async markRoomRecordingsExpired(roomId: string): Promise<void> {
+    await prisma.studioMeetRoom.update({
+      where: { id: roomId },
+      data: { recordingStatus: "expired" },
+    })
   }
 }
 
