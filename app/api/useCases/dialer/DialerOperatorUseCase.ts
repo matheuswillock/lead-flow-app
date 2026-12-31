@@ -32,7 +32,11 @@ function canManageDialerCampaigns(access: TeamAccess): boolean {
 }
 
 function normalizeDialDigits(rawPhone: string): string {
-  const digits = rawPhone.replace(/\D/g, "")
+  const trimmed = rawPhone.trim()
+  const digits = trimmed.replace(/\D/g, "")
+  if (trimmed.startsWith("+")) {
+    return digits
+  }
   if (digits.length === 10 || digits.length === 11) {
     return `55${digits}`
   }
@@ -440,8 +444,16 @@ export class DialerOperatorUseCase implements IDialerOperatorUseCase {
     input: SyncDialerQualificationInput,
   ): Promise<Output> {
     try {
-      let targetLeadId = input.leadId?.trim() || null
-      if (!targetLeadId && input.phone) {
+      const requestedLeadId = input.leadId?.trim() || null
+      let targetLeadId: string | null = null
+
+      if (requestedLeadId) {
+        const ownedLead = await this.repository.findLeadByIdInTeam(access.teamId, requestedLeadId)
+        if (!ownedLead) {
+          return new Output(false, [], ["Lead não encontrado no time ativo."], null)
+        }
+        targetLeadId = ownedLead.id
+      } else if (input.phone) {
         const digits = input.phone.replace(/\D/g, "")
         if (digits.length >= 8) {
           const found = await this.repository.findLeadByNormalizedPhoneInTeam(

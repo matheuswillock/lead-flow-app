@@ -254,6 +254,9 @@ describe("DialerSgsAnalyticsUseCase", () => {
     const out = await useCase.syncDailySnapshots(new Date("2026-12-30T18:00:00.000Z"))
 
     expect(out.isValid).toBe(true)
-    expect(upserts).toEqual([{ externalAgentId: 77, totalCalls: 25 }])
+    expect(upserts).toEqual([
+      { externalAgentId: 77, totalCalls: 25 },
+      { externalAgentId: 77, totalCalls: 25 },
+    ])
   })
 })

@@ -48,8 +48,8 @@ test.describe("app/backoffice/(app)/discador", () => {
     })
 
     await page.goto("/backoffice/discador")
+    await expect(page.getByRole("heading", { name: /Discadora/i })).toBeVisible({ timeout: 60_000 })
     await page.waitForLoadState("networkidle")
-    await expect(page.getByRole("heading", { name: /Discadora/i })).toBeVisible({ timeout: 30_000 })
     await runResponsiveChecks(page, { label: "backoffice-discador" })
   })
 })

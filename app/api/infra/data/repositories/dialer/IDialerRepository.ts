@@ -327,7 +327,7 @@ export interface IDialerRepository {
     options?: {
       readonly onlyConversions?: boolean
       readonly minSpeakingSeconds?: number
-      readonly limit?: number
+      readonly limit?: number | null
     },
   ): Promise<DialerCallLogRecord[]>
   upsertDailyAgentSnapshot(input: {

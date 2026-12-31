@@ -157,7 +157,7 @@ export class DialerSgsAnalyticsUseCase implements IDialerSgsAnalyticsUseCase {
       const { from, to } = resolveDateRange(period)
       const [overview, calls] = await Promise.all([
         this.repository.getTeamCallOverviewStats(access.teamId, from, to),
-        this.repository.listCallLogsForTeamRange(access.teamId, from, to, { limit: 1000 }),
+        this.repository.listCallLogsForTeamRange(access.teamId, from, to, { limit: null }),
       ])
 
       const byDayMap = new Map<
@@ -460,38 +460,50 @@ export class DialerSgsAnalyticsUseCase implements IDialerSgsAnalyticsUseCase {
 
   async syncDailySnapshots(referenceDate = new Date()): Promise<Output> {
     try {
-      const dayKey = toSaoPauloDateKey(referenceDate)
-      const from = new Date(`${dayKey}T00:00:00.000-03:00`)
-      const to = new Date(`${dayKey}T23:59:59.999-03:00`)
-      const snapshotDate = new Date(`${dayKey}T00:00:00.000Z`)
+      const todayKey = toSaoPauloDateKey(referenceDate)
+      const yesterdayKey = toSaoPauloDateKey(
+        new Date(referenceDate.getTime() - 24 * 60 * 60 * 1000),
+      )
+      const dayKeys = yesterdayKey === todayKey ? [todayKey] : [yesterdayKey, todayKey]
 
       const teamConfigs = await this.repository.listEnabledTeamConfigs()
       let snapshotsUpserted = 0
 
-      for (const config of teamConfigs) {
-        const metrics = await this.repository.listAgentMetricsFromCallLogs(config.teamId, from, to)
-        for (const m of metrics) {
-          await this.repository.upsertDailyAgentSnapshot({
-            teamId: config.teamId,
-            profileId: m.profileId,
-            externalAgentId: m.externalAgentId,
-            snapshotDate,
-            loggedSeconds: m.totalSpeakingSeconds,
-            speakingSeconds: m.totalSpeakingSeconds,
-            idleSeconds: 0,
-            acwSeconds: 0,
-            breakSeconds: 0,
-            totalCalls: m.totalCalls,
-            connectedCalls: m.connectedCalls,
-            dmcCount: m.dmcCalls,
-            conversionCount: m.conversionCalls,
-          })
-          snapshotsUpserted += 1
+      for (const dayKey of dayKeys) {
+        const from = new Date(`${dayKey}T00:00:00.000-03:00`)
+        const to = new Date(`${dayKey}T23:59:59.999-03:00`)
+        const snapshotDate = new Date(`${dayKey}T00:00:00.000Z`)
+
+        for (const config of teamConfigs) {
+          const metrics = await this.repository.listAgentMetricsFromCallLogs(
+            config.teamId,
+            from,
+            to,
+          )
+          for (const m of metrics) {
+            await this.repository.upsertDailyAgentSnapshot({
+              teamId: config.teamId,
+              profileId: m.profileId,
+              externalAgentId: m.externalAgentId,
+              snapshotDate,
+              loggedSeconds: m.totalSpeakingSeconds,
+              speakingSeconds: m.totalSpeakingSeconds,
+              idleSeconds: 0,
+              acwSeconds: 0,
+              breakSeconds: 0,
+              totalCalls: m.totalCalls,
+              connectedCalls: m.connectedCalls,
+              dmcCount: m.dmcCalls,
+              conversionCount: m.conversionCalls,
+            })
+            snapshotsUpserted += 1
+          }
         }
       }
 
       return new Output(true, [`${snapshotsUpserted} snapshot(s) diário(s) sincronizado(s).`], [], {
-        dayKey,
+        dayKey: todayKey,
+        dayKeys,
         teamsProcessed: teamConfigs.length,
         snapshotsUpserted,
       })

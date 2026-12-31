@@ -866,6 +866,7 @@ export class ThreeCPlusDialerProvider implements IDialerProvider {
       headers["Content-Type"] = "application/json"
     }
 
+    const canRetryAmbiguous = params.method === "GET"
     let attempt = 0
     while (true) {
       attempt += 1
@@ -889,7 +890,7 @@ export class ThreeCPlusDialerProvider implements IDialerProvider {
         })
       } catch (error) {
         clearTimeout(timeoutId)
-        if (attempt <= MAX_RETRY_ATTEMPTS) {
+        if (canRetryAmbiguous && attempt <= MAX_RETRY_ATTEMPTS) {
           await this.sleepFn(200 * attempt)
           continue
         }
@@ -958,7 +959,7 @@ export class ThreeCPlusDialerProvider implements IDialerProvider {
         })
       }
 
-      if (response.status >= 500 && attempt <= MAX_RETRY_ATTEMPTS) {
+      if (canRetryAmbiguous && response.status >= 500 && attempt <= MAX_RETRY_ATTEMPTS) {
         await this.sleepFn(250 * 2 ** (attempt - 1))
         continue
       }

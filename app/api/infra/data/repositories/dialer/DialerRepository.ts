@@ -542,6 +542,26 @@ export class DialerRepository implements IDialerRepository {
     })
   }
 
+  private matchesCanonicalPhoneDigits(candidateRaw: string | null | undefined, targetDigits: string): boolean {
+    const candidateDigits = (candidateRaw ?? "").replace(/\D/g, "")
+    if (!candidateDigits || !targetDigits) return false
+    if (candidateDigits === targetDigits) return true
+    if (
+      (targetDigits.length === 10 || targetDigits.length === 11) &&
+      candidateDigits === `55${targetDigits}`
+    ) {
+      return true
+    }
+    if (
+      targetDigits.startsWith("55") &&
+      (targetDigits.length === 12 || targetDigits.length === 13) &&
+      candidateDigits === targetDigits.slice(2)
+    ) {
+      return true
+    }
+    return (candidateDigits.length === 8 || targetDigits.length === 8) && candidateDigits.slice(-8) === targetDigits.slice(-8)
+  }
+
   async findLeadByNormalizedPhoneInTeam(
     teamId: string,
     digits: string,
@@ -550,15 +570,23 @@ export class DialerRepository implements IDialerRepository {
     if (clean.length < 8) return null
     const tail = clean.slice(-8)
 
-    return prisma.lead.findFirst({
+    const candidates = await prisma.lead.findMany({
       where: {
         teamId,
         deletedAt: null,
         OR: [{ phoneE164: { endsWith: tail } }, { phone: { endsWith: tail } }],
       },
-      select: { id: true },
+      select: { id: true, phone: true, phoneE164: true },
       orderBy: { updatedAt: "desc" },
+      take: 20,
     })
+
+    const matched = candidates.find(
+      (lead) =>
+        this.matchesCanonicalPhoneDigits(lead.phoneE164, clean) ||
+        this.matchesCanonicalPhoneDigits(lead.phone, clean),
+    )
+    return matched ? { id: matched.id } : null
   }
 
   async findLeadDetailByNormalizedPhoneInTeam(
@@ -576,7 +604,7 @@ export class DialerRepository implements IDialerRepository {
     if (clean.length < 8) return null
     const tail = clean.slice(-8)
 
-    return prisma.lead.findFirst({
+    const candidates = await prisma.lead.findMany({
       where: {
         teamId,
         deletedAt: null,
@@ -587,11 +615,28 @@ export class DialerRepository implements IDialerRepository {
         name: true,
         email: true,
         phone: true,
+        phoneE164: true,
         notes: true,
         status: true,
       },
       orderBy: { updatedAt: "desc" },
+      take: 20,
     })
+
+    const matched = candidates.find(
+      (lead) =>
+        this.matchesCanonicalPhoneDigits(lead.phoneE164, clean) ||
+        this.matchesCanonicalPhoneDigits(lead.phone, clean),
+    )
+    if (!matched) return null
+    return {
+      id: matched.id,
+      name: matched.name,
+      email: matched.email,
+      phone: matched.phone,
+      notes: matched.notes,
+      status: matched.status,
+    }
   }
 
   async upsertLeadFromDialer(input: {
@@ -940,7 +985,7 @@ export class DialerRepository implements IDialerRepository {
     options?: {
       readonly onlyConversions?: boolean
       readonly minSpeakingSeconds?: number
-      readonly limit?: number
+      readonly limit?: number | null
     },
   ): Promise<DialerCallLogRecord[]> {
     const where: Prisma.DialerCallLogWhereInput = {
@@ -955,7 +1000,7 @@ export class DialerRepository implements IDialerRepository {
     return prisma.dialerCallLog.findMany({
       where,
       orderBy: { startedAt: "desc" },
-      take: options?.limit ?? 500,
+      ...(options?.limit === null ? {} : { take: options?.limit ?? 500 }),
     })
   }
 

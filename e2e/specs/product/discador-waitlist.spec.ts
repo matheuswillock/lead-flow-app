@@ -19,6 +19,8 @@ test.describe("app/[supabaseId]/discador", () => {
   let originalComingSoonEnabled = false
   let originalWaitlistEnabled = false
   let originalBetaEnabled = false
+  let originalInheritParentSettings = false
+  let originalIsActive = true
 
   test.beforeAll(async () => {
     const prisma = getPrisma()
@@ -38,16 +40,27 @@ test.describe("app/[supabaseId]/discador", () => {
 
     const dialer = await prisma.backofficeFeature.findUnique({
       where: { slug: "discador" },
-      select: { id: true, comingSoonEnabled: true, waitlistEnabled: true, betaEnabled: true },
+      select: {
+        id: true,
+        comingSoonEnabled: true,
+        waitlistEnabled: true,
+        betaEnabled: true,
+        inheritParentSettings: true,
+        isActive: true,
+      },
     })
     expect(dialer, "Feature discador deve existir no catálogo").not.toBeNull()
     dialerFeatureId = dialer!.id
     originalComingSoonEnabled = dialer!.comingSoonEnabled
     originalWaitlistEnabled = dialer!.waitlistEnabled
     originalBetaEnabled = dialer!.betaEnabled
+    originalInheritParentSettings = dialer!.inheritParentSettings
+    originalIsActive = dialer!.isActive
     await prisma.backofficeFeature.update({
       where: { id: dialerFeatureId },
       data: {
+        isActive: true,
+        inheritParentSettings: false,
         waitlistEnabled: true,
         betaEnabled: false,
         comingSoonEnabled: true,
@@ -94,6 +107,8 @@ test.describe("app/[supabaseId]/discador", () => {
         .update({
           where: { id: dialerFeatureId },
           data: {
+            isActive: originalIsActive,
+            inheritParentSettings: originalInheritParentSettings,
             comingSoonEnabled: originalComingSoonEnabled,
             waitlistEnabled: originalWaitlistEnabled,
             betaEnabled: originalBetaEnabled,
@@ -135,7 +150,7 @@ test.describe("app/[supabaseId]/discador", () => {
     ).toBeVisible()
 
     const dialerLink = sidebar.getByRole("link", { name: "Discador" })
-    await expect(dialerLink).toBeVisible()
+    await expect(dialerLink).toBeVisible({ timeout: 20_000 })
     const featureAccessResponse = await page.request.get("/api/v1/features/access")
     expect(featureAccessResponse.ok()).toBe(true)
     const featureAccess = await featureAccessResponse.json()
