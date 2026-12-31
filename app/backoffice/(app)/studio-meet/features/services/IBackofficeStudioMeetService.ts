@@ -9,6 +9,9 @@ export interface IBackofficeStudioMeetService {
     livekitUrl: string
     apiKey: string
     apiSecret?: string
+    recordingChunkDurationMinutes: number
+    recordingRetentionDays: number
+    recordingQualityPreset: "480p" | "720p"
   }): Promise<BackofficeStudioMeetConfigDto>
   fetchMonitoring(): Promise<BackofficeStudioMeetMonitoringDto>
 }

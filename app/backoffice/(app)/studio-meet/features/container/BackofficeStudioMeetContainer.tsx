@@ -7,6 +7,13 @@ import { Button } from "@/components/reui/button"
 import { Input } from "@/components/reui/input"
 import { Label } from "@/components/reui/label"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/reui/select"
+import {
   Table,
   TableBody,
   TableCell,
@@ -24,12 +31,18 @@ export function BackofficeStudioMeetContainer() {
   const [livekitUrl, setLivekitUrl] = useState("")
   const [apiKey, setApiKey] = useState("")
   const [apiSecret, setApiSecret] = useState("")
+  const [chunkMinutes, setChunkMinutes] = useState("3")
+  const [retentionDays, setRetentionDays] = useState("30")
+  const [qualityPreset, setQualityPreset] = useState<"480p" | "720p">("720p")
 
   useEffect(() => {
     if (config) {
       setLivekitUrl(config.livekitUrl ?? "")
       setApiKey(config.apiKey ?? "")
       setApiSecret("")
+      setChunkMinutes(String(config.recordingChunkDurationMinutes ?? 3))
+      setRetentionDays(String(config.recordingRetentionDays ?? 30))
+      setQualityPreset(config.recordingQualityPreset === "480p" ? "480p" : "720p")
     }
   }, [config])
 
@@ -39,6 +52,9 @@ export function BackofficeStudioMeetContainer() {
       livekitUrl: livekitUrl.trim(),
       apiKey: apiKey.trim(),
       apiSecret: apiSecret.trim() || undefined,
+      recordingChunkDurationMinutes: Number(chunkMinutes) || 3,
+      recordingRetentionDays: Number(retentionDays) || 30,
+      recordingQualityPreset: qualityPreset,
     })
     if (ok) {
       setApiSecret("")
@@ -164,10 +180,56 @@ export function BackofficeStudioMeetContainer() {
               />
             </div>
 
+            <div className="grid gap-2">
+              <Label htmlFor="chunkMinutes">Corte da gravação (minutos por chunk)</Label>
+              <Input
+                id="chunkMinutes"
+                type="number"
+                min={1}
+                max={10}
+                value={chunkMinutes}
+                onChange={(e) => setChunkMinutes(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Intervalo de fatiamento dos vídeos e áudios enviados para fila (1 a 10 min; padrão 3 min).
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="retentionDays">Retenção dos vídeos salvos (dias)</Label>
+              <Input
+                id="retentionDays"
+                type="number"
+                min={1}
+                max={365}
+                value={retentionDays}
+                onChange={(e) => setRetentionDays(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Tempo em que os vídeos permanecem disponíveis para assistir e baixar antes da expiração.
+              </p>
+            </div>
+
+            <div className="grid gap-2 sm:col-span-2">
+              <Label htmlFor="qualityPreset">Qualidade padrão do vídeo gravado</Label>
+              <Select
+                value={qualityPreset}
+                onValueChange={(value) => setQualityPreset(value === "480p" ? "480p" : "720p")}
+              >
+                <SelectTrigger id="qualityPreset" className="w-full sm:max-w-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="720p">Padrão HD (720p · 15 fps · ~700 kbps)</SelectItem>
+                  <SelectItem value="480p">Econômica (480p · 15 fps · ~450 kbps)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="flex justify-end sm:col-span-2">
               <Button type="submit" disabled={isSaving || isLoading} className="min-h-11 sm:min-h-9">
                 <Server className="size-4" />
-                {isSaving ? "Salvando..." : "Salvar credenciais"}
+                {isSaving ? "Salvando..." : "Salvar configurações"}
               </Button>
             </div>
           </form>

@@ -32,12 +32,18 @@ export async function PUT(request: NextRequest) {
       livekitUrl?: string | null
       apiKey?: string | null
       apiSecret?: string | null
+      recordingChunkDurationMinutes?: number
+      recordingRetentionDays?: number
+      recordingQualityPreset?: string | null
     }
 
     const output = await backofficeStudioMeetUseCase.updateConfig({
       livekitUrl: body.livekitUrl,
       apiKey: body.apiKey,
       apiSecret: body.apiSecret,
+      recordingChunkDurationMinutes: body.recordingChunkDurationMinutes,
+      recordingRetentionDays: body.recordingRetentionDays,
+      recordingQualityPreset: body.recordingQualityPreset,
       updatedByProfileId: accessResult.access.profileId,
     })
 

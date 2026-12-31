@@ -8139,33 +8139,81 @@ enum StudioMeetModerationAction {
   kick
 }
 
-model StudioMeetRoom {
-  id                 String               @id @default(uuid()) @db.Uuid
-  teamId             String               @db.Uuid
-  leadId             String?              @db.Uuid
-  organizerProfileId String               @db.Uuid
-  code               String               @unique @db.Text
-  title              String               @db.Text
-  status             StudioMeetRoomStatus @default(scheduled)
-  startsAt           DateTime             @db.Timestamptz(6)
-  endsAt             DateTime             @db.Timestamptz(6)
-  durationMinutes    Int
-  extendedMinutes    Int                  @default(0)
-  maxParticipants    Int                  @default(15)
-  endedAt            DateTime?            @db.Timestamptz(6)
-  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+enum StudioMeetRecordingStatus {
+  recording
+  uploaded
+  expired
+  failed
+}
 
-  team           Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  lead           Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  organizer      Profile                   @relation("StudioMeetOrganizer", fields: [organizerProfileId], references: [id], onDelete: Cascade)
-  moderationLogs StudioMeetModerationLog[]
-  qualitySamples StudioMeetQualitySample[]
+enum StudioMeetTranscriptionStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+model StudioMeetRoom {
+  id                   String                         @id @default(uuid()) @db.Uuid
+  teamId               String                         @db.Uuid
+  leadId               String?                        @db.Uuid
+  organizerProfileId   String                         @db.Uuid
+  code                 String                         @unique @db.Text
+  title                String                         @db.Text
+  status               StudioMeetRoomStatus           @default(scheduled)
+  startsAt             DateTime                       @db.Timestamptz(6)
+  endsAt               DateTime                       @db.Timestamptz(6)
+  durationMinutes      Int
+  extendedMinutes      Int                            @default(0)
+  maxParticipants      Int                            @default(15)
+  endedAt              DateTime?                      @db.Timestamptz(6)
+  recordingSessionId   String?                        @db.Text
+  totalRecordingChunks Int?
+  recordingStatus      StudioMeetRecordingStatus?
+  recordingExpiresAt   DateTime?                      @db.Timestamptz(6)
+  transcription        String?                        @db.Text
+  transcriptionStatus  StudioMeetTranscriptionStatus?
+  transcriptionError   String?                        @db.Text
+  transcribedAt        DateTime?                      @db.Timestamptz(6)
+  createdAt            DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime                       @updatedAt @db.Timestamptz(6)
+
+  team            Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lead            Lead?                      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  organizer       Profile                    @relation("StudioMeetOrganizer", fields: [organizerProfileId], references: [id], onDelete: Cascade)
+  moderationLogs  StudioMeetModerationLog[]
+  qualitySamples  StudioMeetQualitySample[]
+  recordingChunks StudioMeetRecordingChunk[]
 
   @@index([teamId, startsAt(sort: Desc)])
   @@index([status, endsAt])
+  @@index([recordingStatus, recordingExpiresAt])
   @@index([leadId])
   @@map("studio_meet_rooms")
+}
+
+model StudioMeetRecordingChunk {
+  id                  String                        @id @default(uuid()) @db.Uuid
+  roomId              String                        @db.Uuid
+  recordingSessionId  String                        @db.Text
+  position            Int
+  videoStoragePath    String?                       @db.Text
+  videoSizeBytes      Int?
+  audioStoragePath    String                        @db.Text
+  audioSizeBytes      Int
+  mimeType            String                        @db.Text
+  durationSeconds     Int?
+  transcription       String?                       @db.Text
+  transcriptionStatus StudioMeetTranscriptionStatus @default(pending)
+  transcriptionError  String?                       @db.Text
+  createdAt           DateTime                      @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                      @updatedAt @db.Timestamptz(6)
+
+  room StudioMeetRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, recordingSessionId, position])
+  @@index([roomId, recordingSessionId, transcriptionStatus])
+  @@map("studio_meet_recording_chunks")
 }
 
 model StudioMeetModerationLog {
@@ -8184,14 +8232,17 @@ model StudioMeetModerationLog {
 }
 
 model BackofficeStudioMeetConfig {
-  id                 String   @id @default(uuid()) @db.Uuid
-  key                String   @unique @default("default") @db.Text
-  livekitUrl         String?  @db.Text
-  apiKey             String?  @db.Text
-  apiSecret          String?  @db.Text
-  updatedByProfileId String?  @db.Uuid
-  createdAt          DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+  id                             String   @id @default(uuid()) @db.Uuid
+  key                            String   @unique @default("default") @db.Text
+  livekitUrl                     String?  @db.Text
+  apiKey                         String?  @db.Text
+  apiSecret                      String?  @db.Text
+  recordingChunkDurationMinutes  Int      @default(3)
+  recordingRetentionDays         Int      @default(30)
+  recordingQualityPreset         String   @default("720p") @db.Text
+  updatedByProfileId             String?  @db.Uuid
+  createdAt                      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                      DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("backoffice_studio_meet_configs")
 }

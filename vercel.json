@@ -120,6 +120,17 @@
         }
       ]
     },
+    "app/api/queues/studio-meet-transcription/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "studio-meet-audio-transcription",
+          "retryAfterSeconds": 30,
+          "initialDelaySeconds": 0,
+          "maxConcurrency": 1
+        }
+      ]
+    },
     "app/api/queues/radar-profile-sync/route.ts": {
       "experimentalTriggers": [
         {

@@ -1792,6 +1792,24 @@ mute_video mute_video
 kick kick
         }
     
+
+
+        StudioMeetRecordingStatus {
+            recording recording
+uploaded uploaded
+expired expired
+failed failed
+        }
+    
+
+
+        StudioMeetTranscriptionStatus {
+            pending pending
+processing processing
+completed completed
+failed failed
+        }
+    
   "corretor_studio_profiles" {
     String id "🗝️"
     String email 
@@ -5490,6 +5508,32 @@ kick kick
     Int extendedMinutes 
     Int maxParticipants 
     DateTime endedAt "❓"
+    String recordingSessionId "❓"
+    Int totalRecordingChunks "❓"
+    StudioMeetRecordingStatus recordingStatus "❓"
+    DateTime recordingExpiresAt "❓"
+    String transcription "❓"
+    StudioMeetTranscriptionStatus transcriptionStatus "❓"
+    String transcriptionError "❓"
+    DateTime transcribedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "studio_meet_recording_chunks" {
+    String id "🗝️"
+    String recordingSessionId 
+    Int position 
+    String videoStoragePath "❓"
+    Int videoSizeBytes "❓"
+    String audioStoragePath 
+    Int audioSizeBytes 
+    String mimeType 
+    Int durationSeconds "❓"
+    String transcription "❓"
+    StudioMeetTranscriptionStatus transcriptionStatus 
+    String transcriptionError "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -5509,6 +5553,9 @@ kick kick
     String livekitUrl "❓"
     String apiKey "❓"
     String apiSecret "❓"
+    Int recordingChunkDurationMinutes 
+    Int recordingRetentionDays 
+    String recordingQualityPreset 
     String updatedByProfileId "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -6159,9 +6206,13 @@ kick kick
     "whatsapp_studio_messages" }o--|o corretor_studio_profiles : "deletedBy"
     "whatsapp_studio_messages" |o--|o whatsapp_studio_messages : "quotedMessage"
     "studio_meet_rooms" |o--|| "StudioMeetRoomStatus" : "enum:status"
+    "studio_meet_rooms" |o--|o "StudioMeetRecordingStatus" : "enum:recordingStatus"
+    "studio_meet_rooms" |o--|o "StudioMeetTranscriptionStatus" : "enum:transcriptionStatus"
     "studio_meet_rooms" }o--|| corretor_studio_teams : "team"
     "studio_meet_rooms" }o--|o corretor_studio_leads : "lead"
     "studio_meet_rooms" }o--|| corretor_studio_profiles : "organizer"
+    "studio_meet_recording_chunks" |o--|| "StudioMeetTranscriptionStatus" : "enum:transcriptionStatus"
+    "studio_meet_recording_chunks" }o--|| studio_meet_rooms : "room"
     "studio_meet_moderation_logs" |o--|| "StudioMeetModerationAction" : "enum:action"
     "studio_meet_moderation_logs" }o--|| studio_meet_rooms : "room"
     "studio_meet_moderation_logs" }o--|| corretor_studio_profiles : "actor"
