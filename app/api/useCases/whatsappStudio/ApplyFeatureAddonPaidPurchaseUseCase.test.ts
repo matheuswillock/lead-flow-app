@@ -98,7 +98,7 @@ describe("ApplyFeatureAddonPaidPurchaseUseCase", () => {
       {
         findByPlatformPurchaseId: async () => null,
         findByTeamAndFeature: async () => null,
-        upsertActiveAddon: async (input) => {
+        upsertActiveAddon: async (input: { currentPeriodEnd: Date }) => {
           savedPeriodEnd = input.currentPeriodEnd
           return {} as TeamFeatureAddon
         },
@@ -107,7 +107,7 @@ describe("ApplyFeatureAddonPaidPurchaseUseCase", () => {
 
     const result = await useCase.apply({ checkoutId: "purchase-1" })
     expect(result.applied).toBe(true)
-    expect(savedPeriodEnd?.toISOString()).toBe("2026-02-28T12:00:00.000Z")
+    expect((savedPeriodEnd as Date | null)?.toISOString()).toBe("2026-02-28T12:00:00.000Z")
   })
 
   it("ignora compras que não são feature_addon", async () => {
