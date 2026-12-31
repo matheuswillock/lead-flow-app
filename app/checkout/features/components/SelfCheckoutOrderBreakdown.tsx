@@ -1,6 +1,11 @@
 "use client"
 
-import type { SelfCheckoutBillingType, SelfCheckoutCouponQuote, SelfCheckoutCycleOption } from "@/lib/self-checkout/contracts"
+import type {
+  SelfCheckoutBillingType,
+  SelfCheckoutCouponQuote,
+  SelfCheckoutCycleOption,
+  SelfCheckoutFeatureAddonDTO,
+} from "@/lib/self-checkout/contracts"
 import { computeOrderAmounts, formatBRL } from "../utils/selfCheckoutForm"
 
 function Line({
@@ -39,6 +44,8 @@ export function SelfCheckoutOrderBreakdown({
   couponQuote,
   extraUsers = 0,
   extraTeams = 0,
+  selectedFeatureAddons = [],
+  availableFeatureAddons = [],
   installments: chosenInstallments,
 }: {
   /** Parcelas escolhidas no cartão; sem elas, mostra o máximo que o plano permite. */
@@ -48,8 +55,15 @@ export function SelfCheckoutOrderBreakdown({
   couponQuote: SelfCheckoutCouponQuote | null
   extraUsers?: number
   extraTeams?: number
+  selectedFeatureAddons?: readonly string[]
+  availableFeatureAddons?: readonly SelfCheckoutFeatureAddonDTO[]
 }) {
-  const amounts = computeOrderAmounts(option, billingType, { extraUsers, extraTeams })
+  const amounts = computeOrderAmounts(option, billingType, {
+    extraUsers,
+    extraTeams,
+    selectedFeatureAddons,
+    availableFeatureAddons,
+  })
   const { isCard, planTotal: baseTotal } = amounts
   const monthly = amounts.monthlyEquivalent
   const extrasTotal = amounts.extrasTotal
@@ -86,6 +100,15 @@ export function SelfCheckoutOrderBreakdown({
             value={`+ ${formatBRL(amounts.extraTeamsTotal)}`}
           />
         ) : null}
+        {availableFeatureAddons
+          .filter((addon) => selectedFeatureAddons.includes(addon.slug))
+          .map((addon) => (
+            <Line
+              key={addon.slug}
+              label={addon.name}
+              value={`+ ${formatBRL(addon.monthlyPrice * option.months)}`}
+            />
+          ))}
 
         {couponQuote ? (
           <Line

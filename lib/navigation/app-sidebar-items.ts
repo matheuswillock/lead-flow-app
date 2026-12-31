@@ -138,11 +138,7 @@ export function canShowSidebarItem(item: SidebarItem, snapshot: SidebarAccessSna
     return false
   }
   if (item.featureSlug === FEATURE_SLUGS.WHATSAPP) {
-    return (
-      snapshot.hasAccess(FEATURE_SLUGS.WHATSAPP) ||
-      snapshot.showsBetaLabel(FEATURE_SLUGS.WHATSAPP) ||
-      snapshot.isWaitlist(FEATURE_SLUGS.WHATSAPP)
-    )
+    return !snapshot.isWaitlist(FEATURE_SLUGS.WHATSAPP)
   }
   if (item.featureSlug) {
     return snapshot.hasAccess(item.featureSlug) || snapshot.isWaitlist(item.featureSlug)
@@ -225,8 +221,6 @@ export function buildAppSidebarGroups(snapshot: SidebarAccessSnapshot): SidebarG
       url: `${basePath}/whatsapp`,
       icon: MessageCircle,
       featureSlug: FEATURE_SLUGS.WHATSAPP,
-      status: "beta",
-      forceStatusBadge: true,
       unreadCount: snapshot.unreadMessages,
     },
     {

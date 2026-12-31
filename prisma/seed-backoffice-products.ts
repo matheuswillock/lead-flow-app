@@ -92,10 +92,10 @@ const PRODUCTS = [
     description: "Módulo WhatsApp — inbox, conversas e envio de mensagens via D-API.",
     type: BackofficeProductType.ADDON,
     billingMode: BackofficeProductBillingMode.RECURRING,
-    priceMonthly: 39.9,
-    priceQuarterly: 34.9,
-    priceSemiannual: 29.9,
-    priceAnnual: 29.9,
+    priceMonthly: 59.9,
+    priceQuarterly: 59.9,
+    priceSemiannual: 59.9,
+    priceAnnual: 59.9,
     priceLifetime: null,
     isActive: true,
     isDefault: true,
@@ -174,7 +174,7 @@ const FEATURES: Array<{
   { slug: "email-settings",     name: "Configurações",  accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 160, parentSlug: "email", productSlug: "email" },
 
   // ── WhatsApp guarda-chuva ─────────────────────────────────────────────────
-  { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
+  { slug: "whatsapp",                name: "WhatsApp",               accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: false, sortOrder: 170, productSlug: "whatsapp" },
   { slug: "whatsapp-settings",       name: "Configurações WhatsApp", accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: false, inheritParentSettings: true, sortOrder: 175, parentSlug: "whatsapp", productSlug: "whatsapp" },
   { slug: "studio-meet",             name: "Studio Meet",            accessMode: BackofficeFeatureAccessMode.ADDON, defaultAccessLevel: BackofficeFeatureAccessLevel.FULL, betaEnabled: true,  inheritParentSettings: false, sortOrder: 178, productSlug: null },
 
@@ -229,14 +229,14 @@ const WHATSAPP_PAYMENT_RULES: Array<{
   canInstallment: boolean
   maxInstallments: number
 }> = [
-  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.monthly,    price: 39.9, canInstallment: false, maxInstallments: 1 },
-  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.quarterly,  price: 34.9, canInstallment: false, maxInstallments: 1 },
-  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.semiannual, price: 29.9, canInstallment: false, maxInstallments: 1 },
-  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.annual,     price: 29.9, canInstallment: false, maxInstallments: 1 },
-  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.monthly,    price: 45.9, canInstallment: false, maxInstallments: 1 },
-  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.quarterly,  price: 39.9, canInstallment: true,  maxInstallments: 3 },
-  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.semiannual, price: 34.9, canInstallment: true,  maxInstallments: 6 },
-  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.annual,     price: 34.9, canInstallment: true,  maxInstallments: 12 },
+  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.monthly,    price: 59.9, canInstallment: false, maxInstallments: 1 },
+  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.quarterly,  price: 59.9, canInstallment: false, maxInstallments: 1 },
+  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.semiannual, price: 59.9, canInstallment: false, maxInstallments: 1 },
+  { paymentMethod: BackofficePaymentMethod.PIX,         billingCycle: BackofficeAdhesionBillingCycle.annual,     price: 59.9, canInstallment: false, maxInstallments: 1 },
+  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.monthly,    price: 59.9, canInstallment: false, maxInstallments: 1 },
+  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.quarterly,  price: 59.9, canInstallment: true,  maxInstallments: 3 },
+  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.semiannual, price: 59.9, canInstallment: true,  maxInstallments: 6 },
+  { paymentMethod: BackofficePaymentMethod.CREDIT_CARD, billingCycle: BackofficeAdhesionBillingCycle.annual,     price: 59.9, canInstallment: true,  maxInstallments: 12 },
 ]
 
 const RADAR_PAYMENT_RULES: Array<{
@@ -931,6 +931,41 @@ async function main() {
     })
   }
   console.info("[seed:backoffice-products] Precificação Corretor Studio - On pronta")
+
+  // 10. Usuários isentos de pagamento para WhatsApp Studio
+  const whatsappFeature = await prisma.backofficeFeature.findUnique({ where: { slug: "whatsapp" } })
+  if (whatsappFeature) {
+    const exemptEmails = ["matheuswillock@gmail.com", "bruno@onsidemarketing.com.br"]
+    const exemptProfiles = await prisma.profile.findMany({
+      where: { email: { in: exemptEmails } },
+      select: { id: true, email: true },
+    })
+    for (const profile of exemptProfiles) {
+      await prisma.backofficeFeatureGrant.upsert({
+        where: {
+          featureId_profileId_grantType: {
+            featureId: whatsappFeature.id,
+            profileId: profile.id,
+            grantType: "EXEMPT",
+          },
+        },
+        create: {
+          featureId: whatsappFeature.id,
+          profileId: profile.id,
+          grantType: "EXEMPT",
+          accessLevel: BackofficeFeatureAccessLevel.FULL,
+          betaTeamScope: "ALL_TEAMS",
+          isActive: true,
+        },
+        update: {
+          isActive: true,
+          accessLevel: BackofficeFeatureAccessLevel.FULL,
+          betaTeamScope: "ALL_TEAMS",
+        },
+      })
+    }
+    console.info("[seed:backoffice-products] Grants EXEMPT WhatsApp prontos:", exemptProfiles.map((p) => p.email))
+  }
 
   console.info("[seed:backoffice-products] Concluído.")
 }

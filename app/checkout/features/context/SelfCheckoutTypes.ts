@@ -45,6 +45,8 @@ export type SelfCheckoutFormValues = {
   extraUsers: number
   /** Times adicionais na conta (0 a `SELF_CHECKOUT_EXTRAS_MAX`). */
   extraTeams: number
+  /** Slugs de adicionais de funcionalidade selecionados (ex.: ["whatsapp"]). */
+  selectedFeatureAddons: string[]
   /** Honeypot: humanos nunca preenchem. */
   website: string
 }

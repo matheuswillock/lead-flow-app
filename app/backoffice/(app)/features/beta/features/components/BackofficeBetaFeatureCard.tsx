@@ -23,10 +23,12 @@ function initials(name: string | null) {
 
 interface Props {
   feature: BetaFeatureItem
+  grantType?: "BETA" | "EXEMPT"
 }
 
-export function BackofficeBetaFeatureCard({ feature }: Props) {
+export function BackofficeBetaFeatureCard({ feature, grantType = "BETA" }: Props) {
   const { openAddDialog, openEditScopeDialog, removeBetaUser, isRemoving } = useBackofficeBeta()
+  const isExempt = grantType === "EXEMPT"
 
   const activeGrants = feature.grants.filter((g) => g.isActive)
   const { confirmDelete, dialog: confirmDeleteDialog } = useConfirmDelete()
@@ -39,10 +41,10 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-sm">{feature.name}</span>
             <Badge variant="outline" className="text-orange-500 border-orange-500/40">
-              Beta
+              {isExempt ? "Pago / Add-on" : "Beta"}
             </Badge>
             <Badge variant="secondary">
-              {betaBillingLabel(feature.chargeDuringBeta)}
+              {isExempt ? "Isenção" : betaBillingLabel(feature.chargeDuringBeta)}
             </Badge>
             <Badge variant="secondary">
               {activeGrants.length}
@@ -66,7 +68,9 @@ export function BackofficeBetaFeatureCard({ feature }: Props) {
       <div className="flex flex-col gap-1 p-4">
         {activeGrants.length === 0 && (
           <p className="text-xs text-muted-foreground py-2 text-center">
-            Nenhum master no grupo beta desta funcionalidade.
+            {isExempt
+              ? "Nenhum master isento nesta funcionalidade."
+              : "Nenhum master no grupo beta desta funcionalidade."}
           </p>
         )}
 

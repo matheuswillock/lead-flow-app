@@ -111,10 +111,17 @@ export class WhatsAppStudioService implements IWhatsAppStudioService {
     return parseOutput<WhatsAppConnectionStateResponse>(response, "Erro ao atualizar status")
   }
 
-  async createAddonCheckout(teamId: string): Promise<{ checkoutUrl: string }> {
+  async createAddonCheckout(
+    teamId: string,
+    billingCycle?: "monthly" | "quarterly" | "semiannual" | "annual",
+  ): Promise<{ checkoutUrl: string }> {
     const response = await fetch(
       `${API_CLIENT_BASE}/teams/${encodeURIComponent(teamId)}/whatsapp-studio/addon-checkout`,
-      { method: "POST" },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(billingCycle ? { billingCycle } : {}),
+      },
     )
     return parseOutput<{ checkoutUrl: string }>(response, "Erro ao iniciar contratação do add-on")
   }

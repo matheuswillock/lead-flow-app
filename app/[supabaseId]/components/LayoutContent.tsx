@@ -156,12 +156,15 @@ export function LayoutContent({ children, supabaseId, defaultOpen }: LayoutConte
       ? requiredFeatureSlugs.find((slug) => isWaitlist(slug)) ?? null
       : null;
   const isWaitlistRoute = Boolean(matchedWaitlistSlug);
+  const isSelfPaywallWhatsAppRoute =
+    requiredFeatureSlugs.length === 1 && requiredFeatureSlugs[0] === "whatsapp";
   const canAccessWaitlist = isTeamMaster || activeRole === "manager";
   const shouldBlockByFeature =
     !shouldShowNoTeamsMessage &&
     !featureLoading &&
     !operationalAccessLoading &&
     !isWaitlistRoute &&
+    !isSelfPaywallWhatsAppRoute &&
     ((requiredFeatureSlugs.length > 0 && !requiredFeatureSlugs.some((slug) => hasAccess(slug))) ||
       (isAssociadosRoute && !operationalAccess.associadosQueue));
   const canShowWhatsNewModal = !shouldShowNoTeamsMessage && !shouldBlockByFeature && !isWaitlistRoute;

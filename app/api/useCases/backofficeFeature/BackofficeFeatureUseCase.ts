@@ -15,6 +15,7 @@ export interface AddBetaUserInput {
   profileId: string
   betaTeamScope: BackofficeBetaTeamScope
   teamIds?: string[]
+  grantType?: "BETA" | "EXEMPT"
 }
 
 export interface CreateBackofficeFeatureInput {
@@ -414,14 +415,21 @@ export class BackofficeFeatureUseCase {
         }
       }
 
+      const grantType = input.grantType ?? "BETA"
       const grant = await this.featureRepo.upsertBetaGrant({
         featureId,
         profileId: input.profileId,
+        grantType,
         betaTeamScope: input.betaTeamScope,
         teamIds: input.teamIds,
       })
 
-      return new Output(true, ["Usuário beta vinculado com sucesso"], [], this.mapBetaGrant(grant))
+      return new Output(
+        true,
+        [grantType === "EXEMPT" ? "Usuário isento vinculado com sucesso" : "Usuário beta vinculado com sucesso"],
+        [],
+        this.mapBetaGrant(grant)
+      )
     } catch (error) {
       console.error("[BackofficeFeatureUseCase][addBetaUser]", error)
       return new Output(false, [], ["Erro ao vincular usuário beta"], null)
@@ -431,7 +439,7 @@ export class BackofficeFeatureUseCase {
   async updateBetaUser(
     featureId: string,
     profileId: string,
-    input: Pick<AddBetaUserInput, "betaTeamScope" | "teamIds">
+    input: Pick<AddBetaUserInput, "betaTeamScope" | "teamIds" | "grantType">
   ): Promise<Output> {
     try {
       const feature = await this.featureRepo.findById(featureId)
@@ -455,37 +463,51 @@ export class BackofficeFeatureUseCase {
         }
       }
 
+      const grantType = input.grantType ?? "BETA"
       const grant = await this.featureRepo.upsertBetaGrant({
         featureId,
         profileId,
+        grantType,
         betaTeamScope: input.betaTeamScope,
         teamIds: input.teamIds,
       })
 
-      return new Output(true, ["Escopo beta atualizado com sucesso"], [], this.mapBetaGrant(grant))
+      return new Output(true, ["Escopo atualizado com sucesso"], [], this.mapBetaGrant(grant))
     } catch (error) {
       console.error("[BackofficeFeatureUseCase][updateBetaUser]", error)
       return new Output(false, [], ["Erro ao atualizar escopo beta"], null)
     }
   }
 
-  async removeBetaUser(featureId: string, profileId: string): Promise<Output> {
+  async removeBetaUser(
+    featureId: string,
+    profileId: string,
+    grantType: "BETA" | "EXEMPT" = "BETA"
+  ): Promise<Output> {
     try {
-      await this.featureRepo.disableBetaGrant(featureId, profileId)
-      return new Output(true, ["Usuário beta removido com sucesso"], [], null)
+      await this.featureRepo.disableBetaGrant(featureId, profileId, grantType)
+      return new Output(
+        true,
+        [grantType === "EXEMPT" ? "Usuário isento removido com sucesso" : "Usuário beta removido com sucesso"],
+        [],
+        null
+      )
     } catch (error) {
       console.error("[BackofficeFeatureUseCase][removeBetaUser]", error)
       return new Output(false, [], ["Erro ao remover usuário beta"], null)
     }
   }
 
-  async listBetaUsers(featureId: string): Promise<Output> {
+  async listBetaUsers(
+    featureId: string,
+    grantType: "BETA" | "EXEMPT" = "BETA"
+  ): Promise<Output> {
     try {
       const feature = await this.featureRepo.findById(featureId)
       if (!feature) {
         return new Output(false, [], ["Funcionalidade não encontrada"], null)
       }
-      const grants = await this.featureRepo.listBetaGrants(featureId)
+      const grants = await this.featureRepo.listBetaGrants(featureId, grantType)
       return new Output(true, [], [], grants.map((grant) => this.mapBetaGrant(grant)))
     } catch (error) {
       console.error("[BackofficeFeatureUseCase][listBetaUsers]", error)
@@ -499,6 +521,7 @@ export class BackofficeFeatureUseCase {
     return {
       id: grant.id,
       profileId: grant.profileId,
+      grantType: grant.grantType,
       isActive: grant.isActive,
       betaTeamScope: grant.betaTeamScope,
       teams: grant.teams.map((item) => ({

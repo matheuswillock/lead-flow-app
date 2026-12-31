@@ -686,8 +686,17 @@ enum BackofficeFeatureAccessLevel {
 
 enum BackofficeFeatureGrantType {
   BETA
+  EXEMPT
 
   @@map("backoffice_feature_grant_type")
+}
+
+enum TeamFeatureAddonStatus {
+  active
+  canceled
+  expired
+
+  @@map("team_feature_addon_status")
 }
 
 enum BackofficeBanStatus {
@@ -1260,6 +1269,7 @@ model Profile {
   pendingOperators                         PendingOperator[]                            @relation("PendingOperatorManager")
   pendingActions                           PendingAction[]                              @relation("PendingActionMaster")
   platformPurchases                        PlatformPurchase[]                           @relation("PlatformPurchaseProfile")
+  teamFeatureAddons                        TeamFeatureAddon[]                           @relation("TeamFeatureAddonMaster")
   teamsOwned                               Team[]                                       @relation("TeamMaster")
   teamMemberships                          TeamMember[]
   createdTeamTransferRoutes                TeamTransferRoute[]                          @relation("TeamTransferRouteCreator")
@@ -3524,6 +3534,7 @@ model Team {
   pendingOperators           PendingOperator[]
   pendingActions             PendingAction[]
   platformPurchases          PlatformPurchase[]            @relation("PlatformPurchaseTeam")
+  featureAddons              TeamFeatureAddon[]            @relation("TeamFeatureAddonTeam")
   notifications              Notification[]
   studioWebhookConfig        TeamStudioWebhookConfig?
   studioWebhookRequestLogs   TeamStudioWebhookRequestLog[]
@@ -4353,8 +4364,9 @@ model PlatformPurchase {
   createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  profile Profile @relation("PlatformPurchaseProfile", fields: [profileId], references: [id], onDelete: Cascade)
-  team    Team?   @relation("PlatformPurchaseTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  profile      Profile           @relation("PlatformPurchaseProfile", fields: [profileId], references: [id], onDelete: Cascade)
+  team         Team?             @relation("PlatformPurchaseTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  featureAddon TeamFeatureAddon? @relation("TeamFeatureAddonPurchase")
 
   @@unique([asaasPaymentId, asaasAccount], map: "corretor_studio_platform_purchases_asaas_payment_account_key")
   @@index([profileId, status], map: "corretor_studio_platform_purchases_profile_status_idx")
@@ -5329,6 +5341,31 @@ model BackofficeFeatureGrantTeam {
   @@index([grantId], map: "backoffice_feature_grant_teams_grant_id_idx")
   @@index([teamId], map: "backoffice_feature_grant_teams_team_id_idx")
   @@map("backoffice_feature_grant_teams")
+}
+
+model TeamFeatureAddon {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  teamId             String                 @map("team_id") @db.Uuid
+  masterProfileId    String                 @map("master_profile_id") @db.Uuid
+  featureSlug        String                 @map("feature_slug") @db.Text
+  productSlug        String                 @map("product_slug") @db.Text
+  billingCycle       String                 @map("billing_cycle") @db.Text
+  monthlyPrice       Decimal                @map("monthly_price") @db.Decimal(12, 2)
+  status             TeamFeatureAddonStatus @default(active)
+  currentPeriodStart DateTime               @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime               @map("current_period_end") @db.Timestamptz(6)
+  platformPurchaseId String?                @unique @map("platform_purchase_id") @db.Uuid
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team             Team              @relation("TeamFeatureAddonTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  masterProfile    Profile           @relation("TeamFeatureAddonMaster", fields: [masterProfileId], references: [id], onDelete: Cascade)
+  platformPurchase PlatformPurchase? @relation("TeamFeatureAddonPurchase", fields: [platformPurchaseId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, featureSlug], map: "team_feature_addons_team_feature_key")
+  @@index([masterProfileId, status], map: "team_feature_addons_master_status_idx")
+  @@index([featureSlug, status], map: "team_feature_addons_feature_status_idx")
+  @@map("team_feature_addons")
 }
 
 model BackofficeProductPaymentRule {

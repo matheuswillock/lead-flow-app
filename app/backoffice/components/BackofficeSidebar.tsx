@@ -165,6 +165,11 @@ const navigationItems: NavItem[] = [
         match: (pathname) => pathname.startsWith("/backoffice/features/beta"),
       },
       {
+        title: "Usuários Isentos",
+        url: "/backoffice/features/isentos",
+        match: (pathname) => pathname.startsWith("/backoffice/features/isentos"),
+      },
+      {
         title: "Lista de espera",
         url: "/backoffice/features/lista-de-espera",
         match: (pathname) => pathname.startsWith("/backoffice/features/lista-de-espera"),

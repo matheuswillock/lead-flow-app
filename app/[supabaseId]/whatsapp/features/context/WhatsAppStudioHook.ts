@@ -337,18 +337,24 @@ export function useWhatsAppStudioHook() {
     }
   }, [activeTeamId, connectionState?.hasAddonAccess, searchParams])
 
-  const handleStartAddonCheckout = useCallback(async () => {
-    if (!activeTeamId) return
-    setIsStartingCheckout(true)
-    try {
-      const { checkoutUrl } = await whatsAppStudioService.createAddonCheckout(activeTeamId)
-      router.push(checkoutUrl)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Erro ao iniciar checkout")
-    } finally {
-      setIsStartingCheckout(false)
-    }
-  }, [activeTeamId, router])
+  const handleStartAddonCheckout = useCallback(
+    async (billingCycle?: "monthly" | "quarterly" | "semiannual" | "annual") => {
+      if (!activeTeamId) return
+      setIsStartingCheckout(true)
+      try {
+        const { checkoutUrl } = await whatsAppStudioService.createAddonCheckout(
+          activeTeamId,
+          billingCycle,
+        )
+        router.push(checkoutUrl)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Erro ao iniciar checkout")
+      } finally {
+        setIsStartingCheckout(false)
+      }
+    },
+    [activeTeamId, router],
+  )
 
   const handleConnect = useCallback(async () => {
     if (!activeTeamId || connectionMutationRef.current) return

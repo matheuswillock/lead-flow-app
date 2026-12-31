@@ -1,5 +1,6 @@
 import type { Output } from "@/lib/output"
 import type {
+  AddonPurchasedEventInput,
   BackofficeEventKey,
   CriticalErrorEventInput,
   NewOpportunityEventInput,
@@ -10,6 +11,7 @@ import type {
 
 export const BACKOFFICE_NOTIFIER_EVENT_KEYS = [
   "purchase_confirmed",
+  "addon_purchased",
   "new_opportunity",
   "studio_signup",
   "critical_error",
@@ -56,6 +58,7 @@ export interface IBackofficeEventNotifierUseCase {
   deleteConfig(id: string): Promise<Output>
   sendTest(input?: SendTestBackofficeEventNotifierInput): Promise<Output>
   notifyPurchaseConfirmed(input: PurchaseConfirmedEventInput): Promise<Output>
+  notifyAddonPurchased(input: AddonPurchasedEventInput): Promise<Output>
   notifyNewOpportunity(input: NewOpportunityEventInput): Promise<Output>
   notifyStudioSignup(input: StudioSignupEventInput): Promise<Output>
   notifyCriticalError(input: CriticalErrorEventInput): Promise<Output>

@@ -70,6 +70,8 @@ export type SelfCheckoutContextValue = {
   setBillingType: (billingType: SelfCheckoutBillingType) => void
   /** Define a quantidade de usuários ou times adicionais, limitada de 0 ao máximo do contrato. */
   setExtraQuantity: (kind: "extraUsers" | "extraTeams", quantity: number) => void
+  /** Ativa ou desativa um adicional de funcionalidade (ex.: WhatsApp Studio). */
+  toggleFeatureAddon: (slug: string, selected: boolean) => void
   /** Texto digitado no campo de cupom (ainda não validado). */
   couponInput: string
   couponStatus: SelfCheckoutCouponStatus
@@ -197,6 +199,23 @@ export function SelfCheckoutProvider({
     const safe = Number.isFinite(quantity) ? Math.trunc(quantity) : 0
     const clamped = Math.min(SELF_CHECKOUT_EXTRAS_MAX, Math.max(0, safe))
     setValues((current) => (current[kind] === clamped ? current : { ...current, [kind]: clamped }))
+    setSubmitFailure(null)
+  }, [])
+
+  const toggleFeatureAddon = useCallback((slug: string, selected: boolean) => {
+    setValues((current) => {
+      const exists = current.selectedFeatureAddons.includes(slug)
+      if (selected && !exists) {
+        return { ...current, selectedFeatureAddons: [...current.selectedFeatureAddons, slug] }
+      }
+      if (!selected && exists) {
+        return {
+          ...current,
+          selectedFeatureAddons: current.selectedFeatureAddons.filter((item) => item !== slug),
+        }
+      }
+      return current
+    })
     setSubmitFailure(null)
   }, [])
 
@@ -385,6 +404,7 @@ export function SelfCheckoutProvider({
       setTermsAccepted,
       setBillingType,
       setExtraQuantity,
+      toggleFeatureAddon,
       couponInput,
       couponStatus,
       couponQuote,
@@ -415,6 +435,7 @@ export function SelfCheckoutProvider({
       setTermsAccepted,
       setBillingType,
       setExtraQuantity,
+      toggleFeatureAddon,
       couponInput,
       couponStatus,
       couponQuote,

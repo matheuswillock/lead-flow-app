@@ -152,6 +152,7 @@ export function BillingGracePaymentContainer() {
   const [removedUserIds, setRemovedUserIds] = useState<ReadonlySet<string>>(() => new Set());
   const [addedUsers, setAddedUsers] = useState<AddedRenewalUserDraft[]>([]);
   const [removedTeamIds, setRemovedTeamIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [removedAddonIds, setRemovedAddonIds] = useState<ReadonlySet<string>>(() => new Set());
   const [addedTeams, setAddedTeams] = useState<AddedRenewalTeamDraft[]>([]);
   const [teamValidationError, setTeamValidationError] = useState<string | null>(null);
   const [payerOverride, setPayerOverride] = useState<BillingPayer | null>(null)
@@ -179,6 +180,7 @@ export function BillingGracePaymentContainer() {
   // Todos começam mantidos; o master desmarca quem não deve continuar.
   const keptUserIds = (cycleQuote?.accountUsers ?? []).map((user) => user.id).filter((id) => !removedUserIds.has(id));
   const keptTeamIds = (cycleQuote?.accountTeams ?? []).map((team) => team.id).filter((id) => !removedTeamIds.has(id));
+  const keptAddonIds = (cycleQuote?.billedAddons ?? []).map((addon) => addon.id).filter((id) => !removedAddonIds.has(id));
   const addedTeamNames = addedTeams.map((team) => team.name.trim());
   const normalizedAddedUsers: BillingGraceAddedUserInput[] = addedUsers.map((user) => ({
     name: user.name.trim(),
@@ -187,6 +189,7 @@ export function BillingGracePaymentContainer() {
   }));
   const teamSelection = {
     keptTeamIds: new Set(keptTeamIds),
+    keptAddonIds: new Set(keptAddonIds),
     addedTeamNames,
     addedUsers: normalizedAddedUsers,
   };
@@ -261,6 +264,15 @@ export function BillingGracePaymentContainer() {
       const next = new Set(current);
       if (kept) next.delete(teamId);
       else next.add(teamId);
+      return next;
+    });
+  };
+  const toggleAddon = (addonId: string, kept: boolean) => {
+    setTeamValidationError(null);
+    setRemovedAddonIds((current) => {
+      const next = new Set(current);
+      if (kept) next.delete(addonId);
+      else next.add(addonId);
       return next;
     });
   };
@@ -353,7 +365,7 @@ export function BillingGracePaymentContainer() {
     }
     if (!(await confirmation.ensureConfirmed())) return;
     const effectiveAddedUsers = selected.unlimitedUsers ? [] : normalizedAddedUsers;
-    const teamPayload = { keptTeamIds, addedTeamNames, addedUsers: effectiveAddedUsers };
+    const teamPayload = { keptTeamIds, keptAddonIds, addedTeamNames, addedUsers: effectiveAddedUsers };
     if (method === "PIX") {
       await createPayment(payer, cycle, keptUserIds, teamPayload);
       return;
@@ -405,6 +417,8 @@ export function BillingGracePaymentContainer() {
           addedUsers={addedUsers}
           keptTeamIds={new Set(keptTeamIds)}
           addedTeams={addedTeams}
+          accountAddons={cycleQuote?.billedAddons ?? []}
+          keptAddonIds={new Set(keptAddonIds)}
           disabled={isLoading}
           onToggleUser={toggleUser}
           onAddUser={addUser}
@@ -414,6 +428,7 @@ export function BillingGracePaymentContainer() {
           onAddTeam={addTeam}
           onChangeAddedTeamName={changeAddedTeamName}
           onRemoveAddedTeam={removeAddedTeam}
+          onToggleAddon={toggleAddon}
           onKeepUnlimited={keepUnlimitedCycle ? () => selectKeepUnlimitedCycle(keepUnlimitedCycle) : undefined}
         />
       ) : null}
@@ -619,6 +634,15 @@ export function BillingGracePaymentContainer() {
                   value={`+ ${formatBRL(selected.extraTeamsTotal)}`}
                 />
               ) : null}
+              {selected && (selected.billedAddons?.length ?? 0) > 0
+                ? selected.billedAddons!.map((addon) => (
+                    <SummaryRow
+                      key={addon.id}
+                      label={addon.label}
+                      value={`+ ${formatBRL(addon.monthlyPrice * selected.months)}`}
+                    />
+                  ))
+                : null}
               <SummaryRow label="Forma de pagamento" value={METHOD_LABEL[method]} />
             </dl>
 

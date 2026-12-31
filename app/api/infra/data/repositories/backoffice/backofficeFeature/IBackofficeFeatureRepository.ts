@@ -70,6 +70,7 @@ export interface UpdateBackofficeFeatureInput {
 export interface UpsertBackofficeFeatureBetaGrantInput {
   featureId: string
   profileId: string
+  grantType?: "BETA" | "EXEMPT"
   accessLevel?: BackofficeFeatureAccessLevel
   betaTeamScope: BackofficeBetaTeamScope
   teamIds?: string[]
@@ -128,7 +129,7 @@ export interface IBackofficeFeatureRepository {
     featureId: string,
     rules: ReplaceBackofficeFeatureAccessRuleInput[]
   ): Promise<void>
-  disableBetaGrant(featureId: string, profileId: string): Promise<void>
-  listBetaGrants(featureId: string): Promise<BackofficeBetaGrantWithRelations[]>
+  disableBetaGrant(featureId: string, profileId: string, grantType?: "BETA" | "EXEMPT"): Promise<void>
+  listBetaGrants(featureId: string, grantType?: "BETA" | "EXEMPT"): Promise<BackofficeBetaGrantWithRelations[]>
   listActiveBetaGrantsForProfile(profileId: string): Promise<Array<Pick<BackofficeFeatureGrant, "featureId">>>
 }

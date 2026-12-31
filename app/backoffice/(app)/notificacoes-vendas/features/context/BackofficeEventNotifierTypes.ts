@@ -1,5 +1,6 @@
 export type BackofficeEventKey =
   | "purchase_confirmed"
+  | "addon_purchased"
   | "new_opportunity"
   | "studio_signup"
   | "critical_error"

@@ -64,6 +64,7 @@ export function WhatsAppSettingsContainer() {
         <WhatsAppPaywallCard
           isMaster={Boolean(currentUser?.isMaster)}
           isStartingCheckout={isStartingCheckout}
+          addonOffer={connectionState?.addonOffer}
           onStartCheckout={handleStartAddonCheckout}
         />
       </div>

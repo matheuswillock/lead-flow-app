@@ -143,6 +143,7 @@ export function WhatsAppStudioContainer() {
       <WhatsAppPaywallCard
         isMaster={Boolean(currentUser?.isMaster)}
         isStartingCheckout={isStartingCheckout}
+        addonOffer={connectionState?.addonOffer}
         onStartCheckout={handleStartAddonCheckout}
       />
     )

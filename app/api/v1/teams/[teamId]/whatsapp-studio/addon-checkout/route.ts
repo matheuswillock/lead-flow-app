@@ -7,6 +7,7 @@ import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-i
 
 const bodySchema = z.object({
   billingType: z.enum(["PIX", "CREDIT_CARD"]).optional(),
+  billingCycle: z.enum(["monthly", "quarterly", "semiannual", "annual"]).optional(),
 })
 
 export async function POST(
@@ -38,6 +39,7 @@ export async function POST(
     const output = await createWhatsAppStudioAddonCheckoutUseCase.execute({
       access: auth.access,
       billingType: parsed.data.billingType,
+      billingCycle: parsed.data.billingCycle,
     })
 
     if (!output.isValid) {

@@ -191,6 +191,86 @@ export class PlatformCheckoutUseCase {
     }
   }
 
+  async updateAddonMonthsForOwner(
+    checkoutId: string,
+    ownerProfileId: string,
+    months: number,
+  ): Promise<Output> {
+    try {
+      const purchase = checkoutId?.trim() ? await this.purchaseRepo.findById(checkoutId) : null
+      if (!purchase || purchase.profileId !== ownerProfileId) {
+        return new Output(false, [], ["Checkout não encontrado"], null)
+      }
+      if (purchase.status !== "pending") {
+        return new Output(false, [], ["Não é possível alterar a duração após o pagamento"], null)
+      }
+      if (purchase.purchaseType !== "feature_addon") {
+        return new Output(false, [], ["Ajuste de duração disponível apenas para add-ons"], null)
+      }
+
+      const rawMeta =
+        purchase.metadata && typeof purchase.metadata === "object" && !Array.isArray(purchase.metadata)
+          ? (purchase.metadata as Record<string, unknown>)
+          : {}
+      const {
+        WHATSAPP_STUDIO_MONTHLY_PRICE,
+        resolveAddonCycleForMonths,
+        resolveAddonDurationLabel,
+        resolveCycleMonths,
+      } = await import("@/lib/whatsapp-studio/addon-cycles")
+      const { normalizeRenewalCycle } = await import("@/lib/payment-provider/renewal-cycle")
+
+      const maxMonths =
+        typeof rawMeta.maxMonths === "number" && Number.isFinite(rawMeta.maxMonths) && rawMeta.maxMonths >= 1
+          ? Math.trunc(rawMeta.maxMonths)
+          : resolveCycleMonths(
+              normalizeRenewalCycle(
+                typeof rawMeta.currentSubscriptionCycle === "string"
+                  ? rawMeta.currentSubscriptionCycle
+                  : null,
+              ) ?? "monthly",
+            )
+      const safeMonths = Math.trunc(months)
+      if (!Number.isFinite(safeMonths) || safeMonths < 1 || safeMonths > maxMonths) {
+        return new Output(
+          false,
+          [],
+          [`Escolha entre 1 e ${maxMonths} ${maxMonths === 1 ? "mês" : "meses"} (limite do seu ciclo atual)`],
+          null,
+        )
+      }
+
+      const monthlyPrice =
+        typeof rawMeta.monthlyPrice === "number" &&
+        Number.isFinite(rawMeta.monthlyPrice) &&
+        rawMeta.monthlyPrice > 0
+          ? rawMeta.monthlyPrice
+          : WHATSAPP_STUDIO_MONTHLY_PRICE
+      const nextAmount = Math.round(monthlyPrice * safeMonths * 100) / 100
+      const productName =
+        typeof rawMeta.productName === "string" && rawMeta.productName.trim()
+          ? rawMeta.productName.trim()
+          : "WhatsApp Studio"
+      const durationLabel = resolveAddonDurationLabel(safeMonths)
+
+      const updated = await this.purchaseRepo.update(purchase.id, {
+        amount: nextAmount,
+        quantity: safeMonths,
+        description: `Add-on ${productName} — ${durationLabel}`,
+        metadata: {
+          ...rawMeta,
+          selectedMonths: safeMonths,
+          billingCycle: resolveAddonCycleForMonths(safeMonths),
+        } as Prisma.InputJsonValue,
+      })
+
+      return new Output(true, ["Duração atualizada"], [], toOwnerDetails(updated))
+    } catch (error) {
+      console.error("[PlatformCheckoutUseCase][updateAddonMonthsForOwner]", error)
+      return new Output(false, [], ["Erro ao atualizar duração do adicional"], null)
+    }
+  }
+
   // Baixa externa feita pelo backoffice: grava `metadata.externalPayment` e aplica a compra como
   // paga (e os créditos de e-mail, como o webhook faz). Com `asaasPaymentId`, a cobrança já foi
   // cancelada lá; sem ele, a compra nunca teve cobrança nesse provedor.
@@ -256,6 +336,26 @@ export class PlatformCheckoutUseCase {
             false,
             [],
             ["Compra marcada como paga, mas os créditos de e-mail não foram aplicados"],
+            null
+          )
+        }
+      }
+
+      if (purchase.purchaseType === "feature_addon" && purchase.teamId) {
+        const { applyFeatureAddonPaidPurchaseUseCase } = await import(
+          "@/app/api/useCases/whatsappStudio/ApplyFeatureAddonPaidPurchaseUseCase"
+        )
+        const addon = await applyFeatureAddonPaidPurchaseUseCase.apply({
+          paymentId: input.asaasPaymentId,
+          externalReference: purchase.externalReference,
+          checkoutId: purchase.id,
+          account: input.account,
+        })
+        if (!addon.applied && !addon.alreadyApplied) {
+          return new Output(
+            false,
+            [],
+            ["Compra marcada como paga, mas o add-on não foi ativado"],
             null
           )
         }
