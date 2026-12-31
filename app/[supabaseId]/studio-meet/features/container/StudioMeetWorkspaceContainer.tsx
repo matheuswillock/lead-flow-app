@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type FormEvent } from "react"
-import { Copy, Play, Plus, Power, RefreshCw, Video } from "lucide-react"
+import { Copy, Film, Play, Plus, Power, RefreshCw, Video } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/reui/button"
 import {
@@ -31,6 +31,7 @@ import {
 } from "@/components/reui/tooltip"
 import { toast } from "@/components/smoothui/toast"
 import { useUserContext } from "@/app/context/UserContext"
+import { StudioMeetRecordingDialog } from "@/components/studio-meet/StudioMeetRecordingDialog"
 import { StudioMeetRoomStage } from "@/components/studio-meet/StudioMeetRoomStage"
 import { buildStudioMeetPath } from "@/lib/studio-meet/room-rules"
 import { useStudioMeetWorkspace } from "../context/StudioMeetWorkspaceContext"
@@ -64,6 +65,24 @@ export function StudioMeetWorkspaceContainer() {
   const [durationMinutes, setDurationMinutes] = useState("30")
   const [filterTab, setFilterTab] = useState<"all" | "active" | "ended">("all")
   const [search, setSearch] = useState("")
+  const [recordingDialogRoom, setRecordingDialogRoom] = useState<{
+    code: string
+    title: string
+  } | null>(null)
+
+  const formatRetentionLabel = (room: (typeof rooms)[number]) => {
+    if (room.recordingStatus === "expired") return "Expirado (transcrição salva)"
+    if (room.recordingExpiresAt) {
+      const expiresDate = new Date(room.recordingExpiresAt)
+      const diffDays = Math.max(0, Math.ceil((expiresDate.getTime() - Date.now()) / 86_400_000))
+      return `Salvo por ${diffDays}d (até ${expiresDate.toLocaleDateString("pt-BR")})`
+    }
+    if (room.recordingStatus === "uploaded") return "Disponível"
+    if (room.transcriptionStatus === "pending" || room.transcriptionStatus === "processing") {
+      return "Transcrevendo..."
+    }
+    return "—"
+  }
 
   const filteredRooms = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -114,6 +133,7 @@ export function StudioMeetWorkspaceContainer() {
           teamId={teamId ?? undefined}
           supabaseId={supabaseId}
           localAvatarUrl={user?.profileIconUrl ?? null}
+          recordingConfig={activeSession.recordingConfig}
           onLeave={leaveSession}
         />
       </div>
@@ -204,6 +224,7 @@ export function StudioMeetWorkspaceContainer() {
                     <TableHead>Link da reunião</TableHead>
                     <TableHead>Horário</TableHead>
                     <TableHead>Duração</TableHead>
+                    <TableHead>Retenção do vídeo</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Ações</TableHead>
                   </TableRow>
@@ -258,6 +279,9 @@ export function StudioMeetWorkspaceContainer() {
                         <TableCell className="text-xs text-muted-foreground">
                           {room.durationMinutes + room.extendedMinutes} min
                         </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatRetentionLabel(room)}
+                        </TableCell>
                         <TableCell>
                           <Badge variant={room.status === "live" ? "default" : "secondary"}>
                             {STATUS_LABEL[room.status] ?? room.status}
@@ -265,6 +289,25 @@ export function StudioMeetWorkspaceContainer() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center justify-end gap-1">
+                            {(room.recordingStatus || room.transcriptionStatus) && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Assistir gravação e transcrição de ${room.title}`}
+                                    onClick={() =>
+                                      setRecordingDialogRoom({ code: room.code, title: room.title })
+                                    }
+                                    className="size-9"
+                                  >
+                                    <Film className="size-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Assistir, baixar e ver transcrição</TooltipContent>
+                              </Tooltip>
+                            )}
                             {!isClosed && (
                               <>
                                 <Tooltip>
@@ -325,6 +368,11 @@ export function StudioMeetWorkspaceContainer() {
                           })}{" "}
                           • {room.durationMinutes + room.extendedMinutes} min
                         </p>
+                        {(room.recordingStatus || room.transcriptionStatus) && (
+                          <p className="text-xs text-muted-foreground">
+                            Retenção: {formatRetentionLabel(room)}
+                          </p>
+                        )}
                       </div>
                       <Badge variant={room.status === "live" ? "default" : "secondary"} className="shrink-0">
                         {STATUS_LABEL[room.status] ?? room.status}
@@ -347,6 +395,26 @@ export function StudioMeetWorkspaceContainer() {
                         </TooltipTrigger>
                         <TooltipContent>Copiar link da reunião</TooltipContent>
                       </Tooltip>
+
+                      {(room.recordingStatus || room.transcriptionStatus) && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Assistir gravação e transcrição de ${room.title}`}
+                              onClick={() =>
+                                setRecordingDialogRoom({ code: room.code, title: room.title })
+                              }
+                              className="min-h-11 min-w-11"
+                            >
+                              <Film className="size-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Assistir, baixar e ver transcrição</TooltipContent>
+                        </Tooltip>
+                      )}
 
                       {!isClosed && (
                         <>
@@ -442,6 +510,18 @@ export function StudioMeetWorkspaceContainer() {
             </form>
           </DialogContent>
         </Dialog>
+        {teamId && recordingDialogRoom && (
+          <StudioMeetRecordingDialog
+            open={Boolean(recordingDialogRoom)}
+            onOpenChange={(open) => {
+              if (!open) setRecordingDialogRoom(null)
+            }}
+            teamId={teamId}
+            supabaseId={supabaseId}
+            roomCode={recordingDialogRoom.code}
+            roomTitle={recordingDialogRoom.title}
+          />
+        )}
       </div>
     </TooltipProvider>
   )

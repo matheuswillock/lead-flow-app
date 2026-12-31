@@ -39,11 +39,14 @@ import {
 import { toast } from "@/components/smoothui/toast"
 import { API_CLIENT_BASE } from "@/lib/route-map"
 import { getParticipantInitials, parseParticipantAvatarUrl } from "@/lib/studio-meet/avatar"
+import { StudioMeetAvRecorder } from "@/lib/studio-meet/room-av-recorder"
+import type { StudioMeetRecordingQualityPreset } from "@/lib/studio-meet/recording-config"
 import {
   StudioMeetChatPanel,
   type MessageReactionsMap,
   type StudioMeetChatItem,
 } from "./StudioMeetChatPanel"
+import { StudioMeetDeviceSettingsPopover } from "./StudioMeetDeviceSettingsPopover"
 
 export interface StudioMeetStageProps {
   token: string
@@ -55,6 +58,11 @@ export interface StudioMeetStageProps {
   teamId?: string
   supabaseId?: string
   localAvatarUrl?: string | null
+  recordingConfig?: {
+    chunkDurationMinutes: number
+    retentionDays: number
+    qualityPreset: StudioMeetRecordingQualityPreset
+  }
   onLeave: () => void
 }
 
@@ -94,10 +102,14 @@ function StageInner({
   teamId,
   supabaseId,
   localAvatarUrl,
+  recordingConfig,
   onLeave,
 }: Omit<StudioMeetStageProps, "token" | "serverUrl">) {
   const room = useRoomContext()
   const participants = useParticipants()
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const recorderRef = useRef<StudioMeetAvRecorder | null>(null)
+  const [isRecordingActive, setIsRecordingActive] = useState(false)
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
     useLocalParticipant()
   const tracks = useTracks(
@@ -456,15 +468,83 @@ function StageInner({
     [tracks],
   )
 
+  useEffect(() => {
+    if (role !== "organizer" || !teamId || !supabaseId || !stageRef.current) return
+
+    const recorder = new StudioMeetAvRecorder({
+      teamId,
+      supabaseId,
+      roomCode,
+      chunkDurationMinutes: recordingConfig?.chunkDurationMinutes,
+      qualityPreset: recordingConfig?.qualityPreset,
+      stageContainer: stageRef.current,
+      getAudioTracks: () => {
+        const audioTracks: MediaStreamTrack[] = []
+        const localMic = localParticipant.getTrackPublication(Track.Source.Microphone)?.track
+        if (localMic?.mediaStreamTrack) audioTracks.push(localMic.mediaStreamTrack)
+        for (const p of room.remoteParticipants.values()) {
+          const remoteMic = p.getTrackPublication(Track.Source.Microphone)?.track
+          if (remoteMic?.mediaStreamTrack) audioTracks.push(remoteMic.mediaStreamTrack)
+        }
+        return audioTracks
+      },
+      onStateChange: (state) => setIsRecordingActive(state.isRecording),
+    })
+
+    recorder.start()
+    recorderRef.current = recorder
+
+    const handlePageHide = () => {
+      void recorder.stopAndFinalize()
+    }
+    window.addEventListener("pagehide", handlePageHide)
+
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      void recorder.stopAndFinalize()
+      recorderRef.current = null
+    }
+  }, [
+    localParticipant,
+    recordingConfig?.chunkDurationMinutes,
+    recordingConfig?.qualityPreset,
+    role,
+    room,
+    roomCode,
+    supabaseId,
+    teamId,
+  ])
+
+  const handleLeaveRoom = useCallback(async () => {
+    if (recorderRef.current) {
+      await recorderRef.current.stopAndFinalize()
+      recorderRef.current = null
+    }
+    onLeave()
+  }, [onLeave])
+
   return (
     <TooltipProvider>
-      <div className="flex h-full min-h-[82vh] flex-col overflow-hidden rounded-2xl bg-[#131314] text-zinc-50">
+      <div
+        ref={stageRef}
+        className="flex h-full min-h-[82vh] flex-col overflow-hidden rounded-2xl bg-[#131314] text-zinc-50"
+      >
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-zinc-300">
           <div className="flex min-w-0 items-center gap-2">
             <Video className="size-4 shrink-0 text-primary" />
             <span className="truncate text-sm font-medium text-zinc-100">{roomTitle}</span>
             <span className="text-zinc-600">|</span>
             <span className="font-mono text-zinc-400">{roomCode}</span>
+            {isRecordingActive && (
+              <Badge
+                data-testid="studio-meet-recording-badge"
+                variant="destructive"
+                className="ml-1 gap-1.5 text-[11px]"
+              >
+                <span className="size-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none" />
+                Gravando
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -784,6 +864,8 @@ function StageInner({
               </Tooltip>
             )}
 
+            <StudioMeetDeviceSettingsPopover />
+
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -791,7 +873,7 @@ function StageInner({
                   size="icon"
                   variant="destructive"
                   aria-label="Sair da reunião"
-                  onClick={onLeave}
+                  onClick={() => void handleLeaveRoom()}
                   className="h-11 w-14 rounded-full"
                 >
                   <PhoneOff className="size-5" />
@@ -894,6 +976,7 @@ export function StudioMeetRoomStage(props: StudioMeetStageProps) {
         teamId={props.teamId}
         supabaseId={props.supabaseId}
         localAvatarUrl={props.localAvatarUrl}
+        recordingConfig={props.recordingConfig}
         onLeave={props.onLeave}
       />
     </LiveKitRoom>
