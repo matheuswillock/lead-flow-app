@@ -25,6 +25,7 @@ function createRepositoryMock(
     countUnreadByRecipient: async () => 0,
     markAllAsReadByRecipient: async () => 0,
     markSelectedAsReadByRecipient: async () => 0,
+    markSelectedAsUnreadByRecipient: async () => 0,
     deleteByRecipient: async () => 0,
     findProfileDisplayNames: async () => [],
     ...overrides,
@@ -55,6 +56,43 @@ describe("NotificationService + NotificationUseCase", () => {
     });
     expect(deleted).toBe(1);
     expect(deleteSpy).toHaveBeenCalledWith("prof-1", ["n3"]);
+  });
+
+  it("NotificationService volta para não vista só as notificações do destinatário", async () => {
+    const markUnreadSpy = mock(async () => 1);
+    const service = new NotificationService(
+      createRepositoryMock({ markSelectedAsUnreadByRecipient: markUnreadSpy }),
+    );
+
+    expect(
+      await service.markSelectedAsUnreadByRecipient({
+        recipientProfileId: "prof-1",
+        notificationIds: ["n1", "n1", ""],
+      }),
+    ).toBe(1);
+    expect(markUnreadSpy).toHaveBeenCalledWith("prof-1", ["n1"]);
+  });
+
+  it("NotificationUseCase repassa o filtro da lista e valida não vista sem ids", async () => {
+    const originalList = notificationService.listByRecipient.bind(notificationService);
+    const listMock = mock(async () => ({ notifications: [], total: 0 }));
+    notificationService.listByRecipient = listMock;
+
+    try {
+      const useCase = new NotificationUseCase();
+      await useCase.listNotifications({ recipientProfileId: "prof-1", limit: 20, filter: "urgent" });
+      expect(listMock).toHaveBeenCalledWith({
+        recipientProfileId: "prof-1",
+        limit: 20,
+        offset: 0,
+        filter: "urgent",
+      });
+
+      const empty = await useCase.markSelectedAsUnread({ recipientProfileId: "prof-1", notificationIds: [" "] });
+      expect(empty.isValid).toBe(false);
+    } finally {
+      notificationService.listByRecipient = originalList;
+    }
   });
 
   it("NotificationUseCase valida listas vazias antes de chamar o serviço", async () => {

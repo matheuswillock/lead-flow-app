@@ -2254,7 +2254,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/notifications?limit=20&offset=0",
+              "raw": "{{baseUrl}}/api/v1/notifications?limit=20&offset=0&filter=all",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2271,10 +2271,14 @@
                 {
                   "key": "offset",
                   "value": "0"
+                },
+                {
+                  "key": "filter",
+                  "value": "all"
                 }
               ]
             },
-            "description": "Lista notificações do usuário autenticado de forma paginada."
+            "description": "Lista notificações do usuário autenticado de forma paginada. filter: all (padrão), unread ou urgent."
           },
           "response": []
         },
@@ -2298,7 +2302,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"notificationIds\": [\n    \"{{notificationId}}\"\n  ]\n}"
+              "raw": "{\n  \"notificationIds\": [\n    \"{{notificationId}}\"\n  ],\n  \"isRead\": true\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/notifications",
@@ -2311,7 +2315,7 @@
                 "notifications"
               ]
             },
-            "description": "Marca notificações selecionadas como vistas (ou todas quando enviado sem notificationIds)."
+            "description": "Marca notificações selecionadas como vistas (ou todas quando enviado sem notificationIds). Com isRead: false e notificationIds, volta as selecionadas para não vistas."
           },
           "response": []
         },

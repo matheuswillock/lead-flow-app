@@ -1,4 +1,9 @@
+import type { Prisma } from "@prisma/client"
 import prisma from "@/app/api/infra/data/prisma"
+import {
+  URGENT_NOTIFICATION_TYPES,
+  type NotificationListFilter,
+} from "@/lib/notifications/notification-list-filter"
 import type {
   CreatedNotificationRecord,
   CreateNotificationRecordInput,
@@ -7,6 +12,12 @@ import type {
   InsertActivityReactionRawInput,
   NotificationListRecord,
 } from "./INotificationRepository"
+
+const FILTER_WHERE: Record<NotificationListFilter, Prisma.NotificationWhereInput> = {
+  all: {},
+  unread: { isRead: false },
+  urgent: { type: { in: [...URGENT_NOTIFICATION_TYPES] } },
+}
 
 export class NotificationRepository implements INotificationRepository {
   async createSystemNotification(input: CreateSystemNotificationInput): Promise<void> {
@@ -88,12 +99,16 @@ export class NotificationRepository implements INotificationRepository {
     recipientProfileId: string
     limit: number
     offset: number
+    filter?: NotificationListFilter
   }): Promise<{ notifications: NotificationListRecord[]; total: number }> {
+    const where: Prisma.NotificationWhereInput = {
+      ...FILTER_WHERE[input.filter ?? "all"],
+      recipientProfileId: input.recipientProfileId,
+    }
+
     const [notifications, total] = await Promise.all([
       prisma.notification.findMany({
-        where: {
-          recipientProfileId: input.recipientProfileId,
-        },
+        where,
         select: {
           id: true,
           recipientProfileId: true,
@@ -119,11 +134,7 @@ export class NotificationRepository implements INotificationRepository {
         take: input.limit,
         skip: input.offset,
       }),
-      prisma.notification.count({
-        where: {
-          recipientProfileId: input.recipientProfileId,
-        },
-      }),
+      prisma.notification.count({ where }),
     ])
 
     return { notifications, total }
@@ -168,6 +179,27 @@ export class NotificationRepository implements INotificationRepository {
       data: {
         isRead: true,
         readAt: new Date(),
+      },
+    })
+
+    return result.count
+  }
+
+  async markSelectedAsUnreadByRecipient(
+    recipientProfileId: string,
+    notificationIds: string[],
+  ): Promise<number> {
+    if (notificationIds.length === 0) return 0
+
+    const result = await prisma.notification.updateMany({
+      where: {
+        recipientProfileId,
+        id: { in: notificationIds },
+        isRead: true,
+      },
+      data: {
+        isRead: false,
+        readAt: null,
       },
     })
 

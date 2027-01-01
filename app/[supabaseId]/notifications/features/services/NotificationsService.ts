@@ -50,6 +50,9 @@ export class NotificationsService implements INotificationsService {
     if (typeof params.offset === "number") {
       searchParams.set("offset", String(params.offset));
     }
+    if (params.filter && params.filter !== "all") {
+      searchParams.set("filter", params.filter);
+    }
 
     const query = searchParams.toString();
     const response = await fetch(`${this.baseUrl}${query ? `?${query}` : ""}`, {
@@ -105,9 +108,10 @@ export class NotificationsService implements INotificationsService {
     return Number((output.result as { markedCount?: number }).markedCount ?? 0);
   }
 
-  async markSelectedAsRead(
+  async setSelectedReadState(
     context: NotificationRequestContext,
     notificationIds: string[],
+    isRead: boolean,
   ): Promise<number> {
     const response = await fetch(this.baseUrl, {
       method: "PATCH",
@@ -115,12 +119,12 @@ export class NotificationsService implements INotificationsService {
         "Content-Type": "application/json",
         "x-team-id": context.teamId,
       },
-      body: JSON.stringify({ notificationIds }),
+      body: JSON.stringify({ notificationIds, isRead }),
     });
 
     const output = await this.parseOutput(response);
     if (!response.ok || !output.isValid || !output.result) {
-      this.throwFromResponse(response, output, "Erro ao marcar notificações como vistas");
+      this.throwFromResponse(response, output, "Erro ao atualizar notificações selecionadas");
     }
 
     return Number((output.result as { markedCount?: number }).markedCount ?? 0);

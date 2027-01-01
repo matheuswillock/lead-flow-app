@@ -6,6 +6,7 @@ import {
   notificationRepository,
 } from "@/app/api/infra/data/repositories/notification/NotificationRepository";
 import type { INotificationRepository } from "@/app/api/infra/data/repositories/notification/INotificationRepository";
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter";
 
 type MentionNotificationInput = {
   teamId: string;
@@ -92,6 +93,7 @@ type ListNotificationsInput = {
   recipientProfileId: string;
   limit: number;
   offset: number;
+  filter?: NotificationListFilter;
 };
 
 type RecipientNotificationsInput = {
@@ -612,6 +614,18 @@ export class NotificationService {
     if (uniqueIds.length === 0) return 0;
 
     const count = await this.repository.markSelectedAsReadByRecipient(
+      input.recipientProfileId,
+      uniqueIds,
+    );
+    this.invalidateRecipients([input.recipientProfileId]);
+    return count;
+  }
+
+  async markSelectedAsUnreadByRecipient(input: RecipientNotificationIdsInput) {
+    const uniqueIds = Array.from(new Set(input.notificationIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return 0;
+
+    const count = await this.repository.markSelectedAsUnreadByRecipient(
       input.recipientProfileId,
       uniqueIds,
     );

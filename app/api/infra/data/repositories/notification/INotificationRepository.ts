@@ -1,4 +1,5 @@
 import type { NotificationType, Prisma } from "@prisma/client"
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter"
 
 export interface CreateSystemNotificationInput {
   teamId: string
@@ -66,10 +67,12 @@ export interface INotificationRepository extends ISystemNotificationWriter {
     recipientProfileId: string
     limit: number
     offset: number
+    filter?: NotificationListFilter
   }): Promise<{ notifications: NotificationListRecord[]; total: number }>
   countUnreadByRecipient(recipientProfileId: string): Promise<number>
   markAllAsReadByRecipient(recipientProfileId: string): Promise<number>
   markSelectedAsReadByRecipient(recipientProfileId: string, notificationIds: string[]): Promise<number>
+  markSelectedAsUnreadByRecipient(recipientProfileId: string, notificationIds: string[]): Promise<number>
   deleteByRecipient(recipientProfileId: string, notificationIds: string[]): Promise<number>
   findProfileDisplayNames(
     profileIds: string[],

@@ -16,6 +16,8 @@ import { useUser } from "@/app/context/UserContext";
 import { useTimezone } from "@/app/context/TimezoneContext";
 import type { NotificationItem } from "../context/NotificationsTypes";
 import { useNotifications } from "../context/NotificationsHook";
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter";
+import { NotificationsFilter } from "../components/NotificationsFilter";
 import { NotificationsList } from "../components/NotificationsList";
 import { NotificationsPagination } from "../components/NotificationsPagination";
 import {
@@ -25,6 +27,36 @@ import {
 import { NotificationsSettingsSheet } from "../components/NotificationsSettingsSheet";
 
 const DEFAULT_PAGE_SIZE = 20;
+
+const EMPTY_COPY: Record<NotificationListFilter, { title: string; description: string }> = {
+  all: {
+    title: "Nenhuma notificação",
+    description: "Você não tem notificações até o momento.",
+  },
+  unread: {
+    title: "Nenhuma notificação não vista",
+    description: "Você já viu todas as suas notificações.",
+  },
+  urgent: {
+    title: "Nenhuma notificação urgente",
+    description: "Nada precisa da sua ação agora.",
+  },
+};
+
+function getReadStateToast(count: number, isRead: boolean) {
+  const state = isRead ? "vista" : "não vista";
+  return count === 1
+    ? `Notificação marcada como ${state}.`
+    : `${count} notificações marcadas como ${state}s.`;
+}
+
+function getSubtitle(filter: NotificationListFilter, total: number, unreadCount: number) {
+  const noun = total === 1 ? "notificação" : "notificações";
+  const unread = `${unreadCount} não ${unreadCount === 1 ? "vista" : "vistas"}`;
+  if (filter === "unread") return unread;
+  if (filter === "urgent") return `${total} ${noun} ${total === 1 ? "urgente" : "urgentes"} · ${unread} no total`;
+  return total > 0 ? `${total} ${noun} · ${unread}` : "Sem notificações no momento";
+}
 
 export function NotificationsContainer() {
   const params = useParams();
@@ -37,11 +69,12 @@ export function NotificationsContainer() {
     realtimeRevision,
     listNotificationsPage,
     markAllAsRead,
-    markSelectedAsRead,
+    setSelectedReadState,
     deleteNotifications,
   } = useNotifications();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [filter, setFilter] = useState<NotificationListFilter>("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [rows, setRows] = useState<NotificationItem[]>([]);
@@ -72,6 +105,7 @@ export function NotificationsContainer() {
         const result = await listNotificationsPage({
           limit: targetPageSize,
           offset: (targetPage - 1) * targetPageSize,
+          filter,
         });
 
         if (requestCounterRef.current !== requestId) return;
@@ -96,7 +130,7 @@ export function NotificationsContainer() {
         }
       }
     },
-    [supabaseId, activeTeamId, user?.id, listNotificationsPage],
+    [supabaseId, activeTeamId, user?.id, listNotificationsPage, filter],
   );
 
   useEffect(() => {
@@ -122,6 +156,12 @@ export function NotificationsContainer() {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
+  }, []);
+
+  const handleFilterChange = useCallback((nextFilter: NotificationListFilter) => {
+    setSelectedIds([]);
+    setPage(1);
+    setFilter(nextFilter);
   }, []);
 
   const handlePageSizeChange = useCallback((nextValue: string) => {
@@ -152,39 +192,40 @@ export function NotificationsContainer() {
         prev.map((item) => ({ ...item, isRead: true, readAt: item.readAt || nowIso })),
       );
       toast.success("Todas as notificações foram marcadas como vistas.");
+      if (filter === "unread") await fetchPage(1, pageSize);
     } catch (err) {
       toast.error(toUserToastMessage(err));
     } finally {
       setIsMutating(false);
     }
-  }, [isMutating, unreadCount, markAllAsRead]);
+  }, [isMutating, unreadCount, markAllAsRead, filter, fetchPage, pageSize]);
 
-  const handleMarkIdsAsRead = useCallback(
-    async (ids: string[]) => {
+  const handleSetReadState = useCallback(
+    async (ids: string[], isRead: boolean) => {
       if (isMutating || ids.length === 0) return;
       setIsMutating(true);
       try {
-        const markedCount = await markSelectedAsRead(ids);
+        const markedCount = await setSelectedReadState(ids, isRead);
         const idSet = new Set(ids);
         const nowIso = new Date().toISOString();
         setRows((prev) =>
           prev.map((item) =>
-            idSet.has(item.id) ? { ...item, isRead: true, readAt: item.readAt || nowIso } : item,
+            idSet.has(item.id)
+              ? { ...item, isRead, readAt: isRead ? item.readAt || nowIso : null }
+              : item,
           ),
         );
         setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
-        toast.success(
-          markedCount === 1
-            ? "Notificação marcada como vista."
-            : `${markedCount} notificações marcadas como vistas.`,
-        );
+        toast.success(getReadStateToast(markedCount, isRead));
+        // No filtro "Não vistas" o item marcado sai da lista e a página se completa.
+        if (filter === "unread") await fetchPage(page, pageSize);
       } catch (err) {
         toast.error(toUserToastMessage(err));
       } finally {
         setIsMutating(false);
       }
     },
-    [isMutating, markSelectedAsRead],
+    [isMutating, setSelectedReadState, filter, fetchPage, page, pageSize],
   );
 
   const handleDeleteIds = useCallback(
@@ -225,10 +266,7 @@ export function NotificationsContainer() {
     [isMutating, deleteNotifications, total, pageSize, page, fetchPage],
   );
 
-  const subtitleText =
-    total > 0
-      ? `${total} ${total === 1 ? "notificação" : "notificações"} · ${unreadCount} não ${unreadCount === 1 ? "vista" : "vistas"}`
-      : "Sem notificações no momento";
+  const subtitleText = getSubtitle(filter, total, unreadCount);
 
   return (
     <TooltipProvider>
@@ -284,12 +322,16 @@ export function NotificationsContainer() {
           </div>
         </header>
 
+        {/* Travado ao salvar: a recarga da marcação usa o filtro de quando ela começou. */}
+        <NotificationsFilter value={filter} disabled={isMutating} onChange={handleFilterChange} />
+
         <NotificationsSelectionBar
           selectedCount={selectedIds.length}
           selectedUnreadCount={selectedUnreadCount}
           isMutating={isMutating}
           onClearSelection={() => setSelectedIds([])}
-          onMarkSelectedAsRead={() => void handleMarkIdsAsRead(selectedIds)}
+          onMarkSelectedAsRead={() => void handleSetReadState(selectedIds, true)}
+          onMarkSelectedAsUnread={() => void handleSetReadState(selectedIds, false)}
           onOpenBatchDelete={() => setBatchDeleteDialogOpen(true)}
         />
 
@@ -325,8 +367,8 @@ export function NotificationsContainer() {
               <EmptyMedia variant="icon">
                 <Bell />
               </EmptyMedia>
-              <EmptyTitle>Nenhuma notificação</EmptyTitle>
-              <EmptyDescription>Você não tem notificações até o momento.</EmptyDescription>
+              <EmptyTitle>{EMPTY_COPY[filter].title}</EmptyTitle>
+              <EmptyDescription>{EMPTY_COPY[filter].description}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -342,7 +384,7 @@ export function NotificationsContainer() {
             loadingLabel={isDeleting ? "Apagando notificações..." : "Atualizando notificações..."}
             onToggleSelectAll={toggleSelectAllOnPage}
             onToggleSelectRow={toggleSelectRow}
-            onMarkOneAsRead={(id) => void handleMarkIdsAsRead([id])}
+            onSetReadState={(id, isRead) => void handleSetReadState([id], isRead)}
             onDeleteOne={(id) => void handleDeleteIds([id])}
           />
         )}

@@ -4,7 +4,7 @@ import { toast } from "@/components/smoothui/toast";
 import type { NotificationItem, NotificationsListResponse } from "../context/NotificationsTypes";
 
 const listNotificationsPageMock = mock(
-  async (_params: { limit: number; offset: number }): Promise<NotificationsListResponse> => ({
+  async (_params: { limit: number; offset: number; filter: string }): Promise<NotificationsListResponse> => ({
     notifications: [],
     total: 0,
     limit: 20,
@@ -12,7 +12,7 @@ const listNotificationsPageMock = mock(
   }),
 );
 const markAllAsReadMock = mock(async () => undefined);
-const markSelectedAsReadMock = mock(async (ids: string[]) => ids.length);
+const setSelectedReadStateMock = mock(async (ids: string[], _isRead: boolean) => ids.length);
 const deleteNotificationsMock = mock(async (ids: string[]) => ids.length);
 
 mock.module("next/navigation", () => ({
@@ -44,7 +44,7 @@ mock.module("../context/NotificationsHook", () => ({
     listNotificationsPage: listNotificationsPageMock,
     refreshUnreadCount: async () => undefined,
     markAllAsRead: markAllAsReadMock,
-    markSelectedAsRead: markSelectedAsReadMock,
+    setSelectedReadState: setSelectedReadStateMock,
     deleteNotifications: deleteNotificationsMock,
   }),
 }));
@@ -60,7 +60,7 @@ afterEach(() => {
   cleanup();
   listNotificationsPageMock.mockClear();
   markAllAsReadMock.mockClear();
-  markSelectedAsReadMock.mockClear();
+  setSelectedReadStateMock.mockClear();
   deleteNotificationsMock.mockClear();
 });
 
@@ -119,7 +119,7 @@ describe("NotificationsContainer", () => {
     render(<NotificationsContainer />);
 
     await waitFor(() => {
-      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0 });
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0, filter: "all" });
     });
 
     const leadLinks = await screen.findAllByRole("link", { name: /Abrir lead/i });
@@ -129,7 +129,7 @@ describe("NotificationsContainer", () => {
     // Avança para a página 2
     fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
     await waitFor(() => {
-      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 20 });
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 20, filter: "all" });
     });
     expect((await screen.findAllByText(/Marina Dias/)).length).toBeGreaterThan(0);
 
@@ -146,7 +146,7 @@ describe("NotificationsContainer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Marcar como vistas" }));
     await waitFor(() => {
-      expect(markSelectedAsReadMock).toHaveBeenCalledWith(["notif-1"]);
+      expect(setSelectedReadStateMock).toHaveBeenCalledWith(["notif-1"], true);
     });
 
     // Seleciona novamente para apagar em lote com confirmação
@@ -160,6 +160,98 @@ describe("NotificationsContainer", () => {
     });
   });
 
+  it("volta uma notificação vista para não vista, individualmente e em lote", async () => {
+    listNotificationsPageMock.mockImplementation(async ({ limit, offset }) => ({
+      notifications: [makeNotification({ id: "notif-read", isRead: true, readAt: "2026-12-14T12:00:00.000Z" })],
+      total: 1,
+      limit,
+      offset,
+    }));
+
+    render(<NotificationsContainer />);
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "Marcar notificação como não vista" }))[0]!);
+    await waitFor(() => {
+      expect(setSelectedReadStateMock).toHaveBeenCalledWith(["notif-read"], false);
+    });
+    await screen.findAllByRole("button", { name: "Marcar notificação como vista" });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Marcar notificação como vista" })[0]!);
+    await screen.findAllByRole("button", { name: "Marcar notificação como não vista" });
+    setSelectedReadStateMock.mockClear();
+
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /Selecionar notificação: Reunião/i })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como não vistas" }));
+    await waitFor(() => {
+      expect(setSelectedReadStateMock).toHaveBeenCalledWith(["notif-read"], false);
+    });
+  });
+
+  it("filtra no servidor, volta à página 1 e recarrega ao marcar como vista em Não vistas", async () => {
+    let unread = [makeNotification({ id: "notif-unread" })];
+    listNotificationsPageMock.mockImplementation(async ({ limit, offset, filter }) => ({
+      notifications: filter === "unread" ? unread : [makeNotification({ id: "notif-unread" })],
+      total: filter === "unread" ? unread.length : 25,
+      limit,
+      offset,
+    }));
+
+    render(<NotificationsContainer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Próxima página" }));
+    await waitFor(() => {
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 20, filter: "all" });
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Não vistas" }));
+    await waitFor(() => {
+      expect(listNotificationsPageMock).toHaveBeenLastCalledWith({ limit: 20, offset: 0, filter: "unread" });
+    });
+
+    unread = [];
+    const readButtons = await screen.findAllByRole("button", { name: "Marcar notificação como vista" });
+    await waitFor(() => expect(screen.queryByText("Atualizando notificações...")).toBeNull());
+    fireEvent.click(readButtons[0]!);
+    expect(await screen.findByText("Nenhuma notificação não vista")).toBeTruthy();
+  });
+
+  it("trava o filtro enquanto uma marcação está salvando", async () => {
+    let finish: (count: number) => void = () => undefined;
+    setSelectedReadStateMock.mockImplementationOnce(
+      () => new Promise<number>((resolve) => { finish = resolve; }),
+    );
+    listNotificationsPageMock.mockImplementation(async ({ limit, offset }) => ({
+      notifications: [makeNotification({ id: "notif-1" })],
+      total: 1,
+      limit,
+      offset,
+    }));
+
+    render(<NotificationsContainer />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Marcar notificação como vista" }))[0]!);
+
+    const urgent = () => screen.getByRole("radio", { name: "Urgentes" }) as HTMLButtonElement;
+    await waitFor(() => expect(urgent().disabled).toBe(true));
+    finish(1);
+    await waitFor(() => expect(urgent().disabled).toBe(false));
+  });
+
+  it("mostra o selo Urgente em todos os tipos que pedem ação", async () => {
+    listNotificationsPageMock.mockImplementation(async ({ limit, offset }) => ({
+      notifications: [
+        makeNotification({ id: "n1", type: "WEBHOOK_AUTO_PAUSED", metadata: null }),
+        makeNotification({ id: "n2", type: "TEAM_MEMBER_ADDED", metadata: null }),
+      ],
+      total: 2,
+      limit,
+      offset,
+    }));
+
+    render(<NotificationsContainer />);
+
+    // Um selo na tabela e um na lista do celular, só para a notificação urgente.
+    expect(await screen.findAllByText("Urgente")).toHaveLength(2);
+  });
+
   it("permite alterar quantidade de itens por página e apagar individualmente", async () => {
     listNotificationsPageMock.mockImplementation(async ({ limit, offset }) => ({
       notifications: [makeNotification({ id: "notif-single" })],
@@ -171,7 +263,7 @@ describe("NotificationsContainer", () => {
     render(<NotificationsContainer />);
 
     await waitFor(() => {
-      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0 });
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0, filter: "all" });
     });
 
     const pageSizeTrigger = await screen.findByRole("combobox", { name: "Itens por página" });
@@ -179,7 +271,7 @@ describe("NotificationsContainer", () => {
     fireEvent.click(await screen.findByRole("option", { name: "50" }));
 
     await waitFor(() => {
-      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 50, offset: 0 });
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 50, offset: 0, filter: "all" });
     });
 
     const deleteButtons = screen.getAllByRole("button", { name: "Apagar notificação" });
@@ -212,7 +304,7 @@ describe("NotificationsContainer", () => {
     render(<NotificationsContainer />);
 
     await waitFor(() => {
-      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0 });
+      expect(listNotificationsPageMock).toHaveBeenCalledWith({ limit: 20, offset: 0, filter: "all" });
     });
 
     const checkboxes = await screen.findAllByRole("checkbox", {

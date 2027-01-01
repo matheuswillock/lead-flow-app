@@ -3,12 +3,19 @@ import { getTeamAccess } from "@/app/api/v1/utils/teamAccess";
 import { notificationUseCase } from "@/app/api/useCases/notifications/NotificationUseCase";
 import { Output } from "@/lib/output";
 import { rethrowIfPrerenderInterrupted } from "@/lib/http/rethrow-if-prerender-interrupted";
+import { parseNotificationListFilter } from "@/lib/notifications/notification-list-filter";
 
 function parseNotificationIdsBody(body: unknown): string[] | null {
   if (!body || typeof body !== "object") return null;
   const rawIds = (body as { notificationIds?: unknown }).notificationIds;
   if (!Array.isArray(rawIds)) return null;
   return rawIds.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+/** Sem `isRead`, mantém o comportamento original da rota: marcar como vista. */
+function parseIsReadBody(body: unknown): boolean | null {
+  if (!body || typeof body !== "object" || !("isRead" in body)) return true;
+  return typeof body.isRead === "boolean" ? body.isRead : null;
 }
 
 export async function GET(request: NextRequest) {
@@ -28,10 +35,18 @@ export async function GET(request: NextRequest) {
     const limit = Number.isFinite(parsedLimit) ? parsedLimit : 100;
     const offset = Number.isFinite(parsedOffset) ? parsedOffset : 0;
 
+    const filter = parseNotificationListFilter(searchParams.get("filter"));
+    if (!filter) {
+      return NextResponse.json(new Output(false, [], ["Filtro de notificações inválido"], null), {
+        status: 400,
+      });
+    }
+
     const output = await notificationUseCase.listNotifications({
       recipientProfileId: teamAccess.access.profileId,
       limit,
       offset,
+      filter,
     });
 
     return NextResponse.json(output, { status: output.isValid ? 200 : 400 });
@@ -55,6 +70,15 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json().catch(() => null);
     const hasNotificationIdsField =
       body !== null && typeof body === "object" && "notificationIds" in body;
+    const isRead = parseIsReadBody(body);
+
+    // Voltar para não vista exige escolher quais: sem ids, um `isRead: false` marcaria todas como vistas.
+    if (isRead === null || (!isRead && !hasNotificationIdsField)) {
+      return NextResponse.json(
+        new Output(false, [], ["Estado de leitura inválido"], null),
+        { status: 400 },
+      );
+    }
 
     if (hasNotificationIdsField) {
       const notificationIds = parseNotificationIdsBody(body);
@@ -65,10 +89,10 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
-      const output = await notificationUseCase.markSelectedAsRead({
-        recipientProfileId: teamAccess.access.profileId,
-        notificationIds,
-      });
+      const input = { recipientProfileId: teamAccess.access.profileId, notificationIds };
+      const output = isRead
+        ? await notificationUseCase.markSelectedAsRead(input)
+        : await notificationUseCase.markSelectedAsUnread(input);
 
       return NextResponse.json(output, { status: output.isValid ? 200 : 400 });
     }
