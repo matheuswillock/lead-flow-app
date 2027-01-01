@@ -1,3 +1,5 @@
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter";
+
 export type NotificationTypeValue =
   | "ACTIVITY_MENTION"
   | "ACTIVITY_REACTION"
@@ -102,9 +104,13 @@ export type NotificationsContextState = {
   error: string | null;
   realtimeRevision: number;
   loadNotifications: (params?: { limit?: number; offset?: number; force?: boolean }) => Promise<void>;
-  listNotificationsPage: (params: { limit: number; offset: number }) => Promise<NotificationsListResponse>;
+  listNotificationsPage: (params: {
+    limit: number;
+    offset: number;
+    filter: NotificationListFilter;
+  }) => Promise<NotificationsListResponse>;
   refreshUnreadCount: () => Promise<void>;
   markAllAsRead: (options?: MarkAllAsReadOptions) => Promise<void>;
-  markSelectedAsRead: (notificationIds: string[]) => Promise<number>;
+  setSelectedReadState: (notificationIds: string[], isRead: boolean) => Promise<number>;
   deleteNotifications: (notificationIds: string[]) => Promise<number>;
 };

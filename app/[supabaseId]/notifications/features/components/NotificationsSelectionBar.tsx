@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCheck, Trash2 } from "lucide-react";
+import { CheckCheck, Mail, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +20,7 @@ type NotificationsSelectionBarProps = {
   isMutating: boolean;
   onClearSelection: () => void;
   onMarkSelectedAsRead: () => void;
+  onMarkSelectedAsUnread: () => void;
   onOpenBatchDelete: () => void;
 };
 
@@ -29,6 +30,7 @@ export function NotificationsSelectionBar({
   isMutating,
   onClearSelection,
   onMarkSelectedAsRead,
+  onMarkSelectedAsUnread,
   onOpenBatchDelete,
 }: NotificationsSelectionBarProps) {
   if (selectedCount <= 0) return null;
@@ -67,6 +69,17 @@ export function NotificationsSelectionBar({
         >
           <CheckCheck data-icon="inline-start" />
           Marcar como vistas
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-lg:h-11"
+          disabled={isMutating || selectedUnreadCount === selectedCount}
+          onClick={onMarkSelectedAsUnread}
+        >
+          <Mail data-icon="inline-start" />
+          Marcar como não vistas
         </Button>
         <Button
           type="button"

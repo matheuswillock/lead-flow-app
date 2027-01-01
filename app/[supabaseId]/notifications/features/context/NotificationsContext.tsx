@@ -14,6 +14,7 @@ import type {
   NotificationsContextState,
   NotificationsListResponse,
 } from "./NotificationsTypes";
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter";
 import { API_CLIENT_BASE } from "@/lib/route-map";
 import { toUserToastMessage } from "@/lib/ui/to-user-toast-message";
 
@@ -254,7 +255,11 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
   }, [supabaseId, activeTeamId, user?.id, loadNotifications, isAuthBlocked, markAuthFailure]);
 
   const listNotificationsPage = useCallback(
-    async (params: { limit: number; offset: number }): Promise<NotificationsListResponse> => {
+    async (params: {
+      limit: number;
+      offset: number;
+      filter: NotificationListFilter;
+    }): Promise<NotificationsListResponse> => {
       if (!supabaseId || !activeTeamId || !user?.id) {
         return {
           notifications: [],
@@ -270,6 +275,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
           teamId: activeTeamId,
           limit: params.limit,
           offset: params.offset,
+          filter: params.filter,
         }),
         notificationsService.unreadCount({
           supabaseId,
@@ -277,7 +283,8 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
         }),
       ]);
 
-      setTotal(result.total ?? 0);
+      // O total do contexto é o geral; o total filtrado vale só para a página que pediu.
+      if (params.filter === "all") setTotal(result.total ?? 0);
       setUnreadCount(serverUnread);
       lastUnreadKeyRef.current = `${supabaseId}:${activeTeamId}`;
       lastUnreadAtRef.current = Date.now();
@@ -324,22 +331,23 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
     [supabaseId, activeTeamId, user?.id, isAuthBlocked, markAuthFailure],
   );
 
-  const markSelectedAsRead = useCallback(
-    async (notificationIds: string[]): Promise<number> => {
+  const setSelectedReadState = useCallback(
+    async (notificationIds: string[], isRead: boolean): Promise<number> => {
       if (!supabaseId || !activeTeamId || !user?.id || notificationIds.length === 0) return 0;
       if (isAuthBlocked()) return 0;
 
       const idSet = new Set(notificationIds);
-      const markedCount = await notificationsService.markSelectedAsRead(
+      const markedCount = await notificationsService.setSelectedReadState(
         { supabaseId, teamId: activeTeamId },
         notificationIds,
+        isRead,
       );
 
       const nowIso = new Date().toISOString();
       setNotifications((prev) =>
         prev.map((item) =>
           idSet.has(item.id)
-            ? { ...item, isRead: true, readAt: item.readAt || nowIso }
+            ? { ...item, isRead, readAt: isRead ? item.readAt || nowIso : null }
             : item,
         ),
       );
@@ -348,7 +356,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       if (freshUnread !== null) {
         setUnreadCount(freshUnread);
       } else {
-        setUnreadCount((prev) => Math.max(0, prev - markedCount));
+        setUnreadCount((prev) => Math.max(0, isRead ? prev - markedCount : prev + markedCount));
       }
 
       authBlockedUntilRef.current = 0;
@@ -714,7 +722,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       listNotificationsPage,
       refreshUnreadCount,
       markAllAsRead,
-      markSelectedAsRead,
+      setSelectedReadState,
       deleteNotifications,
     }),
     [
@@ -729,7 +737,7 @@ export function NotificationsProvider({ children, supabaseId }: NotificationsPro
       listNotificationsPage,
       refreshUnreadCount,
       markAllAsRead,
-      markSelectedAsRead,
+      setSelectedReadState,
       deleteNotifications,
     ],
   );

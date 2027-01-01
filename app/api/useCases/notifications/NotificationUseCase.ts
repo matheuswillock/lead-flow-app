@@ -1,10 +1,12 @@
 import { Output } from "@/lib/output";
 import { notificationService } from "@/app/api/services/notifications/NotificationService";
+import type { NotificationListFilter } from "@/lib/notifications/notification-list-filter";
 
 type ListNotificationsInput = {
   recipientProfileId: string;
   limit?: number;
   offset?: number;
+  filter?: NotificationListFilter;
 };
 
 type NotificationRecipientInput = {
@@ -38,6 +40,7 @@ export class NotificationUseCase {
         recipientProfileId: input.recipientProfileId,
         limit,
         offset,
+        filter: input.filter ?? "all",
       });
 
       return new Output(true, [], [], {
@@ -87,6 +90,24 @@ export class NotificationUseCase {
     } catch (error) {
       console.error("[NotificationUseCase][markSelectedAsRead] Erro ao atualizar notificações:", error);
       return new Output(false, [], ["Erro ao marcar notificações como vistas"], null);
+    }
+  }
+
+  async markSelectedAsUnread(input: NotificationIdsRecipientInput): Promise<Output> {
+    try {
+      const notificationIds = normalizeNotificationIds(input.notificationIds);
+      if (notificationIds.length === 0) {
+        return new Output(false, [], ["Selecione ao menos uma notificação"], null);
+      }
+
+      const markedCount = await notificationService.markSelectedAsUnreadByRecipient({
+        recipientProfileId: input.recipientProfileId,
+        notificationIds,
+      });
+      return new Output(true, ["Notificações marcadas como não vistas"], [], { markedCount });
+    } catch (error) {
+      console.error("[NotificationUseCase][markSelectedAsUnread] Erro ao atualizar notificações:", error);
+      return new Output(false, [], ["Erro ao marcar notificações como não vistas"], null);
     }
   }
 

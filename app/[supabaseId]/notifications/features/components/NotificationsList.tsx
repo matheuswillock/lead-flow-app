@@ -22,6 +22,7 @@ import {
   hasLeadNotificationLink,
   hasStudioDomainDnsLink,
 } from "@/lib/notifications/build-notification-url";
+import { isUrgentNotificationType } from "@/lib/notifications/notification-list-filter";
 import { formatIntimezone } from "@/lib/dates";
 import {
   LEAD_DELETION_BURST_BADGE_LABEL,
@@ -41,7 +42,7 @@ type NotificationsListProps = {
   loadingLabel?: string;
   onToggleSelectAll: () => void;
   onToggleSelectRow: (id: string) => void;
-  onMarkOneAsRead: (id: string) => void;
+  onSetReadState: (id: string, isRead: boolean) => void;
   onDeleteOne: (id: string) => void;
 };
 
@@ -186,7 +187,7 @@ function NotificationDestinationLinks({
 }
 
 function NotificationBadges({ notification }: { notification: NotificationItem }) {
-  const isProposalPending = notification.type === "LEAD_PROPOSAL_PENDING";
+  const isUrgent = isUrgentNotificationType(notification.type);
   const isDeletedLeadsBurst = notification.type === "LEAD_DELETION_BURST";
   const googleBadge = getGoogleNotificationBadge(notification);
 
@@ -205,7 +206,7 @@ function NotificationBadges({ notification }: { notification: NotificationItem }
           {LEAD_DELETION_BURST_BADGE_LABEL}
         </Badge>
       ) : null}
-      {isProposalPending ? (
+      {isUrgent ? (
         <Badge
           variant="outline"
           className="gap-1 border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-surface)] text-foreground"
@@ -222,6 +223,12 @@ function NotificationBadges({ notification }: { notification: NotificationItem }
       ) : null}
     </>
   );
+}
+
+function getReadToggle(notification: NotificationItem) {
+  return notification.isRead
+    ? { Icon: Mail, label: "Marcar como não vista", ariaLabel: "Marcar notificação como não vista" }
+    : { Icon: Check, label: "Marcar como vista", ariaLabel: "Marcar notificação como vista" };
 }
 
 function MobileTouchCheckbox({
@@ -270,7 +277,7 @@ export function NotificationsList({
   loadingLabel = "Atualizando notificações...",
   onToggleSelectAll,
   onToggleSelectRow,
-  onMarkOneAsRead,
+  onSetReadState,
   onDeleteOne,
 }: NotificationsListProps) {
   return (
@@ -294,6 +301,7 @@ export function NotificationsList({
           <TableBody>
             {rows.map((notification) => {
               const isSelected = selectedSet.has(notification.id);
+              const readToggle = getReadToggle(notification);
               const sdrName =
                 notification.type === "LEAD_TRANSFER_ACTIVATED"
                   ? getMetadataString(notification, "sdrName")
@@ -343,24 +351,22 @@ export function NotificationsList({
                   </TableCell>
                   <TableCell className="py-3 pr-4 text-right">
                     <div className="inline-flex items-center justify-end gap-1">
-                      {!notification.isRead ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 max-lg:size-11"
-                              aria-label="Marcar notificação como vista"
-                              disabled={isMutating}
-                              onClick={() => onMarkOneAsRead(notification.id)}
-                            >
-                              <Check className="size-4" aria-hidden />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Marcar como vista</TooltipContent>
-                        </Tooltip>
-                      ) : null}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 max-lg:size-11"
+                            aria-label={readToggle.ariaLabel}
+                            disabled={isMutating}
+                            onClick={() => onSetReadState(notification.id, !notification.isRead)}
+                          >
+                            <readToggle.Icon className="size-4" aria-hidden />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{readToggle.label}</TooltipContent>
+                      </Tooltip>
 
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -399,6 +405,7 @@ export function NotificationsList({
 
         {rows.map((notification) => {
           const isSelected = selectedSet.has(notification.id);
+          const readToggle = getReadToggle(notification);
           const sdrName =
             notification.type === "LEAD_TRANSFER_ACTIVATED"
               ? getMetadataString(notification, "sdrName")
@@ -444,19 +451,17 @@ export function NotificationsList({
               </div>
 
               <div className="flex shrink-0 flex-col gap-1">
-                {!notification.isRead ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-11"
-                    aria-label="Marcar notificação como vista"
-                    disabled={isMutating}
-                    onClick={() => onMarkOneAsRead(notification.id)}
-                  >
-                    <Check className="size-4" aria-hidden />
-                  </Button>
-                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={readToggle.ariaLabel}
+                  disabled={isMutating}
+                  onClick={() => onSetReadState(notification.id, !notification.isRead)}
+                >
+                  <readToggle.Icon className="size-4" aria-hidden />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
